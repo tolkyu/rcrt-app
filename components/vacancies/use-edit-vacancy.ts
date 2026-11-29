@@ -159,10 +159,7 @@ export function useEditVacancy({
       unlock();
       return;
     }
-    const changes =
-      plan.changes || Object.keys(docs).length > 0
-        ? { ...plan.changes, ...docs }
-        : null;
+    const changes = lib.withContentChanges(plan.changes, docs);
     setStale(false);
     setPendingMode(action);
     attempts.current ??= lib.createAttemptKeys();

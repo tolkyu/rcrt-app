@@ -397,4 +397,10 @@ export function showEditFailure(
   }
 }
 
+/** The content documents ride in the same PATCH; with nothing changed in either there is nothing to send. */
+export const withContentChanges = (
+  changes: PatchChanges | null,
+  docs: Partial<ContentDocs>,
+) => (changes || Object.keys(docs).length > 0 ? { ...changes, ...docs } : null);
+
 export { planEditFailure };

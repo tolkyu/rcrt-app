@@ -15,7 +15,7 @@ import { useCreateVacancy } from '@/components/vacancies/use-create-vacancy';
 import { useVacancyErrorText } from '@/components/vacancies/use-vacancy-error-text';
 import { useVacancyResolver } from '@/components/vacancies/use-vacancy-resolver';
 import { VacancyBasicsGroup } from '@/components/vacancies/vacancy-basics-group';
-import { VacancyFormError } from '@/components/vacancies/vacancy-form-error';
+import { VacancyFormSummary } from '@/components/vacancies/vacancy-form-summary';
 import { useVacancyPickers } from '@/components/vacancies/use-vacancy-pickers';
 import { VacancyConditionsGroup } from '@/components/vacancies/vacancy-conditions-group';
 import { VacancyFormContentSlot } from '@/components/vacancies/vacancy-form-content-slot';
@@ -165,7 +165,7 @@ export function VacancyCreateForm({
           />
         }
       >
-        <VacancyFormError summary={summary} />
+        <VacancyFormSummary summary={summary} feedback={feedback} />
         <VacancyBasicsGroup
           control={control}
           register={register}

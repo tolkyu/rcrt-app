@@ -134,6 +134,27 @@ export async function applyDraftLimitHit(queryClient: QueryClient) {
   queryClient.setQueryData(queryKey, { count: VACANCY_DRAFT_LIMIT });
 }
 
+export const positionOptions = (list: PositionList) =>
+  list.items.map((position) => ({
+    value: position.id,
+    label: position.name,
+  }));
+
+export const teamLeadOptions = (
+  list: Awaited<ReturnType<typeof fetchAssignableTeamLeads>>,
+  t: Translate,
+  vertical: string,
+) =>
+  list.items.map((lead) => ({
+    value: lead.id,
+    label: lead.fullName,
+    avatar: true,
+    description:
+      lead.priority === null
+        ? t('teamLead.option', { vertical })
+        : t('teamLead.optionPriority', { vertical, priority: lead.priority }),
+  }));
+
 /** After the server refused a Team Lead the cached list is stale: the person may have been deactivated or moved. */
 export const refreshAssignableTeamLeads = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({ queryKey: teamLeadKeys.all });

@@ -24,7 +24,7 @@ import { useVacancyResolver } from '@/components/vacancies/use-vacancy-resolver'
 import { VacancyBasicsGroup } from '@/components/vacancies/vacancy-basics-group';
 import { VacancyConditionsGroup } from '@/components/vacancies/vacancy-conditions-group';
 import { VacancyFormContentSlot } from '@/components/vacancies/vacancy-form-content-slot';
-import { VacancyFormError } from '@/components/vacancies/vacancy-form-error';
+import { VacancyFormSummary } from '@/components/vacancies/vacancy-form-summary';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
 import type {
   ContentDocs,
@@ -174,7 +174,7 @@ export function VacancyEditForm({
             onReload={() => void edit.reloadLatest()}
           />
         )}
-        <VacancyFormError summary={edit.summary} />
+        <VacancyFormSummary summary={edit.summary} feedback={feedback} />
         <VacancyBasicsGroup
           control={control}
           register={register}
