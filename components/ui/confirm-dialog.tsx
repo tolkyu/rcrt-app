@@ -200,7 +200,7 @@ function ConfirmBody({
               // A request in flight is not a refusal: the button keeps its fill instead of turning grey.
               pending &&
                 (tone === 'destructive'
-                  ? 'aria-disabled:bg-destructive aria-disabled:text-white'
+                  ? 'aria-disabled:bg-destructive aria-disabled:text-destructive-foreground'
                   : 'aria-disabled:bg-primary aria-disabled:text-primary-foreground'),
             )}
             onClick={() => {

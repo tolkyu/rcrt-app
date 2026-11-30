@@ -38,8 +38,8 @@ export const urgentRow = (
   if (!isUrgentHighlighted(vacancy)) return undefined;
   // Strong muted text keeps number, dates and names at 4.5:1 on the tint; class names stay literal so Tailwind can see them.
   return selected
-    ? 'bg-primary-subtle shadow-[inset_3px_0_0_var(--destructive),inset_5px_0_0_var(--brand)] [--muted-foreground:var(--muted-foreground-strong)]'
-    : 'bg-destructive-subtle hover:bg-destructive-subtle-hover active:bg-destructive-subtle-hover shadow-[inset_3px_0_0_var(--destructive)] [--muted-foreground:var(--muted-foreground-strong)]';
+    ? 'bg-primary-subtle shadow-[inset_3px_0_0_var(--urgent-marker),inset_5px_0_0_var(--brand)] [--muted-foreground:var(--muted-foreground-strong)]'
+    : 'bg-destructive-subtle hover:bg-destructive-subtle-hover active:bg-destructive-subtle-hover shadow-[inset_3px_0_0_var(--urgent-marker)] [--muted-foreground:var(--muted-foreground-strong)]';
 };
 
 export function VacancyFlags({ vacancy }: { vacancy: VacancySummary }) {

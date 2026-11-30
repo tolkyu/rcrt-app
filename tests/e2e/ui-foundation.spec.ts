@@ -6,10 +6,10 @@ import { chooseOption, listboxOf, optionsOf } from '../support/select';
 
 const t = messages;
 const RADIX_SELECT_MARKER = 'data-radix-select-viewport';
-const THEME_COLOR = { light: '#ffffff', dark: '#111827' } as const;
+const THEME_COLOR = { light: '#ffffff', dark: '#161b25' } as const;
 const SUBTLE_FILL = {
-  OPEN: { light: 'rgb(240, 253, 244)', dark: 'rgb(23, 54, 57)' },
-  ON_HOLD: { light: 'rgb(255, 251, 235)', dark: 'rgb(54, 51, 39)' },
+  OPEN: { light: 'rgb(233, 247, 238)', dark: 'rgb(24, 56, 42)' },
+  ON_HOLD: { light: 'rgb(255, 243, 217)', dark: 'rgb(57, 44, 23)' },
 } as const;
 
 test.use({ storageState: sessionFile('recruiter1.gambling@demo') });

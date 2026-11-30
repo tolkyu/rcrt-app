@@ -32,12 +32,12 @@ describe('generateViewport [UI foundation F1, ui-foundation §6]', () => {
     const { generateViewport } = await import('@/app/layout');
     expect((await generateViewport()).themeColor).toEqual([
       { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-      { media: '(prefers-color-scheme: dark)', color: '#111827' },
+      { media: '(prefers-color-scheme: dark)', color: '#161b25' },
     ]);
   });
 
   it.each([
-    ['dark', '#111827'],
+    ['dark', '#161b25'],
     ['light', '#ffffff'],
   ])('a %s cookie overrides both media entries', async (theme, color) => {
     cookieValue.current = theme;
