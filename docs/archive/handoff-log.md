@@ -2,6 +2,18 @@
 
 > Rule: after every green task the orchestrator commits and updates this file. On "стоп" / ~95 % usage: commit current state, update this file, stop.
 
+## Checkpoint — 2026-11-24 20:25 (Claude, paused for computer shutdown)
+
+- **PR #1 (`phase-2` → `main`) is NOT merged.** Pushed head before this note: `15877e2`. Its CI failed only on a test-side toast match in `vacancies-denial-back.spec.ts:598` and a one-off `ECONNRESET`; both fixed locally. Merge only with a **true merge commit** (`gh pr merge 1 --merge`): `.gitleaksignore` pins SHAs.
+- **Unpushed work is on `origin/wip/content-ui-2026-11-23`** (latest WIP commit pushed at this checkpoint). Restore from it if `D:\recruiting-app` differs. Do not merge that branch.
+- **In the WIP tree, verified by unit tests, browser check partly pending:**
+  - Refused-write copy: a write 404 re-reads the card; readable → existing «Недостатньо прав для цієї дії.»; unreadable → old purge and reload. New `lib/vacancy-write-refusal.ts`; changed `lib/vacancy-{urgency-change,status-change,team,draft-close,edit-submit}.ts`. E2E updated in `vacancies-denial-back`, `vacancies-draft-close`, `vacancies-edit` (passed desktop and mobile).
+  - Claim race on the card: `attemptTeamWrite` awaits the re-read for `taken`; `vacancy-detail-view.tsx` skips the list move once `denialReloadStarted`. **Not yet browser-verified:** run `vacancy-assignment.spec.ts:179` with `--repeat-each=10`.
+  - `tests/e2e/screens.ts`: one GET-only `ECONNRESET` retry.
+  - Possible unit flake: `status-actions.test.ts` «OPEN: one outline button…» and `status-row-menu.test.ts` «Admin on OPEN» timed out once under parallel load; run the unit suite 3 times and make the lazy wait deterministic if it repeats.
+  - Analyst output, uncommitted: VAC-01-2 stories in `docs/stories/phase-2.md`, Q-196..Q-199 in `docs/OPEN_QUESTIONS.md`, candidate stories with QC-1..QC-16 in `docs/stories/phase-2-candidates.md`. Owner answers pending.
+- **Codex** owns CI log/session-token redaction (CI-LOG-01) in worktree `D:/orca/recruiting-app/larvacean`, as a separate PR after PR #1 merges. Send Codex the merge SHA. Expect conflicts with Codex in `tests/e2e/screens.ts`, `playwright.config.ts` and `ci.yml`.
+
 ## Checkpoint — 2026-11-24 (Claude, vacancy content batch committed)
 
 - **State:** the whole vacancy content batch is committed on `phase-2` and pushed. Check PR #1 (`phase-2` → `main`) on GitHub: if hosted CI on the latest head is green and the PR is not merged yet, merge it with a **true merge commit** (`gh pr merge 1 --merge`), never squash or rebase, because `.gitleaksignore` pins commit SHAs. Then confirm CI on `main` and delete `origin/wip/content-ui-2026-11-23`.
