@@ -1,5 +1,9 @@
 # PROGRESS
 
+## DESIGN-AUDIT-01 — design v2 audit and migration plan, 2026-11-30 (docs only)
+
+- `docs/ux/design-audit.md`, `docs/ux/design-migration-plan.md`, baseline in `screenshots/design-baseline/`. No application code changed. Awaiting owner review (DQ-1..DQ-9).
+
 ## CI-LOG-01 — private browser diagnostics
 
 - Integrated onto `main` merge `d520d08`, preserving the GET-only ECONNRESET retry and serial browser projects. Credential filtering protects list/HTML reports; a reconstructed context retains roles, states and exact static Ukrainian UI copy while omitting private values.

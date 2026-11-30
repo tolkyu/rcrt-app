@@ -15,7 +15,13 @@ GitHub is the source of truth. Every session ends with all work pushed. Every ne
 - **`D:/recruiting-app`** (branch `phase-2`) holds an obsolete D117 attempt, backup `origin/wip/phase2-next`. Do not continue it.
 - **Owner decisions:** D134–D149 (this PR). D149 allows 185 kB for the vacancy create and draft forms only.
 
+- **Design audit (2026-11-30, owner request, docs only):** branch `docs/design-audit`, stacked on PR #4. Results: `docs/ux/design-audit.md`, `docs/ux/design-migration-plan.md`. Owner ruling: v2 governs the look, current decisions govern behaviour. **No redesign code before the owner approves the plan and answers DQ-1..DQ-9.**
+- **CI red:** `main` and PR #4 fail `vacancy-content-edit.spec.ts:288`; possible content loss in the editor (audit §11). Not fixed, not diagnosed.
+- **Agents (owner, 2026-11-30):** every subagent runs Sonnet at medium effort, the orchestrator Opus at medium. Agent files and CLAUDE.md §12 (D128) still need a config PR.
+
 ## Next (in order)
+
+0. Diagnose the red editor test. Wait for the owner's review of the design plan.
 
 1. C1: finish review fixes, then repositories, scope predicates, `GET /candidates`, `POST /candidates/search`, card and history API, list and card UI, QA, PR.
 2. D117 PR from Codex.
