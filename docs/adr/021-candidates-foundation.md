@@ -272,6 +272,38 @@ Every PII column above is tagged `pii` in Drizzle; the DG-20 CI test compares ta
 - Perf seed (`db:seed:perf`, PERF-01) in C1, same generator + non-local guard: 50k candidates (5 % deleted, 1 % purged stubs), ~65k applications (~20k active, routed chains), ≈500 transfers, 200k events; only C1 tables; `ANALYZE` after load. EXPLAIN gate per role fixture (Admin, Head Recruiter, Recruiter, HR, TL): list unfiltered, each filter, search name, search phone, card, history.
 - Allowed/denied test set: the 83 cases of `docs/security/adr-021-prereview.md` (fixtures XT, XD, XR, XP, XN, XA) — C1 builds the read cases, C2–C4 the write cases.
 
+### Errata and conditions (C1 reviews, 2026-11-30)
+
+| Topic                                     | Rule                                                                                                                                                                                                                                                                         |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Probation day 35                          | Starts 13.10.2026, before the demo vacancies and accounts exist (30–31.10). It is **imported history**: steps earlier than the actor's acceptance carry the SYSTEM actor                                                                                                     |
+| Perf contacts (SEC B-1)                   | 50k candidates do not fit `+38067 000 xx xx` or 4 digits. The perf seed uses undialable `+38000NNNNNNN` (unassigned code) and 5-digit suffixes: `demo.candidate.NNNNN@example.com`, `demo_cand_NNNNN`, `/in/demo-candidate-NNNNN`. The demo seed keeps the original patterns |
+| Seed order                                | `db:seed` → `db:seed:vacancies` → `db:seed:candidates`; `db:seed:perf` needs migrations only                                                                                                                                                                                 |
+| Application on a gone candidate (SEC N-2) | `application_candidate_vertical` also refuses a deleted, purged or merged candidate: `CANDIDATE_NOT_AVAILABLE` → 404, as an unknown id. The vertical is compared first                                                                                                       |
+| Demo hires (C1 B2)                        | The candidate seed raises `vacancy.headcount` to hires + 1 free seat for OPEN or ON_HOLD vacancies; `vacancies.ts` stays unchanged                                                                                                                                           |
+| IDX-12                                    | `candidate_id` is a trailing key, not `INCLUDE` (Drizzle limit)                                                                                                                                                                                                              |
+| Condition C4, C7 (SEC N-1)                | T01 and transfer run at READ COMMITTED: at REPEATABLE READ or SERIALIZABLE the vertical guard can miss a concurrent insert. Pinned by a test                                                                                                                                 |
+| Condition C4, C7 (SEC N-3)                | T01, transfer, delete and merge first lock the candidate `FOR NO KEY UPDATE`, then recheck `deleted_at`, `purged_at`, `merged_into_id` and the vertical. Two T01 that both hold FOR SHARE and update `last_activity_at` deadlock (40P01). A deadlock test is required        |
+| Condition C4                              | Grant `app_rw` `EXECUTE` on `app.stage_rank(text)`                                                                                                                                                                                                                           |
+| Condition read API                        | Strip one leading `@` from the search text before the length check: `telegram_normalized` is stored without it. Use `IN` for verticals; `= ANY(array)` loses the index order                                                                                                 |
+
+### EXPLAIN evidence at PERF-01 volume (C1-SCHEMA-FIXES B4, 2026-12-01)
+
+50 000 candidates, 65 000 applications, 199 462 events, `ANALYZE` after load, PostgreSQL 17.11, warm cache, runtime role `app_rw`. Gate in `tests/integration/candidates-plans.test.ts` (list < 150 ms, point reads < 50 ms, index named per case).
+
+| Query (vertical 0 fixtures) | Time       | Indexes read                                                                             |
+| --------------------------- | ---------- | ---------------------------------------------------------------------------------------- |
+| Admin list, no filter       | 20 ms      | none: unfiltered global order has no index (IDX-14 starts with the vertical), top-N sort |
+| Head Recruiter list         | 0.2 ms     | `candidate_vertical_activity_idx`                                                        |
+| Recruiter list              | 4.0 ms     | vertical activity, `application_owner_idx`, `application_sourcer_idx`                    |
+| HR list                     | 0.6 ms     | vertical activity, `application_candidate_idx`                                           |
+| Team Lead list              | 7.6 ms     | vertical activity, `application_team_lead_idx`                                           |
+| Name search (Cyrillic)      | 0.4–2.4 ms | `candidate_search_name_idx` (+ `candidate_search_contacts_idx` for contact scopes)       |
+| Phone search                | 0.5–2.5 ms | `candidate_search_contacts_idx`                                                          |
+| Card applications, history  | < 0.05 ms  | `application_candidate_idx`, `entity_event_candidate_idx`                                |
+
+Open: the Admin list scans the table (about 20 ms at 50k, linear in rows). Add a global `(last_activity_at DESC, id DESC) WHERE deleted_at IS NULL` index with the read API in C4 if the Admin list must stay under budget above 200k candidates.
+
 ## Owner questions (answered 2026-11-24: both recommendations accepted, D146 and D147)
 
 | #   | Question                                                                                                                                                     | Options                                                                                              | Recommendation                                                                                 |

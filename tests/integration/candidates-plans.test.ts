@@ -38,6 +38,73 @@ const scopes: Record<string, string> = {
   'Team Lead': `c.vertical_id in (${V}) and c.id in (select a.candidate_id from app.application a
     where a.vertical_id in (${V}) and a.team_lead_id = ${LEAD} and a.max_stage_reached >= 3 and a.deleted_at is null)`,
 };
+const listIndex: Record<string, string | string[]> = {
+  'Head Recruiter': 'candidate_vertical_activity_idx',
+  Recruiter: ['candidate_vertical_activity_idx', 'application_owner_idx'],
+  HR: ['candidate_vertical_activity_idx', 'application_vertical_stage_idx'],
+  'Team Lead': 'application_team_lead_idx',
+};
+
+function expectIndex(text: string, index: string | string[], label: string) {
+  const used = [
+    ...text.matchAll(/(?:Scan on|using) (\w+_(?:idx|uq|pkey))/g),
+  ].map((m) => m[1]);
+  const accepted = [index].flat();
+  expect(
+    accepted.some((name) => used.includes(name)),
+    `${label}: expected ${accepted.join(' or ')}\n${text}`,
+  ).toBe(true);
+}
+
+const INDEXES: Record<string, string> = {
+  application_active_in_group_uq:
+    "UNIQUE btree (candidate_id, position_id) WHERE ((deleted_at IS NULL) AND (stage = ANY (ARRAY['NEW'::text, 'IN_WORK'::text, 'SUBMITTED_TO_TL'::text, 'TL_INTERVIEW'::text, 'POLYGRAPH'::text, 'OFFER'::text, 'PROBATION'::text])))",
+  application_candidate_idx:
+    'btree (candidate_id, created_at DESC) WHERE (deleted_at IS NULL)',
+  application_id_vertical_uq: 'UNIQUE btree (id, vertical_id)',
+  application_owner_idx:
+    'btree (owner_id, candidate_id) WHERE (deleted_at IS NULL)',
+  application_pkey: 'UNIQUE btree (id)',
+  application_sourcer_idx:
+    'btree (sourcer_id, created_at DESC, id DESC, candidate_id) WHERE (deleted_at IS NULL)',
+  application_team_lead_idx:
+    'btree (team_lead_id, candidate_id) WHERE ((deleted_at IS NULL) AND (max_stage_reached >= 3))',
+  application_vacancy_stage_idx:
+    'btree (vacancy_id, stage, stage_entered_at DESC, id DESC) WHERE (deleted_at IS NULL)',
+  application_vertical_stage_idx:
+    'btree (vertical_id, max_stage_reached, candidate_id) WHERE (deleted_at IS NULL)',
+  candidate_deleted_idx:
+    'btree (vertical_id, deleted_at DESC, id DESC) WHERE (deleted_at IS NOT NULL)',
+  candidate_email_uq:
+    'UNIQUE btree (email_normalized) WHERE ((deleted_at IS NULL) AND (purged_at IS NULL) AND (email_normalized IS NOT NULL))',
+  candidate_linkedin_uq:
+    'UNIQUE btree (linkedin_normalized) WHERE ((deleted_at IS NULL) AND (purged_at IS NULL) AND (linkedin_normalized IS NOT NULL))',
+  candidate_merged_into_idx:
+    'btree (merged_into_id) WHERE (merged_into_id IS NOT NULL)',
+  candidate_owner_activity_idx:
+    'btree (owner_id, last_activity_at DESC, id DESC) WHERE (deleted_at IS NULL)',
+  candidate_phone_uq:
+    'UNIQUE btree (phone_e164) WHERE ((deleted_at IS NULL) AND (purged_at IS NULL) AND (phone_e164 IS NOT NULL))',
+  candidate_photo_file_uq: 'UNIQUE btree (photo_file_id)',
+  candidate_pkey: 'UNIQUE btree (id)',
+  candidate_public_no_uq: 'UNIQUE btree (public_no)',
+  candidate_search_contacts_idx:
+    'gin (search_contacts gin_trgm_ops) WHERE (deleted_at IS NULL)',
+  candidate_search_name_idx:
+    'gin (search_name gin_trgm_ops) WHERE (deleted_at IS NULL)',
+  candidate_sourcer_activity_idx:
+    'btree (sourcer_id, last_activity_at DESC, id DESC) WHERE (deleted_at IS NULL)',
+  candidate_tags_idx: 'gin (tags) WHERE (deleted_at IS NULL)',
+  candidate_telegram_uq:
+    'UNIQUE btree (telegram_normalized) WHERE ((deleted_at IS NULL) AND (purged_at IS NULL) AND (telegram_normalized IS NOT NULL))',
+  candidate_vertical_activity_idx:
+    'btree (vertical_id, last_activity_at DESC, id DESC) WHERE (deleted_at IS NULL)',
+  candidate_vertical_transfer_candidate_idx:
+    'btree (candidate_id, transferred_at DESC)',
+  candidate_vertical_transfer_event_uq: 'UNIQUE btree (event_id)',
+  candidate_vertical_transfer_pkey: 'UNIQUE btree (id)',
+};
+
 const contactScopes = [
   'Admin',
   'Head Recruiter',
@@ -49,7 +116,7 @@ const list = (where: string) =>
   `select c.id, c.public_no, c.full_name, c.last_activity_at from app.candidate c
    where c.deleted_at is null and ${where} order by c.last_activity_at desc, c.id desc limit 51`;
 const NAME = `'${containsPattern(foldSearch('Тарас Ґудзь'))}'`;
-const PHONE = `'${containsPattern('380670034567')}'`;
+const PHONE = `'${containsPattern('380000034567')}'`;
 
 describe('perf seed volumes [PERF-01, ADR-021 §Seed]', () => {
   it('loads the C1 tables at the agreed size and statistics are fresh', async () => {
@@ -79,6 +146,44 @@ describe('perf seed volumes [PERF-01, ADR-021 §Seed]', () => {
     expect(n!.events).toBeGreaterThan(190_000);
     expect(n!.events).toBeLessThan(210_000);
     expect(n!.stats).toBeGreaterThan(0);
+  });
+
+  it('holds only undialable phones and synthetic handles [N-7, SEC B-1]', async () => {
+    const bad =
+      await db.admin`select id from app.candidate where purged_at is null and not (
+      phone ~ '^[+]38000[0-9]{7}$' and phone_e164 = phone
+      and email ~ '^demo[.]candidate[.][0-9]{5}@example[.]com$'
+      and telegram_normalized ~ '^demo_cand_[0-9]{5}$'
+      and linkedin_url ~ '^https://linkedin[.]com/in/demo-candidate-[0-9]{5}$')`;
+    expect(bad).toEqual([]);
+  });
+
+  it('routes from POSITION applications and gives every rejection its reason [ROUTE-08]', async () => {
+    const [row] = await db.admin`select
+      (select count(*) from app.application where routed and source_type <> 'POSITION')::int as routed,
+      (select count(*) from app.entity_event e join app.application a on a.id = e.application_id
+        where e.type = 'application.created' and e.payload->>'sourceType' <> a.source_type)::int as created,
+      (select count(*) from app.entity_event e join app.application a on a.id = e.application_id
+        where e.payload->>'to' = 'REJECTED'
+          and e.payload->>'reasonCode' is distinct from a.closed_reason_code)::int as reasons`;
+    expect(row).toEqual({ routed: 0, created: 0, reasons: 0 });
+  });
+
+  it('copies the vacancy position and routes within one position [ROUTE-01, ROUTE-08]', async () => {
+    const bad = await db.admin`select a.id from app.application a
+      join app.vacancy v on v.id = a.vacancy_id
+      left join app.application source on source.id = a.routed_from_application_id
+      left join app.vacancy source_vacancy on source_vacancy.id = source.vacancy_id
+      where a.position_id is distinct from v.position_id
+        or (a.source_type = 'ROUTED' and (source.id is null or source.position_id <> a.position_id
+          or source_vacancy.position_id <> v.position_id or source.vacancy_id = a.vacancy_id))`;
+    expect(bad).toEqual([]);
+  });
+
+  it('derives the transfer ids from the candidate', async () => {
+    const [row] =
+      await db.admin`select id from app.candidate_vertical_transfer where candidate_id = ${perfId('candidate:9')}`;
+    expect(row).toEqual({ id: perfId('transfer:9') });
   });
 
   it('is a no-op on a loaded database', async () => {
@@ -122,46 +227,154 @@ describe('C1 query plans at PERF-01 volume [ADR-021 gate, SEC-POS-01]', () => {
   });
 
   it.each(Object.keys(scopes))(
-    '%s: list and filters stay in budget',
+    '%s: the selective list cases read the designed indexes',
     async (role) => {
       const vacancy = `'${perfId('vacancy:5')}'::uuid`;
-      const filters: Record<string, string> = {
-        none: 'true',
-        stage: `exists (select from app.application a where a.candidate_id = c.id and a.stage = any('{TL_INTERVIEW}'::text[]) and a.deleted_at is null)`,
-        vacancy: `exists (select from app.application a where a.candidate_id = c.id and a.vacancy_id = ${vacancy} and a.deleted_at is null)`,
-        vertical: `c.vertical_id = ${V}`,
-        owner: `c.owner_id = ${REC}`,
-        source: `c.source_channel = any('{DJINNI}'::text[])`,
-        tags: `c.tags && array['TikTok','SQL']`,
-        pool: `not exists (select from app.application a where a.candidate_id = c.id and a.deleted_at is null
-        and a.stage in ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION'))`,
+      const open = `a.candidate_id = c.id and a.deleted_at is null`;
+      /** Filter, then the index the plan must name; an array is the accepted set. `null` = low selectivity, time only. */
+      const filters: Record<string, [string, string | string[] | null]> = {
+        none: ['true', listIndex[role] ?? null],
+        stage: [
+          `exists (select from app.application a where ${open} and a.stage = any('{TL_INTERVIEW}'::text[]))`,
+          [
+            'application_active_in_group_uq',
+            'application_candidate_idx',
+            'application_vacancy_stage_idx',
+            'application_vertical_stage_idx',
+          ],
+        ],
+        vacancy: [
+          `exists (select from app.application a where ${open} and a.vacancy_id = ${vacancy})`,
+          'application_vacancy_stage_idx',
+        ],
+        vertical: [`c.vertical_id = ${V}`, 'candidate_vertical_activity_idx'],
+        owner: [`c.owner_id = ${REC}`, 'candidate_owner_activity_idx'],
+        source: [`c.source_channel = any('{DJINNI}'::text[])`, null],
+        tags: [`c.tags && array['TikTok','SQL']`, null],
+        pool: [
+          `not exists (select from app.application a where ${open}
+            and a.stage in ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION'))`,
+          'application_active_in_group_uq',
+        ],
       };
-      for (const [name, where] of Object.entries(filters)) {
-        const { ms } = await plan(list(`${scopes[role]} and ${where}`));
+      for (const [name, [where, index]] of Object.entries(filters)) {
+        const { ms, text } = await plan(list(`${scopes[role]} and ${where}`));
+        if (index !== null) expectIndex(text, index, `${role} ${name}`);
         expect(ms, `${role} ${name}`).toBeLessThan(150);
       }
     },
   );
 
-  it('reads the card applications, the history and the merged ids by index', async () => {
-    const id = `'${perfId('candidate:7')}'::uuid`;
-    for (const [query, index] of [
-      [
-        `select id, stage from app.application a where a.candidate_id = ${id} and a.deleted_at is null order by a.created_at desc`,
-        'application_candidate_idx',
-      ],
-      [
-        `select id, type from app.entity_event where candidate_id = any(array[${id}]) order by occurred_at desc, id desc limit 31`,
-        'entity_event_candidate_idx',
-      ],
-      [
-        `select id from app.candidate where merged_into_id = ${id}`,
-        'candidate_merged_into_idx',
-      ],
-    ] as const) {
-      const { text, ms } = await plan(query);
-      expect(text).toContain(index);
-      expect(ms).toBeLessThan(50);
-    }
+  const candidateId = `'${perfId('candidate:9')}'::uuid`;
+  it.each<[string, string, string]>([
+    [
+      'card applications',
+      `select id, stage from app.application where candidate_id = ${candidateId} and deleted_at is null order by created_at desc`,
+      'application_candidate_idx',
+    ],
+    [
+      'history',
+      `select id, type from app.entity_event where candidate_id = any(array[${candidateId}]) order by occurred_at desc, id desc limit 31`,
+      'entity_event_candidate_idx',
+    ],
+    [
+      'merged ids',
+      `select id from app.candidate where merged_into_id = ${candidateId}`,
+      'candidate_merged_into_idx',
+    ],
+    [
+      'transfers',
+      `select id from app.candidate_vertical_transfer where candidate_id = ${candidateId} order by transferred_at desc`,
+      'candidate_vertical_transfer_candidate_idx',
+    ],
+    [
+      'transfer of an event',
+      `select id from app.candidate_vertical_transfer where event_id = 1`,
+      'candidate_vertical_transfer_event_uq',
+    ],
+    [
+      'public number',
+      `select id from app.candidate where public_no = 77`,
+      'candidate_public_no_uq',
+    ],
+    [
+      'photo owner',
+      `select id from app.candidate where photo_file_id = ${candidateId}`,
+      'candidate_photo_file_uq',
+    ],
+    [
+      'dedupe email',
+      `select id from app.candidate where email_normalized = 'demo.candidate.10009@example.com' and deleted_at is null and purged_at is null`,
+      'candidate_email_uq',
+    ],
+    [
+      'dedupe phone',
+      `select id from app.candidate where phone_e164 = '+380000010009' and deleted_at is null and purged_at is null`,
+      'candidate_phone_uq',
+    ],
+    [
+      'dedupe telegram',
+      `select id from app.candidate where telegram_normalized = 'demo_cand_10009' and deleted_at is null and purged_at is null`,
+      'candidate_telegram_uq',
+    ],
+    [
+      'dedupe linkedin',
+      `select id from app.candidate where linkedin_normalized = 'linkedin.com/in/demo-candidate-10009' and deleted_at is null and purged_at is null`,
+      'candidate_linkedin_uq',
+    ],
+    [
+      'rare tag',
+      `select id from app.candidate c where tags && array['Рідкісний'] and deleted_at is null`,
+      'candidate_tags_idx',
+    ],
+    [
+      'sourcer list',
+      list(`c.sourcer_id = ${REC}`),
+      'candidate_sourcer_activity_idx',
+    ],
+    [
+      'deleted archive',
+      `select id from app.candidate where vertical_id = ${V} and deleted_at is not null order by deleted_at desc, id desc limit 51`,
+      'candidate_deleted_idx',
+    ],
+    [
+      'owner applications',
+      `select candidate_id from app.application where owner_id = ${REC} and deleted_at is null`,
+      'application_owner_idx',
+    ],
+    [
+      'sourcer applications',
+      `select id from app.application where sourcer_id = ${REC} and deleted_at is null order by created_at desc, id desc limit 51`,
+      'application_sourcer_idx',
+    ],
+    [
+      'team lead applications',
+      `select candidate_id from app.application where team_lead_id = ${LEAD} and max_stage_reached >= 3 and deleted_at is null`,
+      'application_team_lead_idx',
+    ],
+    [
+      'polygraph and later',
+      `select candidate_id from app.application where vertical_id = ${V} and max_stage_reached >= 5 and deleted_at is null`,
+      'application_vertical_stage_idx',
+    ],
+  ])('%s reads its index', async (_, query, index) => {
+    const { text, ms } = await plan(query);
+    expectIndex(text, index, query);
+    expect(ms).toBeLessThan(50);
+  });
+
+  it('defines exactly the C1 indexes: keys, direction, predicate, uniqueness', async () => {
+    const rows =
+      await db.admin`select indexname, indexdef from pg_indexes where schemaname = 'app'
+      and tablename in ('candidate', 'application', 'candidate_vertical_transfer')`;
+    const actual = rows.map((r) => {
+      const definition = r.indexdef as string;
+      const unique = definition.startsWith('CREATE UNIQUE ') ? 'UNIQUE ' : '';
+      return [
+        r.indexname as string,
+        unique + definition.replace(/^.*? USING /, ''),
+      ];
+    });
+    expect(Object.fromEntries(actual)).toEqual(INDEXES);
   });
 });

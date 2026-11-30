@@ -260,7 +260,7 @@ As a **Recruiter**, I want to link my candidate to a vacancy, so that work on th
 
 **Acceptance criteria**
 
-- Given Олена (Гемблінг, owner `recruiter1`) and V-0007 `OPEN` assigned to `recruiter1`, When he picks V-0007 in «Додати до вакансії» on 20.11.2026, Then an application is created: stage `NEW`, `source_type = DIRECT`, `vertical`/`position`/`team_lead` copied from the vacancy, `sourcer_id` = candidate sourcer, `owner_id` = the candidate's sourcer if active **and** Recruiter/Head Recruiter in the candidate's vertical, otherwise «Відповідальний» (`candidate.owner_id`) if eligible, otherwise the recruiter the actor picks (active REC/HREC of the vertical, accepted invite; others → 400 `OWNER_NOT_ELIGIBLE`) (D142; ADR-021 decision 12, D148), `max_stage_reached = 1`, `stage_entered_at` = now; candidate status becomes «Активний»; candidate `last_activity_at` updated (new application = activity, D8).
+- Given Катерина Бойко (Гемблінг, «Резерв», owner `recruiter1`) and V-0001 `OPEN` assigned to `recruiter1`, When he picks V-0001 in «Додати до вакансії» on 20.11.2026, Then an application is created: stage `NEW`, `source_type = DIRECT`, `vertical`/`position`/`team_lead` copied from the vacancy, `sourcer_id` = candidate sourcer, `owner_id` = the candidate's sourcer if active **and** Recruiter/Head Recruiter in the candidate's vertical, otherwise «Відповідальний» (`candidate.owner_id`) if eligible, otherwise the recruiter the actor picks (active REC/HREC of the vertical, accepted invite; others → 400 `OWNER_NOT_ELIGIBLE`) (D142; ADR-021 decision 12, D148), `max_stage_reached = 1`, `stage_entered_at` = now; candidate status becomes «Активний»; candidate `last_activity_at` updated (new application = activity, D8).
 - Given a recruiter-initiated vacancy without a Team Lead, Then adding is allowed (D77 only blocks submission/routing).
 - Given the candidate already has an active application in the same routing group (position + vertical), Then 409 `ACTIVE_APPLICATION_IN_GROUP` (ROUTE-06); if that vacancy is not visible to the actor, the message does not name it.
 - Given a vacancy of another vertical, Then 409 `CANDIDATE_VERTICAL_MISMATCH` (CAND-06); the picker never offers it.
@@ -280,7 +280,7 @@ As a **Recruiter (application owner), Head Recruiter of the vertical or Admin**,
 
 **Acceptance criteria**
 
-- Given Олена's application on V-0007 at `NEW` (owner `recruiter1`), When `recruiter1` chooses «Відмова» with a reason, Then the state machine (`server/domain/pipeline/`) moves `NEW → REJECTED`; `closed_at`, reason stored; vacancy counter `NEW` −1 in the same transaction; `application.stage_changed {from: NEW, to: REJECTED}` on candidate and vacancy timelines; audit; Олена returns to «Резерв» if no other active application.
+- Given Олена's application on V-0001 at `NEW` (owner `recruiter1`), When `recruiter1` chooses «Відмова» with a reason, Then the state machine (`server/domain/pipeline/`) moves `NEW → REJECTED`; `closed_at`, reason stored; vacancy counter `NEW` −1 in the same transaction; `application.stage_changed {from: NEW, to: REJECTED}` on candidate and vacancy timelines; audit; Олена returns to «Резерв» if no other active application.
 - Given «Самовідвід», Then `NEW → WITHDRAWN` the same way.
 - Given the application is at any stage other than `NEW` (seed, D138), Then no control; API 409 (Phase 3 transitions).
 - Given two users close the same application at once, Then one succeeds, the other gets 409 `STALE_STATE`.
@@ -294,8 +294,8 @@ As a **user who can open a vacancy**, I want its candidates and stage counts, so
 
 **Acceptance criteria**
 
-- Given V-0007 with 6 applications (2 `NEW` by recruiter1, 1 `NEW` by recruiter2, Ігор at `PROBATION`, Марія at `POLYGRAPH`, 1 rejected), When Admin/Head Recruiter opens it, Then mini-funnel shows all active stages from the stage counters and the list shows all 6 (filter «Активні / Завершені»).
-- Given `recruiter1` (assigned) opens V-0007, Then counts and rows include only applications he owns or sourced (scoped live counts, ADR-008) — recruiter2's `NEW` is not counted.
+- Given V-0001 with 6 applications (2 `NEW` by recruiter1, 1 `NEW` by recruiter2, Ігор at `PROBATION`, Марія at `POLYGRAPH`, 1 rejected), When Admin/Head Recruiter opens it, Then mini-funnel shows all active stages from the stage counters and the list shows all 6 (filter «Активні / Завершені»).
+- Given `recruiter1` (assigned) opens V-0001, Then counts and rows include only applications he owns or sourced (scoped live counts, ADR-008) — recruiter2's `NEW` is not counted.
 - Given `vasyl.tl@demo`, Then only applications ≥ `SUBMITTED_TO_TL` are counted/listed; given `hr@demo`, only ≥ `POLYGRAPH`.
 - Given a row, Then ПІБ, stage chip, owner, last activity, probation marker; contact fields never; click opens the candidate card on that application.
 - (negative) No total, tooltip, CSV or API field reveals the unscoped count to Recruiter/TL/HR.
@@ -348,7 +348,7 @@ As a **Recruiter assigned to a vacancy**, I want to pick pool candidates from th
 
 **Acceptance criteria**
 
-- Given V-0007, When `recruiter1` opens «Запропонувати з резерву», Then a searchable picker lists pool candidates of the vacancy vertical within his scope, excluding those blocked by ROUTE-06; choosing one runs STORY-CAND-03-1.
+- Given V-0001, When `recruiter1` opens «Запропонувати з резерву», Then a searchable picker lists pool candidates of the vacancy vertical within his scope, excluding those blocked by ROUTE-06; choosing one runs STORY-CAND-03-1.
 - Given Head Recruiter, Then all pool candidates of the vertical.
 - (negative) TL/HR/Head HR do not get the action; Recruiter on a vacancy he only reads via D53 does not get it (read-only).
 

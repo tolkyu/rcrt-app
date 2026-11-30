@@ -163,6 +163,40 @@ describe('migration 0017 reference data and metadata [ADR-021, DG-20, VIS-01]', 
   });
 });
 
+describe('client roles on hosted default privileges [N-11, VIS-01]', () => {
+  it('holds nothing on the 0017 tables, sequence and functions', async () => {
+    const hosted = await createTemporaryDatabase(async (admin) => {
+      await admin.unsafe(`do $$ begin
+        if not exists (select from pg_roles where rolname = 'app_migrator') then
+          raise exception 'app_migrator is missing';
+        end if;
+        if not exists (select from pg_roles where rolname = 'service_role') then
+          create role service_role nologin;
+        end if;
+        alter default privileges for role app_migrator grant all on tables to anon, authenticated, service_role;
+        alter default privileges for role app_migrator grant all on sequences to anon, authenticated, service_role;
+        alter default privileges for role app_migrator grant execute on functions to anon, authenticated, service_role;
+      end $$`);
+    });
+    try {
+      const granted = await hosted.admin`
+        select c.relname as name, acl.grantee::regrole::text as role from pg_class c
+        cross join lateral aclexplode(c.relacl) acl
+        where c.relnamespace = 'app'::regnamespace and c.relname in
+          ('candidate', 'application', 'candidate_vertical_transfer', 'rejection_reason', 'candidate_public_no_seq')
+          and acl.grantee::regrole::text in ('anon', 'authenticated', 'service_role')
+        union select p.proname, acl.grantee::regrole::text from pg_proc p
+        cross join lateral aclexplode(p.proacl) acl
+        where p.pronamespace = 'app'::regnamespace
+          and p.proname in ('stage_rank', 'application_candidate_vertical', 'candidate_vertical_guard')
+          and acl.grantee::regrole::text in ('anon', 'authenticated', 'service_role')`;
+      expect(granted).toEqual([]);
+    } finally {
+      await hosted.drop();
+    }
+  });
+});
+
 describe('candidate constraints [CAND-01, CAND-02, CAND-05, ARCH-03]', () => {
   it.each<[string, Row]>([
     ['candidate_name_chk', { full_name: null }],
@@ -396,6 +430,78 @@ describe('vertical consistency triggers [CAND-06, D50]', () => {
             .toBeGreaterThan(0);
         });
         await loser;
+      } finally {
+        await rival.end();
+      }
+    },
+  );
+
+  it.each<[string, Row]>([
+    ['deleted', { deleted_at: at, deleted_by: owner, delete_reason: 'Дубль' }],
+    [
+      'purged',
+      { full_name: null, deleted_at: at, deleted_by: owner, purged_at: at },
+    ],
+    ['merged', { merged_into_id: 'another' }],
+  ])('refuses an application on a %s candidate', (_, values) =>
+    isolated(async (tx) => {
+      const target = values.merged_into_id ? await addCandidate(tx) : null;
+      const row = target ? { merged_into_id: target } : values;
+      const gone = await addCandidate(tx, row);
+      const refusal = { code: 'P0001', message: 'CANDIDATE_NOT_AVAILABLE' };
+      await refuses(tx, (inner) => addApplication(inner, gone), refusal);
+      const own = await addApplication(tx, await addCandidate(tx));
+      await refuses(
+        tx,
+        (inner) =>
+          inner`update app.application set candidate_id = ${gone} where id = ${own}`,
+        refusal,
+      );
+      const foreign = await addCandidate(tx, {
+        ...row,
+        vertical_id: DEMO_VERTICALS.crypto,
+      });
+      await refuses(tx, (inner) => addApplication(inner, foreign), {
+        code: 'P0001',
+        message: 'CANDIDATE_VERTICAL_MISMATCH',
+      });
+    }),
+  );
+
+  it.each(['insert', 'delete'])(
+    'orders an application insert against a soft delete when the %s goes first',
+    async (winner) => {
+      const id = await addCandidate(db.admin);
+      const remove = (sql: ISql) =>
+        sql`update app.candidate set deleted_at = ${at}, deleted_by = ${owner}, delete_reason = 'Дубль' where id = ${id}`;
+      const insert = (sql: ISql) => addApplication(sql, id);
+      const [first, second] =
+        winner === 'insert' ? [insert, remove] : [remove, insert];
+      const rival = connectTestDatabase(db.source.DATABASE_MIGRATION_URL);
+      let outcome: Promise<string> = Promise.resolve('not started');
+      try {
+        await rival.begin(async (tx) => {
+          const [me] = await tx`select pg_backend_pid() as pid`;
+          await first(tx);
+          outcome = Promise.resolve(second(db.admin)).then(
+            () => 'done',
+            (error: Error) => error.message,
+          );
+          await expect
+            .poll(
+              async () =>
+                (
+                  await db.runtime`select count(*)::int as n from pg_locks l
+                  where not l.granted and ${me!.pid}::int = any(pg_blocking_pids(l.pid))`
+                )[0]!.n,
+              { timeout: 10_000 },
+            )
+            .toBeGreaterThan(0);
+        });
+        // D65: a delete never touches applications, so only the late insert loses.
+        expect(await outcome).toBe(
+          winner === 'insert' ? 'done' : 'CANDIDATE_NOT_AVAILABLE',
+        );
       } finally {
         await rival.end();
       }

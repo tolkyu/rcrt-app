@@ -99,6 +99,7 @@ describe('candidate demo seed [STORY-SEED-3, D138]', () => {
     const [first, second] = await applicationsOf('routed-chain');
     expect(first).toMatchObject({
       vacancy_id: demoVacancyId('vasyl-facebook-senior'),
+      source_type: 'POSITION',
       stage: 'REJECTED',
       routed: true,
       max_stage_reached: 3,
@@ -110,6 +111,42 @@ describe('candidate demo seed [STORY-SEED-3, D138]', () => {
       routed_from_application_id: demoApplicationId('routed-chain', 0),
       tl_decision: 'PENDING',
     });
+  });
+
+  it('repeats the stored source type and owner in application.created [ROUTE-08]', async () => {
+    const bad =
+      await db.admin`select e.id from app.entity_event e join app.application a on a.id = e.application_id
+      where e.type = 'application.created'
+        and (e.payload->>'sourceType' <> a.source_type or e.payload->>'ownerId' <> a.owner_id::text)`;
+    expect(bad).toEqual([]);
+  });
+
+  it('lets a Team Lead pass probation only after 30 Kyiv days [PROB-03]', async () => {
+    const passes =
+      await db.admin`select (p.occurred_at at time zone 'Europe/Kyiv')::date
+        - (s.occurred_at at time zone 'Europe/Kyiv')::date as days
+      from app.entity_event p
+      join app.user_role r on r.user_id = p.actor_id and r.role = 'TEAM_LEAD' and r.vertical_id = p.vertical_id
+      join app.entity_event s on s.application_id = p.application_id and s.payload->>'to' = 'PROBATION'
+      where p.payload->>'to' = 'PROBATION_PASSED'`;
+    expect(passes.length).toBeGreaterThan(0);
+    for (const { days } of passes) expect(days).toBeGreaterThanOrEqual(30);
+  });
+
+  it('keeps hires below the headcount of every OPEN or ON_HOLD vacancy and within it elsewhere [VAC-02, T20]', async () => {
+    const full =
+      await db.admin`select v.id from app.vacancy v join app.application a on a.vacancy_id = v.id
+      where a.max_stage_reached >= 7 and v.deleted_at is null
+      group by v.id having count(*) > v.headcount - case when v.status in ('OPEN', 'ON_HOLD') then 1 else 0 end`;
+    expect(full).toEqual([]);
+  });
+
+  it('gives a failed probation a reason text, kept out of the payload', async () => {
+    const rows = await db.admin`select p.data from app.entity_event e
+      left join app.entity_event_pii p on p.event_id = e.id where e.payload->>'to' = 'PROBATION_FAILED'`;
+    expect(rows.length).toBeGreaterThan(0);
+    for (const { data } of rows)
+      expect(data).toEqual({ comment: expect.stringMatching(/\S{3,}/) });
   });
 
   it('builds fixtures XP (day 35 of 90), XN, XA and XD', async () => {
@@ -144,6 +181,13 @@ describe('candidate demo seed [STORY-SEED-3, D138]', () => {
     expect(bad).toEqual([]);
   });
 
+  it('routes only to a vacancy of the same position [ROUTE-01]', async () => {
+    const [row] = await db.admin`select count(*)::int as routed,
+      count(*) filter (where source.position_id <> a.position_id or source.vacancy_id = a.vacancy_id)::int as bad
+      from app.application a join app.application source on source.id = a.routed_from_application_id`;
+    expect(row).toEqual({ routed: 1, bad: 0 });
+  });
+
   it('records a chain that ends at the stored stage, with the allowed event types only', async () => {
     const types =
       await db.admin`select distinct type from app.entity_event where candidate_id is not null order by 1`;
@@ -156,15 +200,19 @@ describe('candidate demo seed [STORY-SEED-3, D138]', () => {
     const bad = await db.admin`
       with chain as (
         select e.*, lag(e.payload->>'to') over w as previous, row_number() over w as n,
-          row_number() over (partition by e.application_id order by e.id desc) as tail
-        from app.entity_event e where e.application_id is not null
+          row_number() over (partition by e.application_id order by e.id desc) as tail,
+          case when a.source_type = 'ROUTED' then 'SUBMITTED_TO_TL' else 'NEW' end as initial,
+          a.stage, a.candidate_id as a_candidate, a.vacancy_id as a_vacancy, a.vertical_id as a_vertical,
+          a.closed_reason_code
+        from app.application a join app.entity_event e on e.application_id = a.id
         window w as (partition by e.application_id order by e.id)
       )
-      select c.id from chain c join app.application a on a.id = c.application_id
+      select id from chain c
       where (c.n = 1) <> (c.type = 'application.created')
-        or (c.tail = 1 and c.type = 'application.stage_changed' and c.payload->>'to' <> a.stage)
-        or (c.n > 2 and c.payload->>'from' <> c.previous)
-        or c.candidate_id <> a.candidate_id or c.vacancy_id <> a.vacancy_id or c.vertical_id <> a.vertical_id`;
+        or (c.n > 1 and c.payload->>'from' is distinct from coalesce(c.previous, c.initial))
+        or (c.tail = 1 and coalesce(c.payload->>'to', c.initial) <> c.stage)
+        or (c.payload->>'to' = 'REJECTED' and c.payload->>'reasonCode' is distinct from c.closed_reason_code)
+        or (c.candidate_id, c.vacancy_id, c.vertical_id) is distinct from (c.a_candidate, c.a_vacancy, c.a_vertical)`;
     expect(bad).toEqual([]);
   });
 

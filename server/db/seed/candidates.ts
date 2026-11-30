@@ -29,6 +29,7 @@ export const PROGRESSION = [
 ] as const satisfies readonly Progress[];
 
 const DAY = 86_400_000;
+const HIRED_RANK = 7;
 
 /** Every step from NEW to the final stage, spread evenly between the two instants (ms precision). */
 export function stagePath(
@@ -94,6 +95,7 @@ const CREATIVE = 'recruiter-initiated-creative';
 
 interface SeedApplication {
   vacancy: string;
+  sourceType?: 'POSITION';
   reached: Progress;
   from: Date;
   to: Date;
@@ -101,6 +103,8 @@ interface SeedApplication {
   end?: 'REJECTED' | 'WITHDRAWN' | 'PROBATION_FAILED';
   reason?: string;
   comment?: string;
+  /** Start of probation; only the steps before it are spread evenly. */
+  probationFrom?: Date;
   routed?: true;
   routedFrom?: number;
 }
@@ -177,6 +181,7 @@ export const DEMO_CANDIDATES: readonly SeedCandidate[] = [
         'PROBATION_PASSED',
         new Date('2026-07-06T08:00:00.000Z'),
         new Date('2026-11-06T09:00:00.000Z'),
+        { probationFrom: new Date('2026-10-01T07:00:00.000Z') },
       ),
     ],
   },
@@ -196,7 +201,11 @@ export const DEMO_CANDIDATES: readonly SeedCandidate[] = [
         'PROBATION',
         new Date('2026-08-17T09:00:00.000Z'),
         kyiv('2026-11-05T17:20:00'),
-        { end: 'PROBATION_FAILED' },
+        {
+          end: 'PROBATION_FAILED',
+          comment:
+            'Не виконав план першого місяця після двох зустрічей з тімлідом.',
+        },
       ),
     ],
   },
@@ -280,6 +289,7 @@ export const DEMO_CANDIDATES: readonly SeedCandidate[] = [
           end: 'REJECTED',
           reason: 'TL_DECLINED_PROFILE',
           comment: 'Потрібен більший досвід із великими бюджетами.',
+          sourceType: 'POSITION',
           routed: true,
         },
       ),
@@ -789,6 +799,24 @@ export async function seedDemoCandidates(
         return event.id;
       };
 
+      // These hires need seats the vacancy seed does not know about; an OPEN or ON_HOLD vacancy keeps one free (VAC-02).
+      const hires = new Map<string, number>();
+      for (const c of DEMO_CANDIDATES)
+        for (const a of c.applications ?? [])
+          if (PROGRESSION.indexOf(a.reached) + 1 >= HIRED_RANK)
+            hires.set(a.vacancy, (hires.get(a.vacancy) ?? 0) + 1);
+      for (const [key, count] of hires) {
+        const vacancy = vacancyById.get(demoVacancyId(key));
+        if (!vacancy) continue;
+        const seats =
+          count + (['OPEN', 'ON_HOLD'].includes(vacancy.status) ? 1 : 0);
+        if (vacancy.headcount < seats)
+          await tx
+            .update(schema.vacancy)
+            .set({ headcount: seats })
+            .where(eq(schema.vacancy.id, vacancy.id));
+      }
+
       for (const [index, c] of DEMO_CANDIDATES.entries()) {
         const id = demoCandidateId(c.key);
         if (existing.has(id)) continue;
@@ -833,7 +861,14 @@ export async function seedDemoCandidates(
             );
           const applicationId = demoApplicationId(c.key, n);
           const end = a.end ?? a.reached;
-          const full = stagePath(a.reached, end, a.from, a.to);
+          const full = a.probationFrom
+            ? [
+                ...stagePath('PROBATION', 'PROBATION', a.from, a.probationFrom),
+                { stage: end, at: a.to },
+              ]
+            : stagePath(a.reached, end, a.from, a.to);
+          const sourceType =
+            a.routedFrom === undefined ? (a.sourceType ?? 'DIRECT') : 'ROUTED';
           // A routed application is created at SUBMITTED_TO_TL (RT-02).
           const path = a.routedFrom === undefined ? full : full.slice(2);
           const rank = PROGRESSION.indexOf(a.reached) + 1;
@@ -854,7 +889,7 @@ export async function seedDemoCandidates(
             maxStageReached: rank,
             ownerId,
             sourcerId: ownerId,
-            sourceType: a.routedFrom === undefined ? 'DIRECT' : 'ROUTED',
+            sourceType,
             routed: a.routed ?? false,
             routedFromApplicationId:
               a.routedFrom === undefined
@@ -892,7 +927,7 @@ export async function seedDemoCandidates(
                 type: 'application.created',
                 payload: {
                   vacancyId: vacancy.id,
-                  sourceType: a.routedFrom === undefined ? 'DIRECT' : 'ROUTED',
+                  sourceType,
                   ownerId,
                 },
               });

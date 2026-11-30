@@ -192,6 +192,23 @@ function organisation() {
 
 type Organisation = ReturnType<typeof organisation>;
 
+/** ARCH-04 purge result for the stub rows. */
+const PURGED: Partial<Insert<typeof schema.candidate>> = {
+  fullName: null,
+  email: null,
+  emailNormalized: null,
+  phone: null,
+  phoneE164: null,
+  telegram: null,
+  telegramNormalized: null,
+  linkedinUrl: null,
+  linkedinNormalized: null,
+  currentTitle: null,
+  tags: [],
+  searchName: '',
+  searchContacts: '',
+};
+
 /** i mod 10: 0 = no application, 1–5 = one, 6–9 = two; 1, 2, 6 and 7 hold the active one, 7 is a routed chain. */
 function candidateBundle(i: number, org: Organisation, next: () => number) {
   const now = fixedClockNow().getTime();
@@ -240,6 +257,13 @@ function candidateBundle(i: number, org: Organisation, next: () => number) {
     const path = routedIn ? full.slice(2) : full;
     const created = path[0]?.at ?? new Date(cursor);
     const applicationId = perfId(`application:${i}:${n}`);
+    const sourceType = routedIn ? 'ROUTED' : routedAway ? 'POSITION' : 'DIRECT';
+    const closedReasonCode =
+      end === 'REJECTED'
+        ? routedAway
+          ? 'TL_DECLINED_PROFILE'
+          : 'SALARY_MISMATCH'
+        : null;
     applications.push({
       id: applicationId,
       candidateId: id,
@@ -251,17 +275,12 @@ function candidateBundle(i: number, org: Organisation, next: () => number) {
       maxStageReached: rank,
       ownerId,
       sourcerId: ownerId,
-      sourceType: routedIn ? 'ROUTED' : 'DIRECT',
+      sourceType,
       tlDecision: rank < 3 ? null : rank === 3 ? 'PENDING' : 'ACCEPTED',
       tlDecidedAt: full.find((s) => s.stage === 'TL_INTERVIEW')?.at ?? null,
       routed: routedAway,
       routedFromApplicationId: routedIn ? perfId(`application:${i}:0`) : null,
-      closedReasonCode:
-        end === 'REJECTED'
-          ? routedAway
-            ? 'TL_DECLINED_PROFILE'
-            : 'SALARY_MISMATCH'
-          : null,
+      closedReasonCode,
       closedAt: active ? null : new Date(to),
       closedBy: active ? null : ownerId,
       submittedAt: full.find((s) => s.stage === 'SUBMITTED_TO_TL')?.at ?? null,
@@ -285,11 +304,18 @@ function candidateBundle(i: number, org: Organisation, next: () => number) {
         subjectType: 'application',
         subjectId: applicationId,
         payload: previous
-          ? { v: 1, from: previous.stage, to: step.stage }
+          ? {
+              v: 1,
+              from: previous.stage,
+              to: step.stage,
+              ...(step.stage === 'REJECTED'
+                ? { reasonCode: closedReasonCode }
+                : {}),
+            }
           : {
               v: 1,
               vacancyId: vacancy.id,
-              sourceType: routedIn ? 'ROUTED' : 'DIRECT',
+              sourceType,
               ownerId,
             },
       });
@@ -298,7 +324,13 @@ function candidateBundle(i: number, org: Organisation, next: () => number) {
   }
 
   const fullName = `${pick(FIRST, Math.floor(next() * FIRST.length))} ${pick(LAST, Math.floor(next() * LAST.length))}`;
-  const contacts = syntheticContacts(CONTACT_OFFSET + i);
+  // +38000 is unassigned: 50k numbers do not fit the fictional demo block (SEC B-1).
+  const phone = `+38000${String(CONTACT_OFFSET + i).padStart(7, '0')}`;
+  const contacts = {
+    ...syntheticContacts(CONTACT_OFFSET + i),
+    phone,
+    phoneE164: phone,
+  };
   const changedAt = new Date(cursor + 1_000);
   const candidate: Insert<typeof schema.candidate> = {
     id,
@@ -311,27 +343,32 @@ function candidateBundle(i: number, org: Organisation, next: () => number) {
     createdBy: ownerId,
     createdAt,
     updatedAt: changedAt,
-    ...(purged
-      ? { purgedAt: changedAt, purgedBy: headId }
-      : {
-          fullName,
-          ...contacts,
-          ...candidateSearchKeys({ fullName, ...contacts }),
-          currentTitle: pick(TAGS, i),
-          tags: [pick(TAGS, i), pick(TAGS, i + 3)],
-        }),
-    ...(deleted
-      ? {
-          deletedAt: changedAt,
-          deletedBy: headId,
-          deleteReason: purged ? null : 'Запит кандидата',
-        }
-      : {}),
+    fullName,
+    ...contacts,
+    ...candidateSearchKeys({ fullName, ...contacts }),
+    currentTitle: pick(TAGS, i),
+    tags: [
+      pick(TAGS, i),
+      pick(TAGS, i + 3),
+      ...(i % 1_000 === 1 ? ['Рідкісний'] : []),
+    ],
   };
+  /** Applied after the applications, which a gone candidate refuses. */
+  const removal: Partial<Insert<typeof schema.candidate>> | null = deleted
+    ? {
+        deletedAt: changedAt,
+        deletedBy: headId,
+        ...(purged
+          ? { ...PURGED, purgedAt: changedAt, purgedBy: headId }
+          : { deleteReason: 'Запит кандидата' }),
+      }
+    : null;
   return {
+    index: i,
     candidate,
     applications,
     events,
+    removal,
     transferredAt: transferred ? changedAt : null,
   };
 }
@@ -380,8 +417,19 @@ export async function seedPerf(
           await tx.insert(schema.application).values(applications);
         const events = bundles.flatMap((b) => b.events);
         if (events.length) await tx.insert(schema.entityEvent).values(events);
-        for (const { candidate, transferredAt: at } of bundles)
-          if (at) await transfer(tx, candidate, at);
+        for (const {
+          index,
+          candidate,
+          removal,
+          transferredAt: at,
+        } of bundles) {
+          if (removal && candidate.id)
+            await tx
+              .update(schema.candidate)
+              .set(removal)
+              .where(eq(schema.candidate.id, candidate.id));
+          if (at) await transfer(tx, index, candidate, at);
+        }
       }
     });
     await client`analyze app.vertical, app.app_user, app.user_role, app.position, app.vacancy,
@@ -397,6 +445,7 @@ type Tx = Parameters<
 
 async function transfer(
   tx: Tx,
+  index: number,
   candidate: Insert<typeof schema.candidate>,
   at: Date,
 ): Promise<void> {
@@ -429,6 +478,7 @@ async function transfer(
     .set({ verticalId: toVerticalId, ownerId: newOwnerId, version: 2 })
     .where(eq(schema.candidate.id, id));
   await tx.insert(schema.candidateVerticalTransfer).values({
+    id: perfId(`transfer:${index}`),
     candidateId: id,
     fromVerticalId: verticalId,
     toVerticalId,
