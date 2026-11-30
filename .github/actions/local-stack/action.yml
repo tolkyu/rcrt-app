@@ -17,4 +17,4 @@ runs:
       shell: bash
       env:
         APP_ENV: local
-      run: pnpm db:migrate && pnpm db:provision:local && pnpm db:seed && pnpm db:seed:auth && pnpm db:seed:vacancies
+      run: pnpm db:migrate && pnpm db:provision:local && pnpm db:seed && pnpm db:seed:auth && pnpm db:seed:vacancies && pnpm db:seed:candidates
