@@ -315,12 +315,20 @@ test.describe('published vacancy content [VAC-01, VAC-08, D133, ADR-020]', () =>
       'href',
       'https://example.com/recruiting',
     );
+    // ProseMirror adopts a moved DOM selection in its own selectionchange listener (registered first), so a listener armed here runs after it; reading the DOM selection alone would let Enter replace the stale state selection.
+    const adopted = await description.evaluateHandle((element) => ({
+      done: new Promise<boolean>((resolve) => {
+        const doc = element.ownerDocument;
+        const onChange = () => {
+          if (!doc.getSelection()?.isCollapsed) return;
+          doc.removeEventListener('selectionchange', onChange);
+          resolve(true);
+        };
+        doc.addEventListener('selectionchange', onChange);
+      }),
+    }));
     await description.press('ControlOrMeta+End');
-    await expect
-      .poll(() =>
-        description.evaluate(() => window.getSelection()?.isCollapsed),
-      )
-      .toBe(true);
+    await adopted.evaluate((handle) => handle.done);
     await description.press('Enter');
     await description.pressSequentially('Другий абзац');
     expect(sent).toHaveLength(0);
