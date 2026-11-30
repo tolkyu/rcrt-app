@@ -8,6 +8,10 @@ const { pages } = JSON.parse(
 const entries = Object.entries(pages).filter(([route]) =>
   route.endsWith('/page'),
 );
+const vacancyFormRoutes = new Set([
+  '/(app)/vacancies/new/page',
+  '/(app)/vacancies/[vacancyId]/edit/page',
+]);
 if (!entries.length)
   throw new Error('No page entries in the Next.js build manifest');
 
@@ -35,7 +39,7 @@ const checks = entries.map(([route, files]) => {
       ),
     ],
     gzip: true,
-    limit: '180 kB',
+    limit: vacancyFormRoutes.has(route) ? '185 kB' : '180 kB',
   };
 });
 

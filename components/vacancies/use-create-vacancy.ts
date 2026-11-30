@@ -3,8 +3,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
+import {
+  conditionsAttempt,
+  type ConditionsReadiness,
+} from './use-conditions-readiness';
 import type { LeaveGuardHandle } from '@/components/ui/use-leave-guard';
 import { useSubmitLifecycle } from '@/components/vacancies/use-submit-lifecycle';
 import {
@@ -14,6 +18,8 @@ import {
 import { loadSubmit, type SubmitModule } from '@/lib/vacancy-form-load';
 import type { FinalFailure } from '@/lib/vacancy-form-submit';
 import type { CreateVacancyBody } from '@/lib/schemas/vacancy';
+import type { FormContentHandle } from '@/lib/vacancy-content-form';
+import { contentAttempt } from '@/lib/vacancy-content-form';
 
 export type CreateAlert = 'draftLimit' | 'verticalUnavailable' | null;
 
@@ -25,6 +31,8 @@ export function useCreateVacancy({
   form: { handleSubmit, setError, subscribe },
   modeRef,
   guard,
+  content,
+  conditions,
 }: {
   form: Pick<
     UseFormReturn<VacancyFormValues>,
@@ -32,6 +40,9 @@ export function useCreateVacancy({
   >;
   modeRef: RefObject<VacancyFormMode>;
   guard: RefObject<LeaveGuardHandle | null>;
+  /** The lazy «Опис»/«Вимоги» fields; absent until their chunk loads, when nothing can have been typed in them. */
+  content: RefObject<FormContentHandle | null>;
+  conditions: ConditionsReadiness;
 }) {
   const t = useTranslations('vacancyForm');
   const tVacancies = useTranslations('vacancies');
@@ -47,6 +58,13 @@ export function useCreateVacancy({
     loadLib: loadSubmit,
   });
   const { mounted, feedback, invalidFields, setPendingMode, unlock } = life;
+  const generation = useRef(0);
+  useLayoutEffect(
+    () => () => {
+      generation.current += 1;
+    },
+    [],
+  );
 
   const showFailure = (
     lib: SubmitModule,
@@ -67,14 +85,33 @@ export function useCreateVacancy({
       retry,
     );
 
-  const send = async (lib: SubmitModule, body: CreateVacancyBody) => {
+  const send = async (
+    lib: SubmitModule,
+    body: CreateVacancyBody,
+    canContinue: () => boolean,
+    ownsAttempt: () => boolean,
+  ) => {
+    if (!canContinue()) {
+      if (ownsAttempt()) unlock();
+      return;
+    }
     setAlert(null);
     setPendingMode(body.mode);
     attempts.current ??= lib.createAttemptKeys();
-    const outcome = await lib.submitCreate(queryClient, attempts.current, body);
+    const outcome = await lib.submitCreate(
+      queryClient,
+      attempts.current,
+      body,
+      canContinue,
+    );
+    if (!ownsAttempt()) return;
+    if (outcome.status === 'cancelled') {
+      unlock();
+      return;
+    }
     if (outcome.status === 'failed') {
       unlock();
-      if (mounted.current)
+      if (canContinue())
         showFailure(
           lib,
           outcome.effect,
@@ -83,14 +120,36 @@ export function useCreateVacancy({
       return;
     }
     // A success stays locked until the page unmounts: a press during the navigation must not create a second vacancy.
-    if (!mounted.current) return;
+    if (!canContinue()) {
+      unlock();
+      return;
+    }
     const href = lib.announceCreated(t, body, outcome.created);
     guard.current?.release();
     router.replace(href);
   };
 
-  const submit = (action: VacancyFormMode) =>
-    life.submit(action, (lib, _values, body) => send(lib, body));
+  const submit = (action: VacancyFormMode) => {
+    const owner = generation.current;
+    const ownsAttempt = () => mounted.current && generation.current === owner;
+    const ready = conditionsAttempt(conditions);
+    const editorsReady = contentAttempt(content);
+    const canContinue = () => ownsAttempt() && ready() && editorsReady();
+    life.submit(
+      action,
+      async (lib, _values, body) => {
+        if (!canContinue()) {
+          if (ownsAttempt()) unlock();
+          return;
+        }
+        const docs = content.current ? content.current.collect() : {};
+        if (docs)
+          await send(lib, { ...body, ...docs }, canContinue, ownsAttempt);
+        else unlock();
+      },
+      canContinue,
+    );
+  };
 
   return {
     submit,

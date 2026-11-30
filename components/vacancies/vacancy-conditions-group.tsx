@@ -1,7 +1,12 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import type { ChangeEvent, FocusEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  type ChangeEvent,
+  type FocusEvent,
+} from 'react';
 import {
   Controller,
   type Control,
@@ -36,19 +41,7 @@ const SALARY_FIELDS = ['salaryMin', 'salaryMax', 'salaryCurrency'] as const;
 const SALARY_HINT_ID = 'vacancy-form-salary-hint';
 
 /** Group «Умови» (VAC-01): optional terms, salary range with currency, probation for the Admin (D115) or its read-only line. */
-export function VacancyConditionsGroup({
-  control,
-  register,
-  setValue,
-  trigger,
-  getFieldState,
-  errors,
-  fieldError,
-  announce,
-  pending,
-  showProbation,
-  normalizeSalary,
-}: {
+export type VacancyConditionsProps = {
   control: Control<VacancyFormValues>;
   register: UseFormRegister<VacancyFormValues>;
   setValue: UseFormSetValue<VacancyFormValues>;
@@ -61,7 +54,38 @@ export function VacancyConditionsGroup({
   showProbation: boolean;
   /** Present once the lazy form module has loaded; until then the amount stays as typed. */
   normalizeSalary: ((text: string) => string) | undefined;
-}) {
+};
+
+export function VacancyConditionsGroup(props: VacancyConditionsProps) {
+  const t = useTranslations('vacancyForm');
+  return (
+    <FormGroup id="vacancy-form-conditions" title={t('conditions')}>
+      <VacancyConditionsBody {...props} />
+    </FormGroup>
+  );
+}
+
+export function VacancyConditionsBody({
+  control,
+  register,
+  setValue,
+  trigger,
+  getFieldState,
+  errors,
+  fieldError,
+  announce,
+  pending,
+  showProbation,
+  normalizeSalary,
+  onReadyChange,
+}: VacancyConditionsProps & { onReadyChange?: (ready: boolean) => void }) {
+  useLayoutEffect(() => {
+    onReadyChange?.(false);
+    return () => onReadyChange?.(false);
+  }, [onReadyChange, showProbation]);
+  useEffect(() => {
+    onReadyChange?.(true);
+  }, [onReadyChange, showProbation]);
   const t = useTranslations('vacancyForm');
   const tVacancies = useTranslations('vacancies');
   const notSpecified: SelectOption = {
@@ -167,7 +191,7 @@ export function VacancyConditionsGroup({
   );
 
   return (
-    <FormGroup id="vacancy-form-conditions" title={t('conditions')}>
+    <>
       <div className="grid items-start gap-6 md:grid-cols-2">
         {optionField('seniority')}
         {optionField('workFormat')}
@@ -272,6 +296,6 @@ export function VacancyConditionsGroup({
           {t('probation.readOnly', { days: VACANCY_PROBATION_DEFAULT })}
         </p>
       )}
-    </FormGroup>
+    </>
   );
 }

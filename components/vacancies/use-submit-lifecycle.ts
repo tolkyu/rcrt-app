@@ -83,26 +83,36 @@ export function useSubmitLifecycle<Lib extends SubmitModule>({
       values: VacancyFormValues,
       body: CreateVacancyBody,
     ) => Promise<void>,
+    canContinue: () => boolean = () => true,
   ) => {
-    if (busyRef.current) return;
+    if (busyRef.current || !canContinue()) return;
     busyRef.current = true;
     modeRef.current = action;
     handleSubmit(
       async (values) => {
+        if (!mountedRef.current || !canContinue()) {
+          unlock();
+          return;
+        }
         fields.clearSummary();
         const loaded = await loadLib();
+        if (!mountedRef.current || !canContinue()) {
+          unlock();
+          return;
+        }
         const parsed = loaded.parseVacancyForm(values, action, filled);
         if (parsed.ok) await run(loaded, values, parsed.body);
         else busyRef.current = false;
       },
       (invalid) => {
         busyRef.current = false;
+        if (!mountedRef.current || !canContinue()) return;
         fields.invalidFields(Object.keys(invalid));
       },
     )().catch(() => {
       // The lazy module itself failed to load, so only static code can speak.
       unlock();
-      speakOffline(() => submit(action, run));
+      if (canContinue()) speakOffline(() => submit(action, run, canContinue));
     });
   };
 

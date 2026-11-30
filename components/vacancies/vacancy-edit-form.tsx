@@ -1,7 +1,8 @@
 'use client';
 
+import type { RichTextAvailability } from '@/components/rich-text/rich-text-editor';
 import { useTranslations } from 'next-intl';
-import { useRef, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { ComboboxOption } from '@/components/ui/combobox';
 import { FormPageLayout } from '@/components/ui/form-page-layout';
@@ -22,10 +23,18 @@ import { useVacancyErrorText } from '@/components/vacancies/use-vacancy-error-te
 import { useVacancyPickers } from '@/components/vacancies/use-vacancy-pickers';
 import { useVacancyResolver } from '@/components/vacancies/use-vacancy-resolver';
 import { VacancyBasicsGroup } from '@/components/vacancies/vacancy-basics-group';
-import { VacancyConditionsGroup } from '@/components/vacancies/vacancy-conditions-group';
-import { VacancyFormError } from '@/components/vacancies/vacancy-form-error';
+import {
+  VacancyConditionsSlot,
+  type ConditionsFrames,
+} from '@/components/vacancies/vacancy-conditions-slot';
+import { useConditionsReadiness } from '@/components/vacancies/use-conditions-readiness';
+import { VacancyFormContentSlot } from '@/components/vacancies/vacancy-form-content-slot';
+import { VacancyFormSummary } from '@/components/vacancies/vacancy-form-summary';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
-import { vacancyFormValues } from '@/lib/vacancy-edit-form';
+import type {
+  ContentDocs,
+  FormContentHandle,
+} from '@/lib/vacancy-content-form';
 import {
   isTitleLengthReady,
   probationFieldShown,
@@ -40,11 +49,16 @@ const NO_VERTICAL_CHANGE = () => undefined;
 /** «Редагування чернетки» (VAC-01, STORY-VAC-01-1): the create form's groups on a saved draft; Save sends only the changed fields, Publish saves them first. */
 export function VacancyEditForm({
   vacancy,
+  initialContent,
+  initialValues,
   vertical,
   initialPositions,
   canManagePositions,
+  conditionsFrames,
 }: {
   vacancy: VacancyDetail;
+  initialContent: ContentDocs;
+  initialValues: VacancyFormValues;
   vertical: {
     id: string;
     name: string;
@@ -53,11 +67,19 @@ export function VacancyEditForm({
   };
   initialPositions?: PositionsSeed;
   canManagePositions: boolean;
+  conditionsFrames: ConditionsFrames;
 }) {
   const t = useTranslations('vacancyForm');
+  const tContent = useTranslations('vacancies.contentEdit');
+  const tStates = useTranslations('states');
+  const conditions = useConditionsReadiness();
   const fieldError = useVacancyErrorText();
   const guard = useRef<LeaveGuardHandle>(null);
   const mode = useRef<VacancyFormMode>('DRAFT');
+  const content = useRef<FormContentHandle | null>(null);
+  const [contentDirty, setContentDirty] = useState(false);
+  const [contentAvailability, setContentAvailability] =
+    useState<RichTextAvailability>('loading');
   const verticals = [vertical];
   const showTeamLead = teamLeadFieldShown(verticals, vertical.id);
   const showProbation = probationFieldShown(verticals, vertical.id);
@@ -68,7 +90,8 @@ export function VacancyEditForm({
     ),
     mode: 'onTouched',
     shouldFocusError: false,
-    defaultValues: vacancyFormValues(vacancy, showProbation),
+    shouldUnregister: false,
+    defaultValues: initialValues,
   });
   const {
     control,
@@ -86,6 +109,9 @@ export function VacancyEditForm({
     modeRef: mode,
     guard,
     vacancy,
+    initialContent,
+    content,
+    conditions: conditions.gate,
     shown: { teamLead: showTeamLead, probation: showProbation },
   });
   const { baseline, lib, feedback, pending } = edit;
@@ -125,12 +151,21 @@ export function VacancyEditForm({
     if (event.target instanceof HTMLInputElement) event.preventDefault();
   };
 
+  if (edit.unavailable)
+    return (
+      <div role="status">
+        {edit.unavailable === 'session'
+          ? tStates('loading')
+          : tContent('unavailableTitle')}
+      </div>
+    );
+
   return (
     <FormPageLayout
       title={t('edit.title')}
       subtitle={subtitle}
       back={{ href: listHref, label: t('back') }}
-      dirty={isDirty}
+      dirty={isDirty || contentDirty}
       guardRef={guard}
       onSubmit={(event) => event.preventDefault()}
       onKeyDown={onKeyDown}
@@ -138,6 +173,15 @@ export function VacancyEditForm({
         <EditFormActions
           listHref={listHref}
           pendingMode={edit.pendingMode}
+          unavailableReason={
+            conditions.status !== 'ready'
+              ? tStates(
+                  conditions.status === 'failed' ? 'errorTitle' : 'loading',
+                )
+              : contentAvailability === 'available'
+                ? undefined
+                : t(`contentAvailability.${contentAvailability}`)
+          }
           locked={edit.reloading}
           feedback={feedback}
           onSubmit={edit.submit}
@@ -158,12 +202,12 @@ export function VacancyEditForm({
       >
         {edit.stale && edit.staleUi && (
           <edit.staleUi.StaleAlert
-            dirty={isDirty}
+            dirty={isDirty || contentDirty}
             busy={pending}
             onReload={() => void edit.reloadLatest()}
           />
         )}
-        <VacancyFormError summary={edit.summary} />
+        <VacancyFormSummary summary={edit.summary} feedback={feedback} />
         <VacancyBasicsGroup
           control={control}
           register={register}
@@ -183,7 +227,9 @@ export function VacancyEditForm({
           selectedPosition={selectedPosition}
           selectedTeamLead={selectedTeamLead}
         />
-        <VacancyConditionsGroup
+        <VacancyConditionsSlot
+          onStatusChange={conditions.report}
+          frames={conditionsFrames}
           control={control}
           register={register}
           setValue={setValue}
@@ -195,6 +241,13 @@ export function VacancyEditForm({
           pending={pending}
           showProbation={showProbation}
           normalizeSalary={lib?.normalizeSalaryText}
+        />
+        <VacancyFormContentSlot
+          baseline={edit.contentBaseline}
+          disabled={pending}
+          onDirtyChange={setContentDirty}
+          onAvailabilityChange={setContentAvailability}
+          handleRef={content}
         />
         <AfterCreateNote assigner={showTeamLead} />
       </FormRailLayout>

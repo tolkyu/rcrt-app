@@ -1,7 +1,13 @@
 'use client';
 
-import { useEffect, useImperativeHandle, useRef } from 'react';
-import { mergeAttributes } from '@tiptap/core';
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+} from 'react';
+import { mergeAttributes, type Editor } from '@tiptap/core';
 import { EditorContent, useEditor } from '@tiptap/react';
 import Document from '@tiptap/extension-document';
 import Text from '@tiptap/extension-text';
@@ -73,22 +79,70 @@ export default function RichTextEditorRuntime({
   fieldLabel,
   onChange,
   onReadyChange,
+  onAvailabilityChange,
   ref,
   ...control
 }: RichTextEditorProps) {
   const ready = useRef(onReadyChange);
   const adopted = useRef(resetKey);
-  useEffect(() => {
+  const availability = useRef(onAvailabilityChange);
+  const contentHost = useRef<HTMLDivElement | null>(null);
+  const live = useRef<Editor | null>(null);
+  const created = useRef(new WeakSet<Editor>());
+  const announced = useRef<Editor | null>(null);
+  const active = useRef(true);
+  useLayoutEffect(() => {
     ready.current = onReadyChange;
+    availability.current = onAvailabilityChange;
   });
+  const publishInitialized = useCallback((candidate: Editor) => {
+    const host = contentHost.current;
+    if (
+      !active.current ||
+      live.current !== candidate ||
+      candidate.isDestroyed ||
+      !created.current.has(candidate) ||
+      announced.current === candidate ||
+      !host?.isConnected ||
+      !('isEditorContentInitialized' in candidate) ||
+      candidate.isEditorContentInitialized !== true ||
+      !candidate.view.dom.isConnected ||
+      !host.contains(candidate.view.dom)
+    )
+      return;
+    announced.current = candidate;
+    ready.current(parseEditorDocument(candidate.getJSON()).kind === 'valid');
+    if (
+      active.current &&
+      live.current === candidate &&
+      !candidate.isDestroyed &&
+      host.isConnected &&
+      host.contains(candidate.view.dom)
+    )
+      availability.current?.('available');
+  }, []);
+  useLayoutEffect(() => {
+    active.current = true;
+    availability.current?.('loading');
+    return () => {
+      active.current = false;
+      live.current = null;
+      announced.current = null;
+      availability.current?.('loading');
+    };
+  }, []);
   const editor = useEditor({
     extensions,
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
     content: toEditorDocument(initialDocument),
     editable: !disabled,
-    onCreate: ({ editor }) =>
-      ready.current(parseEditorDocument(editor.getJSON()).kind === 'valid'),
+    onCreate: ({ editor: candidate }) => {
+      if (!active.current) return;
+      // Tiptap flips isInitialized after create; remember the event instead of testing that flag inside it.
+      created.current.add(candidate);
+      publishInitialized(candidate);
+    },
     onUpdate: ({ editor }) => onChange(parseEditorDocument(editor.getJSON())),
     editorProps: {
       attributes: {
@@ -116,6 +170,29 @@ export default function RichTextEditorRuntime({
       },
     },
   });
+  useLayoutEffect(() => {
+    if (live.current !== editor) {
+      live.current = editor;
+      announced.current = null;
+      availability.current?.('loading');
+    }
+    // EditorContent initializes its view in its child commit before this layout effect.
+    if (editor) publishInitialized(editor);
+  });
+  useLayoutEffect(() => {
+    if (!editor) return;
+    const destroyed = () => {
+      created.current.delete(editor);
+      if (!active.current || live.current !== editor) return;
+      announced.current = null;
+      ready.current(false);
+      availability.current?.('loading');
+    };
+    editor.on('destroy', destroyed);
+    return () => {
+      editor.off('destroy', destroyed);
+    };
+  }, [editor]);
   useImperativeHandle(
     ref,
     () => ({
@@ -168,7 +245,11 @@ export default function RichTextEditorRuntime({
           fieldLabel={fieldLabel}
         />
       )}
-      <EditorContent editor={editor} className="flex flex-1 flex-col" />
+      <EditorContent
+        ref={contentHost}
+        editor={editor}
+        className="flex flex-1 flex-col"
+      />
     </div>
   );
 }

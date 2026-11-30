@@ -1,12 +1,10 @@
 /** What the edit form needs only after the user acts (diff, PATCH, publish, reload); loaded on mount, outside the page's initial JavaScript (PERF-04). */
-import type { QueryClient } from '@tanstack/react-query';
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
+export { vacancyFormValues } from '@/lib/vacancy-edit-form';
 import type { useTranslations } from 'next-intl';
 import type { UseFormSetError } from 'react-hook-form';
-import { apiRequest } from '@/lib/api-client';
-import {
-  retrySessionLoss,
-  vacancyDetailQuery,
-} from '@/lib/queries/vacancy-detail';
+import { ApiError, apiRequest, isSessionLoss } from '@/lib/api-client';
+import { retrySessionLoss } from '@/lib/queries/vacancy-detail';
 import { queryKeys } from '@/lib/query-keys';
 import {
   vacancyDetailSchema,
@@ -14,8 +12,16 @@ import {
   type PatchVacancyInput,
   type VacancyDetail,
 } from '@/lib/schemas/vacancy';
-import { toast } from '@/lib/toast';
 import {
+  vacancyContentReadSchema,
+  type VacancyContentRead,
+} from '@/lib/schemas/vacancy-content';
+import { handleVacancyQueryError } from '@/lib/vacancy-denial';
+import { logOf } from '@/lib/denial-log';
+import { toast } from '@/lib/toast';
+import { sameContent, type ContentDocs } from '@/lib/vacancy-content-form';
+import {
+  adoptVacancyDetail,
   noteVacancyWriteFailure,
   watchVacancyAccess,
   type VacancyAccessWatch,
@@ -164,6 +170,7 @@ export interface EditRequest {
   /** From `buildPatch`: every visible field, for the lost-answer check. */
   readonly everything: PatchChanges;
   readonly hasSalaryAmount: boolean;
+  readonly content?: ContentDocs;
 }
 
 export type EditFinalFailure = Exclude<
@@ -171,7 +178,41 @@ export type EditFinalFailure = Exclude<
   { readonly type: 'retry' }
 >;
 
+export interface DraftContinuation {
+  readonly isCurrent: () => boolean;
+  readonly onReadDenied?: (
+    error: ApiError,
+    scope: 'resource' | 'session',
+  ) => boolean | void;
+}
+
+export interface DraftDenialBaseline {
+  readonly everything: number;
+  readonly own: number;
+}
+
+export function createDraftContinuation(
+  client: QueryClient,
+  id: string,
+  owner: DraftContinuation,
+  baseline: DraftDenialBaseline,
+): DraftContinuation {
+  const log = logOf(client);
+  const key = id.toLowerCase();
+  const unchanged =
+    log.everything === baseline.everything &&
+    (log.byId.get(key) ?? 0) === baseline.own;
+  const access = watchVacancyAccess(client, id);
+  return {
+    isCurrent: () => unchanged && owner.isCurrent() && access(),
+    onReadDenied: owner.onReadDenied,
+  };
+}
+
+export { watchVacancyAccess };
+
 export type EditOutcome =
+  | { readonly status: 'cancelled' }
   | {
       readonly status: 'saved' | 'published';
       /** `null` when a save had nothing to send. */
@@ -219,42 +260,67 @@ const judgeGone = async <E extends EditFailureEffect>(
 export async function submitEdit(
   queryClient: QueryClient,
   attempts: ReturnType<typeof createAttemptKeys>,
-  { id, version, action, changes, everything, hasSalaryAmount }: EditRequest,
+  {
+    id,
+    version,
+    action,
+    changes,
+    everything,
+    hasSalaryAmount,
+    content,
+  }: EditRequest,
   stillAllowed: VacancyAccessWatch = watchVacancyAccess(queryClient, id),
+  continuation: DraftContinuation = { isCurrent: stillAllowed },
 ): Promise<EditOutcome> {
+  const current = () => stillAllowed() && continuation.isCurrent();
+  const control = { ...continuation, isCurrent: current };
+  if (!current()) return { status: 'cancelled' };
   const context = { hasSalaryAmount };
   let saved: VacancyDetail | null = null;
   if (changes) {
     try {
       saved = await patchDraft(id, changes, version);
     } catch (error) {
+      if (!current()) return { status: 'cancelled' };
       noteVacancyWriteFailure(queryClient, error, id);
       const effect = await judgeGone(
         planEditFailure(error, true, context),
         error,
         id,
       );
+      if (!current()) return { status: 'cancelled' };
       // A PATCH is not replayable: when its answer was lost the retry meets a newer version, so the stored draft is checked before the author is warned.
       if (effect.type === 'stale')
-        saved = await findAppliedPatch(queryClient, id, version, everything);
+        saved = await findAppliedPatch(
+          queryClient,
+          id,
+          version,
+          everything,
+          content,
+          control,
+        );
+      if (!current()) return { status: 'cancelled' };
       if (!saved)
         return { status: 'failed', effect, stage: 'patch', saved: null };
     }
     await applyCreatedVacancy(queryClient, saved, stillAllowed);
   }
+  if (!current()) return { status: 'cancelled' };
   if (action === 'DRAFT') return { status: 'saved', vacancy: saved };
   const expectedVersion = saved?.version ?? version;
   for (let retried = false; ; retried = true) {
     try {
+      if (!current()) return { status: 'cancelled' };
       const published = await publishDraft(
         id,
         expectedVersion,
         attempts.keyFor({ id, expectedVersion }),
       );
       await applyCreatedVacancy(queryClient, published, stillAllowed);
-      refreshPublished(queryClient, id);
+      if (stillAllowed()) refreshPublished(queryClient, id);
       return { status: 'published', vacancy: published };
     } catch (error) {
+      if (!current()) return { status: 'cancelled' };
       noteVacancyWriteFailure(queryClient, error, id);
       const effect = await judgeGone(
         planEditFailure(error, retried, context),
@@ -273,28 +339,98 @@ async function findAppliedPatch(
   id: string,
   version: number,
   everything: PatchChanges,
+  content: ContentDocs | undefined,
+  continuation: DraftContinuation,
 ): Promise<VacancyDetail | null> {
   try {
-    const latest = await loadLatestVacancy(queryClient, id);
-    // Exactly one write since the author's version, and it holds everything on screen: an edit from another tab can never ride along into a publish.
-    return latest.status === 'DRAFT' &&
-      latest.version === version + 1 &&
-      holdsPatch(latest, everything)
-      ? latest
-      : null;
+    if (!continuation.isCurrent()) return null;
+    const latest = await loadLatestVacancy(queryClient, id, continuation);
+    if (!continuation.isCurrent()) return null;
+    if (
+      latest.id !== id ||
+      latest.status !== 'DRAFT' ||
+      latest.version !== version + 1 ||
+      !holdsPatch(latest, everything)
+    )
+      return null;
+    if (content) {
+      const read = await loadDraftContent(queryClient, id, continuation);
+      if (
+        !continuation.isCurrent() ||
+        read.id !== latest.id ||
+        read.status !== 'DRAFT' ||
+        read.version !== latest.version ||
+        !sameContent(read.descriptionDoc, content.descriptionDoc) ||
+        !sameContent(read.requirementsDoc, content.requirementsDoc)
+      )
+        return null;
+    }
+    return latest;
   } catch {
     return null;
   }
 }
 
 /** Reads the draft again, bypassing the cache: the stale alert's «Завантажити актуальну». */
-export const loadLatestVacancy = (queryClient: QueryClient, id: string) =>
-  queryClient.fetchQuery({
-    ...vacancyDetailQuery(id),
-    staleTime: 0,
-    // The author is waiting on this answer: one failure goes to the toast, whose button tries again.
-    retry: retrySessionLoss,
-  });
+export const loadLatestVacancy = (
+  client: QueryClient,
+  id: string,
+  continuation: DraftContinuation = {
+    isCurrent: watchVacancyAccess(client, id),
+  },
+) =>
+  readDraftCanonical(client, queryKeys.vacancy(id), continuation, () =>
+    apiRequest(draftPath(id), {
+      schema: vacancyDetailSchema,
+      background: true,
+    }),
+  );
+
+export const adoptDraftMetadata = adoptVacancyDetail;
+
+/** The envelope is paired before either read is adopted; a denial disposes local editors before shared reload handling. */
+export const loadDraftContent = (
+  client: QueryClient,
+  id: string,
+  continuation: DraftContinuation = {
+    isCurrent: watchVacancyAccess(client, id),
+  },
+): Promise<VacancyContentRead> =>
+  readDraftCanonical(client, queryKeys.vacancyContent(id), continuation, () =>
+    apiRequest(`${draftPath(id)}/content`, {
+      schema: vacancyContentReadSchema,
+    }),
+  );
+
+async function readDraftCanonical<T>(
+  client: QueryClient,
+  key: QueryKey,
+  continuation: DraftContinuation,
+  read: () => Promise<T>,
+): Promise<T> {
+  for (let retried = false; ; retried = true) {
+    if (!continuation.isCurrent()) throw new Error('DRAFT_READ_STOPPED');
+    try {
+      return await read();
+    } catch (error) {
+      if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+        if (
+          continuation.isCurrent() &&
+          retrySessionLoss(Number(retried), error)
+        )
+          continue;
+        const unconfirmedSession = isSessionLoss(error) && !retried;
+        const disposed = continuation.onReadDenied?.(
+          error,
+          isSessionLoss(error) && retried ? 'session' : 'resource',
+        );
+        if (!unconfirmedSession && disposed !== false)
+          handleVacancyQueryError(client, error, key);
+      }
+      throw error;
+    }
+  }
+}
 
 type Translate = ReturnType<typeof useTranslations<'vacancyForm'>>;
 
@@ -385,5 +521,11 @@ export function showEditFailure(
     if (effect.title === 'forbidden') router.refresh();
   }
 }
+
+/** The content documents ride in the same PATCH; with nothing changed in either there is nothing to send. */
+export const withContentChanges = (
+  changes: PatchChanges | null,
+  docs: Partial<ContentDocs>,
+) => (changes || Object.keys(docs).length > 0 ? { ...changes, ...docs } : null);
 
 export { planEditFailure };

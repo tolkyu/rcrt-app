@@ -1,15 +1,18 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { VacancyConditionsPlaceholder } from '@/components/vacancies/vacancy-conditions-placeholder';
 import { FormRailFrame } from '@/components/ui/form-rail';
 import { EditNotDraft } from '@/components/vacancies/edit-not-draft';
 import { VacancyEditForm } from '@/components/vacancies/vacancy-edit-form';
+import { vacancyFormValues } from '@/lib/vacancy-edit-form';
 import { hasAnyGrant } from '@/server/authz/can';
 import type { VerticalId } from '@/server/authz/types';
 import {
   vacancyAuthorKind,
   vacancyFormGrants,
 } from '@/server/authz/vacancy-author';
+import { getVacancyContent } from '@/server/services/vacancy-content';
 import { requireSession } from '../../../_lib/session';
 import { loadPositionSeed } from '../../_lib/position-seed';
 import { loadVacancy } from '../../_lib/vacancy';
@@ -32,16 +35,38 @@ export default async function EditVacancyPage({ params }: Props) {
   if (!vacancy || !verticalId || !vacancyAuthorKind(ctx.auth, verticalId))
     notFound();
   if (vacancy.status !== 'DRAFT') return <EditNotDraft vacancy={vacancy} />;
+  const [initialPositions, content] = await Promise.all([
+    loadPositionSeed(ctx, verticalId),
+    getVacancyContent(ctx, vacancy.id),
+  ]);
+  if (
+    content.id !== vacancy.id ||
+    content.version !== vacancy.version ||
+    content.status !== 'DRAFT'
+  )
+    throw new Error('Draft changed while loading; retry the page');
+  const grants = vacancyFormGrants(ctx.auth, verticalId);
   return (
     <FormRailFrame>
       <VacancyEditForm
+        initialValues={vacancyFormValues(vacancy, grants.canSetProbation)}
+        conditionsFrames={{
+          withProbation: <VacancyConditionsPlaceholder showProbation />,
+          withoutProbation: (
+            <VacancyConditionsPlaceholder showProbation={false} />
+          ),
+        }}
         vacancy={vacancy}
+        initialContent={{
+          descriptionDoc: content.descriptionDoc,
+          requirementsDoc: content.requirementsDoc,
+        }}
         vertical={{
           id: verticalId,
           name: vacancy.vertical.name,
-          ...vacancyFormGrants(ctx.auth, verticalId),
+          ...grants,
         }}
-        initialPositions={await loadPositionSeed(ctx, verticalId)}
+        initialPositions={initialPositions}
         canManagePositions={hasAnyGrant(ctx.auth, 'position.manage')}
       />
     </FormRailFrame>

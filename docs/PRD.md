@@ -353,7 +353,7 @@ Side states: `CANCELLED` (trigger never reached, e.g. probation failed before tr
 - **PERF-01** Seed for perf tests: 50k candidates, 2k vacancies, 200k events, 10 verticals.
 - **PERF-02** API/service P95: list/kanban < 150 ms, card detail < 100 ms, mutations < 120 ms (server time, same region as DB).
 - **PERF-03** Web vitals (production build). **Desktop** (mid-range laptop): LCP < 1.2 s, INP < 100 ms, CLS < 0.05; route transitions < 200 ms perceived. **Mobile** (4G-throttled check): standard Core Web Vitals "good" thresholds — LCP < 2.5 s, INP < 200 ms, CLS < 0.1. The app is used mainly from desktop. _(Mobile thresholds confirmed by owner 2026-10-30, D14.)_
-- **PERF-04** JS budget: initial dashboard route ≤ 180 KB gzipped; heavy parts (rich-text editor, PDF viewer, charts) lazy-loaded.
+- **PERF-04** Initial JavaScript gzip budget: dashboard and every other route ≤ 180000 bytes, except `/vacancies/new` and `/vacancies/[vacancyId]/edit`, each ≤ 185000 bytes (owner-approved scoped increase, 2026-11-25). Count unique initial page and ancestor layout/template JavaScript chunks with the existing CI gzip method. Heavy parts (rich-text editor, PDF viewer, charts) remain lazy-loaded. Byte regression guards do not replace PERF-02/PERF-03 or usable form/editor readiness and interaction checks.
 - **PERF-05** No N+1 queries; every list = one query (+1 count only when needed); all filters backed by indexes; statistics from pre-aggregated tables, not ad-hoc scans.
 - **PERF-06** App servers and DB in the same EU region (Frankfurt) — closest to Ukraine.
 - List endpoints paginated (cursor).

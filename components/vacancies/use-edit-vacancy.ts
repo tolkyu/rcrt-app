@@ -3,20 +3,34 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
+import { denialReloadStarted, logOf } from '@/lib/denial-log';
 import type { UseFormReturn } from 'react-hook-form';
+import {
+  conditionsAttempt,
+  type ConditionsReadiness,
+} from './use-conditions-readiness';
 import type { LeaveGuardHandle } from '@/components/ui/use-leave-guard';
 import { focusField } from '@/components/vacancies/use-field-summary';
 import { useSubmitLifecycle } from '@/components/vacancies/use-submit-lifecycle';
 import type { CreateVacancyBody, VacancyDetail } from '@/lib/schemas/vacancy';
-import { vacancyFormValues } from '@/lib/vacancy-edit-form';
+import type {
+  ContentDocs,
+  FormContentHandle,
+} from '@/lib/vacancy-content-form';
+import { contentAttempt } from '@/lib/vacancy-content-form';
 import {
   loadEditFeedback,
   loadEditSubmit,
   type EditFeedbackModule,
   type EditModule,
 } from '@/lib/vacancy-edit-load';
-import type { EditFinalFailure } from '@/lib/vacancy-edit-submit';
+import type {
+  DraftContinuation,
+  DraftDenialBaseline,
+  EditFinalFailure,
+} from '@/lib/vacancy-edit-submit';
 import {
   type FilledField,
   type VacancyFormMode,
@@ -39,6 +53,9 @@ export function useEditVacancy({
   modeRef,
   guard,
   vacancy,
+  initialContent,
+  content,
+  conditions,
   shown,
 }: {
   form: Pick<
@@ -48,18 +65,42 @@ export function useEditVacancy({
   modeRef: RefObject<VacancyFormMode>;
   guard: RefObject<LeaveGuardHandle | null>;
   vacancy: VacancyDetail;
+  initialContent: ContentDocs;
+  /** The lazy «Опис»/«Вимоги» fields; absent until their chunk loads, when nothing can have been typed in them. */
+  content: RefObject<FormContentHandle | null>;
+  conditions: ConditionsReadiness;
   shown: { readonly teamLead: boolean; readonly probation: boolean };
 }) {
+  const [unavailable, setUnavailable] = useState<'session' | 'notFound' | null>(
+    null,
+  );
+  const denied = useRef(false);
+  const active = useRef(true);
+  const generation = useRef(0);
+  const currentShown = useRef(shown);
+  useLayoutEffect(() => {
+    currentShown.current = shown;
+  });
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      generation.current += 1;
+    };
+  }, []);
   const t = useTranslations('vacancyForm');
   const tEdit = useTranslations('vacancyForm.edit');
   const router = useRouter();
   const queryClient = useQueryClient();
+  const submission = useRef<symbol | null>(null);
   const attempts = useRef<ReturnType<EditModule['createAttemptKeys']> | null>(
     null,
   );
   // The draft as the server last stored it: the version every send is checked against. A ref, so a retry never reads an older render.
   const stored = useRef(vacancy);
   const [baseline, setBaseline] = useState(vacancy);
+  const storedContent = useRef(initialContent);
+  const [contentBaseline, setContentBaseline] = useState(initialContent);
   const [staleUi, setStaleUi] = useState<EditFeedbackModule | null>(null);
   const [stale, setStale] = useState(false);
   const [reloading, setReloading] = useState(false);
@@ -81,11 +122,56 @@ export function useEditVacancy({
     clearSummary,
   } = life;
 
+  const continuation = (
+    ready: () => boolean = () => true,
+  ): { owner: DraftContinuation; baseline: DraftDenialBaseline } => {
+    const epoch = generation.current;
+    const log = logOf(queryClient);
+    const baseline = {
+      everything: log.everything,
+      own: log.byId.get(vacancy.id.toLowerCase()) ?? 0,
+    };
+    return {
+      baseline,
+      owner: {
+        isCurrent: () =>
+          active.current &&
+          mounted.current &&
+          !denied.current &&
+          generation.current === epoch &&
+          ready(),
+        onReadDenied: (_error, scope) => {
+          if (!active.current || generation.current !== epoch || denied.current)
+            return false;
+          denied.current = true;
+          guard.current?.release();
+          content.current = null;
+          storedContent.current = {
+            descriptionDoc: null,
+            requirementsDoc: null,
+          };
+          flushSync(() => {
+            setContentBaseline(storedContent.current);
+            setUnavailable(scope === 'session' ? 'session' : 'notFound');
+          });
+          // Existing server boundaries choose login, not-found or MFA on refresh.
+          queueMicrotask(() => {
+            if (active.current && !denialReloadStarted(queryClient))
+              router.refresh();
+          });
+          return true;
+        },
+      },
+    };
+  };
+
   /** Makes `next` the stored draft and puts its values in the form (nothing typed is left to lose by then). */
-  const adopt = (next: VacancyDetail) => {
+  const adopt = (lib: EditModule, next: VacancyDetail, docs: ContentDocs) => {
     stored.current = next;
+    storedContent.current = docs;
     setBaseline(next);
-    reset(vacancyFormValues(next, shown.probation));
+    setContentBaseline(docs);
+    reset(lib.vacancyFormValues(next, currentShown.current.probation));
   };
 
   /** `retry` repeats the action that failed (a save or a reload), so a toast button never runs another one. */
@@ -123,10 +209,34 @@ export function useEditVacancy({
     values: VacancyFormValues,
     body: CreateVacancyBody,
     action: VacancyFormMode,
+    ready: () => boolean,
   ) => {
+    const attempt = Symbol();
+    submission.current = attempt;
+    const owned = continuation();
+    const owner = lib.createDraftContinuation(
+      queryClient,
+      vacancy.id,
+      owned.owner,
+      owned.baseline,
+    );
+    const control: DraftContinuation = {
+      ...owner,
+      isCurrent: () => owner.isCurrent() && ready(),
+    };
+    const releaseCancelled = () => {
+      if (submission.current === attempt && owner.isCurrent()) {
+        submission.current = null;
+        unlock();
+      }
+    };
+    if (!control.isCurrent()) {
+      releaseCancelled();
+      return;
+    }
     const current = stored.current;
     const plan = lib.buildPatch(
-      vacancyFormValues(current, shown.probation),
+      lib.vacancyFormValues(current, shown.probation),
       values,
       body,
       shown,
@@ -141,23 +251,41 @@ export function useEditVacancy({
       );
       return;
     }
+    const docs = content.current ? content.current.collect() : {};
+    if (!docs) {
+      unlock();
+      return;
+    }
+    const changes = lib.withContentChanges(plan.changes, docs);
     setStale(false);
     setPendingMode(action);
     attempts.current ??= lib.createAttemptKeys();
-    const outcome = await lib.submitEdit(queryClient, attempts.current, {
-      id: current.id,
-      version: current.version,
-      action,
-      changes: plan.changes,
-      everything: plan.everything,
-      hasSalaryAmount:
-        values.salaryMin.trim() !== '' || values.salaryMax.trim() !== '',
-    });
+    const outcome = await lib.submitEdit(
+      queryClient,
+      attempts.current,
+      {
+        id: current.id,
+        version: current.version,
+        action,
+        changes,
+        everything: plan.everything,
+        content: { ...storedContent.current, ...docs },
+        hasSalaryAmount:
+          values.salaryMin.trim() !== '' || values.salaryMax.trim() !== '',
+      },
+      lib.watchVacancyAccess(queryClient, current.id),
+      control,
+    );
+    if (!control.isCurrent() || outcome.status === 'cancelled') {
+      releaseCancelled();
+      return;
+    }
     if (outcome.status === 'failed') {
       unlock();
       if (!mounted.current) return;
       // The PATCH worked and the publish did not: the draft is saved, so the form is clean again.
-      if (outcome.saved) adopt(outcome.saved);
+      if (outcome.saved)
+        adopt(lib, outcome.saved, { ...storedContent.current, ...docs });
       showFailure(
         lib,
         outcome.effect,
@@ -175,42 +303,85 @@ export function useEditVacancy({
     router.replace(href);
   };
 
-  const submit = (action: VacancyFormMode) =>
-    life.submit(action, (lib, values, body) => send(lib, values, body, action));
+  const submit = (action: VacancyFormMode) => {
+    if (!active.current || denied.current) return;
+    const conditionsReady = conditionsAttempt(conditions);
+    const editorsReady = contentAttempt(content);
+    const ready = () => conditionsReady() && editorsReady();
+    life.submit(
+      action,
+      (lib, values, body) => send(lib, values, body, action, ready),
+      ready,
+    );
+  };
 
   /** «Завантажити актуальну»: replaces the form with the stored draft; a stored draft that is no longer one leaves the form. */
   const reloadLatest = async () => {
-    if (!tryLock()) return;
+    const owned = continuation();
+    let control = owned.owner;
+    if (!control.isCurrent() || !tryLock()) return;
     setReloading(true);
     const retry = ifMounted(() => void reloadLatest());
     try {
       const lib = await loadEditSubmit();
+      control = lib.createDraftContinuation(
+        queryClient,
+        vacancy.id,
+        owned.owner,
+        owned.baseline,
+      );
+      if (!control.isCurrent()) return;
       try {
-        const latest = await lib.loadLatestVacancy(
-          queryClient,
-          stored.current.id,
-        );
-        if (!mounted.current) return;
-        if (latest.status === 'DRAFT') {
-          adopt(latest);
+        const [latest, docs] = await Promise.all([
+          lib.loadLatestVacancy(queryClient, stored.current.id, control),
+          lib.loadDraftContent(queryClient, stored.current.id, control),
+        ]);
+        if (!control.isCurrent()) return;
+        if (
+          latest.status === 'DRAFT' &&
+          docs.status === 'DRAFT' &&
+          latest.id === docs.id &&
+          latest.version === docs.version
+        ) {
+          if (
+            !(await lib.adoptDraftMetadata(
+              queryClient,
+              latest,
+              control.isCurrent,
+            ))
+          )
+            return;
+          if (!control.isCurrent()) return;
+          adopt(lib, latest, {
+            descriptionDoc: docs.descriptionDoc,
+            requirementsDoc: docs.requirementsDoc,
+          });
           setStale(false);
           clearSummary();
           // The alert and its button are gone: focus goes back into the form instead of to the page.
           focusField('title');
-        } else showFailure(lib, { type: 'notDraft' }, retry);
+        } else
+          showFailure(
+            lib,
+            { type: latest.status === 'DRAFT' ? 'stale' : 'notDraft' },
+            retry,
+          );
       } catch (error) {
-        if (mounted.current)
+        if (control.isCurrent())
           showFailure(lib, lib.planEditFailure(error, true), retry);
       }
     } catch {
-      speakOffline(() => void reloadLatest());
+      if (control.isCurrent()) speakOffline(() => void reloadLatest());
     } finally {
-      unlock();
-      if (mounted.current) setReloading(false);
+      if (control.isCurrent()) {
+        unlock();
+        setReloading(false);
+      }
     }
   };
 
   return {
+    unavailable,
     submit,
     reloadLatest,
     pendingMode: life.pendingMode,
@@ -223,5 +394,6 @@ export function useEditVacancy({
     summary: life.summary,
     announce: life.announce,
     baseline,
+    contentBaseline,
   };
 }

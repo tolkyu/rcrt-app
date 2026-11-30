@@ -6,6 +6,8 @@ import { useTranslations } from 'next-intl';
 import { FormAlert } from '@/components/vacancies/form-alert';
 import { VACANCY_DRAFT_LIMIT } from '@/lib/vacancy-limits';
 
+export { VacancyFormError } from '@/components/vacancies/vacancy-form-error';
+
 /** Inline answers of the create call that a field cannot carry; loaded only when one appears, so it stays out of the page's initial JavaScript (PERF-04). */
 export function FormAlerts({
   kind,

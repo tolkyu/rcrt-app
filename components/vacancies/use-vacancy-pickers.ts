@@ -8,10 +8,7 @@ import type {
   UseFormGetValues,
   UseFormSetValue,
 } from 'react-hook-form';
-import {
-  filterOptions,
-  type ComboboxOption,
-} from '@/components/ui/combobox-shared';
+import type { ComboboxOption } from '@/components/ui/combobox-shared';
 import {
   verticalResetNote,
   type VacancyFormValues,
@@ -105,43 +102,31 @@ export function useVacancyPickers({
   const searchPositions = async (
     query: string,
   ): Promise<readonly ComboboxOption[]> => {
-    const list = await (
-      await loadSubmit()
-    ).fetchActivePositions(
-      queryClient,
-      verticalId,
-      initialVerticalId,
-      initialPositions,
+    const lib = await loadSubmit();
+    const options = lib.positionOptions(
+      await lib.fetchActivePositions(
+        queryClient,
+        verticalId,
+        initialVerticalId,
+        initialPositions,
+      ),
     );
-    const options = list.items.map((position) => ({
-      value: position.id,
-      label: position.name,
-    }));
     setCatalogEmpty(options.length === 0);
-    return filterOptions(options, query);
+    return lib.filterOptions(options, query);
   };
 
   const searchTeamLeads = async (
     query: string,
   ): Promise<readonly ComboboxOption[]> => {
-    const list = await (
-      await loadSubmit()
-    ).fetchAssignableTeamLeads(queryClient, verticalId);
-    const options = list.items.map((lead) => ({
-      value: lead.id,
-      label: lead.fullName,
-      avatar: true,
-      description:
-        lead.priority === null
-          ? t('teamLead.option', { vertical: verticalName })
-          : t('teamLead.optionPriority', {
-              vertical: verticalName,
-              priority: lead.priority,
-            }),
-    }));
+    const lib = await loadSubmit();
+    const options = lib.teamLeadOptions(
+      await lib.fetchAssignableTeamLeads(queryClient, verticalId),
+      t,
+      verticalName,
+    );
     // The flag describes the vertical, not the filter: a later list that has people clears it.
     setTeamLeadsEmpty(options.length === 0);
-    return filterOptions(options, query);
+    return lib.filterOptions(options, query);
   };
 
   return {

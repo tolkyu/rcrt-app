@@ -13,6 +13,7 @@ import type { FeedbackModule } from '@/lib/vacancy-form-load';
  */
 export function SubmitButtons({
   listHref,
+  unavailableReason,
   secondaryLabel,
   primaryLabel,
   pendingMode,
@@ -22,6 +23,7 @@ export function SubmitButtons({
   wrapSecondary = (button) => button,
 }: {
   listHref: string;
+  unavailableReason?: string;
   secondaryLabel: string;
   primaryLabel: string;
   pendingMode: VacancyFormMode | null;
@@ -39,9 +41,22 @@ export function SubmitButtons({
       <Button asChild variant="outline" className="h-11 md:h-10">
         <Link href={listHref}>{t('leave')}</Link>
       </Button>
+      {unavailableReason && (
+        <p
+          className="text-muted-foreground text-xs"
+          id="vacancy-conditions-status"
+          role="status"
+        >
+          {unavailableReason}
+        </p>
+      )}
       {wrapSecondary(
         <Button
           variant="outline"
+          disabled={Boolean(unavailableReason)}
+          aria-describedby={
+            unavailableReason ? 'vacancy-conditions-status' : undefined
+          }
           aria-busy={pendingMode === 'DRAFT' || undefined}
           aria-disabled={blocked('DRAFT')}
           className="relative h-11 w-full md:h-10 md:w-auto"
@@ -52,6 +67,10 @@ export function SubmitButtons({
         </Button>,
       )}
       <Button
+        disabled={Boolean(unavailableReason)}
+        aria-describedby={
+          unavailableReason ? 'vacancy-conditions-status' : undefined
+        }
         aria-busy={pendingMode === 'PUBLISH' || undefined}
         aria-disabled={blocked('PUBLISH')}
         className="relative h-11 md:h-10"
