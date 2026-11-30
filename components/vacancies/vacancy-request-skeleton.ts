@@ -1,6 +1,8 @@
-import type {
-  FormSkeletonRow,
-  FormSkeletonTextHint,
+import {
+  LEAVE_BUTTON_WIDTH,
+  PRIMARY_BUTTON_PADDING,
+  type FormSkeletonRow,
+  type FormSkeletonTextHint,
 } from '@/components/ui/form-skeleton';
 
 const POSITION_HINT: FormSkeletonTextHint = {
@@ -17,6 +19,6 @@ export const vacancyRequestSkeleton: readonly FormSkeletonRow[] = [
 
 /** Natural widths of «Вийти без збереження» and «Запросити вакансію». */
 export const REQUEST_BUTTON_WIDTHS = [
-  'min-w-[11.5rem]',
-  'min-w-[10.35rem]',
+  LEAVE_BUTTON_WIDTH,
+  `min-w-[10.35rem] ${PRIMARY_BUTTON_PADDING}`,
 ] as const;

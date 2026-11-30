@@ -128,3 +128,26 @@ describe('edit form skeleton: the create rows with the locked vertical [S3.3]', 
     expect(messages.vacancyForm.position.hint).not.toBe('');
   });
 });
+
+describe('basics row reserves the notes the real form shows [S3.2a]', () => {
+  const rowOf = (singleVertical: boolean) =>
+    vacancyFormSkeleton({
+      withTeamLead: false,
+      withProbation: false,
+      singleVertical,
+    })[1];
+
+  it('reserves the single-vertical note under the vertical picker and the position hint copy', () => {
+    expect(rowOf(true)).toEqual([
+      { kind: 'input', hint: { message: 'vacancyForm.vertical.single' } },
+      { kind: 'input', hint: { message: 'vacancyForm.position.hint' } },
+    ]);
+  });
+
+  it('keeps a plain vertical picker when several verticals are offered', () => {
+    expect(rowOf(false)).toEqual([
+      'input',
+      { kind: 'input', hint: { message: 'vacancyForm.position.hint' } },
+    ]);
+  });
+});

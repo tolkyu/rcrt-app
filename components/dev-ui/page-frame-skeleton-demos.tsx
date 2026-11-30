@@ -5,7 +5,6 @@ import { useMemo, type ReactNode } from 'react';
 import { RowSkeleton } from '@/components/vacancies/row-skeleton';
 import { VacanciesList } from '@/components/vacancies/vacancies-list';
 import { TEAM_LEAD_HINT } from '@/components/vacancies/vacancy-form-skeleton';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FormField } from '@/components/ui/form-field';
 import { FORM_COLUMN_WIDTH } from '@/components/ui/form-rail';
@@ -17,6 +16,7 @@ import type { VacancySummary } from '@/lib/schemas/vacancy';
 import { EditFooterDemos } from './edit-footer-demos';
 import { GalleryGroup } from './gallery-section';
 import { ConditionsSkeletonDemos } from './vacancy-conditions-demos';
+import { CreateFooterDemo } from './create-footer-demo';
 
 const ignore = () => undefined;
 
@@ -82,12 +82,13 @@ export function SkeletonDemos() {
   return (
     <GalleryGroup title={t('skeletonGroup')} hint={t('skeletonHint')}>
       <Sample label={t('rowSkeleton')} slot="row-skeleton-sample">
-        <Card className="overflow-hidden p-0">
+        {/* From 1721 px the list shows its seventh column and needs the pane width it really has there (1014 px), more than the gallery column offers. */}
+        <Card className="overflow-hidden p-0 min-[1721px]:w-[1014px]">
           <RowSkeleton count={items.length} />
         </Card>
       </Sample>
       <Sample label={t('rowLoaded')} slot="row-loaded-sample">
-        <Card className="overflow-hidden p-0">
+        <Card className="overflow-hidden p-0 min-[1721px]:w-[1014px]">
           <VacanciesList
             items={items}
             selectedId={undefined}
@@ -115,19 +116,7 @@ export function SkeletonDemos() {
           back={back}
           dirty={false}
           onSubmit={(event) => event.preventDefault()}
-          footer={
-            <>
-              <Button variant="ghost" className="h-11 md:h-10">
-                {t('formCancel')}
-              </Button>
-              <Button variant="outline" className="h-11 md:h-10">
-                {t('formSave')}
-              </Button>
-              <Button type="submit" className="h-11 md:h-10">
-                {t('formCreate')}
-              </Button>
-            </>
-          }
+          footer={<CreateFooterDemo />}
         >
           <FormField id="sample-position" label={t('sampleFieldPosition')}>
             {(control) => <Input {...control} />}
@@ -164,19 +153,7 @@ export function SkeletonDemos() {
             back={back}
             dirty={false}
             onSubmit={(event) => event.preventDefault()}
-            footer={
-              <>
-                <Button variant="ghost" className="h-11 md:h-10">
-                  {t('formCancel')}
-                </Button>
-                <Button variant="outline" className="h-11 md:h-10">
-                  {t('formSave')}
-                </Button>
-                <Button type="submit" className="h-11 md:h-10">
-                  {t('formCreate')}
-                </Button>
-              </>
-            }
+            footer={<CreateFooterDemo />}
           >
             <FormField
               id="sample-team-lead"

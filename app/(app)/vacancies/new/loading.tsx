@@ -20,6 +20,7 @@ export default async function NewVacancyLoading() {
         fields={vacancyFormSkeleton({
           withTeamLead: teamLeadFieldShown(verticals, verticalId),
           withProbation: probationFieldShown(verticals, verticalId),
+          singleVertical: verticals.length === 1,
         })}
         rail
       />

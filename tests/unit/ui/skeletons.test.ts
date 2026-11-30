@@ -145,7 +145,7 @@ describe('FormSkeleton [UI foundation F9, G20]', () => {
         '[data-slot="form-page-footer"] [data-slot="skeleton"]',
       ),
     ].map((box) => /min-w-\[([\d.]+)rem\]/.exec(box.className)?.[1]);
-    expect(widths).toEqual(['6.16', '9.85', '9.86']);
+    expect(widths).toEqual(['11.51', '9.85', '9.86']);
   });
   it('draws group bars, grid rows and reserved hints for the vacancy form [S3.1]', () => {
     const { container } = render(

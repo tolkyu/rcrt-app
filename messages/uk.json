@@ -1866,6 +1866,8 @@
       "teamLeadFieldLabel": "Тімлід",
       "editFooterSkeletonLabel": "Підвал редагування — скелет",
       "editFooterLoadedLabel": "Підвал редагування — готово",
+      "createFooterSkeletonLabel": "Підвал створення — скелет",
+      "createFooterLoadedLabel": "Підвал створення — готово",
       "editRowSkeletonLabel": "Рядок вертикалі — скелет",
       "editRowLoadedLabel": "Рядок вертикалі — готово",
       "teamLeadHint": "Без тімліда вакансія стане «Вакансією від рекрутера» і не потрапить до розподілу, доки тімліда не призначено.",

@@ -3,7 +3,6 @@
 import { useTranslations } from 'next-intl';
 import { Fragment, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
-import { Button } from '@/components/ui/button';
 import { FORM_COLUMN_WIDTH } from '@/components/ui/form-rail';
 import { FormPageLayout } from '@/components/ui/form-page-layout';
 import { FormSkeleton } from '@/components/ui/form-skeleton';
@@ -15,6 +14,7 @@ import {
   vacancyConditionsSkeleton,
 } from '@/components/vacancies/vacancy-form-skeleton';
 import { emptyVacancyForm, type VacancyFormValues } from '@/lib/vacancy-form';
+import { CreateFooterDemo } from './create-footer-demo';
 
 function Sample({
   label,
@@ -45,7 +45,6 @@ function LoadedConditions({
   subtitle: string;
   back: { href: string; label: string };
 }) {
-  const t = useTranslations('devUi.pageFrame');
   const fieldError = useVacancyErrorText();
   const {
     control,
@@ -64,19 +63,7 @@ function LoadedConditions({
       back={back}
       dirty={false}
       onSubmit={(event) => event.preventDefault()}
-      footer={
-        <>
-          <Button variant="ghost" className="h-11 md:h-10">
-            {t('formCancel')}
-          </Button>
-          <Button variant="outline" className="h-11 md:h-10">
-            {t('formSave')}
-          </Button>
-          <Button type="submit" className="h-11 md:h-10">
-            {t('formCreate')}
-          </Button>
-        </>
-      }
+      footer={<CreateFooterDemo />}
     >
       <VacancyConditionsGroup
         control={control}

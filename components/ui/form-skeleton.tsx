@@ -1,15 +1,24 @@
 import { useTranslations } from 'next-intl';
 import type { MessageKey } from '@/lib/i18n/message-key';
+import { Counter } from './counter';
 import { cn } from '@/lib/utils';
 import { FormPageFooter, FormPageHeading } from './form-page-frame';
 import { FormRailLayout } from './form-rail';
 import { Skeleton } from './skeleton';
 
-/** `min-w` and not `w`: an empty flex item has no content width, so only a minimum makes the phone footer wrap like the real buttons. Widths are the measured natural widths of «Скасувати», «Зберегти чернетку», «Створити вакансію»: coarser steps wrap differently at 320 px. */
+/** Padding and border of a real button: a flex item with `flex-basis: 0` still reserves them, so the free space splits like the real footer. */
+export const OUTLINE_BUTTON_PADDING = 'px-[17px]';
+export const PRIMARY_BUTTON_PADDING = 'px-4';
+
+/** Natural width of «Вийти без збереження», the leave button of every form footer. */
+export const LEAVE_BUTTON_WIDTH = `min-w-[11.51rem] ${OUTLINE_BUTTON_PADDING}`;
+
+/** `min-w` and not `w`: an empty flex item has no content width, so only a minimum makes the phone footer wrap like the real buttons. Widths are the measured natural widths of «Вийти без збереження», «Зберегти чернетку», «Створити вакансію»: coarser steps wrap differently at 320 px. */
 const BUTTON_WIDTHS: readonly string[] = [
-  'min-w-[6.16rem]',
+  LEAVE_BUTTON_WIDTH,
+  // «Зберегти чернетку» sits in a `DisabledReason` wrapper, which has no padding of its own.
   'min-w-[9.85rem]',
-  'min-w-[9.86rem]',
+  `min-w-[9.86rem] ${PRIMARY_BUTTON_PADDING}`,
 ];
 
 type FieldKind = 'input' | 'textarea' | 'segmented' | 'richText';
@@ -17,6 +26,8 @@ type FieldKind = 'input' | 'textarea' | 'segmented' | 'richText';
 export interface FormSkeletonTextHint {
   message: MessageKey;
   values?: Record<string, number>;
+  /** The field shows a character counter beside the hint, which narrows the hint's lines. */
+  counterMax?: number;
 }
 export type FormSkeletonHint = boolean | number | FormSkeletonTextHint;
 /** `hint` reserves the helper text under the control as the real field wraps it; `true` is one line. */
@@ -78,11 +89,15 @@ function LinesSkeleton({
 }) {
   const t = useTranslations();
   if (typeof hint === 'object' && 'message' in hint) {
-    return (
+    const text = (
       <div
         data-slot="form-hint-skeleton"
         aria-hidden="true"
-        className={cn('relative text-xs', className)}
+        className={cn(
+          'relative text-xs',
+          hint.counterMax !== undefined && 'min-w-0 flex-1',
+          className,
+        )}
       >
         <span className="invisible">{t(hint.message, hint.values)}</span>
         <Skeleton
@@ -92,6 +107,19 @@ function LinesSkeleton({
               'repeating-linear-gradient(to bottom, transparent 0 2px, #000 2px 14px, transparent 14px 16px)',
           }}
         />
+      </div>
+    );
+    if (hint.counterMax === undefined) return text;
+    return (
+      <div className="flex items-start justify-between gap-3">
+        {text}
+        <div aria-hidden="true" className="invisible">
+          <Counter
+            count={0}
+            max={hint.counterMax}
+            className="mt-1.5 shrink-0"
+          />
+        </div>
       </div>
     );
   }

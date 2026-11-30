@@ -274,41 +274,43 @@ test('the locked vertical and position row reserve the wrapped height of their h
   await expectEditRowTwins(page);
 });
 
-async function expectEditFooterTwins(page: Page) {
+async function expectFooterTwins(page: Page, form: 'create' | 'edit') {
   await openGallery(page);
   await waitForSkeletons(page);
   const selector =
     'h1, [data-slot="form-page-footer"], [data-slot="form-page-footer"] > *';
-  const skeletonRoot = '[data-slot="edit-footer-skeleton-sample"]';
-  const loadedRoot = '[data-slot="edit-footer-loaded-sample"]';
+  const skeletonRoot = `[data-slot="${form}-footer-skeleton-sample"]`;
+  const loadedRoot = `[data-slot="${form}-footer-loaded-sample"]`;
   await alignToTop(page, skeletonRoot);
   const skeleton = await relativeBoxes(page, skeletonRoot, selector);
   await alignToTop(page, loadedRoot);
   const loaded = await relativeBoxes(page, loadedRoot, selector);
-  // heading, footer, «Скасувати», «Зберегти», «Опублікувати»
+  // heading, footer, «Вийти без збереження», the save button, the primary button
   expect(skeleton).toHaveLength(5);
   expectSameBoxes(skeleton, loaded);
 }
 
-for (const width of PHONE_WIDTHS) {
-  test(`the edit footer skeleton has the boxes of the real buttons at ${width} px [S3.3, G20]`, async ({
+for (const form of ['create', 'edit'] as const) {
+  for (const width of PHONE_WIDTHS) {
+    test(`the ${form} footer skeleton has the boxes of the real buttons at ${width} px [S3.3, G20]`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(
+        !isMobile,
+        'phone widths only; the desktop project is measured below',
+      );
+      await page.setViewportSize({ width, height: 844 });
+      await expectFooterTwins(page, form);
+    });
+  }
+
+  test(`the ${form} footer skeleton has the boxes of the real buttons at the project width [S3.3, G20]`, async ({
     page,
-    isMobile,
   }) => {
-    test.skip(
-      !isMobile,
-      'phone widths only; the desktop project is measured below',
-    );
-    await page.setViewportSize({ width, height: 844 });
-    await expectEditFooterTwins(page);
+    await expectFooterTwins(page, form);
   });
 }
-
-test('the edit footer skeleton has the boxes of the real buttons at the project width [S3.3, G20]', async ({
-  page,
-}) => {
-  await expectEditFooterTwins(page);
-});
 
 async function expectConditionsTwins(
   page: Page,

@@ -198,10 +198,37 @@ jobs:
         if: always()
         run: pnpm exec supabase stop
 
+  dev-ui:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The gallery under `next dev` needs a bootable environment only: it reads no database, session or Supabase service.
+    env:
+      DATABASE_URL: postgresql://app_rw:dev_ui_placeholder@127.0.0.1:5432/dev_ui
+      SUPABASE_URL: http://127.0.0.1:54321
+      SUPABASE_PUBLISHABLE_KEY: dev-ui-placeholder-publishable-key
+      SUPABASE_SECRET_KEY: dev-ui-placeholder-secret-key-000
+      AUTH_RATE_LIMIT_SECRET: dev-ui-placeholder-rate-limit-secret-0000
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/install
+      - uses: ./.github/actions/browser
+      - name: Gallery specs with private diagnostics
+        run: pnpm test:e2e:dev-ui --reporter=./tests/support/private-reporter.ts --trace=off
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: dev-ui-results
+          path: |
+            playwright-report/
+          retention-days: 14
+
   # The one check a merge relies on: every job must succeed, and only the classifier may allow a skip.
   quality:
     if: always()
-    needs: [changes, static, tests, performance, api-screens, e2e, secrets]
+    needs:
+      [changes, static, tests, performance, api-screens, e2e, dev-ui, secrets]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -211,7 +238,7 @@ jobs:
           FULL: ${{ needs.changes.outputs.full }}
           ALWAYS: ${{ needs.changes.result }} ${{ needs.static.result }} ${{ needs.secrets.result }}
           TESTS: ${{ needs.tests.result }}
-          SUITES: ${{ needs.performance.result }} ${{ needs.api-screens.result }} ${{ needs.e2e.result }}
+          SUITES: ${{ needs.performance.result }} ${{ needs.api-screens.result }} ${{ needs.e2e.result }} ${{ needs.dev-ui.result }}
         run: |
           required="$ALWAYS"
           if [ "$CODE" = true ]; then required="$required $TESTS"; fi

@@ -1,8 +1,12 @@
-import type {
-  FormSkeletonNote,
-  FormSkeletonRow,
-  FormSkeletonTextHint,
+import {
+  LEAVE_BUTTON_WIDTH,
+  OUTLINE_BUTTON_PADDING,
+  PRIMARY_BUTTON_PADDING,
+  type FormSkeletonNote,
+  type FormSkeletonRow,
+  type FormSkeletonTextHint,
 } from '@/components/ui/form-skeleton';
+import { VACANCY_TITLE_MAX } from '@/lib/vacancy-limits';
 import {
   VACANCY_PROBATION_DEFAULT,
   VACANCY_PROBATION_MAX,
@@ -34,12 +38,19 @@ const VERTICAL_LOCKED_HINT: FormSkeletonTextHint = {
 const POSITION_HINT: FormSkeletonTextHint = {
   message: 'vacancyForm.position.hint',
 };
+const TITLE_HINT: FormSkeletonTextHint = {
+  message: 'vacancyForm.titleField.hint',
+  counterMax: VACANCY_TITLE_MAX,
+};
+const SINGLE_VERTICAL_HINT: FormSkeletonTextHint = {
+  message: 'vacancyForm.vertical.single',
+};
 
-/** Natural widths of «Скасувати», «Зберегти», «Опублікувати» (measured in the dev gallery at 1440 px: coarser steps wrap differently at 320 px). */
+/** Natural widths of «Вийти без збереження», «Зберегти», «Опублікувати» (measured in the dev gallery at 1440 px: coarser steps wrap differently at 320 px). */
 export const EDIT_BUTTON_WIDTHS = [
-  'min-w-[6.29rem]',
-  'min-w-[5.84rem]',
-  'min-w-[7.61rem]',
+  LEAVE_BUTTON_WIDTH,
+  `min-w-[5.84rem] ${OUTLINE_BUTTON_PADDING}`,
+  `min-w-[7.61rem] ${PRIMARY_BUTTON_PADDING}`,
 ] as const;
 
 /** The line the rail replaces below the rail breakpoint uses the same role-specific copy. */
@@ -72,11 +83,14 @@ export const vacancyFormSkeleton = ({
   withTeamLead,
   withProbation,
   lockedVertical = false,
+  singleVertical = false,
 }: {
   withTeamLead: boolean;
   withProbation: boolean;
   /** The edit form: the vertical cannot change and says so. */
   lockedVertical?: boolean;
+  /** The create form says so under a vertical picker that has one option (stacked on a phone, the note pushes the position field down). */
+  singleVertical?: boolean;
 }): readonly FormSkeletonRow[] => [
   'group',
   lockedVertical
@@ -84,8 +98,13 @@ export const vacancyFormSkeleton = ({
         { kind: 'input', hint: VERTICAL_LOCKED_HINT },
         { kind: 'input', hint: POSITION_HINT },
       ]
-    : ['input', { kind: 'input', hint: true }],
-  { kind: 'input', hint: true },
+    : [
+        singleVertical
+          ? { kind: 'input', hint: SINGLE_VERTICAL_HINT }
+          : 'input',
+        { kind: 'input', hint: POSITION_HINT },
+      ],
+  { kind: 'input', hint: TITLE_HINT },
   [
     { kind: 'input', hint: true },
     { kind: 'segmented', hint: true },
