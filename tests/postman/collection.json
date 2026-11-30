@@ -1755,7 +1755,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{token_admin}}", "type": "string" }
+                { "key": "token", "value": "{{token_hr}}", "type": "string" }
               ]
             }
           },
@@ -1807,7 +1807,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{token_admin}}", "type": "string" }
+                { "key": "token", "value": "{{token_hr}}", "type": "string" }
               ]
             }
           },
