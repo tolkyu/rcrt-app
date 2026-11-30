@@ -130,10 +130,10 @@ test.describe('Dialog family and ConfirmDialog [UI-F8]', () => {
           .getByRole('button', { name, exact: true })
           .evaluate((node) => getComputedStyle(node).backgroundColor);
       await open(page, t.confirms, t.destructive).click();
-      expect(await background(t.destructiveConfirm)).toBe('rgb(220, 38, 38)');
+      expect(await background(t.destructiveConfirm)).toBe('rgb(185, 28, 28)');
       await page.keyboard.press('Escape');
       await open(page, t.confirms, t.neutral).click();
-      expect(await background(t.neutralConfirm)).not.toBe('rgb(220, 38, 38)');
+      expect(await background(t.neutralConfirm)).not.toBe('rgb(185, 28, 28)');
     });
 
     test('with a reason, confirm stays unavailable and explained until a visible character is typed', async ({

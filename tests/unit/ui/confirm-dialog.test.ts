@@ -101,7 +101,7 @@ describe('ConfirmDialog [UI foundation F8, G16]', () => {
     mount({ tone: 'destructive', pending: true });
     const classes = confirm().className;
     expect(classes).toContain('aria-disabled:bg-destructive');
-    expect(classes).toContain('aria-disabled:text-white');
+    expect(classes).toContain('aria-disabled:text-destructive-foreground');
     cleanup();
     mount({ ...withReason });
     const hint = document.getElementById(

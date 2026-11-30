@@ -11,7 +11,7 @@ export function themeClassName(theme: Theme): 'light' | 'dark' | undefined {
 }
 
 /** Top bar colour per scheme (`--surface`): the status bar of a phone should match it. */
-export const THEME_COLORS = { light: '#ffffff', dark: '#111827' } as const;
+export const THEME_COLORS = { light: '#ffffff', dark: '#161b25' } as const;
 
 export const THEME_COLOR_MEDIA = {
   light: '(prefers-color-scheme: light)',

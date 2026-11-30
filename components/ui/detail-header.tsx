@@ -30,7 +30,7 @@ export function DetailHeader({
         className={cn(
           'min-w-0',
           tone === 'urgent' &&
-            'bg-destructive-subtle rounded-lg p-4 shadow-[inset_3px_0_0_var(--destructive)]',
+            'bg-destructive-subtle rounded-lg p-4 shadow-[inset_3px_0_0_var(--urgent-marker)]',
         )}
       >
         {eyebrow && (
