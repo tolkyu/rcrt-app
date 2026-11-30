@@ -4,29 +4,46 @@
 
 ## Session start (owner rule, 2026-11-23)
 
-GitHub is the source of truth. Every session ends with all work pushed. Every new session starts with `git fetch`, then reads branch `phase-2`, PR #1, its CI and this file on the remote. Compare them with the local checkout before work.
+GitHub is the source of truth. Every session ends with all work pushed. Every new session starts with `git fetch`, then reads open PRs, their CI and this file on the remote. Compare them with the local worktrees before work.
 
-## Checkpoint — 2026-11-24 20:25 (Claude, paused for computer shutdown)
+## Checkpoint — 2026-11-30 late (Claude, stopped by the owner)
 
-- **PR #1 (`phase-2` → `main`) is NOT merged.** Pushed head before this note: `15877e2`. Its CI failed only on a test-side toast match in `vacancies-denial-back.spec.ts:598` and a one-off `ECONNRESET`; both fixed locally. Merge only with a **true merge commit** (`gh pr merge 1 --merge`): `.gitleaksignore` pins SHAs.
-- **Unpushed work is on `origin/wip/content-ui-2026-11-23`** (latest WIP commit pushed at this checkpoint). Restore from it if `D:\recruiting-app` differs. Do not merge that branch.
-- **In the WIP tree, verified by unit tests, browser check partly pending:**
-  - Refused-write copy: a write 404 re-reads the card; readable → existing «Недостатньо прав для цієї дії.»; unreadable → old purge and reload. New `lib/vacancy-write-refusal.ts`; changed `lib/vacancy-{urgency-change,status-change,team,draft-close,edit-submit}.ts`. E2E updated in `vacancies-denial-back`, `vacancies-draft-close`, `vacancies-edit` (passed desktop and mobile).
-  - Claim race on the card: `attemptTeamWrite` awaits the re-read for `taken`; `vacancy-detail-view.tsx` skips the list move once `denialReloadStarted`. **Not yet browser-verified:** run `vacancy-assignment.spec.ts:179` with `--repeat-each=10`.
-  - `tests/e2e/screens.ts`: one GET-only `ECONNRESET` retry.
-  - Possible unit flake: `status-actions.test.ts` «OPEN: one outline button…» and `status-row-menu.test.ts` «Admin on OPEN» timed out once under parallel load; run the unit suite 3 times and make the lazy wait deterministic if it repeats.
-  - Analyst output, uncommitted: VAC-01-2 stories in `docs/stories/phase-2.md`, Q-196..Q-199 in `docs/OPEN_QUESTIONS.md`, candidate stories with QC-1..QC-16 in `docs/stories/phase-2-candidates.md`. Owner answers pending.
-- **Codex** owns CI log/session-token redaction (CI-LOG-01) in worktree `D:/orca/recruiting-app/larvacean`, as a separate PR after PR #1 merges. Send Codex the merge SHA. Expect conflicts with Codex in `tests/e2e/screens.ts`, `playwright.config.ts` and `ci.yml`.
+The owner interrupted a load test and asked for a handoff. Nothing runs: no agents, no lock, local Supabase stopped. Start by asking nothing: read this, check PR state, continue at Next.
+
+**Owner rules in force:** Claude owns everything, including D117 and TASK B, until told otherwise. All subagents Sonnet medium, orchestrator Opus medium, passed explicitly. The owner objects to time spent on CI: no doomed runs, at most 2 open PRs, documentation in one PR, no long local load tests.
+**Approvals:** design plan DQ-1..DQ-11 and palette. Merge on green CI: #5, #9, and the content of #4, #6, #8. The CI change (#10) was requested; merged 2026-12-01 as `7304221` on the owner's word («на все так»); the owner also ordered unattended night work, with merges on green CI.
+
+| PR / branch                                  | State                                                                                                                                                                                                                                              |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`                                       | `40d4221` = PR #7 merged; its CI is green                                                                                                                                                                                                          |
+| **#10** `ci/faster-pipeline` (worktree `ci`) | Parallel CI + M1 tests + `positions:358` fix (replaces #8). First run: 13 min instead of 56. All five E2E groups, performance, static, tests and secrets green. **Only `api-screens` red:** `test:api` assertion «one own entry and an older page» |
+| **#9** `phase-2-d117` (worktree `d117`)      | D117 with review and QA fixes; draft; head `6b57a65`. Old-format CI was still running at stop                                                                                                                                                      |
+| **#5** `docs/design-audit`                   | All documentation: D134–D149, design audit, plan, v2 errata, Sonnet medium config (replaces #4, #6). Last run was cancelled on purpose, not failed                                                                                                 |
+| `design/m3-colour-tokens` (worktree `m3`)    | M3, stacked on D117, no PR. Unit, lint, types only; no build, E2E, axe or visual check yet                                                                                                                                                         |
+| `phase-2-candidates` (worktree `c1`)         | Pushed. Uncommitted review fixes equal `origin/wip/c1-fixes` (tree hash compared)                                                                                                                                                                  |
 
 ## Next (in order)
 
-1. Restore or confirm the WIP tree, take the lease, run the step-1 checks above (fresh build, `perf:size`, `:179` repeat, affected specs, unit suite 3 times).
-2. Commit in logical commits, push `phase-2`, watch CI (about 75 min including the Newman sign-in wait), fix red, merge with a merge commit, confirm `main` CI, delete the WIP branch, send the SHA to Codex.
-3. Merge the analyst docs and the owner's answers; then D117, VAC-01-2, candidates C1.
+1. **#10:** likely cause, not proven: the API suite relied on audit entries left by earlier E2E; in its own database the second page is missing. Make the API test create its own history; do not restore the ordering. Then green, the owner's word, merge.
+2. **#5:** merge main; the short documentation path applies only after #10. Merge on green.
+3. **Unit flake on D117 (blocks #9):** `content-availability.test.ts` and `content-initialization.test.ts` failed in 3 full unit runs on a loaded machine and passed alone. Cause unknown; a suspicion is cold lazy imports against the 1 s `waitFor`. Read the failing assertion first.
+4. **#9:** merge main (new CI), mark ready, green, merge. 14 failures of the wide local E2E run have no baseline: CI decides.
+5. **M3:** build, size, E2E of shared screens, axe, before/after views. Findings to carry: menu highlight and disabled literal (M5), `destructive-hover` (M5a), urgent background (M7), alias removal (M11).
+6. M4 and later: `docs/ux/design-migration-plan.md`. Then C1 fixes with a fresh agent, VAC-01-2, TASK B, C2–C10, V4. Never start Phase 3 automatically.
+
+## Open and unproven
+
+- Watch list: `vacancies:378`, `vacancies-draft-close:268`, `vacancies-denial-back:219`, `positions:185`. New `positions:358` passed 118 of 120 locally; the two failures were not reproduced.
+- Editor race (PR #7) is ProseMirror behaviour: loss of text on a blocked page is unlikely, not excluded.
+- Plan correction: the contrast test is `tests/unit/vacancies/urgent-contrast.test.ts`.
+- D150: one vertical filter (M7). Physical phone checks are the owner's.
+- Baseline: 107 PNGs committed; the other captures were only in a temporary folder.
+- Codex could not be told that D117 moved (no active run). Its worktree is untouched; do not run D117 there.
+- Q-45, Q-52, Q-152; Cyrillic trigram on hosted Supabase before release; Phase 7 demo-video reminder.
 
 ## Run notes
 
-- `corepack pnpm ...`; acquire the lease via `scripts/ai-edit-lease.mjs`; it is released at this checkpoint.
-- Heavy-test lock `D:/recruiting-wt/.integration.lock` is a directory (`mkdir`); never overlap build, Playwright or integration; Codex shares it.
-- Limits: 30 vacancy writes per user per minute; 30 sign-ins per IP per 15 minutes (shared by E2E, Newman and Codex). Never delete rate-limit rows.
-- A push to `phase-2` cancels running CI. `/vacancies/new` is 179.34 kB of 180: measure before adding code there.
+- `corepack pnpm ...`; leases per worktree via `scripts/ai-edit-lease.mjs` (all of today's are released).
+- Lock `D:/recruiting-wt/.integration.lock` is a directory; remove only your own. Worktrees need `.env` copied from `D:/recruiting-app` for browser runs; delete it afterwards.
+- Start the local stack with `docker start` of the `supabase_*_hris-recruiting` containers; no migration or reseed.
+- The gitleaks allowlist pins SHAs: true merge commits only.
