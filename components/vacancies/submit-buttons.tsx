@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import { Button, type ButtonProps } from '@/components/ui/button';
+import { SUBMIT_STATUS_ID } from '@/components/vacancies/use-submit-unavailable-reason';
 import type { VacancyFormMode } from '@/lib/vacancy-form';
 import type { FeedbackModule } from '@/lib/vacancy-form-load';
 
@@ -44,7 +45,8 @@ export function SubmitButtons({
       {unavailableReason && (
         <p
           className="text-muted-foreground text-xs"
-          id="vacancy-conditions-status"
+          id={SUBMIT_STATUS_ID}
+          tabIndex={-1}
           role="status"
         >
           {unavailableReason}
@@ -54,9 +56,7 @@ export function SubmitButtons({
         <Button
           variant="outline"
           disabled={Boolean(unavailableReason)}
-          aria-describedby={
-            unavailableReason ? 'vacancy-conditions-status' : undefined
-          }
+          aria-describedby={unavailableReason ? SUBMIT_STATUS_ID : undefined}
           aria-busy={pendingMode === 'DRAFT' || undefined}
           aria-disabled={blocked('DRAFT')}
           className="relative h-11 w-full md:h-10 md:w-auto"
@@ -68,9 +68,7 @@ export function SubmitButtons({
       )}
       <Button
         disabled={Boolean(unavailableReason)}
-        aria-describedby={
-          unavailableReason ? 'vacancy-conditions-status' : undefined
-        }
+        aria-describedby={unavailableReason ? SUBMIT_STATUS_ID : undefined}
         aria-busy={pendingMode === 'PUBLISH' || undefined}
         aria-disabled={blocked('PUBLISH')}
         className="relative h-11 md:h-10"

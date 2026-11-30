@@ -1,9 +1,11 @@
 'use client';
 
 import type { RichTextAvailability } from '@/components/rich-text/rich-text-editor';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+import { Button } from '@/components/ui/button';
 import type { ComboboxOption } from '@/components/ui/combobox';
 import { FormPageLayout } from '@/components/ui/form-page-layout';
 import { FormRailLayout } from '@/components/ui/form-rail';
@@ -19,6 +21,10 @@ import {
   FILLED_FIELDS_WITH_PROBATION,
   useEditVacancy,
 } from '@/components/vacancies/use-edit-vacancy';
+import {
+  focusSubmitStatus,
+  useSubmitUnavailableReason,
+} from '@/components/vacancies/use-submit-unavailable-reason';
 import { useVacancyErrorText } from '@/components/vacancies/use-vacancy-error-text';
 import { useVacancyPickers } from '@/components/vacancies/use-vacancy-pickers';
 import { useVacancyResolver } from '@/components/vacancies/use-vacancy-resolver';
@@ -140,11 +146,16 @@ export function VacancyEditForm({
       }
     : undefined;
 
+  const unavailableReason = useSubmitUnavailableReason(
+    conditions.status,
+    contentAvailability,
+  );
   const onKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
     if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
     if (event.ctrlKey || event.metaKey) {
       event.preventDefault();
-      edit.submit('PUBLISH');
+      if (unavailableReason) focusSubmitStatus();
+      else edit.submit('PUBLISH');
       return;
     }
     // Implicit submission would run the first button: a stray Enter must not publish.
@@ -153,10 +164,13 @@ export function VacancyEditForm({
 
   if (edit.unavailable)
     return (
-      <div role="status">
+      <div role="status" className="flex flex-col items-start gap-3">
         {edit.unavailable === 'session'
           ? tStates('loading')
           : tContent('unavailableTitle')}
+        <Button asChild variant="outline" className="h-11 md:h-10">
+          <Link href={listHref}>{t('back')}</Link>
+        </Button>
       </div>
     );
 
@@ -173,15 +187,7 @@ export function VacancyEditForm({
         <EditFormActions
           listHref={listHref}
           pendingMode={edit.pendingMode}
-          unavailableReason={
-            conditions.status !== 'ready'
-              ? tStates(
-                  conditions.status === 'failed' ? 'errorTitle' : 'loading',
-                )
-              : contentAvailability === 'available'
-                ? undefined
-                : t(`contentAvailability.${contentAvailability}`)
-          }
+          unavailableReason={unavailableReason}
           locked={edit.reloading}
           feedback={feedback}
           onSubmit={edit.submit}

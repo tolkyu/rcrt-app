@@ -13,6 +13,10 @@ import {
   ReadinessRail,
 } from '@/components/vacancies/readiness-rail';
 import { useCreateVacancy } from '@/components/vacancies/use-create-vacancy';
+import {
+  focusSubmitStatus,
+  useSubmitUnavailableReason,
+} from '@/components/vacancies/use-submit-unavailable-reason';
 import { useVacancyErrorText } from '@/components/vacancies/use-vacancy-error-text';
 import { useVacancyResolver } from '@/components/vacancies/use-vacancy-resolver';
 import { VacancyBasicsGroup } from '@/components/vacancies/vacancy-basics-group';
@@ -62,7 +66,6 @@ export function VacancyCreateForm({
   conditionsFrames: ConditionsFrames;
 }) {
   const t = useTranslations('vacancyForm');
-  const tStates = useTranslations('states');
   const conditions = useConditionsReadiness();
   const fieldError = useVacancyErrorText();
   const guard = useRef<LeaveGuardHandle>(null);
@@ -138,11 +141,16 @@ export function VacancyCreateForm({
   // Until the lazy module loads the back link is the plain list and the title counter counts UTF-16 units.
   const listHref = lib ? lib.rememberedListHref() : '/vacancies';
 
+  const unavailableReason = useSubmitUnavailableReason(
+    conditions.status,
+    contentAvailability,
+  );
   const onKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
     if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
     if (event.ctrlKey || event.metaKey) {
       event.preventDefault();
-      submit('PUBLISH');
+      if (unavailableReason) focusSubmitStatus();
+      else submit('PUBLISH');
       return;
     }
     // Implicit submission would run the first button: a stray Enter must not publish.
@@ -163,15 +171,7 @@ export function VacancyCreateForm({
       onKeyDown={onKeyDown}
       footer={
         <CreateFormActions
-          unavailableReason={
-            conditions.status !== 'ready'
-              ? tStates(
-                  conditions.status === 'failed' ? 'errorTitle' : 'loading',
-                )
-              : contentAvailability === 'available'
-                ? undefined
-                : t(`contentAvailability.${contentAvailability}`)
-          }
+          unavailableReason={unavailableReason}
           listHref={listHref}
           pendingMode={pendingMode}
           feedback={feedback}

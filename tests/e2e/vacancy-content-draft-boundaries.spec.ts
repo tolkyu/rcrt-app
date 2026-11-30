@@ -436,3 +436,110 @@ test('invalid real-editor buffer survives Clear/Undo and neither UI save nor uns
     location: null,
   });
 });
+
+const FORM_PAGES = ['create', 'edit'] as const;
+
+async function openForm(
+  page: Page,
+  kind: (typeof FORM_PAGES)[number],
+  title: string,
+) {
+  if (kind === 'create') return openHydrated(page, '/vacancies/new');
+  const id = await seedDraft({ author: AUTHOR, title });
+  await openHydrated(page, editPath(id));
+}
+
+/** The caret's line is inside the editor and not covered by the sticky header, the action bar or the tab bar. */
+function caretLineClear(page: Page) {
+  return page.evaluate(() => {
+    const anchor = getSelection()?.anchorNode;
+    const element = anchor instanceof Element ? anchor : anchor?.parentElement;
+    const line = element?.closest('p,li,h1,h2,h3');
+    if (!line) return false;
+    const box = line.getBoundingClientRect();
+    if (box.top < 0 || box.bottom > innerHeight) return false;
+    return [box.top + 4, box.bottom - 4].every((y) =>
+      document
+        .elementFromPoint(box.left + 8, y)
+        ?.closest('[contenteditable="true"]'),
+    );
+  });
+}
+
+for (const kind of FORM_PAGES) {
+  test(`caret stays clear of the sticky chrome while typing in «Вимоги» on ${kind} [D117]`, async ({
+    page,
+    isMobile,
+    fixtureTitle,
+  }) => {
+    if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
+    await openForm(page, kind, fixtureTitle);
+    await ready(page);
+    const requirements = editor(page, 'requirements');
+    await requirements.click();
+    await page.keyboard.press('ControlOrMeta+End');
+    for (let line = 1; line <= 30; line += 1) {
+      await page.keyboard.type(`Рядок ${line}`);
+      await expect
+        .poll(() => caretLineClear(page), { timeout: 2000 })
+        .toBe(true);
+      await page.keyboard.press('Enter');
+      await expect
+        .poll(() => caretLineClear(page), { timeout: 2000 })
+        .toBe(true);
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await requirements.focus();
+    await page.keyboard.press('ControlOrMeta+End');
+    await expect.poll(() => caretLineClear(page), { timeout: 2000 }).toBe(true);
+  });
+
+  test(`a 320x256 viewport releases the fixed chrome so the title field can be used on ${kind} [D117]`, async ({
+    page,
+    fixtureTitle,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 256 });
+    await openForm(page, kind, fixtureTitle);
+    const positions = await page.evaluate(() =>
+      [
+        ...document.querySelectorAll(
+          '[data-bottom-nav],[data-sticky-action-bar],[data-slot="form-page-footer"]',
+        ),
+      ].map((bar) => getComputedStyle(bar).position),
+    );
+    expect(positions.length).toBeGreaterThan(0);
+    expect(positions.every((position) => position === 'static')).toBe(true);
+    const title = field(page, t.titleField.label);
+    await title.focus();
+    await expect(title).toBeFocused();
+    const covered = await title.evaluate((input) => {
+      const box = input.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      );
+      return box.top < 0 || box.bottom > innerHeight || hit !== input;
+    });
+    expect(covered).toBe(false);
+  });
+
+  test(`a landscape phone keeps its sticky chrome and a usable form on ${kind} [D117]`, async ({
+    page,
+    fixtureTitle,
+  }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await openForm(page, kind, fixtureTitle);
+    const footer = page.locator('[data-slot="form-page-footer"]');
+    await expect(footer).toHaveCSS('position', 'sticky');
+    const room = await footer.evaluate(
+      (bar) =>
+        innerHeight -
+        bar.getBoundingClientRect().height -
+        (document.querySelector('[data-app-header]')?.getBoundingClientRect()
+          .height ?? 0),
+    );
+    expect(room).toBeGreaterThan(200);
+    await field(page, t.titleField.label).focus();
+    await expect(field(page, t.titleField.label)).toBeFocused();
+  });
+}

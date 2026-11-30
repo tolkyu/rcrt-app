@@ -18,11 +18,13 @@ export interface FormContentHandle {
 }
 export function contentAttempt(content: {
   readonly current: FormContentHandle | null;
-}): () => boolean {
+}): () => FormContentHandle | null {
   const handle = content.current;
   const ready = handle?.captureReadiness();
   return () =>
-    handle !== null && content.current === handle && ready?.() === true;
+    handle !== null && content.current === handle && ready?.() === true
+      ? handle
+      : null;
 }
 export type ContentFeedback =
   | {

@@ -139,7 +139,10 @@ export function AppShell({
           collapsed ? 'lg:pl-18' : 'lg:pl-60',
         )}
       >
-        <header className="border-border bg-surface sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b px-3 md:h-16 md:gap-3 md:px-6">
+        <header
+          data-app-header=""
+          className="border-border bg-surface sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b px-3 md:h-16 md:gap-3 md:px-6"
+        >
           <Button
             variant="ghost"
             size="icon"

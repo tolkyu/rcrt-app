@@ -286,6 +286,7 @@ describe('D117 actual runtime initialization gap', () => {
         buttons(kind)[0]!.getAttribute('aria-describedby')!,
       )!;
       expect(reason.textContent).toBe(t.contentAvailability.loading);
+      expect(document.activeElement).toBe(reason);
       await instantiate();
       for (const button of buttons(kind))
         expect(button.hasAttribute('disabled')).toBe(true);

@@ -215,6 +215,11 @@ describe('D117 terminal read boundary with blocked reload storage', () => {
         await state.edit!.reloadLatest();
       });
       expect(state.edit!.unavailable).toBe(reason);
+      expect(
+        screen
+          .getByRole('link', { name: messages.vacancyForm.back })
+          .getAttribute('href'),
+      ).toMatch(/^\/vacancies/);
       expect(state.disposed).toBe(1);
       expect(storage).toHaveBeenCalled();
       expect(atReload).toEqual([1]);

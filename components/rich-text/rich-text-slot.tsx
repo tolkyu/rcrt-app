@@ -18,8 +18,14 @@ export function RichTextSkeleton() {
   );
 }
 
-/** A failed editor chunk, same height as the editor; `onRetry` asks for the chunk again. */
-export function RichTextLoadFailed({ onRetry }: { onRetry: () => void }) {
+/** A failed editor chunk, same height as the editor; `onRetry` asks for the chunk again, `describedBy` names the field when several retry buttons share a page. */
+export function RichTextLoadFailed({
+  onRetry,
+  describedBy,
+}: {
+  onRetry: () => void;
+  describedBy?: string;
+}) {
   const t = useTranslations('richText');
   return (
     <div
@@ -30,7 +36,12 @@ export function RichTextLoadFailed({ onRetry }: { onRetry: () => void }) {
       )}
     >
       <p>{t('loadFailed')}</p>
-      <Button variant="outline" className="mt-3 h-11 md:h-10" onClick={onRetry}>
+      <Button
+        variant="outline"
+        className="mt-3 h-11 md:h-10"
+        aria-describedby={describedBy}
+        onClick={onRetry}
+      >
         {t('retry')}
       </Button>
     </div>

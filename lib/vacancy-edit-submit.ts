@@ -209,7 +209,7 @@ export function createDraftContinuation(
   };
 }
 
-export { watchVacancyAccess };
+export { adoptVacancyDetail, watchVacancyAccess };
 
 export type EditOutcome =
   | { readonly status: 'cancelled' }
@@ -385,8 +385,6 @@ export const loadLatestVacancy = (
       background: true,
     }),
   );
-
-export const adoptDraftMetadata = adoptVacancyDetail;
 
 /** The envelope is paired before either read is adopted; a denial disposes local editors before shared reload handling. */
 export const loadDraftContent = (

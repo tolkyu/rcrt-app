@@ -5,6 +5,7 @@ import { vacancyFormValues } from '@/lib/vacancy-edit-form';
 const mocks = vi.hoisted(() => ({
   detail: vi.fn(),
   content: vi.fn(),
+  reload: vi.fn(),
   author: true,
   probation: false,
 }));
@@ -18,6 +19,7 @@ vi.mock('@/app/(app)/_lib/session', () => ({
 }));
 vi.mock('@/app/(app)/vacancies/_lib/vacancy', () => ({
   loadVacancy: mocks.detail,
+  reloadVacancy: mocks.reload,
 }));
 vi.mock('@/app/(app)/vacancies/_lib/position-seed', () => ({
   loadPositionSeed: async () => undefined,
@@ -32,6 +34,14 @@ vi.mock('@/server/authz/vacancy-author', () => ({
     canSetTeamLead: false,
     canSetProbation: mocks.probation,
   }),
+}));
+vi.mock('@/components/vacancies/edit-not-draft', () => ({
+  EditNotDraft: () => null,
+}));
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NEXT_NOT_FOUND');
+  },
 }));
 vi.mock('@/components/vacancies/vacancy-edit-form', () => ({
   VacancyEditForm: () => null,
@@ -122,23 +132,46 @@ describe('D117 initial server revision pairing', () => {
     expect(mocks.content).not.toHaveBeenCalled();
   });
 
+  const content = (changes: object = {}) => ({
+    id: VACANCY,
+    version: 3,
+    status: 'DRAFT',
+    descriptionDoc: null,
+    requirementsDoc: null,
+    ...changes,
+  });
+  const open = () =>
+    EditVacancyPage({ params: Promise.resolve({ vacancyId: VACANCY }) });
+
   it.each([{ version: 4 }, { id: VERTICAL }, { status: 'OPEN' }])(
-    'refuses a mismatched initial content envelope %o',
+    'never renders a mismatched content envelope %o: reads once more, then answers not found',
     async (mismatch) => {
       mocks.detail.mockResolvedValue(draft());
-      mocks.content.mockResolvedValue({
-        id: VACANCY,
-        version: 3,
-        status: 'DRAFT',
-        descriptionDoc: null,
-        requirementsDoc: null,
-        ...mismatch,
-      });
-      await expect(
-        EditVacancyPage({ params: Promise.resolve({ vacancyId: VACANCY }) }),
-      ).rejects.toThrow('Draft changed while loading');
+      mocks.reload.mockResolvedValue(draft());
+      mocks.content.mockResolvedValue(content(mismatch));
+      await expect(open()).rejects.toThrow('NEXT_NOT_FOUND');
+      expect(mocks.reload).toHaveBeenCalledTimes(1);
+      expect(mocks.content).toHaveBeenCalledTimes(2);
     },
   );
+  it('adopts the newer pair when another tab saved between the two reads', async () => {
+    mocks.detail.mockResolvedValue(draft());
+    mocks.reload.mockResolvedValue(draft({ version: 4, title: 'Новий' }));
+    mocks.content
+      .mockResolvedValueOnce(content({ version: 4 }))
+      .mockResolvedValueOnce(content({ version: 4 }));
+    const page = await open();
+    expect(page.props.children.props.vacancy.version).toBe(4);
+    expect(page.props.children.props.initialValues.title).toBe('Новий');
+  });
+  it('shows the not-a-draft state when the second read finds the draft published', async () => {
+    mocks.detail.mockResolvedValue(draft());
+    mocks.reload.mockResolvedValue(draft({ status: 'OPEN', version: 4 }));
+    mocks.content.mockResolvedValue(content({ version: 4 }));
+    const page = await open();
+    expect(page.props.vacancy.status).toBe('OPEN');
+    expect(mocks.content).toHaveBeenCalledTimes(1);
+  });
   it('opens the form only with matching identity, revision and DRAFT status', async () => {
     mocks.detail.mockResolvedValue(draft());
     mocks.content.mockResolvedValue({

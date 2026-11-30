@@ -5,6 +5,8 @@ import { VacancyConditionsPlaceholder } from '@/components/vacancies/vacancy-con
 import { FormRailFrame } from '@/components/ui/form-rail';
 import { EditNotDraft } from '@/components/vacancies/edit-not-draft';
 import { VacancyEditForm } from '@/components/vacancies/vacancy-edit-form';
+import type { VacancyDetail } from '@/lib/schemas/vacancy';
+import type { VacancyContentRead } from '@/lib/schemas/vacancy-content';
 import { vacancyFormValues } from '@/lib/vacancy-edit-form';
 import { hasAnyGrant } from '@/server/authz/can';
 import type { VerticalId } from '@/server/authz/types';
@@ -15,7 +17,12 @@ import {
 import { getVacancyContent } from '@/server/services/vacancy-content';
 import { requireSession } from '../../../_lib/session';
 import { loadPositionSeed } from '../../_lib/position-seed';
-import { loadVacancy } from '../../_lib/vacancy';
+import { loadVacancy, reloadVacancy } from '../../_lib/vacancy';
+
+const isPair = (vacancy: VacancyDetail, content: VacancyContentRead) =>
+  content.id === vacancy.id &&
+  content.version === vacancy.version &&
+  content.status === 'DRAFT';
 
 type Props = { params: Promise<{ vacancyId: string }> };
 
@@ -35,35 +42,41 @@ export default async function EditVacancyPage({ params }: Props) {
   if (!vacancy || !verticalId || !vacancyAuthorKind(ctx.auth, verticalId))
     notFound();
   if (vacancy.status !== 'DRAFT') return <EditNotDraft vacancy={vacancy} />;
-  const [initialPositions, content] = await Promise.all([
+  const [initialPositions, firstContent] = await Promise.all([
     loadPositionSeed(ctx, verticalId),
     getVacancyContent(ctx, vacancy.id),
   ]);
-  if (
-    content.id !== vacancy.id ||
-    content.version !== vacancy.version ||
-    content.status !== 'DRAFT'
-  )
-    throw new Error('Draft changed while loading; retry the page');
+  let draft = vacancy;
+  let content = firstContent;
+  if (!isPair(draft, content)) {
+    // Another tab saved between the two reads: read once more, and never render a mismatched pair.
+    const latest = await reloadVacancy(vacancy.id);
+    if (!latest || latest.vertical.id !== verticalId) notFound();
+    if (latest.status !== 'DRAFT') return <EditNotDraft vacancy={latest} />;
+    const latestContent = await getVacancyContent(ctx, latest.id);
+    if (!isPair(latest, latestContent)) notFound();
+    draft = latest;
+    content = latestContent;
+  }
   const grants = vacancyFormGrants(ctx.auth, verticalId);
   return (
     <FormRailFrame>
       <VacancyEditForm
-        initialValues={vacancyFormValues(vacancy, grants.canSetProbation)}
+        initialValues={vacancyFormValues(draft, grants.canSetProbation)}
         conditionsFrames={{
           withProbation: <VacancyConditionsPlaceholder showProbation />,
           withoutProbation: (
             <VacancyConditionsPlaceholder showProbation={false} />
           ),
         }}
-        vacancy={vacancy}
+        vacancy={draft}
         initialContent={{
           descriptionDoc: content.descriptionDoc,
           requirementsDoc: content.requirementsDoc,
         }}
         vertical={{
           id: verticalId,
-          name: vacancy.vertical.name,
+          name: draft.vertical.name,
           ...grants,
         }}
         initialPositions={initialPositions}

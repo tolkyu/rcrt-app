@@ -69,9 +69,12 @@ export function VacancyFormContentSlot(props: {
           layout="group"
           label={tContent(label)}
         >
-          {() =>
+          {(control) =>
             failed ? (
-              <RichTextLoadFailed onRetry={retry} />
+              <RichTextLoadFailed
+                onRetry={retry}
+                describedBy={control['aria-labelledby']}
+              />
             ) : (
               <RichTextSkeleton />
             )

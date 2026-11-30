@@ -66,7 +66,7 @@ export function useEditVacancy({
   guard: RefObject<LeaveGuardHandle | null>;
   vacancy: VacancyDetail;
   initialContent: ContentDocs;
-  /** The lazy «Опис»/«Вимоги» fields; absent until their chunk loads, when nothing can have been typed in them. */
+  /** The lazy «Опис»/«Вимоги» fields; a press is refused until their handle is live and ready, so a save never leaves the content out. */
   content: RefObject<FormContentHandle | null>;
   conditions: ConditionsReadiness;
   shown: { readonly teamLead: boolean; readonly probation: boolean };
@@ -210,6 +210,7 @@ export function useEditVacancy({
     body: CreateVacancyBody,
     action: VacancyFormMode,
     ready: () => boolean,
+    editors: () => FormContentHandle | null,
   ) => {
     const attempt = Symbol();
     submission.current = attempt;
@@ -251,7 +252,8 @@ export function useEditVacancy({
       );
       return;
     }
-    const docs = content.current ? content.current.collect() : {};
+    const handle = editors();
+    const docs = handle?.collect();
     if (!docs) {
       unlock();
       return;
@@ -306,11 +308,11 @@ export function useEditVacancy({
   const submit = (action: VacancyFormMode) => {
     if (!active.current || denied.current) return;
     const conditionsReady = conditionsAttempt(conditions);
-    const editorsReady = contentAttempt(content);
-    const ready = () => conditionsReady() && editorsReady();
+    const editors = contentAttempt(content);
+    const ready = () => conditionsReady() && editors() !== null;
     life.submit(
       action,
-      (lib, values, body) => send(lib, values, body, action, ready),
+      (lib, values, body) => send(lib, values, body, action, ready, editors),
       ready,
     );
   };
@@ -344,7 +346,7 @@ export function useEditVacancy({
           latest.version === docs.version
         ) {
           if (
-            !(await lib.adoptDraftMetadata(
+            !(await lib.adoptVacancyDetail(
               queryClient,
               latest,
               control.isCurrent,

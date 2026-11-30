@@ -26,6 +26,7 @@ import {
   parseEditorDocument,
   toEditorDocument,
 } from '@/lib/rich-text-editor-document';
+import { createScrollClearance } from '@/lib/editor-scroll-clearance';
 import { cn } from '@/lib/utils';
 import type { RichTextEditorProps } from './rich-text-editor';
 import { RichTextToolbar } from './rich-text-toolbar';
@@ -34,6 +35,20 @@ import {
   RICH_TEXT_FIELD_HEIGHT,
   RICH_TEXT_TYPOGRAPHY,
 } from './rich-text-typography';
+
+const editorScrollClearance = createScrollClearance(
+  () => document.activeElement,
+);
+
+// The browser alone reveals a caret moved by these keys, ignoring the sticky bars; ProseMirror's own reveal honours the measured clearance.
+const CARET_KEYS = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+]);
 
 const extensions = [
   Document,
@@ -104,8 +119,7 @@ export default function RichTextEditorRuntime({
       !created.current.has(candidate) ||
       announced.current === candidate ||
       !host?.isConnected ||
-      !('isEditorContentInitialized' in candidate) ||
-      candidate.isEditorContentInitialized !== true ||
+      Reflect.get(candidate, 'isEditorContentInitialized') !== true ||
       !candidate.view.dom.isConnected ||
       !host.contains(candidate.view.dom)
     )
@@ -145,6 +159,7 @@ export default function RichTextEditorRuntime({
     },
     onUpdate: ({ editor }) => onChange(parseEditorDocument(editor.getJSON())),
     editorProps: {
+      ...editorScrollClearance,
       attributes: {
         id: control.id,
         role: 'textbox',
@@ -161,6 +176,14 @@ export default function RichTextEditorRuntime({
           (event.ctrlKey || event.metaKey) &&
           !event.isComposing &&
           !view.composing,
+        keyup: (view, event) => {
+          if (CARET_KEYS.has(event.key))
+            requestAnimationFrame(() => {
+              if (!view.isDestroyed && !view.composing)
+                view.dispatch(view.state.tr.scrollIntoView());
+            });
+          return false;
+        },
         click: (_view, event) => {
           if (!(event.target instanceof Element) || !event.target.closest('a'))
             return false;

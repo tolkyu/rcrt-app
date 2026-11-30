@@ -40,7 +40,7 @@ export function useCreateVacancy({
   >;
   modeRef: RefObject<VacancyFormMode>;
   guard: RefObject<LeaveGuardHandle | null>;
-  /** The lazy «Опис»/«Вимоги» fields; absent until their chunk loads, when nothing can have been typed in them. */
+  /** The lazy «Опис»/«Вимоги» fields; a press is refused until their handle is live and ready, so a save never leaves the content out. */
   content: RefObject<FormContentHandle | null>;
   conditions: ConditionsReadiness;
 }) {
@@ -133,16 +133,17 @@ export function useCreateVacancy({
     const owner = generation.current;
     const ownsAttempt = () => mounted.current && generation.current === owner;
     const ready = conditionsAttempt(conditions);
-    const editorsReady = contentAttempt(content);
-    const canContinue = () => ownsAttempt() && ready() && editorsReady();
+    const editors = contentAttempt(content);
+    const canContinue = () => ownsAttempt() && ready() && editors() !== null;
     life.submit(
       action,
       async (lib, _values, body) => {
-        if (!canContinue()) {
+        const handle = editors();
+        if (!handle || !canContinue()) {
           if (ownsAttempt()) unlock();
           return;
         }
-        const docs = content.current ? content.current.collect() : {};
+        const docs = handle.collect();
         if (docs)
           await send(lib, { ...body, ...docs }, canContinue, ownsAttempt);
         else unlock();

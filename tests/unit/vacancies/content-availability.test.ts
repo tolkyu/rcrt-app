@@ -405,6 +405,20 @@ describe('D117 runtime availability reaches the actual form footer', () => {
     });
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
     expect(buttons('create')[0].hasAttribute('disabled')).toBe(true);
+    const retries = screen.getAllByRole('button', {
+      name: messages.richText.retry,
+    });
+    expect(
+      retries.map((retry) =>
+        retry
+          .getAttribute('aria-describedby')
+          ?.split(' ')
+          .map((id) => document.getElementById(id)?.textContent),
+      ),
+    ).toEqual([
+      [expect.stringContaining(messages.vacancies.contentEdit.description)],
+      [expect.stringContaining(messages.vacancies.contentEdit.requirements)],
+    ]);
     state.outer = 'available';
     state.outerPromise = null;
     fireEvent.click(
