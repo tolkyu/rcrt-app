@@ -36,13 +36,13 @@
 
 ### 1.1 App shell (all mockups; wireframe `wireframes/app-shell.md`)
 
-| Zone                    | Content                                                                                                                                                                                                                             |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sidebar (240 / rail 72) | Logo tile «H» + «Hiring» (A-01) · Головна · Вакансії · Кандидати · Календар · Статистика · Архів · spacer · **Налаштування pinned bottom** (Admin). Active item = indigo-soft bg + primary text/icon. Unbuilt sections hidden (D28) |
-| Top bar (64)            | ☰ sidebar toggle · vertical selector «Усі мої вертикалі ▾» (hidden with one vertical) · search «Пошук кандидатів і вакансій… Ctrl + K» · bell with unread dot · theme toggle (A-34) · avatar + name + **role · vertical** (A-15) ▾ |
-| Page header             | Title (`display-xl`) + one-line subtitle (muted) left; primary action (and ⋯) right                                                                                                                                                 |
-| Finance                 | Sidebar: Статистика only; top bar: theme toggle + avatar only (no vertical selector, search, bell — D41)                                                                                                                            |
-| Mobile                  | Top bar 56: logo + page title below; search icon, bell, avatar; bottom nav (§1)                                                                                                                                                     |
+| Zone                                                        | Content                                                                                                                                                                                                                             |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sidebar (248 / rail 64; v2, see `design-v2-errata.md` §6.3) | Logo tile «H» + «Hiring» (A-01) · Головна · Вакансії · Кандидати · Календар · Статистика · Архів · spacer · **Налаштування pinned bottom** (Admin). Active item = indigo-soft bg + primary text/icon. Unbuilt sections hidden (D28) |
+| Top bar (56; v2)                                            | ☰ sidebar toggle · vertical selector «Усі мої вертикалі ▾» (hidden with one vertical) · search «Пошук кандидатів і вакансій… Ctrl + K» · bell with unread dot · theme toggle (A-34) · avatar + name + **role · vertical** (A-15) ▾ |
+| Page header                                                 | Title (`display-xl`) + one-line subtitle (muted) left; primary action (and ⋯) right                                                                                                                                                 |
+| Finance                                                     | Sidebar: Статистика only; top bar: theme toggle + avatar only (no vertical selector, search, bell — D41)                                                                                                                            |
+| Mobile                                                      | Top bar 56: logo + page title below; search icon, bell, avatar; bottom nav (§1)                                                                                                                                                     |
 
 ## 2. Screen list
 

@@ -1,7 +1,8 @@
 'use client';
 
+import type { RichTextAvailability } from '@/components/rich-text/rich-text-editor';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { FormPageLayout } from '@/components/ui/form-page-layout';
 import { FormRailLayout } from '@/components/ui/form-rail';
@@ -12,12 +13,25 @@ import {
   ReadinessRail,
 } from '@/components/vacancies/readiness-rail';
 import { useCreateVacancy } from '@/components/vacancies/use-create-vacancy';
+import {
+  focusSubmitStatus,
+  useSubmitUnavailableReason,
+} from '@/components/vacancies/use-submit-unavailable-reason';
 import { useVacancyErrorText } from '@/components/vacancies/use-vacancy-error-text';
 import { useVacancyResolver } from '@/components/vacancies/use-vacancy-resolver';
 import { VacancyBasicsGroup } from '@/components/vacancies/vacancy-basics-group';
-import { VacancyFormError } from '@/components/vacancies/vacancy-form-error';
+import { VacancyFormSummary } from '@/components/vacancies/vacancy-form-summary';
 import { useVacancyPickers } from '@/components/vacancies/use-vacancy-pickers';
-import { VacancyConditionsGroup } from '@/components/vacancies/vacancy-conditions-group';
+import {
+  VacancyConditionsSlot,
+  type ConditionsFrames,
+} from '@/components/vacancies/vacancy-conditions-slot';
+import { useConditionsReadiness } from '@/components/vacancies/use-conditions-readiness';
+import { VacancyFormContentSlot } from '@/components/vacancies/vacancy-form-content-slot';
+import type {
+  ContentDocs,
+  FormContentHandle,
+} from '@/lib/vacancy-content-form';
 import {
   emptyVacancyForm,
   isTitleLengthReady,
@@ -28,13 +42,16 @@ import {
 } from '@/lib/vacancy-form';
 import type { PositionsSeed } from '@/lib/vacancy-form-submit';
 
-/** «Нова вакансія», groups «Основне» and «Умови» (VAC-01, STORY-VAC-01-1): one create call for both actions, checked by the shared Zod schema. */
+const NO_CONTENT: ContentDocs = { descriptionDoc: null, requirementsDoc: null };
+
+/** «Нова вакансія», groups «Основне», «Умови» and «Опис і вимоги» (VAC-01, STORY-VAC-01-1, D117): one create call for both actions, checked by the shared Zod schema. */
 export function VacancyCreateForm({
   verticals,
   initialVerticalId,
   initialPositions,
   initialDraftCount,
   canManagePositions,
+  conditionsFrames,
 }: {
   verticals: readonly {
     id: string;
@@ -46,15 +63,22 @@ export function VacancyCreateForm({
   initialPositions?: PositionsSeed;
   initialDraftCount?: number;
   canManagePositions: boolean;
+  conditionsFrames: ConditionsFrames;
 }) {
   const t = useTranslations('vacancyForm');
+  const conditions = useConditionsReadiness();
   const fieldError = useVacancyErrorText();
   const guard = useRef<LeaveGuardHandle>(null);
   const mode = useRef<VacancyFormMode>('DRAFT');
+  const content = useRef<FormContentHandle | null>(null);
+  const [contentDirty, setContentDirty] = useState(false);
+  const [contentAvailability, setContentAvailability] =
+    useState<RichTextAvailability>('loading');
   const form = useForm<VacancyFormValues>({
     resolver: useVacancyResolver(mode),
     mode: 'onTouched',
     shouldFocusError: false,
+    shouldUnregister: false,
     defaultValues: emptyVacancyForm(
       initialVerticalId,
       probationFieldShown(verticals, initialVerticalId),
@@ -82,7 +106,13 @@ export function VacancyCreateForm({
     clearAlert,
     summary,
     announce,
-  } = useCreateVacancy({ form, modeRef: mode, guard });
+  } = useCreateVacancy({
+    form,
+    modeRef: mode,
+    guard,
+    content,
+    conditions: conditions.gate,
+  });
   const currentVertical = verticals.find(
     (vertical) => vertical.id === verticalId,
   );
@@ -111,11 +141,16 @@ export function VacancyCreateForm({
   // Until the lazy module loads the back link is the plain list and the title counter counts UTF-16 units.
   const listHref = lib ? lib.rememberedListHref() : '/vacancies';
 
+  const unavailableReason = useSubmitUnavailableReason(
+    conditions.status,
+    contentAvailability,
+  );
   const onKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
     if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
     if (event.ctrlKey || event.metaKey) {
       event.preventDefault();
-      submit('PUBLISH');
+      if (unavailableReason) focusSubmitStatus();
+      else submit('PUBLISH');
       return;
     }
     // Implicit submission would run the first button: a stray Enter must not publish.
@@ -130,12 +165,13 @@ export function VacancyCreateForm({
       title={t('title')}
       subtitle={t('subtitle')}
       back={{ href: listHref, label: t('back') }}
-      dirty={isDirty}
+      dirty={isDirty || contentDirty}
       guardRef={guard}
       onSubmit={(event) => event.preventDefault()}
       onKeyDown={onKeyDown}
       footer={
         <CreateFormActions
+          unavailableReason={unavailableReason}
           listHref={listHref}
           pendingMode={pendingMode}
           feedback={feedback}
@@ -156,7 +192,7 @@ export function VacancyCreateForm({
           />
         }
       >
-        <VacancyFormError summary={summary} />
+        <VacancyFormSummary summary={summary} feedback={feedback} />
         <VacancyBasicsGroup
           control={control}
           register={register}
@@ -173,7 +209,9 @@ export function VacancyCreateForm({
           canManagePositions={canManagePositions}
           feedback={feedback}
         />
-        <VacancyConditionsGroup
+        <VacancyConditionsSlot
+          onStatusChange={conditions.report}
+          frames={conditionsFrames}
           control={control}
           register={register}
           setValue={setValue}
@@ -185,6 +223,13 @@ export function VacancyCreateForm({
           pending={pending}
           showProbation={showProbation}
           normalizeSalary={lib?.normalizeSalaryText}
+        />
+        <VacancyFormContentSlot
+          baseline={NO_CONTENT}
+          disabled={pending}
+          onDirtyChange={setContentDirty}
+          onAvailabilityChange={setContentAvailability}
+          handleRef={content}
         />
         <AfterCreateNote assigner={showTeamLead} />
         {alert && feedback && <feedback.FormAlerts kind={alert} />}

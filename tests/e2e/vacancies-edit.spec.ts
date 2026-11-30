@@ -314,6 +314,7 @@ test.describe('editing an own draft [STORY-VAC-01-1, VAC-01, D92]', () => {
     );
     const sent = writes(page);
     await open(page);
+    await expect(publishEdit(page)).toBeEnabled();
     const input = field(page, t.titleField.label);
     await input.press('Enter');
     expect(sent).toHaveLength(0);

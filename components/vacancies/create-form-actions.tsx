@@ -16,12 +16,14 @@ const DRAFT_COUNT_STALE_MS = 30_000;
 /** Footer of the create form: leave, save as draft (explains itself at the 50-draft limit; the server stays the authority) and publish. */
 export function CreateFormActions({
   listHref,
+  unavailableReason,
   pendingMode,
   feedback,
   draftCount,
   onSubmit,
 }: {
   listHref: string;
+  unavailableReason?: string;
   pendingMode: VacancyFormMode | null;
   feedback: FeedbackModule | null;
   /** The count the server read for this page load: it paints the button state at once and stays fresh for 30 s. */
@@ -41,6 +43,7 @@ export function CreateFormActions({
   return (
     <SubmitButtons
       listHref={listHref}
+      unavailableReason={unavailableReason}
       secondaryLabel={t('actions.saveDraft')}
       primaryLabel={t('actions.create')}
       pendingMode={pendingMode}

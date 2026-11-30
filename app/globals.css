@@ -87,6 +87,30 @@
   }
 }
 
+/* Header, action bar and tab bar would leave almost no room at 400% zoom or with a landscape keyboard; portrait phones never match. */
+@media (height < 20rem) and (orientation: landscape) {
+  :root,
+  :root:has([data-bottom-nav]) {
+    --chrome-bottom: 0px;
+  }
+  :root,
+  :root:has([data-sticky-action-bar]) {
+    --sticky-bar-bottom: 0px !important;
+  }
+  [data-bottom-nav],
+  [data-sticky-action-bar],
+  [data-slot='form-page-footer'] {
+    position: static;
+    margin-bottom: 0;
+  }
+  [data-sticky-action-bar]::after {
+    display: none;
+  }
+  #main {
+    padding-bottom: 1.5rem;
+  }
+}
+
 :root.light {
   color-scheme: light;
 }

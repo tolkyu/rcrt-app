@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import {
   expect,
   test,
@@ -357,6 +358,7 @@ test.describe('Admin loses the 2FA level mid-session [SEC-CORE-09, wireframe §0
 
   test('answers a refused reactivation and a refused create with the 2FA alert, keeps the data and sends the user to the code page', async ({
     page,
+    context,
   }) => {
     await page.route(
       (url) => url.pathname.startsWith('/api/v1/positions'),
@@ -395,9 +397,18 @@ test.describe('Admin loses the 2FA level mid-session [SEC-CORE-09, wireframe §0
     await expect(alert).toBeVisible();
     await expect(page.getByText(named('Без 2FA'))).toHaveCount(0);
 
+    // The seeded session is still aal2, so the code page would bounce straight back; a real aal1 session keeps the user there.
+    const { cookies } = JSON.parse(
+      await readFile(mfaPendingSessionFile, 'utf8'),
+    ) as { cookies: Parameters<typeof context.addCookies>[0] };
+    await context.clearCookies();
+    await context.addCookies(cookies);
     await alert
       .getByRole('link', { name: messages.settings.common.mfaVerify })
       .click();
+    await expect(
+      page.getByRole('heading', { name: messages.auth.mfa.verifyTitle }),
+    ).toBeVisible();
     await expect(page).toHaveURL(/\/mfa\/verify\?next=/);
   });
 });

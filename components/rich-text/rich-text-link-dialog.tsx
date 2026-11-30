@@ -98,7 +98,7 @@ export function RichTextLinkDialog({
         }}
       >
         <DialogHeader title={t('linkTitle')} subtitle={t('linkHint')} />
-        <div className="mt-4 space-y-2">
+        <div className="mt-4 flex flex-col gap-3">
           <Label htmlFor={`${id}-link`}>{t('linkAddress')}</Label>
           <Input
             id={`${id}-link`}
@@ -133,7 +133,7 @@ export function RichTextLinkDialog({
             </p>
           )}
         </div>
-        <DialogFooter>
+        <DialogFooter className="mt-6 md:flex-nowrap md:[&>button]:whitespace-nowrap">
           <Button variant="outline" onClick={onClose}>
             {t('cancel')}
           </Button>

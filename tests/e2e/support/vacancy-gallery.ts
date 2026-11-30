@@ -13,7 +13,12 @@ import { checkAccessibility } from '../../support/accessibility';
 import messages from '../../../messages/uk.json' with { type: 'json' };
 import { openHydrated } from '../../support/hydration';
 import { chooseOption } from '../../support/select';
-import { captureScreen, installFixedClock, viewportOf } from '../screens';
+import {
+  captureScreen,
+  installFixedClock,
+  settleRendering,
+  viewportOf,
+} from '../screens';
 import { ta } from './vacancy-draft-actions';
 import { activePositionId, write } from './vacancy-edit';
 import { OWN_DRAFT_PREFIX, field, t, vertical } from './vacancy-create';
@@ -118,6 +123,8 @@ const wanted = (png: Capture['png'], info: TestInfo, theme: string) =>
 export async function scanState(page: Page, info: TestInfo) {
   if (!(await page.getByRole('menu').count()))
     return checkAccessibility(page, info);
+  await settleRendering(page);
+  await expect(page.getByRole('menu').first()).toBeVisible();
   const result = await new AxeBuilder({ page })
     .include('[role="menu"]')
     .include('main')

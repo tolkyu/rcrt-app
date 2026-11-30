@@ -24,6 +24,21 @@ describe('z-index scale [UI foundation F7, design-system §3]', () => {
     );
   });
 
+  it('releases the fixed bars, nav and footer on a very short landscape viewport only', () => {
+    const short = css.match(
+      /@media \(height < 20rem\) and \(orientation: landscape\) \{[\s\S]*?\n\}\n/,
+    )?.[0];
+    expect(short).toContain('--sticky-bar-bottom: 0px !important;');
+    expect(short).toContain('--chrome-bottom: 0px;');
+    for (const hook of [
+      '[data-bottom-nav]',
+      '[data-sticky-action-bar]',
+      "[data-slot='form-page-footer']",
+    ])
+      expect(short).toContain(hook);
+    expect(short).toContain('position: static;');
+  });
+
   it('lets the custom layers win a class conflict like the numeric ones do', () => {
     expect(cn('z-30', 'z-popover')).toBe('z-popover');
     expect(cn('z-dialog', 'z-50')).toBe('z-50');

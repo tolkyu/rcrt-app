@@ -8,12 +8,14 @@ import type { FeedbackModule } from '@/lib/vacancy-form-load';
 /** Footer of the edit form: leave, save the changes and publish. */
 export function EditFormActions({
   listHref,
+  unavailableReason,
   pendingMode,
   locked,
   feedback,
   onSubmit,
 }: {
   listHref: string;
+  unavailableReason?: string;
   pendingMode: VacancyFormMode | null;
   locked?: boolean;
   feedback: FeedbackModule | null;
@@ -23,6 +25,7 @@ export function EditFormActions({
   return (
     <SubmitButtons
       listHref={listHref}
+      unavailableReason={unavailableReason}
       secondaryLabel={t('save')}
       primaryLabel={t('publish')}
       pendingMode={pendingMode}
