@@ -1,0 +1,190 @@
+import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { z } from 'zod';
+import {
+  ACTIVE_APPLICATION_STAGES,
+  APPLICATION_STAGES,
+  CANDIDATE_SOURCE_CHANNELS,
+} from '../../lib/candidate-options';
+import type {
+  CandidateCursor,
+  CandidateFilters,
+} from '../../lib/schemas/candidate';
+import type { CandidateListScopes } from '../authz/candidate-scope';
+import type { DbExecutor } from '../db';
+import { appUser, application, candidate, vacancy } from '../db/schema';
+
+const participantSchema = z.object({
+  id: z.uuid(),
+  fullName: z.string(),
+  isActive: z.boolean(),
+});
+const rowSchema = z.object({
+  id: z.uuid(),
+  publicNo: z.string().regex(/^[1-9]\d{0,18}$/),
+  fullName: z.string(),
+  currentTitle: z.string().nullable(),
+  currentCompany: z.string().nullable(),
+  tags: z.array(z.string()),
+  sourceChannel: z.enum(CANDIDATE_SOURCE_CHANNELS).nullable(),
+  sortAt: z.coerce.date(),
+  lastActivityAt: z.coerce.date(),
+  status: z.enum(['ACTIVE', 'POOL']).nullable(),
+  owner: participantSchema,
+  applications: z.array(
+    z.object({
+      id: z.uuid(),
+      stage: z.enum(APPLICATION_STAGES),
+      stageEnteredAt: z.coerce.date(),
+      probationDays: z.number().int(),
+      vacancy: z.object({
+        id: z.uuid(),
+        publicNo: z.string().regex(/^[1-9]\d{0,18}$/),
+        title: z.string(),
+      }),
+    }),
+  ),
+});
+export type CandidateListRow = z.infer<typeof rowSchema>;
+
+const hasActiveApplication = sql`exists (select 1 from ${application} where ${application.candidateId} = ${candidate.id} and ${isNull(application.deletedAt)} and ${inArray(application.stage, [...ACTIVE_APPLICATION_STAGES])})`;
+
+function filtersWhere(
+  filters: CandidateFilters,
+  scopes: CandidateListScopes,
+): SQL[] {
+  const clauses: SQL[] = [];
+  const onApplication = (extra: SQL) =>
+    sql`exists (select 1 from ${application} where ${application.candidateId} = ${candidate.id} and ${scopes.application} and ${extra})`;
+  if (filters.stage)
+    clauses.push(onApplication(inArray(application.stage, filters.stage)));
+  if (filters.vacancyId)
+    clauses.push(
+      onApplication(eq(application.vacancyId, filters.vacancyId)),
+      sql`exists (select 1 from ${vacancy} where ${vacancy.id} = ${filters.vacancyId} and ${isNull(vacancy.deletedAt)} and ${scopes.vacancy})`,
+    );
+  if (filters.verticalId)
+    clauses.push(eq(candidate.verticalId, filters.verticalId));
+  if (filters.ownerId) clauses.push(eq(candidate.ownerId, filters.ownerId));
+  if (filters.source)
+    clauses.push(inArray(candidate.sourceChannel, filters.source));
+  if (filters.tags)
+    clauses.push(
+      sql`${candidate.tags} && array[${sql.join(
+        filters.tags.map((tag) => sql`${tag}`),
+        sql`, `,
+      )}]::text[]`,
+    );
+  if (filters.poolOnly)
+    clauses.push(scopes.pool, sql`not ${hasActiveApplication}`);
+  return clauses;
+}
+
+export interface CandidateListInput {
+  readonly scopes: CandidateListScopes;
+  readonly filters: CandidateFilters;
+  readonly search: SQL | null;
+  readonly cursor: CandidateCursor | null;
+  readonly limit: number;
+}
+
+/**
+ * One scoped statement: the inner page picks 51 ids by `(last_activity_at, id)` with every filter, then only those rows get
+ * their visible applications and status. The displayed activity of a partial-scope reader is the newest visible application
+ * activity, never `candidate.last_activity_at` (B-2).
+ */
+export function candidateListQuery(input: CandidateListInput): SQL {
+  const { scopes, filters, search, cursor, limit } = input;
+  const where = and(
+    scopes.candidate,
+    ...filtersWhere(filters, scopes),
+    search ?? undefined,
+    cursor
+      ? sql`(${candidate.lastActivityAt}, ${candidate.id}) < (${cursor.lastActivityAt.toISOString()}::timestamptz, ${cursor.id}::uuid)`
+      : undefined,
+  );
+  return sql`
+    with page as materialized (
+      select ${candidate.id} as id from ${candidate}
+      where ${where}
+      order by ${candidate.lastActivityAt} desc, ${candidate.id} desc
+      limit ${limit}
+    )
+    select ${candidate.id} as id, ${candidate.publicNo}::text as "publicNo", ${candidate.fullName} as "fullName",
+      ${candidate.currentTitle} as "currentTitle", ${candidate.currentCompany} as "currentCompany", ${candidate.tags} as tags,
+      ${candidate.sourceChannel} as "sourceChannel",
+      to_jsonb(${candidate.lastActivityAt}) as "sortAt",
+      to_jsonb(case when ${scopes.pool} then ${candidate.lastActivityAt} else visible.activity end) as "lastActivityAt",
+      case when ${scopes.pool} then case when ${hasActiveApplication} then 'ACTIVE' else 'POOL' end end as status,
+      jsonb_build_object('id', ${appUser.id}, 'fullName', ${appUser.fullName}, 'isActive', ${appUser.isActive}) as owner,
+      visible.chips as applications
+    from page
+    join ${candidate} on ${candidate.id} = page.id
+    join ${appUser} on ${appUser.id} = ${candidate.ownerId}
+    left join lateral (
+      select max(${application.lastActivityAt}) as activity,
+        coalesce(to_jsonb((array_agg(
+          jsonb_build_object('id', ${application.id}, 'stage', ${application.stage}, 'stageEnteredAt', ${application.stageEnteredAt}, 'probationDays', ${vacancy.probationDays},
+            'vacancy', jsonb_build_object('id', ${vacancy.id}, 'publicNo', ${vacancy.publicNo}::text, 'title', ${vacancy.title}))
+          order by ${application.stageEnteredAt} desc, ${application.id} desc
+        ) filter (where ${inArray(application.stage, [...ACTIVE_APPLICATION_STAGES])}))[1:5]), '[]'::jsonb) as chips
+      from ${application} join ${vacancy} on ${vacancy.id} = ${application.vacancyId}
+      where ${application.candidateId} = ${candidate.id} and ${scopes.application}
+    ) visible on true
+    order by ${candidate.lastActivityAt} desc, ${candidate.id} desc
+  `;
+}
+
+export async function listCandidates(
+  db: DbExecutor,
+  input: CandidateListInput,
+): Promise<CandidateListRow[]> {
+  const rows = await db.execute(candidateListQuery(input));
+  return z.array(rowSchema).parse([...rows]);
+}
+
+const optionOwnerSchema = z.object({
+  id: z.uuid(),
+  fullName: z.string(),
+  isActive: z.boolean(),
+});
+const optionVacancySchema = z.object({
+  id: z.uuid(),
+  publicNo: z.string().regex(/^[1-9]\d{0,18}$/),
+  title: z.string(),
+});
+
+/** Owners of candidates the caller may open; each user is probed through the owner index instead of scanning the candidates. */
+export const candidateOwnersQuery = (scopes: CandidateListScopes) => sql`
+    select ${appUser.id} as id, ${appUser.fullName} as "fullName", ${appUser.isActive} as "isActive"
+    from ${appUser}
+    where exists (select 1 from ${candidate} where ${candidate.ownerId} = ${appUser.id} and ${scopes.candidate})
+    order by ${appUser.fullName} collate "uk-UA-x-icu", ${appUser.id}
+  `;
+
+export async function listCandidateOwners(
+  db: DbExecutor,
+  scopes: CandidateListScopes,
+) {
+  const rows = await db.execute(candidateOwnersQuery(scopes));
+  return z.array(optionOwnerSchema).parse([...rows]);
+}
+
+/** Vacancies the caller may read that have an application the caller may open on a candidate the caller may open. */
+export const candidateVacanciesQuery = (scopes: CandidateListScopes) => sql`
+    select ${vacancy.id} as id, ${vacancy.publicNo}::text as "publicNo", ${vacancy.title} as title
+    from ${vacancy}
+    where ${isNull(vacancy.deletedAt)} and ${scopes.vacancy}
+      and exists (
+        select 1 from ${application} join ${candidate} on ${candidate.id} = ${application.candidateId}
+        where ${application.vacancyId} = ${vacancy.id} and ${scopes.application} and ${scopes.candidate}
+      )
+    order by ${vacancy.publicNo} desc
+  `;
+
+export async function listCandidateVacancies(
+  db: DbExecutor,
+  scopes: CandidateListScopes,
+) {
+  const rows = await db.execute(candidateVacanciesQuery(scopes));
+  return z.array(optionVacancySchema).parse([...rows]);
+}
