@@ -15,6 +15,8 @@ export const API_USERS: Record<
   },
   recruiter_crypto: { email: 'recruiter.crypto@demo', totp: false },
   hr: { email: 'hr@demo', totp: false },
+  /** A second sign-in gives `hr` an older own history entry, so the paging cases need no earlier suite. */
+  hr_other: { email: 'hr@demo', totp: false },
   tl_vasyl: { email: 'vasyl.tl@demo', totp: false },
   tl_crypto: { email: 'tl.crypto@demo', totp: false, cookie: true },
   /** Second session of the same user: «end other sessions» from `tl_crypto` must end exactly this one. */
