@@ -378,7 +378,8 @@
                 "isActive": { "type": "boolean" }
               },
               "required": ["id", "fullName", "isActive"]
-            }
+            },
+            "maxItems": 500
           },
           "vacancies": {
             "type": "array",
@@ -390,7 +391,8 @@
                 "title": { "type": "string" }
               },
               "required": ["id", "number", "title"]
-            }
+            },
+            "maxItems": 500
           }
         },
         "required": ["verticals", "owners", "vacancies"]
@@ -516,7 +518,7 @@
           "cursor": {
             "type": "string",
             "maxLength": 160,
-            "description": "Opaque `nextCursor` from the previous page."
+            "description": "Opaque, server-sealed `nextCursor` from the previous page; reuse it only with the same filters. Anything else is a 400."
           }
         },
         "required": ["q"],
@@ -4012,10 +4014,10 @@
             "schema": {
               "type": "string",
               "maxLength": 160,
-              "description": "Opaque `nextCursor` from the previous page."
+              "description": "Opaque, server-sealed `nextCursor` from the previous page; reuse it only with the same filters. Anything else is a 400."
             },
             "required": false,
-            "description": "Opaque `nextCursor` from the previous page.",
+            "description": "Opaque, server-sealed `nextCursor` from the previous page; reuse it only with the same filters. Anything else is a 400.",
             "name": "cursor",
             "in": "query"
           }

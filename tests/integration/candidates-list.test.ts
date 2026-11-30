@@ -5,15 +5,16 @@ import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
 import {
   candidateListQuerySchema,
   candidateSearchBodySchema,
-  encodeCandidateCursor,
   type CandidatePage,
 } from '../../lib/schemas/candidate';
 import { buildAuthContext } from '../../server/authz/context';
 import type { UserId } from '../../server/authz/types';
 import type { RequestContext } from '../../server/context/request-context';
 import * as schema from '../../server/db/schema';
+import { rateLimitSecret } from '../../server/config/runtime';
 import { fixedClock } from '../../server/domain/clock';
 import { NotFoundError, UnauthenticatedError } from '../../server/http/errors';
+import { sealCandidateCursor } from '../../server/security/candidate-cursor';
 import {
   getCandidateFilterOptions,
   listCandidatePage,
@@ -756,9 +757,12 @@ describe('candidate list: paging and cursors [CAND-04]', () => {
     ).toBe(false);
   });
 
-  it('a tampered cursor only repositions inside the scope', async () => {
+  it('a cursor only repositions inside the scope, whatever position it names', async () => {
     const forged = (id: string, at: string) =>
-      encodeCandidateCursor({ lastActivityAt: new Date(at), id });
+      sealCandidateCursor(
+        { lastActivityAt: new Date(at), id },
+        rateLimitSecret(),
+      );
     const recruiter = context('recruiter1.gambling@demo');
     const ownScope = keys(await list(recruiter));
     for (const cursor of [
@@ -823,5 +827,179 @@ describe('a Recruiter who reads a candidate only through an application [B-2, D5
   it('is invisible to the Team Lead until it is submitted, and to HR', async () => {
     expect(await item('taras.tl@demo')).toBeUndefined();
     expect(await item('hr@demo')).toBeUndefined();
+  });
+});
+
+describe('candidate list: stage and vacancy filters hold on one application [B, SEC-ADR-021]', () => {
+  let id: string;
+  const AT = '2026-11-14T09:00:00.000Z';
+  const rec1 = userId('recruiter1.gambling@demo');
+
+  beforeAll(async () => {
+    const [row] =
+      await db.admin`insert into app.candidate (vertical_id, full_name, search_name, sourcer_id, owner_id, sourcer_since, last_activity_at, source_channel)
+      values (${G}, 'Дві Вакансії', 'дві вакансії', ${rec1}, ${rec1}, ${AT}, ${AT}, 'OTHER') returning id`;
+    id = row!.id as string;
+    for (const [vacancy, stage, reached] of [
+      ['vasyl-facebook-senior', 'NEW', 1],
+      ['vasyl-tiktok-on-hold', 'OFFER', 6],
+    ] as const)
+      await db.admin`insert into app.application (candidate_id, vacancy_id, vertical_id, position_id, team_lead_id, stage, max_stage_reached, owner_id, sourcer_id, source_type, stage_entered_at, last_activity_at)
+        select ${id}, v.id, v.vertical_id, v.position_id, v.team_lead_id, ${stage}, ${reached}, ${rec1}, ${rec1}, 'DIRECT', ${AT}, ${AT}
+        from app.vacancy v where v.id = ${demoVacancyId(vacancy)}`;
+  });
+
+  const ids = async (filters: Record<string, unknown>) =>
+    (await list(context('admin@demo'), filters)).items.map((row) => row.id);
+  const V = demoVacancyId('vasyl-facebook-senior');
+  const W = demoVacancyId('vasyl-tiktok-on-hold');
+
+  it('does not match vacancy V at NEW and vacancy W at OFFER for vacancyId=V and stage=OFFER', async () => {
+    expect(await ids({ vacancyId: V, stage: 'OFFER' })).not.toContain(id);
+    expect(await ids({ vacancyId: W, stage: 'NEW' })).not.toContain(id);
+  });
+
+  it('matches when one application holds both, and each filter alone still finds the candidate', async () => {
+    expect(await ids({ vacancyId: V, stage: 'NEW' })).toContain(id);
+    expect(await ids({ vacancyId: W, stage: 'OFFER' })).toContain(id);
+    expect(await ids({ vacancyId: V })).toContain(id);
+    expect(await ids({ stage: 'OFFER' })).toContain(id);
+  });
+
+  it('applies the same rule to the search body', async () => {
+    const admin = () => context('admin@demo');
+    expect(
+      await search(admin(), 'Дві Вакансії', { vacancyId: V, stage: 'OFFER' }),
+    ).toEqual({ items: [], nextCursor: null });
+    expect(
+      (await search(admin(), 'Дві Вакансії', { vacancyId: W, stage: 'OFFER' }))
+        .items,
+    ).toHaveLength(1);
+  });
+});
+
+describe('candidate reads: deleted, inactive and transferred candidates [G]', () => {
+  const AT = '2026-11-14T09:00:00.000Z';
+  const PHONE = '+38000990001';
+  const DIGITS = '38000990001';
+  const rec1 = userId('recruiter1.gambling@demo');
+  let area: string;
+  let live: string;
+  let ghost: string;
+
+  beforeAll(async () => {
+    const [created] =
+      await db.admin`insert into app.vertical (name) values ('Межові випадки') returning id`;
+    area = created!.id as string;
+    const [liveOwner] =
+      await db.admin`insert into app.app_user (email, full_name, is_active, deactivated_at) values ('inactive.owner@fixture.test', 'Колишній власник', false, ${AT}) returning id`;
+    const [ghostOwner] =
+      await db.admin`insert into app.app_user (email, full_name) values ('ghost.owner@fixture.test', 'Власник видаленого') returning id`;
+    live = liveOwner!.id as string;
+    ghost = ghostOwner!.id as string;
+    await db.admin`insert into app.candidate (vertical_id, full_name, search_name, sourcer_id, owner_id, sourcer_since, last_activity_at, source_channel)
+      values (${area}, 'Живий Кандидат', 'живий кандидат', ${rec1}, ${live}, ${AT}, ${AT}, 'OTHER')`;
+    await db.admin`insert into app.candidate (vertical_id, full_name, search_name, phone, phone_e164, search_contacts, sourcer_id, owner_id, sourcer_since, last_activity_at, source_channel, deleted_at, deleted_by, delete_reason)
+      values (${area}, 'Видалений Кандидат', 'видалений кандидат', ${PHONE}, ${PHONE}, ${DIGITS}, ${rec1}, ${ghost}, ${AT}, ${AT}, 'OTHER', ${AT}, ${userId('head.recruiter.gambling@demo')}, 'Запит на видалення')`;
+  });
+
+  const head = () =>
+    context('head.recruiter.gambling@demo', {
+      roles: [{ role: 'HEAD_RECRUITER', verticalId: area }],
+    });
+  const admin = () => context('admin@demo');
+  const nothing = { items: [], nextCursor: null };
+  const phoneOf = async (key: string) => {
+    const [row] =
+      await db.admin`select phone_e164 from app.candidate where id = ${demoCandidateId(key)}`;
+    return (row!.phone_e164 as string).replace(/\D/g, '');
+  };
+
+  it('a soft-deleted candidate is not found by phone or by name', async () => {
+    const [row] =
+      await db.admin`select phone_e164, deleted_at from app.candidate where full_name = 'Видалений Кандидат'`;
+    expect(row!.phone_e164).toBe(PHONE);
+    expect(row!.deleted_at).not.toBeNull();
+    for (const ctx of [head, admin]) {
+      expect(await search(ctx(), DIGITS)).toEqual(nothing);
+      expect(await search(ctx(), 'Видалений')).toEqual(nothing);
+    }
+  });
+
+  it('a soft-deleted candidate adds no owner to the options; the inactive owner of a live one stays, marked inactive', async () => {
+    for (const ctx of [head, admin]) {
+      const { owners } = await getCandidateFilterOptions(ctx());
+      expect(owners.map((owner) => owner.id)).not.toContain(ghost);
+      expect(owners.find((owner) => owner.id === live)).toEqual({
+        id: live,
+        fullName: 'Колишній власник',
+        isActive: false,
+      });
+    }
+  });
+
+  it('a Team Lead of Крипто who is also a Recruiter of Гемблінг reads each arm and no more', async () => {
+    const tl = userId('tl.crypto@demo');
+    const [own] =
+      await db.admin`insert into app.candidate (vertical_id, full_name, search_name, phone, phone_e164, search_contacts, sourcer_id, owner_id, sourcer_since, last_activity_at, source_channel)
+      values (${G}, 'Власний Тімлідів', 'власний тімлідів', '+38000990002', '+38000990002', '38000990002', ${tl}, ${tl}, ${AT}, ${AT}, 'OTHER') returning id`;
+    const ownId = own!.id as string;
+    const teamLead = { role: 'TEAM_LEAD', verticalId: C };
+    const mixed = () =>
+      context('tl.crypto@demo', {
+        roles: [teamLead, { role: 'RECRUITER', verticalId: G }],
+      });
+    const tlOnly = keys(
+      await list(context('tl.crypto@demo', { roles: [teamLead] })),
+    );
+    expect(tlOnly.length).toBeGreaterThan(0);
+    expect(keys(await list(mixed()))).toEqual(sorted(...tlOnly, ownId));
+    expect(keys(await search(mixed(), '38000990002'))).toEqual([ownId]);
+    // the Team Lead arm has no contacts grant and the Recruiter arm reaches no other row
+    expect(
+      keys(await search(mixed(), await phoneOf('ihor-bondarenko'))),
+    ).toEqual([]);
+    expect(
+      keys(await search(mixed(), await phoneOf('crypto-trader-submitted'))),
+    ).toEqual([]);
+    expect(keys(await search(mixed(), 'Бондаренко'))).toEqual([]);
+  });
+
+  it('the candidate transferred to Крипто is read in the new vertical only, by list, name and phone [D144]', async () => {
+    const digits = await phoneOf('transferred');
+    const sees = async (ctx: () => RequestContext) => [
+      keys(await list(ctx(), { verticalId: C })).includes('transferred') ||
+        keys(await list(ctx())).includes('transferred'),
+      keys(await search(ctx(), 'Яценко')).includes('transferred'),
+      keys(await search(ctx(), digits)).includes('transferred'),
+    ];
+    for (const email of [
+      'head.recruiter.gambling@demo',
+      'vasyl.tl@demo',
+      'recruiter1.gambling@demo',
+    ])
+      expect(await sees(() => context(email)), email).toEqual([
+        false,
+        false,
+        false,
+      ]);
+    expect(await sees(() => context('recruiter.crypto@demo'))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(await sees(admin)).toEqual([true, true, true]);
+    expect(keys(await list(admin(), { verticalId: G }))).not.toContain(
+      'transferred',
+    );
+    expect(keys(await list(admin(), { verticalId: C }))).toContain(
+      'transferred',
+    );
+    const { owners } = await getCandidateFilterOptions(
+      context('head.recruiter.gambling@demo'),
+    );
+    expect(owners.map((owner) => owner.id)).not.toContain(
+      userId('recruiter.crypto@demo'),
+    );
   });
 });

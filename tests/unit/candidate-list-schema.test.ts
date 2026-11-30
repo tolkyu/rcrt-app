@@ -2,57 +2,94 @@ import { describe, expect, it } from 'vitest';
 import {
   candidateListQuerySchema,
   candidateSearchBodySchema,
-  decodeCandidateCursor,
-  encodeCandidateCursor,
 } from '@/lib/schemas/candidate';
+import {
+  openCandidateCursor,
+  sealCandidateCursor,
+} from '@/server/security/candidate-cursor';
 import { fixedClock } from '@/server/domain/clock';
 import { probationProgress } from '@/server/domain/probation';
 
 const ID = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
-const cursor = encodeCandidateCursor({
-  lastActivityAt: new Date('2026-11-16T08:00:00.123Z'),
-  id: ID,
-});
-const raw = (value: unknown) =>
-  btoa(JSON.stringify(value))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replace(/=+$/, '');
+const SECRET = 'unit-test-cursor-secret-0123456789abcdef';
+const AT = new Date('2026-11-16T08:00:00.123Z');
+const cursor = sealCandidateCursor({ lastActivityAt: AT, id: ID }, SECRET);
+const seal = (at: string) =>
+  sealCandidateCursor({ lastActivityAt: new Date(at), id: ID }, SECRET);
+const flip = (value: string, index: number) =>
+  value.slice(0, index) +
+  (value[index] === 'A' ? 'B' : 'A') +
+  value.slice(index + 1);
 
-describe('candidate cursor [ADR-021 §C1 read endpoints]', () => {
-  it('round-trips the position and carries nothing else', () => {
-    expect(decodeCandidateCursor(cursor)).toEqual({
-      lastActivityAt: new Date('2026-11-16T08:00:00.123Z'),
-      id: ID,
-    });
-    expect(
-      JSON.parse(atob(cursor.replaceAll('-', '+').replaceAll('_', '/'))),
-    ).toEqual({
-      t: '2026-11-16T08:00:00.123Z',
+describe('candidate cursor [ADR-021 §C1 read endpoints, SEC-ADR-021 A]', () => {
+  it('round-trips the position', () => {
+    expect(openCandidateCursor(cursor, SECRET)).toEqual({
+      lastActivityAt: AT,
       id: ID,
     });
   });
 
+  it('is opaque: neither the time nor the id is readable, and each seal differs', () => {
+    const bytes = Buffer.from(cursor, 'base64url');
+    expect(bytes.toString('latin1')).not.toContain('2026');
+    expect(bytes.toString('hex')).not.toContain(ID.replaceAll('-', ''));
+    expect(seal(AT.toISOString())).not.toBe(cursor);
+    expect(cursor).toMatch(/^[A-Za-z0-9_-]{70}$/);
+  });
+
+  it('is refused under another secret and when any part is altered', () => {
+    expect(openCandidateCursor(cursor, `${SECRET}x`)).toBeNull();
+    for (const index of [0, 5, 12, 30, 50, 69])
+      expect(
+        openCandidateCursor(flip(cursor, index), SECRET),
+        `${index}`,
+      ).toBeNull();
+  });
+
   it.each([
-    ['not base64', '%%%'],
     ['empty', ''],
+    ['not base64', '%%%'],
     ['padding added', `${cursor}==`],
-    ['plain text', btoa('hello')],
-    ['extra key', raw({ t: '2026-11-16T08:00:00.123Z', id: ID, x: 1 })],
-    ['missing id', raw({ t: '2026-11-16T08:00:00.123Z' })],
-    ['impossible date', raw({ t: '2026-02-31T08:00:00.000Z', id: ID })],
-    ['no milliseconds', raw({ t: '2026-11-16T08:00:00Z', id: ID })],
-    ['id not a uuid', raw({ t: '2026-11-16T08:00:00.123Z', id: '1 or 1=1' })],
+    ['plain text', Buffer.from('hello').toString('base64url')],
     [
-      'upper-case id (non-canonical)',
-      raw({ t: '2026-11-16T08:00:00.123Z', id: ID.toUpperCase() }),
+      'the old readable format',
+      Buffer.from(JSON.stringify({ t: AT.toISOString(), id: ID })).toString(
+        'base64url',
+      ),
     ],
-    ['too long', 'A'.repeat(161)],
+    ['truncated', cursor.slice(0, -4)],
+    ['extended', `${cursor}AAAA`],
   ])('refuses %s', (_, value) => {
-    expect(decodeCandidateCursor(value)).toBeNull();
-    expect(candidateListQuerySchema.safeParse({ cursor: value }).success).toBe(
-      false,
-    );
+    expect(openCandidateCursor(value, SECRET)).toBeNull();
+  });
+
+  it.each([
+    ['year 0000', '0000-06-01T00:00:00.000Z'],
+    ['year before 0001', '-000001-01-01T00:00:00.000Z'],
+    ['year after 9999', '+010000-01-01T00:00:00.000Z'],
+  ])(
+    'refuses an authentic cursor with %s: PostgreSQL would reject it [E]',
+    (_, at) => {
+      expect(openCandidateCursor(seal(at), SECRET)).toBeNull();
+    },
+  );
+
+  it('accepts the bounds PostgreSQL accepts', () => {
+    for (const at of ['0001-01-01T00:00:00.000Z', '9999-12-31T23:59:59.999Z'])
+      expect(
+        openCandidateCursor(seal(at), SECRET)?.lastActivityAt.toISOString(),
+      ).toBe(at);
+  });
+
+  it('keeps the schema client-safe: it checks only the shape and the length', () => {
+    for (const value of ['', '%%%', 'A'.repeat(161), 'a b'])
+      expect(
+        candidateListQuerySchema.safeParse({ cursor: value }).success,
+      ).toBe(false);
+    expect(candidateListQuerySchema.safeParse({ cursor }).success).toBe(true);
+    expect(
+      candidateSearchBodySchema.safeParse({ q: 'Іван', cursor: '%%%' }).success,
+    ).toBe(false);
   });
 });
 
@@ -102,7 +139,7 @@ describe('candidate search body [ADR-021 B-6, N-4]', () => {
     { q: 'Ігор', mode: 'PALETTE' },
     { q: 'Ігор', filters: { q: 'Ігор' } },
     { q: 'Ігор', filters: { stage: 'ARCHIVED' } },
-    { q: 'Ігор', cursor: 'x' },
+    { q: 'Ігор', cursor: 'x y' },
     {},
   ])('refuses %j', (body) => {
     expect(candidateSearchBodySchema.safeParse(body).success).toBe(false);

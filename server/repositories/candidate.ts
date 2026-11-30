@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   ACTIVE_APPLICATION_STAGES,
   APPLICATION_STAGES,
+  CANDIDATE_OPTIONS_MAX,
   CANDIDATE_SOURCE_CHANNELS,
 } from '../../lib/candidate-options';
 import type {
@@ -55,11 +56,15 @@ function filtersWhere(
   const clauses: SQL[] = [];
   const onApplication = (extra: SQL) =>
     sql`exists (select 1 from ${application} where ${application.candidateId} = ${candidate.id} and ${scopes.application} and ${extra})`;
-  if (filters.stage)
-    clauses.push(onApplication(inArray(application.stage, filters.stage)));
+  const onOneApplication = [
+    filters.stage && inArray(application.stage, filters.stage),
+    filters.vacancyId && eq(application.vacancyId, filters.vacancyId),
+  ].filter((clause): clause is SQL => !!clause);
+  // One EXISTS: stage and vacancy must hold on the same application, not on two different ones.
+  if (onOneApplication.length)
+    clauses.push(onApplication(sql.join(onOneApplication, sql` and `)));
   if (filters.vacancyId)
     clauses.push(
-      onApplication(eq(application.vacancyId, filters.vacancyId)),
       sql`exists (select 1 from ${vacancy} where ${vacancy.id} = ${filters.vacancyId} and ${isNull(vacancy.deletedAt)} and ${scopes.vacancy})`,
     );
   if (filters.verticalId)
@@ -159,6 +164,7 @@ export const candidateOwnersQuery = (scopes: CandidateListScopes) => sql`
     from ${appUser}
     where exists (select 1 from ${candidate} where ${candidate.ownerId} = ${appUser.id} and ${scopes.candidate})
     order by ${appUser.fullName} collate "uk-UA-x-icu", ${appUser.id}
+    limit ${CANDIDATE_OPTIONS_MAX}
   `;
 
 export async function listCandidateOwners(
@@ -179,6 +185,7 @@ export const candidateVacanciesQuery = (scopes: CandidateListScopes) => sql`
         where ${application.vacancyId} = ${vacancy.id} and ${scopes.application} and ${scopes.candidate}
       )
     order by ${vacancy.publicNo} desc
+    limit ${CANDIDATE_OPTIONS_MAX}
   `;
 
 export async function listCandidateVacancies(

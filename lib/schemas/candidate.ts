@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CANDIDATE_SEARCH_MAX } from '../candidate-search';
 import {
   APPLICATION_STAGES,
+  CANDIDATE_OPTIONS_MAX,
   CANDIDATE_SOURCE_CHANNELS,
 } from '../candidate-options';
 import { hasNoNul } from '../vacancy-filters';
@@ -20,55 +21,19 @@ const flag = z
   .union([z.literal(true), z.literal('true')])
   .transform(() => true);
 
-const CURSOR_TEXT = /^[A-Za-z0-9_-]{1,160}$/;
-const cursorPayload = z
-  .object({
-    t: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
-    id: z.uuid().transform((value) => value.toLowerCase()),
-  })
-  .strict();
-
 export interface CandidateCursor {
   readonly lastActivityAt: Date;
   readonly id: string;
 }
 
-export function encodeCandidateCursor(cursor: CandidateCursor): string {
-  return btoa(
-    JSON.stringify({ t: cursor.lastActivityAt.toISOString(), id: cursor.id }),
-  )
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replace(/=+$/, '');
-}
-
-/** `null` for anything `encodeCandidateCursor` did not produce; the cursor only repositions inside the caller's scope, it carries no authority. */
-export function decodeCandidateCursor(value: string): CandidateCursor | null {
-  if (!CURSOR_TEXT.test(value)) return null;
-  try {
-    const payload = cursorPayload.safeParse(
-      JSON.parse(atob(value.replaceAll('-', '+').replaceAll('_', '/'))),
-    );
-    if (!payload.success) return null;
-    const lastActivityAt = new Date(payload.data.t);
-    if (
-      Number.isNaN(lastActivityAt.getTime()) ||
-      lastActivityAt.toISOString() !== payload.data.t
-    )
-      return null;
-    const cursor = { lastActivityAt, id: payload.data.id };
-    return encodeCandidateCursor(cursor) === value ? cursor : null;
-  } catch {
-    return null;
-  }
-}
-
+const CURSOR_TEXT = /^[A-Za-z0-9_-]{1,160}$/;
 const cursor = z
   .string()
   .max(160)
-  .refine((value) => decodeCandidateCursor(value) !== null, 'invalid_cursor')
+  .refine((value) => CURSOR_TEXT.test(value), 'invalid_cursor')
   .meta({
-    description: 'Opaque `nextCursor` from the previous page.',
+    description:
+      'Opaque, server-sealed `nextCursor` from the previous page; reuse it only with the same filters. Anything else is a 400.',
   });
 
 const filterFields = {
@@ -187,14 +152,16 @@ export type CandidatePage = z.infer<typeof candidatePageSchema>;
 export const candidateFilterOptionsSchema = z
   .object({
     verticals: z.array(z.object({ id: z.uuid(), name: z.string() })),
-    owners: z.array(participant),
-    vacancies: z.array(
-      z.object({
-        id: z.uuid(),
-        number: z.string().regex(/^V-\d{4,19}$/),
-        title: z.string(),
-      }),
-    ),
+    owners: z.array(participant).max(CANDIDATE_OPTIONS_MAX),
+    vacancies: z
+      .array(
+        z.object({
+          id: z.uuid(),
+          number: z.string().regex(/^V-\d{4,19}$/),
+          title: z.string(),
+        }),
+      )
+      .max(CANDIDATE_OPTIONS_MAX),
   })
   .meta({ id: 'CandidateFilterOptions' });
 export type CandidateFilterOptions = z.infer<

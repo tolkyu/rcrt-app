@@ -1,8 +1,6 @@
 import { parseCandidateSearch } from '../../lib/candidate-search';
 import {
   CANDIDATE_PAGE_SIZE,
-  decodeCandidateCursor,
-  encodeCandidateCursor,
   type CandidateFilterOptions,
   type CandidateFilters,
   type CandidateListItem,
@@ -29,6 +27,10 @@ import {
   type CandidateListRow,
 } from '../repositories/candidate';
 import { listVerticals } from '../repositories/vertical';
+import {
+  openCandidateCursor,
+  sealCandidateCursor,
+} from '../security/candidate-cursor';
 import { consumeSearchRateLimit } from '../security/rate-limit';
 import type { SQL } from 'drizzle-orm';
 
@@ -71,15 +73,20 @@ async function readPage(
   ctx: RequestContext,
   filters: CandidateFilters,
   cursorText: string | undefined,
+  cursorPath: string,
   search: SQL | null,
 ): Promise<CandidatePage> {
   if (filters.poolOnly && !canSeeCandidatePool(ctx.auth))
     throw new ValidationError([{ path: 'poolOnly', code: 'not_available' }]);
+  const secret = rateLimitSecret();
+  const cursor = cursorText ? openCandidateCursor(cursorText, secret) : null;
+  if (cursorText && !cursor)
+    throw new ValidationError([{ path: cursorPath, code: 'custom' }]);
   const rows = await listCandidates(ctx.db, {
     scopes: candidateListScopes(ctx.auth),
     filters,
     search,
-    cursor: cursorText ? decodeCandidateCursor(cursorText) : null,
+    cursor,
     limit: CANDIDATE_PAGE_SIZE + 1,
   });
   const page = rows.slice(0, CANDIDATE_PAGE_SIZE);
@@ -88,7 +95,10 @@ async function readPage(
     items: page.map((row) => present(ctx, row)),
     nextCursor:
       rows.length > CANDIDATE_PAGE_SIZE && last
-        ? encodeCandidateCursor({ lastActivityAt: last.sortAt, id: last.id })
+        ? sealCandidateCursor(
+            { lastActivityAt: last.sortAt, id: last.id },
+            secret,
+          )
         : null,
   };
 }
@@ -98,7 +108,7 @@ export async function listCandidatePage(
   { cursor, ...filters }: CandidateListQuery,
 ): Promise<CandidatePage> {
   requirePermission(ctx.auth, 'candidate.read');
-  return readPage(ctx, filters, cursor, null);
+  return readPage(ctx, filters, cursor, 'query.cursor', null);
 }
 
 /** `q` lives only in this call: never logged, echoed or put in a URL (B-6). A phone query without a contacts grant matches nothing and reads nothing. */
@@ -116,7 +126,7 @@ export async function searchCandidatePage(
     );
   const search = candidateSearchWhere(ctx.auth, parsed);
   if (search === null) return { items: [], nextCursor: null };
-  return readPage(ctx, filters, cursor, search);
+  return readPage(ctx, filters, cursor, 'body.cursor', search);
 }
 
 export async function getCandidateFilterOptions(
