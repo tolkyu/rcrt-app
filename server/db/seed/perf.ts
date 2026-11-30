@@ -432,7 +432,8 @@ export async function seedPerf(
         }
       }
     });
-    await client`analyze app.vertical, app.app_user, app.user_role, app.position, app.vacancy,
+    // A bulk load leaves the GIN entries in the pending list, and the planner then avoids the search indexes until a vacuum merges it.
+    await client`vacuum (analyze) app.vertical, app.app_user, app.user_role, app.position, app.vacancy,
       app.vacancy_recruiter, app.candidate, app.application, app.candidate_vertical_transfer, app.entity_event`;
   } finally {
     await client.end();

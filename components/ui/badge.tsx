@@ -27,7 +27,7 @@ const badgeVariants = cva(
       { outline: true, tone: 'success', className: 'border-success' },
       { outline: true, tone: 'warning', className: 'border-warning' },
       { outline: true, tone: 'info', className: 'border-info' },
-      { outline: true, tone: 'danger', className: 'border-destructive' },
+      { outline: true, tone: 'danger', className: 'border-urgent-marker' },
       { outline: true, tone: 'brand', className: 'border-brand' },
       { dashed: true, outline: false, className: 'border-input' },
     ],
