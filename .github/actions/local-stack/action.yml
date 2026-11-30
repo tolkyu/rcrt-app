@@ -1,0 +1,20 @@
+name: Start and seed the disposable local stack
+description: Start and seed the disposable local stack
+runs:
+  using: composite
+  steps:
+    - name: Start disposable Supabase
+      shell: bash
+      run: |
+        mkdir -p .cache
+        if ! pnpm exec supabase start > .cache/supabase-start.log 2>&1; then
+          echo 'Local Supabase startup failed; credential-bearing startup output is not published.'
+          exit 1
+        fi
+    - shell: bash
+      run: pnpm exec tsx scripts/ci-env.ts
+    - name: Migrate and seed local application and Auth
+      shell: bash
+      env:
+        APP_ENV: local
+      run: pnpm db:migrate && pnpm db:provision:local && pnpm db:seed && pnpm db:seed:auth && pnpm db:seed:vacancies
