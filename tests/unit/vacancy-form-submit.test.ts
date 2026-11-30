@@ -19,6 +19,7 @@ import {
   submitCreate,
 } from '@/lib/vacancy-form-submit';
 import { planFailure, type FailureEffect } from '@/lib/vacancy-form-failure';
+import { recordVacancyDenial } from '@/lib/denial-log';
 
 const VERTICAL = '8b1f5a0e-0c2d-4f6e-9d7a-2b3c4d5e6f70';
 const OTHER_VERTICAL = '9c2a6b1f-1d3e-4a7f-8e8b-3c4d5e6f7081';
@@ -349,6 +350,79 @@ describe('fetchAssignableTeamLeads: the Team Lead picker list [STORY-VAC-01-1]',
 });
 
 describe('submitCreate: one attempt, one key [STORY-VAC-01-1]', () => {
+  it.each(['conditions', 'owner', 'session'] as const)(
+    'does not reset the key or retry after the attempt loses %s',
+    async (lost) => {
+      let answer: (response: Response) => void = () => {
+        throw new Error('No request pending');
+      };
+      const first = new Promise<Response>((resolve) => {
+        answer = resolve;
+      });
+      const fetchSpy = vi
+        .fn()
+        .mockReturnValueOnce(first)
+        .mockResolvedValue(json(201, detail));
+      vi.stubGlobal('fetch', fetchSpy);
+      const client = new QueryClient();
+      const attempts = createAttemptKeys();
+      const reset = vi.spyOn(attempts, 'reset');
+      let current = true;
+      const running = submitCreate(client, attempts, body, () => current);
+      await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+      if (lost === 'session') recordVacancyDenial(client);
+      else current = false;
+      answer(json(409, { code: 'IDEMPOTENCY_KEY_REUSED' }));
+      expect(await running).toEqual({ status: 'cancelled' });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(reset).not.toHaveBeenCalled();
+      current = true;
+      await Promise.resolve();
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('does not send an already-invalid attempt', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    expect(
+      await submitCreate(
+        new QueryClient(),
+        createAttemptKeys(),
+        body,
+        () => false,
+      ),
+    ).toEqual({ status: 'cancelled' });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps allowed cache treatment of a committed success without continuing cancelled UI', async () => {
+    let answer: (response: Response) => void = () => {
+      throw new Error('No request pending');
+    };
+    const first = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    const fetchSpy = vi.fn().mockReturnValue(first);
+    vi.stubGlobal('fetch', fetchSpy);
+    const client = new QueryClient();
+    let current = true;
+    const running = submitCreate(
+      client,
+      createAttemptKeys(),
+      body,
+      () => current,
+    );
+    await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+    current = false;
+    answer(json(201, detail));
+    expect(await running).toEqual({ status: 'cancelled' });
+    expect(client.getQueryData(queryKeys.vacancy(VACANCY))).toMatchObject({
+      number: 'V-0015',
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('updates the caches before it returns, so a form that unmounted meanwhile still refreshes the lists', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(201, detail)));
     const client = new QueryClient();

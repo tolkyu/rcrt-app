@@ -1,10 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { DEMO_VERTICALS } from '../../server/db/seed';
 import { sessionFile } from '../support/e2e-session';
 import { openHydrated, waitForHydration } from '../support/hydration';
 import { problemFulfill } from '../support/problem';
 import { vacancyNumber } from '../support/vacancy-demo';
 import messages from '../../messages/uk.json' with { type: 'json' };
+import { editor, fieldSection } from './support/vacancy-content';
+import { settleRendering } from './screens';
 import {
   t,
   OWN_DRAFT_PREFIX,
@@ -25,6 +27,12 @@ import {
   stubbedVacancy,
   choosePosition,
 } from './support/vacancy-create';
+
+async function awaitSubmitReady(page: Page) {
+  await expect(field(page, t.location.label)).toBeEditable();
+  for (const name of ['description', 'requirements'] as const)
+    await expect(editor(page, name)).toHaveAttribute('contenteditable', 'true');
+}
 
 for (const user of [
   'recruiter1.gambling@demo',
@@ -159,6 +167,7 @@ test.describe('create form, Recruiter [STORY-VAC-01-1, STORY-VAC-01-3]', () => {
   }) => {
     const sent = creates(page);
     await openHydrated(page, '/vacancies/new');
+    await awaitSubmitReady(page);
     await expect(
       page.getByRole('combobox', {
         name: new RegExp(`^${t.vertical.label}`),
@@ -203,6 +212,7 @@ test.describe('create form, Recruiter [STORY-VAC-01-1, STORY-VAC-01-3]', () => {
     const title = `${OWN_DRAFT_PREFIX} ${Date.now()}`;
     await page.goto('/vacancies');
     await openHydrated(page, '/vacancies/new');
+    await awaitSubmitReady(page);
     const input = field(page, t.titleField.label);
     await input.fill(title);
     await input.press('Enter');
@@ -261,6 +271,7 @@ test.describe('create form, Recruiter [STORY-VAC-01-1, STORY-VAC-01-3]', () => {
     });
 
     await openHydrated(page, '/vacancies/new');
+    await awaitSubmitReady(page);
     await choosePosition(page);
     await expect(
       page.getByText(t.titleField.autoHint, { exact: true }),
@@ -310,6 +321,7 @@ test.describe('create form, Recruiter [STORY-VAC-01-1, STORY-VAC-01-3]', () => {
       return route.fulfill(await problemFulfill(429, 'RATE_LIMITED'));
     });
     await openHydrated(page, '/vacancies/new');
+    await awaitSubmitReady(page);
     await choosePosition(page);
     await publish(page).click();
     await expect(
@@ -333,6 +345,7 @@ test.describe('create form, Recruiter [STORY-VAC-01-1, STORY-VAC-01-3]', () => {
   }) => {
     const title = `${OWN_DRAFT_PREFIX} ${Date.now()}`;
     await openHydrated(page, '/vacancies/new');
+    await awaitSubmitReady(page);
     await field(page, t.titleField.label).fill(title);
     await saveDraft(page).click();
     await expect(page).toHaveURL(/\/vacancies\?.*status=DRAFT/);
@@ -368,11 +381,14 @@ test.describe('create form, Recruiter [STORY-VAC-01-1, STORY-VAC-01-3]', () => {
     expect(((await found.json()) as { items: unknown[] }).items).toEqual([]);
   });
 
-  test('the footer keeps every action in reach and never covers the last field; on a phone it rides above the bottom navigation [ux §3]', async ({
+  test('the footer keeps every action in reach after editors are ready and never covers the last field; on a phone it rides above the bottom navigation [READY, ux §3]', async ({
     page,
     isMobile,
   }) => {
     await openHydrated(page, '/vacancies/new');
+    await awaitSubmitReady(page);
+    await expect(publish(page)).toBeEnabled();
+    await settleRendering(page);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const footer = page.locator('[data-slot="form-page-footer"]');
     const actions = [
@@ -385,7 +401,10 @@ test.describe('create form, Recruiter [STORY-VAC-01-1, STORY-VAC-01-3]', () => {
     ];
     for (const action of actions) await expect(action).toBeInViewport();
     const bar = (await footer.boundingBox())!;
-    const lastField = (await field(page, t.headcount.label).boundingBox())!;
+    const lastSection = fieldSection(page, 'requirements');
+    await expect(lastSection).toBeInViewport();
+    const lastField = (await lastSection.boundingBox())!;
+    expect(lastField.y).toBeGreaterThanOrEqual(0);
     expect(lastField.y + lastField.height).toBeLessThanOrEqual(bar.y + 1);
     expect(
       await page.evaluate(
@@ -413,6 +432,7 @@ test.describe('create form, Recruiter [STORY-VAC-01-1, STORY-VAC-01-3]', () => {
         : route.fallback(),
     );
     await openHydrated(page, '/vacancies/new');
+    await awaitSubmitReady(page);
     await field(page, t.titleField.label).fill('Назва для перевірки');
     await saveDraft(page).click();
     await expect(
@@ -435,6 +455,7 @@ test.describe('create form, Recruiter [STORY-VAC-01-1, STORY-VAC-01-3]', () => {
         : route.fallback(),
     );
     await openHydrated(page, '/vacancies/new');
+    await awaitSubmitReady(page);
     await field(page, t.titleField.label).fill('Назва для перевірки');
     await saveDraft(page).click();
     const alert = page
@@ -470,6 +491,7 @@ test.describe('create form, Recruiter [STORY-VAC-01-1, STORY-VAC-01-3]', () => {
           : route.fallback(),
       );
       await openHydrated(page, '/vacancies/new');
+      await awaitSubmitReady(page);
       await field(page, t.titleField.label).fill('Назва для перевірки');
       await saveDraft(page).click();
       await expect(page.getByText(outcome, { exact: true })).toBeVisible();
@@ -511,6 +533,7 @@ test.describe('create form, Recruiter [STORY-VAC-01-1, STORY-VAC-01-3]', () => {
         : route.fallback(),
     );
     await openHydrated(page, '/vacancies/new');
+    await awaitSubmitReady(page);
     await field(page, t.titleField.label).fill('Назва для перевірки');
     await saveDraft(page).click();
     await expect(
@@ -529,6 +552,7 @@ test.describe('create form, Recruiter [STORY-VAC-01-1, STORY-VAC-01-3]', () => {
         : route.fallback(),
     );
     await openHydrated(page, '/vacancies/new');
+    await awaitSubmitReady(page);
     await field(page, t.titleField.label).fill('Назва для перевірки');
     await saveDraft(page).click();
     await expect(page.getByText(t.toast.failed, { exact: true })).toBeVisible();
@@ -567,6 +591,7 @@ test.describe('create form, Recruiter [STORY-VAC-01-1, STORY-VAC-01-3]', () => {
       },
     );
     await openHydrated(page, '/vacancies/new');
+    await awaitSubmitReady(page);
     await field(page, t.titleField.label).fill('Назва для перевірки');
     await saveDraft(page).click();
     await expect(
@@ -710,6 +735,7 @@ test.describe('create form, Recruiter [STORY-VAC-01-1, STORY-VAC-01-3]', () => {
       await route.fulfill(await problemFulfill(500, 'INTERNAL'));
     });
     await openHydrated(page, '/vacancies/new');
+    await awaitSubmitReady(page);
     await choosePosition(page);
     const normal = page.getByRole('radio', {
       name: t.priority.NORMAL,
@@ -742,6 +768,7 @@ test.describe('create form, Recruiter [STORY-VAC-01-1, STORY-VAC-01-3]', () => {
         : route.fallback(),
     );
     await openHydrated(page, '/vacancies/new');
+    await awaitSubmitReady(page);
     await choosePosition(page);
     await publish(page).click();
     await expect(

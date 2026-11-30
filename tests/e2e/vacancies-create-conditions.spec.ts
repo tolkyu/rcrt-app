@@ -5,6 +5,7 @@ import { sessionFile } from '../support/e2e-session';
 import { problemFulfill } from '../support/problem';
 import { chooseOption, expectOptions } from '../support/select';
 import messages from '../../messages/uk.json' with { type: 'json' };
+import { editor, fieldSection, tr } from './support/vacancy-content';
 import {
   t,
   OWN_DRAFT_PREFIX,
@@ -289,6 +290,19 @@ test.describe('group «Умови», Admin [STORY-VAC-01-1, D115, D116]', () => 
     await page.keyboard.type('45');
     await expect(salaryFrom(page)).toHaveValue(`2${NBSP}500,5`);
     await expect(salaryTo(page)).toHaveValue(`4${NBSP}000`);
+    for (const name of ['description', 'requirements'] as const) {
+      await expect(editor(page, name)).toHaveAttribute(
+        'contenteditable',
+        'true',
+      );
+      await focused(
+        fieldSection(page, name)
+          .getByRole('toolbar')
+          .getByRole('button', { name: tr.bold, exact: true }),
+      );
+      await focused(editor(page, name));
+      await expect(editor(page, name)).toHaveText('');
+    }
     await focused(
       page.locator('[data-slot="form-page-footer"]').getByRole('link', {
         name: messages.vacancyForm.actions.leave,
@@ -428,21 +442,52 @@ for (const user of [
   test.describe(`group «Умови», ${user} [D115]`, () => {
     test.use({ storageState: sessionFile(user) });
 
-    test('the read-only probation line and the note after creation sit above the footer and inside the screen, at the end of the form [ux §3]', async ({
+    test('the read-only probation line precedes the editors and the creation note stays reachable above the footer [ux §3,D117]', async ({
       page,
+      isMobile,
     }) => {
       await startDraft(page, 'Назва для перевірки');
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       const line = page.getByText(probationReadOnly, { exact: true });
-      await expect(line).toBeInViewport();
-      const footer = (await page
-        .locator('[data-slot="form-page-footer"]')
-        .boundingBox())!;
-      const box = (await line.boundingBox())!;
-      const { width } = page.viewportSize()!;
-      expect(box.y + box.height).toBeLessThanOrEqual(footer.y + 1);
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      await expect(editor(page, 'requirements')).toHaveAttribute(
+        'contenteditable',
+        'true',
+      );
+      const lineBottom = await line.evaluate(
+        (element) => element.getBoundingClientRect().bottom + window.scrollY,
+      );
+      const contentTop = await page
+        .locator('#vacancy-form-content')
+        .evaluate(
+          (element) => element.getBoundingClientRect().top + window.scrollY,
+        );
+      expect(lineBottom).toBeLessThanOrEqual(contentTop);
+      const noteText =
+        user === 'head.recruiter.gambling@demo'
+          ? t.rail.afterCreateAssigner
+          : t.rail.afterCreateSelf;
+      const note = page
+        .getByText(noteText, { exact: true })
+        .filter({ visible: true });
+      await expect(note).toHaveCount(1);
+      const inlineNote = page
+        .locator('[data-slot="form-note"]')
+        .filter({ hasText: noteText });
+      if (isMobile) await expect(inlineNote).toBeVisible();
+      else await expect(inlineNote).toBeHidden();
+      for (const control of [line, note]) {
+        await control.evaluate((element) =>
+          element.scrollIntoView({ block: 'center' }),
+        );
+        await expect(control).toBeInViewport();
+        const footer = (await page
+          .locator('[data-slot="form-page-footer"]')
+          .boundingBox())!;
+        const box = (await control.boundingBox())!;
+        const { width } = page.viewportSize()!;
+        expect(box.y + box.height).toBeLessThanOrEqual(footer.y + 1);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+      }
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= window.innerWidth,

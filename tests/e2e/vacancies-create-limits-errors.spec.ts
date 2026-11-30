@@ -158,6 +158,8 @@ test.describe('50-draft limit on «Зберегти чернетку» [D98, ux 
     await stubCount(page, 50);
     await startDraft(page, `${OWN_DRAFT_PREFIX} ${Date.now()}`);
     await revalidateCount(page);
+    await expect(saveDraft(page)).not.toHaveAttribute('disabled');
+    await expect(saveDraft(page)).toHaveAttribute('aria-disabled', 'true');
     const footer = page.locator('[data-slot="form-page-footer"]');
     await footer
       .getByRole('link', {

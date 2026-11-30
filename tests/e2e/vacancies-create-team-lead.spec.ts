@@ -214,6 +214,8 @@ test.describe('Head Recruiter names the Team Lead of the own vertical [STORY-VAC
     await leadOption(page, LEADS.vasyl).click();
     await expect(teamLead(page)).toHaveValue(LEADS.vasyl);
     await page
+      .locator('[data-slot="form-field"]')
+      .filter({ has: teamLead(page) })
       .getByRole('button', { name: messages.common.comboboxClear, exact: true })
       .click();
     await expect(teamLead(page)).toHaveValue('');

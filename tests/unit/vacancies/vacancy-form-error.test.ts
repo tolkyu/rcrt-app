@@ -5,12 +5,14 @@ import { createElement, type ReactElement } from 'react';
 import { useForm } from 'react-hook-form';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { VacancyBasicsGroup } from '@/components/vacancies/vacancy-basics-group';
-import { VacancyFormError } from '@/components/vacancies/vacancy-form-error';
+import {
+  VACANCY_FIELD_LABEL_KEYS,
+  VacancyFormError,
+} from '@/components/vacancies/vacancy-form-error';
 import type { useVacancyPickers } from '@/components/vacancies/use-vacancy-pickers';
 import {
   emptyVacancyForm,
   VACANCY_FIELD_IDS,
-  VACANCY_FIELD_LABEL_KEYS,
   VACANCY_FORM_FIELDS,
   type VacancyFormValues,
 } from '@/lib/vacancy-form';

@@ -5,19 +5,19 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
   type Ref,
 } from 'react';
-import { useTranslations } from 'next-intl';
 import type { FieldControlProps } from '@/components/ui/form-field';
-import { Button } from '@/components/ui/button';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import type { RichTextDoc } from '@/lib/schemas/rich-text';
 import type { EditorDocumentResult } from '@/lib/rich-text-editor-document';
-import { cn } from '@/lib/utils';
-import { RICH_TEXT_FIELD_HEIGHT } from './rich-text-typography';
+import { RichTextLoadFailed, RichTextSkeleton } from './rich-text-slot';
+
+export type RichTextAvailability = 'loading' | 'failed' | 'available';
 
 export type RichTextEditorHandle = { focus: () => void };
 
@@ -29,28 +29,44 @@ export type RichTextEditorProps = FieldControlProps & {
   onChange: (result: EditorDocumentResult) => void;
   onReadyChange: (ready: boolean) => void;
   onLoadFailedChange?: (failed: boolean) => void;
+  onAvailabilityChange?: (status: RichTextAvailability) => void;
   ref?: Ref<RichTextEditorHandle>;
 };
 
 const subscribe = () => () => {};
 const createRuntime = () => lazy(() => import('./rich-text-editor-runtime'));
 
-/** Commits only with a resolved runtime, so it separates "chunk loaded" from `ready`, which is also false for an invalid document. */
+/** Clear blocking keeps the existing module-loaded contract; editable availability comes from the live runtime. */
 function RuntimeLoaded({ onLoaded }: { onLoaded: () => void }) {
   useEffect(onLoaded, [onLoaded]);
   return null;
 }
 
+function RuntimeLoading({ onLoading }: { onLoading: () => void }) {
+  useLayoutEffect(onLoading, [onLoading]);
+  return <RichTextSkeleton />;
+}
+
 export function RichTextEditor({
   onLoadFailedChange,
+  onAvailabilityChange,
   ...props
 }: RichTextEditorProps) {
-  const t = useTranslations('richText');
+  const availability = useRef(onAvailabilityChange);
+  useLayoutEffect(() => {
+    availability.current = onAvailabilityChange;
+  });
   const loadFailed = useRef(onLoadFailedChange);
   useEffect(() => {
     loadFailed.current = onLoadFailedChange;
   });
+  const onLoading = useCallback(() => {
+    availability.current?.('loading');
+  }, []);
   const onLoaded = useCallback(() => loadFailed.current?.(false), []);
+  const onRuntimeAvailability = useCallback((status: RichTextAvailability) => {
+    availability.current?.(status);
+  }, []);
   const browser = useSyncExternalStore(
     subscribe,
     () => true,
@@ -68,14 +84,7 @@ export function RichTextEditor({
     ready.current(false);
     return () => ready.current(false);
   }, []);
-  const skeleton = (
-    <div
-      role="status"
-      className={cn('bg-surface-muted rounded-lg p-4', RICH_TEXT_FIELD_HEIGHT)}
-    >
-      {t('loading')}
-    </div>
-  );
+  const skeleton = <RuntimeLoading onLoading={onLoading} />;
   const { Runtime } = attempt;
   return (
     <LoadBoundary
@@ -83,36 +92,25 @@ export function RichTextEditor({
       onError={() => {
         ready.current(false);
         loadFailed.current?.(true);
+        availability.current?.('failed');
       }}
       fallback={
-        <div
-          role="alert"
-          className={cn(
-            'border-input rounded-lg border p-4',
-            RICH_TEXT_FIELD_HEIGHT,
-          )}
-        >
-          <p>{t('loadFailed')}</p>
-          <Button
-            variant="outline"
-            className="mt-3 h-11 md:h-10"
-            onClick={() => {
-              ready.current(false);
-              setAttempt(({ key }) => ({
-                Runtime: createRuntime(),
-                key: key + 1,
-              }));
-            }}
-          >
-            {t('retry')}
-          </Button>
-        </div>
+        <RichTextLoadFailed
+          onRetry={() => {
+            ready.current(false);
+            onLoading();
+            setAttempt(({ key }) => ({
+              Runtime: createRuntime(),
+              key: key + 1,
+            }));
+          }}
+        />
       }
     >
       <Suspense fallback={skeleton}>
         {browser ? (
           <>
-            <Runtime {...props} />
+            <Runtime {...props} onAvailabilityChange={onRuntimeAvailability} />
             <RuntimeLoaded onLoaded={onLoaded} />
           </>
         ) : (

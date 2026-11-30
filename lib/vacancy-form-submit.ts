@@ -46,6 +46,7 @@ import {
 import { normalizeSalaryText } from '@/lib/vacancy-salary';
 
 export { parseVacancyForm };
+export { filterOptions } from '@/components/ui/combobox-shared';
 /** The lazy submit chunk is the surface the create and edit hooks and `vacancy-edit-submit` (`export *`) read. */
 export {
   applyCreatedVacancy,
@@ -78,27 +79,34 @@ export type FinalFailure = Exclude<FailureEffect, { readonly type: 'retry' }>;
 
 export type CreateOutcome =
   | { readonly status: 'created'; readonly created: CreatedVacancy }
-  | { readonly status: 'failed'; readonly effect: FinalFailure };
+  | { readonly status: 'failed'; readonly effect: FinalFailure }
+  | { readonly status: 'cancelled' };
 
 /** The caches are updated here, before the page may have gone away: a created vacancy must reach the lists even if the form unmounted meanwhile. */
 export async function submitCreate(
   queryClient: QueryClient,
   attempts: ReturnType<typeof createAttemptKeys>,
   body: CreateVacancyBody,
+  canContinue: () => boolean = () => true,
 ): Promise<CreateOutcome> {
   const stillAllowed = watchVacancySession(queryClient);
+  const isCurrent = () => canContinue() && stillAllowed();
   for (let retried = false; ; retried = true) {
+    if (!isCurrent()) return { status: 'cancelled' };
     try {
       const created = await createVacancy(body, attempts.keyFor(body));
       await applyCreatedVacancy(queryClient, created, stillAllowed);
+      if (!isCurrent()) return { status: 'cancelled' };
       return { status: 'created', created };
     } catch (error) {
+      if (!isCurrent()) return { status: 'cancelled' };
       noteVacancyWriteFailure(queryClient, error);
       const effect = planFailure(error, retried, {
         hasSalaryAmount:
           body.salaryMinMinor != null || body.salaryMaxMinor != null,
       });
       if (effect.type !== 'retry') return { status: 'failed', effect };
+      if (!isCurrent()) return { status: 'cancelled' };
       attempts.reset();
     }
   }
@@ -133,6 +141,27 @@ export async function applyDraftLimitHit(queryClient: QueryClient) {
   await queryClient.cancelQueries({ queryKey });
   queryClient.setQueryData(queryKey, { count: VACANCY_DRAFT_LIMIT });
 }
+
+export const positionOptions = (list: PositionList) =>
+  list.items.map((position) => ({
+    value: position.id,
+    label: position.name,
+  }));
+
+export const teamLeadOptions = (
+  list: Awaited<ReturnType<typeof fetchAssignableTeamLeads>>,
+  t: Translate,
+  vertical: string,
+) =>
+  list.items.map((lead) => ({
+    value: lead.id,
+    label: lead.fullName,
+    avatar: true,
+    description:
+      lead.priority === null
+        ? t('teamLead.option', { vertical })
+        : t('teamLead.optionPriority', { vertical, priority: lead.priority }),
+  }));
 
 /** After the server refused a Team Lead the cached list is stale: the person may have been deactivated or moved. */
 export const refreshAssignableTeamLeads = (queryClient: QueryClient) =>

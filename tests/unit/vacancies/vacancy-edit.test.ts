@@ -1,11 +1,15 @@
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
+import { recordVacancyDenial } from '@/lib/denial-log';
+import { watchVacancyAccess } from '@/lib/vacancy-detail-cache';
 import { queryKeys } from '@/lib/query-keys';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
 import { vacancyFormValues } from '@/lib/vacancy-edit-form';
 import {
   buildPatch,
+  loadDraftContent,
+  loadLatestVacancy,
   createAttemptKeys,
   parseVacancyForm,
   planEditFailure,
@@ -514,6 +518,92 @@ describe('submitEdit: PATCH, then publish [ux §5]', () => {
       expect(sent()[2]?.body).toEqual({ expectedVersion: 4 });
     });
 
+    it.each(['identity', 'access-denial'])(
+      'stops publishing after %s ends during a canonical read [D117-R3]',
+      async (loss) => {
+        const stored = draft({ title: request().everything.title, version: 4 });
+        const { queryClient, sent } = setup([stale(), json(200, stored)]);
+        let finish!: (response: Response) => void;
+        vi.mocked(fetch).mockReset();
+        vi.mocked(fetch)
+          .mockResolvedValueOnce(stale())
+          .mockResolvedValueOnce(json(200, stored))
+          .mockImplementationOnce(
+            () =>
+              new Promise((resolve) => {
+                finish = resolve;
+              }),
+          );
+        let active = true;
+        const allowed = watchVacancyAccess(queryClient, VACANCY);
+        const pending = submitEdit(
+          queryClient,
+          createAttemptKeys(),
+          request({
+            action: 'PUBLISH',
+            content: { descriptionDoc: null, requirementsDoc: null },
+          }),
+          () => active && allowed(),
+        );
+        await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+        if (loss === 'identity') active = false;
+        else recordVacancyDenial(queryClient, VACANCY);
+        finish(
+          json(200, {
+            id: VACANCY,
+            version: 4,
+            updatedAt: stored.updatedAt,
+            status: 'DRAFT',
+            canEditContent: false,
+            descriptionDoc: null,
+            requirementsDoc: null,
+          }),
+        );
+        await pending;
+        expect(sent().filter(({ method }) => method === 'POST')).toHaveLength(
+          0,
+        );
+      },
+    );
+
+    it('does not publish another tab’s content after a matching metadata write [D117]', async () => {
+      const stored = draft({ title: request().everything.title, version: 4 });
+      const { queryClient, sent } = setup([
+        stale(),
+        json(200, stored),
+        json(200, {
+          id: VACANCY,
+          version: 4,
+          updatedAt: '2026-11-25T00:00:00.000Z',
+          status: 'DRAFT',
+          canEditContent: false,
+          descriptionDoc: {
+            type: 'doc',
+            content: [
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'Other tab' }],
+              },
+            ],
+          },
+          requirementsDoc: null,
+        }),
+      ]);
+      const outcome = await submitEdit(
+        queryClient,
+        createAttemptKeys(),
+        request({
+          action: 'PUBLISH',
+          content: { descriptionDoc: null, requirementsDoc: null },
+        }),
+      );
+      expect(outcome).toMatchObject({
+        status: 'failed',
+        effect: { type: 'stale' },
+      });
+      expect(sent().filter(({ method }) => method === 'POST')).toHaveLength(0);
+    });
+
     it('stays a stale warning when another tab stored something else', async () => {
       const other = draft({ title: 'Інша вкладка', version: 4 });
       const { queryClient } = setup([stale(), json(200, other)]);
@@ -704,4 +794,65 @@ describe('submitEdit: PATCH, then publish [ux §5]', () => {
       queryClient.getQueryData(queryKeys.vacancy(VACANCY)),
     ).toBeUndefined();
   });
+});
+
+describe('D117 canonical content reads', () => {
+  it('retries a transient session 401 once without purging a valid session', async () => {
+    const envelope = {
+      id: VACANCY,
+      version: 3,
+      updatedAt: draft().updatedAt,
+      status: 'DRAFT',
+      canEditContent: false,
+      descriptionDoc: null,
+      requirementsDoc: null,
+    };
+    const { queryClient, sent } = setup([
+      json(401, problemBody('UNAUTHENTICATED')),
+      json(200, envelope),
+    ]);
+    queryClient.setQueryData(queryKeys.me(), { sentinel: true });
+    const denied = vi.fn();
+    await expect(
+      loadDraftContent(queryClient, VACANCY, {
+        isCurrent: () => true,
+        onReadDenied: denied,
+      }),
+    ).resolves.toEqual(envelope);
+    expect(denied).not.toHaveBeenCalled();
+    expect(sent()).toHaveLength(2);
+    expect(queryClient.getQueryData(queryKeys.me())).toEqual({
+      sentinel: true,
+    });
+  });
+});
+
+describe('D117 unconfirmed session failure after resource denial', () => {
+  it.each(['metadata', 'content'])(
+    'keeps unrelated session cache after one %s 401 when confirmation is forbidden',
+    async (kind) => {
+      const { queryClient, sent } = setup([]);
+      queryClient.setQueryData(queryKeys.me(), {
+        sentinel: 'unrelated-session',
+      });
+      const current = watchVacancyAccess(queryClient, VACANCY);
+      vi.mocked(fetch).mockImplementationOnce(async () => {
+        recordVacancyDenial(queryClient, VACANCY);
+        return json(401, problemBody('UNAUTHENTICATED'));
+      });
+      const dispose = vi.fn();
+      const read = kind === 'metadata' ? loadLatestVacancy : loadDraftContent;
+      await expect(
+        read(queryClient, VACANCY, {
+          isCurrent: current,
+          onReadDenied: dispose,
+        }),
+      ).rejects.toMatchObject({ status: 401 });
+      expect(sent()).toHaveLength(1);
+      expect(dispose).toHaveBeenCalledOnce();
+      expect(queryClient.getQueryData(queryKeys.me())).toEqual({
+        sentinel: 'unrelated-session',
+      });
+    },
+  );
 });

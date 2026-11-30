@@ -36,7 +36,7 @@ Run this list before you hand work to QA or review. Every item comes from a revi
 
 ## Budget and structure
 
-- [ ] Run `corepack pnpm build && corepack pnpm perf:size` **before** reporting. Report the kB for every touched route. 180 kB gz is a hard limit.
+- [ ] Run `corepack pnpm build && corepack pnpm perf:size` **before** reporting. Report bytes for every touched route against PERF-04: 185000 gzip bytes only for vacancy create and own-draft edit, 180000 elsewhere. After a limit-only change, reuse the verified unchanged build and rerun `perf:size`; initial bytes do not prove runtime responsiveness.
 - [ ] A second form or screen with the same submit flow extracts the shared hook or buttons before it copies them (`useSubmitLifecycle`, `SubmitButtons`).
 - [ ] Components stay under ~400 lines. Extract hooks (`useXxx`) and small components early.
 - [ ] No second definition of the same rule (authz predicate, class string, schema). Share one helper.

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { VacancyConditionsPlaceholder } from '@/components/vacancies/vacancy-conditions-placeholder';
 import { FormRailFrame } from '@/components/ui/form-rail';
 import { VacancyCreateForm } from '@/components/vacancies/vacancy-create-form';
 import { hasAnyGrant } from '@/server/authz/can';
@@ -40,6 +41,12 @@ export default async function NewVacancyPage() {
   return (
     <FormRailFrame>
       <VacancyCreateForm
+        conditionsFrames={{
+          withProbation: <VacancyConditionsPlaceholder showProbation />,
+          withoutProbation: (
+            <VacancyConditionsPlaceholder showProbation={false} />
+          ),
+        }}
         verticals={verticals}
         initialVerticalId={verticalId}
         initialPositions={initialPositions}

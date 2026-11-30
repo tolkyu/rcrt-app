@@ -2,7 +2,10 @@
 
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { RichTextEditor } from '@/components/rich-text/rich-text-editor';
+import {
+  RichTextEditor,
+  type RichTextAvailability,
+} from '@/components/rich-text/rich-text-editor';
 import { Button } from '@/components/ui/button';
 import { DisabledReason } from '@/components/ui/disabled-reason';
 import { FormField } from '@/components/ui/form-field';
@@ -32,6 +35,10 @@ export interface ContentFieldProps {
   errorCode: ContentErrorCode | undefined;
   onChange: (field: ContentField, result: EditorDocumentResult) => void;
   onReady: (field: ContentField, ready: boolean) => void;
+  onAvailabilityChange?: (
+    field: ContentField,
+    status: RichTextAvailability,
+  ) => void;
   onClear: (field: ContentField) => void;
   onUndoClear: (field: ContentField) => void;
 }
@@ -46,6 +53,7 @@ export function VacancyContentField({
   errorCode,
   onChange,
   onReady,
+  onAvailabilityChange,
   onClear,
   onUndoClear,
 }: ContentFieldProps) {
@@ -75,6 +83,9 @@ export function VacancyContentField({
                 onChange={(result) => onChange(field, result)}
                 onReadyChange={(ready) => onReady(field, ready)}
                 onLoadFailedChange={setLoadFailed}
+                onAvailabilityChange={(status) =>
+                  onAvailabilityChange?.(field, status)
+                }
               />
             </div>
             {cleared && (
