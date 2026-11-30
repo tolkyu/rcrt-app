@@ -16,7 +16,8 @@ GitHub is the source of truth. Every session ends with all work pushed. Every ne
 - **Owner decisions:** D134–D149 (this PR). D149 allows 185 kB for the vacancy create and draft forms only.
 
 - **Design audit (2026-11-30, owner request, docs only):** branch `docs/design-audit`, stacked on PR #4. Results: `docs/ux/design-audit.md`, `docs/ux/design-migration-plan.md`. Owner ruling: v2 governs the look, current decisions govern behaviour. Owner accepted DQ-1..DQ-11 (2026-11-30). M2 errata: `docs/ux/design-v2-errata.md`. No M3 code before D117 merges and the owner sees the palette.
-- **CI red:** `vacancy-content-edit.spec.ts:288` is a test race; fix in PR #7 (real-page proof there). Merge order: #7, #4, #6, #5, each on the owner's word. M1 tests: worktree `D:/recruiting-wt/m1`.
+- **CI flakes:** editor race fixed by PR #7 (merged). `positions.spec.ts:358` fixed in PR #8 (old test bounced back 20/20 after 3 s; new 118/120, two failures not reproduced). Watch: `vacancies:378`, `vacancies-draft-close:268`, `vacancies-denial-back:219`, `positions:185`.
+- **Owner, 2026-11-30:** Claude owns D117 and TASK B until further notice; palette approved; merging #8, #4, #6, #5 and #9 is approved, each only with green CI. D117: PR #9, worktree `D:/recruiting-wt/d117`; 14 wide-run E2E failures there have no baseline yet, CI decides.
 - **Agents (owner, 2026-11-30):** every subagent runs Sonnet at medium effort, the orchestrator Opus at medium. Agent files and CLAUDE.md §12 (D128) still need a config PR.
 
 ## Next (in order)
