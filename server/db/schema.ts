@@ -5,6 +5,7 @@ import {
   char,
   check,
   customType,
+  date,
   foreignKey,
   index,
   inet,
@@ -301,8 +302,14 @@ export const entityEvent = app.table(
     vacancyId: uuid('vacancy_id').references(() => vacancy.id, {
       onDelete: 'restrict',
     }),
-    candidateId: uuid('candidate_id'),
-    applicationId: uuid('application_id'),
+    candidateId: uuid('candidate_id').references(
+      (): AnyPgColumn => candidate.id,
+      { onDelete: 'restrict' },
+    ),
+    applicationId: uuid('application_id').references(
+      (): AnyPgColumn => application.id,
+      { onDelete: 'restrict' },
+    ),
     subjectType: text('subject_type').notNull(),
     subjectId: text('subject_id').notNull(),
     payload: jsonb('payload')
@@ -392,7 +399,10 @@ export const auditLog = app.table(
       .default('SUCCESS'),
     entityType: text('entity_type'),
     entityId: text('entity_id'),
-    candidateId: uuid('candidate_id'),
+    candidateId: uuid('candidate_id').references(
+      (): AnyPgColumn => candidate.id,
+      { onDelete: 'restrict' },
+    ),
     before: jsonb('before'),
     after: jsonb('after'),
     details: jsonb('details'),
@@ -841,6 +851,408 @@ export const idempotencyKey = app
       uniqueIndex('idempotency_key_uq').on(t.userId, t.operation, t.key),
       index('idempotency_key_created_idx').on(t.createdAt),
       check('idempotency_key_chk', sql`${t.key} ~ '^[A-Za-z0-9_-]{16,64}$'`),
+    ],
+  )
+  .enableRLS();
+
+export const activeStages = [
+  'NEW',
+  'IN_WORK',
+  'SUBMITTED_TO_TL',
+  'TL_INTERVIEW',
+  'POLYGRAPH',
+  'OFFER',
+  'PROBATION',
+] as const;
+export const applicationStages = [
+  ...activeStages,
+  'PROBATION_PASSED',
+  'REJECTED',
+  'WITHDRAWN',
+  'PROBATION_FAILED',
+] as const;
+export const sourceChannels = [
+  'LINKEDIN',
+  'DJINNI',
+  'TELEGRAM',
+  'REFERRAL',
+  'OTHER',
+] as const;
+
+const userRef = (name: string) =>
+  uuid(name).references(() => appUser.id, { onDelete: 'restrict' });
+
+export const rejectionReason = app
+  .table(
+    'rejection_reason',
+    {
+      code: text('code').primaryKey(),
+      labelUk: text('label_uk').notNull(),
+      requiresComment: boolean('requires_comment').notNull().default(false),
+      isSystem: boolean('is_system').notNull().default(false),
+      isActive: boolean('is_active').notNull().default(true),
+      sortOrder: smallint('sort_order').notNull().default(0),
+      ...timestamps(),
+    },
+    (t) => [
+      check('rejection_reason_code_chk', sql`${t.code} ~ '^[A-Z][A-Z0-9_]*$'`),
+      check(
+        'rejection_reason_system_chk',
+        sql`NOT ${t.isSystem} OR ${t.isActive}`,
+      ),
+    ],
+  )
+  .enableRLS();
+
+export const candidate = app
+  .table(
+    'candidate',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      publicNo: bigint('public_no', { mode: 'bigint' })
+        .notNull()
+        .generatedAlwaysAsIdentity(),
+      verticalId: uuid('vertical_id')
+        .notNull()
+        .references(() => vertical.id, { onDelete: 'restrict' }),
+      fullName: text('full_name'),
+      email: text('email'),
+      emailNormalized: text('email_normalized'),
+      phone: text('phone'),
+      phoneE164: text('phone_e164'),
+      telegram: text('telegram'),
+      telegramNormalized: text('telegram_normalized'),
+      linkedinUrl: text('linkedin_url'),
+      linkedinNormalized: text('linkedin_normalized'),
+      portfolioUrls: text('portfolio_urls')
+        .array()
+        .notNull()
+        .default(sql`'{}'`),
+      location: text('location'),
+      currentCompany: text('current_company'),
+      currentTitle: text('current_title'),
+      expectedSalaryMinor: bigint('expected_salary_minor', { mode: 'bigint' }),
+      expectedSalaryCurrency: char('expected_salary_currency', { length: 3 }),
+      summaryDoc: jsonb('summary_doc'),
+      tags: text('tags')
+        .array()
+        .notNull()
+        .default(sql`'{}'`),
+      sourceChannel: text('source_channel', { enum: sourceChannels }),
+      consentGivenOn: date('consent_given_on'),
+      formerEmployee: boolean('former_employee').notNull().default(false),
+      formerEmployeeLeftOn: date('former_employee_left_on'),
+      sourcerId: userRef('sourcer_id').notNull(),
+      ownerId: userRef('owner_id').notNull(),
+      sourcerSince: instant('sourcer_since').notNull(),
+      lastActivityAt: instant('last_activity_at').notNull(),
+      mergedIntoId: uuid('merged_into_id').references(
+        (): AnyPgColumn => candidate.id,
+        { onDelete: 'restrict' },
+      ),
+      photoFileId: uuid('photo_file_id')
+        .unique('candidate_photo_file_uq')
+        .references(() => fileObject.id, { onDelete: 'restrict' }),
+      searchName: text('search_name').notNull().default(''),
+      searchContacts: text('search_contacts').notNull().default(''),
+      version: version(),
+      purgedAt: instant('purged_at'),
+      purgedBy: userRef('purged_by'),
+      createdBy: userRef('created_by'),
+      deletedAt: instant('deleted_at'),
+      deletedBy: userRef('deleted_by'),
+      deleteReason: text('delete_reason'),
+      ...timestamps(),
+    },
+    (t) => [
+      unique('candidate_public_no_uq').on(t.publicNo),
+      check('candidate_version_chk', sql`${t.version} > 0`),
+      check(
+        'candidate_name_chk',
+        sql`${t.purgedAt} IS NOT NULL OR ${t.fullName} IS NOT NULL`,
+      ),
+      check(
+        'candidate_purged_pii_null_chk',
+        sql`${t.purgedAt} IS NULL OR num_nonnulls(${t.fullName}, ${t.email}, ${t.emailNormalized}, ${t.phone}, ${t.phoneE164}, ${t.telegram}, ${t.telegramNormalized}, ${t.linkedinUrl}, ${t.linkedinNormalized}, ${t.location}, ${t.currentCompany}, ${t.currentTitle}, ${t.expectedSalaryMinor}, ${t.summaryDoc}, ${t.formerEmployeeLeftOn}, ${t.photoFileId}) = 0`,
+      ),
+      check(
+        'candidate_search_chk',
+        sql`${t.purgedAt} IS NULL OR (${t.searchName} = '' AND ${t.searchContacts} = '')`,
+      ),
+      check('candidate_tags_chk', sql`cardinality(${t.tags}) <= 20`),
+      check(
+        'candidate_keys_chk',
+        sql`(${t.email} IS NOT NULL OR ${t.emailNormalized} IS NULL) AND (${t.phone} IS NOT NULL OR ${t.phoneE164} IS NULL) AND (${t.telegram} IS NOT NULL OR ${t.telegramNormalized} IS NULL) AND (${t.linkedinUrl} IS NOT NULL OR ${t.linkedinNormalized} IS NULL)`,
+      ),
+      check('candidate_linkedin_chk', sql`${t.linkedinUrl} ~ '^https://'`),
+      check(
+        'candidate_salary_chk',
+        sql`(${t.expectedSalaryMinor} IS NULL) = (${t.expectedSalaryCurrency} IS NULL) AND (${t.expectedSalaryMinor} IS NULL OR ${t.expectedSalaryMinor} >= 0) AND (${t.expectedSalaryCurrency} IS NULL OR ${t.expectedSalaryCurrency} ~ '^[A-Z]{3}$')`,
+      ),
+      check(
+        'candidate_source_channel_chk',
+        sql`${t.sourceChannel} IN ('LINKEDIN','DJINNI','TELEGRAM','REFERRAL','OTHER')`,
+      ),
+      check(
+        'candidate_former_employee_chk',
+        sql`${t.formerEmployee} OR ${t.formerEmployeeLeftOn} IS NULL`,
+      ),
+      check('candidate_merged_chk', sql`${t.mergedIntoId} <> ${t.id}`),
+      check(
+        'candidate_soft_delete_chk',
+        sql`(${t.deletedAt} IS NULL) = (${t.deletedBy} IS NULL) AND (${t.deletedAt} IS NULL OR ${t.deleteReason} IS NOT NULL OR ${t.purgedAt} IS NOT NULL)`,
+      ),
+      index('candidate_vertical_activity_idx')
+        .on(
+          t.verticalId,
+          t.lastActivityAt.desc().nullsFirst(),
+          t.id.desc().nullsFirst(),
+        )
+        .where(sql`${t.deletedAt} IS NULL`),
+      index('candidate_sourcer_activity_idx')
+        .on(
+          t.sourcerId,
+          t.lastActivityAt.desc().nullsFirst(),
+          t.id.desc().nullsFirst(),
+        )
+        .where(sql`${t.deletedAt} IS NULL`),
+      index('candidate_owner_activity_idx')
+        .on(
+          t.ownerId,
+          t.lastActivityAt.desc().nullsFirst(),
+          t.id.desc().nullsFirst(),
+        )
+        .where(sql`${t.deletedAt} IS NULL`),
+      index('candidate_search_name_idx')
+        .using('gin', sql`${t.searchName} gin_trgm_ops`)
+        .where(sql`${t.deletedAt} IS NULL`),
+      index('candidate_search_contacts_idx')
+        .using('gin', sql`${t.searchContacts} gin_trgm_ops`)
+        .where(sql`${t.deletedAt} IS NULL`),
+      index('candidate_deleted_idx')
+        .on(
+          t.verticalId,
+          t.deletedAt.desc().nullsFirst(),
+          t.id.desc().nullsFirst(),
+        )
+        .where(sql`${t.deletedAt} IS NOT NULL`),
+      uniqueIndex('candidate_email_uq')
+        .on(t.emailNormalized)
+        .where(
+          sql`${t.deletedAt} IS NULL AND ${t.purgedAt} IS NULL AND ${t.emailNormalized} IS NOT NULL`,
+        ),
+      uniqueIndex('candidate_phone_uq')
+        .on(t.phoneE164)
+        .where(
+          sql`${t.deletedAt} IS NULL AND ${t.purgedAt} IS NULL AND ${t.phoneE164} IS NOT NULL`,
+        ),
+      uniqueIndex('candidate_telegram_uq')
+        .on(t.telegramNormalized)
+        .where(
+          sql`${t.deletedAt} IS NULL AND ${t.purgedAt} IS NULL AND ${t.telegramNormalized} IS NOT NULL`,
+        ),
+      uniqueIndex('candidate_linkedin_uq')
+        .on(t.linkedinNormalized)
+        .where(
+          sql`${t.deletedAt} IS NULL AND ${t.purgedAt} IS NULL AND ${t.linkedinNormalized} IS NOT NULL`,
+        ),
+      index('candidate_tags_idx')
+        .using('gin', t.tags)
+        .where(sql`${t.deletedAt} IS NULL`),
+      index('candidate_merged_into_idx')
+        .on(t.mergedIntoId)
+        .where(sql`${t.mergedIntoId} IS NOT NULL`),
+    ],
+  )
+  .enableRLS();
+
+/** DG-20: what the purge must null or empty; mirrored by the `pii` column comments in the database. */
+export const candidatePiiColumns = [
+  'fullName',
+  'email',
+  'emailNormalized',
+  'phone',
+  'phoneE164',
+  'telegram',
+  'telegramNormalized',
+  'linkedinUrl',
+  'linkedinNormalized',
+  'portfolioUrls',
+  'location',
+  'currentCompany',
+  'currentTitle',
+  'expectedSalaryMinor',
+  'expectedSalaryCurrency',
+  'summaryDoc',
+  'tags',
+  'formerEmployeeLeftOn',
+  'photoFileId',
+  'searchName',
+  'searchContacts',
+  'deleteReason',
+] as const satisfies readonly (keyof typeof candidate.$inferSelect)[];
+
+export const candidateVerticalTransfer = app
+  .table(
+    'candidate_vertical_transfer',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      candidateId: uuid('candidate_id')
+        .notNull()
+        .references(() => candidate.id, { onDelete: 'restrict' }),
+      fromVerticalId: uuid('from_vertical_id')
+        .notNull()
+        .references(() => vertical.id, { onDelete: 'restrict' }),
+      toVerticalId: uuid('to_vertical_id')
+        .notNull()
+        .references(() => vertical.id, { onDelete: 'restrict' }),
+      transferredBy: userRef('transferred_by').notNull(),
+      transferredAt: instant('transferred_at').notNull(),
+      eventId: bigint('event_id', { mode: 'bigint' })
+        .notNull()
+        .unique('candidate_vertical_transfer_event_uq')
+        .references(() => entityEvent.id, { onDelete: 'restrict' }),
+    },
+    (t) => [
+      check(
+        'candidate_vertical_transfer_chk',
+        sql`${t.fromVerticalId} <> ${t.toVerticalId}`,
+      ),
+      index('candidate_vertical_transfer_candidate_idx').on(
+        t.candidateId,
+        t.transferredAt.desc().nullsFirst(),
+      ),
+    ],
+  )
+  .enableRLS();
+
+export const application = app
+  .table(
+    'application',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      candidateId: uuid('candidate_id')
+        .notNull()
+        .references(() => candidate.id, { onDelete: 'restrict' }),
+      vacancyId: uuid('vacancy_id').notNull(),
+      verticalId: uuid('vertical_id').notNull(),
+      positionId: uuid('position_id'),
+      teamLeadId: userRef('team_lead_id'),
+      stage: text('stage', { enum: applicationStages })
+        .notNull()
+        .default('NEW'),
+      maxStageReached: smallint('max_stage_reached').notNull().default(1),
+      version: version(),
+      ownerId: userRef('owner_id').notNull(),
+      sourcerId: userRef('sourcer_id').notNull(),
+      sourceType: text('source_type', {
+        enum: ['DIRECT', 'POSITION', 'ROUTED'],
+      }).notNull(),
+      tlDecision: text('tl_decision', { enum: ['PENDING', 'ACCEPTED'] }),
+      tlDecidedAt: instant('tl_decided_at'),
+      routed: boolean('routed').notNull().default(false),
+      routedFromApplicationId: uuid('routed_from_application_id').references(
+        (): AnyPgColumn => application.id,
+        { onDelete: 'restrict' },
+      ),
+      reactivatedFromApplicationId: uuid(
+        'reactivated_from_application_id',
+      ).references((): AnyPgColumn => application.id, { onDelete: 'restrict' }),
+      closedReasonCode: text('closed_reason_code').references(
+        () => rejectionReason.code,
+        { onDelete: 'restrict' },
+      ),
+      closedAt: instant('closed_at'),
+      closedBy: userRef('closed_by'),
+      submittedAt: instant('submitted_at'),
+      stageEnteredAt: instant('stage_entered_at').notNull(),
+      lastActivityAt: instant('last_activity_at').notNull(),
+      createdBy: userRef('created_by'),
+      deletedAt: instant('deleted_at'),
+      deletedBy: userRef('deleted_by'),
+      deleteReason: text('delete_reason'),
+      ...timestamps(),
+    },
+    (t) => [
+      unique('application_id_vertical_uq').on(t.id, t.verticalId),
+      foreignKey({
+        columns: [t.vacancyId, t.verticalId],
+        foreignColumns: [vacancy.id, vacancy.verticalId],
+        name: 'application_vacancy_vertical_fk',
+      }).onDelete('restrict'),
+      foreignKey({
+        columns: [t.positionId, t.verticalId],
+        foreignColumns: [position.id, position.verticalId],
+        name: 'application_position_vertical_fk',
+      }).onDelete('restrict'),
+      check('application_version_chk', sql`${t.version} > 0`),
+      check(
+        'application_stage_chk',
+        sql`${t.stage} IN ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION','PROBATION_PASSED','REJECTED','WITHDRAWN','PROBATION_FAILED')`,
+      ),
+      check(
+        'application_max_stage_chk',
+        sql`${t.maxStageReached} BETWEEN 1 AND 8 AND ${t.maxStageReached} >= app.stage_rank(${t.stage})`,
+      ),
+      check(
+        'application_closed_chk',
+        sql`(${t.closedAt} IS NULL) = (${t.stage} IN ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION'))`,
+      ),
+      check(
+        'application_reason_chk',
+        sql`${t.stage} <> 'REJECTED' OR ${t.closedReasonCode} IS NOT NULL`,
+      ),
+      check(
+        'application_routed_chk',
+        sql`NOT ${t.routed} OR ${t.stage} = 'REJECTED'`,
+      ),
+      check(
+        'application_source_chk',
+        sql`${t.sourceType} IN ('DIRECT','POSITION','ROUTED') AND (${t.sourceType} = 'ROUTED') = (${t.routedFromApplicationId} IS NOT NULL)`,
+      ),
+      check(
+        'application_tl_decision_chk',
+        sql`${t.tlDecision} IS NULL OR (${t.tlDecision} IN ('PENDING','ACCEPTED') AND ${t.maxStageReached} >= 3)`,
+      ),
+      check(
+        'application_soft_delete_chk',
+        sql`(${t.deletedAt} IS NULL) = (${t.deletedBy} IS NULL) AND (${t.deletedAt} IS NULL OR ${t.deleteReason} IS NOT NULL)`,
+      ),
+      index('application_vacancy_stage_idx')
+        .on(
+          t.vacancyId,
+          t.stage,
+          t.stageEnteredAt.desc().nullsFirst(),
+          t.id.desc().nullsFirst(),
+        )
+        .where(sql`${t.deletedAt} IS NULL`),
+      index('application_candidate_idx')
+        .on(t.candidateId, t.createdAt.desc().nullsFirst())
+        .where(sql`${t.deletedAt} IS NULL`),
+      index('application_owner_idx')
+        .on(t.ownerId, t.candidateId)
+        .where(sql`${t.deletedAt} IS NULL`),
+      index('application_team_lead_idx')
+        .on(t.teamLeadId, t.candidateId)
+        .where(sql`${t.deletedAt} IS NULL AND ${t.maxStageReached} >= 3`),
+      index('application_vertical_stage_idx')
+        .on(t.verticalId, t.maxStageReached, t.candidateId)
+        .where(sql`${t.deletedAt} IS NULL`),
+      /** ROUTE-06: one active application per candidate and routing group. */
+      uniqueIndex('application_active_in_group_uq')
+        .on(t.candidateId, t.positionId)
+        .where(
+          sql`${t.deletedAt} IS NULL AND ${t.stage} IN ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION')`,
+        ),
+      /** IDX-12: `candidate_id` is a trailing key because Drizzle cannot declare INCLUDE columns. */
+      index('application_sourcer_idx')
+        .on(
+          t.sourcerId,
+          t.createdAt.desc().nullsFirst(),
+          t.id.desc().nullsFirst(),
+          t.candidateId,
+        )
+        .where(sql`${t.deletedAt} IS NULL`),
     ],
   )
   .enableRLS();

@@ -353,6 +353,9 @@ function sources(dir: string): string[] {
 /** Only these modules may read or write the vacancy tables, so every vacancy read goes through `vacancyReadWhere` (D92). */
 const VACANCY_TABLE_MODULES = [
   'server/authz/vacancy-scope.ts',
+  // Local fixtures: no reader, no caller scope.
+  'server/db/seed/candidates.ts',
+  'server/db/seed/perf.ts',
   'server/db/seed/vacancies.ts',
   'server/repositories/position.ts',
   'server/repositories/vacancy-recruiter.ts',
@@ -393,7 +396,9 @@ describe('vacancy read paths cannot bypass the draft rule [D92]', () => {
   /** Readers of `entity_event`: a new one must apply `vacancyEventReadWhere` to vacancy events (D92) and then be listed here. */
   const EVENT_MODULES = [
     'server/authz/vacancy-scope.ts',
+    'server/db/seed/candidates.ts',
     'server/db/seed/index.ts',
+    'server/db/seed/perf.ts',
     'server/events/index.ts',
     'server/repositories/user.ts',
     // The author-only cancel reason (D123); its caller passes `vacancyEventReadWhere`.

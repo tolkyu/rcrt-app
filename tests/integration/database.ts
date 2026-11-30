@@ -3,7 +3,10 @@ import postgres from 'postgres';
 export const phaseOneTables = [
   'app_setting',
   'app_user',
+  'application',
   'audit_log',
+  'candidate',
+  'candidate_vertical_transfer',
   'change_feed',
   'entity_event',
   'entity_event_pii',
@@ -12,6 +15,7 @@ export const phaseOneTables = [
   'job_run',
   'position',
   'rate_limit_bucket',
+  'rejection_reason',
   'saved_filter',
   'team_lead_priority',
   'user_invite',
