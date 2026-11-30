@@ -1,6 +1,6 @@
 # Design migration plan: v2 look, current decisions
 
-Date: 2026-11-30. Status: **proposal, awaiting owner approval. Nothing here is started.**
+Date: 2026-11-30. Status: **owner accepted the recommendations and asked to continue (2026-11-30).** M0 to M2 in progress; M3 needs D117 merged and the palette shown to the owner (`screenshots/design-baseline/v2-palette-proposal.png`).
 Evidence: [design-audit.md](design-audit.md) (F = finding). Gates: `docs/engineering-self-check.md`, D125, D126, D129.
 
 ## 1. Principles

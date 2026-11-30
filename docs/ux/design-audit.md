@@ -118,21 +118,21 @@ A dot beside a text label is not the only carrier of meaning, so the stage rows 
 
 ### 7a. Resolved by the owner ruling (current decision prevails)
 
-| v2 text                                         | Prevails                                         |
-| ----------------------------------------------- | ------------------------------------------------ |
-| Product name "Recruiting OS"                    | «Hiring» / «H» (D64)                             |
-| «відкрита N днів»                               | Exact date (D85)                                 |
-| Bonus group in the vacancy form                 | Separate Admin menu (D114, D119–D121)            |
-| Vacancy approval switch and Team Lead approval  | D87, D89                                         |
-| Phase 2 dashboard tasks and kanban              | D138, D145; landing pages D84                    |
-| Multi-vertical Head Recruiter, multi-role Admin | D105–D108; no switcher for Head Recruiter (D106) |
-| Recruiter deletes own candidates                | D65                                              |
-| Nav without «Довідник посад»                    | D95                                              |
-| Probation field editable by others              | Admin only (D115)                                |
-| Head of HR landing                              | D88, D91                                         |
-| Drafts, seniority and employment lists          | D110, D111                                       |
-| Red urgency in every status                     | Open statuses only (D97, D99)                    |
-| Full screenshot matrix                          | Lean matrix (D125)                               |
+| v2 text                                         | Prevails                                            |
+| ----------------------------------------------- | --------------------------------------------------- |
+| Product name "Recruiting OS"                    | «Hiring» / «H» (D54)                                |
+| «відкрита N днів»                               | Exact date (D85)                                    |
+| Bonus group in the vacancy form                 | Separate Admin menu (D114, D119–D121)               |
+| Vacancy approval switch and Team Lead approval  | D87, D89                                            |
+| Phase 2 dashboard tasks and kanban              | D138, D145; landing pages D84                       |
+| Multi-vertical Head Recruiter, multi-role Admin | D105–D108; no switcher for Head Recruiter (D106)    |
+| Recruiter deletes own candidates                | D65                                                 |
+| Nav without «Довідник посад»                    | D95                                                 |
+| Probation field editable by others              | Create form: Admin only; Head HR on the card (D115) |
+| Head of HR landing                              | D88, D91                                            |
+| Drafts, seniority and employment lists          | D110, D111                                          |
+| Red urgency in every status                     | Open statuses only (D97, D99)                       |
+| Full screenshot matrix                          | Lean matrix (D125)                                  |
 
 ### 7b. v2 contradicts itself or the platform; technical resolution
 
