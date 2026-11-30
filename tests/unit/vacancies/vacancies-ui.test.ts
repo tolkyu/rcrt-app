@@ -286,7 +286,7 @@ describe('urgent highlight [STORY-VAC-04-4, D97]', () => {
           vacancy: summary({ priority: 'URGENT', status }),
         }),
       );
-      expect(badge().className).toContain('border-destructive');
+      expect(badge().className).toContain('border-urgent-marker');
       expect(badge().className).toContain('bg-transparent');
       expect(badge().className).toContain('text-error-text');
       expect(badge().className).not.toContain('warning');
@@ -337,7 +337,7 @@ describe('urgent highlight [STORY-VAC-04-4, D97]', () => {
         statusGrants: null,
       }),
     );
-    const edge = 'var(--destructive)';
+    const edge = 'var(--urgent-marker)';
     const rows = within(screen.getByRole('table')).getAllByRole('row');
     expect(rows[1]!.className).toContain(edge);
     expect(rows[2]!.className).not.toContain(edge);
@@ -355,7 +355,7 @@ describe('urgent highlight [STORY-VAC-04-4, D97]', () => {
         preview: true,
       }),
     );
-    expect(badge().className).toContain('border-destructive');
+    expect(badge().className).toContain('border-urgent-marker');
   });
 
   describe('row tint, hover and selection', () => {
@@ -425,7 +425,7 @@ describe('urgent highlight [STORY-VAC-04-4, D97]', () => {
       const className = rows()[1]!.className;
       expect(className).toContain('bg-primary-subtle');
       expect(className).toContain(
-        'shadow-[inset_3px_0_0_var(--destructive),inset_5px_0_0_var(--brand)]',
+        'shadow-[inset_3px_0_0_var(--urgent-marker),inset_5px_0_0_var(--brand)]',
       );
       expect(className).not.toContain(tint);
       expect(className).not.toContain(hover);
@@ -454,7 +454,7 @@ describe('detail header highlight [STORY-VAC-04-4, D99]', () => {
         }),
       );
       expect(block().className).toContain('bg-destructive-subtle');
-      expect(block().className).toContain('var(--destructive)');
+      expect(block().className).toContain('var(--urgent-marker)');
       expect(block().querySelector('p')!.className).toContain(
         'text-muted-foreground-strong',
       );

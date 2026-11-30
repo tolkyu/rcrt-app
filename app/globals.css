@@ -14,52 +14,78 @@
 }
 
 /*
- * Design tokens — docs/ux/design-system.md (v1.0, designer mockups).
+ * Design tokens — docs/ux/design-v2-errata.md §4 (v2 palette). Old names stay as aliases until M11.
  * One declaration per token: light-dark() follows `color-scheme`, which the
  * server sets from the theme cookie (`.light` / `.dark` on <html>; none = system).
  */
 :root {
   color-scheme: light dark;
 
-  --brand: light-dark(#6366f1, #818cf8);
-  --brand-fill: light-dark(#6366f1, #5558ef);
-  --cyan: light-dark(#06b6d4, #22d3ee);
-  --magenta: light-dark(#ec4899, #f472b6);
-  --yellow: light-dark(#f59e0b, #fbbf24);
-  --background: light-dark(#f8fafc, #0b1220);
-  --surface: light-dark(#ffffff, #111827);
-  --surface-muted: light-dark(#f1f5f9, #1f2937);
-  --foreground: light-dark(#0f172a, #f8fafc);
-  --muted-foreground: light-dark(#5b6b82, #94a3b8);
-  --muted-foreground-strong: light-dark(#475569, #94a3b8);
-  --border: light-dark(#e2e8f0, #334155);
-  --success: light-dark(#22c55e, #34d399);
-  --warning: light-dark(#f59e0b, #fbbf24);
-  --error: light-dark(#ef4444, #f87171);
+  --background: light-dark(#f6f7fa, #0e1118);
+  --surface: light-dark(#ffffff, #161b25);
+  --surface-subtle: light-dark(#f2f4f8, #1c2330);
+  --foreground: light-dark(#172033, #edf0f7);
+  --muted: light-dark(#edf0f5, #232b39);
+  --muted-foreground: light-dark(#526078, #aab4c7);
+  --border: light-dark(#e1e5ed, #303a4b);
+  --input: light-dark(#78859a, #738199);
+  --skeleton: light-dark(#e9eef4, #1c2433);
+  --ring: light-dark(#5145cd, #b5b1ff);
 
-  /* Derived for WCAG AA (design-system §1.2–1.4): white on #6366F1 is 4.47:1, on #5558EF 5.21:1. */
-  --primary: #5558ef;
-  --primary-hover: #4f46e5;
-  --primary-active: #4338ca;
-  --primary-foreground: #ffffff;
-  --link: light-dark(#5558ef, #818cf8);
-  --primary-subtle: light-dark(#eef2ff, #232b48);
-  --ring: light-dark(#6366f1, #818cf8);
-  --input: light-dark(#7b8698, #64748b);
-  --success-text: light-dark(#166534, #34d399);
-  --warning-text: light-dark(#92400e, #fbbf24);
-  --error-text: light-dark(#b91c1c, #f87171);
-  --success-subtle: light-dark(#f0fdf4, #173639);
-  --warning-subtle: light-dark(#fffbeb, #363327);
-  --info: light-dark(#3b82f6, #60a5fa);
-  --info-subtle: light-dark(#eff6ff, #1e2f49);
+  --primary: light-dark(#5145cd, #a5a0ff);
+  --primary-hover: light-dark(#4438b5, #b8b4ff);
+  --primary-active: light-dark(#382e9c, #c9c6ff);
+  --primary-foreground: light-dark(#ffffff, #151329);
+  --accent: light-dark(#eeedfc, #2b2948);
+  --accent-foreground: light-dark(#4338a8, #c8c5ff);
+
+  --success: light-dark(#159b44, #4ade80);
+  --success-text: light-dark(#166534, #86efac);
+  --success-bg: light-dark(#e9f7ee, #18382a);
+  --warning: light-dark(#cb6b05, #fbbf24);
+  --warning-text: light-dark(#92400e, #fcd34d);
+  --warning-bg: light-dark(#fff3d9, #392c17);
+  --info: light-dark(#2563eb, #60a5fa);
   --info-text: light-dark(#1d4ed8, #93c5fd);
-  --destructive: #dc2626;
-  --destructive-subtle: light-dark(#fef2f2, #3a1d24);
-  --destructive-subtle-hover: light-dark(#fce8e8, #471e24);
-  --now-line: light-dark(#ef4444, #f87171);
-  --tooltip: #0f172a;
-  --tooltip-foreground: #ffffff;
+  --info-bg: light-dark(#eef2ff, #1e2240);
+  --error: light-dark(#dc2626, #f87171);
+  --destructive: light-dark(#b91c1c, #e02a2a);
+  --destructive-hover: light-dark(#991b1b, #d82727);
+  --destructive-foreground: #ffffff;
+  --destructive-text: light-dark(#b91c1c, #fca5a5);
+  --destructive-bg: light-dark(#feecec, #42252c);
+  --destructive-subtle-hover: light-dark(#fbdcdc, #47292f);
+
+  --urgent-text: var(--destructive-text);
+  --urgent-badge-bg: var(--destructive-bg);
+  --urgent-bg: light-dark(#fef2f2, #3a2129);
+  --urgent-marker: light-dark(#b91c1c, #f87171);
+
+  --tooltip: light-dark(#172033, #edf0f7);
+  --tooltip-foreground: light-dark(#ffffff, #172033);
+
+  --chart-1: var(--primary);
+  --chart-2: light-dark(#007d9e, #55d2ef);
+  --chart-3: light-dark(#ad347c, #f19bcf);
+  --chart-4: light-dark(#a66b00, #f4c65b);
+  --chart-5: light-dark(#087f68, #65d9bd);
+
+  /* Retired names: aliases of the v2 tokens above, deleted in M11. surface-muted keeps one value (muted) for every consumer. */
+  --brand: var(--primary);
+  --brand-fill: var(--primary);
+  --link: var(--primary);
+  --primary-subtle: var(--accent);
+  --muted-foreground-strong: var(--muted-foreground);
+  --surface-muted: var(--muted);
+  --success-subtle: var(--success-bg);
+  --warning-subtle: var(--warning-bg);
+  --info-subtle: var(--info-bg);
+  --destructive-subtle: var(--destructive-bg);
+  --error-text: var(--destructive-text);
+  --now-line: var(--error);
+  --cyan: var(--chart-2);
+  --magenta: var(--chart-3);
+  --yellow: var(--chart-4);
 
   --shadow-color-sm: light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.3));
   --shadow-color-md: light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4));
@@ -122,52 +148,72 @@
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
-  --color-brand: var(--brand);
-  --color-brand-fill: var(--brand-fill);
-  --color-cyan: var(--cyan);
-  --color-magenta: var(--magenta);
-  --color-yellow: var(--yellow);
   --color-background: var(--background);
   --color-surface: var(--surface);
-  --color-surface-muted: var(--surface-muted);
+  --color-surface-subtle: var(--surface-subtle);
   --color-card: var(--surface);
   --color-card-foreground: var(--foreground);
   --color-popover: var(--surface);
   --color-popover-foreground: var(--foreground);
-  --color-muted: var(--surface-muted);
-  --color-accent: var(--surface-muted);
-  --color-accent-foreground: var(--foreground);
   --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-muted-foreground-strong: var(--muted-foreground-strong);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-skeleton: var(--skeleton);
   --color-ring: var(--ring);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-active: var(--primary-active);
   --color-primary-foreground: var(--primary-foreground);
-  --color-primary-subtle: var(--primary-subtle);
-  --color-secondary: var(--primary-subtle);
-  --color-secondary-foreground: var(--link);
-  --color-link: var(--link);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
   --color-success: var(--success);
-  --color-warning: var(--warning);
-  --color-error: var(--error);
   --color-success-text: var(--success-text);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
   --color-warning-text: var(--warning-text);
-  --color-error-text: var(--error-text);
-  --color-success-subtle: var(--success-subtle);
-  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-bg: var(--warning-bg);
   --color-info: var(--info);
-  --color-info-subtle: var(--info-subtle);
   --color-info-text: var(--info-text);
+  --color-info-bg: var(--info-bg);
+  --color-error: var(--error);
   --color-destructive: var(--destructive);
-  --color-destructive-subtle: var(--destructive-subtle);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-text: var(--destructive-text);
+  --color-destructive-bg: var(--destructive-bg);
   --color-destructive-subtle-hover: var(--destructive-subtle-hover);
-  --color-now-line: var(--now-line);
+  --color-urgent-text: var(--urgent-text);
+  --color-urgent-badge-bg: var(--urgent-badge-bg);
+  --color-urgent-bg: var(--urgent-bg);
+  --color-urgent-marker: var(--urgent-marker);
   --color-tooltip: var(--tooltip);
   --color-tooltip-foreground: var(--tooltip-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* Retired names (aliases, see :root). */
+  --color-brand: var(--brand);
+  --color-brand-fill: var(--brand-fill);
+  --color-link: var(--link);
+  --color-primary-subtle: var(--primary-subtle);
+  --color-muted-foreground-strong: var(--muted-foreground-strong);
+  --color-surface-muted: var(--surface-muted);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-info-subtle: var(--info-subtle);
+  --color-destructive-subtle: var(--destructive-subtle);
+  --color-error-text: var(--error-text);
+  --color-now-line: var(--now-line);
+  --color-cyan: var(--cyan);
+  --color-magenta: var(--magenta);
+  --color-yellow: var(--yellow);
 
   --shadow-sm: 0 1px 2px 0 var(--shadow-color-sm);
   --shadow-md: 0 4px 12px 0 var(--shadow-color-md);
@@ -216,73 +262,40 @@
   --text-heading-lg--font-weight: 600;
   --text-heading-lg--letter-spacing: -0.01em;
 
-  /* Stage palette (design-system §1.5): accent, chip background, chip text. Dark bg = accent 16 % over surface. */
-  --color-stage-new: #10b981;
-  --color-stage-new-bg: light-dark(
-    #ecfdf5,
-    color-mix(in srgb, #10b981 16%, #111827)
-  );
-  --color-stage-new-fg: light-dark(#065f46, #6ee7b7);
-  --color-stage-in-work: #3b82f6;
-  --color-stage-in-work-bg: light-dark(
-    #eff6ff,
-    color-mix(in srgb, #3b82f6 16%, #111827)
-  );
-  --color-stage-in-work-fg: light-dark(#1d4ed8, #93c5fd);
-  --color-stage-submitted: #8b5cf6;
-  --color-stage-submitted-bg: light-dark(
-    #f5f3ff,
-    color-mix(in srgb, #8b5cf6 16%, #111827)
-  );
-  --color-stage-submitted-fg: light-dark(#6d28d9, #c4b5fd);
-  --color-stage-interview: #6366f1;
-  --color-stage-interview-bg: light-dark(
-    #eef2ff,
-    color-mix(in srgb, #6366f1 16%, #111827)
-  );
-  --color-stage-interview-fg: light-dark(#4338ca, #a5b4fc);
-  --color-stage-polygraph: #f59e0b;
-  --color-stage-polygraph-bg: light-dark(
-    #fffbeb,
-    color-mix(in srgb, #f59e0b 16%, #111827)
-  );
+  /* Stage palette (errata §4.5): dot, chip background, chip text; the dark background is the dot at 16 % over surface, as a hex. */
+  --color-stage-new: light-dark(#64748b, #6e7f96);
+  --color-stage-new-bg: light-dark(#f1f5f9, #242b37);
+  --color-stage-new-fg: light-dark(#334155, #cbd5e1);
+  --color-stage-in-work: light-dark(#0284c7, #0284c7);
+  --color-stage-in-work-bg: light-dark(#e0f2fe, #132c3f);
+  --color-stage-in-work-fg: light-dark(#075985, #7dd3fc);
+  --color-stage-submitted: light-dark(#7c3aed, #8b5cf6);
+  --color-stage-submitted-bg: light-dark(#ede9fe, #292546);
+  --color-stage-submitted-fg: light-dark(#5b21b6, #c4b5fd);
+  --color-stage-interview: light-dark(#2563eb, #3374f2);
+  --color-stage-interview-bg: light-dark(#dbeafe, #1b2946);
+  --color-stage-interview-fg: light-dark(#1e40af, #93c5fd);
+  --color-stage-polygraph: light-dark(#cb6b05, #d97706);
+  --color-stage-polygraph-bg: light-dark(#fef3c7, #352a20);
   --color-stage-polygraph-fg: light-dark(#92400e, #fcd34d);
-  --color-stage-offer: #ec4899;
-  --color-stage-offer-bg: light-dark(
-    #fdf2f8,
-    color-mix(in srgb, #ec4899 16%, #111827)
-  );
-  --color-stage-offer-fg: light-dark(#be185d, #f9a8d4);
-  --color-stage-probation: #14b8a6;
-  --color-stage-probation-bg: light-dark(
-    #f0fdfa,
-    color-mix(in srgb, #14b8a6 16%, #111827)
-  );
+  --color-stage-offer: light-dark(#db2777, #e1337f);
+  --color-stage-offer-bg: light-dark(#fce7f3, #361f33);
+  --color-stage-offer-fg: light-dark(#9d174d, #f9a8d4);
+  --color-stage-probation: light-dark(#0d9488, #0d9488);
+  --color-stage-probation-bg: light-dark(#ccfbf1, #152e35);
   --color-stage-probation-fg: light-dark(#115e59, #5eead4);
-  --color-stage-passed: #22c55e;
-  --color-stage-passed-bg: light-dark(
-    #f0fdf4,
-    color-mix(in srgb, #22c55e 16%, #111827)
-  );
+  --color-stage-passed: light-dark(#159b44, #16a34a);
+  --color-stage-passed-bg: light-dark(#dcfce7, #16312b);
   --color-stage-passed-fg: light-dark(#166534, #86efac);
-  --color-stage-rejected: #ef4444;
-  --color-stage-rejected-bg: light-dark(
-    #fef2f2,
-    color-mix(in srgb, #ef4444 16%, #111827)
-  );
-  --color-stage-rejected-fg: light-dark(#b91c1c, #fca5a5);
-  --color-stage-withdrawn: #64748b;
-  --color-stage-withdrawn-bg: light-dark(
-    #f1f5f9,
-    color-mix(in srgb, #64748b 16%, #111827)
-  );
-  --color-stage-withdrawn-fg: light-dark(#334155, #cbd5e1);
-  --color-stage-failed: #f97316;
-  --color-stage-failed-bg: light-dark(
-    #fff7ed,
-    color-mix(in srgb, #f97316 16%, #111827)
-  );
-  --color-stage-failed-fg: light-dark(#9a3412, #fdba74);
+  --color-stage-rejected: light-dark(#dc2626, #e63232);
+  --color-stage-rejected-bg: light-dark(#fee2e2, #371f27);
+  --color-stage-rejected-fg: light-dark(#991b1b, #fca5a5);
+  --color-stage-withdrawn: light-dark(#71717a, #7c7c86);
+  --color-stage-withdrawn-bg: light-dark(#f4f4f5, #262b35);
+  --color-stage-withdrawn-fg: light-dark(#3f3f46, #d4d4d8);
+  --color-stage-failed: light-dark(#e11d48, #e5294f);
+  --color-stage-failed-bg: light-dark(#ffe4e6, #371d2c);
+  --color-stage-failed-fg: light-dark(#9f1239, #fda4af);
 }
 
 @layer base {
