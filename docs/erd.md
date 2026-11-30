@@ -759,7 +759,7 @@ NN = NOT NULL. Defaults left blank = none.
 
 - UQ `(id, vertical_id)` (target for bonus composite FKs). CHECK `application_stage_chk` (11 values). CHECK `application_closed_chk`: `(closed_at IS NULL) = (stage IN ACTIVE_STAGES)`. CHECK `stage <> 'REJECTED' OR closed_reason_code IS NOT NULL`. CHECK `NOT routed OR stage = 'REJECTED'`. CHECK `(source_type = 'ROUTED') = (routed_from_application_id IS NOT NULL)`. CHECK `tl_decision IS NULL OR max_stage_reached >= 3`.
 - ROUTE-06 partial unique index: §3.4.
-- Write scope (ADR-021 B-5): Recruiter writes need `owner_id = me`; `sourcer_id` grants read only. T01 owner eligibility: ADR-021 decision 12 (pending owner).
+- Write scope (ADR-021 B-5): Recruiter writes need `owner_id = me`; `sourcer_id` grants read only. T01 owner eligibility: ADR-021 decision 12 (D148).
 - Phase 2 (D138, D142, ADR-021): the full table ships in C1 (the seed holds later stages as stage + events only); Phase 2 writes are T01 and T23/T24 from `NEW` only. `rejection_reason` ships with it (8 system codes inserted by the migration).
 
 #### `comment`
