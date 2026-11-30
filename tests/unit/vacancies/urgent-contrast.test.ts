@@ -533,19 +533,6 @@ describe('opacity variants keep their text at 4.5:1 on the effective colour [des
   const surfaces = ['surface', 'background', 'surface-subtle', 'muted'];
 
   it.each(THEMES)(
-    'destructive button hover (bg-destructive/90) with its text in the %s theme',
-    (theme) => {
-      for (const surface of surfaces)
-        expect(
-          contrast(
-            token('destructive-foreground', theme),
-            blend(token('destructive', theme), token(surface, theme), 0.9),
-          ),
-        ).toBeGreaterThanOrEqual(4.5);
-    },
-  );
-
-  it.each(THEMES)(
     'soft destructive and secondary hovers (/80) with their text in the %s theme',
     (theme) => {
       for (const surface of ['surface', 'background']) {

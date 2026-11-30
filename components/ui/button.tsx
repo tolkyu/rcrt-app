@@ -15,7 +15,7 @@ const buttonVariants = cva(
           'border border-border bg-surface text-foreground hover:bg-surface-muted',
         ghost: 'text-foreground hover:bg-surface-muted',
         destructive:
-          'bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90',
+          'bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive-hover',
         'destructive-soft':
           'bg-destructive-subtle text-error-text hover:bg-destructive-subtle/80',
       },
