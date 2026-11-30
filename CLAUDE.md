@@ -168,7 +168,7 @@ Rules: motion respects `prefers-reduced-motion`; no animation on high-frequency/
 
 ## 12. Models
 
-- **Claude Code:** orchestrator = the session model (owner switches with `/model`, e.g. Opus 5.5). Subagents run `model: sonnet` (set in `.claude/agents/*.md`) with effort from the frontmatter: `medium` for business-analyst, ux-ui-designer, solution-architect, code-reviewer; `high` for engineers, QA, security, perf, devops (owner decision D128, 2026-11-17). Exception: read-only `repository-explorer` runs `model: haiku` (HARNESS-02, live smoke 2026-11-19); never for implementation, review or critical work.
+- **Claude Code:** orchestrator = the session model (owner switches with `/model`, e.g. Opus 5.5). Subagents run `model: sonnet` (set in `.claude/agents/*.md`) at effort `medium` for every role; orchestrator Opus at `medium` (owner, 2026-11-30, supersedes the D128 efforts). Pass model and effort explicitly on every Agent call; a resumed agent keeps its old settings. Exception: read-only `repository-explorer` runs `model: haiku` (HARNESS-02, live smoke 2026-11-19); never for implementation, review or critical work.
 - **Codex (owner optimization request 2026-11-18):** orchestrator = **GPT-6.1 Sol Medium** (`gpt-6.1-sol`); defaults in `.codex/config.toml`, explicit role settings in `.codex/agents/*.toml`. This supersedes the Codex-only Astra High default of 2026-11-12. Claude's model/effort settings and D125/D126/D128/D129 quality gates remain unchanged.
 - **Token economy:** give agents bounded tasks and only the relevant context; reuse agents for related follow-ups. Parallelize independent work only; avoid duplicate exploration and repeated full test runs without new changes or failures. Keep the QA/review requirements above.
 
@@ -208,7 +208,7 @@ Both tools are independent orchestrators following this file. `AGENTS.md` is the
 
 ### Capability routing and context budget
 
-- **Strong reasoning:** architecture, complex debugging, security-sensitive choices and final technical decisions. Codex uses existing High roles / critical-specialist; Claude uses its capable session model for final decisions and existing D128 specialist efforts. Request a verified stronger tier if the active model cannot resolve the task.
+- **Strong reasoning:** architecture, complex debugging, security-sensitive choices and final technical decisions. Codex uses existing High roles / critical-specialist; Claude uses its capable session model for final decisions and Sonnet Medium specialists. Request a verified stronger tier if the active model cannot resolve the task.
 - **Balanced:** ordinary implementation, integration and substantial reviews; retain §12 model settings and Claude's existing Sonnet role frontmatter.
 - **Fast:** direct CLI searches and routine checks first, without a model call. For a useful bounded read-only exploration, Codex may use `repository-explorer` (Sol Low); Claude uses Haiku `repository-explorer` or its built-in Explore when exposed by that runtime. Otherwise use the existing verified balanced role or handle it directly. No fast tier for critical implementation or final approval. Low effort is not evidence of a lower price or measured savings.
 - Verify installed CLI help/config acceptance and the active runtime's model/role list before using a new identifier. A local catalog or successful syntax parse alone does not prove live model access. Do not invent IDs, change global preferences, or silently downgrade critical work. Existing §12 capability-failure fallback still applies within the retry cap below.
