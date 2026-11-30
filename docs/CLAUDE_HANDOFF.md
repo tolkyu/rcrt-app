@@ -11,7 +11,7 @@ GitHub is the source of truth. Every session ends with all work pushed. Every ne
 The owner interrupted a load test and asked for a handoff. Nothing runs: no agents, no lock, local Supabase stopped. Start by asking nothing: read this, check PR state, continue at Next.
 
 **Owner rules in force:** Claude owns everything, including D117 and TASK B, until told otherwise. All subagents Sonnet medium, orchestrator Opus medium, passed explicitly. The owner objects to time spent on CI: no doomed runs, at most 2 open PRs, documentation in one PR, no long local load tests.
-**Approvals:** design plan DQ-1..DQ-11 and palette. Merge on green CI: #5, #9, and the content of #4, #6, #8. The CI change (#10) was requested; its merge into main has **no explicit word yet**.
+**Approvals:** design plan DQ-1..DQ-11 and palette. Merge on green CI: #5, #9, and the content of #4, #6, #8. The CI change (#10) was requested; merged 2026-12-01 as `7304221` on the owner's word («на все так»); the owner also ordered unattended night work, with merges on green CI.
 
 | PR / branch                                  | State                                                                                                                                                                                                                                              |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -36,7 +36,7 @@ The owner interrupted a load test and asked for a handoff. Nothing runs: no agen
 - Watch list: `vacancies:378`, `vacancies-draft-close:268`, `vacancies-denial-back:219`, `positions:185`. New `positions:358` passed 118 of 120 locally; the two failures were not reproduced.
 - Editor race (PR #7) is ProseMirror behaviour: loss of text on a blocked page is unlikely, not excluded.
 - Plan correction: the contrast test is `tests/unit/vacancies/urgent-contrast.test.ts`.
-- Owner question pending: the vertical filter appears twice on the vacancy list. Physical phone checks are the owner's.
+- D150: one vertical filter (M7). Physical phone checks are the owner's.
 - Baseline: 107 PNGs committed; the other captures were only in a temporary folder.
 - Codex could not be told that D117 moved (no active run). Its worktree is untouched; do not run D117 there.
 - Q-45, Q-52, Q-152; Cyrillic trigram on hosted Supabase before release; Phase 7 demo-video reminder.
