@@ -324,7 +324,7 @@ function candidateBundle(i: number, org: Organisation, next: () => number) {
   }
 
   const fullName = `${pick(FIRST, Math.floor(next() * FIRST.length))} ${pick(LAST, Math.floor(next() * LAST.length))}`;
-  // +38000 is unassigned: 50k numbers do not fit the fictional demo block (SEC B-1).
+  // +38000 is unassigned, so no number can be dialled (SEC B-1); the offset keeps clear of the demo block.
   const phone = `+38000${String(CONTACT_OFFSET + i).padStart(7, '0')}`;
   const contacts = {
     ...syntheticContacts(CONTACT_OFFSET + i),

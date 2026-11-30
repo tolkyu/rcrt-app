@@ -230,7 +230,7 @@ describe('candidate demo seed [STORY-SEED-3, D138]', () => {
       await db.admin`select full_name, email, phone_e164, telegram_normalized, linkedin_url from app.candidate`;
     for (const row of rows) {
       expect(row.email).toMatch(/@example\.com$/);
-      expect(row.phone_e164).toMatch(/^\+38067000\d{4}$/);
+      expect(row.phone_e164).toMatch(/^\+38000000\d{4}$/);
       expect(row.telegram_normalized).toMatch(/^demo_cand_\d{4}$/);
       expect(row.linkedin_url).toMatch(
         /^https:\/\/linkedin\.com\/in\/demo-candidate-\d{4}$/,

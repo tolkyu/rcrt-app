@@ -55,11 +55,11 @@ export function stagePath(
   }));
 }
 
-/** Example-domain emails, fictional handles and a fictional phone block: no real person can be reached (N-7). */
+/** Example-domain emails, fictional handles and a undialable phone block: no real person can be reached (N-7). */
 export function syntheticContacts(n: number) {
   const no = String(n).padStart(4, '0');
   const email = `demo.candidate.${no}@example.com`;
-  const phoneE164 = `+38067${String(n).padStart(7, '0')}`;
+  const phoneE164 = `+38000${String(n).padStart(7, '0')}`;
   const telegramNormalized = `demo_cand_${no}`;
   const linkedinUrl = `https://linkedin.com/in/demo-candidate-${no}`;
   return {
