@@ -2,6 +2,7 @@ name: Foundation checks
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   push:
     branches: [main, phase-1]
 
@@ -12,19 +13,66 @@ concurrency:
   group: foundation-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  APP_ENV: test
+  APP_URL: http://localhost:3100
+  NEXT_TELEMETRY_DISABLED: '1'
+  EMAIL_FROM: auth@fixture.test
+  AUTH_GOOGLE_ENABLED: 'false'
+  SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED: 'false'
+
 jobs:
-  quality:
+  # Documentation-only changes skip the application jobs, draft pull requests skip the browser suites; an unknown diff runs everything.
+  changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.classify.outputs.code }}
+      full: ${{ steps.classify.outputs.full }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - id: classify
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          DRAFT: ${{ github.event.pull_request.draft || false }}
+        run: |
+          code=true
+          if files=$(git diff --no-renames --name-only "$BASE...HEAD" 2>/dev/null) && [ -n "$files" ]; then
+            if ! grep -qvE '^(docs/|screenshots/|\.claude/|\.codex/|[^/]+\.md$)' <<< "$files"; then code=false; fi
+          fi
+          full=true
+          if [ "$DRAFT" = true ]; then full=false; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "code=$code full=$full"
+
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/install
+      - name: Validate AI engineering harness
+        run: |
+          python3 scripts/check-ai-harness.py
+          node --test tests/harness/edit-lease.test.mjs
+      - run: pnpm audit:check
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm db:check
+
+  tests:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
-      APP_ENV: test
-      APP_URL: http://localhost:3100
       TEST_DATABASE_URL: postgresql://recruiting_test:local_test_only@127.0.0.1:55332/recruiting_test
       TEST_DATABASE_RUNTIME_URL: postgresql://app_rw:local_app_only@127.0.0.1:55332/recruiting_test
-      NEXT_TELEMETRY_DISABLED: '1'
-      EMAIL_FROM: auth@fixture.test
-      AUTH_GOOGLE_ENABLED: 'false'
-      SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED: 'false'
     services:
       postgres:
         image: postgres:17.11-bookworm@sha256:839fbb5a4942a7758dd93e18b42ea5649807491a0545b5eeeb8f0b8bb11857a5
@@ -39,64 +87,137 @@ jobs:
           --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Validate AI engineering harness
-        run: |
-          python3 scripts/check-ai-harness.py
-          node --test tests/harness/edit-lease.test.mjs
-      - run: pnpm audit:check
-      - run: pnpm lint
-      - run: pnpm format:check
-      - run: pnpm typecheck
-      - run: pnpm db:check
-      - name: Start disposable Supabase
-        shell: bash
-        run: |
-          mkdir -p .cache
-          if ! pnpm exec supabase start > .cache/supabase-start.log 2>&1; then
-            echo 'Local Supabase startup failed; credential-bearing startup output is not published.'
-            exit 1
-          fi
-      - run: pnpm exec tsx scripts/ci-env.ts
-      - name: Migrate and seed local application and Auth
-        env:
-          APP_ENV: local
-        run: pnpm db:migrate && pnpm db:provision:local && pnpm db:seed && pnpm db:seed:auth && pnpm db:seed:vacancies
+      - uses: ./.github/actions/install
+      - uses: ./.github/actions/local-stack
       - run: pnpm test
       - run: pnpm test:storage
         env:
           APP_ENV: local
-      - run: pnpm exec playwright install --with-deps chromium
-      - name: Verify browser diagnostic privacy with synthetic credentials
-        run: pnpm exec tsx tests/security/run-privacy-canary.ts
-      - name: Performance checks with private diagnostics
-        run: >-
-          pnpm build && pnpm perf:size &&
-          pnpm perf:runtime --reporter=./tests/support/private-reporter.ts --trace=off &&
-          pnpm perf:lighthouse --reporter=./tests/support/private-reporter.ts --trace=off
-      - run: pnpm security:check
       - name: Check generated API contracts
         run: |
           pnpm api:postman
           git diff --exit-code -- openapi/openapi.json tests/postman/collection.json
-      - run: pnpm test:e2e
-      - run: pnpm test:screens
-      - run: pnpm test:api
+      - run: pnpm build && pnpm perf:size
+      - run: pnpm security:check
+      - name: Stop disposable Supabase
+        if: always()
+        run: pnpm exec supabase stop
+
+  performance:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/install
+      - uses: ./.github/actions/local-stack
+      - uses: ./.github/actions/browser
+      - name: Verify browser diagnostic privacy with synthetic credentials
+        run: pnpm exec tsx tests/security/run-privacy-canary.ts
+      - name: Performance checks with private diagnostics
+        run: >-
+          pnpm build &&
+          pnpm perf:runtime --reporter=./tests/support/private-reporter.ts --trace=off &&
+          pnpm perf:lighthouse --reporter=./tests/support/private-reporter.ts --trace=off
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: foundation-browser-results
+          name: performance-results
           path: |
             playwright-report/
           retention-days: 14
       - name: Stop disposable Supabase
         if: always()
         run: pnpm exec supabase stop
+
+  api-screens:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/install
+      - uses: ./.github/actions/local-stack
+      - uses: ./.github/actions/browser
+      - run: pnpm build
+      - run: pnpm test:screens
+      - run: pnpm test:api
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: screens-results
+          path: |
+            playwright-report/
+          retention-days: 14
+      - name: Stop disposable Supabase
+        if: always()
+        run: pnpm exec supabase stop
+
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every group owns its database. Specs that mutate shared rows stay in one group, desktop before mobile.
+        include:
+          - { group: desktop, projects: e2e-desktop }
+          - { group: mobile, projects: e2e-mobile }
+          - { group: admin, projects: e2e-admin-desktop e2e-admin-mobile }
+          - { group: request-desktop, projects: e2e-request-desktop }
+          - { group: request-mobile, projects: e2e-request-mobile }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/install
+      - uses: ./.github/actions/local-stack
+      - uses: ./.github/actions/browser
+      - run: pnpm build
+      - run: pnpm exec playwright test --project=e2e-sessions
+      - name: Run the projects of this group
+        shell: bash
+        env:
+          PROJECTS: ${{ matrix.projects }}
+        run: |
+          failed=0
+          for project in $PROJECTS; do
+            pnpm exec playwright test --no-deps --project="$project" || failed=1
+          done
+          exit "$failed"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: e2e-${{ matrix.group }}-results
+          path: |
+            playwright-report/
+          retention-days: 14
+      - name: Stop disposable Supabase
+        if: always()
+        run: pnpm exec supabase stop
+
+  # The one check a merge relies on: every job must succeed, and only the classifier may allow a skip.
+  quality:
+    if: always()
+    needs: [changes, static, tests, performance, api-screens, e2e, secrets]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - shell: bash
+        env:
+          CODE: ${{ needs.changes.outputs.code }}
+          FULL: ${{ needs.changes.outputs.full }}
+          ALWAYS: ${{ needs.changes.result }} ${{ needs.static.result }} ${{ needs.secrets.result }}
+          TESTS: ${{ needs.tests.result }}
+          SUITES: ${{ needs.performance.result }} ${{ needs.api-screens.result }} ${{ needs.e2e.result }}
+        run: |
+          required="$ALWAYS"
+          if [ "$CODE" = true ]; then required="$required $TESTS"; fi
+          if [ "$CODE" = true ] && [ "$FULL" = true ]; then required="$required $SUITES"; fi
+          echo "$required"
+          for result in $required; do [ "$result" = success ] || exit 1; done
 
   secrets:
     runs-on: ubuntu-latest
