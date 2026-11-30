@@ -6,6 +6,7 @@ import type * as TiptapReact from '@tiptap/react';
 import {
   act,
   cleanup,
+  configure,
   fireEvent,
   render,
   screen,
@@ -28,6 +29,10 @@ import { VacancyEditForm } from '@/components/vacancies/vacancy-edit-form';
 import { vacancyFormValues } from '@/lib/vacancy-edit-form';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
 import messages from '@/messages/uk.json';
+
+// These wait for real lazy chunks, whose first load can take seconds on a busy machine; no assertion here is about speed.
+configure({ asyncUtilTimeout: 10_000 });
+vi.setConfig({ testTimeout: 30_000 });
 
 type Record = {
   options: UseEditorOptions;

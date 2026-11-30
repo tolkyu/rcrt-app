@@ -1591,6 +1591,48 @@ groups2.push(
         },
       ],
     },
+    {
+      screen: 'Опис і вимоги у формах вакансії',
+      role: 'Рекрутер',
+      roles: ['Рекрутер'],
+      states: [
+        {
+          file: '90-recruiter-d117-create-content-ready',
+          label: 'Рекрутер',
+          dir: VAC,
+          heading: 'Створення: опис і вимоги',
+          variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+        },
+        {
+          file: '91-recruiter-d117-draft-content-ready',
+          label: 'Рекрутер',
+          dir: VAC,
+          heading: 'Власна чернетка: опис і вимоги',
+          variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+        },
+        {
+          file: '92-recruiter-d117-draft-content-loading',
+          label: 'Рекрутер',
+          dir: VAC,
+          heading: 'Редактор завантажується: дії недоступні',
+          variants: ['desktop-light'],
+        },
+        {
+          file: '93-recruiter-d117-draft-content-failed',
+          label: 'Рекрутер',
+          dir: VAC,
+          heading: 'Редактор не завантажився: повтор біля кожного поля',
+          variants: ['mobile-light'],
+        },
+        {
+          file: '94-recruiter-d117-draft-content-partial-retry',
+          label: 'Рекрутер',
+          dir: VAC,
+          heading: 'Одне поле відновлено, друге чекає на повтор',
+          variants: ['mobile-light'],
+        },
+      ],
+    },
   ],
 );
 

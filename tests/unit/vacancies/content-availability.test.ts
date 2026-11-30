@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
+  configure,
   fireEvent,
   render,
   screen,
@@ -27,6 +28,10 @@ import { vacancyFormValues } from '@/lib/vacancy-edit-form';
 import { parseEditorDocument } from '@/lib/rich-text-editor-document';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
 import messages from '@/messages/uk.json';
+
+// These wait for real lazy chunks, whose first load can take seconds on a busy machine; no assertion here is about speed.
+configure({ asyncUtilTimeout: 10_000 });
+vi.setConfig({ testTimeout: 30_000 });
 
 type Availability = 'loading' | 'failed' | 'available';
 const state = vi.hoisted(() => ({
