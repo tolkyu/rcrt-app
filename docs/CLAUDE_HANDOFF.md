@@ -6,34 +6,44 @@
 
 GitHub is the source of truth. Every session ends with all work pushed. Every new session starts with `git fetch`, then reads open PRs, their CI and this file on the remote. Compare them with the local worktrees before work.
 
-## Checkpoint — 2026-11-30 (Claude)
+## Checkpoint — 2026-11-30 late (Claude, stopped by the owner)
 
-- **`main`:** PR #1 (vacancy block), #2 (CI privacy, Codex) and #3 (test stability, Codex) are merged; #3 is `7d3904b`. Check the `main` CI result on GitHub. Merge only with true merge commits: `.gitleaksignore` pins SHAs.
-- **Ownership, confirmed by the owner 2026-11-30:**
-  - **Codex:** D117 (rich-text fields in the vacancy create and draft forms), worktree `D:/orca/recruiting-app/d117-codex`, backup `origin/wip/d117-codex`. Remaining gates are in its checkpoint document. Then TASK B (numeric performance summary in CI).
-  - **Claude:** candidates C1, worktree `D:/recruiting-wt/c1`, branch `phase-2-candidates`. ADR-021 is security APPROVED; migration `0017`, folding and seeds are committed; code and security review findings are being fixed.
-- **`D:/recruiting-app`** (branch `phase-2`) holds an obsolete D117 attempt, backup `origin/wip/phase2-next`. Do not continue it.
-- **Owner decisions:** D134–D149 (this PR). D149 allows 185 kB for the vacancy create and draft forms only.
+The owner interrupted a load test and asked for a handoff. Nothing runs: no agents, no lock, local Supabase stopped. Start by asking nothing: read this, check PR state, continue at Next.
 
-- **Design audit (2026-11-30, owner request, docs only):** branch `docs/design-audit`, stacked on PR #4. Results: `docs/ux/design-audit.md`, `docs/ux/design-migration-plan.md`. Owner ruling: v2 governs the look, current decisions govern behaviour. Owner accepted DQ-1..DQ-11 (2026-11-30). M2 errata: `docs/ux/design-v2-errata.md`. No M3 code before D117 merges and the owner sees the palette.
-- **CI flakes:** editor race fixed by PR #7 (merged). `positions.spec.ts:358` fixed in PR #8 (old test bounced back 20/20 after 3 s; new 118/120, two failures not reproduced). Watch: `vacancies:378`, `vacancies-draft-close:268`, `vacancies-denial-back:219`, `positions:185`.
-- **Owner, 2026-11-30:** Claude owns D117 and TASK B until further notice; palette approved; merging #8, #4, #6, #5 and #9 is approved, each only with green CI. D117: PR #9, worktree `D:/recruiting-wt/d117`; 14 wide-run E2E failures there have no baseline yet, CI decides.
-- **Agents (owner, 2026-11-30):** every subagent runs Sonnet at medium effort, the orchestrator Opus at medium. Agent files and CLAUDE.md §12 (D128) still need a config PR.
+**Owner rules in force:** Claude owns everything, including D117 and TASK B, until told otherwise. All subagents Sonnet medium, orchestrator Opus medium, passed explicitly. The owner objects to time spent on CI: no doomed runs, at most 2 open PRs, documentation in one PR, no long local load tests.
+**Approvals:** design plan DQ-1..DQ-11 and palette. Merge on green CI: #5, #9, and the content of #4, #6, #8. The CI change (#10) was requested; its merge into main has **no explicit word yet**.
+
+| PR / branch                                  | State                                                                                                                                                                                                                                              |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`                                       | `40d4221` = PR #7 merged; its CI is green                                                                                                                                                                                                          |
+| **#10** `ci/faster-pipeline` (worktree `ci`) | Parallel CI + M1 tests + `positions:358` fix (replaces #8). First run: 13 min instead of 56. All five E2E groups, performance, static, tests and secrets green. **Only `api-screens` red:** `test:api` assertion «one own entry and an older page» |
+| **#9** `phase-2-d117` (worktree `d117`)      | D117 with review and QA fixes; draft; head `6b57a65`. Old-format CI was still running at stop                                                                                                                                                      |
+| **#5** `docs/design-audit`                   | All documentation: D134–D149, design audit, plan, v2 errata, Sonnet medium config (replaces #4, #6). Last run was cancelled on purpose, not failed                                                                                                 |
+| `design/m3-colour-tokens` (worktree `m3`)    | M3, stacked on D117, no PR. Unit, lint, types only; no build, E2E, axe or visual check yet                                                                                                                                                         |
+| `phase-2-candidates` (worktree `c1`)         | Pushed. Uncommitted review fixes equal `origin/wip/c1-fixes` (tree hash compared)                                                                                                                                                                  |
 
 ## Next (in order)
 
-0. PR #7 CI, M1 tests, D117 (Codex), then M3.
+1. **#10:** likely cause, not proven: the API suite relied on audit entries left by earlier E2E; in its own database the second page is missing. Make the API test create its own history; do not restore the ordering. Then green, the owner's word, merge.
+2. **#5:** merge main; the short documentation path applies only after #10. Merge on green.
+3. **Unit flake on D117 (blocks #9):** `content-availability.test.ts` and `content-initialization.test.ts` failed in 3 full unit runs on a loaded machine and passed alone. Cause unknown; a suspicion is cold lazy imports against the 1 s `waitFor`. Read the failing assertion first.
+4. **#9:** merge main (new CI), mark ready, green, merge. 14 failures of the wide local E2E run have no baseline: CI decides.
+5. **M3:** build, size, E2E of shared screens, axe, before/after views. Findings to carry: menu highlight and disabled literal (M5), `destructive-hover` (M5a), urgent background (M7), alias removal (M11).
+6. M4 and later: `docs/ux/design-migration-plan.md`. Then C1 fixes with a fresh agent, VAC-01-2, TASK B, C2–C10, V4. Never start Phase 3 automatically.
 
-1. C1: finish review fixes, then repositories, scope predicates, `GET /candidates`, `POST /candidates/search`, card and history API, list and card UI, QA, PR.
-2. D117 PR from Codex.
-3. VAC-01-2: apply the ADR-018/012 and SEC-CORE-07 errata from `docs/security/review-d137-history-values.md` first.
-4. Candidates C2–C10, then V4. ROLE-07-1 stays queued. Never advance to Phase 3 automatically.
-5. Open questions that do not block C1: Q-45, Q-52, Q-152. Before release, check Cyrillic trigram search on hosted Supabase.
-6. Owner physical-phone checks remain open. Keep the Phase 7 demo-video reminder.
+## Open and unproven
+
+- Watch list: `vacancies:378`, `vacancies-draft-close:268`, `vacancies-denial-back:219`, `positions:185`. New `positions:358` passed 118 of 120 locally; the two failures were not reproduced.
+- Editor race (PR #7) is ProseMirror behaviour: loss of text on a blocked page is unlikely, not excluded.
+- Plan correction: the contrast test is `tests/unit/vacancies/urgent-contrast.test.ts`.
+- Owner question pending: the vertical filter appears twice on the vacancy list. Physical phone checks are the owner's.
+- Baseline: 107 PNGs committed; the other captures were only in a temporary folder.
+- Codex could not be told that D117 moved (no active run). Its worktree is untouched; do not run D117 there.
+- Q-45, Q-52, Q-152; Cyrillic trigram on hosted Supabase before release; Phase 7 demo-video reminder.
 
 ## Run notes
 
-- `corepack pnpm ...`; each worktree has its own edit lease (`scripts/ai-edit-lease.mjs`).
-- Heavy-test lock `D:/recruiting-wt/.integration.lock` is a directory (`mkdir`), shared with Codex; remove only a lock you created.
-- Limits: 30 vacancy writes per user per minute, 30 sign-ins per IP per 15 minutes. Never delete rate-limit rows. The shared dev DB must not be migrated or reseeded without coordination.
-- Merging another PR needs the owner's word. Audit exemption expires 2026-12-18.
+- `corepack pnpm ...`; leases per worktree via `scripts/ai-edit-lease.mjs` (all of today's are released).
+- Lock `D:/recruiting-wt/.integration.lock` is a directory; remove only your own. Worktrees need `.env` copied from `D:/recruiting-app` for browser runs; delete it afterwards.
+- Start the local stack with `docker start` of the `supabase_*_hris-recruiting` containers; no migration or reseed.
+- The gitleaks allowlist pins SHAs: true merge commits only.
