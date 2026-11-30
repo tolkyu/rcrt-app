@@ -530,8 +530,6 @@ function blend(foreground: string, background: string, alpha: number): string {
 }
 
 describe('opacity variants keep their text at 4.5:1 on the effective colour [design-v2-errata §5]', () => {
-  const surfaces = ['surface', 'background', 'surface-subtle', 'muted'];
-
   it.each(THEMES)(
     'soft destructive and secondary hovers (/80) with their text in the %s theme',
     (theme) => {
