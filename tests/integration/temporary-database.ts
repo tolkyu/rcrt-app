@@ -3,7 +3,9 @@ import { migrateDatabase } from '../../server/db/migrate';
 import { connectTestDatabase, testDatabaseUrls } from './database';
 
 /** A migrated throwaway database on the test server: append-only rows there cannot pin another suite's fixtures. */
-export async function createTemporaryDatabase() {
+export async function createTemporaryDatabase(
+  prepare?: (admin: ReturnType<typeof connectTestDatabase>) => Promise<void>,
+) {
   const urls = testDatabaseUrls();
   const name = `recruiting_test_c1_${randomUUID().replaceAll('-', '')}`;
   const target = (value: string) => {
@@ -23,6 +25,7 @@ export async function createTemporaryDatabase() {
     await server.end();
   };
   try {
+    await prepare?.(admin);
     await migrateDatabase(migration);
   } catch (error) {
     await drop();

@@ -201,12 +201,20 @@ ALTER TABLE "app"."entity_event" VALIDATE CONSTRAINT "entity_event_application_i
 --> statement-breakpoint
 CREATE FUNCTION app.application_candidate_vertical() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $guard$
-DECLARE candidate_vertical uuid;
+DECLARE
+  candidate_vertical uuid;
+  available boolean;
 BEGIN
-  -- FOR SHARE serialises with a transfer; the definer is needed because a row lock requires UPDATE on candidate.
-  SELECT c.vertical_id INTO candidate_vertical FROM app.candidate c WHERE c.id = NEW.candidate_id FOR SHARE;
+  -- FOR SHARE serialises with a transfer, delete, purge or merge; the definer is needed because a row lock requires UPDATE on candidate.
+  SELECT c.vertical_id, num_nonnulls(c.deleted_at, c.purged_at, c.merged_into_id) = 0
+  INTO candidate_vertical, available
+  FROM app.candidate c WHERE c.id = NEW.candidate_id FOR SHARE;
+  -- The vertical comes first: an unknown id and any foreign candidate answer alike.
   IF candidate_vertical IS DISTINCT FROM NEW.vertical_id THEN
     RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CANDIDATE_VERTICAL_MISMATCH';
+  END IF;
+  IF NOT available THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CANDIDATE_NOT_AVAILABLE';
   END IF;
   RETURN NEW;
 END
@@ -283,6 +291,8 @@ BEGIN
   FOREACH client_role IN ARRAY ARRAY['anon', 'authenticated', 'service_role'] LOOP
     IF EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = client_role) THEN
       EXECUTE format('REVOKE ALL ON app.rejection_reason, app.candidate, app.candidate_vertical_transfer, app.application FROM %I', client_role);
+      EXECUTE format('REVOKE ALL ON SEQUENCE app.candidate_public_no_seq FROM %I', client_role);
+      EXECUTE format('REVOKE ALL ON FUNCTION app.stage_rank(text), app.application_candidate_vertical(), app.candidate_vertical_guard() FROM %I', client_role);
     END IF;
   END LOOP;
 END
@@ -294,4 +304,5 @@ REVOKE ALL ON FUNCTION app.stage_rank(text), app.application_candidate_vertical(
 GRANT SELECT ON app.rejection_reason, app.candidate, app.candidate_vertical_transfer, app.application TO app_rw;
 --> statement-breakpoint
 SELECT pg_catalog.set_config('search_path', pg_catalog.current_setting('app.migration_search_path'), true);
--- Rollback (manual, before candidate rows matter): ALTER TABLE app.entity_event DROP CONSTRAINT entity_event_candidate_id_candidate_id_fk, DROP CONSTRAINT entity_event_application_id_application_id_fk; ALTER TABLE app.audit_log DROP CONSTRAINT audit_log_candidate_id_candidate_id_fk; DROP TABLE app.application, app.candidate_vertical_transfer, app.candidate, app.rejection_reason; DROP FUNCTION app.application_candidate_vertical(), app.candidate_vertical_guard(), app.stage_rank(text);
+-- Rollback (manual, before candidate rows matter): ALTER TABLE app.entity_event DROP CONSTRAINT entity_event_candidate_id_candidate_id_fk, DROP CONSTRAINT entity_event_application_id_application_id_fk; ALTER TABLE app.audit_log DROP CONSTRAINT audit_log_candidate_id_candidate_id_fk; DROP TABLE app.application, app.candidate_vertical_transfer, app.candidate, app.rejection_reason; DROP FUNCTION app.application_candidate_vertical(), app.candidate_vertical_guard(), app.stage_rank(text); DELETE FROM drizzle.__drizzle_migrations WHERE created_at = 1796045746100;
+-- Rollback leaves candidate_id / application_id of append-only entity_event and audit_log rows pointing at dropped rows: VALIDATE CONSTRAINT then refuses to re-apply 0017. Roll back only while no such row exists, otherwise restore a backup.

@@ -198,7 +198,7 @@ Fixtures:
 | 44 | REC2, RECC | XN T23 | 404 |
 | 45 | TL, HR, HHR | XN T23 | 403 |
 | 46 | REC1 | XN T23 without a reason / inactive reason / `OTHER` without comment | 400 |
-| 47 | REC1 | T01 own candidate on V-0007 | 201, owner = sourcer |
+| 47 | REC1 | T01 own pool candidate (Катерина Бойко) on V-0001 | 201, owner = sourcer |
 | 48 | REC1 | T01 sending `ownerId` while sourcer is eligible | 400 |
 | 49 | RECC | T01 XT on a Крипто vacancy | owner = RECC (B-4), application visible to RECC |
 | 50 | ADM | T01 with an ineligible `ownerId` (other vertical or inactive) | 400 `OWNER_NOT_ELIGIBLE` |
