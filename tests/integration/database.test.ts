@@ -315,7 +315,9 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
         const [rows] = await owner.unsafe(
           `select count(*)::int as count from app.${table}`,
         );
-        expect(rows?.count, table).toBe(table === 'app_setting' ? 1 : 0);
+        expect(rows?.count, table).toBe(
+          table === 'app_setting' ? 1 : table === 'rejection_reason' ? 8 : 0,
+        );
       }
       const switched = await admin`select m.set_option from pg_auth_members m
         join pg_roles member on member.oid = m.member join pg_roles granted on granted.oid = m.roleid
@@ -712,7 +714,10 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
     const runtimeTable: Record<(typeof phaseOneTables)[number], string[]> = {
       app_setting: noDelete,
       app_user: noDelete,
+      application: ['SELECT'],
       audit_log: appendOnly,
+      candidate: ['SELECT'],
+      candidate_vertical_transfer: ['SELECT'],
       change_feed: readWrite,
       entity_event: appendOnly,
       entity_event_pii: appendOnly,
@@ -721,6 +726,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       job_run: noDelete,
       position: ['INSERT', 'SELECT'],
       rate_limit_bucket: readWrite,
+      rejection_reason: ['SELECT'],
       saved_filter: readWrite,
       team_lead_priority: readWrite,
       user_invite: noDelete,
@@ -819,9 +825,10 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
             `${table}_id_seq|app_rw|USAGE`,
           ],
         ),
-        ...['SELECT', 'UPDATE', 'USAGE'].map(
-          (privilege) => `vacancy_public_no_seq|app_migrator|${privilege}`,
-        ),
+        ...['SELECT', 'UPDATE', 'USAGE'].flatMap((privilege) => [
+          `candidate_public_no_seq|app_migrator|${privilege}`,
+          `vacancy_public_no_seq|app_migrator|${privilege}`,
+        ]),
       ].sort(),
     );
 
@@ -845,11 +852,14 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       where n.nspname = 'app'`;
     // end_auth_sessions belongs to the migration executor, which alone may delete Supabase sessions (T4-B04).
     expect(routineAcl.map((row) => row.entry).sort()).toEqual([
+      'application_candidate_vertical|app_migrator|EXECUTE',
+      'candidate_vertical_guard|app_migrator|EXECUTE',
       'end_auth_sessions|app_rw|EXECUTE',
       'end_auth_sessions|recruiting_test|EXECUTE',
       'guard_append_only|app_migrator|EXECUTE',
       'guard_vacancy_lifecycle|app_migrator|EXECUTE',
       'guard_vacancy_public_no|app_migrator|EXECUTE',
+      'stage_rank|app_migrator|EXECUTE',
     ]);
 
     const schemaAcl = await admin`
