@@ -1,0 +1,47 @@
+import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
+import type { HistoryEventType } from '../../lib/candidate-history';
+import type { HistoryCursor } from '../security/candidate-cursor';
+import type { DbExecutor } from '../db';
+import { appUser, entityEvent } from '../db/schema';
+
+/** `scope` already holds the candidate ids, the type allowlist and the application rule; this adds only the filter and keyset position. */
+export function candidateEventsQuery(
+  db: DbExecutor,
+  input: {
+    readonly scope: SQL;
+    readonly types: readonly HistoryEventType[];
+    readonly cursor: HistoryCursor | null;
+    readonly limit: number;
+  },
+) {
+  const { scope, types, cursor, limit } = input;
+  return db
+    .select({
+      id: entityEvent.id,
+      type: entityEvent.type,
+      occurredAt: entityEvent.occurredAt,
+      applicationId: entityEvent.applicationId,
+      payload: entityEvent.payload,
+      actor: {
+        id: appUser.id,
+        fullName: appUser.fullName,
+        isActive: appUser.isActive,
+      },
+    })
+    .from(entityEvent)
+    .leftJoin(appUser, eq(appUser.id, entityEvent.actorId))
+    .where(
+      and(
+        scope,
+        sql`${entityEvent.type} in (${sql.join(
+          types.map((type) => sql`${type}`),
+          sql`, `,
+        )})`,
+        cursor
+          ? sql`(${entityEvent.occurredAt}, ${entityEvent.id}) < (${cursor.occurredAt.toISOString()}::timestamptz, ${cursor.eventId.toString()}::bigint)`
+          : undefined,
+      ),
+    )
+    .orderBy(desc(entityEvent.occurredAt), desc(entityEvent.id))
+    .limit(limit);
+}

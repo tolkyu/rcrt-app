@@ -60,6 +60,17 @@ describe('candidate demo seed [STORY-SEED-3, D138]', () => {
     expect(await state()).toEqual(first);
   });
 
+  it('stamps candidate-level events with the vertical the candidate is in, the transfer with the new one [L-2, D146]', async () => {
+    const stray = await db.admin`
+      select e.type from app.entity_event e join app.candidate c on c.id = e.candidate_id
+      where e.application_id is null and e.type like 'candidate.%' and e.vertical_id is distinct from c.vertical_id`;
+    expect(stray).toEqual([]);
+    const transfers = await db.admin`
+      select count(*)::int as n from app.candidate_vertical_transfer t
+      join app.entity_event e on e.id = t.event_id where e.vertical_id = t.to_vertical_id`;
+    expect(transfers[0]!.n).toBe(1);
+  });
+
   it('covers every stage, both verticals, every owner and the talent pool', async () => {
     const stages =
       await db.admin`select distinct stage from app.application order by 1`;

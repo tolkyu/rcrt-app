@@ -1,0 +1,43 @@
+const card = pm.response.json();
+pm.test(
+  'no contact, status or flag key in the JSON or anywhere in the text',
+  () => {
+    pm.expect(Object.keys(card).sort()).to.deep.equal([
+      'applications',
+      'currentCompany',
+      'currentTitle',
+      'expectedSalary',
+      'fullName',
+      'id',
+      'lastActivityAt',
+      'linkedinUrl',
+      'location',
+      'owner',
+      'portfolioUrls',
+      'publicNo',
+      'sourceChannel',
+      'tags',
+    ]);
+    pm.expect(pm.response.text()).to.not.match(
+      /example\.com|\+38000|demo_cand_|"contacts"|"email"|"phone"|"telegram"|"status"|"formerEmployee"/,
+    );
+  },
+);
+pm.test(
+  'LinkedIn link and salary expectation are shown to a Team Lead (D139)',
+  () => {
+    pm.expect(card.linkedinUrl).to.match(/^https:\/\/linkedin\.com\/in\//);
+    pm.expect(card.expectedSalary).to.deep.equal({
+      amountMinor: '300000',
+      currency: 'USD',
+    });
+  },
+);
+pm.test('his one application, on probation', () => {
+  pm.expect(card.applications).to.have.length(1);
+  pm.expect(card.applications[0].stage).to.equal('PROBATION');
+  pm.expect(card.applications[0].reachedStage).to.equal('PROBATION');
+  pm.expect(card.applications[0].closedAt).to.equal(null);
+  pm.expect(card.applications[0].probation.length).to.equal(90);
+  pm.expect(card.applications[0].probation.day).to.be.a('number');
+});
