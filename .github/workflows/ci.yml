@@ -121,6 +121,11 @@ jobs:
           pnpm build &&
           pnpm perf:runtime --reporter=./tests/support/private-reporter.ts --trace=off &&
           pnpm perf:lighthouse --reporter=./tests/support/private-reporter.ts --trace=off
+      - name: Publish numeric performance summary
+        if: always()
+        env:
+          PERF_SUMMARY_RUNNER_CLASS: ubuntu-latest
+        run: pnpm exec tsx scripts/perf-summary.ts
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

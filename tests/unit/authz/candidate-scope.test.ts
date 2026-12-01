@@ -2,6 +2,9 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 import {
   applicationReadWhere,
+  candidateCardScopes,
+  candidateEventReadWhere,
+  seesCandidatePool,
   candidateContactsWhere,
   candidatePoolVisibleWhere,
   candidateReadWhere,
@@ -10,7 +13,14 @@ import {
   candidateVerticalOptionsWhere,
 } from '@/server/authz/candidate-scope';
 import type { BuiltinRole } from '@/server/authz/types';
-import { contextFor, CRYPTO, GAMBLING, ME, roleContext } from './fixtures';
+import {
+  contextFor,
+  CRYPTO,
+  GAMBLING,
+  ME,
+  OTHER,
+  roleContext,
+} from './fixtures';
 
 const dialect = new PgDialect();
 const render = (where: Parameters<typeof dialect.sqlToQuery>[0]) =>
@@ -237,5 +247,118 @@ describe('search predicate [D20, D143, ADR-021 §Search]', () => {
       })!,
     );
     expect(query.params[0]).toBe('%50\\%\\_a\\\\%');
+  });
+});
+
+describe('card scopes and the event reader [B-1, B-2, N-13, ADR-021 §Scope builders]', () => {
+  type Row = Parameters<typeof candidateEventReadWhere>[1];
+  const visible = (over: Record<string, unknown> = {}) =>
+    ({
+      id: 'c1',
+      verticalId: GAMBLING,
+      sourcerId: OTHER,
+      ownerId: OTHER,
+      version: 1,
+      timelineIds: ['c1', 'c0'],
+      ...over,
+    }) as unknown as Row;
+  const events = (role: BuiltinRole, row = visible()) =>
+    render(candidateEventReadWhere(roleContext(role), row));
+
+  it.each(['ADMIN', 'HEAD_RECRUITER', 'RECRUITER', 'HR', 'TEAM_LEAD'] as const)(
+    '%s reads only the server-built candidate ids, allowlisted types, GENERAL events and readable applications',
+    (role) => {
+      const query = events(role);
+      expect(query.sql).toContain('"entity_event"."candidate_id" in ($');
+      expect(query.params).toEqual(
+        expect.arrayContaining(['c1', 'c0', 'GENERAL']),
+      );
+      expect(query.sql).toContain('"entity_event"."sensitivity" = $');
+      expect(query.sql).toContain('"entity_event"."type" in ($');
+      expect(query.sql).toContain('"entity_event"."application_id" is null');
+      expect(query.sql).toContain('exists (select 1 from "app"."application"');
+      expect(query.sql).toContain('"deleted_at" is null');
+    },
+  );
+
+  it.each(['ADMIN', 'HEAD_RECRUITER', 'RECRUITER', 'HR', 'TEAM_LEAD'] as const)(
+    '%s never reads an application event that has no application id [L-1]',
+    (role) => {
+      expect(events(role).sql).toContain('"entity_event"."type" not like $');
+      expect(events(role).params).toContain('application.%');
+    },
+  );
+
+  it('only Admin reads candidate-level events of another vertical; the rest are bound to the candidate vertical [L-2]', () => {
+    const column = '"entity_event"."vertical_id" = $';
+    expect(events('ADMIN').sql).not.toContain(column);
+    for (const role of [
+      'HEAD_RECRUITER',
+      'RECRUITER',
+      'HR',
+      'TEAM_LEAD',
+    ] as const) {
+      expect(events(role).sql).toContain(column);
+      expect(events(role).params).toContain(GAMBLING);
+    }
+    const admin = contextFor([{ role: 'ADMIN', verticalId: null }], 'aal1');
+    expect(render(candidateEventReadWhere(admin, visible())).sql).toContain(
+      column,
+    );
+  });
+
+  it('the application rule inside the event predicate is the role scope', () => {
+    expect(events('HR').sql).toContain('"max_stage_reached" >= 5');
+    expect(events('TEAM_LEAD').sql).toContain('"team_lead_id" = $');
+  });
+
+  it('flag events are in the type list only for a reader who sees the pool status', () => {
+    expect(events('HEAD_RECRUITER').params).toContain('candidate.flag_set');
+    expect(events('ADMIN').params).toContain('candidate.flag_cleared');
+    for (const role of ['HR', 'TEAM_LEAD', 'RECRUITER'] as const)
+      expect(events(role).params).not.toContain('candidate.flag_set');
+    expect(events('RECRUITER', visible({ ownerId: ME })).params).toContain(
+      'candidate.flag_set',
+    );
+  });
+
+  it('Finance reads no event row', () => {
+    expect(events('FINANCE').sql).toContain('false');
+  });
+
+  it.each([
+    ['ADMIN', {}, true],
+    ['HEAD_RECRUITER', {}, true],
+    ['HEAD_RECRUITER', { verticalId: CRYPTO }, false],
+    ['RECRUITER', {}, false],
+    ['RECRUITER', { sourcerId: ME }, true],
+    ['RECRUITER', { ownerId: ME }, true],
+    ['RECRUITER', { ownerId: ME, verticalId: CRYPTO }, false],
+    ['HR', { ownerId: ME }, false],
+    ['HEAD_HR', { sourcerId: ME }, false],
+    ['TEAM_LEAD', { ownerId: ME }, false],
+    ['FINANCE', { ownerId: ME }, false],
+  ] as const)('seesCandidatePool: %s with %j is %s', (role, over, expected) => {
+    expect(seesCandidatePool(roleContext(role), visible(over))).toBe(expected);
+  });
+
+  it('the row twin follows each grant of a mixed role in its own vertical', () => {
+    const ctx = contextFor([
+      { role: 'RECRUITER', verticalId: GAMBLING },
+      { role: 'TEAM_LEAD', verticalId: CRYPTO },
+    ]);
+    expect(seesCandidatePool(ctx, visible({ ownerId: ME }))).toBe(true);
+    expect(
+      seesCandidatePool(ctx, visible({ ownerId: ME, verticalId: CRYPTO })),
+    ).toBe(false);
+  });
+
+  it('the card scopes hold no contacts arm without a grant, and the application scope is the shared one', () => {
+    expect(candidateCardScopes(roleContext('TEAM_LEAD')).contacts).toBeNull();
+    expect(candidateCardScopes(roleContext('HR')).contacts).not.toBeNull();
+    const hr = roleContext('HR');
+    expect(render(candidateCardScopes(hr).application).sql).toBe(
+      render(applicationReadWhere(hr)).sql,
+    );
   });
 });

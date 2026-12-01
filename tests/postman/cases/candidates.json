@@ -153,5 +153,266 @@
     "as": "tl_vasyl",
     "status": 200,
     "script": "candidates-options-tl"
+  },
+  {
+    "operation": "getCandidate",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "code": "UNAUTHENTICATED",
+    "status": 401
+  },
+  {
+    "operation": "getCandidate",
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getCandidate",
+    "name": "an unknown id",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "00000000-0000-4000-8000-000000000000"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getCandidate",
+    "name": "a malformed id is the same 404",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "not-a-uuid"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getCandidate",
+    "name": "Team Lead sees probation, LinkedIn and salary but no contacts or status",
+    "as": "tl_vasyl",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "script": "candidates-card-tl-vasyl",
+    "status": 200
+  },
+  {
+    "operation": "getCandidate",
+    "name": "Team Lead of the first vacancy sees only his ended application of a routed candidate",
+    "as": "tl_vasyl",
+    "params": {
+      "candidateId": "{{candidate_routed_id}}"
+    },
+    "script": "candidates-card-tl-routed",
+    "snapshot": "card_vasyl_routed",
+    "status": 200
+  },
+  {
+    "operation": "getCandidate",
+    "name": "a hidden ?app= id changes nothing and is not acknowledged",
+    "as": "tl_vasyl",
+    "params": {
+      "candidateId": "{{candidate_routed_id}}"
+    },
+    "query": {
+      "app": "00000000-0000-4000-8000-000000000000"
+    },
+    "sameAs": "card_vasyl_routed",
+    "status": 200
+  },
+  {
+    "operation": "getCandidate",
+    "name": "HR sees contacts but no status",
+    "as": "hr",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "script": "candidates-card-hr",
+    "status": 200
+  },
+  {
+    "operation": "getCandidate",
+    "name": "Head Recruiter sees both applications of a routed chain with the link",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "{{candidate_routed_id}}"
+    },
+    "script": "candidates-card-head-routed",
+    "status": 200
+  },
+  {
+    "operation": "getCandidate",
+    "name": "the old vertical gets 404 for a transferred candidate",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "{{candidate_transferred_id}}"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getCandidate",
+    "name": "Team Lead of the old vertical gets 404 for a transferred candidate",
+    "as": "tl_vasyl",
+    "params": {
+      "candidateId": "{{candidate_transferred_id}}"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getCandidate",
+    "name": "the new vertical opens the transferred candidate without old applications",
+    "as": "recruiter_crypto",
+    "params": {
+      "candidateId": "{{candidate_transferred_id}}"
+    },
+    "script": "candidates-card-crypto-transferred",
+    "status": 200
+  },
+  {
+    "operation": "getCandidate",
+    "name": "the Recruiter of Крипто gets 404 for a Гемблінг candidate",
+    "as": "recruiter_crypto",
+    "params": {
+      "candidateId": "{{candidate_routed_id}}"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getCandidateHistory",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "code": "UNAUTHENTICATED",
+    "status": 401
+  },
+  {
+    "operation": "getCandidateHistory",
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getCandidateHistory",
+    "name": "an unknown id",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "00000000-0000-4000-8000-000000000000"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getCandidateHistory",
+    "name": "Team Lead sees only the events of his application",
+    "as": "tl_vasyl",
+    "params": {
+      "candidateId": "{{candidate_routed_id}}"
+    },
+    "script": "candidates-history-tl-routed",
+    "status": 200
+  },
+  {
+    "operation": "getCandidateHistory",
+    "name": "the old vertical gets 404 for a transferred candidate",
+    "as": "tl_vasyl",
+    "params": {
+      "candidateId": "{{candidate_transferred_id}}"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getCandidateHistory",
+    "name": "the stage filter keeps only stage events",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "query": {
+      "filter": "stages"
+    },
+    "script": "candidates-history-head-stages",
+    "status": 200
+  },
+  {
+    "operation": "getCandidateHistory",
+    "name": "the field filter of a candidate without profile edits is empty",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "query": {
+      "filter": "fields"
+    },
+    "script": "candidates-history-head-fields",
+    "status": 200
+  },
+  {
+    "operation": "getCandidateHistory",
+    "name": "a filter outside the list",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "query": {
+      "filter": "everything"
+    },
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "query.filter",
+        "code": "invalid_value"
+      }
+    ],
+    "status": 400
+  },
+  {
+    "operation": "getCandidateHistory",
+    "name": "a cursor the server did not issue",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "query": {
+      "cursor": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "query.cursor",
+        "code": "custom"
+      }
+    ],
+    "status": 400
+  },
+  {
+    "operation": "getCandidateHistory",
+    "name": "a bad cursor on an invisible candidate is still 404",
+    "as": "tl_vasyl",
+    "params": {
+      "candidateId": "{{candidate_transferred_id}}"
+    },
+    "query": {
+      "cursor": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
   }
 ]

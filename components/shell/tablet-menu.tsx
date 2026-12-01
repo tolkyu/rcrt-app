@@ -27,7 +27,7 @@ export function TabletMenu({
           onFocusTrigger();
         }}
       >
-        <div className="flex h-16 shrink-0 items-center px-5">
+        <div className="flex h-(--shell-header) shrink-0 items-center px-5">
           <SheetTitle className="sr-only">{t('menuTitle')}</SheetTitle>
           <BrandMark />
         </div>

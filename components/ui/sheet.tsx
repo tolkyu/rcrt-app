@@ -26,7 +26,7 @@ const sideClass = {
     'motion-sheet-side inset-y-0 right-0 h-full w-full pr-[env(safe-area-inset-right)] sm:border-l',
   left: 'motion-sheet-side inset-y-0 left-0 h-full w-[min(20rem,85vw)] border-r pl-[env(safe-area-inset-left)] [--motion-dir:-1]',
   bottom:
-    'motion-sheet-up inset-x-0 bottom-0 max-h-[85dvh] rounded-t-2xl border-t pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]',
+    'motion-sheet-up inset-x-0 bottom-0 max-h-[85dvh] rounded-t-xl border-t pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]',
 } as const;
 
 /** `size` sets the width of a right sheet only; left and bottom sheets keep their own geometry. */
