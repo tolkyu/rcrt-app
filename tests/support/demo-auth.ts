@@ -43,12 +43,16 @@ export async function magicLinkTokenHash(email: string): Promise<string> {
 }
 
 /** Current code of the seeded demo TOTP factor (local stack only). */
-export function demoTotpCode(): string {
+/** A code with at least five seconds to live: one computed at the end of its 30 s step expires before the server checks it. */
+export async function demoTotpCode(): Promise<string> {
   const secret =
     process.env.DEV_DEMO_TOTP_SECRET ?? envFile().DEV_DEMO_TOTP_SECRET;
   if (!secret)
     throw new Error(
       'Admin/Finance sign-in needs DEV_DEMO_TOTP_SECRET of the local seed',
     );
+  const left = 30_000 - (Date.now() % 30_000);
+  if (left < 5_000)
+    await new Promise((resolve) => setTimeout(resolve, left + 100));
   return totpCode(secret);
 }
