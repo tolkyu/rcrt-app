@@ -109,7 +109,10 @@ export async function signInForApi(
     };
     const factorId = factors[0]?.id;
     if (!factorId) throw new Error(`${email} has no seeded TOTP factor`);
-    await call('POST', '/auth/mfa/verify', { factorId, code: demoTotpCode() });
+    await call('POST', '/auth/mfa/verify', {
+      factorId,
+      code: await demoTotpCode(),
+    });
   }
   const token = totp ? await accessToken(jar) : aal1Token;
   return {
