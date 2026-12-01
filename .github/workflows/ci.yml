@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: foundation-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A push to main is never cancelled: a later documentation merge must not hide an untested code merge.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   APP_ENV: test

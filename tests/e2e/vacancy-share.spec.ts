@@ -194,7 +194,7 @@ test.describe('signed-out recipient [STORY-UI-09-1 L3, DG-15]', () => {
       );
       await visitor
         .getByLabel(messages.auth.mfa.codeLabel)
-        .fill(demoTotpCode());
+        .fill(await demoTotpCode());
       await visitor
         .getByRole('button', { name: messages.auth.mfa.submit })
         .click();

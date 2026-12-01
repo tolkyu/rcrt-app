@@ -34,7 +34,7 @@ export async function signInWithTotp(
   const { factors } = (await status.json()) as { factors: { id: string }[] };
   const response = await request.post('/api/v1/auth/mfa/verify', {
     headers: MUTATION_HEADERS,
-    data: { factorId: factors[0]!.id, code: demoTotpCode() },
+    data: { factorId: factors[0]!.id, code: await demoTotpCode() },
   });
   expect(response.status(), await response.text()).toBe(200);
 }
