@@ -7,7 +7,7 @@ export function Skeleton({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="skeleton"
       aria-hidden="true"
-      className={cn('bg-surface-muted rounded-md', className)}
+      className={cn('bg-skeleton rounded-md', className)}
       {...props}
     />
   );

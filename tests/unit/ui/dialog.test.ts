@@ -83,7 +83,7 @@ describe('Dialog sizes [UI foundation F8, G16]', () => {
   it('uses radius 16 on desktop, a top-rounded bottom sheet below 768 px', () => {
     render(dialog());
     expect(classes(content())).toEqual(
-      expect.arrayContaining(['md:rounded-xl', 'rounded-t-2xl', 'bottom-0']),
+      expect.arrayContaining(['md:rounded-xl', 'rounded-t-xl', 'bottom-0']),
     );
   });
 

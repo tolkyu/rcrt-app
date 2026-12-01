@@ -17,7 +17,7 @@ export const overlayClass =
 export const modalClass = (size: ModalSize, className?: string) =>
   cn(
     'border-border bg-surface z-dialog fixed flex flex-col gap-4 border p-6 shadow-lg',
-    'inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-2xl pb-[max(1.5rem,env(safe-area-inset-bottom))] max-md:motion-sheet-up',
+    'inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-xl pb-[max(1.5rem,env(safe-area-inset-bottom))] max-md:motion-sheet-up',
     'md:motion-modal md:inset-x-auto md:top-1/2 md:bottom-auto md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:pb-6',
     widths[size],
     className,

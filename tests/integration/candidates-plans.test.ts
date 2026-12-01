@@ -1,14 +1,35 @@
+import { randomUUID } from 'node:crypto';
+import { drizzle } from 'drizzle-orm/postgres-js';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { historyTypes } from '../../lib/candidate-history';
 import { parseCandidateSearch } from '../../lib/candidate-search';
-import type { CandidateFilters } from '../../lib/schemas/candidate';
+import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
 import {
+  candidateListQuerySchema,
+  type CandidateFilters,
+} from '../../lib/schemas/candidate';
+import {
+  candidateCardScopes,
+  candidateEventReadWhere,
   candidateListScopes,
   candidateSearchWhere,
+  findVisibleCandidateOrThrow,
+  seesCandidatePool,
 } from '../../server/authz/candidate-scope';
 import { buildAuthContext } from '../../server/authz/context';
 import type { UserId } from '../../server/authz/types';
+import * as schema from '../../server/db/schema';
+import { fixedClock } from '../../server/domain/clock';
+import { candidateEventsQuery } from '../../server/repositories/candidate-history';
+import { listCandidatePage } from '../../server/services/candidate';
 import {
+  getCandidateCard,
+  getCandidateHistory,
+} from '../../server/services/candidate-card';
+import {
+  candidateCardApplicationsQuery,
+  candidateCardRowQuery,
   candidateListQuery,
   candidateOwnersQuery,
   candidateVacanciesQuery,
@@ -261,7 +282,13 @@ describe('C1 query plans at PERF-01 volume [ADR-021 gate, SEC-POS-01]', () => {
           `exists (select from app.application a where ${open} and a.vacancy_id = ${vacancy})`,
           'application_vacancy_stage_idx',
         ],
-        vertical: [`c.vertical_id = ${V}`, 'candidate_vertical_activity_idx'],
+        vertical: [
+          `c.vertical_id = ${V}`,
+          [
+            'candidate_vertical_activity_idx',
+            ...[listIndex[role] ?? []].flat(),
+          ],
+        ],
         owner: [`c.owner_id = ${REC}`, 'candidate_owner_activity_idx'],
         source: [`c.source_channel = any('{DJINNI}'::text[])`, null],
         tags: [`c.tags && array['TikTok','SQL']`, null],
@@ -395,10 +422,10 @@ describe('C1 query plans at PERF-01 volume [ADR-021 gate, SEC-POS-01]', () => {
 
 describe('C1 read API statements at PERF-01 volume [ADR-021 gate, PERF-02]', () => {
   const dialect = new PgDialect();
-  const as = (role: string, id: string) =>
+  const as = (role: string, id: string, verticals = [0]) =>
     buildAuthContext({
       userId: id as UserId,
-      roles: [{ role, verticalId: perfVerticalId(0) }],
+      roles: verticals.map((v) => ({ role, verticalId: perfVerticalId(v) })),
       aal: 'aal2',
       timezone: 'Europe/Kyiv',
     });
@@ -413,6 +440,18 @@ describe('C1 read API statements at PERF-01 volume [ADR-021 gate, PERF-02]', () 
     Recruiter: as('RECRUITER', perfUserId(0, 'RECRUITER', 0)),
     HR: as('HR', perfUserId(0, 'HR', 0)),
     'Team Lead': as('TEAM_LEAD', perfUserId(0, 'TEAM_LEAD', 0)),
+    'Recruiter, two verticals': as(
+      'RECRUITER',
+      perfUserId(0, 'RECRUITER', 0),
+      [0, 1],
+    ),
+    'HR, two verticals': as('HR', perfUserId(0, 'HR', 0), [0, 1]),
+    'Head HR, two verticals': as('HEAD_HR', perfUserId(0, 'HR', 0), [0, 1]),
+    'Team Lead, two verticals': as(
+      'TEAM_LEAD',
+      perfUserId(0, 'TEAM_LEAD', 0),
+      [0, 1],
+    ),
   };
   const run = async (statement: ReturnType<typeof candidateListQuery>) => {
     const { sql, params } = dialect.sqlToQuery(statement);
@@ -443,8 +482,9 @@ describe('C1 read API statements at PERF-01 volume [ADR-021 gate, PERF-02]', () 
 
   it.each(roles)('%s: the unfiltered list stays under budget', async (role) => {
     const { ms, text } = await run(statement(role));
-    // Admin has no global activity index (ADR-021 EXPLAIN evidence: top-N sort, linear in rows)
-    if (role !== 'Admin') expect(text).not.toContain('Seq Scan on candidate');
+    // Admin has no global activity index and an OR of two vertical arms is a top-N sort over hashed semi-joins (ADR-021 EXPLAIN evidence); only the time budget binds them
+    if (role !== 'Admin' && !role.includes('two verticals'))
+      expect(text).not.toContain('Seq Scan on candidate');
     expect(ms).toBeLessThan(150);
   });
 
@@ -494,6 +534,135 @@ describe('C1 read API statements at PERF-01 volume [ADR-021 gate, PERF-02]', () 
         candidateVacanciesQuery(scopes),
       ])
         expect((await run(query)).ms, role).toBeLessThan(150);
+    },
+  );
+});
+
+describe('C1-API-2 card and history at PERF-01 volume [ADR-021 gate: card < 100 ms]', () => {
+  const orm = () => drizzle(db.runtime, { schema });
+  const identity = {
+    authUserId: randomUUID(),
+    sessionId: randomUUID(),
+    aal: 'aal2' as const,
+  };
+  const roleContext = (role: string, id: string, vertical: string | null) => ({
+    requestId: randomUUID(),
+    ip: null,
+    userAgent: null,
+    mutationId: null,
+    identity,
+    auth: buildAuthContext({
+      userId: id as UserId,
+      roles: [{ role, verticalId: vertical }],
+      aal: 'aal2',
+      timezone: 'Europe/Kyiv',
+    }),
+    db: orm(),
+    clock: fixedClock(new Date(FIXED_CLOCK_ISO)),
+  });
+  const makeCallers = () => ({
+    Admin: roleContext('ADMIN', perfUserId(0, 'ADMIN'), null),
+    'Head Recruiter': roleContext(
+      'HEAD_RECRUITER',
+      perfUserId(0, 'HEAD_RECRUITER'),
+      perfVerticalId(0),
+    ),
+    Recruiter: roleContext(
+      'RECRUITER',
+      perfUserId(0, 'RECRUITER', 0),
+      perfVerticalId(0),
+    ),
+    HR: roleContext('HR', perfUserId(0, 'HR', 0), perfVerticalId(0)),
+    'Team Lead': roleContext(
+      'TEAM_LEAD',
+      perfUserId(0, 'TEAM_LEAD', 0),
+      perfVerticalId(0),
+    ),
+  });
+  let callers: ReturnType<typeof makeCallers>;
+  beforeAll(() => {
+    callers = makeCallers();
+  });
+  const roles = [
+    'Admin',
+    'Head Recruiter',
+    'Recruiter',
+    'HR',
+    'Team Lead',
+  ] as const;
+  const explain = async (query: {
+    toSQL(): { sql: string; params: unknown[] };
+  }) => {
+    const { sql, params } = query.toSQL();
+    const rows = await db.runtime.unsafe(
+      `explain (analyze, buffers) ${sql}`,
+      params as never[],
+    );
+    const text = rows.map((row) => row['QUERY PLAN'] as string).join('\n');
+    return { text, ms: Number(/Execution Time: ([\d.]+) ms/.exec(text)?.[1]) };
+  };
+  const sample = async (role: (typeof roles)[number]) => {
+    const page = await listCandidatePage(
+      callers[role],
+      candidateListQuerySchema.parse({}),
+    );
+    return page.items.slice(0, 10).map((item) => item.id);
+  };
+
+  it.each(roles)(
+    '%s: the card and the first history page together stay under 100 ms',
+    async (role) => {
+      const ctx = callers[role];
+      const ids = await sample(role);
+      expect(ids.length).toBeGreaterThan(0);
+      await Promise.all(ids.map((id) => getCandidateCard(ctx, id))); // warm the plan cache and buffers
+      for (const id of ids) {
+        const started = performance.now();
+        const [card, page] = await Promise.all([
+          getCandidateCard(ctx, id),
+          getCandidateHistory(ctx, id, { filter: 'all' }),
+        ]);
+        const ms = performance.now() - started;
+        expect(card.id).toBe(id);
+        expect(page.items.length).toBeLessThanOrEqual(30);
+        expect(ms, `${role} ${id}`).toBeLessThan(100);
+      }
+    },
+    60_000,
+  );
+
+  it.each(roles)(
+    '%s: the card statements and the event page read their indexes, never a table scan',
+    async (role) => {
+      const ctx = callers[role];
+      const [id] = await sample(role);
+      const scopes = candidateCardScopes(ctx.auth);
+      const visible = await findVisibleCandidateOrThrow(ctx.auth, ctx.db, id!);
+      const statements = {
+        row: await explain(candidateCardRowQuery(ctx.db, id!, scopes)),
+        applications: await explain(
+          candidateCardApplicationsQuery(ctx.db, id!, scopes.application),
+        ),
+        events: await explain(
+          candidateEventsQuery(ctx.db, {
+            scope: candidateEventReadWhere(ctx.auth, visible),
+            types: historyTypes('all', seesCandidatePool(ctx.auth, visible)),
+            cursor: null,
+            limit: 31,
+          }),
+        ),
+      };
+      expect(statements.row.text).toContain('candidate_pkey');
+      expect(statements.applications.text).toMatch(
+        /Index (?:Only )?Scan using application_\w+_idx|Bitmap Index Scan on application_\w+_idx/,
+      );
+      expect(statements.events.text).toContain('entity_event_candidate_idx');
+      for (const [name, { text, ms }] of Object.entries(statements)) {
+        expect(text, name).not.toMatch(
+          /Seq Scan on (?:candidate|application|entity_event|vacancy)(?!\w)/,
+        );
+        expect(ms, name).toBeLessThan(50);
+      }
     },
   );
 });

@@ -28,7 +28,7 @@ export function VerticalSwitcher({
     <button
       type="button"
       aria-label={t('verticalFilter', { name: label })}
-      className="border-border bg-surface text-foreground hover:bg-surface-muted flex h-10 max-w-56 items-center gap-2 rounded-lg border px-3 text-sm font-medium"
+      className="border-border bg-surface text-foreground hover:bg-surface-muted flex h-10 max-w-56 items-center gap-2 rounded-lg border px-3 text-sm font-medium pointer-coarse:h-11"
       {...props}
     >
       <span className="truncate">{label}</span>

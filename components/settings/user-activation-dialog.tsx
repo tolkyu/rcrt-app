@@ -23,6 +23,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { fieldClass } from '@/components/ui/field-styles';
 import { Label } from '@/components/ui/label';
 import { ApiError } from '@/lib/api-client';
 import {
@@ -306,7 +307,7 @@ export function UserActivationDialog({
               disabled={pending}
               aria-describedby={hintId}
               onChange={(event) => setReason(event.target.value)}
-              className="border-input bg-surface text-foreground focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-base focus-visible:ring-2 md:text-sm"
+              className={`${fieldClass} focus-visible:ring-ring py-2 focus-visible:ring-2`}
             />
             <div
               id={hintId}

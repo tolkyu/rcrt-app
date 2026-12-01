@@ -193,9 +193,9 @@ export function FilterChips({
               }}
               onClick={() => select(option.value)}
               className={cn(
-                'border-border text-muted-foreground hover:bg-surface-muted motion-safe:not-disabled:not-focus-visible:duration-press inline-flex min-h-9 shrink-0 snap-start items-center gap-2 rounded-full border px-3 text-sm whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 motion-safe:not-disabled:not-focus-visible:transition-[scale] motion-safe:not-disabled:not-focus-visible:ease-out motion-safe:not-disabled:not-focus-visible:active:scale-[0.97] forced-colors:focus-visible:outline-[CanvasText] pointer-coarse:min-h-11',
+                'border-border text-muted-foreground hover:bg-muted motion-safe:not-disabled:not-focus-visible:duration-press inline-flex min-h-9 shrink-0 snap-start items-center gap-2 rounded-sm border px-3 text-sm whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 motion-safe:not-disabled:not-focus-visible:transition-[scale] motion-safe:not-disabled:not-focus-visible:ease-out motion-safe:not-disabled:not-focus-visible:active:scale-[0.97] forced-colors:focus-visible:outline-[CanvasText] pointer-coarse:min-h-11',
                 selected &&
-                  'bg-primary-subtle text-link ring-brand hover:bg-primary-subtle ring-2 forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none',
+                  'bg-accent text-accent-foreground ring-primary hover:bg-accent ring-2 forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none',
               )}
             >
               {option.label}

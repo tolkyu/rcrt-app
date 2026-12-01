@@ -183,10 +183,10 @@ describe('candidate list: read scope per role [VIS-01, CAND-04, D52, D144]', () 
   });
 
   it.each(['hr@demo', 'head.hr@demo'])(
-    '%s reads only candidates with an application that reached Polygraph, ended ones included, in both verticals',
+    '%s reads only candidates with an application that reached Polygraph in their current vertical, ended ones included; the transferred one is gone [D144, D146]',
     async (email) => {
       expect(keys(await list(context(email)))).toEqual(
-        sorted(...REACHED_POLYGRAPH, 'transferred', 'crypto-trader-polygraph'),
+        sorted(...REACHED_POLYGRAPH, 'crypto-trader-polygraph'),
       );
     },
   );

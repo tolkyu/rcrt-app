@@ -73,9 +73,9 @@ export type FormSkeletonRow =
   | FormSkeletonTrio;
 
 const CONTROL_CLASS: Record<FieldKind, string> = {
-  input: 'h-11 w-full rounded-lg md:h-10',
+  input: 'h-10 w-full rounded-md pointer-coarse:h-11',
   textarea:
-    'h-[calc(3lh+1.5rem+2px)] w-full rounded-lg text-base md:pointer-fine:text-sm',
+    'h-[calc(3lh+1.5rem+2px)] w-full rounded-md text-base md:pointer-fine:text-sm',
   // Radio group chrome: 1 px border + 4 px padding around a 44 / 40 px segment.
   segmented: 'h-[3.375rem] w-full rounded-xl md:h-[3.125rem]',
   richText: 'h-74 w-full rounded-lg md:h-94',
@@ -205,7 +205,7 @@ function ButtonSkeleton({ button }: { button: FormSkeletonButton }) {
   return (
     <Skeleton
       className={cn(
-        'inline-flex h-11 items-center justify-center rounded-lg text-sm font-medium whitespace-nowrap md:h-10',
+        'inline-flex h-11 items-center justify-center rounded-md text-sm font-medium whitespace-nowrap md:h-10 pointer-coarse:min-h-11',
         !button.wrapped && chrome,
         button.stacked && 'basis-full md:basis-auto',
         button.fullRow && 'max-md:basis-full!',

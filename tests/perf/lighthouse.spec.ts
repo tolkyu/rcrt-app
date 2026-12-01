@@ -72,6 +72,7 @@ test.afterAll(async () => {
         'tests/perf/results/lighthouse/summary.json',
         `${JSON.stringify(
           {
+            probeVersion: 1,
             measuredAt: new Date().toISOString(),
             ...Object.fromEntries(measurements),
           },

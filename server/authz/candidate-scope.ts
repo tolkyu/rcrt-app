@@ -1,7 +1,21 @@
-import { and, eq, inArray, isNull, like, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  inArray,
+  isNull,
+  like,
+  notLike,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import { z } from 'zod';
 import type { ParsedCandidateSearch } from '../../lib/candidate-search';
 import { containsPattern } from '../../lib/candidate-search';
-import { application, candidate, vertical } from '../db/schema';
+import { historyTypes } from '../../lib/candidate-history';
+import type { DbExecutor } from '../db';
+import { application, candidate, entityEvent, vertical } from '../db/schema';
+import { NotFoundError } from '../http/errors';
 import { hasAnyGrant } from './can';
 import type { AuthContext } from './context';
 import { scopeWhere, type ScopeAdapter, type ScopeArgs } from './scopes';
@@ -12,54 +26,83 @@ import { vacancyReadWhere } from './vacancy-scope';
 const rank = (stage: Stage) => sql.raw(String(stageOrdinal(stage) + 1));
 const verticalsOf = ({ verticalIds }: ScopeArgs) => [...verticalIds];
 
-/** ADR-021: one predicate per grant kind, shared by the application list and the candidate scope that reaches candidates through applications. */
+/** Grant rule of an application without its vertical bound; the vertical is added by the caller (ADR-021). */
+const applicationRule = {
+  VERTICAL: () => sql`true`,
+  OWN: (args: ScopeArgs) =>
+    or(eq(application.ownerId, args.me), eq(application.sourcerId, args.me))!,
+  VERTICAL_FROM_STAGE: (args: ScopeArgs & { readonly stage: Stage }) =>
+    sql`${application.maxStageReached} >= ${rank(args.stage)}`,
+  SUBMITTED_TO_ME: (args: ScopeArgs) =>
+    and(
+      eq(application.teamLeadId, args.me),
+      sql`${application.maxStageReached} >= ${rank('SUBMITTED_TO_TL')}`,
+    )!,
+};
+
+/** An application is readable only in the vertical its candidate holds now: after a transfer only Admin reads the old ones (D144, D146). */
+const inCandidateVertical = sql`${application.verticalId} = (select cv.vertical_id from ${candidate} cv where cv.id = ${application.candidateId})`;
+
+/** ADR-021: one predicate per grant kind for the application list shown on candidate rows and cards. */
 const applicationScope = {
   resource: 'application',
-  VERTICAL: (args) => inArray(application.verticalId, verticalsOf(args)),
+  VERTICAL: (args) =>
+    and(
+      inArray(application.verticalId, verticalsOf(args)),
+      inCandidateVertical,
+    )!,
   OWN: (args) =>
     and(
       inArray(application.verticalId, verticalsOf(args)),
-      or(eq(application.ownerId, args.me), eq(application.sourcerId, args.me)),
+      inCandidateVertical,
+      applicationRule.OWN(args),
     )!,
   VERTICAL_FROM_STAGE: (args) =>
     and(
       inArray(application.verticalId, verticalsOf(args)),
-      sql`${application.maxStageReached} >= ${rank(args.stage)}`,
+      inCandidateVertical,
+      applicationRule.VERTICAL_FROM_STAGE(args),
     )!,
   SUBMITTED_TO_ME: (args) =>
     and(
       inArray(application.verticalId, verticalsOf(args)),
-      eq(application.teamLeadId, args.me),
-      sql`${application.maxStageReached} >= ${rank('SUBMITTED_TO_TL')}`,
+      inCandidateVertical,
+      applicationRule.SUBMITTED_TO_ME(args),
     )!,
 } satisfies ScopeAdapter<'application'>;
 
-const hasApplication = (predicate: SQL) =>
-  sql`${candidate.id} in (select ${application.candidateId} from ${application} where ${isNull(application.deletedAt)} and ${predicate})`;
+/** One arm per vertical keeps both verticals as constants, so each arm stays a plain semi-join on `application_candidate_*` indexes. */
+const throughApplication = (
+  args: ScopeArgs,
+  rule: SQL,
+  candidateOwn?: SQL,
+): SQL =>
+  or(
+    ...verticalsOf(args).map((verticalId) =>
+      and(
+        eq(candidate.verticalId, verticalId),
+        or(
+          candidateOwn,
+          sql`${candidate.id} in (select ${application.candidateId} from ${application} where ${isNull(application.deletedAt)} and ${eq(application.verticalId, verticalId)} and ${rule})`,
+        ),
+      )!,
+    ),
+  ) ?? sql`false`;
 
-/** Every arm is bound to the candidate's current vertical, so a transferred candidate vanishes from the old vertical (D144); older applications count even after they ended (D52). */
+/** Every arm is bound to the candidate's current vertical on both sides, so a transferred candidate vanishes from the old vertical (D144) and an old-vertical application grants nothing; applications of that vertical still count after they ended (D52). */
 const candidateScope = {
   resource: 'candidate',
   VERTICAL: (args) => inArray(candidate.verticalId, verticalsOf(args)),
   OWN: (args) =>
-    and(
-      inArray(candidate.verticalId, verticalsOf(args)),
-      or(
-        eq(candidate.sourcerId, args.me),
-        eq(candidate.ownerId, args.me),
-        hasApplication(applicationScope.OWN(args)),
-      ),
-    )!,
+    throughApplication(
+      args,
+      applicationRule.OWN(args),
+      or(eq(candidate.sourcerId, args.me), eq(candidate.ownerId, args.me)),
+    ),
   VERTICAL_FROM_STAGE: (args) =>
-    and(
-      inArray(candidate.verticalId, verticalsOf(args)),
-      hasApplication(applicationScope.VERTICAL_FROM_STAGE(args)),
-    )!,
+    throughApplication(args, applicationRule.VERTICAL_FROM_STAGE(args)),
   SUBMITTED_TO_ME: (args) =>
-    and(
-      inArray(candidate.verticalId, verticalsOf(args)),
-      hasApplication(applicationScope.SUBMITTED_TO_ME(args)),
-    )!,
+    throughApplication(args, applicationRule.SUBMITTED_TO_ME(args)),
 } satisfies ScopeAdapter<'candidate'>;
 
 /** Pool status is computed over all applications, so only full-scope readers get it; the other kinds are false (decision 10, B-2). */
@@ -154,4 +197,119 @@ export function candidateListScopes(ctx: AuthContext): CandidateListScopes {
     vacancy: vacancyReadWhere(ctx),
     pool: candidatePoolVisibleWhere(ctx),
   };
+}
+
+export interface CandidateCardScopes {
+  readonly candidate: SQL;
+  readonly application: SQL;
+  readonly pool: SQL;
+  readonly contacts: SQL | null;
+}
+
+export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
+  return {
+    candidate: candidateReadWhere(ctx),
+    application: applicationReadWhere(ctx),
+    pool: candidatePoolVisibleWhere(ctx),
+    contacts: candidateContactsWhere(ctx),
+  };
+}
+
+declare const visibleCandidate: unique symbol;
+/** Produced only by `findVisibleCandidateOrThrow`; `timelineIds` are built on the server from `merged_into_id`, never from input (B-1). */
+export interface VisibleCandidate {
+  readonly id: string;
+  readonly verticalId: string;
+  readonly sourcerId: string;
+  readonly ownerId: string;
+  readonly version: number;
+  readonly timelineIds: readonly string[];
+  readonly [visibleCandidate]: true;
+}
+
+/** Row twin of `candidatePoolVisibleWhere`: GLOBAL, VERTICAL in the candidate vertical, or OWN as its sourcer or owner (R-5). */
+export function seesCandidatePool(
+  ctx: AuthContext,
+  row: Pick<VisibleCandidate, 'verticalId' | 'sourcerId' | 'ownerId'>,
+): boolean {
+  return (ctx.grants.get('candidate.read') ?? []).some(
+    ({ scope, verticalIds }) => {
+      if (scope.kind === 'GLOBAL') return true;
+      if (
+        verticalIds === 'ALL' ||
+        !verticalIds.some((id) => id === row.verticalId)
+      )
+        return false;
+      if (scope.kind === 'VERTICAL') return true;
+      return (
+        scope.kind === 'OWN' &&
+        (row.sourcerId === ctx.userId || row.ownerId === ctx.userId)
+      );
+    },
+  );
+}
+
+const visibleRowSchema = z.object({
+  id: z.uuid(),
+  verticalId: z.uuid(),
+  sourcerId: z.uuid(),
+  ownerId: z.uuid(),
+  version: z.number().int(),
+  merged: z.array(z.uuid()),
+});
+
+/** Scoped single fetch for the timeline: no row means the same 404 as an unknown id, for every filter and cursor. */
+export async function findVisibleCandidateOrThrow(
+  ctx: AuthContext,
+  db: DbExecutor,
+  candidateId: string,
+): Promise<VisibleCandidate> {
+  const rows = await db.execute(sql`
+    select ${candidate.id} as id, ${candidate.verticalId} as "verticalId", ${candidate.sourcerId} as "sourcerId",
+      ${candidate.ownerId} as "ownerId", ${candidate.version} as version,
+      coalesce((select jsonb_agg(m.id) from ${candidate} m where m.merged_into_id = ${candidate.id}), '[]'::jsonb) as merged
+    from ${candidate}
+    where ${candidate.id} = ${candidateId}::uuid and ${candidateReadWhere(ctx)}
+  `);
+  const row = rows[0];
+  if (!row) throw new NotFoundError();
+  const { merged, ...rest } = visibleRowSchema.parse(row);
+  const timelineIds: readonly string[] = [rest.id, ...merged];
+  const visible = { ...rest, timelineIds };
+  return visible as VisibleCandidate;
+}
+
+const seesAllVerticals = (ctx: AuthContext) =>
+  (ctx.grants.get('candidate.read') ?? []).some(
+    ({ scope }) => scope.kind === 'GLOBAL',
+  );
+
+/**
+ * Events a card may show: its own candidate ids (merged losers included), a type allowlist, GENERAL sensitivity only,
+ * and an application event only when the caller may open that application (B-1, D52, ADR-003). Flag events need pool visibility (N-13).
+ * An `application.*` event without an application id is hidden from everyone (L-1). After a transfer, candidate-level events
+ * of the old vertical stay with Admin only (D146): others read events stamped with the candidate's current vertical.
+ */
+export function candidateEventReadWhere(
+  ctx: AuthContext,
+  visible: VisibleCandidate,
+): SQL {
+  return and(
+    inArray(entityEvent.candidateId, [...visible.timelineIds]),
+    inArray(
+      entityEvent.type,
+      historyTypes('all', seesCandidatePool(ctx, visible)),
+    ),
+    eq(entityEvent.sensitivity, 'GENERAL'),
+    or(
+      and(
+        isNull(entityEvent.applicationId),
+        notLike(entityEvent.type, 'application.%'),
+        seesAllVerticals(ctx)
+          ? undefined
+          : eq(entityEvent.verticalId, visible.verticalId),
+      ),
+      sql`exists (select 1 from ${application} where ${application.id} = ${entityEvent.applicationId} and ${applicationReadWhere(ctx)})`,
+    ),
+  )!;
 }

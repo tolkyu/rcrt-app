@@ -16,7 +16,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { usePathname } from 'next/navigation';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { Button } from '@/components/ui/button';
-import { LoadBoundary } from '@/components/ui/load-boundary';
 import { mobileNav, navItemsByIds, type NavItemId } from '@/lib/nav';
 import { PREFERENCE_COOKIES, writePreference } from '@/lib/preference-cookie';
 import { cn } from '@/lib/utils';
@@ -24,26 +23,13 @@ import type { VerticalOption } from '@/lib/vertical-filter';
 import { ApiError } from '@/lib/api-client';
 import { BottomNav } from './bottom-nav';
 import { BrandMark } from './brand';
+import { HeaderSwitcher, type SwitcherKind } from './header-switcher';
 import { Sidebar } from './sidebar';
 import { UserMenu } from './user-menu';
 
 const loadTabletMenu = () => import('./tablet-menu');
 const TabletMenu = lazy(() =>
   loadTabletMenu().then((module) => ({ default: module.TabletMenu })),
-);
-
-/** The switcher exists only on the dashboard and «Вакансії», so no other route carries it (PERF-04). */
-const VerticalSwitcher = lazy(() =>
-  import('./vertical-switcher').then((module) => ({
-    default: module.VerticalSwitcher,
-  })),
-);
-
-/** Only «Вакансії» mirrors the URL filter; the list filter code stays out of every other route's initial JavaScript (PERF-04). */
-const VacanciesVerticalSwitcher = lazy(() =>
-  import('./vacancies-vertical-switcher').then((module) => ({
-    default: module.VacanciesVerticalSwitcher,
-  })),
 );
 
 const MfaRecovery = lazy(() =>
@@ -61,7 +47,7 @@ export interface AppShellProps {
 }
 
 /**
- * App frame (UI-04, wireframes/app-shell.md): ≥1024 sidebar 240 / rail 72, 768–1023 off-canvas sheet,
+ * App frame (UI-04, errata §7): ≥1024 sidebar 248 / rail 64, 768–1023 off-canvas sheet,
  * <768 compact top bar + bottom nav. Search and bell stay hidden until Phases 2 and 5 ship them (Q-42).
  */
 export function AppShell({
@@ -110,6 +96,15 @@ export function AppShell({
     [queryClient],
   );
 
+  const switcherKind: SwitcherKind | null =
+    verticals.length === 0
+      ? null
+      : pathname === '/'
+        ? 'dashboard'
+        : pathname === '/vacancies'
+          ? 'vacancies'
+          : null;
+
   const toggleCollapsed = () => {
     const next = !collapsed;
     setCollapsed(next);
@@ -136,12 +131,12 @@ export function AppShell({
       <div
         className={cn(
           'flex min-h-dvh min-w-0 flex-col',
-          collapsed ? 'lg:pl-18' : 'lg:pl-60',
+          collapsed ? 'lg:pl-(--shell-rail)' : 'lg:pl-(--shell-sidebar)',
         )}
       >
         <header
           data-app-header=""
-          className="border-border bg-surface sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b px-3 md:h-16 md:gap-3 md:px-6"
+          className="border-border bg-surface sticky top-0 z-20 flex h-(--shell-header) shrink-0 items-center gap-2 border-b px-3 md:gap-3 md:px-6"
         >
           <Button
             variant="ghost"
@@ -187,29 +182,14 @@ export function AppShell({
           >
             <BrandMark />
           </Link>
-          {verticals.length > 0 && pathname === '/' && (
+          {switcherKind && (
             <div className="hidden md:block">
-              <LoadBoundary fallback={null}>
-                <Suspense fallback={null}>
-                  <VerticalSwitcher
-                    verticals={verticals}
-                    value={vertical}
-                    onChange={changeVertical}
-                  />
-                </Suspense>
-              </LoadBoundary>
-            </div>
-          )}
-          {verticals.length > 0 && pathname === '/vacancies' && (
-            <div className="hidden md:block">
-              <LoadBoundary fallback={null}>
-                <Suspense fallback={null}>
-                  <VacanciesVerticalSwitcher
-                    verticals={verticals}
-                    onChange={changeVertical}
-                  />
-                </Suspense>
-              </LoadBoundary>
+              <HeaderSwitcher
+                kind={switcherKind}
+                verticals={verticals}
+                value={vertical}
+                onChange={changeVertical}
+              />
             </div>
           )}
           <div className="ml-auto flex items-center gap-1 md:gap-2">

@@ -285,14 +285,14 @@ test.describe('vacancy chips and the lazy tooltip [UI-F2]', () => {
     );
 
   for (const status of ['OPEN', 'ON_HOLD'] as const) {
-    test(`the ${status} chip is a one-line pill`, async ({ page }) => {
+    test(`the ${status} chip is a one-line chip with a 6 px radius`, async ({
+      page,
+    }) => {
       await openHydrated(page, `/vacancies?status=${status}`);
       const chip = visibleChip(page, t.vacancies.status[status]);
       await expect(chip).toBeVisible();
       expect(await styleOf(chip, 'white-space')).toBe('nowrap');
-      expect(
-        parseFloat(await styleOf(chip, 'border-top-left-radius')),
-      ).toBeGreaterThan(1000);
+      expect(parseFloat(await styleOf(chip, 'border-top-left-radius'))).toBe(6);
       expect((await chip.boundingBox())!.height).toBeLessThanOrEqual(28);
     });
   }

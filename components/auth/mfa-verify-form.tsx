@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useState } from 'react';
+import { selectClass } from '@/components/ui/filter-select';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { apiRequest } from '@/lib/api-client';
@@ -36,7 +37,7 @@ export function MfaVerifyForm({
               id="totp-factor"
               value={factorId}
               onChange={(event) => setFactorId(event.target.value)}
-              className="border-input bg-surface text-foreground h-11 rounded-lg border px-3 text-base md:h-10 md:text-sm"
+              className={selectClass}
             >
               {factors.map((factor, index) => (
                 <option key={factor.id} value={factor.id}>

@@ -7,12 +7,20 @@ runs:
       shell: bash
       run: |
         mkdir -p .cache
-        # Image pulls fail now and then; a second start on a clean stack is not a test retry.
-        for attempt in 1 2; do
+        # Image pulls fail now and then; another start on a clean stack is not a test retry. The log holds credentials, so only a fixed reason is printed.
+        for attempt in 1 2 3; do
           if pnpm exec supabase start > .cache/supabase-start.log 2>&1; then exit 0; fi
+          reason=unknown
+          if grep -qiE 'toomanyrequests|rate exceeded|429' .cache/supabase-start.log; then reason=registry-rate-limit
+          elif grep -qiE 'unhealthy|health check' .cache/supabase-start.log; then reason=container-unhealthy
+          elif grep -qiE 'address already in use|port is already allocated' .cache/supabase-start.log; then reason=port-busy
+          elif grep -qiE 'timeout|timed out|connection reset|EOF|no such host' .cache/supabase-start.log; then reason=network
+          fi
+          echo "Local Supabase start attempt $attempt failed: $reason"
           pnpm exec supabase stop --no-backup > /dev/null 2>&1 || true
+          sleep $((attempt * 20))
         done
-        echo 'Local Supabase startup failed twice; credential-bearing startup output is not published.'
+        echo 'Local Supabase startup failed; credential-bearing startup output is not published.'
         exit 1
     - shell: bash
       run: pnpm exec tsx scripts/ci-env.ts
