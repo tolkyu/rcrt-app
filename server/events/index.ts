@@ -7,6 +7,7 @@ import {
 import type { WriteContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
 import { changeFeed, entityEvent, entityEventPii } from '../db/schema';
+import { validateVacancyHistoryWrite } from './vacancy-history';
 
 const id = z.uuid();
 const roleRef = z
@@ -177,6 +178,8 @@ export async function appendEvent<T extends EventType>(
 ): Promise<bigint> {
   const data = envelopeSchema.parse(draft);
   const payload = EVENT_PAYLOADS[data.type].parse(data.payload);
+  const pii = data.type === 'vacancy.updated' && data.pii !== null
+    ? validateVacancyHistoryWrite({ ...data, payload }) : data.pii;
   const actorId = ctx.auth?.userId ?? null;
   const [row] = await tx
     .insert(entityEvent)
@@ -198,8 +201,8 @@ export async function appendEvent<T extends EventType>(
     })
     .returning({ id: entityEvent.id });
   const eventId = row!.id;
-  if (data.pii && Object.keys(data.pii).length > 0) {
-    await tx.insert(entityEventPii).values({ eventId, data: data.pii });
+  if (pii && Object.keys(pii).length > 0) {
+    await tx.insert(entityEventPii).values({ eventId, data: pii });
   }
   return eventId;
 }

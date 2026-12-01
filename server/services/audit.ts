@@ -31,6 +31,7 @@ import {
 import { listUserOptions } from '../repositories/user';
 import { rateLimitSecret } from '../config/runtime';
 import { consumeSearchRateLimit } from '../security/rate-limit';
+import { projectVacancyUpdatedAudit } from '../../lib/schemas/vacancy-history';
 
 /** Detail keys whose value is a user id that the record view names (`vertical.tl_priority_changed`). */
 const USER_DETAIL_KEYS = ['teamLead'] as const;
@@ -111,7 +112,12 @@ export async function getAuditRecord(
   if (id > MAX_BIGINT_ID) throw new NotFoundError();
   const row = await findAuditRecord(ctx.db, id);
   if (!row) throw new NotFoundError();
-  const details = storedJson.parse(row.details ?? null);
+  const projected = row.action === 'vacancy.updated'
+    ? row.entityType === 'vacancy' && uuid.safeParse(row.entityId).success && row.candidateId === null
+      ? projectVacancyUpdatedAudit({ before: row.before, after: row.after, details: row.details })
+      : { before: null, after: null, details: null }
+    : { before: storedJson.parse(row.before ?? null), after: storedJson.parse(row.after ?? null), details: storedJson.parse(row.details ?? null) };
+  const details = storedJson.parse(projected.details);
   const userIds =
     details && typeof details === 'object' && !Array.isArray(details)
       ? USER_DETAIL_KEYS.map((key) => details[key]).filter(
@@ -121,8 +127,8 @@ export async function getAuditRecord(
   const names = userIds.length ? await findUserNames(ctx.db, userIds) : [];
   return {
     ...toEntry(row),
-    before: storedJson.parse(row.before ?? null),
-    after: storedJson.parse(row.after ?? null),
+    before: projected.before,
+    after: projected.after,
     details,
     userAgent: row.userAgent,
     requestId: row.requestId,
