@@ -54,7 +54,7 @@ export function DisabledReason({
 }: {
   reason: string;
   disabled?: boolean;
-  /** Keeps the reason's line (and gap) while the action is enabled, so the layout around it does not jump. */
+  /** Keeps the reason's lines as they wrap (and the gap) while the action is enabled, so the layout around it does not jump. */
   reserveSpace?: boolean;
   className?: string;
   children: ReactElement<ActionProps>;
@@ -98,10 +98,9 @@ export function DisabledReason({
         reserveSpace && (
           <span
             aria-hidden="true"
-            className="invisible hidden text-xs [@media(hover:none)]:block"
-          >
-            &nbsp;
-          </span>
+            data-reason={reason}
+            className="invisible hidden text-xs before:content-[attr(data-reason)] [@media(hover:none)]:block"
+          />
         )
       )}
     </span>

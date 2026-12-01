@@ -237,7 +237,7 @@ function VacancyOverviewContent({
         >
           <p>{t('shareFailed')}</p>
           <Input
-            className="mt-2 text-base md:text-base"
+            className="mt-2 md:pointer-fine:text-base"
             aria-label={t('shareLinkLabel')}
             readOnly
             value={failedUrl}
