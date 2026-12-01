@@ -1089,6 +1089,10 @@ test.describe('admin@demo', () => {
     isMobile,
   }) => {
     await openHydrated(page, '/vacancies');
+    if (!isMobile)
+      // The row menu joins the tab order once its code has loaded.
+      for (const row of [0, 1])
+        await expect(rowMenu(rowsOf(page, false).nth(row))).toBeVisible();
     await search(page).focus();
     await page.keyboard.press('Tab');
     await expect(verticalFilter(page)).toBeFocused();

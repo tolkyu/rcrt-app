@@ -1,0 +1,157 @@
+[
+  {
+    "operation": "listCandidates",
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "listCandidates",
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listCandidates",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "listCandidates",
+    "name": "Head Recruiter reads the Гемблінг vertical with status and no contacts",
+    "as": "head_recruiter_gambling",
+    "status": 200,
+    "script": "candidates-head-gambling"
+  },
+  {
+    "operation": "listCandidates",
+    "name": "source filter intersects with the scope",
+    "as": "head_recruiter_gambling",
+    "query": {
+      "source": ["DJINNI", "TELEGRAM"]
+    },
+    "status": 200,
+    "script": "candidates-head-source"
+  },
+  {
+    "operation": "listCandidates",
+    "name": "Team Lead reads only candidates submitted to him, without status",
+    "as": "tl_vasyl",
+    "status": 200,
+    "script": "candidates-tl-vasyl"
+  },
+  {
+    "operation": "listCandidates",
+    "name": "Team Lead cannot filter by the pool",
+    "as": "tl_vasyl",
+    "query": {
+      "poolOnly": "true"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "poolOnly",
+        "code": "not_available"
+      }
+    ]
+  },
+  {
+    "operation": "listCandidates",
+    "name": "HR reads only candidates that reached Polygraph",
+    "as": "hr",
+    "status": 200,
+    "script": "candidates-hr"
+  },
+  {
+    "operation": "listCandidates",
+    "name": "Recruiter in Крипто reads only his vertical, with the transferred candidate",
+    "as": "recruiter_crypto",
+    "status": 200,
+    "script": "candidates-recruiter-crypto"
+  },
+  {
+    "operation": "searchCandidates",
+    "name": "Head Recruiter finds a candidate by phone",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "q": "+38 000 000 0001"
+    },
+    "status": 200,
+    "script": "candidates-search-found"
+  },
+  {
+    "operation": "searchCandidates",
+    "name": "Team Lead gets no match by phone",
+    "as": "tl_vasyl",
+    "body": {
+      "q": "380000000001"
+    },
+    "status": 200,
+    "script": "candidates-search-empty"
+  },
+  {
+    "operation": "searchCandidates",
+    "name": "Team Lead finds the same candidate by name",
+    "as": "tl_vasyl",
+    "body": {
+      "q": "бондаренко"
+    },
+    "status": 200,
+    "script": "candidates-search-found"
+  },
+  {
+    "operation": "searchCandidates",
+    "name": "HR gets no match for a candidate outside Polygraph",
+    "as": "hr",
+    "body": {
+      "q": "Мельник"
+    },
+    "status": 200,
+    "script": "candidates-search-empty"
+  },
+  {
+    "operation": "searchCandidates",
+    "name": "a name shorter than 3 characters",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "q": "Іг"
+    },
+    "status": 400,
+    "code": "SEARCH_QUERY_TOO_SHORT",
+    "errors": [
+      {
+        "path": "body.q",
+        "code": "too_short"
+      }
+    ]
+  },
+  {
+    "operation": "searchCandidates",
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "body": {
+      "q": "Бондаренко"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getCandidateFilterOptions",
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getCandidateFilterOptions",
+    "name": "Team Lead sees only his own vertical, owners and vacancy",
+    "as": "tl_vasyl",
+    "status": 200,
+    "script": "candidates-options-tl"
+  }
+]

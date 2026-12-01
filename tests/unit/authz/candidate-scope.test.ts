@@ -1,0 +1,241 @@
+import { PgDialect } from 'drizzle-orm/pg-core';
+import { describe, expect, it } from 'vitest';
+import {
+  applicationReadWhere,
+  candidateContactsWhere,
+  candidatePoolVisibleWhere,
+  candidateReadWhere,
+  candidateSearchWhere,
+  canSeeCandidatePool,
+  candidateVerticalOptionsWhere,
+} from '@/server/authz/candidate-scope';
+import type { BuiltinRole } from '@/server/authz/types';
+import { contextFor, CRYPTO, GAMBLING, ME, roleContext } from './fixtures';
+
+const dialect = new PgDialect();
+const render = (where: Parameters<typeof dialect.sqlToQuery>[0]) =>
+  dialect.sqlToQuery(where);
+const read = (role: BuiltinRole) =>
+  render(candidateReadWhere(roleContext(role)));
+const THROUGH_APPLICATION = 'in (select "app"."application"."candidate_id"';
+
+describe('candidate.read scope predicates [VIS-01, ADR-021 §Scope builders]', () => {
+  it.each([
+    'ADMIN',
+    'HEAD_RECRUITER',
+    'RECRUITER',
+    'HEAD_HR',
+    'HR',
+    'TEAM_LEAD',
+  ] as const)(
+    '%s never matches a deleted, merged-away or purged candidate',
+    (role) => {
+      const { sql } = read(role);
+      expect(sql).toContain('"deleted_at" is null');
+      expect(sql).toContain('"merged_into_id" is null');
+      expect(sql).toContain('"purged_at" is null');
+    },
+  );
+
+  it('Admin reads every vertical', () => {
+    const query = read('ADMIN');
+    expect(query.sql).toContain('and true');
+    expect(query.params).toEqual([]);
+  });
+
+  it('Admin without TOTP reads nothing', () => {
+    const ctx = roleContext('ADMIN', 'aal1');
+    expect(render(candidateReadWhere(ctx)).sql).toContain('and false');
+    expect(candidateContactsWhere(ctx)).toBeNull();
+    expect(canSeeCandidatePool(ctx)).toBe(false);
+  });
+
+  it('Head Recruiter reads the vertical, with no application probe', () => {
+    const query = read('HEAD_RECRUITER');
+    expect(query.sql).toContain('"vertical_id" in ($');
+    expect(query.sql).not.toContain(THROUGH_APPLICATION);
+    expect(query.params).toEqual([GAMBLING]);
+  });
+
+  it('Recruiter reads own candidates: sourcer, owner or an application he owns or sourced, in the role vertical', () => {
+    const query = read('RECRUITER');
+    expect(query.sql).toContain('"sourcer_id" = $');
+    expect(query.sql).toContain('"owner_id" = $');
+    expect(query.sql).toContain(THROUGH_APPLICATION);
+    expect(query.params.filter((p) => p === ME)).toHaveLength(4);
+    expect(query.params.filter((p) => p === GAMBLING)).toHaveLength(2);
+  });
+
+  it.each(['HEAD_HR', 'HR'] as const)(
+    '%s reads only candidates with an application that reached Polygraph (rank 5), ended or not',
+    (role) => {
+      const query = read(role);
+      expect(query.sql).toContain(THROUGH_APPLICATION);
+      expect(query.sql).toContain('"max_stage_reached" >= 5');
+      expect(query.sql).not.toContain('"closed_at"');
+      expect(query.params).not.toContain(ME);
+    },
+  );
+
+  it('Team Lead reads only candidates submitted to him (rank 3), ended or not', () => {
+    const query = read('TEAM_LEAD');
+    expect(query.sql).toContain('"team_lead_id" = $');
+    expect(query.sql).toContain('"max_stage_reached" >= 3');
+    expect(query.sql).not.toContain('"closed_at"');
+    expect(query.params).toContain(ME);
+  });
+
+  it('Finance reads nothing', () => {
+    expect(read('FINANCE').sql).toContain('and false');
+  });
+
+  it('mixed roles OR their grants and keep each one in its own vertical', () => {
+    const ctx = contextFor([
+      { role: 'RECRUITER', verticalId: GAMBLING },
+      { role: 'HR', verticalId: CRYPTO },
+    ]);
+    const query = render(candidateReadWhere(ctx));
+    expect(query.sql).toContain(' or ');
+    expect(query.sql).toContain('>= 5');
+    expect(query.params).toContain(GAMBLING);
+    expect(query.params).toContain(CRYPTO);
+  });
+
+  it('a user with no role reads nothing', () => {
+    expect(render(candidateReadWhere(contextFor([]))).sql).toContain(
+      'and false',
+    );
+  });
+});
+
+describe('application.read scope predicates [D52]', () => {
+  it.each([
+    ['ADMIN', 'true'],
+    ['FINANCE', 'false'],
+  ] as const)('%s: %s', (role, fragment) => {
+    expect(render(applicationReadWhere(roleContext(role))).sql).toContain(
+      `and ${fragment}`,
+    );
+  });
+
+  it('Head Recruiter, Recruiter, HR and Team Lead each keep their own arm and never see deleted applications', () => {
+    const arms = {
+      HEAD_RECRUITER: '"vertical_id" in ($',
+      RECRUITER: '"owner_id" = $',
+      HR: '"max_stage_reached" >= 5',
+      TEAM_LEAD: '"team_lead_id" = $',
+    } as const;
+    for (const [role, arm] of Object.entries(arms)) {
+      const { sql } = render(
+        applicationReadWhere(roleContext(role as keyof typeof arms)),
+      );
+      expect(sql, role).toContain(arm);
+      expect(sql, role).toContain('"deleted_at" is null');
+    }
+  });
+});
+
+describe('contacts and pool visibility [D20, D48, ADR-021 decision 10]', () => {
+  it.each([
+    ['ADMIN', true],
+    ['HEAD_RECRUITER', true],
+    ['RECRUITER', true],
+    ['HEAD_HR', true],
+    ['HR', true],
+    ['TEAM_LEAD', false],
+    ['FINANCE', false],
+  ] as const)('%s contacts grant: %s', (role, granted) => {
+    expect(candidateContactsWhere(roleContext(role)) !== null).toBe(granted);
+  });
+
+  it.each([
+    ['ADMIN', true],
+    ['HEAD_RECRUITER', true],
+    ['RECRUITER', true],
+    ['HEAD_HR', false],
+    ['HR', false],
+    ['TEAM_LEAD', false],
+    ['FINANCE', false],
+  ] as const)('%s may filter and see pool status: %s', (role, allowed) => {
+    expect(canSeeCandidatePool(roleContext(role))).toBe(allowed);
+  });
+
+  it('pool status is false for application-only readers and row-local for a Recruiter', () => {
+    for (const role of ['HEAD_HR', 'HR', 'TEAM_LEAD', 'FINANCE'] as const)
+      expect(render(candidatePoolVisibleWhere(roleContext(role))).sql).toBe(
+        'false',
+      );
+    const recruiter = render(
+      candidatePoolVisibleWhere(roleContext('RECRUITER')),
+    );
+    expect(recruiter.sql).toContain('"sourcer_id" = $');
+    expect(recruiter.sql).not.toContain(THROUGH_APPLICATION);
+    expect(render(candidatePoolVisibleWhere(roleContext('ADMIN'))).sql).toBe(
+      'true',
+    );
+  });
+
+  it('a Team Lead who is also a Recruiter elsewhere sees pool status only there', () => {
+    const ctx = contextFor([
+      { role: 'TEAM_LEAD', verticalId: GAMBLING },
+      { role: 'RECRUITER', verticalId: CRYPTO },
+    ]);
+    const query = render(candidatePoolVisibleWhere(ctx));
+    expect(query.params).toContain(CRYPTO);
+    expect(query.params).not.toContain(GAMBLING);
+  });
+
+  it('vertical options follow the same grants', () => {
+    expect(
+      render(candidateVerticalOptionsWhere(roleContext('ADMIN'))).sql,
+    ).toBe('true');
+    expect(
+      render(candidateVerticalOptionsWhere(roleContext('FINANCE'))).sql,
+    ).toBe('false');
+    expect(
+      render(candidateVerticalOptionsWhere(roleContext('TEAM_LEAD'))).params,
+    ).toEqual([GAMBLING]);
+  });
+});
+
+describe('search predicate [D20, D143, ADR-021 §Search]', () => {
+  const text = { kind: 'TEXT', text: 'ігор' } as const;
+  const phone = { kind: 'PHONE', digits: '380501234567' } as const;
+
+  it('Team Lead matches names only, and a phone query matches nothing', () => {
+    const ctx = roleContext('TEAM_LEAD');
+    const query = render(candidateSearchWhere(ctx, text)!);
+    expect(query.sql).toContain('"search_name" like $');
+    expect(query.sql).not.toContain('search_contacts');
+    expect(candidateSearchWhere(ctx, phone)).toBeNull();
+  });
+
+  it.each(['ADMIN', 'HEAD_RECRUITER', 'RECRUITER', 'HEAD_HR', 'HR'] as const)(
+    '%s matches contacts only inside the contacts scope',
+    (role) => {
+      const ctx = roleContext(role);
+      const named = render(candidateSearchWhere(ctx, text)!);
+      expect(named.sql).toContain('"search_name" like $');
+      expect(named.sql).toContain('"search_contacts" like $');
+      const phoned = render(candidateSearchWhere(ctx, phone)!);
+      expect(phoned.sql).not.toContain('search_name');
+      expect(phoned.sql).toContain('"search_contacts" like $');
+      expect(phoned.params[0]).toBe('%380501234567%');
+    },
+  );
+
+  it('Finance and a user without roles have no contacts arm', () => {
+    for (const ctx of [roleContext('FINANCE'), contextFor([])])
+      expect(candidateSearchWhere(ctx, phone)).toBeNull();
+  });
+
+  it('escapes LIKE wildcards in the text', () => {
+    const query = render(
+      candidateSearchWhere(roleContext('ADMIN'), {
+        kind: 'TEXT',
+        text: '50%_a\\',
+      })!,
+    );
+    expect(query.params[0]).toBe('%50\\%\\_a\\\\%');
+  });
+});

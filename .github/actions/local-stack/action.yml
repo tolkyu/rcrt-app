@@ -7,14 +7,17 @@ runs:
       shell: bash
       run: |
         mkdir -p .cache
-        if ! pnpm exec supabase start > .cache/supabase-start.log 2>&1; then
-          echo 'Local Supabase startup failed; credential-bearing startup output is not published.'
-          exit 1
-        fi
+        # Image pulls fail now and then; a second start on a clean stack is not a test retry.
+        for attempt in 1 2; do
+          if pnpm exec supabase start > .cache/supabase-start.log 2>&1; then exit 0; fi
+          pnpm exec supabase stop --no-backup > /dev/null 2>&1 || true
+        done
+        echo 'Local Supabase startup failed twice; credential-bearing startup output is not published.'
+        exit 1
     - shell: bash
       run: pnpm exec tsx scripts/ci-env.ts
     - name: Migrate and seed local application and Auth
       shell: bash
       env:
         APP_ENV: local
-      run: pnpm db:migrate && pnpm db:provision:local && pnpm db:seed && pnpm db:seed:auth && pnpm db:seed:vacancies
+      run: pnpm db:migrate && pnpm db:provision:local && pnpm db:seed && pnpm db:seed:auth && pnpm db:seed:vacancies && pnpm db:seed:candidates
