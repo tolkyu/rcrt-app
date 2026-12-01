@@ -72,7 +72,7 @@ export function AuditActionPicker({
               {codes.map((code) => (
                 <label
                   key={code}
-                  className="hover:bg-accent flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm"
+                  className="hover:bg-muted flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm"
                 >
                   <input
                     type="checkbox"

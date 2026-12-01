@@ -4,4 +4,11 @@ runs:
   using: composite
   steps:
     - shell: bash
-      run: pnpm exec playwright install --with-deps chromium
+      run: |
+        # Without --with-deps: the runner image ships the libraries of its own Chrome, and Ubuntu mirrors fail too often.
+        for attempt in 1 2 3; do
+          if timeout 180 pnpm exec playwright install chromium; then exit 0; fi
+          echo "Browser install attempt $attempt failed"
+          sleep $((attempt * 20))
+        done
+        exit 1

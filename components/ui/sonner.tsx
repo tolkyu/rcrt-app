@@ -33,7 +33,7 @@ function ToastFallback() {
       style={{ zIndex: 'var(--z-toast)' }}
     >
       {notice && (
-        <div className="bg-surface text-foreground border-border flex items-start gap-3 rounded-lg border p-3 shadow-lg">
+        <div className="bg-surface text-foreground border-border flex items-start gap-3 rounded-lg border p-3 shadow-md">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <p className="text-sm leading-5 font-semibold [overflow-wrap:anywhere]">
               {notice.title}
