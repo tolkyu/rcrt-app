@@ -331,7 +331,7 @@ for (const mobile of [false, true])
           // A failed test restarts its worker; fixed per-group checkpoints retain earlier samples.
           await writeFile(
             `.cache/d117-perf-${device}-${route}.json`,
-            `${JSON.stringify({ route, device, samples }, null, 2)}\n`,
+            `${JSON.stringify({ probeVersion: 1, route, device, samples }, null, 2)}\n`,
           );
         }
       }

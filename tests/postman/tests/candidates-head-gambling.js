@@ -33,3 +33,6 @@ pm.test('a row carries no contact data', () => {
   );
   pm.expect(pm.response.text()).to.not.match(/example\.com|@/);
 });
+const named = (name) => items.find((c) => c.fullName === name);
+pm.collectionVariables.set('candidate_ihor_id', named('Ігор Бондаренко').id);
+pm.collectionVariables.set('candidate_routed_id', named('Роман Сидоренко').id);
