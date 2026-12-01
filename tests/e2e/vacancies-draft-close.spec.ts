@@ -152,6 +152,34 @@ test.describe('cancel and delete dialogs of own drafts [STORY-VAC-01-1, VAC-01, 
     expect(sent).toEqual([]);
   });
 
+  test('a row `⋯` is offered only once its code can answer: a press before that is never lost [hydration]', async ({
+    page,
+  }) => {
+    let holding!: () => void;
+    const held = new Promise<void>((resolve) => (holding = resolve));
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/_next\/static\/chunks\/.+\.js$/, async (route) => {
+      const response = await route.fetch();
+      if (!(await response.text()).includes('draft.actions.menuLabel'))
+        return route.fulfill({ response });
+      holding();
+      await gate;
+      return route.fulfill({ response });
+    });
+    await page.goto(draftListPath());
+    await held;
+    await expect(
+      page
+        .getByRole('link', { name: spare.title, exact: true })
+        .filter({ visible: true }),
+    ).toBeVisible();
+    await expect(menuButton(page, spare.title)).toHaveCount(0);
+    release();
+    await menuButton(page, spare.title).click();
+    await expect(menuItem(page, ta.cancel)).toBeVisible();
+  });
+
   test('the delete dialog: the draft wording, no reason field, axe passes, the focus returns to `⋯` [ux §6.3]', async ({
     page,
   }, testInfo) => {
