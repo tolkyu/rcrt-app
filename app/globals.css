@@ -88,8 +88,8 @@
   --yellow: var(--chart-4);
 
   --shadow-color-sm: light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.3));
-  --shadow-color-md: light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4));
-  --shadow-color-lg: light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.5));
+  --shadow-color-md: light-dark(rgb(15 23 42 / 0.08), rgb(0 0 0 / 0.4));
+  --shadow-color-lg: light-dark(rgb(15 23 42 / 0.16), rgb(0 0 0 / 0.5));
 
   --motion-scale: 0.96;
   --motion-scale-tooltip: 0.97;
@@ -219,7 +219,7 @@
 
   --shadow-sm: 0 1px 2px 0 var(--shadow-color-sm);
   --shadow-md: 0 4px 12px 0 var(--shadow-color-md);
-  --shadow-lg: 0 10px 32px 0 var(--shadow-color-lg);
+  --shadow-lg: 0 12px 32px 0 var(--shadow-color-lg);
 }
 
 /* Motion tokens (design-system §8): overriding --ease-out makes every existing `ease-out` class strong. */
@@ -241,7 +241,7 @@
 /* Radius and type scale: errata §6.1. Tailwind's text-base/sm/xs already match 16/24, 14/20, 12/16; the old text-display-* and text-heading-lg names stay and carry the v2 values. */
 @theme {
   --radius-xs: 2px;
-  --radius-sm: 4px;
+  --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;

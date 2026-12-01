@@ -2,9 +2,9 @@
 
 import { useId, type ReactNode } from 'react';
 import { Label } from '@/components/ui/label';
+import { fieldClass, fieldHeightClass } from './field-styles';
 
-export const selectClass =
-  'border-input bg-surface text-foreground h-11 w-full rounded-lg border px-3 text-base md:h-10 md:text-sm';
+export const selectClass = `${fieldClass} ${fieldHeightClass}`;
 
 /** Labelled native select shared by the list filters (native keeps the mobile picker and keyboard behaviour). */
 export function FilterSelect({

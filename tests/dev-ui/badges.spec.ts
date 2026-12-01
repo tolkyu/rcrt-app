@@ -38,13 +38,13 @@ test.describe('Badge [UI-F2]', () => {
     expect(all.filter((badge) => badge.shrink !== '0')).toEqual([]);
   });
 
-  test('chips are pills', async ({ page }) => {
+  test('chips have a 6 px radius', async ({ page }) => {
     const radii = await chips(page).evaluateAll((nodes) =>
       nodes.map((node) =>
         parseFloat(getComputedStyle(node).borderTopLeftRadius),
       ),
     );
-    expect(radii.filter((radius) => radius < 9999 / 2)).toEqual([]);
+    expect(radii.filter((radius) => radius !== 6)).toEqual([]);
   });
 
   test('the draft chip has a dashed border, the others a solid or no style', async ({
