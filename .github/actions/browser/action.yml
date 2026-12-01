@@ -4,4 +4,11 @@ runs:
   using: composite
   steps:
     - shell: bash
-      run: pnpm exec playwright install --with-deps chromium
+      run: |
+        # Package mirrors and the browser CDN fail now and then; nothing has been tested at this point.
+        for attempt in 1 2 3; do
+          if pnpm exec playwright install --with-deps chromium; then exit 0; fi
+          echo "Browser install attempt $attempt failed"
+          sleep $((attempt * 20))
+        done
+        exit 1
