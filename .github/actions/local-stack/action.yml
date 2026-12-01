@@ -18,6 +18,9 @@ runs:
           fi
           echo "Local Supabase start attempt $attempt failed: $reason"
           pnpm exec supabase stop --no-backup > /dev/null 2>&1 || true
+          # A start that died half-way keeps its containers and ports; the second registry avoids the pull limit of the first.
+          docker ps -aq --filter name=supabase_ | xargs -r docker rm -f > /dev/null 2>&1 || true
+          export SUPABASE_INTERNAL_IMAGE_REGISTRY=ghcr.io
           sleep $((attempt * 20))
         done
         echo 'Local Supabase startup failed; credential-bearing startup output is not published.'
