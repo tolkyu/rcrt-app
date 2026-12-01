@@ -24,8 +24,11 @@ import type {
   ContentDocs,
   FormContentHandle,
 } from '@/lib/vacancy-content-form';
+import type FormContent from './vacancy-form-content';
 
-const createContent = () => lazy(() => import('./vacancy-form-content'));
+let content: Promise<{ default: typeof FormContent }> | undefined;
+const loadContent = async () => (content ??= import('./vacancy-form-content'));
+const createContent = () => lazy(loadContent);
 
 /** Group «Опис і вимоги» of the create and draft forms (D117): the fields arrive in their own chunk, outside the route's initial JavaScript (PERF-04); while it loads, and when it fails, each field keeps its label and final height. */
 export function VacancyFormContentSlot(props: {
@@ -35,6 +38,7 @@ export function VacancyFormContentSlot(props: {
   handleRef: RefObject<FormContentHandle | null>;
   onAvailabilityChange?: (status: RichTextAvailability) => void;
 }) {
+  if (typeof window !== 'undefined') void loadContent().catch(() => undefined);
   const hydrated = useHydrated();
   const { onAvailabilityChange } = props;
   const t = useTranslations('vacancyForm');
@@ -59,6 +63,7 @@ export function VacancyFormContentSlot(props: {
     [attempt.key, onAvailabilityChange],
   );
   const retry = () => {
+    content = undefined;
     generation.current += 1;
     onAvailabilityChange?.('loading');
     setAttempt({ Content: createContent(), key: generation.current });

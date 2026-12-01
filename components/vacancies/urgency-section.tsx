@@ -6,8 +6,11 @@ import { FormField } from '@/components/ui/form-field';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
 import { useHydrated } from '@/lib/use-hydrated';
+import type UrgencyToggleComponent from './urgency-toggle';
 
-const UrgencyToggle = lazy(() => import('./urgency-toggle'));
+let toggle: Promise<{ default: typeof UrgencyToggleComponent }> | undefined;
+const loadToggle = () => (toggle ??= import('./urgency-toggle'));
+const UrgencyToggle = lazy(loadToggle);
 
 /** Same outer size as the real control (4 px padding around a 44 px, md 40 px, item), so the section does not jump when the chunk arrives. */
 const ControlPlaceholder = () => (
@@ -43,6 +46,7 @@ export function UrgencySection({
   Heading: 'h2' | 'h3';
   onRemoved: () => void;
 }) {
+  if (typeof window !== 'undefined') void loadToggle().catch(() => undefined);
   const hydrated = useHydrated();
   const t = useTranslations('vacancies.urgency');
   const sectionRef = useRef<HTMLElement>(null);
