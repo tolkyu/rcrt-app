@@ -2,11 +2,12 @@ import {
   BriefcaseBusiness,
   Settings,
   UserRound,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 import type { PermissionCode } from '@/server/authz/permissions';
 
-export type NavItemId = 'vacancies' | 'profile' | 'settings';
+export type NavItemId = 'vacancies' | 'candidates' | 'profile' | 'settings';
 
 export interface NavItem {
   readonly id: NavItemId;
@@ -56,7 +57,7 @@ export function visibleSettingsSections(permissions: ReadonlySet<string>) {
 
 /**
  * The single navigation config (UI-04, screens.md §1). Only sections that are built are listed (D28);
- * later phases add Головна, Кандидати, Календар (`bar`) and Статистика, Архів (`more`).
+ * later phases add Головна, Календар (`bar`) and Статистика, Архів (`more`).
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   {
@@ -66,6 +67,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     zone: 'main',
     mobile: 'bar',
     anyOf: ['vacancy.read'],
+  },
+  {
+    id: 'candidates',
+    href: '/candidates',
+    icon: Users,
+    zone: 'main',
+    mobile: 'bar',
+    anyOf: ['candidate.read'],
   },
   {
     id: 'profile',

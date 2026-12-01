@@ -143,6 +143,14 @@ export function handleVacancyQueryError(
     return;
   }
   const [root, id, part] = queryKey;
+  // Candidate reads need `candidate.read` alone, so a 404 or a withheld grant proves the access is gone; the reload lets the layout decide.
+  if (root === 'candidates') {
+    if (error.status === 404 || error.code === 'MFA_REQUIRED') {
+      purge(client, error, { queryKey: queryKeys.candidatesAll() });
+      recordAndReload(client, queryKey);
+    }
+    return;
+  }
   if (root === 'vacancies') {
     // The draft count has a string second segment and its own gate, so its error proves nothing about list access.
     const listRead = typeof id === 'object' && id !== null;

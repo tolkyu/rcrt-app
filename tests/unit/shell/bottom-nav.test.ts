@@ -63,6 +63,7 @@ describe('BottomNav: 4 slots + «Ще» sheet with the overflow and «Вийти
     const nav = renderNav('/settings/users', NAV_ITEMS);
     expect(hrefs(within(nav).getAllByRole('link'))).toEqual([
       '/vacancies',
+      '/candidates',
       '/profile',
       '/settings',
     ]);

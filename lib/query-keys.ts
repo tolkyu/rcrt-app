@@ -23,6 +23,16 @@ export const queryKeys = {
   /** Under `['vacancy', id]` so a write that refreshes the card refreshes the picker too. */
   vacancyAssignableRecruiters: (id: string) =>
     ['vacancy', id.toLowerCase(), 'assignable-recruiters'] as const,
+  /** Prefix of every candidate list, search and the filter options. */
+  candidatesAll: () => ['candidates'] as const,
+  candidates: (filters: Readonly<Record<string, unknown>>) =>
+    ['candidates', 'list', filters] as const,
+  /** `qHash` is an in-memory hash: the search text is never part of a key (ADR-021 B-6). */
+  candidateSearch: (
+    filters: Readonly<Record<string, unknown>>,
+    qHash: string,
+  ) => ['candidates', 'search', { filters, qHash }] as const,
+  candidateFilterOptions: () => ['candidates', 'filterOptions'] as const,
   settingsVerticals: () => ['settings', 'verticals'] as const,
   settingsAudit: (filters: Readonly<Record<string, string | undefined>>) =>
     ['settings', 'audit', filters] as const,

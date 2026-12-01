@@ -80,7 +80,7 @@ for (const role of NON_ADMIN_ROLES) {
       ).toBeVisible();
       await expect(page.getByText(role.email).first()).toBeVisible();
       const sections = role.vacancies
-        ? [t.nav.vacancies, t.nav.profile]
+        ? [t.nav.vacancies, t.nav.candidates, t.nav.profile]
         : [t.nav.profile];
       if (isMobile) {
         const mobileNav = page.getByRole('navigation', {

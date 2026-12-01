@@ -74,3 +74,9 @@ Tap stage → card list of that stage; card tap → S-09; card ⋯ → «Пер�
 - Empty column: dashed drop zone «Немає кандидатів».
 - Filtered empty: «Нічого не знайдено за фільтрами» [Скинути фільтри].
 - Drawer error: SectionError inside drawer; board unaffected.
+
+## As built in Phase 2 (C1-UI-1, D138)
+
+- Table only, no board and no drawer: rows are not links until `/candidates/{id}` exists; the name is the row header.
+- Filters: Етап, Вакансія, Відповідальний (2+ owners), Вертикаль (2+ verticals, a filter above the table, not in the header), Джерело, «Лише резерв» (only callers who see pool status). Tags and Посада filters wait for the API (no tag list, no position filter).
+- Search: name (and email/phone for contact readers), 3 characters or 5 digits, text only in memory; cursor paging with «Показати ще»; mobile = cards.

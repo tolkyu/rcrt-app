@@ -151,7 +151,7 @@ describe('visibleNavItems: sections follow permission codes, never role names [U
     expect(only('audit.read')).toEqual(['/']);
   });
 
-  it('defaults to NAV_ITEMS: Profile for everyone, Vacancies with vacancy.read, Settings only with a built section permission [D28]', () => {
+  it('defaults to NAV_ITEMS: Profile for everyone, Vacancies with vacancy.read, Candidates with candidate.read, Settings only with a built section permission [D28]', () => {
     const ids = (ctx: ReturnType<typeof contextFor>) =>
       visibleNavItems(permissionsOf(ctx)).map((entry) => entry.id);
     expect(visibleNavItems(new Set()).map((entry) => entry.id)).toEqual([
@@ -159,6 +159,7 @@ describe('visibleNavItems: sections follow permission codes, never role names [U
     ]);
     expect(ids(roleContext('ADMIN', 'aal2'))).toEqual([
       'vacancies',
+      'candidates',
       'profile',
       'settings',
     ]);
@@ -172,6 +173,7 @@ describe('visibleNavItems: sections follow permission codes, never role names [U
     ] as const)
       expect(ids(roleContext(role, 'aal1')), role).toEqual([
         'vacancies',
+        'candidates',
         'profile',
       ]);
     expect(ids(roleContext('FINANCE', 'aal2'))).toEqual(['profile']);

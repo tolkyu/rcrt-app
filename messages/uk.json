@@ -33,7 +33,11 @@
     "leaveConfirm": "Вийти без збереження",
     "leaveStay": "Залишитися",
     "confirmReasonTooLong": "Скоротіть причину до {max} символів",
-    "confirmPending": "Виконується…"
+    "confirmPending": "Виконується…",
+    "filters": {
+      "empty": "Нічого не знайдено за фільтрами",
+      "reset": "Скинути фільтри"
+    }
   },
   "richText": {
     "loading": "Завантаження редактора…",
@@ -83,6 +87,7 @@
   },
   "nav": {
     "vacancies": "Вакансії",
+    "candidates": "Кандидати",
     "profile": "Профіль",
     "settings": "Налаштування"
   },
@@ -1668,6 +1673,90 @@
     "counterLimit": "Символів: {count} із {max}, ліміт досягнуто",
     "errorSummary": "{count, plural, one {Виправте # поле} few {Виправте # поля} many {Виправте # полів} other {Виправте # поля}}",
     "errorSummaryMore": "і ще {count}"
+  },
+  "candidates": {
+    "metaTitle": "Кандидати",
+    "list": {
+      "title": "Кандидати",
+      "subtitle": "Кандидати, яких ви можете відкрити",
+      "filtersLabel": "Фільтри кандидатів",
+      "resultsLabel": "Результати пошуку кандидатів",
+      "caption": "Кандидати",
+      "searchLabel": "Пошук кандидатів",
+      "searchPlaceholder": "Пошук за імʼям, email, телефоном…",
+      "searchPlaceholderName": "Пошук за імʼям…",
+      "searchHint": "Щонайменше 3 символи, для телефону — 5 цифр",
+      "searchTooShort": "Замало символів для пошуку: показано список без пошуку.",
+      "filterStage": "Етап",
+      "filterVacancy": "Вакансія",
+      "filterVertical": "Вертикаль",
+      "filterOwner": "Відповідальний",
+      "filterSource": "Джерело",
+      "filterPool": "Лише резерв",
+      "all": "Усі",
+      "unknownOption": "Недоступне значення",
+      "vacancyOption": "{number} · {title}",
+      "columns": {
+        "candidate": "Кандидат",
+        "applications": "Кандидатури",
+        "owner": "Відповідальний",
+        "source": "Джерело",
+        "tags": "Теги",
+        "lastActivity": "Остання активність"
+      },
+      "badge": {
+        "pool": "Резерв"
+      },
+      "roleAtCompany": "{title} · {company}",
+      "applicationLine": "{number} · {title}",
+      "probation": "Випробувальний · {count} дн. залишилось",
+      "inactive": "(неактивний)",
+      "moreTags": "+{count}",
+      "emptyValue": "—",
+      "noApplications": "Немає активних кандидатур",
+      "noTags": "Тегів немає",
+      "noSource": "Джерело не вказано",
+      "ownerLine": "Відповідальний:",
+      "sourceLine": "Джерело:",
+      "lastActivityOn": "Остання активність: {at, date, ::dd.MM.yyyy}",
+      "date": "{at, date, ::dd.MM.yyyy}",
+      "empty": {
+        "title": "Ще немає кандидатів",
+        "description": "Тут зʼявляться кандидати, яких ви можете відкрити."
+      },
+      "filteredEmpty": {
+        "description": "Змініть пошук або фільтри, або скиньте їх."
+      },
+      "shown": "{count, plural, one {Показано # кандидата} few {Показано # кандидатів} many {Показано # кандидатів} other {Показано # кандидата}}",
+      "refreshing": "Оновлюємо список…",
+      "loadMore": "Показати ще",
+      "loadingMore": "Завантажуємо…",
+      "paging": "Сторінки списку кандидатів",
+      "rateLimited": "Забагато пошуків за хвилину. Зачекайте трохи й спробуйте ще раз."
+    },
+    "stages": {
+      "NEW": "Новий",
+      "IN_WORK": "В роботі",
+      "SUBMITTED_TO_TL": "У тімліда",
+      "TL_INTERVIEW": "Співбесіда",
+      "POLYGRAPH": "Поліграф",
+      "OFFER": "Офер",
+      "PROBATION": "Випробування",
+      "PROBATION_PASSED": "Найнято",
+      "REJECTED": "Відмова",
+      "WITHDRAWN": "Самовідвід",
+      "PROBATION_FAILED": "Не пройшов ВТ"
+    },
+    "stageTitles": {
+      "PROBATION_FAILED": "Випробувальний термін не пройдено"
+    },
+    "sources": {
+      "LINKEDIN": "LinkedIn",
+      "DJINNI": "Djinni",
+      "TELEGRAM": "Telegram",
+      "REFERRAL": "Рекомендація",
+      "OTHER": "Інше"
+    }
   },
   "devUi": {
     "metaTitle": "Галерея інтерфейсу",
