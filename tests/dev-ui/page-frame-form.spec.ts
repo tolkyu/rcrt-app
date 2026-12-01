@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { openGallery } from '../support/dev-ui';
+import { settled } from '../support/dialog';
 
 const t = messages.devUi.pageFrame;
 const common = messages.common;
@@ -134,6 +135,7 @@ for (const theme of ['light', 'dark'] as const) {
       .analyze();
     await form(page).getByRole('link', { name: t.formCancel }).click();
     await expect(leaveDialog(page)).toBeVisible();
+    await settled(leaveDialog(page));
     const dialogAudit = await new AxeBuilder({ page })
       .include('[role="alertdialog"]')
       .analyze();

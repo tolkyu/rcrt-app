@@ -134,7 +134,12 @@ export function LoginForm({
           ) : null}
         </div>
         {failure ? <FormMessage tone="error">{failure}</FormMessage> : null}
-        <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>
+        <Button
+          type="submit"
+          size="lg"
+          className="h-auto min-h-12 py-2 text-center whitespace-normal"
+          disabled={form.formState.isSubmitting}
+        >
           {form.formState.isSubmitting
             ? t('login.submitting')
             : t('login.submit')}

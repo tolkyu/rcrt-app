@@ -483,6 +483,8 @@ Tailwind defaults stay: `text-xs` 12/16, `text-sm` 14/20, `text-base` 16/24. v2 
 
 `display-2xl` and `display-3xl` stay until their consumers are counted; delete when zero. Ukrainian containers are sized for words 25–35 % longer: `whitespace-nowrap` + ellipsis + `title` for chips, tabs, nav; `overflow-wrap: anywhere` for emails and URLs; titles clamp at 3 lines with the full text in `title`.
 
+**M4 as built.** Inter is two faces (`latin`, `cyrillic`) with their own `unicode-range` in `app/fonts/inter.ts`; the size-adjusted Arial fallback rides on the Cyrillic face and comes after both. Weight 650 is used (variable file). `text-display-xl` is 24/32 below `md` and 28/36 from `md` through one `:root` override. `tabular-nums` is set on `table` and `time`. `text-xs` keeps weight 400: 500 is applied per component (chips, M5a), because a global 500 would also change hints and captions. Fields compute to 16 px below `md` and on coarse pointers in `Input`, `Textarea` and `select-shared`; the other field-like classes (`filter-select`, `select-content`, `combobox-popup`, settings and MFA inputs) still use `md:text-sm` and move in M5a. Form skeleton footer buttons carry the real label as invisible text, so their width follows any font.
+
 ### 6.2 Radius, shadow
 
 | Token             | Value  | Use                               |
@@ -594,7 +596,7 @@ Layout only: no copy change, no new field, endpoint or permission. Hidden-data c
 | 2   | Dropping list columns under the inspector assumes `vacancy-preview` already shows vertical, team lead and recruiters. Verify at M7; if not, the columns stay and the list scrolls locally | UX at M7         |
 | 3   | Audit screen shows raw `vacancy · #280d7658` in Ukrainian UI: copy fix, not a design change                                                                                               | BA / glossary    |
 | 4   | `screens.md:220` (D-18) says Recruiter may delete own candidates; D65 says no. Left untouched (conflict is with the PRD, not v2)                                                          | BA               |
-| 5   | Weight 650 or 600 depends on the Inter file chosen in M4                                                                                                                                  | M4               |
+| 5   | Weight 650 or 600: **650** (the Inter file is variable). Closed in M4                                                                                                                     | Done             |
 | 6   | `2xl` = 1440 changes the vacancy column set; needs its own test                                                                                                                           | M7 QA            |
 | 7   | Dark tooltip inverts (light tooltip on dark UI); mobile page title 24 px below `md`; shown in the M3/M6 gallery                                                                           | Owner at gallery |
 | 8   | Citation fixes: brand is D54 not D64; D115 is create-form only (Head HR edits on the card); D99 red scope is `DRAFT`, `OPEN`, `ON_HOLD`                                                   | Audit editor     |

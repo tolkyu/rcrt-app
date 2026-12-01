@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { FormSkeleton } from '@/components/ui/form-skeleton';
 import {
-  REQUEST_BUTTON_WIDTHS,
+  REQUEST_BUTTONS,
   vacancyRequestSkeleton,
 } from '@/components/vacancies/vacancy-request-skeleton';
 
@@ -14,7 +14,7 @@ export default async function RequestVacancyLoading() {
         subtitle={t('subtitle')}
         back={{ href: '/vacancies', label: t('back') }}
         fields={vacancyRequestSkeleton}
-        buttonWidths={REQUEST_BUTTON_WIDTHS}
+        buttons={REQUEST_BUTTONS}
       />
     </div>
   );
