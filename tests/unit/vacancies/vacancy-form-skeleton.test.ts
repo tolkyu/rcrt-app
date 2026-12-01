@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  EDIT_BUTTON_WIDTHS,
+  EDIT_BUTTONS,
   PROBATION_HINT,
   PROBATION_READ_ONLY_HINT,
   TEAM_LEAD_HINT,
@@ -118,7 +118,7 @@ describe('edit form skeleton: the create rows with the locked vertical [S3.3]', 
   });
 
   it('draws three footer buttons, one per real button', () => {
-    expect(EDIT_BUTTON_WIDTHS).toHaveLength(3);
+    expect(EDIT_BUTTONS).toHaveLength(3);
   });
 
   it('the copy the rows quote exists', () => {

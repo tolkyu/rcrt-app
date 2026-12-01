@@ -48,7 +48,9 @@ function PositionActions({
   return (
     <div
       className={
-        card ? 'mt-3 flex gap-2' : 'flex items-center justify-end gap-1'
+        card
+          ? 'mt-3 flex flex-wrap gap-2'
+          : 'flex items-center justify-end gap-1'
       }
     >
       <Button

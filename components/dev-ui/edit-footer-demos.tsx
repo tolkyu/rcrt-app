@@ -10,7 +10,7 @@ import { FormSkeleton } from '@/components/ui/form-skeleton';
 import { Select } from '@/components/ui/select';
 import { EditFormActions } from '@/components/vacancies/edit-form-actions';
 import {
-  EDIT_BUTTON_WIDTHS,
+  EDIT_BUTTONS,
   vacancyFormSkeleton,
 } from '@/components/vacancies/vacancy-form-skeleton';
 import { VACANCY_FIELD_IDS } from '@/lib/vacancy-form';
@@ -94,7 +94,7 @@ export function EditFooterDemos() {
           subtitle={t('sampleSubtitle')}
           back={back}
           fields={[]}
-          buttonWidths={EDIT_BUTTON_WIDTHS}
+          buttons={EDIT_BUTTONS}
         />
       </Sample>
       <Sample
@@ -157,7 +157,7 @@ export function EditFooterDemos() {
               lockedVertical: true,
             })[1]!,
           ]}
-          buttonWidths={EDIT_BUTTON_WIDTHS}
+          buttons={EDIT_BUTTONS}
         />
       </Sample>
       <Sample label={t('editRowLoadedLabel')} slot="edit-row-loaded-sample">

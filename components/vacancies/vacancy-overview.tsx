@@ -31,7 +31,9 @@ import { VacancyFlags, VacancyStatus } from './vacancy-badges';
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-3 py-2.5 text-sm">
-      <dt className="text-muted-foreground">{label}</dt>
+      <dt className="text-muted-foreground [overflow-wrap:anywhere]">
+        {label}
+      </dt>
       <dd className="text-foreground min-w-0 font-medium [overflow-wrap:anywhere] break-words">
         {children}
       </dd>

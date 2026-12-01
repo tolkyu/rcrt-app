@@ -55,6 +55,6 @@ export const isStaleValue = (options: readonly SelectOption[], value: string) =>
   value !== '' && !findOption(options, value);
 
 export const triggerClass =
-  'border-input bg-surface text-foreground data-placeholder:text-muted-foreground disabled:bg-surface-muted disabled:text-muted-foreground-strong aria-invalid:border-error flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-lg border px-3 text-start text-base transition-colors duration-120 disabled:cursor-not-allowed md:h-10 md:text-sm';
+  'border-input bg-surface text-foreground data-placeholder:text-muted-foreground disabled:bg-surface-muted disabled:text-muted-foreground-strong aria-invalid:border-error flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-lg border px-3 text-start text-base transition-colors duration-120 disabled:cursor-not-allowed md:h-10 md:pointer-fine:text-sm';
 
 export const valueClass = 'min-w-0 flex-1 truncate';

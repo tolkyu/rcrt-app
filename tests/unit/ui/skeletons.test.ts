@@ -13,7 +13,11 @@ afterEach(cleanup);
 const provider = (child: ReactElement) =>
   createElement(NextIntlClientProvider, {
     locale: 'uk',
-    messages: { states: messages.states, vacancies: messages.vacancies },
+    messages: {
+      states: messages.states,
+      vacancies: messages.vacancies,
+      vacancyForm: messages.vacancyForm,
+    },
     children: child,
   });
 
@@ -130,7 +134,7 @@ describe('FormSkeleton [UI foundation F9, G20]', () => {
     ).toHaveLength(3);
     expect(container.querySelector('input, textarea, button')).toBeNull();
   });
-  it('sizes the footer boxes to the natural button widths so a 320 px phone wraps like the real footer [BUG-S3-1]', () => {
+  it('gives each footer box the real label as invisible text, so its width follows the font [BUG-S3-1]', () => {
     const { container } = render(
       provider(
         createElement(FormSkeleton, {
@@ -140,12 +144,20 @@ describe('FormSkeleton [UI foundation F9, G20]', () => {
         }),
       ),
     );
-    const widths = [
+    const boxes = [
       ...container.querySelectorAll(
         '[data-slot="form-page-footer"] [data-slot="skeleton"]',
       ),
-    ].map((box) => /min-w-\[([\d.]+)rem\]/.exec(box.className)?.[1]);
-    expect(widths).toEqual(['11.51', '9.85', '9.86']);
+    ];
+    expect(boxes.map((box) => box.textContent)).toEqual([
+      messages.vacancyForm.actions.leave,
+      messages.vacancyForm.actions.saveDraft,
+      messages.vacancyForm.actions.create,
+    ]);
+    for (const box of boxes) {
+      expect(box.className).not.toMatch(/min-w-/);
+      expect(box.querySelector('.invisible')).not.toBeNull();
+    }
   });
   it('draws group bars, grid rows and reserved hints for the vacancy form [S3.1]', () => {
     const { container } = render(

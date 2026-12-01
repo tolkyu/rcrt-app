@@ -1,7 +1,6 @@
 import {
-  LEAVE_BUTTON_WIDTH,
-  OUTLINE_BUTTON_PADDING,
-  PRIMARY_BUTTON_PADDING,
+  LEAVE_BUTTON,
+  type FormSkeletonButton,
   type FormSkeletonNote,
   type FormSkeletonRow,
   type FormSkeletonTextHint,
@@ -42,16 +41,22 @@ const TITLE_HINT: FormSkeletonTextHint = {
   message: 'vacancyForm.titleField.hint',
   counterMax: VACANCY_TITLE_MAX,
 };
+const PRIORITY_HINT: FormSkeletonTextHint = {
+  message: 'vacancyForm.priority.hint',
+};
 const SINGLE_VERTICAL_HINT: FormSkeletonTextHint = {
   message: 'vacancyForm.vertical.single',
 };
 
-/** Natural widths of «Вийти без збереження», «Зберегти», «Опублікувати» (measured in the dev gallery at 1440 px: coarser steps wrap differently at 320 px). */
-export const EDIT_BUTTON_WIDTHS = [
-  LEAVE_BUTTON_WIDTH,
-  `min-w-[5.84rem] ${OUTLINE_BUTTON_PADDING}`,
-  `min-w-[7.61rem] ${PRIMARY_BUTTON_PADDING}`,
-] as const;
+export const EDIT_BUTTONS: readonly FormSkeletonButton[] = [
+  LEAVE_BUTTON,
+  { message: 'vacancyForm.edit.actions.save', variant: 'outline' },
+  {
+    message: 'vacancyForm.edit.actions.publish',
+    variant: 'primary',
+    fullRow: true,
+  },
+];
 
 /** The line the rail replaces below the rail breakpoint uses the same role-specific copy. */
 export const vacancyAfterCreateSkeleton = (
@@ -107,7 +112,7 @@ export const vacancyFormSkeleton = ({
   { kind: 'input', hint: TITLE_HINT },
   [
     { kind: 'input', hint: true },
-    { kind: 'segmented', hint: true },
+    { kind: 'segmented', hint: PRIORITY_HINT },
   ],
   ...(withTeamLead ? [{ kind: 'input' as const, hint: TEAM_LEAD_HINT }] : []),
   ...vacancyConditionsSkeleton(withProbation),
