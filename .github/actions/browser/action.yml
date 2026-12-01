@@ -5,9 +5,9 @@ runs:
   steps:
     - shell: bash
       run: |
-        # Package mirrors and the browser CDN fail now and then; nothing has been tested at this point.
+        # Without --with-deps: the runner image ships the libraries of its own Chrome, and Ubuntu mirrors fail too often.
         for attempt in 1 2 3; do
-          if pnpm exec playwright install --with-deps chromium; then exit 0; fi
+          if timeout 180 pnpm exec playwright install chromium; then exit 0; fi
           echo "Browser install attempt $attempt failed"
           sleep $((attempt * 20))
         done
