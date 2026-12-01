@@ -87,7 +87,7 @@ const throughApplication = (
         ),
       )!,
     ),
-  )!;
+  ) ?? sql`false`;
 
 /** Every arm is bound to the candidate's current vertical on both sides, so a transferred candidate vanishes from the old vertical (D144) and an old-vertical application grants nothing; applications of that vertical still count after they ended (D52). */
 const candidateScope = {
