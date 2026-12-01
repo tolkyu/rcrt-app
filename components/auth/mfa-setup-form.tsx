@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { apiRequest } from '@/lib/api-client';
 import type { MfaEnrollment } from '@/lib/schemas/auth';
-import { AuthCard, FormMessage, Spinner } from './auth-card';
+import { AUTH_BUTTON, AuthCard, FormMessage, Spinner } from './auth-card';
 import { TotpCodeForm } from './totp-code-form';
 
 /** The response schemas live in a lazy chunk (zod, PERF-04). */
@@ -73,7 +73,7 @@ export function MfaSetupForm({
       {failed ? (
         <>
           <FormMessage tone="error">{t('mfa.enrollFailed')}</FormMessage>
-          <Button variant="secondary" onClick={enroll}>
+          <Button variant="secondary" className={AUTH_BUTTON} onClick={enroll}>
             {t('retry')}
           </Button>
         </>
@@ -135,7 +135,7 @@ export function MfaSetupForm({
         </TotpCodeForm>
       )}
       {mode !== 'required' ? (
-        <Button asChild variant="secondary" size="lg" className="w-full">
+        <Button asChild variant="secondary" className={`${AUTH_BUTTON} w-full`}>
           <Link href="/profile">
             {mode === 'optional' ? t('mfa.later') : tCommon('cancel')}
           </Link>

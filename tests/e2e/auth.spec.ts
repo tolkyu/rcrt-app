@@ -161,7 +161,7 @@ test('confirmation without a token does not call the auth API', async ({
     name: messages.auth.confirm.newLink,
     exact: true,
   });
-  expect((await exit.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  expect((await exit.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await exit.click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto('/invite');
@@ -171,7 +171,7 @@ test('confirmation without a token does not call the auth API', async ({
   const inviteExit = page.getByRole('link', {
     name: messages.auth.invite.toLogin,
   });
-  expect((await inviteExit.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  expect((await inviteExit.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await inviteExit.click();
   await expect(page).toHaveURL(/\/login$/);
   expect(calls).toBe(0);

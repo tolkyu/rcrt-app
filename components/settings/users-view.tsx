@@ -48,6 +48,7 @@ import { useMobile } from '@/lib/use-mobile';
 import type { UserVirtualAttributes } from './users-virtual-list';
 import { loadOrReload } from '@/lib/load-or-reload';
 import { MfaStatus, StatusChip } from './user-status';
+import { TABLE_HEAD, TABLE_HEAD_CELL, TABLE_ROW } from './table-styles';
 
 const loadInviteDialog = () => import('./invite-user-dialog');
 const InviteUserDialog = dynamic(() =>
@@ -369,7 +370,8 @@ export function UsersView({
       }}
       onPointerEnter={preloadUserDrawer}
       className={cn(
-        'border-border hover:bg-surface-muted h-14 cursor-pointer border-b align-middle last:border-0',
+        TABLE_ROW,
+        'hover:bg-surface-muted cursor-pointer align-middle',
         drawerUser === user.id && 'bg-primary-subtle',
       )}
     >
@@ -379,7 +381,7 @@ export function UsersView({
           onFocus={preloadUserDrawer}
           aria-haspopup="dialog"
           data-user-id={user.id}
-          className="rounded-md text-left"
+          className="rounded-md text-left pointer-coarse:min-h-11"
         >
           <UserName user={user} self={user.id === currentUserId} />
         </button>
@@ -440,7 +442,7 @@ export function UsersView({
           onFocus={preloadUserDrawer}
           aria-haspopup="dialog"
           data-user-id={user.id}
-          className="min-w-0 rounded-md text-left after:absolute after:inset-0"
+          className="min-h-11 min-w-0 rounded-md text-left after:absolute after:inset-0"
         >
           <UserName user={user} self={user.id === currentUserId} />
         </button>
@@ -465,14 +467,10 @@ export function UsersView({
   const listHeader = (
     <>
       <caption className="sr-only">{t('caption')}</caption>
-      <thead>
-        <tr className="border-border text-muted-foreground border-b text-left text-xs">
+      <thead className={TABLE_HEAD}>
+        <tr>
           {COLUMNS.map(([column, width]) => (
-            <th
-              key={column}
-              scope="col"
-              className={cn('px-4 py-3 font-medium', width)}
-            >
+            <th key={column} scope="col" className={cn(TABLE_HEAD_CELL, width)}>
               {t(`columns.${column}`)}
             </th>
           ))}

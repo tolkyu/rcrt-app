@@ -16,7 +16,7 @@ export function MfaRequiredAlert({
   return (
     <div
       role="alert"
-      className="border-warning bg-warning/10 mb-6 flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between"
+      className="border-warning bg-warning/10 mb-6 flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
     >
       <p className="text-foreground text-sm">{message}</p>
       <Button asChild variant="outline" className="h-11 shrink-0">

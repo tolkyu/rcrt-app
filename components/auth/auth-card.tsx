@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
+/** Auth buttons are 44 px tall at every pointer (errata §7). */
+export const AUTH_BUTTON = 'h-11 px-5 text-base';
+
 export function AuthCard({
   title,
   description,
@@ -11,7 +14,7 @@ export function AuthCard({
   children?: ReactNode;
 }) {
   return (
-    <section className="border-border bg-surface flex flex-col gap-5 rounded-xl border p-6 shadow-sm md:p-8">
+    <section className="border-border bg-surface flex w-full max-w-100 flex-col gap-5 self-center rounded-lg border p-6 md:p-8">
       <header className="flex flex-col gap-2">
         <h1 className="text-display-xl text-foreground">{title}</h1>
         {description ? (

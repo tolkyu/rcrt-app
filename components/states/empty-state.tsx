@@ -30,7 +30,9 @@ export function EmptyState({
       {description && (
         <p className="text-muted-foreground max-w-sm text-sm">{description}</p>
       )}
-      {action}
+      {action && (
+        <div className="[&_[data-slot=button]]:min-h-11">{action}</div>
+      )}
     </div>
   );
 }
