@@ -396,14 +396,7 @@
                 "required": ["sourceType"]
               }
             },
-            "required": [
-              "id",
-              "occurredAt",
-              "actor",
-              "applicationId",
-              "type",
-              "data"
-            ]
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
           },
           {
             "type": "object",
@@ -465,14 +458,7 @@
                 "required": ["from", "to"]
               }
             },
-            "required": [
-              "id",
-              "occurredAt",
-              "actor",
-              "applicationId",
-              "type",
-              "data"
-            ]
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
           },
           {
             "type": "object",
@@ -504,17 +490,10 @@
                   }
                 },
                 "required": ["fields"],
-                "description": "Field names only; values live in the Admin audit log (D139)."
+                "description": "Field names only; values live in the Admin audit log (D139). Omitted when the stored payload is malformed."
               }
             },
-            "required": [
-              "id",
-              "occurredAt",
-              "actor",
-              "applicationId",
-              "type",
-              "data"
-            ]
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
           },
           {
             "type": "object",
@@ -544,14 +523,7 @@
                 "required": ["flag"]
               }
             },
-            "required": [
-              "id",
-              "occurredAt",
-              "actor",
-              "applicationId",
-              "type",
-              "data"
-            ]
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
           },
           {
             "type": "object",
@@ -581,14 +553,7 @@
                 "required": ["kind"]
               }
             },
-            "required": [
-              "id",
-              "occurredAt",
-              "actor",
-              "applicationId",
-              "type",
-              "data"
-            ]
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
           },
           {
             "type": "object",

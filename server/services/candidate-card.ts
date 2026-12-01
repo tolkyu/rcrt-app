@@ -25,6 +25,7 @@ import type { RequestContext } from '../context/request-context';
 import { probationProgress } from '../domain/probation';
 import { NotFoundError, ValidationError } from '../http/errors';
 import { uuidOf } from '../http/params';
+import { logger } from '../observability/logger';
 import { candidateEventsQuery } from '../repositories/candidate-history';
 import {
   findCandidateCardRow,
@@ -161,6 +162,20 @@ const fileKind = z.object({ kind: z.string().regex(/^[A-Z_]{1,30}$/) });
 
 type EventRow = Awaited<ReturnType<typeof candidateEventsQuery>>[number];
 
+/** One malformed stored payload must not fail the whole history: the event stays, without data (L-3). */
+function payloadData<T>(
+  schema: z.ZodType<T>,
+  row: EventRow,
+): { data: T } | Record<string, never> {
+  const parsed = schema.safeParse(row.payload);
+  if (parsed.success) return { data: parsed.data };
+  logger.warn(
+    { eventId: row.id.toString(), type: row.type },
+    'history event payload rejected',
+  );
+  return {};
+}
+
 /** Payload keys are projected per type through a Zod pick, so ids of other applications and any future key never reach the client (N-6). */
 function presentEvent(
   row: EventRow,
@@ -174,17 +189,17 @@ function presentEvent(
   };
   switch (type) {
     case 'application.created':
-      return { ...base, type, data: sourceType.parse(row.payload) };
+      return { ...base, type, ...payloadData(sourceType, row) };
     case 'application.stage_changed':
-      return { ...base, type, data: stageChange.parse(row.payload) };
+      return { ...base, type, ...payloadData(stageChange, row) };
     case 'candidate.updated':
-      return { ...base, type, data: updated.parse(row.payload) };
+      return { ...base, type, ...payloadData(updated, row) };
     case 'candidate.flag_set':
     case 'candidate.flag_cleared':
-      return { ...base, type, data: flag.parse(row.payload) };
+      return { ...base, type, ...payloadData(flag, row) };
     case 'candidate.file_uploaded':
     case 'candidate.file_removed':
-      return { ...base, type, data: fileKind.parse(row.payload) };
+      return { ...base, type, ...payloadData(fileKind, row) };
     case 'candidate.created':
     case 'candidate.merged':
     case 'candidate.vertical_transferred':

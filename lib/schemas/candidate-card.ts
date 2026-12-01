@@ -129,34 +129,41 @@ export const candidateHistoryEventSchema = z
     z.object({
       ...eventBase,
       type: z.literal('application.created'),
-      data: z.object({ sourceType: z.enum(['DIRECT', 'POSITION', 'ROUTED']) }),
+      data: z
+        .object({ sourceType: z.enum(['DIRECT', 'POSITION', 'ROUTED']) })
+        .optional(),
     }),
     z.object({
       ...eventBase,
       type: z.literal('application.stage_changed'),
-      data: z.object({
-        from: stage,
-        to: stage,
-        reasonCode: z.string().max(60).optional(),
-      }),
+      data: z
+        .object({
+          from: stage,
+          to: stage,
+          reasonCode: z.string().max(60).optional(),
+        })
+        .optional(),
     }),
     z.object({
       ...eventBase,
       type: z.literal('candidate.updated'),
-      data: z.object({ fields: z.array(fieldCode).max(30) }).meta({
-        description:
-          'Field names only; values live in the Admin audit log (D139).',
-      }),
+      data: z
+        .object({ fields: z.array(fieldCode).max(30) })
+        .optional()
+        .meta({
+          description:
+            'Field names only; values live in the Admin audit log (D139). Omitted when the stored payload is malformed.',
+        }),
     }),
     z.object({
       ...eventBase,
       type: z.enum(['candidate.flag_set', 'candidate.flag_cleared']),
-      data: z.object({ flag: z.literal('FORMER_EMPLOYEE') }),
+      data: z.object({ flag: z.literal('FORMER_EMPLOYEE') }).optional(),
     }),
     z.object({
       ...eventBase,
       type: z.enum(['candidate.file_uploaded', 'candidate.file_removed']),
-      data: z.object({ kind: z.string().regex(/^[A-Z_]{1,30}$/) }),
+      data: z.object({ kind: z.string().regex(/^[A-Z_]{1,30}$/) }).optional(),
     }),
     z.object({ ...eventBase, type: z.enum(BARE_HISTORY_TYPES) }),
   ])

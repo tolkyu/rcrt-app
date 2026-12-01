@@ -281,6 +281,32 @@ describe('card scopes and the event reader [B-1, B-2, N-13, ADR-021 §Scope buil
     },
   );
 
+  it.each(['ADMIN', 'HEAD_RECRUITER', 'RECRUITER', 'HR', 'TEAM_LEAD'] as const)(
+    '%s never reads an application event that has no application id [L-1]',
+    (role) => {
+      expect(events(role).sql).toContain('"entity_event"."type" not like $');
+      expect(events(role).params).toContain('application.%');
+    },
+  );
+
+  it('only Admin reads candidate-level events of another vertical; the rest are bound to the candidate vertical [L-2]', () => {
+    const column = '"entity_event"."vertical_id" = $';
+    expect(events('ADMIN').sql).not.toContain(column);
+    for (const role of [
+      'HEAD_RECRUITER',
+      'RECRUITER',
+      'HR',
+      'TEAM_LEAD',
+    ] as const) {
+      expect(events(role).sql).toContain(column);
+      expect(events(role).params).toContain(GAMBLING);
+    }
+    const admin = contextFor([{ role: 'ADMIN', verticalId: null }], 'aal1');
+    expect(render(candidateEventReadWhere(admin, visible())).sql).toContain(
+      column,
+    );
+  });
+
   it('the application rule inside the event predicate is the role scope', () => {
     expect(events('HR').sql).toContain('"max_stage_reached" >= 5');
     expect(events('TEAM_LEAD').sql).toContain('"team_lead_id" = $');

@@ -232,6 +232,78 @@ describe('candidate card routes over HTTP: transport and 404 equality [SEC-ADR-0
       expect(JSON.stringify(withHidden)).not.toContain(hidden);
     });
   });
+
+  it('ignores `?app=` carrying the id of a real application the Team Lead may not open [pre-review 21]', async () => {
+    await fixture.run(async (args) => {
+      const db = args.ctx.db;
+      await db
+        .delete(schema.userRole)
+        .where(eq(schema.userRole.userId, args.user.id));
+      await db.insert(schema.userRole).values({
+        userId: args.user.id,
+        role: 'TEAM_LEAD',
+        verticalId: args.user.verticalId,
+      });
+      const otherLead = randomUUID();
+      await db.insert(schema.appUser).values({
+        id: otherLead,
+        email: `${otherLead}@fixture.test`,
+        fullName: 'Інший тімлід',
+      });
+      const addApplication = async (leadId: string, candidateId: string) => {
+        const [position] = await db
+          .insert(schema.position)
+          .values({
+            verticalId: args.user.verticalId,
+            name: `Позиція ${randomUUID()}`,
+            nameKey: randomUUID(),
+            createdBy: args.user.id,
+          })
+          .returning({ id: schema.position.id });
+        const [vacancy] = await db
+          .insert(schema.vacancy)
+          .values({
+            verticalId: args.user.verticalId,
+            positionId: position!.id,
+            title: `Вакансія ${randomUUID()}`,
+            status: 'OPEN',
+            openedAt: AT,
+            createdBy: args.user.id,
+            teamLeadId: leadId,
+          })
+          .returning({ id: schema.vacancy.id });
+        const [row] = await db
+          .insert(schema.application)
+          .values({
+            candidateId,
+            vacancyId: vacancy!.id,
+            verticalId: args.user.verticalId,
+            positionId: position!.id,
+            teamLeadId: leadId,
+            stage: 'SUBMITTED_TO_TL',
+            maxStageReached: 3,
+            ownerId: args.user.id,
+            sourcerId: args.user.id,
+            sourceType: 'DIRECT',
+            stageEnteredAt: AT,
+            lastActivityAt: AT,
+          })
+          .returning({ id: schema.application.id });
+        return row!.id;
+      };
+      const id = await candidate(args, { sourcerId: otherLead });
+      const mine = await addApplication(args.user.id, id);
+      const hidden = await addApplication(otherLead, id);
+      const api = routes(args, args.identity);
+      const plain = await stripId(await api.card(id));
+      const withHidden = await stripId(await api.card(id, `?app=${hidden}`));
+      expect(withHidden).toEqual(plain);
+      expect(
+        (plain as unknown as CandidateCard).applications.map((a) => a.id),
+      ).toEqual([mine]);
+      expect(JSON.stringify(withHidden)).not.toContain(hidden);
+    });
+  });
 });
 
 describe('candidate card routes over HTTP: output rules [SEC-ADR-021 F]', () => {

@@ -1,10 +1,27 @@
 import { randomUUID } from 'node:crypto';
-import { desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
 import type { CandidateHistoryPage } from '../../lib/schemas/candidate-card';
-import { candidateListQuerySchema } from '../../lib/schemas/candidate';
+import {
+  candidateListQuerySchema,
+  candidateSearchBodySchema,
+} from '../../lib/schemas/candidate';
+import {
+  candidatePoolVisibleWhere,
+  seesCandidatePool,
+} from '../../server/authz/candidate-scope';
+import type { RoleDefinitions } from '../../server/authz/context';
+import { logger } from '../../server/observability/logger';
 import { buildAuthContext } from '../../server/authz/context';
 import type { UserId } from '../../server/authz/types';
 import type { RequestContext } from '../../server/context/request-context';
@@ -13,7 +30,10 @@ import { fixedClock } from '../../server/domain/clock';
 import { NotFoundError, ValidationError } from '../../server/http/errors';
 import { rateLimitSecret } from '../../server/config/runtime';
 import { sealHistoryCursor } from '../../server/security/candidate-cursor';
-import { listCandidatePage } from '../../server/services/candidate';
+import {
+  listCandidatePage,
+  searchCandidatePage,
+} from '../../server/services/candidate';
 import {
   getCandidateCard,
   getCandidateHistory,
@@ -72,8 +92,9 @@ const READERS = [
 type Roles = readonly { role: string; verticalId: string | null }[];
 function context(
   email: string,
-  options: { roles?: Roles; as?: string } = {},
+  options: { roles?: Roles; as?: string; aal?: 'aal1' | 'aal2' } = {},
 ): RequestContext {
+  const aal = options.aal ?? 'aal2';
   const roles =
     options.roles ?? DEMO_USERS.find((u) => u.email === email)!.roles;
   return {
@@ -84,12 +105,12 @@ function context(
     identity: {
       authUserId: randomUUID(),
       sessionId: randomUUID(),
-      aal: 'aal2',
+      aal,
     },
     auth: buildAuthContext({
       userId: (options.as ?? userId(email)) as UserId,
       roles,
-      aal: 'aal2',
+      aal,
       timezone: 'Europe/Kyiv',
     }),
     db: appDb(),
@@ -940,4 +961,371 @@ describe('candidate history: paging, cursor and ties [SEC-ADR-021 A]', () => {
     expect(replay.items.map((i) => i.id)).toEqual(expectedOrder.slice(30, 60));
     await refused(() => history(REC2, id, { cursor }));
   });
+});
+
+const eventTypes = (page: CandidateHistoryPage) =>
+  page.items.map((item) => item.type);
+
+async function transferredToCrypto() {
+  const at = (minutes: number) => new Date(BASE.getTime() + minutes * 60_000);
+  const id = await newCandidate();
+  const loser = await newCandidate({ mergedIntoId: id });
+  await newEvent(id, 'candidate.created', at(-60));
+  await newEvent(id, 'candidate.updated', at(-50), {
+    payload: { v: 1, fields: ['location'] },
+  });
+  await newEvent(id, 'candidate.file_uploaded', at(-40), {
+    payload: { v: 1, kind: 'CV' },
+  });
+  await newEvent(loser, 'candidate.created', at(-70));
+  await newEvent(id, 'candidate.merged', at(-30));
+  await adminDb()
+    .update(schema.candidate)
+    .set({ verticalId: C, ownerId: userId(RECC) })
+    .where(eq(schema.candidate.id, id));
+  await newEvent(id, 'candidate.vertical_transferred', at(-20), {
+    verticalId: C,
+    actorId: userId(HEAD),
+    payload: { v: 1 },
+  });
+  return { id, at };
+}
+
+async function cryptoApplication(candidateId: string, reached: number) {
+  const vacancyId = demoVacancyId('crypto-trader-open');
+  const [vacancy] = await adminDb()
+    .select()
+    .from(schema.vacancy)
+    .where(eq(schema.vacancy.id, vacancyId));
+  const [row] = await adminDb()
+    .insert(schema.application)
+    .values({
+      candidateId,
+      vacancyId,
+      verticalId: C,
+      positionId: vacancy!.positionId,
+      teamLeadId: vacancy!.teamLeadId,
+      stage: 'REJECTED',
+      maxStageReached: reached,
+      ownerId: userId(RECC),
+      sourcerId: userId(RECC),
+      sourceType: 'DIRECT',
+      stageEnteredAt: BASE,
+      lastActivityAt: BASE,
+      closedAt: BASE,
+      closedReasonCode: 'SALARY_MISMATCH',
+    })
+    .returning({ id: schema.application.id });
+  return row!.id;
+}
+
+describe('candidate history: events of the old vertical after a transfer [L-2, D146]', () => {
+  const HEAD_CRYPTO = [{ role: 'HEAD_RECRUITER', verticalId: C }];
+
+  it('Admin sees every event; the new vertical sees only the transfer, whatever the filter', async () => {
+    const { id } = await transferredToCrypto();
+    await cryptoApplication(id, 5);
+    expect(eventTypes(await history(ADMIN, id)).sort()).toEqual([
+      'candidate.created',
+      'candidate.created',
+      'candidate.file_uploaded',
+      'candidate.merged',
+      'candidate.updated',
+      'candidate.vertical_transferred',
+    ]);
+    const readers = [
+      history(RECC, id),
+      history(HEAD, id, {}, HEAD_CRYPTO),
+      history(HR, id),
+      history(HEAD_HR, id),
+    ];
+    for (const page of await Promise.all(readers))
+      expect(eventTypes(page)).toEqual(['candidate.vertical_transferred']);
+    for (const filter of ['stages', 'fields', 'files'] as const)
+      expect((await history(RECC, id, { filter })).items).toEqual([]);
+  });
+
+  it('the new vertical sees its own later events next to the transfer, and none of the old actors', async () => {
+    const { id, at } = await transferredToCrypto();
+    await newEvent(id, 'candidate.updated', at(10), {
+      verticalId: C,
+      actorId: userId(RECC),
+      payload: { v: 1, fields: ['currentTitle'] },
+    });
+    const page = await history(RECC, id);
+    expect(eventTypes(page)).toEqual([
+      'candidate.updated',
+      'candidate.vertical_transferred',
+    ]);
+    expect(page.items.map((item) => item.actor?.id)).toEqual([
+      userId(RECC),
+      userId(HEAD),
+    ]);
+  });
+});
+
+describe('candidate history: an application event without an application id [L-1]', () => {
+  it('is hidden from every reader, Admin and pool readers included', async () => {
+    const id = await newCandidate();
+    await newApplication(id, {
+      stage: 'SUBMITTED_TO_TL',
+      maxStageReached: 3,
+    });
+    await newEvent(id, 'candidate.updated', BASE, {
+      payload: { v: 1, fields: ['location'] },
+    });
+    await newEvent(id, 'application.stage_changed', BASE, {
+      applicationId: null,
+      payload: { v: 1, from: 'NEW', to: 'IN_WORK' },
+    });
+    await newEvent(id, 'application.owner_reassigned', BASE, {
+      applicationId: null,
+    });
+    for (const email of [ADMIN, HEAD, REC1, VASYL])
+      expect(eventTypes(await history(email, id)), email).toEqual([
+        'candidate.updated',
+      ]);
+  });
+});
+
+describe('candidate history: a malformed payload [L-3]', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('keeps the event without data, keeps the other events and logs only the type and id', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const id = await newCandidate();
+    const secret = 'Секретне значення';
+    const before = (ms: number) => new Date(BASE.getTime() - ms);
+    const broken = await newEvent(id, 'candidate.updated', BASE, {
+      payload: { v: 1, fields: secret },
+    });
+    await newEvent(id, 'application.stage_changed', before(1), {
+      applicationId: await newApplication(id),
+      payload: { v: 1, from: 'NEW', to: 'IN_WORK', reasonCode: null },
+    });
+    await newEvent(id, 'candidate.file_uploaded', before(2), {
+      payload: { v: 1, kind: 'cv' },
+    });
+    await newEvent(id, 'candidate.created', before(3));
+    const page = await history(HEAD, id);
+    expect(eventTypes(page)).toEqual([
+      'candidate.updated',
+      'application.stage_changed',
+      'candidate.file_uploaded',
+      'candidate.created',
+    ]);
+    for (const item of page.items) expect(item).not.toHaveProperty('data');
+    expect(warn).toHaveBeenCalledTimes(3);
+    expect(warn.mock.calls[0]![0]).toEqual({
+      eventId: broken.toString(),
+      type: 'candidate.updated',
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(secret);
+  });
+});
+
+describe('candidate card: pre-review cases by direct assertion', () => {
+  const ROUTED_VASYL_APP = demoApplicationId('routed-chain', 0);
+  const XA = cid('andrii-melnyk');
+
+  it('[7] HR and Head HR of Крипто get 404 on the transferred candidate, card and history', async () => {
+    for (const [email, role] of [
+      [HR, 'HR'],
+      [HEAD_HR, 'HEAD_HR'],
+    ] as const) {
+      const roles = [{ role, verticalId: C }];
+      await refused(() => card(email, TRANSFERRED, roles));
+      await refused(() => history(email, TRANSFERRED, {}, roles));
+    }
+  });
+
+  it('[22] Team Lead Vasyl sees the activity of his visible application, not the candidate’s', async () => {
+    const [own] = await adminDb()
+      .select({ at: schema.application.lastActivityAt })
+      .from(schema.application)
+      .where(eq(schema.application.id, ROUTED_VASYL_APP));
+    const [whole] = await adminDb()
+      .select({ at: schema.candidate.lastActivityAt })
+      .from(schema.candidate)
+      .where(eq(schema.candidate.id, ROUTED));
+    expect(own!.at.getTime()).not.toBe(whole!.at.getTime());
+    expect((await card(VASYL, ROUTED)).lastActivityAt).toBe(
+      own!.at.toISOString(),
+    );
+  });
+
+  it('[24] HR and Head HR get 404 on the routed candidate who never passed Polygraph', async () => {
+    for (const email of [HR, HEAD_HR]) {
+      await refused(() => card(email, ROUTED));
+      await refused(() => history(email, ROUTED));
+    }
+  });
+
+  it('[28] HR and Head HR open the probation candidate: contacts, the application and its probation day, no status', async () => {
+    for (const email of [HR, HEAD_HR]) {
+      const result = await card(email, IHOR);
+      expect(result.contacts).toBeDefined();
+      expect(result).not.toHaveProperty('status');
+      expect(result.applications).toHaveLength(1);
+      expect(result.applications[0]).toMatchObject({
+        stage: 'PROBATION',
+        probation: { day: 35, length: 90, daysLeft: 55 },
+      });
+    }
+  });
+
+  it('[36] HR gets 404 on a candidate below Polygraph and finds him neither by card nor by phone', async () => {
+    await refused(() => card(HR, XA));
+    const [row] = await adminDb()
+      .select({ phone: schema.candidate.phoneE164 })
+      .from(schema.candidate)
+      .where(eq(schema.candidate.id, XA));
+    const digits = row!.phone!.replace(/\D/g, '');
+    const found = await searchCandidatePage(
+      context(HR),
+      candidateSearchBodySchema.parse({ q: digits }),
+    );
+    expect(found.items).toEqual([]);
+  });
+
+  it('[37] Team Lead Vasyl gets 404 on a candidate who was never submitted and does not list him', async () => {
+    await refused(() => card(VASYL, XA));
+    await refused(() => history(VASYL, XA));
+    const listed = await listCandidatePage(
+      context(VASYL),
+      candidateListQuerySchema.parse({}),
+    );
+    expect(listed.items.map((item) => item.id)).not.toContain(XA);
+  });
+
+  it('[64] a Team Lead who also sourced the candidate gets neither status nor contacts', async () => {
+    const id = await newCandidate({
+      sourcerId: userId(VASYL),
+      ownerId: userId(VASYL),
+    });
+    await newApplication(id, {
+      stage: 'SUBMITTED_TO_TL',
+      maxStageReached: 3,
+      ownerId: userId(REC1),
+      sourcerId: userId(VASYL),
+    });
+    const result = await card(VASYL, id);
+    expect(result).not.toHaveProperty('status');
+    expect(result).not.toHaveProperty('contacts');
+    expect(result.applications).toHaveLength(1);
+  });
+});
+
+describe('candidate card services: the permission guard [SEC-ADR-021 F]', () => {
+  it('answers 401 MFA_REQUIRED to an Admin on aal1, on both services', async () => {
+    const stepUp = { code: 'MFA_REQUIRED', status: 401 };
+    await expect(
+      getCandidateCard(context(ADMIN, { aal: 'aal1' }), IHOR),
+    ).rejects.toMatchObject(stepUp);
+    await expect(
+      getCandidateHistory(context(ADMIN, { aal: 'aal1' }), IHOR, {
+        filter: 'all',
+      }),
+    ).rejects.toMatchObject(stepUp);
+  });
+
+  it('answers 404 without any grant, on both services, even for a candidate that exists', async () => {
+    const none = context('nobody@demo', { roles: [] });
+    await refused(() => getCandidateCard(none, IHOR));
+    await refused(() => getCandidateHistory(none, IHOR, { filter: 'all' }));
+  });
+});
+
+describe('seesCandidatePool equals its SQL twin [R-5]', () => {
+  const ME = userId(REC1);
+  const OTHER = userId(REC2);
+  const customs: RoleDefinitions = {
+    'custom:vertical': [
+      { permission: 'candidate.read', scope: { kind: 'VERTICAL' } },
+    ],
+    'custom:own': [{ permission: 'candidate.read', scope: { kind: 'OWN' } }],
+    'custom:from_stage': [
+      {
+        permission: 'candidate.read',
+        scope: { kind: 'VERTICAL_FROM_STAGE', stage: 'POLYGRAPH' },
+      },
+    ],
+    'custom:submitted': [
+      { permission: 'candidate.read', scope: { kind: 'SUBMITTED_TO_ME' } },
+    ],
+    'custom:global': [
+      { permission: 'candidate.read', scope: { kind: 'GLOBAL' } },
+    ],
+  };
+  const pool: { role: string; verticalId: string | null }[] = [
+    { role: 'ADMIN', verticalId: null },
+    { role: 'FINANCE', verticalId: null },
+    { role: 'custom:global', verticalId: null },
+    ...[
+      'HEAD_RECRUITER',
+      'RECRUITER',
+      'HEAD_HR',
+      'HR',
+      'TEAM_LEAD',
+      'custom:vertical',
+      'custom:own',
+      'custom:from_stage',
+      'custom:submitted',
+    ].flatMap((role) => [
+      { role, verticalId: G },
+      { role, verticalId: C },
+    ]),
+  ];
+  const combinations = [
+    [],
+    ...pool.map((a) => [a]),
+    ...pool.flatMap((a, i) => pool.slice(i + 1).map((b) => [a, b])),
+  ];
+
+  it('agrees on every role, vertical, owner, sourcer and MFA combination', async () => {
+    const rows = [];
+    for (const verticalId of [G, C])
+      for (const [sourcerId, ownerId] of [
+        [ME, OTHER],
+        [OTHER, ME],
+        [OTHER, OTHER],
+        [ME, ME],
+      ] as const)
+        rows.push({
+          id: await newCandidate({ verticalId, sourcerId, ownerId }),
+          verticalId,
+          sourcerId,
+          ownerId,
+        });
+    const ids = rows.map((row) => row.id);
+    let compared = 0;
+    for (const aal of ['aal1', 'aal2'] as const)
+      for (const roles of combinations) {
+        const auth = buildAuthContext(
+          { userId: ME as UserId, roles, aal, timezone: 'Europe/Kyiv' },
+          customs,
+        );
+        const inSql = new Set(
+          (
+            await appDb()
+              .select({ id: schema.candidate.id })
+              .from(schema.candidate)
+              .where(
+                and(
+                  inArray(schema.candidate.id, ids),
+                  candidatePoolVisibleWhere(auth),
+                ),
+              )
+          ).map((row) => row.id),
+        );
+        for (const row of rows) {
+          expect(
+            seesCandidatePool(auth, row),
+            `${aal} ${JSON.stringify(roles)} ${row.verticalId} ${row.sourcerId} ${row.ownerId}`,
+          ).toBe(inSql.has(row.id));
+          compared += 1;
+        }
+      }
+    expect(compared).toBe(combinations.length * 2 * rows.length);
+  }, 120_000);
 });

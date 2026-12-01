@@ -1,4 +1,14 @@
-import { and, eq, inArray, isNull, like, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  inArray,
+  isNull,
+  like,
+  notLike,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { z } from 'zod';
 import type { ParsedCandidateSearch } from '../../lib/candidate-search';
 import { containsPattern } from '../../lib/candidate-search';
@@ -240,9 +250,16 @@ export async function findVisibleCandidateOrThrow(
   return visible as VisibleCandidate;
 }
 
+const seesAllVerticals = (ctx: AuthContext) =>
+  (ctx.grants.get('candidate.read') ?? []).some(
+    ({ scope }) => scope.kind === 'GLOBAL',
+  );
+
 /**
  * Events a card may show: its own candidate ids (merged losers included), a type allowlist, GENERAL sensitivity only,
  * and an application event only when the caller may open that application (B-1, D52, ADR-003). Flag events need pool visibility (N-13).
+ * An `application.*` event without an application id is hidden from everyone (L-1). After a transfer, candidate-level events
+ * of the old vertical stay with Admin only (D146): others read events stamped with the candidate's current vertical.
  */
 export function candidateEventReadWhere(
   ctx: AuthContext,
@@ -256,7 +273,13 @@ export function candidateEventReadWhere(
     ),
     eq(entityEvent.sensitivity, 'GENERAL'),
     or(
-      isNull(entityEvent.applicationId),
+      and(
+        isNull(entityEvent.applicationId),
+        notLike(entityEvent.type, 'application.%'),
+        seesAllVerticals(ctx)
+          ? undefined
+          : eq(entityEvent.verticalId, visible.verticalId),
+      ),
       sql`exists (select 1 from ${application} where ${application.id} = ${entityEvent.applicationId} and ${applicationReadWhere(ctx)})`,
     ),
   )!;
