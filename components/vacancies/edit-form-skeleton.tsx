@@ -3,7 +3,7 @@ import { FormRailFrame } from '@/components/ui/form-rail';
 import { FormSkeleton } from '@/components/ui/form-skeleton';
 import { useEditSubtitle } from '@/components/vacancies/edit-subtitle';
 import {
-  EDIT_BUTTON_WIDTHS,
+  EDIT_BUTTONS,
   vacancyFormSkeleton,
 } from '@/components/vacancies/vacancy-form-skeleton';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
@@ -31,7 +31,7 @@ export function EditFormSkeleton({
           withProbation,
           lockedVertical: true,
         })}
-        buttonWidths={EDIT_BUTTON_WIDTHS}
+        buttons={EDIT_BUTTONS}
         rail
       />
     </FormRailFrame>

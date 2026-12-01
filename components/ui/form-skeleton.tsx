@@ -1,15 +1,40 @@
 import { useTranslations } from 'next-intl';
 import type { MessageKey } from '@/lib/i18n/message-key';
+import { Counter } from './counter';
 import { cn } from '@/lib/utils';
 import { FormPageFooter, FormPageHeading } from './form-page-frame';
 import { FormRailLayout } from './form-rail';
 import { Skeleton } from './skeleton';
 
-/** `min-w` and not `w`: an empty flex item has no content width, so only a minimum makes the phone footer wrap like the real buttons. Widths are the measured natural widths of «Скасувати», «Зберегти чернетку», «Створити вакансію»: coarser steps wrap differently at 320 px. */
-const BUTTON_WIDTHS: readonly string[] = [
-  'min-w-[6.16rem]',
-  'min-w-[9.85rem]',
-  'min-w-[9.86rem]',
+/** The footer button as its label: the invisible real text gives the box the width of the real button in any font, so a phone footer wraps the same way before and after the font swap. */
+export interface FormSkeletonButton {
+  message: MessageKey;
+  variant: 'outline' | 'primary';
+  /** The real button takes the whole row on a phone (`basis-full`). */
+  stacked?: boolean;
+  /** The real button always has its own row on a phone (`basis-full!`, above the footer's `flex-1`). */
+  fullRow?: boolean;
+  /** The real button sits in a wrapper without padding (`DisabledReason`): flex-basis 0 then reserves no padding for the item, so only the label carries it. */
+  wrapped?: boolean;
+}
+
+export const LEAVE_BUTTON: FormSkeletonButton = {
+  message: 'vacancyForm.actions.leave',
+  variant: 'outline',
+};
+
+const CREATE_BUTTONS: readonly FormSkeletonButton[] = [
+  LEAVE_BUTTON,
+  {
+    message: 'vacancyForm.actions.saveDraft',
+    variant: 'outline',
+    wrapped: true,
+  },
+  {
+    message: 'vacancyForm.actions.create',
+    variant: 'primary',
+    fullRow: true,
+  },
 ];
 
 type FieldKind = 'input' | 'textarea' | 'segmented' | 'richText';
@@ -17,6 +42,8 @@ type FieldKind = 'input' | 'textarea' | 'segmented' | 'richText';
 export interface FormSkeletonTextHint {
   message: MessageKey;
   values?: Record<string, number>;
+  /** The field shows a character counter beside the hint, which narrows the hint's lines. */
+  counterMax?: number;
 }
 export type FormSkeletonHint = boolean | number | FormSkeletonTextHint;
 /** `hint` reserves the helper text under the control as the real field wraps it; `true` is one line. */
@@ -26,6 +53,10 @@ export type FormSkeletonField =
 export interface FormSkeletonNote {
   note: FormSkeletonHint;
   railHidden?: boolean;
+}
+/** A read-only term and value list (`dl`); a `null` value leaves the line to what the term alone fills. */
+export interface FormSkeletonFacts {
+  facts: readonly { term: MessageKey; value: MessageKey | null }[];
 }
 /** A fieldset: legend bar, three fields (two columns on a phone with the third below, three from md) and one shared hint. */
 export interface FormSkeletonTrio {
@@ -38,11 +69,13 @@ export type FormSkeletonRow =
   | FormSkeletonField
   | readonly FormSkeletonField[]
   | FormSkeletonNote
+  | FormSkeletonFacts
   | FormSkeletonTrio;
 
 const CONTROL_CLASS: Record<FieldKind, string> = {
   input: 'h-11 w-full rounded-lg md:h-10',
-  textarea: 'h-[calc(3lh+1.5rem+2px)] w-full rounded-lg text-base md:text-sm',
+  textarea:
+    'h-[calc(3lh+1.5rem+2px)] w-full rounded-lg text-base md:pointer-fine:text-sm',
   // Radio group chrome: 1 px border + 4 px padding around a 44 / 40 px segment.
   segmented: 'h-[3.375rem] w-full rounded-xl md:h-[3.125rem]',
   richText: 'h-74 w-full rounded-lg md:h-94',
@@ -61,6 +94,9 @@ const isGridRow = (row: FormSkeletonRow): row is readonly FormSkeletonField[] =>
 const isNote = (row: FormSkeletonRow): row is FormSkeletonNote =>
   typeof row === 'object' && 'note' in row;
 
+const isFacts = (row: FormSkeletonRow): row is FormSkeletonFacts =>
+  typeof row === 'object' && 'facts' in row;
+
 const isTrio = (row: FormSkeletonRow): row is FormSkeletonTrio =>
   typeof row === 'object' && 'trio' in row;
 
@@ -78,11 +114,15 @@ function LinesSkeleton({
 }) {
   const t = useTranslations();
   if (typeof hint === 'object' && 'message' in hint) {
-    return (
+    const text = (
       <div
         data-slot="form-hint-skeleton"
         aria-hidden="true"
-        className={cn('relative text-xs', className)}
+        className={cn(
+          'relative text-xs',
+          hint.counterMax !== undefined && 'min-w-0 flex-1',
+          className,
+        )}
       >
         <span className="invisible">{t(hint.message, hint.values)}</span>
         <Skeleton
@@ -92,6 +132,19 @@ function LinesSkeleton({
               'repeating-linear-gradient(to bottom, transparent 0 2px, #000 2px 14px, transparent 14px 16px)',
           }}
         />
+      </div>
+    );
+    if (hint.counterMax === undefined) return text;
+    return (
+      <div className="flex items-start justify-between gap-3">
+        {text}
+        <div aria-hidden="true" className="invisible">
+          <Counter
+            count={0}
+            max={hint.counterMax}
+            className="mt-1.5 shrink-0"
+          />
+        </div>
       </div>
     );
   }
@@ -112,6 +165,56 @@ function LinesSkeleton({
         </div>
       ))}
     </div>
+  );
+}
+
+/** The invisible real text sets the line count in any font; the bars stand for the lines. */
+function FactsSkeleton({ row }: { row: FormSkeletonFacts }) {
+  const t = useTranslations();
+  return (
+    <div
+      data-slot="form-facts-skeleton"
+      aria-hidden="true"
+      className="relative"
+    >
+      <dl className="invisible text-sm leading-4 [overflow-wrap:anywhere]">
+        {row.facts.map(({ term, value }) => (
+          <div key={term} className="flex flex-wrap gap-x-2">
+            <dt>{t(term)}</dt>
+            <dd>{value ? t(value) : ''}</dd>
+          </div>
+        ))}
+      </dl>
+      <Skeleton
+        className="absolute inset-0 w-48 max-w-full rounded-none"
+        style={{
+          maskImage:
+            'repeating-linear-gradient(to bottom, transparent 0 2px, #000 2px 14px, transparent 14px 16px)',
+        }}
+      />
+    </div>
+  );
+}
+
+function ButtonSkeleton({ button }: { button: FormSkeletonButton }) {
+  const t = useTranslations();
+  const chrome = cn(
+    'px-4',
+    button.variant === 'outline' && 'border border-transparent',
+  );
+  return (
+    <Skeleton
+      className={cn(
+        'inline-flex h-11 items-center justify-center rounded-lg text-sm font-medium whitespace-nowrap md:h-10',
+        !button.wrapped && chrome,
+        button.stacked && 'basis-full md:basis-auto',
+        button.fullRow && 'max-md:basis-full!',
+      )}
+    >
+      <span className={cn('invisible', button.wrapped && chrome)}>
+        {t(button.message)}
+      </span>
+    </Skeleton>
   );
 }
 
@@ -186,7 +289,7 @@ export function FormSkeleton({
   back,
   fields,
   rail,
-  buttonWidths = BUTTON_WIDTHS,
+  buttons = CREATE_BUTTONS,
 }: {
   title: string;
   subtitle?: string;
@@ -194,13 +297,14 @@ export function FormSkeleton({
   fields: readonly FormSkeletonRow[];
   /** Reserves the side rail of a form page that has one (shown only where the real rail is). */
   rail?: boolean;
-  /** Static `min-w-[…]` classes of the footer buttons, left to right; the default fits «Скасувати», «Зберегти чернетку», «Створити вакансію». */
-  buttonWidths?: readonly string[];
+  /** Footer buttons, left to right; the default is the create form's. */
+  buttons?: readonly FormSkeletonButton[];
 }) {
   const t = useTranslations('states');
   const rows = fields.map((row, index) => {
     if (row === 'group') return <GroupSkeleton key={index} />;
     if (isTrio(row)) return <TrioSkeleton key={index} row={row} />;
+    if (isFacts(row)) return <FactsSkeleton key={index} row={row} />;
     if (isNote(row))
       return (
         <div
@@ -243,11 +347,8 @@ export function FormSkeleton({
           rows
         )}
         <FormPageFooter>
-          {buttonWidths.map((width) => (
-            <Skeleton
-              key={width}
-              className={cn('h-11 rounded-lg md:h-10', width)}
-            />
+          {buttons.map((button) => (
+            <ButtonSkeleton key={button.message} button={button} />
           ))}
         </FormPageFooter>
       </div>

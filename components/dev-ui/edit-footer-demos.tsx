@@ -10,10 +10,11 @@ import { FormSkeleton } from '@/components/ui/form-skeleton';
 import { Select } from '@/components/ui/select';
 import { EditFormActions } from '@/components/vacancies/edit-form-actions';
 import {
-  EDIT_BUTTON_WIDTHS,
+  EDIT_BUTTONS,
   vacancyFormSkeleton,
 } from '@/components/vacancies/vacancy-form-skeleton';
 import { VACANCY_FIELD_IDS } from '@/lib/vacancy-form';
+import { CreateFooterDemo } from './create-footer-demo';
 
 function Sample({
   label,
@@ -78,7 +79,7 @@ function LoadedVerticalRow() {
   );
 }
 
-/** The edit form's footer with the real buttons beside its loading twin, so the measured widths are checked against production markup and copy. */
+/** The create and edit forms' footers with the real buttons beside their loading twins, so the measured widths are checked against production markup and copy. */
 export function EditFooterDemos() {
   const t = useTranslations('devUi.pageFrame');
   const back = { href: '/dev/ui', label: t('formBack') };
@@ -93,7 +94,7 @@ export function EditFooterDemos() {
           subtitle={t('sampleSubtitle')}
           back={back}
           fields={[]}
-          buttonWidths={EDIT_BUTTON_WIDTHS}
+          buttons={EDIT_BUTTONS}
         />
       </Sample>
       <Sample
@@ -118,6 +119,32 @@ export function EditFooterDemos() {
           {null}
         </FormPageLayout>
       </Sample>
+      <Sample
+        label={t('createFooterSkeletonLabel')}
+        slot="create-footer-skeleton-sample"
+      >
+        <FormSkeleton
+          title={t('sampleTitle')}
+          subtitle={t('sampleSubtitle')}
+          back={back}
+          fields={[]}
+        />
+      </Sample>
+      <Sample
+        label={t('createFooterLoadedLabel')}
+        slot="create-footer-loaded-sample"
+      >
+        <FormPageLayout
+          title={t('sampleTitle')}
+          subtitle={t('sampleSubtitle')}
+          back={back}
+          dirty={false}
+          onSubmit={(event) => event.preventDefault()}
+          footer={<CreateFooterDemo />}
+        >
+          {null}
+        </FormPageLayout>
+      </Sample>
       <Sample label={t('editRowSkeletonLabel')} slot="edit-row-skeleton-sample">
         <FormSkeleton
           title={t('sampleTitle')}
@@ -130,7 +157,7 @@ export function EditFooterDemos() {
               lockedVertical: true,
             })[1]!,
           ]}
-          buttonWidths={EDIT_BUTTON_WIDTHS}
+          buttons={EDIT_BUTTONS}
         />
       </Sample>
       <Sample label={t('editRowLoadedLabel')} slot="edit-row-loaded-sample">

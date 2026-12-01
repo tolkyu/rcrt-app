@@ -146,7 +146,9 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    var(--font-inter-latin), var(--font-inter-cyrillic), ui-sans-serif,
+    system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-surface: var(--surface);
@@ -236,7 +238,7 @@
   --duration-drawer-exit: 180ms;
 }
 
-/* Radius and type scale: design-system §2–3. Tailwind's text-base/sm/xs already match 16/24, 14/20, 12/16. */
+/* Radius and type scale: errata §6.1. Tailwind's text-base/sm/xs already match 16/24, 14/20, 12/16; the old text-display-* and text-heading-lg names stay and carry the v2 values. */
 @theme {
   --radius-xs: 2px;
   --radius-sm: 4px;
@@ -253,14 +255,25 @@
   --text-display-2xl--line-height: 2.5rem;
   --text-display-2xl--font-weight: 700;
   --text-display-2xl--letter-spacing: -0.02em;
+  /* Page title: 24/32 below md, 28/36 from md (the :root override below keeps one class). */
   --text-display-xl: 1.5rem;
   --text-display-xl--line-height: 2rem;
-  --text-display-xl--font-weight: 700;
-  --text-display-xl--letter-spacing: -0.01em;
+  --text-display-xl--font-weight: 650;
+  --text-display-xl--letter-spacing: -0.025em;
+  --text-kpi: 2.125rem;
+  --text-kpi--line-height: 2.5rem;
+  --text-kpi--font-weight: 650;
+  --text-kpi--letter-spacing: -0.025em;
   --text-heading-lg: 1.25rem;
   --text-heading-lg--line-height: 1.75rem;
   --text-heading-lg--font-weight: 600;
-  --text-heading-lg--letter-spacing: -0.01em;
+  --text-heading-lg--letter-spacing: -0.015em;
+  --text-section: 1.125rem;
+  --text-section--line-height: 1.625rem;
+  --text-section--font-weight: 600;
+  --text-section--letter-spacing: -0.015em;
+  --text-dense: 0.8125rem;
+  --text-dense--line-height: 1.125rem;
 
   /* Stage palette (errata §4.5): dot, chip background, chip text; the dark background is the dot at 16 % over surface, as a hex. */
   --color-stage-new: light-dark(#64748b, #6e7f96);
@@ -298,6 +311,13 @@
   --color-stage-failed-fg: light-dark(#9f1239, #fda4af);
 }
 
+@media (min-width: 48rem) {
+  :root {
+    --text-display-xl: 1.75rem;
+    --text-display-xl--line-height: 2.25rem;
+  }
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -317,6 +337,11 @@
   ::before,
   ::after {
     border-color: var(--border);
+  }
+
+  /* Digits keep one width so columns, money and dates do not jitter (errata §6.1). */
+  :where(table, time) {
+    font-variant-numeric: tabular-nums;
   }
 
   :focus-visible {

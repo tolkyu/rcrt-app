@@ -12,6 +12,8 @@ vi.mock('next/headers', () => ({
         : { value: cookieValue.current },
   }),
 }));
+// `next/font/local` only exists inside the Next compiler.
+vi.mock('@/app/fonts/inter', () => ({ interVariables: '' }));
 vi.mock('next-intl/server', () => ({
   getTranslations: async () => (key: string) => key,
 }));

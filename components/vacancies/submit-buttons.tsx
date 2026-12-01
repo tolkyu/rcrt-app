@@ -71,7 +71,7 @@ export function SubmitButtons({
         aria-describedby={unavailableReason ? SUBMIT_STATUS_ID : undefined}
         aria-busy={pendingMode === 'PUBLISH' || undefined}
         aria-disabled={blocked('PUBLISH')}
-        className="relative h-11 md:h-10"
+        className="relative h-11 max-md:basis-full! md:h-10"
         onClick={() => onSubmit('PUBLISH')}
       >
         {feedback && pendingMode === 'PUBLISH' && <feedback.Busy />}

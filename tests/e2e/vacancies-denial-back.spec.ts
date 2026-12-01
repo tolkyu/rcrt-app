@@ -127,7 +127,10 @@ async function denyAndReload(
 ) {
   await markDocument(page);
   await deny();
-  await refetchOnFocus(page);
+  // The aged read may already reload the page before the focus event is dispatched; the new document and the load count below are the assertion.
+  await refetchOnFocus(page).catch((error: unknown) => {
+    if (!String(error).includes('Execution context was destroyed')) throw error;
+  });
   await waitForNewDocument(page);
   expect(loads).toHaveLength(1);
 }

@@ -104,7 +104,7 @@ export function RichTextLinkDialog({
             id={`${id}-link`}
             value={href}
             disabled={disabled}
-            className="md:text-base"
+            className="md:pointer-fine:text-base"
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? `${id}-link-error` : undefined}
             onChange={(event) => {

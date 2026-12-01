@@ -90,14 +90,14 @@ function MfaPanel() {
   const view = mfaView(mfa.data);
   const Icon = TONE_ICON[view.tone];
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
       <span className="bg-surface-muted flex size-10 shrink-0 items-center justify-center rounded-lg">
         <Icon
           className={cn('size-5', TONE_CLASS[view.tone])}
           aria-hidden="true"
         />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 sm:min-w-40">
         <h3 className="text-foreground text-sm font-semibold">
           {t('mfaTitle')}
         </h3>

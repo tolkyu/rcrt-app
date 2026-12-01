@@ -9,6 +9,7 @@ import {
   themeClassName,
   themeColorFor,
 } from '@/lib/theme';
+import { interVariables } from './fonts/inter';
 import './globals.css';
 
 // A fresh CSP nonce must accompany every HTML response.
@@ -50,7 +51,7 @@ export default async function RootLayout({
   const theme = await currentTheme();
   return (
     <html lang="uk" className={themeClassName(theme)}>
-      <body>{children}</body>
+      <body className={interVariables}>{children}</body>
     </html>
   );
 }
