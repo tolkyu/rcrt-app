@@ -5,6 +5,7 @@ import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
 import { FormField } from '@/components/ui/form-field';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
+import { useHydrated } from '@/lib/use-hydrated';
 
 const UrgencyToggle = lazy(() => import('./urgency-toggle'));
 
@@ -42,6 +43,7 @@ export function UrgencySection({
   Heading: 'h2' | 'h3';
   onRemoved: () => void;
 }) {
+  const hydrated = useHydrated();
   const t = useTranslations('vacancies.urgency');
   const sectionRef = useRef<HTMLElement>(null);
   // A layout cleanup runs before the node leaves the DOM, so the focus is still readable.
@@ -69,7 +71,11 @@ export function UrgencySection({
         {(controlProps) => (
           <LoadBoundary fallback={<Unavailable />}>
             <Suspense fallback={<ControlPlaceholder />}>
-              <UrgencyToggle vacancy={vacancy} controlProps={controlProps} />
+              {hydrated ? (
+                <UrgencyToggle vacancy={vacancy} controlProps={controlProps} />
+              ) : (
+                <ControlPlaceholder />
+              )}
             </Suspense>
           </LoadBoundary>
         )}

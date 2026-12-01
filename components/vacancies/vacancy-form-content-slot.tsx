@@ -19,6 +19,7 @@ import {
 import { FormField } from '@/components/ui/form-field';
 import { FormGroup } from '@/components/ui/form-group';
 import { LoadBoundary } from '@/components/ui/load-boundary';
+import { useHydrated } from '@/lib/use-hydrated';
 import type {
   ContentDocs,
   FormContentHandle,
@@ -34,6 +35,7 @@ export function VacancyFormContentSlot(props: {
   handleRef: RefObject<FormContentHandle | null>;
   onAvailabilityChange?: (status: RichTextAvailability) => void;
 }) {
+  const hydrated = useHydrated();
   const { onAvailabilityChange } = props;
   const t = useTranslations('vacancyForm');
   const tContent = useTranslations('vacancies.contentEdit');
@@ -101,7 +103,13 @@ export function VacancyFormContentSlot(props: {
             </ContentLoading>
           }
         >
-          <Content {...props} onAvailabilityChange={report} />
+          {hydrated ? (
+            <Content {...props} onAvailabilityChange={report} />
+          ) : (
+            <ContentLoading report={report}>
+              {placeholder(false)}
+            </ContentLoading>
+          )}
         </Suspense>
       </LoadBoundary>
     </FormGroup>

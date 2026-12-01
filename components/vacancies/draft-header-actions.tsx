@@ -7,6 +7,7 @@ import { lazy, Suspense, type Ref } from 'react';
 import { Button } from '@/components/ui/button';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
+import { useHydrated } from '@/lib/use-hydrated';
 import {
   vacancyEditHref,
   type DraftActions,
@@ -63,6 +64,8 @@ export function DraftHeaderActions({
   card: CardFocus;
   publishRef: Ref<HTMLButtonElement>;
 }) {
+  const hydrated = useHydrated();
+  if (!hydrated) return <ActionsPlaceholder stage={plan.stage} />;
   return (
     <LoadBoundary
       fallback={plan.stage === 'DRAFT' ? <EditOnly id={vacancy.id} /> : null}
