@@ -3,6 +3,7 @@ import {
   candidateSearchKeys,
   containsPattern,
   foldSearch,
+  parseCandidateSearch,
   searchDigits,
 } from '@/lib/candidate-search';
 
@@ -77,4 +78,25 @@ describe('candidate search folding [CAND-04, D20, D143, SEC-POS-01]', () => {
       });
     },
   );
+});
+
+describe('search query classes [D143, ADR-021 §Search]', () => {
+  it.each([
+    ['Ігор', { kind: 'TEXT', text: 'ігор' }],
+    ['  ІГОР  Бондаренко ', { kind: 'TEXT', text: 'ігор бондаренко' }],
+    ['@demo_cand', { kind: 'TEXT', text: 'demo_cand' }],
+    ['Мар’я', { kind: 'TEXT', text: "мар'я" }],
+    ['ab1', { kind: 'TEXT', text: 'ab1' }],
+    ['+38 (050) 123-45-67', { kind: 'PHONE', digits: '380501234567' }],
+    ['12345', { kind: 'PHONE', digits: '12345' }],
+    ['Іг', { kind: 'TOO_SHORT' }],
+    ['@ab', { kind: 'TOO_SHORT' }],
+    ['', { kind: 'TOO_SHORT' }],
+    ['   ', { kind: 'TOO_SHORT' }],
+    ['1234', { kind: 'TOO_SHORT' }],
+    ['+38 (0', { kind: 'TOO_SHORT' }],
+    ['---', { kind: 'TOO_SHORT' }],
+  ])('classifies %j', (q, expected) => {
+    expect(parseCandidateSearch(q)).toEqual(expected);
+  });
 });
