@@ -357,6 +357,8 @@ const VACANCY_TABLE_MODULES = [
   'server/db/seed/candidates.ts',
   'server/db/seed/perf.ts',
   'server/db/seed/vacancies.ts',
+  // Candidate rows show the number and title of vacancies the caller reaches through an application they may open (D52); the vacancy filter applies `vacancyReadWhere`.
+  'server/repositories/candidate.ts',
   'server/repositories/position.ts',
   'server/repositories/vacancy-recruiter.ts',
   'server/repositories/vacancy-work.ts',

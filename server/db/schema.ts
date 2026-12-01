@@ -21,6 +21,11 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+import {
+  ACTIVE_APPLICATION_STAGES,
+  APPLICATION_STAGES,
+  CANDIDATE_SOURCE_CHANNELS,
+} from '../../lib/candidate-options';
 
 export const app = pgSchema('app');
 const instant = (name: string) =>
@@ -855,29 +860,9 @@ export const idempotencyKey = app
   )
   .enableRLS();
 
-export const activeStages = [
-  'NEW',
-  'IN_WORK',
-  'SUBMITTED_TO_TL',
-  'TL_INTERVIEW',
-  'POLYGRAPH',
-  'OFFER',
-  'PROBATION',
-] as const;
-export const applicationStages = [
-  ...activeStages,
-  'PROBATION_PASSED',
-  'REJECTED',
-  'WITHDRAWN',
-  'PROBATION_FAILED',
-] as const;
-export const sourceChannels = [
-  'LINKEDIN',
-  'DJINNI',
-  'TELEGRAM',
-  'REFERRAL',
-  'OTHER',
-] as const;
+export const activeStages = ACTIVE_APPLICATION_STAGES;
+export const applicationStages = APPLICATION_STAGES;
+export const sourceChannels = CANDIDATE_SOURCE_CHANNELS;
 
 const userRef = (name: string) =>
   uuid(name).references(() => appUser.id, { onDelete: 'restrict' });

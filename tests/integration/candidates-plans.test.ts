@@ -1,4 +1,18 @@
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { parseCandidateSearch } from '../../lib/candidate-search';
+import type { CandidateFilters } from '../../lib/schemas/candidate';
+import {
+  candidateListScopes,
+  candidateSearchWhere,
+} from '../../server/authz/candidate-scope';
+import { buildAuthContext } from '../../server/authz/context';
+import type { UserId } from '../../server/authz/types';
+import {
+  candidateListQuery,
+  candidateOwnersQuery,
+  candidateVacanciesQuery,
+} from '../../server/repositories/candidate';
 import { containsPattern, foldSearch } from '../../lib/candidate-search';
 import {
   perfId,
@@ -377,4 +391,109 @@ describe('C1 query plans at PERF-01 volume [ADR-021 gate, SEC-POS-01]', () => {
     });
     expect(Object.fromEntries(actual)).toEqual(INDEXES);
   });
+});
+
+describe('C1 read API statements at PERF-01 volume [ADR-021 gate, PERF-02]', () => {
+  const dialect = new PgDialect();
+  const as = (role: string, id: string) =>
+    buildAuthContext({
+      userId: id as UserId,
+      roles: [{ role, verticalId: perfVerticalId(0) }],
+      aal: 'aal2',
+      timezone: 'Europe/Kyiv',
+    });
+  const callers = {
+    Admin: buildAuthContext({
+      userId: perfUserId(0, 'ADMIN') as UserId,
+      roles: [{ role: 'ADMIN', verticalId: null }],
+      aal: 'aal2',
+      timezone: 'Europe/Kyiv',
+    }),
+    'Head Recruiter': as('HEAD_RECRUITER', perfUserId(0, 'HEAD_RECRUITER')),
+    Recruiter: as('RECRUITER', perfUserId(0, 'RECRUITER', 0)),
+    HR: as('HR', perfUserId(0, 'HR', 0)),
+    'Team Lead': as('TEAM_LEAD', perfUserId(0, 'TEAM_LEAD', 0)),
+  };
+  const run = async (statement: ReturnType<typeof candidateListQuery>) => {
+    const { sql, params } = dialect.sqlToQuery(statement);
+    const rows = await db.runtime.unsafe(
+      `explain (analyze, buffers) ${sql}`,
+      params as never[],
+    );
+    const text = rows.map((row) => row['QUERY PLAN'] as string).join('\n');
+    return { text, ms: Number(/Execution Time: ([\d.]+) ms/.exec(text)?.[1]) };
+  };
+  const statement = (
+    role: keyof typeof callers,
+    filters: CandidateFilters = {},
+    q?: string,
+  ) => {
+    const ctx = callers[role];
+    const parsed = q === undefined ? null : parseCandidateSearch(q);
+    if (parsed?.kind === 'TOO_SHORT') throw new Error('query too short');
+    return candidateListQuery({
+      scopes: candidateListScopes(ctx),
+      filters,
+      search: parsed ? candidateSearchWhere(ctx, parsed) : null,
+      cursor: null,
+      limit: 51,
+    });
+  };
+  const roles = Object.keys(callers) as (keyof typeof callers)[];
+
+  it.each(roles)('%s: the unfiltered list stays under budget', async (role) => {
+    const { ms, text } = await run(statement(role));
+    // Admin has no global activity index (ADR-021 EXPLAIN evidence: top-N sort, linear in rows)
+    if (role !== 'Admin') expect(text).not.toContain('Seq Scan on candidate');
+    expect(ms).toBeLessThan(150);
+  });
+
+  it.each(roles)(
+    '%s: every filter keeps the list under budget',
+    async (role) => {
+      const filters: CandidateFilters[] = [
+        { stage: ['TL_INTERVIEW'] },
+        { vacancyId: perfId('vacancy:5') },
+        { verticalId: perfVerticalId(0) },
+        { ownerId: perfUserId(0, 'RECRUITER', 0) },
+        { source: ['DJINNI'] },
+        { tags: ['TikTok', 'SQL'] },
+        { poolOnly: true },
+      ];
+      for (const filter of filters) {
+        const { ms } = await run(statement(role, filter));
+        expect(ms, `${role} ${JSON.stringify(filter)}`).toBeLessThan(150);
+      }
+    },
+  );
+
+  it.each(roles)('%s: a Cyrillic name search reads IDX-16', async (role) => {
+    const { ms, text } = await run(statement(role, {}, 'Тарас Ґудзь'));
+    expect(text).toContain('Bitmap Index Scan on candidate_search_name_idx');
+    expect(text).not.toContain('Seq Scan on candidate');
+    expect(ms).toBeLessThan(150);
+  });
+
+  it.each(['Admin', 'Head Recruiter', 'Recruiter', 'HR'] as const)(
+    '%s: a phone search reads IDX-16c',
+    async (role) => {
+      const { ms, text } = await run(statement(role, {}, '+38 000 0034567'));
+      expect(text).toContain(
+        'Bitmap Index Scan on candidate_search_contacts_idx',
+      );
+      expect(ms).toBeLessThan(150);
+    },
+  );
+
+  it.each(roles)(
+    '%s: the filter option queries stay under budget',
+    async (role) => {
+      const scopes = candidateListScopes(callers[role]);
+      for (const query of [
+        candidateOwnersQuery(scopes),
+        candidateVacanciesQuery(scopes),
+      ])
+        expect((await run(query)).ms, role).toBeLessThan(150);
+    },
+  );
 });

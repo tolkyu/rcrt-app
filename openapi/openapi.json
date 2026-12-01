@@ -354,6 +354,274 @@
         "required": ["items"],
         "additionalProperties": false
       },
+      "CandidateFilterOptions": {
+        "type": "object",
+        "properties": {
+          "verticals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "name": { "type": "string" }
+              },
+              "required": ["id", "name"]
+            }
+          },
+          "owners": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "fullName": { "type": "string" },
+                "isActive": { "type": "boolean" }
+              },
+              "required": ["id", "fullName", "isActive"]
+            },
+            "maxItems": 500
+          },
+          "vacancies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "number": { "type": "string", "pattern": "^V-\\d{4,19}$" },
+                "title": { "type": "string" }
+              },
+              "required": ["id", "number", "title"]
+            },
+            "maxItems": 500
+          }
+        },
+        "required": ["verticals", "owners", "vacancies"]
+      },
+      "CandidatePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CandidateListItem" }
+          },
+          "nextCursor": { "type": ["string", "null"] }
+        },
+        "required": ["items", "nextCursor"]
+      },
+      "CandidateListItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "publicNo": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+          "fullName": { "type": "string" },
+          "currentTitle": { "type": ["string", "null"] },
+          "currentCompany": { "type": ["string", "null"] },
+          "owner": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "fullName": { "type": "string" },
+              "isActive": { "type": "boolean" }
+            },
+            "required": ["id", "fullName", "isActive"]
+          },
+          "sourceChannel": {
+            "type": ["string", "null"],
+            "enum": [
+              "LINKEDIN",
+              "DJINNI",
+              "TELEGRAM",
+              "REFERRAL",
+              "OTHER",
+              null
+            ]
+          },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "applications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CandidateApplicationChip"
+            },
+            "description": "Active applications the caller may open, newest stage first, at most 5."
+          },
+          "lastActivityAt": { "type": "string", "format": "date-time" },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "POOL"],
+            "description": "Omitted for callers who read the candidate only through an application (Team Lead, HR, Head HR, a Recruiter of an application only)."
+          }
+        },
+        "required": [
+          "id",
+          "publicNo",
+          "fullName",
+          "currentTitle",
+          "currentCompany",
+          "owner",
+          "sourceChannel",
+          "tags",
+          "applications",
+          "lastActivityAt"
+        ]
+      },
+      "CandidateApplicationChip": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "IN_WORK",
+              "SUBMITTED_TO_TL",
+              "TL_INTERVIEW",
+              "POLYGRAPH",
+              "OFFER",
+              "PROBATION",
+              "PROBATION_PASSED",
+              "REJECTED",
+              "WITHDRAWN",
+              "PROBATION_FAILED"
+            ]
+          },
+          "vacancy": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "number": { "type": "string", "pattern": "^V-\\d{4,19}$" },
+              "title": { "type": "string" }
+            },
+            "required": ["id", "number", "title"]
+          },
+          "probation": {
+            "type": "object",
+            "properties": {
+              "day": { "type": "integer", "exclusiveMinimum": 0 },
+              "length": { "type": "integer", "exclusiveMinimum": 0 },
+              "daysLeft": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["day", "length", "daysLeft"],
+            "description": "Only for an application at PROBATION that the caller may open."
+          }
+        },
+        "required": ["id", "stage", "vacancy"]
+      },
+      "CandidateSearchBody": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Name text (3+ characters) or a phone number (5+ digits). Contacts match only for callers who may read them; 400 `SEARCH_QUERY_TOO_SHORT` below the minimum."
+          },
+          "filters": { "$ref": "#/components/schemas/CandidateFilters" },
+          "cursor": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Opaque, server-sealed `nextCursor` from the previous page; reuse it only with the same filters. Anything else is a 400."
+          }
+        },
+        "required": ["q"],
+        "additionalProperties": false
+      },
+      "CandidateFilters": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "NEW",
+                  "IN_WORK",
+                  "SUBMITTED_TO_TL",
+                  "TL_INTERVIEW",
+                  "POLYGRAPH",
+                  "OFFER",
+                  "PROBATION",
+                  "PROBATION_PASSED",
+                  "REJECTED",
+                  "WITHDRAWN",
+                  "PROBATION_FAILED"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "NEW",
+                    "IN_WORK",
+                    "SUBMITTED_TO_TL",
+                    "TL_INTERVIEW",
+                    "POLYGRAPH",
+                    "OFFER",
+                    "PROBATION",
+                    "PROBATION_PASSED",
+                    "REJECTED",
+                    "WITHDRAWN",
+                    "PROBATION_FAILED"
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 11
+              }
+            ],
+            "description": "Stage of an application the caller may open."
+          },
+          "vacancyId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A vacancy outside the caller’s reach gives an empty page, not an error."
+          },
+          "verticalId": { "type": "string", "format": "uuid" },
+          "ownerId": { "type": "string", "format": "uuid" },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["LINKEDIN", "DJINNI", "TELEGRAM", "REFERRAL", "OTHER"]
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "LINKEDIN",
+                    "DJINNI",
+                    "TELEGRAM",
+                    "REFERRAL",
+                    "OTHER"
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 5
+              }
+            ]
+          },
+          "tags": {
+            "anyOf": [
+              { "type": "string", "minLength": 1, "maxLength": 30 },
+              {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1, "maxLength": 30 },
+                "minItems": 1,
+                "maxItems": 20
+              }
+            ],
+            "description": "Any of the tags (D147)."
+          },
+          "poolOnly": {
+            "anyOf": [
+              { "type": "boolean", "enum": [true] },
+              { "type": "string", "enum": ["true"] }
+            ],
+            "description": "`true` lists candidates without an active application; 400 `not_available` for a caller who sees no pool status."
+          }
+        },
+        "default": {},
+        "additionalProperties": false
+      },
       "InviteCreated": {
         "type": "object",
         "properties": {
@@ -3536,6 +3804,340 @@
           },
           "401": {
             "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/filter-options": {
+      "get": {
+        "operationId": "getCandidateFilterOptions",
+        "summary": "Verticals, owners and vacancies that occur among the candidates the caller may open",
+        "tags": ["Candidates"],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateFilterOptions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates": {
+      "get": {
+        "operationId": "listCandidates",
+        "summary": "List the candidates the caller may open, newest activity first, 50 per page; a field the caller may not see is omitted. Free-text search is `POST /candidates/search`",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "NEW",
+                    "IN_WORK",
+                    "SUBMITTED_TO_TL",
+                    "TL_INTERVIEW",
+                    "POLYGRAPH",
+                    "OFFER",
+                    "PROBATION",
+                    "PROBATION_PASSED",
+                    "REJECTED",
+                    "WITHDRAWN",
+                    "PROBATION_FAILED"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "NEW",
+                      "IN_WORK",
+                      "SUBMITTED_TO_TL",
+                      "TL_INTERVIEW",
+                      "POLYGRAPH",
+                      "OFFER",
+                      "PROBATION",
+                      "PROBATION_PASSED",
+                      "REJECTED",
+                      "WITHDRAWN",
+                      "PROBATION_FAILED"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 11
+                }
+              ],
+              "description": "Stage of an application the caller may open."
+            },
+            "required": false,
+            "description": "Stage of an application the caller may open.",
+            "name": "stage",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "A vacancy outside the caller’s reach gives an empty page, not an error."
+            },
+            "required": false,
+            "description": "A vacancy outside the caller’s reach gives an empty page, not an error.",
+            "name": "vacancyId",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "verticalId",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "ownerId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "LINKEDIN",
+                    "DJINNI",
+                    "TELEGRAM",
+                    "REFERRAL",
+                    "OTHER"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "LINKEDIN",
+                      "DJINNI",
+                      "TELEGRAM",
+                      "REFERRAL",
+                      "OTHER"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 5
+                }
+              ]
+            },
+            "required": false,
+            "name": "source",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                { "type": "string", "minLength": 1, "maxLength": 30 },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 30
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                }
+              ],
+              "description": "Any of the tags (D147)."
+            },
+            "required": false,
+            "description": "Any of the tags (D147).",
+            "name": "tags",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                { "type": "boolean", "enum": [true] },
+                { "type": "string", "enum": ["true"] }
+              ],
+              "description": "`true` lists candidates without an active application; 400 `not_available` for a caller who sees no pool status."
+            },
+            "required": false,
+            "description": "`true` lists candidates without an active application; 400 `not_available` for a caller who sees no pool status.",
+            "name": "poolOnly",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 160,
+              "description": "Opaque, server-sealed `nextCursor` from the previous page; reuse it only with the same filters. Anything else is a 400."
+            },
+            "required": false,
+            "description": "Opaque, server-sealed `nextCursor` from the previous page; reuse it only with the same filters. Anything else is a 400.",
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CandidatePage" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/search": {
+      "post": {
+        "operationId": "searchCandidates",
+        "summary": "Search the candidates the caller may open by name; email, phone and Telegram match only for callers who may read contacts. The text travels in the body, never in a URL; 400 `SEARCH_QUERY_TOO_SHORT` below 3 characters (5 digits for a phone); 429 after 120 searches per user per minute",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CandidateSearchBody" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CandidatePage" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
