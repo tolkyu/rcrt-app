@@ -1,7 +1,11 @@
 import { and, eq, inArray, isNull, like, or, sql, type SQL } from 'drizzle-orm';
+import { z } from 'zod';
 import type { ParsedCandidateSearch } from '../../lib/candidate-search';
 import { containsPattern } from '../../lib/candidate-search';
-import { application, candidate, vertical } from '../db/schema';
+import { historyTypes } from '../../lib/candidate-history';
+import type { DbExecutor } from '../db';
+import { application, candidate, entityEvent, vertical } from '../db/schema';
+import { NotFoundError } from '../http/errors';
 import { hasAnyGrant } from './can';
 import type { AuthContext } from './context';
 import { scopeWhere, type ScopeAdapter, type ScopeArgs } from './scopes';
@@ -154,4 +158,106 @@ export function candidateListScopes(ctx: AuthContext): CandidateListScopes {
     vacancy: vacancyReadWhere(ctx),
     pool: candidatePoolVisibleWhere(ctx),
   };
+}
+
+export interface CandidateCardScopes {
+  readonly candidate: SQL;
+  readonly application: SQL;
+  readonly pool: SQL;
+  readonly contacts: SQL | null;
+}
+
+export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
+  return {
+    candidate: candidateReadWhere(ctx),
+    application: applicationReadWhere(ctx),
+    pool: candidatePoolVisibleWhere(ctx),
+    contacts: candidateContactsWhere(ctx),
+  };
+}
+
+declare const visibleCandidate: unique symbol;
+/** Produced only by `findVisibleCandidateOrThrow`; `timelineIds` are built on the server from `merged_into_id`, never from input (B-1). */
+export interface VisibleCandidate {
+  readonly id: string;
+  readonly verticalId: string;
+  readonly sourcerId: string;
+  readonly ownerId: string;
+  readonly version: number;
+  readonly timelineIds: readonly string[];
+  readonly [visibleCandidate]: true;
+}
+
+/** Row twin of `candidatePoolVisibleWhere`: GLOBAL, VERTICAL in the candidate vertical, or OWN as its sourcer or owner (R-5). */
+export function seesCandidatePool(
+  ctx: AuthContext,
+  row: Pick<VisibleCandidate, 'verticalId' | 'sourcerId' | 'ownerId'>,
+): boolean {
+  return (ctx.grants.get('candidate.read') ?? []).some(
+    ({ scope, verticalIds }) => {
+      if (scope.kind === 'GLOBAL') return true;
+      if (
+        verticalIds === 'ALL' ||
+        !verticalIds.some((id) => id === row.verticalId)
+      )
+        return false;
+      if (scope.kind === 'VERTICAL') return true;
+      return (
+        scope.kind === 'OWN' &&
+        (row.sourcerId === ctx.userId || row.ownerId === ctx.userId)
+      );
+    },
+  );
+}
+
+const visibleRowSchema = z.object({
+  id: z.uuid(),
+  verticalId: z.uuid(),
+  sourcerId: z.uuid(),
+  ownerId: z.uuid(),
+  version: z.number().int(),
+  merged: z.array(z.uuid()),
+});
+
+/** Scoped single fetch for the timeline: no row means the same 404 as an unknown id, for every filter and cursor. */
+export async function findVisibleCandidateOrThrow(
+  ctx: AuthContext,
+  db: DbExecutor,
+  candidateId: string,
+): Promise<VisibleCandidate> {
+  const rows = await db.execute(sql`
+    select ${candidate.id} as id, ${candidate.verticalId} as "verticalId", ${candidate.sourcerId} as "sourcerId",
+      ${candidate.ownerId} as "ownerId", ${candidate.version} as version,
+      coalesce((select jsonb_agg(m.id) from ${candidate} m where m.merged_into_id = ${candidate.id}), '[]'::jsonb) as merged
+    from ${candidate}
+    where ${candidate.id} = ${candidateId}::uuid and ${candidateReadWhere(ctx)}
+  `);
+  const row = rows[0];
+  if (!row) throw new NotFoundError();
+  const { merged, ...rest } = visibleRowSchema.parse(row);
+  const timelineIds: readonly string[] = [rest.id, ...merged];
+  const visible = { ...rest, timelineIds };
+  return visible as VisibleCandidate;
+}
+
+/**
+ * Events a card may show: its own candidate ids (merged losers included), a type allowlist, GENERAL sensitivity only,
+ * and an application event only when the caller may open that application (B-1, D52, ADR-003). Flag events need pool visibility (N-13).
+ */
+export function candidateEventReadWhere(
+  ctx: AuthContext,
+  visible: VisibleCandidate,
+): SQL {
+  return and(
+    inArray(entityEvent.candidateId, [...visible.timelineIds]),
+    inArray(
+      entityEvent.type,
+      historyTypes('all', seesCandidatePool(ctx, visible)),
+    ),
+    eq(entityEvent.sensitivity, 'GENERAL'),
+    or(
+      isNull(entityEvent.applicationId),
+      sql`exists (select 1 from ${application} where ${application.id} = ${entityEvent.applicationId} and ${applicationReadWhere(ctx)})`,
+    ),
+  )!;
 }

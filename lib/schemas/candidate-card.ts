@@ -1,0 +1,174 @@
+import { z } from 'zod';
+import {
+  BARE_HISTORY_TYPES,
+  CANDIDATE_HISTORY_PAGE_SIZE,
+  HISTORY_FILTERS,
+} from '../candidate-history';
+import {
+  APPLICATION_STAGES,
+  CANDIDATE_SOURCE_CHANNELS,
+} from '../candidate-options';
+import { uuid } from './uuid';
+
+export const candidateIdParamsSchema = z.object({ candidateId: uuid });
+
+const CURSOR_TEXT = /^[A-Za-z0-9_-]{1,160}$/;
+export const candidateHistoryQuerySchema = z
+  .object({
+    filter: z.enum(HISTORY_FILTERS).default('all'),
+    cursor: z
+      .string()
+      .max(160)
+      .refine((value) => CURSOR_TEXT.test(value), 'invalid_cursor')
+      .optional()
+      .meta({
+        description:
+          'Opaque, server-sealed `nextCursor`; valid only for the same candidate and filter. Anything else is a 400.',
+      }),
+  })
+  .meta({ id: 'CandidateHistoryQuery' });
+export type CandidateHistoryQuery = z.output<
+  typeof candidateHistoryQuerySchema
+>;
+
+const participant = z.object({
+  id: z.uuid(),
+  fullName: z.string(),
+  isActive: z.boolean(),
+});
+const stage = z.enum(APPLICATION_STAGES);
+const vacancyRef = z.object({
+  id: z.uuid(),
+  number: z.string().regex(/^V-\d{4,19}$/),
+  title: z.string(),
+});
+
+export const candidateCardApplicationSchema = z
+  .object({
+    id: z.uuid(),
+    stage,
+    reachedStage: stage.meta({
+      description:
+        'Furthest stage of the pipeline the application reached; drives the read-only stepper.',
+    }),
+    stageEnteredAt: z.iso.datetime(),
+    closedAt: z.iso.datetime().nullable(),
+    vacancy: vacancyRef,
+    owner: participant,
+    routedFromApplicationId: z.uuid().optional().meta({
+      description:
+        'Only when the earlier application of a routed chain is one the caller may open.',
+    }),
+    probation: z
+      .object({
+        day: z.number().int().positive(),
+        length: z.number().int().positive(),
+        daysLeft: z.number().int().min(0),
+      })
+      .optional()
+      .meta({ description: 'Only at PROBATION.' }),
+  })
+  .meta({ id: 'CandidateCardApplication' });
+
+export const candidateCardSchema = z
+  .object({
+    id: z.uuid(),
+    publicNo: z.string().regex(/^[1-9]\d{0,18}$/),
+    fullName: z.string(),
+    currentTitle: z.string().nullable(),
+    currentCompany: z.string().nullable(),
+    location: z.string().nullable(),
+    linkedinUrl: z.string().nullable(),
+    portfolioUrls: z.array(z.string()),
+    tags: z.array(z.string()),
+    sourceChannel: z.enum(CANDIDATE_SOURCE_CHANNELS).nullable(),
+    expectedSalary: z
+      .object({
+        amountMinor: z.string().regex(/^(?:0|[1-9]\d{0,18})$/),
+        currency: z.string().regex(/^[A-Z]{3}$/),
+      })
+      .nullable(),
+    owner: participant,
+    lastActivityAt: z.iso.datetime(),
+    contacts: z
+      .object({
+        email: z.string().nullable(),
+        phone: z.string().nullable(),
+        telegram: z.string().nullable(),
+      })
+      .optional()
+      .meta({
+        description:
+          'Omitted entirely for callers without the contacts grant on this candidate (Team Lead, a Recruiter through an application only).',
+      }),
+    status: z.enum(['ACTIVE', 'POOL']).optional().meta({
+      description:
+        'Omitted unless the caller sees the whole candidate (Admin, Head Recruiter, own Recruiter).',
+    }),
+    formerEmployee: z.boolean().optional().meta({
+      description: 'Same visibility as `status`.',
+    }),
+    applications: z.array(candidateCardApplicationSchema).meta({
+      description:
+        'Only the applications the caller may open: open ones first, then newest stage change; at most 100.',
+    }),
+  })
+  .meta({ id: 'CandidateCard' });
+export type CandidateCard = z.infer<typeof candidateCardSchema>;
+
+const eventBase = {
+  id: z.string().regex(/^[1-9]\d{0,18}$/),
+  occurredAt: z.iso.datetime(),
+  actor: participant.nullable().meta({ description: '`null` for the system.' }),
+  applicationId: z.uuid().nullable(),
+};
+const fieldCode = z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/);
+
+export const candidateHistoryEventSchema = z
+  .discriminatedUnion('type', [
+    z.object({
+      ...eventBase,
+      type: z.literal('application.created'),
+      data: z.object({ sourceType: z.enum(['DIRECT', 'POSITION', 'ROUTED']) }),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.literal('application.stage_changed'),
+      data: z.object({
+        from: stage,
+        to: stage,
+        reasonCode: z.string().max(60).optional(),
+      }),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.literal('candidate.updated'),
+      data: z.object({ fields: z.array(fieldCode).max(30) }).meta({
+        description:
+          'Field names only; values live in the Admin audit log (D139).',
+      }),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.enum(['candidate.flag_set', 'candidate.flag_cleared']),
+      data: z.object({ flag: z.literal('FORMER_EMPLOYEE') }),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.enum(['candidate.file_uploaded', 'candidate.file_removed']),
+      data: z.object({ kind: z.string().regex(/^[A-Z_]{1,30}$/) }),
+    }),
+    z.object({ ...eventBase, type: z.enum(BARE_HISTORY_TYPES) }),
+  ])
+  .meta({ id: 'CandidateHistoryEvent' });
+export type CandidateHistoryEvent = z.infer<typeof candidateHistoryEventSchema>;
+
+export const candidateHistoryPageSchema = z
+  .object({
+    items: z
+      .array(candidateHistoryEventSchema)
+      .max(CANDIDATE_HISTORY_PAGE_SIZE),
+    nextCursor: z.string().nullable(),
+  })
+  .meta({ id: 'CandidateHistoryPage' });
+export type CandidateHistoryPage = z.infer<typeof candidateHistoryPageSchema>;

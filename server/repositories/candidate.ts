@@ -1,4 +1,5 @@
-import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import {
   ACTIVE_APPLICATION_STAGES,
@@ -10,7 +11,10 @@ import type {
   CandidateCursor,
   CandidateFilters,
 } from '../../lib/schemas/candidate';
-import type { CandidateListScopes } from '../authz/candidate-scope';
+import type {
+  CandidateCardScopes,
+  CandidateListScopes,
+} from '../authz/candidate-scope';
 import type { DbExecutor } from '../db';
 import { appUser, application, candidate, vacancy } from '../db/schema';
 
@@ -194,4 +198,107 @@ export async function listCandidateVacancies(
 ) {
   const rows = await db.execute(candidateVacanciesQuery(scopes));
   return z.array(optionVacancySchema).parse([...rows]);
+}
+
+export const CARD_APPLICATIONS_MAX = 100;
+
+/** Contact values are selected under the contacts predicate, so they never leave the database for a caller without that scope (D20, D48). */
+export function candidateCardRowQuery(
+  db: DbExecutor,
+  candidateId: string,
+  scopes: CandidateCardScopes,
+) {
+  const contacts = scopes.contacts ?? sql`false`;
+  return db
+    .select({
+      id: candidate.id,
+      publicNo: candidate.publicNo,
+      fullName: candidate.fullName,
+      currentTitle: candidate.currentTitle,
+      currentCompany: candidate.currentCompany,
+      location: candidate.location,
+      linkedinUrl: candidate.linkedinUrl,
+      portfolioUrls: candidate.portfolioUrls,
+      tags: candidate.tags,
+      sourceChannel: candidate.sourceChannel,
+      salaryMinor: candidate.expectedSalaryMinor,
+      salaryCurrency: candidate.expectedSalaryCurrency,
+      lastActivityAt: candidate.lastActivityAt,
+      owner: {
+        id: appUser.id,
+        fullName: appUser.fullName,
+        isActive: appUser.isActive,
+      },
+      status: sql<
+        'ACTIVE' | 'POOL' | null
+      >`case when ${scopes.pool} then case when ${hasActiveApplication} then 'ACTIVE' else 'POOL' end end`,
+      formerEmployee: sql<
+        boolean | null
+      >`case when ${scopes.pool} then ${candidate.formerEmployee} end`,
+      seesContacts: sql<boolean>`${contacts}`,
+      email: sql<
+        string | null
+      >`case when ${contacts} then ${candidate.email} end`,
+      phone: sql<
+        string | null
+      >`case when ${contacts} then ${candidate.phone} end`,
+      telegram: sql<
+        string | null
+      >`case when ${contacts} then ${candidate.telegram} end`,
+    })
+    .from(candidate)
+    .innerJoin(appUser, eq(appUser.id, candidate.ownerId))
+    .where(and(eq(candidate.id, candidateId), scopes.candidate));
+}
+
+export async function findCandidateCardRow(
+  db: DbExecutor,
+  candidateId: string,
+  scopes: CandidateCardScopes,
+) {
+  const [row] = await candidateCardRowQuery(db, candidateId, scopes);
+  return row ?? null;
+}
+
+export type CandidateCardRow = NonNullable<
+  Awaited<ReturnType<typeof findCandidateCardRow>>
+>;
+
+export function candidateCardApplicationsQuery(
+  db: DbExecutor,
+  candidateId: string,
+  applicationScope: SQL,
+) {
+  const owner = alias(appUser, 'application_owner');
+  return db
+    .select({
+      id: application.id,
+      stage: application.stage,
+      maxStageReached: application.maxStageReached,
+      stageEnteredAt: application.stageEnteredAt,
+      closedAt: application.closedAt,
+      lastActivityAt: application.lastActivityAt,
+      routedFromApplicationId: application.routedFromApplicationId,
+      probationDays: vacancy.probationDays,
+      vacancy: {
+        id: vacancy.id,
+        publicNo: vacancy.publicNo,
+        title: vacancy.title,
+      },
+      owner: {
+        id: owner.id,
+        fullName: owner.fullName,
+        isActive: owner.isActive,
+      },
+    })
+    .from(application)
+    .innerJoin(vacancy, eq(vacancy.id, application.vacancyId))
+    .innerJoin(owner, eq(owner.id, application.ownerId))
+    .where(and(eq(application.candidateId, candidateId), applicationScope))
+    .orderBy(
+      sql`${application.closedAt} is null desc`,
+      desc(application.stageEnteredAt),
+      desc(application.id),
+    )
+    .limit(CARD_APPLICATIONS_MAX);
 }

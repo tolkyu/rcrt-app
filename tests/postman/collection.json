@@ -45852,7 +45852,10 @@
                   "      ]),",
                   "  );",
                   "  pm.expect(pm.response.text()).to.not.match(/example\\.com|@/);",
-                  "});"
+                  "});",
+                  "const named = (name) => items.find((c) => c.fullName === name);",
+                  "pm.collectionVariables.set('candidate_ihor_id', named('Ігор Бондаренко').id);",
+                  "pm.collectionVariables.set('candidate_routed_id', named('Роман Сидоренко').id);"
                 ]
               }
             }
@@ -46165,7 +46168,11 @@
                   "});",
                   "pm.test('status is sent for his own candidates', () => {",
                   "  items.forEach((c) => pm.expect(c.status).to.be.oneOf(['ACTIVE', 'POOL']));",
-                  "});"
+                  "});",
+                  "pm.collectionVariables.set(",
+                  "  'candidate_transferred_id',",
+                  "  items.find((c) => c.fullName === 'Мар’яна Яценко').id,",
+                  ");"
                 ]
               }
             }
@@ -46624,6 +46631,1571 @@
                   "  ]);",
                   "  pm.expect(options.vacancies).to.have.length(1);",
                   "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidate — no token",
+          "request": {
+            "name": "getCandidate — no token",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_ihor_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": { "type": "noauth" }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_ihor_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem UNAUTHENTICATED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:unauthenticated\",\"status\":401,\"code\":\"UNAUTHENTICATED\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidate — Finance has no candidate access",
+          "request": {
+            "name": "getCandidate — Finance has no candidate access",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_ihor_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_finance}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_ihor_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidate — an unknown id",
+          "request": {
+            "name": "getCandidate — an unknown id",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "00000000-0000-4000-8000-000000000000",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_head_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidate — a malformed id is the same 404",
+          "request": {
+            "name": "getCandidate — a malformed id is the same 404",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "not-a-uuid",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_head_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidate — Team Lead sees probation, LinkedIn and salary but no contacts or status",
+          "request": {
+            "name": "getCandidate — Team Lead sees probation, LinkedIn and salary but no contacts or status",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_ihor_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_tl_vasyl}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_ihor_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"publicNo\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"fullName\":{\"type\":\"string\"},\"currentTitle\":{\"type\":[\"string\",\"null\"]},\"currentCompany\":{\"type\":[\"string\",\"null\"]},\"location\":{\"type\":[\"string\",\"null\"]},\"linkedinUrl\":{\"type\":[\"string\",\"null\"]},\"portfolioUrls\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"sourceChannel\":{\"type\":[\"string\",\"null\"],\"enum\":[\"LINKEDIN\",\"DJINNI\",\"TELEGRAM\",\"REFERRAL\",\"OTHER\",null]},\"expectedSalary\":{\"type\":[\"object\",\"null\"],\"properties\":{\"amountMinor\":{\"type\":\"string\",\"pattern\":\"^(?:0|[1-9]\\\\d{0,18})$\"},\"currency\":{\"type\":\"string\",\"pattern\":\"^[A-Z]{3}$\"}},\"required\":[\"amountMinor\",\"currency\"]},\"owner\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"lastActivityAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"contacts\":{\"type\":\"object\",\"properties\":{\"email\":{\"type\":[\"string\",\"null\"]},\"phone\":{\"type\":[\"string\",\"null\"]},\"telegram\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"email\",\"phone\",\"telegram\"]},\"status\":{\"type\":\"string\",\"enum\":[\"ACTIVE\",\"POOL\"]},\"formerEmployee\":{\"type\":\"boolean\"},\"applications\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"stage\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"reachedStage\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"stageEnteredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"closedAt\":{\"type\":[\"string\",\"null\"],\"format\":\"date-time\"},\"vacancy\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"number\":{\"type\":\"string\",\"pattern\":\"^V-\\\\d{4,19}$\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"number\",\"title\"]},\"owner\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"routedFromApplicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"probation\":{\"type\":\"object\",\"properties\":{\"day\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"length\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"daysLeft\":{\"type\":\"integer\",\"minimum\":0}},\"required\":[\"day\",\"length\",\"daysLeft\"]}},\"required\":[\"id\",\"stage\",\"reachedStage\",\"stageEnteredAt\",\"closedAt\",\"vacancy\",\"owner\"]}}},\"required\":[\"id\",\"publicNo\",\"fullName\",\"currentTitle\",\"currentCompany\",\"location\",\"linkedinUrl\",\"portfolioUrls\",\"tags\",\"sourceChannel\",\"expectedSalary\",\"owner\",\"lastActivityAt\",\"applications\"]}));",
+                  "const card = pm.response.json();",
+                  "pm.test(",
+                  "  'no contact, status or flag key in the JSON or anywhere in the text',",
+                  "  () => {",
+                  "    pm.expect(Object.keys(card).sort()).to.deep.equal([",
+                  "      'applications',",
+                  "      'currentCompany',",
+                  "      'currentTitle',",
+                  "      'expectedSalary',",
+                  "      'fullName',",
+                  "      'id',",
+                  "      'lastActivityAt',",
+                  "      'linkedinUrl',",
+                  "      'location',",
+                  "      'owner',",
+                  "      'portfolioUrls',",
+                  "      'publicNo',",
+                  "      'sourceChannel',",
+                  "      'tags',",
+                  "    ]);",
+                  "    pm.expect(pm.response.text()).to.not.match(",
+                  "      /example\\.com|\\+38000|demo_cand_|\"contacts\"|\"email\"|\"phone\"|\"telegram\"|\"status\"|\"formerEmployee\"/,",
+                  "    );",
+                  "  },",
+                  ");",
+                  "pm.test(",
+                  "  'LinkedIn link and salary expectation are shown to a Team Lead (D139)',",
+                  "  () => {",
+                  "    pm.expect(card.linkedinUrl).to.match(/^https:\\/\\/linkedin\\.com\\/in\\//);",
+                  "    pm.expect(card.expectedSalary).to.deep.equal({",
+                  "      amountMinor: '300000',",
+                  "      currency: 'USD',",
+                  "    });",
+                  "  },",
+                  ");",
+                  "pm.test('his one application, on probation', () => {",
+                  "  pm.expect(card.applications).to.have.length(1);",
+                  "  pm.expect(card.applications[0].stage).to.equal('PROBATION');",
+                  "  pm.expect(card.applications[0].reachedStage).to.equal('PROBATION');",
+                  "  pm.expect(card.applications[0].closedAt).to.equal(null);",
+                  "  pm.expect(card.applications[0].probation.length).to.equal(90);",
+                  "  pm.expect(card.applications[0].probation.day).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidate — Team Lead of the first vacancy sees only his ended application of a routed candidate",
+          "request": {
+            "name": "getCandidate — Team Lead of the first vacancy sees only his ended application of a routed candidate",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_routed_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_tl_vasyl}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_routed_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"publicNo\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"fullName\":{\"type\":\"string\"},\"currentTitle\":{\"type\":[\"string\",\"null\"]},\"currentCompany\":{\"type\":[\"string\",\"null\"]},\"location\":{\"type\":[\"string\",\"null\"]},\"linkedinUrl\":{\"type\":[\"string\",\"null\"]},\"portfolioUrls\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"sourceChannel\":{\"type\":[\"string\",\"null\"],\"enum\":[\"LINKEDIN\",\"DJINNI\",\"TELEGRAM\",\"REFERRAL\",\"OTHER\",null]},\"expectedSalary\":{\"type\":[\"object\",\"null\"],\"properties\":{\"amountMinor\":{\"type\":\"string\",\"pattern\":\"^(?:0|[1-9]\\\\d{0,18})$\"},\"currency\":{\"type\":\"string\",\"pattern\":\"^[A-Z]{3}$\"}},\"required\":[\"amountMinor\",\"currency\"]},\"owner\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"lastActivityAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"contacts\":{\"type\":\"object\",\"properties\":{\"email\":{\"type\":[\"string\",\"null\"]},\"phone\":{\"type\":[\"string\",\"null\"]},\"telegram\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"email\",\"phone\",\"telegram\"]},\"status\":{\"type\":\"string\",\"enum\":[\"ACTIVE\",\"POOL\"]},\"formerEmployee\":{\"type\":\"boolean\"},\"applications\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"stage\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"reachedStage\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"stageEnteredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"closedAt\":{\"type\":[\"string\",\"null\"],\"format\":\"date-time\"},\"vacancy\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"number\":{\"type\":\"string\",\"pattern\":\"^V-\\\\d{4,19}$\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"number\",\"title\"]},\"owner\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"routedFromApplicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"probation\":{\"type\":\"object\",\"properties\":{\"day\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"length\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"daysLeft\":{\"type\":\"integer\",\"minimum\":0}},\"required\":[\"day\",\"length\",\"daysLeft\"]}},\"required\":[\"id\",\"stage\",\"reachedStage\",\"stageEnteredAt\",\"closedAt\",\"vacancy\",\"owner\"]}}},\"required\":[\"id\",\"publicNo\",\"fullName\",\"currentTitle\",\"currentCompany\",\"location\",\"linkedinUrl\",\"portfolioUrls\",\"tags\",\"sourceChannel\",\"expectedSalary\",\"owner\",\"lastActivityAt\",\"applications\"]}));",
+                  "const card = pm.response.json();",
+                  "pm.test(",
+                  "  'only his ended application, with no link to the next Team Lead',",
+                  "  () => {",
+                  "    pm.expect(card.applications).to.have.length(1);",
+                  "    pm.expect(card.applications[0].stage).to.equal('REJECTED');",
+                  "    pm.expect(card.applications[0].reachedStage).to.equal('SUBMITTED_TO_TL');",
+                  "    pm.expect(card.applications[0].closedAt).to.be.a('string');",
+                  "    pm.expect(card.applications[0]).to.not.have.property(",
+                  "      'routedFromApplicationId',",
+                  "    );",
+                  "  },",
+                  ");",
+                  "pm.test('no status, no contacts', () => {",
+                  "  pm.expect(card).to.not.have.any.keys('status', 'contacts', 'formerEmployee');",
+                  "});",
+                  "pm.collectionVariables.set('card_vasyl_routed', JSON.stringify(pm.response.json()));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidate — a hidden ?app= id changes nothing and is not acknowledged",
+          "request": {
+            "name": "getCandidate — a hidden ?app= id changes nothing and is not acknowledged",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId"],
+              "host": ["{{baseUrl}}"],
+              "query": [
+                {
+                  "key": "app",
+                  "value": "00000000-0000-4000-8000-000000000000"
+                }
+              ],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_routed_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_tl_vasyl}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_routed_id\",\"card_vasyl_routed\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"publicNo\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"fullName\":{\"type\":\"string\"},\"currentTitle\":{\"type\":[\"string\",\"null\"]},\"currentCompany\":{\"type\":[\"string\",\"null\"]},\"location\":{\"type\":[\"string\",\"null\"]},\"linkedinUrl\":{\"type\":[\"string\",\"null\"]},\"portfolioUrls\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"sourceChannel\":{\"type\":[\"string\",\"null\"],\"enum\":[\"LINKEDIN\",\"DJINNI\",\"TELEGRAM\",\"REFERRAL\",\"OTHER\",null]},\"expectedSalary\":{\"type\":[\"object\",\"null\"],\"properties\":{\"amountMinor\":{\"type\":\"string\",\"pattern\":\"^(?:0|[1-9]\\\\d{0,18})$\"},\"currency\":{\"type\":\"string\",\"pattern\":\"^[A-Z]{3}$\"}},\"required\":[\"amountMinor\",\"currency\"]},\"owner\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"lastActivityAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"contacts\":{\"type\":\"object\",\"properties\":{\"email\":{\"type\":[\"string\",\"null\"]},\"phone\":{\"type\":[\"string\",\"null\"]},\"telegram\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"email\",\"phone\",\"telegram\"]},\"status\":{\"type\":\"string\",\"enum\":[\"ACTIVE\",\"POOL\"]},\"formerEmployee\":{\"type\":\"boolean\"},\"applications\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"stage\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"reachedStage\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"stageEnteredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"closedAt\":{\"type\":[\"string\",\"null\"],\"format\":\"date-time\"},\"vacancy\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"number\":{\"type\":\"string\",\"pattern\":\"^V-\\\\d{4,19}$\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"number\",\"title\"]},\"owner\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"routedFromApplicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"probation\":{\"type\":\"object\",\"properties\":{\"day\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"length\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"daysLeft\":{\"type\":\"integer\",\"minimum\":0}},\"required\":[\"day\",\"length\",\"daysLeft\"]}},\"required\":[\"id\",\"stage\",\"reachedStage\",\"stageEnteredAt\",\"closedAt\",\"vacancy\",\"owner\"]}}},\"required\":[\"id\",\"publicNo\",\"fullName\",\"currentTitle\",\"currentCompany\",\"location\",\"linkedinUrl\",\"portfolioUrls\",\"tags\",\"sourceChannel\",\"expectedSalary\",\"owner\",\"lastActivityAt\",\"applications\"]}));",
+                  "pm.test(\"body identical to card_vasyl_routed\", () => pm.expect(pm.response.json()).to.deep.equal(JSON.parse(pm.collectionVariables.get('card_vasyl_routed'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidate — HR sees contacts but no status",
+          "request": {
+            "name": "getCandidate — HR sees contacts but no status",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_ihor_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{token_hr}}", "type": "string" }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_ihor_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"publicNo\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"fullName\":{\"type\":\"string\"},\"currentTitle\":{\"type\":[\"string\",\"null\"]},\"currentCompany\":{\"type\":[\"string\",\"null\"]},\"location\":{\"type\":[\"string\",\"null\"]},\"linkedinUrl\":{\"type\":[\"string\",\"null\"]},\"portfolioUrls\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"sourceChannel\":{\"type\":[\"string\",\"null\"],\"enum\":[\"LINKEDIN\",\"DJINNI\",\"TELEGRAM\",\"REFERRAL\",\"OTHER\",null]},\"expectedSalary\":{\"type\":[\"object\",\"null\"],\"properties\":{\"amountMinor\":{\"type\":\"string\",\"pattern\":\"^(?:0|[1-9]\\\\d{0,18})$\"},\"currency\":{\"type\":\"string\",\"pattern\":\"^[A-Z]{3}$\"}},\"required\":[\"amountMinor\",\"currency\"]},\"owner\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"lastActivityAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"contacts\":{\"type\":\"object\",\"properties\":{\"email\":{\"type\":[\"string\",\"null\"]},\"phone\":{\"type\":[\"string\",\"null\"]},\"telegram\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"email\",\"phone\",\"telegram\"]},\"status\":{\"type\":\"string\",\"enum\":[\"ACTIVE\",\"POOL\"]},\"formerEmployee\":{\"type\":\"boolean\"},\"applications\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"stage\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"reachedStage\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"stageEnteredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"closedAt\":{\"type\":[\"string\",\"null\"],\"format\":\"date-time\"},\"vacancy\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"number\":{\"type\":\"string\",\"pattern\":\"^V-\\\\d{4,19}$\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"number\",\"title\"]},\"owner\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"routedFromApplicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"probation\":{\"type\":\"object\",\"properties\":{\"day\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"length\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"daysLeft\":{\"type\":\"integer\",\"minimum\":0}},\"required\":[\"day\",\"length\",\"daysLeft\"]}},\"required\":[\"id\",\"stage\",\"reachedStage\",\"stageEnteredAt\",\"closedAt\",\"vacancy\",\"owner\"]}}},\"required\":[\"id\",\"publicNo\",\"fullName\",\"currentTitle\",\"currentCompany\",\"location\",\"linkedinUrl\",\"portfolioUrls\",\"tags\",\"sourceChannel\",\"expectedSalary\",\"owner\",\"lastActivityAt\",\"applications\"]}));",
+                  "const card = pm.response.json();",
+                  "pm.test('contacts are shown to HR, status is not', () => {",
+                  "  pm.expect(card.contacts).to.have.all.keys('email', 'phone', 'telegram');",
+                  "  pm.expect(card.contacts.email).to.match(/@example\\.com$/);",
+                  "  pm.expect(card).to.not.have.any.keys('status', 'formerEmployee');",
+                  "});",
+                  "pm.test('the application that reached Polygraph is visible', () => {",
+                  "  pm.expect(card.applications).to.have.length(1);",
+                  "  pm.expect(card.applications[0].stage).to.equal('PROBATION');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidate — Head Recruiter sees both applications of a routed chain with the link",
+          "request": {
+            "name": "getCandidate — Head Recruiter sees both applications of a routed chain with the link",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_routed_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_head_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_routed_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"publicNo\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"fullName\":{\"type\":\"string\"},\"currentTitle\":{\"type\":[\"string\",\"null\"]},\"currentCompany\":{\"type\":[\"string\",\"null\"]},\"location\":{\"type\":[\"string\",\"null\"]},\"linkedinUrl\":{\"type\":[\"string\",\"null\"]},\"portfolioUrls\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"sourceChannel\":{\"type\":[\"string\",\"null\"],\"enum\":[\"LINKEDIN\",\"DJINNI\",\"TELEGRAM\",\"REFERRAL\",\"OTHER\",null]},\"expectedSalary\":{\"type\":[\"object\",\"null\"],\"properties\":{\"amountMinor\":{\"type\":\"string\",\"pattern\":\"^(?:0|[1-9]\\\\d{0,18})$\"},\"currency\":{\"type\":\"string\",\"pattern\":\"^[A-Z]{3}$\"}},\"required\":[\"amountMinor\",\"currency\"]},\"owner\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"lastActivityAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"contacts\":{\"type\":\"object\",\"properties\":{\"email\":{\"type\":[\"string\",\"null\"]},\"phone\":{\"type\":[\"string\",\"null\"]},\"telegram\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"email\",\"phone\",\"telegram\"]},\"status\":{\"type\":\"string\",\"enum\":[\"ACTIVE\",\"POOL\"]},\"formerEmployee\":{\"type\":\"boolean\"},\"applications\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"stage\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"reachedStage\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"stageEnteredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"closedAt\":{\"type\":[\"string\",\"null\"],\"format\":\"date-time\"},\"vacancy\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"number\":{\"type\":\"string\",\"pattern\":\"^V-\\\\d{4,19}$\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"number\",\"title\"]},\"owner\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"routedFromApplicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"probation\":{\"type\":\"object\",\"properties\":{\"day\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"length\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"daysLeft\":{\"type\":\"integer\",\"minimum\":0}},\"required\":[\"day\",\"length\",\"daysLeft\"]}},\"required\":[\"id\",\"stage\",\"reachedStage\",\"stageEnteredAt\",\"closedAt\",\"vacancy\",\"owner\"]}}},\"required\":[\"id\",\"publicNo\",\"fullName\",\"currentTitle\",\"currentCompany\",\"location\",\"linkedinUrl\",\"portfolioUrls\",\"tags\",\"sourceChannel\",\"expectedSalary\",\"owner\",\"lastActivityAt\",\"applications\"]}));",
+                  "const card = pm.response.json();",
+                  "pm.test(",
+                  "  'both applications of the routed chain, the later one linked to the earlier',",
+                  "  () => {",
+                  "    pm.expect(card.applications).to.have.length(2);",
+                  "    const [later, earlier] = card.applications;",
+                  "    pm.expect(later.stage).to.equal('SUBMITTED_TO_TL');",
+                  "    pm.expect(earlier.stage).to.equal('REJECTED');",
+                  "    pm.expect(later.routedFromApplicationId).to.equal(earlier.id);",
+                  "    pm.expect(earlier).to.not.have.property('routedFromApplicationId');",
+                  "  },",
+                  ");",
+                  "pm.test('status, flag and contacts are sent to the Head Recruiter', () => {",
+                  "  pm.expect(card.status).to.equal('ACTIVE');",
+                  "  pm.expect(card.formerEmployee).to.equal(false);",
+                  "  pm.expect(card.contacts).to.have.all.keys('email', 'phone', 'telegram');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidate — the old vertical gets 404 for a transferred candidate",
+          "request": {
+            "name": "getCandidate — the old vertical gets 404 for a transferred candidate",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_transferred_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_head_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_transferred_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidate — Team Lead of the old vertical gets 404 for a transferred candidate",
+          "request": {
+            "name": "getCandidate — Team Lead of the old vertical gets 404 for a transferred candidate",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_transferred_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_tl_vasyl}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_transferred_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidate — the new vertical opens the transferred candidate without old applications",
+          "request": {
+            "name": "getCandidate — the new vertical opens the transferred candidate without old applications",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_transferred_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_recruiter_crypto}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_transferred_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"publicNo\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"fullName\":{\"type\":\"string\"},\"currentTitle\":{\"type\":[\"string\",\"null\"]},\"currentCompany\":{\"type\":[\"string\",\"null\"]},\"location\":{\"type\":[\"string\",\"null\"]},\"linkedinUrl\":{\"type\":[\"string\",\"null\"]},\"portfolioUrls\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"sourceChannel\":{\"type\":[\"string\",\"null\"],\"enum\":[\"LINKEDIN\",\"DJINNI\",\"TELEGRAM\",\"REFERRAL\",\"OTHER\",null]},\"expectedSalary\":{\"type\":[\"object\",\"null\"],\"properties\":{\"amountMinor\":{\"type\":\"string\",\"pattern\":\"^(?:0|[1-9]\\\\d{0,18})$\"},\"currency\":{\"type\":\"string\",\"pattern\":\"^[A-Z]{3}$\"}},\"required\":[\"amountMinor\",\"currency\"]},\"owner\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"lastActivityAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"contacts\":{\"type\":\"object\",\"properties\":{\"email\":{\"type\":[\"string\",\"null\"]},\"phone\":{\"type\":[\"string\",\"null\"]},\"telegram\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"email\",\"phone\",\"telegram\"]},\"status\":{\"type\":\"string\",\"enum\":[\"ACTIVE\",\"POOL\"]},\"formerEmployee\":{\"type\":\"boolean\"},\"applications\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"stage\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"reachedStage\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"stageEnteredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"closedAt\":{\"type\":[\"string\",\"null\"],\"format\":\"date-time\"},\"vacancy\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"number\":{\"type\":\"string\",\"pattern\":\"^V-\\\\d{4,19}$\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"number\",\"title\"]},\"owner\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"routedFromApplicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"probation\":{\"type\":\"object\",\"properties\":{\"day\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"length\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"daysLeft\":{\"type\":\"integer\",\"minimum\":0}},\"required\":[\"day\",\"length\",\"daysLeft\"]}},\"required\":[\"id\",\"stage\",\"reachedStage\",\"stageEnteredAt\",\"closedAt\",\"vacancy\",\"owner\"]}}},\"required\":[\"id\",\"publicNo\",\"fullName\",\"currentTitle\",\"currentCompany\",\"location\",\"linkedinUrl\",\"portfolioUrls\",\"tags\",\"sourceChannel\",\"expectedSalary\",\"owner\",\"lastActivityAt\",\"applications\"]}));",
+                  "const card = pm.response.json();",
+                  "pm.test(",
+                  "  'the new vertical sees the candidate without the old vertical applications',",
+                  "  () => {",
+                  "    pm.expect(card.applications).to.deep.equal([]);",
+                  "    pm.expect(card.status).to.equal('POOL');",
+                  "    pm.expect(card.contacts).to.have.all.keys('email', 'phone', 'telegram');",
+                  "  },",
+                  ");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidate — the Recruiter of Крипто gets 404 for a Гемблінг candidate",
+          "request": {
+            "name": "getCandidate — the Recruiter of Крипто gets 404 for a Гемблінг candidate",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_routed_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_recruiter_crypto}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_routed_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidateHistory — no token",
+          "request": {
+            "name": "getCandidateHistory — no token",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId", "history"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_ihor_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": { "type": "noauth" }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_ihor_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem UNAUTHENTICATED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:unauthenticated\",\"status\":401,\"code\":\"UNAUTHENTICATED\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidateHistory — Finance has no candidate access",
+          "request": {
+            "name": "getCandidateHistory — Finance has no candidate access",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId", "history"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_ihor_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_finance}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_ihor_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidateHistory — an unknown id",
+          "request": {
+            "name": "getCandidateHistory — an unknown id",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId", "history"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "00000000-0000-4000-8000-000000000000",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_head_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidateHistory — Team Lead sees only the events of his application",
+          "request": {
+            "name": "getCandidateHistory — Team Lead sees only the events of his application",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId", "history"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_routed_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_tl_vasyl}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_routed_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"application.created\"]},\"data\":{\"type\":\"object\",\"properties\":{\"sourceType\":{\"type\":\"string\",\"enum\":[\"DIRECT\",\"POSITION\",\"ROUTED\"]}},\"required\":[\"sourceType\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\",\"data\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"application.stage_changed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"to\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"reasonCode\":{\"type\":\"string\",\"maxLength\":60}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\",\"data\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"candidate.updated\"]},\"data\":{\"type\":\"object\",\"properties\":{\"fields\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"pattern\":\"^[A-Za-z][A-Za-z0-9]{0,39}$\"},\"maxItems\":30}},\"required\":[\"fields\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\",\"data\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"candidate.flag_set\",\"candidate.flag_cleared\"]},\"data\":{\"type\":\"object\",\"properties\":{\"flag\":{\"type\":\"string\",\"enum\":[\"FORMER_EMPLOYEE\"]}},\"required\":[\"flag\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\",\"data\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"candidate.file_uploaded\",\"candidate.file_removed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"string\",\"pattern\":\"^[A-Z_]{1,30}$\"}},\"required\":[\"kind\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\",\"data\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"candidate.created\",\"candidate.merged\",\"candidate.vertical_transferred\",\"candidate.deleted\",\"candidate.photo_set\",\"candidate.photo_removed\",\"application.owner_reassigned\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\"]}]},\"maxItems\":30},\"nextCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\"]}));",
+                  "const { items, nextCursor } = pm.response.json();",
+                  "pm.test('events of his one application only', () => {",
+                  "  pm.expect(nextCursor).to.equal(null);",
+                  "  pm.expect(items.length).to.be.greaterThan(0);",
+                  "  pm.expect(new Set(items.map((e) => e.applicationId)).size).to.equal(1);",
+                  "});",
+                  "pm.test('newest first, ties never reorder', () => {",
+                  "  const times = items.map((e) => e.occurredAt);",
+                  "  pm.expect(times).to.deep.equal([...times].sort().reverse());",
+                  "});",
+                  "pm.test('no comment text and no field value reaches the timeline', () => {",
+                  "  pm.expect(pm.response.text()).to.not.match(",
+                  "    /Потрібен більший досвід|\"comment\"|\"reason\"/,",
+                  "  );",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidateHistory — the old vertical gets 404 for a transferred candidate",
+          "request": {
+            "name": "getCandidateHistory — the old vertical gets 404 for a transferred candidate",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId", "history"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_transferred_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_tl_vasyl}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_transferred_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidateHistory — the stage filter keeps only stage events",
+          "request": {
+            "name": "getCandidateHistory — the stage filter keeps only stage events",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId", "history"],
+              "host": ["{{baseUrl}}"],
+              "query": [{ "key": "filter", "value": "stages" }],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_ihor_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_head_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_ihor_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"application.created\"]},\"data\":{\"type\":\"object\",\"properties\":{\"sourceType\":{\"type\":\"string\",\"enum\":[\"DIRECT\",\"POSITION\",\"ROUTED\"]}},\"required\":[\"sourceType\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\",\"data\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"application.stage_changed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"to\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"reasonCode\":{\"type\":\"string\",\"maxLength\":60}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\",\"data\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"candidate.updated\"]},\"data\":{\"type\":\"object\",\"properties\":{\"fields\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"pattern\":\"^[A-Za-z][A-Za-z0-9]{0,39}$\"},\"maxItems\":30}},\"required\":[\"fields\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\",\"data\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"candidate.flag_set\",\"candidate.flag_cleared\"]},\"data\":{\"type\":\"object\",\"properties\":{\"flag\":{\"type\":\"string\",\"enum\":[\"FORMER_EMPLOYEE\"]}},\"required\":[\"flag\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\",\"data\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"candidate.file_uploaded\",\"candidate.file_removed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"string\",\"pattern\":\"^[A-Z_]{1,30}$\"}},\"required\":[\"kind\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\",\"data\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"candidate.created\",\"candidate.merged\",\"candidate.vertical_transferred\",\"candidate.deleted\",\"candidate.photo_set\",\"candidate.photo_removed\",\"application.owner_reassigned\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\"]}]},\"maxItems\":30},\"nextCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\"]}));",
+                  "const { items } = pm.response.json();",
+                  "pm.test('only stage events, each with its transition', () => {",
+                  "  pm.expect(items.length).to.be.greaterThan(0);",
+                  "  items.forEach((e) => {",
+                  "    pm.expect(e.type).to.be.oneOf([",
+                  "      'application.created',",
+                  "      'application.stage_changed',",
+                  "    ]);",
+                  "    if (e.type === 'application.stage_changed')",
+                  "      pm.expect(e.data).to.include.all.keys('from', 'to');",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidateHistory — the field filter of a candidate without profile edits is empty",
+          "request": {
+            "name": "getCandidateHistory — the field filter of a candidate without profile edits is empty",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId", "history"],
+              "host": ["{{baseUrl}}"],
+              "query": [{ "key": "filter", "value": "fields" }],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_ihor_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_head_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_ihor_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"application.created\"]},\"data\":{\"type\":\"object\",\"properties\":{\"sourceType\":{\"type\":\"string\",\"enum\":[\"DIRECT\",\"POSITION\",\"ROUTED\"]}},\"required\":[\"sourceType\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\",\"data\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"application.stage_changed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"to\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"reasonCode\":{\"type\":\"string\",\"maxLength\":60}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\",\"data\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"candidate.updated\"]},\"data\":{\"type\":\"object\",\"properties\":{\"fields\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"pattern\":\"^[A-Za-z][A-Za-z0-9]{0,39}$\"},\"maxItems\":30}},\"required\":[\"fields\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\",\"data\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"candidate.flag_set\",\"candidate.flag_cleared\"]},\"data\":{\"type\":\"object\",\"properties\":{\"flag\":{\"type\":\"string\",\"enum\":[\"FORMER_EMPLOYEE\"]}},\"required\":[\"flag\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\",\"data\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"candidate.file_uploaded\",\"candidate.file_removed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"string\",\"pattern\":\"^[A-Z_]{1,30}$\"}},\"required\":[\"kind\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\",\"data\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"applicationId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"type\":{\"type\":\"string\",\"enum\":[\"candidate.created\",\"candidate.merged\",\"candidate.vertical_transferred\",\"candidate.deleted\",\"candidate.photo_set\",\"candidate.photo_removed\",\"application.owner_reassigned\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"applicationId\",\"type\"]}]},\"maxItems\":30},\"nextCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\"]}));",
+                  "const { items, nextCursor } = pm.response.json();",
+                  "pm.test('a filter with no events gives an empty page and no cursor', () => {",
+                  "  pm.expect(items).to.deep.equal([]);",
+                  "  pm.expect(nextCursor).to.equal(null);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidateHistory — a filter outside the list",
+          "request": {
+            "name": "getCandidateHistory — a filter outside the list",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId", "history"],
+              "host": ["{{baseUrl}}"],
+              "query": [{ "key": "filter", "value": "everything" }],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_ihor_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_head_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_ihor_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem VALIDATION_FAILED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:validation-failed\",\"status\":400,\"code\":\"VALIDATION_FAILED\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"errors\",\"requestId\",\"status\",\"type\"]));",
+                  "pm.test('field errors', () => pm.expect(pm.response.json().errors).to.deep.equal([{\"path\":\"query.filter\",\"code\":\"invalid_value\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidateHistory — a cursor the server did not issue",
+          "request": {
+            "name": "getCandidateHistory — a cursor the server did not issue",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId", "history"],
+              "host": ["{{baseUrl}}"],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                }
+              ],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_ihor_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_head_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_ihor_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem VALIDATION_FAILED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:validation-failed\",\"status\":400,\"code\":\"VALIDATION_FAILED\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"errors\",\"requestId\",\"status\",\"type\"]));",
+                  "pm.test('field errors', () => pm.expect(pm.response.json().errors).to.deep.equal([{\"path\":\"query.cursor\",\"code\":\"custom\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "getCandidateHistory — a bad cursor on an invisible candidate is still 404",
+          "request": {
+            "name": "getCandidateHistory — a bad cursor on an invisible candidate is still 404",
+            "description": {},
+            "url": {
+              "path": ["candidates", ":candidateId", "history"],
+              "host": ["{{baseUrl}}"],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                }
+              ],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{candidate_transferred_id}}",
+                  "key": "candidateId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_tl_vasyl}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"candidate_transferred_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
                 ]
               }
             }

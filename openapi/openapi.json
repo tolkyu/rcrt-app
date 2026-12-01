@@ -354,6 +354,446 @@
         "required": ["items"],
         "additionalProperties": false
       },
+      "CandidateHistoryPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CandidateHistoryEvent" },
+            "maxItems": 30
+          },
+          "nextCursor": { "type": ["string", "null"] }
+        },
+        "required": ["items", "nextCursor"]
+      },
+      "CandidateHistoryEvent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": { "type": "string", "enum": ["application.created"] },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "sourceType": {
+                    "type": "string",
+                    "enum": ["DIRECT", "POSITION", "ROUTED"]
+                  }
+                },
+                "required": ["sourceType"]
+              }
+            },
+            "required": [
+              "id",
+              "occurredAt",
+              "actor",
+              "applicationId",
+              "type",
+              "data"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": {
+                "type": "string",
+                "enum": ["application.stage_changed"]
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "enum": [
+                      "NEW",
+                      "IN_WORK",
+                      "SUBMITTED_TO_TL",
+                      "TL_INTERVIEW",
+                      "POLYGRAPH",
+                      "OFFER",
+                      "PROBATION",
+                      "PROBATION_PASSED",
+                      "REJECTED",
+                      "WITHDRAWN",
+                      "PROBATION_FAILED"
+                    ]
+                  },
+                  "to": {
+                    "type": "string",
+                    "enum": [
+                      "NEW",
+                      "IN_WORK",
+                      "SUBMITTED_TO_TL",
+                      "TL_INTERVIEW",
+                      "POLYGRAPH",
+                      "OFFER",
+                      "PROBATION",
+                      "PROBATION_PASSED",
+                      "REJECTED",
+                      "WITHDRAWN",
+                      "PROBATION_FAILED"
+                    ]
+                  },
+                  "reasonCode": { "type": "string", "maxLength": 60 }
+                },
+                "required": ["from", "to"]
+              }
+            },
+            "required": [
+              "id",
+              "occurredAt",
+              "actor",
+              "applicationId",
+              "type",
+              "data"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": { "type": "string", "enum": ["candidate.updated"] },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9]{0,39}$"
+                    },
+                    "maxItems": 30
+                  }
+                },
+                "required": ["fields"],
+                "description": "Field names only; values live in the Admin audit log (D139)."
+              }
+            },
+            "required": [
+              "id",
+              "occurredAt",
+              "actor",
+              "applicationId",
+              "type",
+              "data"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": {
+                "type": "string",
+                "enum": ["candidate.flag_set", "candidate.flag_cleared"]
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "flag": { "type": "string", "enum": ["FORMER_EMPLOYEE"] }
+                },
+                "required": ["flag"]
+              }
+            },
+            "required": [
+              "id",
+              "occurredAt",
+              "actor",
+              "applicationId",
+              "type",
+              "data"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": {
+                "type": "string",
+                "enum": ["candidate.file_uploaded", "candidate.file_removed"]
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "pattern": "^[A-Z_]{1,30}$" }
+                },
+                "required": ["kind"]
+              }
+            },
+            "required": [
+              "id",
+              "occurredAt",
+              "actor",
+              "applicationId",
+              "type",
+              "data"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "candidate.created",
+                  "candidate.merged",
+                  "candidate.vertical_transferred",
+                  "candidate.deleted",
+                  "candidate.photo_set",
+                  "candidate.photo_removed",
+                  "application.owner_reassigned"
+                ]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
+          }
+        ]
+      },
+      "CandidateCard": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "publicNo": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+          "fullName": { "type": "string" },
+          "currentTitle": { "type": ["string", "null"] },
+          "currentCompany": { "type": ["string", "null"] },
+          "location": { "type": ["string", "null"] },
+          "linkedinUrl": { "type": ["string", "null"] },
+          "portfolioUrls": { "type": "array", "items": { "type": "string" } },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "sourceChannel": {
+            "type": ["string", "null"],
+            "enum": [
+              "LINKEDIN",
+              "DJINNI",
+              "TELEGRAM",
+              "REFERRAL",
+              "OTHER",
+              null
+            ]
+          },
+          "expectedSalary": {
+            "type": ["object", "null"],
+            "properties": {
+              "amountMinor": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9]\\d{0,18})$"
+              },
+              "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
+            },
+            "required": ["amountMinor", "currency"]
+          },
+          "owner": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "fullName": { "type": "string" },
+              "isActive": { "type": "boolean" }
+            },
+            "required": ["id", "fullName", "isActive"]
+          },
+          "lastActivityAt": { "type": "string", "format": "date-time" },
+          "contacts": {
+            "type": "object",
+            "properties": {
+              "email": { "type": ["string", "null"] },
+              "phone": { "type": ["string", "null"] },
+              "telegram": { "type": ["string", "null"] }
+            },
+            "required": ["email", "phone", "telegram"],
+            "description": "Omitted entirely for callers without the contacts grant on this candidate (Team Lead, a Recruiter through an application only)."
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "POOL"],
+            "description": "Omitted unless the caller sees the whole candidate (Admin, Head Recruiter, own Recruiter)."
+          },
+          "formerEmployee": {
+            "type": "boolean",
+            "description": "Same visibility as `status`."
+          },
+          "applications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CandidateCardApplication"
+            },
+            "description": "Only the applications the caller may open: open ones first, then newest stage change; at most 100."
+          }
+        },
+        "required": [
+          "id",
+          "publicNo",
+          "fullName",
+          "currentTitle",
+          "currentCompany",
+          "location",
+          "linkedinUrl",
+          "portfolioUrls",
+          "tags",
+          "sourceChannel",
+          "expectedSalary",
+          "owner",
+          "lastActivityAt",
+          "applications"
+        ]
+      },
+      "CandidateCardApplication": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "IN_WORK",
+              "SUBMITTED_TO_TL",
+              "TL_INTERVIEW",
+              "POLYGRAPH",
+              "OFFER",
+              "PROBATION",
+              "PROBATION_PASSED",
+              "REJECTED",
+              "WITHDRAWN",
+              "PROBATION_FAILED"
+            ]
+          },
+          "reachedStage": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "IN_WORK",
+              "SUBMITTED_TO_TL",
+              "TL_INTERVIEW",
+              "POLYGRAPH",
+              "OFFER",
+              "PROBATION",
+              "PROBATION_PASSED",
+              "REJECTED",
+              "WITHDRAWN",
+              "PROBATION_FAILED"
+            ],
+            "description": "Furthest stage of the pipeline the application reached; drives the read-only stepper."
+          },
+          "stageEnteredAt": { "type": "string", "format": "date-time" },
+          "closedAt": { "type": ["string", "null"], "format": "date-time" },
+          "vacancy": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "number": { "type": "string", "pattern": "^V-\\d{4,19}$" },
+              "title": { "type": "string" }
+            },
+            "required": ["id", "number", "title"]
+          },
+          "owner": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "fullName": { "type": "string" },
+              "isActive": { "type": "boolean" }
+            },
+            "required": ["id", "fullName", "isActive"]
+          },
+          "routedFromApplicationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only when the earlier application of a routed chain is one the caller may open."
+          },
+          "probation": {
+            "type": "object",
+            "properties": {
+              "day": { "type": "integer", "exclusiveMinimum": 0 },
+              "length": { "type": "integer", "exclusiveMinimum": 0 },
+              "daysLeft": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["day", "length", "daysLeft"],
+            "description": "Only at PROBATION."
+          }
+        },
+        "required": [
+          "id",
+          "stage",
+          "reachedStage",
+          "stageEnteredAt",
+          "closedAt",
+          "vacancy",
+          "owner"
+        ]
+      },
       "CandidateFilterOptions": {
         "type": "object",
         "properties": {
@@ -3804,6 +4244,143 @@
           },
           "401": {
             "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{candidateId}/history": {
+      "get": {
+        "operationId": "getCandidateHistory",
+        "summary": "Card timeline, newest first, 30 per page: events of the candidate and of the applications the caller may open. Profile changes carry field names only. A candidate the caller may not open is 404 for every filter and cursor; a cursor that was not issued for this candidate and filter is 400",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "candidateId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["all", "stages", "fields", "files"],
+              "default": "all"
+            },
+            "required": false,
+            "name": "filter",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 160,
+              "description": "Opaque, server-sealed `nextCursor`; valid only for the same candidate and filter. Anything else is a 400."
+            },
+            "required": false,
+            "description": "Opaque, server-sealed `nextCursor`; valid only for the same candidate and filter. Anything else is a 400.",
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateHistoryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{candidateId}": {
+      "get": {
+        "operationId": "getCandidate",
+        "summary": "Read the candidate card with the applications the caller may open. An id the caller may not open, or an unknown, malformed, deleted or merged one, is the same 404. Contacts, status and the former-employee flag are omitted for callers without that scope",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "candidateId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CandidateCard" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

@@ -1,0 +1,248 @@
+import { z } from 'zod';
+import {
+  CANDIDATE_HISTORY_PAGE_SIZE,
+  historyTypes,
+  type HistoryEventType,
+} from '../../lib/candidate-history';
+import { APPLICATION_STAGES } from '../../lib/candidate-options';
+import type {
+  CandidateCard,
+  CandidateHistoryEvent,
+  CandidateHistoryPage,
+  CandidateHistoryQuery,
+} from '../../lib/schemas/candidate-card';
+import { formatVacancyNumber } from '../../lib/schemas/vacancy';
+import { requirePermission } from '../authz/can';
+import {
+  candidateCardScopes,
+  candidateEventReadWhere,
+  findVisibleCandidateOrThrow,
+  seesCandidatePool,
+} from '../authz/candidate-scope';
+import { STAGES } from '../authz/types';
+import { rateLimitSecret } from '../config/runtime';
+import type { RequestContext } from '../context/request-context';
+import { probationProgress } from '../domain/probation';
+import { NotFoundError, ValidationError } from '../http/errors';
+import { uuidOf } from '../http/params';
+import { candidateEventsQuery } from '../repositories/candidate-history';
+import {
+  findCandidateCardRow,
+  candidateCardApplicationsQuery,
+  type CandidateCardRow,
+} from '../repositories/candidate';
+import {
+  openHistoryCursor,
+  sealHistoryCursor,
+} from '../security/candidate-cursor';
+
+type CardApplication = Awaited<
+  ReturnType<typeof candidateCardApplicationsQuery>
+>[number];
+
+const reachedStage = (rank: number) =>
+  STAGES[Math.min(Math.max(rank, 1), 8) - 1]!;
+
+function presentApplication(
+  ctx: RequestContext,
+  app: CardApplication,
+  visibleIds: ReadonlySet<string>,
+): CandidateCard['applications'][number] {
+  return {
+    id: app.id,
+    stage: app.stage,
+    reachedStage: reachedStage(app.maxStageReached),
+    stageEnteredAt: app.stageEnteredAt.toISOString(),
+    closedAt: app.closedAt?.toISOString() ?? null,
+    vacancy: {
+      id: app.vacancy.id,
+      number: formatVacancyNumber(app.vacancy.publicNo),
+      title: app.vacancy.title,
+    },
+    owner: app.owner,
+    ...(app.routedFromApplicationId &&
+    visibleIds.has(app.routedFromApplicationId)
+      ? { routedFromApplicationId: app.routedFromApplicationId }
+      : {}),
+    ...(app.stage === 'PROBATION'
+      ? {
+          probation: probationProgress(
+            { startedAt: app.stageEnteredAt, lengthDays: app.probationDays },
+            ctx.clock,
+          ),
+        }
+      : {}),
+  };
+}
+
+function presentCard(
+  ctx: RequestContext,
+  row: CandidateCardRow & { fullName: string },
+  applications: readonly CardApplication[],
+): CandidateCard {
+  if (row.status === null && applications.length === 0)
+    throw new NotFoundError();
+  const visibleIds = new Set(applications.map((app) => app.id));
+  // A partial-scope reader sees the newest visible application activity, never the candidate's own (B-2).
+  const activity =
+    row.status !== null
+      ? row.lastActivityAt
+      : new Date(
+          Math.max(...applications.map((app) => app.lastActivityAt.getTime())),
+        );
+  return {
+    id: row.id,
+    publicNo: row.publicNo.toString(),
+    fullName: row.fullName,
+    currentTitle: row.currentTitle,
+    currentCompany: row.currentCompany,
+    location: row.location,
+    linkedinUrl: row.linkedinUrl,
+    portfolioUrls: row.portfolioUrls,
+    tags: row.tags,
+    sourceChannel: row.sourceChannel,
+    expectedSalary:
+      row.salaryMinor !== null && row.salaryCurrency !== null
+        ? {
+            amountMinor: row.salaryMinor.toString(),
+            currency: row.salaryCurrency,
+          }
+        : null,
+    owner: row.owner,
+    lastActivityAt: activity.toISOString(),
+    ...(row.seesContacts
+      ? {
+          contacts: {
+            email: row.email,
+            phone: row.phone,
+            telegram: row.telegram,
+          },
+        }
+      : {}),
+    ...(row.status === null ? {} : { status: row.status }),
+    ...(row.formerEmployee === null
+      ? {}
+      : { formerEmployee: row.formerEmployee }),
+    applications: applications.map((app) =>
+      presentApplication(ctx, app, visibleIds),
+    ),
+  };
+}
+
+export async function getCandidateCard(
+  ctx: RequestContext,
+  candidateId: string,
+): Promise<CandidateCard> {
+  requirePermission(ctx.auth, 'candidate.read');
+  const id = uuidOf(candidateId);
+  if (!id) throw new NotFoundError();
+  const scopes = candidateCardScopes(ctx.auth);
+  const [row, applications] = await Promise.all([
+    findCandidateCardRow(ctx.db, id, scopes),
+    candidateCardApplicationsQuery(ctx.db, id, scopes.application),
+  ]);
+  if (!row || row.fullName === null) throw new NotFoundError();
+  return presentCard(ctx, { ...row, fullName: row.fullName }, applications);
+}
+
+const sourceType = z.object({
+  sourceType: z.enum(['DIRECT', 'POSITION', 'ROUTED']),
+});
+const stageChange = z.object({
+  from: z.enum(APPLICATION_STAGES),
+  to: z.enum(APPLICATION_STAGES),
+  reasonCode: z.string().max(60).optional(),
+});
+const updated = z.object({
+  fields: z.array(z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)).max(30),
+});
+const flag = z.object({ flag: z.literal('FORMER_EMPLOYEE') });
+const fileKind = z.object({ kind: z.string().regex(/^[A-Z_]{1,30}$/) });
+
+type EventRow = Awaited<ReturnType<typeof candidateEventsQuery>>[number];
+
+/** Payload keys are projected per type through a Zod pick, so ids of other applications and any future key never reach the client (N-6). */
+function presentEvent(
+  row: EventRow,
+  type: HistoryEventType,
+): CandidateHistoryEvent {
+  const base = {
+    id: row.id.toString(),
+    occurredAt: row.occurredAt.toISOString(),
+    actor: row.actor,
+    applicationId: row.applicationId,
+  };
+  switch (type) {
+    case 'application.created':
+      return { ...base, type, data: sourceType.parse(row.payload) };
+    case 'application.stage_changed':
+      return { ...base, type, data: stageChange.parse(row.payload) };
+    case 'candidate.updated':
+      return { ...base, type, data: updated.parse(row.payload) };
+    case 'candidate.flag_set':
+    case 'candidate.flag_cleared':
+      return { ...base, type, data: flag.parse(row.payload) };
+    case 'candidate.file_uploaded':
+    case 'candidate.file_removed':
+      return { ...base, type, data: fileKind.parse(row.payload) };
+    case 'candidate.created':
+    case 'candidate.merged':
+    case 'candidate.vertical_transferred':
+    case 'candidate.deleted':
+    case 'candidate.photo_set':
+    case 'candidate.photo_removed':
+    case 'application.owner_reassigned':
+      return { ...base, type };
+    default: {
+      const unreachable: never = type;
+      throw new Error(`Unhandled history event ${String(unreachable)}`);
+    }
+  }
+}
+
+const isHistoryType = (
+  value: string,
+  allowed: readonly HistoryEventType[],
+): value is HistoryEventType => (allowed as readonly string[]).includes(value);
+
+export async function getCandidateHistory(
+  ctx: RequestContext,
+  candidateId: string,
+  { filter, cursor: cursorText }: CandidateHistoryQuery,
+): Promise<CandidateHistoryPage> {
+  requirePermission(ctx.auth, 'candidate.read');
+  const id = uuidOf(candidateId);
+  if (!id) throw new NotFoundError();
+  const visible = await findVisibleCandidateOrThrow(ctx.auth, ctx.db, id);
+  const secret = rateLimitSecret();
+  const context = `${visible.id}:${filter}`;
+  const cursor = cursorText
+    ? openHistoryCursor(cursorText, context, secret)
+    : null;
+  if (cursorText && !cursor)
+    throw new ValidationError([{ path: 'query.cursor', code: 'custom' }]);
+  const types = historyTypes(filter, seesCandidatePool(ctx.auth, visible));
+  const rows = await candidateEventsQuery(ctx.db, {
+    scope: candidateEventReadWhere(ctx.auth, visible),
+    types,
+    cursor,
+    limit: CANDIDATE_HISTORY_PAGE_SIZE + 1,
+  });
+  const page = rows.slice(0, CANDIDATE_HISTORY_PAGE_SIZE);
+  const last = page.at(-1);
+  return {
+    items: page.map((row) => {
+      if (!isHistoryType(row.type, types))
+        throw new Error('History row outside the requested types');
+      return presentEvent(row, row.type);
+    }),
+    nextCursor:
+      rows.length > CANDIDATE_HISTORY_PAGE_SIZE && last
+        ? sealHistoryCursor(
+            { occurredAt: last.occurredAt, eventId: last.id },
+            context,
+            secret,
+          )
+        : null,
+  };
+}
