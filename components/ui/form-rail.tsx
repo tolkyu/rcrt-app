@@ -27,7 +27,9 @@ export function FormRailLayout({
       <div className="flex min-w-0 flex-col gap-6">{children}</div>
       {/* A plain block, not <aside>: a landmark inside the form landmark inside <main> is flagged by axe. */}
       <div className="hidden @min-[67rem]:block">
-        <div className="sticky top-20">{rail}</div>
+        <div className="sticky top-[calc(var(--shell-header)+1rem)]">
+          {rail}
+        </div>
       </div>
     </div>
   );

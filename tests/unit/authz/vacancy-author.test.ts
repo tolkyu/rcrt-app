@@ -398,10 +398,14 @@ describe('vacancy read paths cannot bypass the draft rule [D92]', () => {
   /** Readers of `entity_event`: a new one must apply `vacancyEventReadWhere` to vacancy events (D92) and then be listed here. */
   const EVENT_MODULES = [
     'server/authz/vacancy-scope.ts',
+    // Card timeline scope: candidate and application events only, by type allowlist, never a vacancy event.
+    'server/authz/candidate-scope.ts',
     'server/db/seed/candidates.ts',
     'server/db/seed/index.ts',
     'server/db/seed/perf.ts',
     'server/events/index.ts',
+    // Reads only the types of HISTORY_EVENT_TYPES under candidateEventReadWhere.
+    'server/repositories/candidate-history.ts',
     'server/repositories/user.ts',
     // The author-only cancel reason (D123); its caller passes `vacancyEventReadWhere`.
     'server/repositories/vacancy-cancel-reason.ts',

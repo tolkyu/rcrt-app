@@ -76,17 +76,17 @@ function NavLink({
       onClick={onNavigate}
       {...(collapsed ? tooltip.trigger : {})}
       className={cn(
-        'flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-120 lg:h-10',
+        'relative flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-120 lg:h-10',
         collapsed && 'justify-center px-0',
         active
-          ? 'bg-primary-subtle text-link'
-          : 'text-foreground hover:bg-surface-muted active:bg-surface-muted',
+          ? 'bg-accent text-accent-foreground before:bg-primary before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:forced-color-adjust-none forced-colors:before:bg-[color:Highlight]'
+          : 'text-muted-foreground hover:bg-muted hover:text-foreground active:bg-muted',
       )}
     >
       <Icon
         className={cn(
           'size-5 shrink-0',
-          active ? 'text-link' : 'text-muted-foreground',
+          active ? 'text-accent-foreground' : 'text-muted-foreground',
         )}
         aria-hidden="true"
       />
@@ -167,13 +167,13 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        'border-border bg-surface fixed inset-y-0 left-0 z-20 hidden flex-col border-r lg:flex',
-        collapsed ? 'w-18' : 'w-60',
+        'border-border bg-surface-subtle fixed inset-y-0 left-0 z-20 hidden flex-col border-r lg:flex',
+        collapsed ? 'w-(--shell-rail)' : 'w-(--shell-sidebar)',
       )}
     >
       <div
         className={cn(
-          'flex h-16 shrink-0 items-center',
+          'flex h-(--shell-header) shrink-0 items-center',
           collapsed ? 'justify-center' : 'px-5',
         )}
       >

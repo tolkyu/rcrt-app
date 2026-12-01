@@ -102,6 +102,10 @@
   /* Space the bottom chrome occupies; `:has` reads the server-rendered BottomNav, so sticky bars do not jump after hydration. */
   --chrome-bottom: env(safe-area-inset-bottom);
   --sticky-bar-bottom: 0px;
+  /* Shell geometry (errata §7): sticky offsets, sidebar and content offset all read these, so they cannot drift apart. */
+  --shell-header: 3.5rem;
+  --shell-sidebar: 15.5rem;
+  --shell-rail: 4rem;
 }
 
 @media (width < 48rem) {

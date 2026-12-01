@@ -55,7 +55,7 @@ test.afterAll(async () => {
   await mkdir('tests/perf/results', { recursive: true });
   await writeFile(
     'tests/perf/results/foundation.json',
-    `${JSON.stringify({ measuredAt: new Date().toISOString(), ...Object.fromEntries(results) }, null, 2)}\n`,
+    `${JSON.stringify({ probeVersion: 1, measuredAt: new Date().toISOString(), ...Object.fromEntries(results) }, null, 2)}\n`,
   );
 });
 
