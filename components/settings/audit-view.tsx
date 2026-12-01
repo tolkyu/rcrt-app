@@ -18,8 +18,10 @@ import {
 import { PageHeader } from '@/components/shell/page-header';
 import { EmptyState } from '@/components/states/empty-state';
 import { SectionError } from '@/components/states/section-error';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { selectClass } from '@/components/ui/filter-select';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   auditApiFilters,
@@ -65,9 +67,6 @@ const AuditRecordSheet = dynamic(
     ),
   },
 );
-
-const selectClass =
-  'border-input bg-surface text-foreground h-11 w-full rounded-lg border px-3 text-base md:h-10 md:text-sm';
 
 const PERIOD_KEYS = {
   today: 'periodToday',
@@ -137,10 +136,9 @@ function visibleRow(list: HTMLElement | null, id: string) {
 function ResultChip({ result }: { result: AuditEntry['result'] }) {
   const t = useTranslations('settings.audit');
   return result === 'DENIED' ? (
-    <span className="bg-destructive-subtle text-error-text inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium">
-      <Ban className="size-3.5" aria-hidden="true" />
+    <Badge tone="danger" size="sm" icon={Ban}>
       {t('result.DENIED')}
-    </span>
+    </Badge>
   ) : (
     <span className="text-muted-foreground text-sm">{t('result.SUCCESS')}</span>
   );

@@ -20,6 +20,7 @@ describe('select chunk stays out of the initial bundle [UI foundation F3, PERF-0
     const imports = importLines(source('components/ui/select-shared.ts'));
     expect(imports).toEqual([
       "import type { AriaAttributes, FocusEventHandler } from 'react';",
+      "import { fieldClass, fieldHeightClass } from './field-styles';",
     ]);
   });
 

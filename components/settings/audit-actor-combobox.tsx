@@ -233,7 +233,7 @@ export function AuditActorCombobox({
                 onClick={() => choose(option)}
                 className={cn(
                   'flex min-h-11 cursor-default items-center gap-2 rounded-md px-2 text-sm md:min-h-9',
-                  index === activeIndex && 'bg-accent',
+                  index === activeIndex && 'bg-muted',
                 )}
               >
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">

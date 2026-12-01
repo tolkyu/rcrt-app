@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
 const badgeVariants = cva(
-  'inline-flex shrink-0 items-center rounded-full border border-transparent font-medium whitespace-nowrap',
+  'inline-flex shrink-0 items-center rounded-sm border border-transparent font-medium whitespace-nowrap',
   {
     variants: {
       tone: {
@@ -16,8 +16,8 @@ const badgeVariants = cva(
         brand: 'bg-primary-subtle text-link',
       },
       size: {
-        sm: 'gap-1 px-2 py-0.5 text-xs',
-        md: 'gap-1.5 px-2.5 py-1 text-xs',
+        sm: 'h-5.5 gap-1 px-2 text-xs',
+        md: 'h-6 gap-1.5 px-2.5 text-xs',
       },
       outline: { true: 'bg-transparent', false: '' },
       dashed: { true: 'border-dashed', false: '' },

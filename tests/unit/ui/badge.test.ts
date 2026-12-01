@@ -28,7 +28,7 @@ describe('Badge [UI foundation F2]', () => {
       const element = badge({ tone, children: `Текст ${tone}` });
       expect(element.className).toContain(background);
       expect(element.className).toContain(text);
-      expect(element.className).toContain('rounded-full');
+      expect(element.className).toContain('rounded-sm');
       expect(element.className).toContain('whitespace-nowrap');
       expect(element.className).toContain('shrink-0');
     },

@@ -606,7 +606,7 @@ describe('vacancy badges [UI foundation F2, design-system 1.6]', () => {
     (status, marker) => {
       mount(createElement(VacancyStatus, { status }));
       const element = chip(messages.vacancies.status[status]);
-      expect(element.className).toContain('rounded-full');
+      expect(element.className).toContain('rounded-sm');
       expect(element.className).toContain(marker);
       expect(element.querySelector('[aria-hidden="true"]')).not.toBeNull();
     },

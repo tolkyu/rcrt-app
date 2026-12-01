@@ -60,7 +60,7 @@ export function AppToast({
       data-slot="toast"
       data-tone={tone}
       className={cn(
-        'bg-surface text-foreground flex w-(--width) max-w-full items-start gap-3 rounded-lg border p-3 shadow-lg',
+        'bg-surface text-foreground flex w-(--width) max-w-full items-start gap-3 rounded-lg border p-3 shadow-md',
         border,
       )}
     >
