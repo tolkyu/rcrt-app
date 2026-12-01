@@ -282,7 +282,13 @@ describe('C1 query plans at PERF-01 volume [ADR-021 gate, SEC-POS-01]', () => {
           `exists (select from app.application a where ${open} and a.vacancy_id = ${vacancy})`,
           'application_vacancy_stage_idx',
         ],
-        vertical: [`c.vertical_id = ${V}`, 'candidate_vertical_activity_idx'],
+        vertical: [
+          `c.vertical_id = ${V}`,
+          [
+            'candidate_vertical_activity_idx',
+            ...[listIndex[role] ?? []].flat(),
+          ],
+        ],
         owner: [`c.owner_id = ${REC}`, 'candidate_owner_activity_idx'],
         source: [`c.source_channel = any('{DJINNI}'::text[])`, null],
         tags: [`c.tags && array['TikTok','SQL']`, null],
@@ -416,10 +422,10 @@ describe('C1 query plans at PERF-01 volume [ADR-021 gate, SEC-POS-01]', () => {
 
 describe('C1 read API statements at PERF-01 volume [ADR-021 gate, PERF-02]', () => {
   const dialect = new PgDialect();
-  const as = (role: string, id: string) =>
+  const as = (role: string, id: string, verticals = [0]) =>
     buildAuthContext({
       userId: id as UserId,
-      roles: [{ role, verticalId: perfVerticalId(0) }],
+      roles: verticals.map((v) => ({ role, verticalId: perfVerticalId(v) })),
       aal: 'aal2',
       timezone: 'Europe/Kyiv',
     });
@@ -434,6 +440,18 @@ describe('C1 read API statements at PERF-01 volume [ADR-021 gate, PERF-02]', () 
     Recruiter: as('RECRUITER', perfUserId(0, 'RECRUITER', 0)),
     HR: as('HR', perfUserId(0, 'HR', 0)),
     'Team Lead': as('TEAM_LEAD', perfUserId(0, 'TEAM_LEAD', 0)),
+    'Recruiter, two verticals': as(
+      'RECRUITER',
+      perfUserId(0, 'RECRUITER', 0),
+      [0, 1],
+    ),
+    'HR, two verticals': as('HR', perfUserId(0, 'HR', 0), [0, 1]),
+    'Head HR, two verticals': as('HEAD_HR', perfUserId(0, 'HR', 0), [0, 1]),
+    'Team Lead, two verticals': as(
+      'TEAM_LEAD',
+      perfUserId(0, 'TEAM_LEAD', 0),
+      [0, 1],
+    ),
   };
   const run = async (statement: ReturnType<typeof candidateListQuery>) => {
     const { sql, params } = dialect.sqlToQuery(statement);
@@ -464,8 +482,9 @@ describe('C1 read API statements at PERF-01 volume [ADR-021 gate, PERF-02]', () 
 
   it.each(roles)('%s: the unfiltered list stays under budget', async (role) => {
     const { ms, text } = await run(statement(role));
-    // Admin has no global activity index (ADR-021 EXPLAIN evidence: top-N sort, linear in rows)
-    if (role !== 'Admin') expect(text).not.toContain('Seq Scan on candidate');
+    // Admin has no global activity index and an OR of two vertical arms is a top-N sort over hashed semi-joins (ADR-021 EXPLAIN evidence); only the time budget binds them
+    if (role !== 'Admin' && !role.includes('two verticals'))
+      expect(text).not.toContain('Seq Scan on candidate');
     expect(ms).toBeLessThan(150);
   });
 

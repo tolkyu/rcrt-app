@@ -103,7 +103,8 @@ AND ( c.search_name LIKE $p                                            -- TEXT o
 - `seesCandidatePool`: GLOBAL, VERTICAL in `c.vertical_id`, or a Recruiter role in `c.vertical_id` **and** `sourcer_id = me OR owner_id = me` (R-5); a former sourcer without a role in the candidate's vertical gets no status.
 - `VisibleCandidate` values are created only inside `candidate-scope.ts`; `as VisibleCandidate` elsewhere is forbidden (self-check).
 - Candidate `own` covers the **sourcer** of any of its applications (differs from the candidate sourcer only after a merge), so every readable application opens its card (contract list ⊆ `can(read)`).
-- `c.vertical_id = ANY(:V)` on every arm gives D144; `a.vertical_id = ANY(:V)` gives D146 (old-vertical closed applications on the card: Admin only). A sourcer who also holds REC in the new vertical regains access (N-8, intended, pinned by a test).
+- Errata (D144(3), D146, pre-review case 7): `ANY(:V)` on both sides let a caller holding both verticals read a transferred candidate through a closed application of the old vertical. Now each candidate arm is one OR-branch per vertical `v`: `c.vertical_id = v AND (… OR c.id IN (SELECT a.candidate_id FROM application a WHERE a.vertical_id = v AND <grant rule> AND LIVE))`, so an application grants candidate read only in the vertical the candidate holds now. The application arms (card applications, list chips, stage and vacancy filters, event `EXISTS`) add `a.vertical_id = (SELECT cv.vertical_id FROM candidate cv WHERE cv.id = a.candidate_id)`. Admin (GLOBAL) is unaffected. Single-vertical callers get the former statement. No new index. Pinned by `candidates-transfer-scope.test.ts` (seven mutations of the arms each fail it).
+- A sourcer who also holds REC in the new vertical regains access (N-8, intended, pinned by a test); his old application stays hidden.
 - History (B-1): the service calls `findVisibleCandidateOrThrow` first (404 otherwise, for every filter value); merged ids come from `merged_into_id = winner` on the server, never from input.
 - C4 must extend `vacancyEventReadWhere` with the same `application_id` arm, open D53, and in vacancy lists show a candidate it cannot read as name only (no link, no contacts), a deleted one as «Кандидат #N (видалено)» (N-5).
 
@@ -309,6 +310,16 @@ Every PII column above is tagged `pii` in Drizzle; the DG-20 CI test compares ta
 | Name search (Cyrillic)      | 0.4–2.4 ms | `candidate_search_name_idx` (+ `candidate_search_contacts_idx` for contact scopes)       |
 | Phone search                | 0.5–2.5 ms | `candidate_search_contacts_idx`                                                          |
 | Card applications, history  | < 0.05 ms  | `application_candidate_idx`, `entity_event_candidate_idx`                                |
+
+Two-vertical callers (roles in vertical 0 and 1), same data, execution time before → after the D146 fix:
+
+| Query                      | Recruiter          | HR                 | Head HR            | Team Lead         |
+| -------------------------- | ------------------ | ------------------ | ------------------ | ----------------- |
+| List, no filter            | 25 → 22 ms         | 26 → 26 ms         | 26 → 26 ms         | 25 → 26 ms        |
+| Stage filter               | 23 → 8 ms          | 2.5 → 7.0 ms       | 2.6 → 6.5 ms       | 2.7 → 7.6 ms      |
+| Filter options (2 queries) | 26, 29 → 27, 39 ms | 27, 20 → 24, 79 ms | 24, 19 → 25, 78 ms | 27, 9 → 26, 35 ms |
+
+Single-vertical callers: Recruiter list 3.5 → 3.5 ms, stage filter 26 → 6 ms; HR, Head Recruiter, Team Lead lists change by under 1 ms; the vacancy options query of HR grows 9 → 56 ms because each application row probes its candidate by primary key. All stay below the 150 ms budget. A two-vertical list is a top-N sort over hashed semi-joins (no activity index spans two verticals), so only its time budget is asserted. For «Team Lead + vertical filter» the planner may drive from `application_team_lead_idx` or `candidate_vertical_activity_idx`; the test accepts either (25 `ANALYZE` repeats: one plan, 5.4 ms average, 6.4 ms maximum).
 
 Open: the Admin list scans the table (about 20 ms at 50k, linear in rows). Add a global `(last_activity_at DESC, id DESC) WHERE deleted_at IS NULL` index with the read API in C4 if the Admin list must stay under budget above 200k candidates.
 

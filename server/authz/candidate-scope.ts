@@ -26,54 +26,83 @@ import { vacancyReadWhere } from './vacancy-scope';
 const rank = (stage: Stage) => sql.raw(String(stageOrdinal(stage) + 1));
 const verticalsOf = ({ verticalIds }: ScopeArgs) => [...verticalIds];
 
-/** ADR-021: one predicate per grant kind, shared by the application list and the candidate scope that reaches candidates through applications. */
+/** Grant rule of an application without its vertical bound; the vertical is added by the caller (ADR-021). */
+const applicationRule = {
+  VERTICAL: () => sql`true`,
+  OWN: (args: ScopeArgs) =>
+    or(eq(application.ownerId, args.me), eq(application.sourcerId, args.me))!,
+  VERTICAL_FROM_STAGE: (args: ScopeArgs & { readonly stage: Stage }) =>
+    sql`${application.maxStageReached} >= ${rank(args.stage)}`,
+  SUBMITTED_TO_ME: (args: ScopeArgs) =>
+    and(
+      eq(application.teamLeadId, args.me),
+      sql`${application.maxStageReached} >= ${rank('SUBMITTED_TO_TL')}`,
+    )!,
+};
+
+/** An application is readable only in the vertical its candidate holds now: after a transfer only Admin reads the old ones (D144, D146). */
+const inCandidateVertical = sql`${application.verticalId} = (select cv.vertical_id from ${candidate} cv where cv.id = ${application.candidateId})`;
+
+/** ADR-021: one predicate per grant kind for the application list shown on candidate rows and cards. */
 const applicationScope = {
   resource: 'application',
-  VERTICAL: (args) => inArray(application.verticalId, verticalsOf(args)),
+  VERTICAL: (args) =>
+    and(
+      inArray(application.verticalId, verticalsOf(args)),
+      inCandidateVertical,
+    )!,
   OWN: (args) =>
     and(
       inArray(application.verticalId, verticalsOf(args)),
-      or(eq(application.ownerId, args.me), eq(application.sourcerId, args.me)),
+      inCandidateVertical,
+      applicationRule.OWN(args),
     )!,
   VERTICAL_FROM_STAGE: (args) =>
     and(
       inArray(application.verticalId, verticalsOf(args)),
-      sql`${application.maxStageReached} >= ${rank(args.stage)}`,
+      inCandidateVertical,
+      applicationRule.VERTICAL_FROM_STAGE(args),
     )!,
   SUBMITTED_TO_ME: (args) =>
     and(
       inArray(application.verticalId, verticalsOf(args)),
-      eq(application.teamLeadId, args.me),
-      sql`${application.maxStageReached} >= ${rank('SUBMITTED_TO_TL')}`,
+      inCandidateVertical,
+      applicationRule.SUBMITTED_TO_ME(args),
     )!,
 } satisfies ScopeAdapter<'application'>;
 
-const hasApplication = (predicate: SQL) =>
-  sql`${candidate.id} in (select ${application.candidateId} from ${application} where ${isNull(application.deletedAt)} and ${predicate})`;
+/** One arm per vertical keeps both verticals as constants, so each arm stays a plain semi-join on `application_candidate_*` indexes. */
+const throughApplication = (
+  args: ScopeArgs,
+  rule: SQL,
+  candidateOwn?: SQL,
+): SQL =>
+  or(
+    ...verticalsOf(args).map((verticalId) =>
+      and(
+        eq(candidate.verticalId, verticalId),
+        or(
+          candidateOwn,
+          sql`${candidate.id} in (select ${application.candidateId} from ${application} where ${isNull(application.deletedAt)} and ${eq(application.verticalId, verticalId)} and ${rule})`,
+        ),
+      )!,
+    ),
+  )!;
 
-/** Every arm is bound to the candidate's current vertical, so a transferred candidate vanishes from the old vertical (D144); older applications count even after they ended (D52). */
+/** Every arm is bound to the candidate's current vertical on both sides, so a transferred candidate vanishes from the old vertical (D144) and an old-vertical application grants nothing; applications of that vertical still count after they ended (D52). */
 const candidateScope = {
   resource: 'candidate',
   VERTICAL: (args) => inArray(candidate.verticalId, verticalsOf(args)),
   OWN: (args) =>
-    and(
-      inArray(candidate.verticalId, verticalsOf(args)),
-      or(
-        eq(candidate.sourcerId, args.me),
-        eq(candidate.ownerId, args.me),
-        hasApplication(applicationScope.OWN(args)),
-      ),
-    )!,
+    throughApplication(
+      args,
+      applicationRule.OWN(args),
+      or(eq(candidate.sourcerId, args.me), eq(candidate.ownerId, args.me)),
+    ),
   VERTICAL_FROM_STAGE: (args) =>
-    and(
-      inArray(candidate.verticalId, verticalsOf(args)),
-      hasApplication(applicationScope.VERTICAL_FROM_STAGE(args)),
-    )!,
+    throughApplication(args, applicationRule.VERTICAL_FROM_STAGE(args)),
   SUBMITTED_TO_ME: (args) =>
-    and(
-      inArray(candidate.verticalId, verticalsOf(args)),
-      hasApplication(applicationScope.SUBMITTED_TO_ME(args)),
-    )!,
+    throughApplication(args, applicationRule.SUBMITTED_TO_ME(args)),
 } satisfies ScopeAdapter<'candidate'>;
 
 /** Pool status is computed over all applications, so only full-scope readers get it; the other kinds are false (decision 10, B-2). */
