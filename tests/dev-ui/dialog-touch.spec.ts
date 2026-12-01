@@ -53,7 +53,7 @@ test.describe('Dialog family on a phone [UI-F8, mobile TL flows]', () => {
         const style = getComputedStyle(node);
         return [style.borderTopLeftRadius, style.borderBottomLeftRadius];
       }),
-    ).toEqual(['24px', '0px']);
+    ).toEqual(['16px', '0px']);
 
     const cancel = dialog.getByRole('button', { name: c.cancel });
     const send = dialog.getByRole('button', { name: t.send });
