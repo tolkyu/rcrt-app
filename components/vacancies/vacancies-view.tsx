@@ -404,7 +404,7 @@ export function VacanciesView({
           </div>
           <aside aria-label={t('previewLabel')} className="hidden xl:block">
             {wide && selectedId && (
-              <Card className="sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto">
+              <Card className="sticky top-[calc(var(--shell-header)+1rem)] max-h-[calc(100dvh-var(--shell-header)-2rem)] overflow-y-auto">
                 <VacancyPreview
                   id={selectedId}
                   canAuthorDrafts={canAuthorDrafts}
