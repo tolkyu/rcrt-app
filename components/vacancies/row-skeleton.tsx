@@ -8,7 +8,7 @@ function Line({
   height,
   className,
 }: {
-  height: 'h-4' | 'h-5' | 'h-6' | 'h-6.5';
+  height: 'h-4' | 'h-5' | 'h-6';
   className: string;
 }) {
   return (
@@ -62,7 +62,7 @@ export function RowSkeleton({
                     <Line height="h-5" className="w-20" />
                   </td>
                   <td className="px-4 py-3">
-                    <Skeleton className="h-6.5 w-24 rounded-full" />
+                    <Skeleton className="h-6 w-24 rounded-sm" />
                   </td>
                   <td className="px-4 py-3 xl:max-[1720px]:hidden">
                     <Line height="h-5" className="w-20" />
@@ -90,8 +90,8 @@ export function RowSkeleton({
             <li key={row} className="flex flex-col gap-2 p-4">
               <Line height="h-6" className="w-3/4" />
               <Line height="h-4" className="w-1/2" />
-              <div className="flex h-6.5 items-center">
-                <Skeleton className="h-6.5 w-24 rounded-full" />
+              <div className="flex h-6 items-center">
+                <Skeleton className="h-6 w-24 rounded-sm" />
               </div>
               {showTeamLead && <Line height="h-5" className="w-2/3" />}
               <Line height="h-4" className="w-1/3" />

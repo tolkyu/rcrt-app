@@ -10,6 +10,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { fieldClass } from '@/components/ui/field-styles';
 import { Label } from '@/components/ui/label';
 import { ApiError, apiRequest } from '@/lib/api-client';
 import {
@@ -94,7 +95,7 @@ export function ResetMfaDialog({
               aria-required="true"
               aria-invalid={invalid || undefined}
               aria-describedby={`${reasonId}-hint${invalid ? ` ${reasonId}-error` : ''}`}
-              className="border-input bg-surface text-foreground min-h-24 rounded-lg border px-3 py-2 text-base md:text-sm"
+              className={`${fieldClass} min-h-24 py-2`}
               onChange={(event) => {
                 setReason(event.target.value);
                 setInvalid(false);

@@ -21,6 +21,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmailText } from '@/components/ui/email-text';
+import { selectClass } from '@/components/ui/filter-select';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -83,8 +84,6 @@ const UsersVirtualList = dynamic(
   { ssr: false, loading: FilterSheetLoading },
 );
 
-const selectClass =
-  'border-input bg-surface text-foreground h-11 w-full rounded-lg border px-3 text-base md:h-10 md:text-sm';
 const SEARCH_DEBOUNCE_MS = 200;
 const VISIBLE_ROLES = 2;
 const COLUMNS = [
