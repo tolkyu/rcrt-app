@@ -47,17 +47,15 @@ describe('D137 action-aware audit JSON boundary', () => {
       await privileged.run(async (args) => {
         const ctx = await adminRequest(args);
         const candidateId = randomUUID();
-        await ctx.db
-          .insert(schema.candidate)
-          .values({
-            id: candidateId,
-            verticalId: args.user.verticalId,
-            fullName: 'Private correlation fixture',
-            sourcerId: args.user.id,
-            ownerId: args.user.id,
-            sourcerSince: ctx.clock.now(),
-            lastActivityAt: ctx.clock.now(),
-          });
+        await ctx.db.insert(schema.candidate).values({
+          id: candidateId,
+          verticalId: args.user.verticalId,
+          fullName: 'Private correlation fixture',
+          sourcerId: args.user.id,
+          ownerId: args.user.id,
+          sourcerSince: ctx.clock.now(),
+          lastActivityAt: ctx.clock.now(),
+        });
         for (const kind of ['candidate', 'extra', 'purged'] as const) {
           const [row] = await ctx.db
             .insert(schema.auditLog)
@@ -89,6 +87,7 @@ describe('D137 action-aware audit JSON boundary', () => {
           const detail = await getAuditRecord(ctx, row!.id.toString());
           expect(detail.before).toBeNull();
           expect(detail.after).toBeNull();
+          expect(Object.hasOwn(detail, 'candidateId')).toBe(false);
           expect(
             Object.hasOwn(auditRecordSchema.parse(detail), 'candidateId'),
           ).toBe(false);
