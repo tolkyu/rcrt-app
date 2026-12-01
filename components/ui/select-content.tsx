@@ -19,7 +19,7 @@ import {
 } from './select-shared';
 
 const itemClass =
-  'relative flex min-h-9 cursor-default items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-base outline-none select-none pointer-coarse:min-h-11 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent data-[state=checked]:text-link md:pointer-fine:text-sm';
+  'relative flex min-h-9 cursor-default items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-base outline-none select-none pointer-coarse:min-h-11 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted data-[state=checked]:text-link md:pointer-fine:text-sm';
 
 function OptionItem({ option }: { option: SelectOption }) {
   return (

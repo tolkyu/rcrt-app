@@ -122,7 +122,7 @@ export default function ComboboxPopup({
                 onClick={() => onChoose(option)}
                 className={cn(
                   'flex min-h-9 cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-base pointer-coarse:min-h-11 md:pointer-fine:text-sm',
-                  index === activeIndex && 'bg-accent',
+                  index === activeIndex && 'bg-muted',
                   option.disabled && 'opacity-50',
                 )}
               >

@@ -144,7 +144,7 @@ export default function TooltipContent({
               }
               data-instant={instant ? '' : undefined}
               className={cn(
-                'motion-tooltip border-border bg-tooltip text-tooltip-foreground z-popover max-w-xs rounded-md border px-2.5 py-1.5 text-xs break-words shadow-md',
+                'motion-tooltip border-tooltip bg-tooltip text-tooltip-foreground z-popover max-w-xs rounded-md border px-2.5 py-1.5 text-xs break-words shadow-md',
                 decorative && '[@media(hover:none)]:hidden',
               )}
             >
