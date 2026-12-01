@@ -230,7 +230,7 @@ function SessionsPanel() {
 export function SecurityCard() {
   const t = useTranslations('profile');
   return (
-    <Card className="lg:col-span-7">
+    <Card>
       <CardHeader>
         <CardTitle>{t('securityTitle')}</CardTitle>
       </CardHeader>

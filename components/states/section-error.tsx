@@ -32,7 +32,12 @@ export function SectionError({
       <p className="text-muted-foreground max-w-sm text-sm">
         {t('errorDescription')}
       </p>
-      <Button variant="secondary" onClick={onRetry} disabled={retrying}>
+      <Button
+        variant="secondary"
+        className="min-h-11"
+        onClick={onRetry}
+        disabled={retrying}
+      >
         {tCommon('retry')}
       </Button>
     </div>

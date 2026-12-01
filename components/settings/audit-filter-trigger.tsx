@@ -58,7 +58,7 @@ export function AuditFilterTrigger<Props extends object>({
       <div
         className={cn(
           className,
-          'relative flex h-auto items-center px-0 md:h-10',
+          'relative flex h-auto items-center px-0 md:h-10 pointer-coarse:min-h-11',
         )}
       >
         <button
@@ -73,7 +73,7 @@ export function AuditFilterTrigger<Props extends object>({
           onPointerEnter={preload}
           onFocus={preload}
           onClick={() => setOpen(!open)}
-          className={`min-h-11 min-w-0 flex-1 rounded-lg px-3 text-left md:h-full md:min-h-0 ${selected ? '' : 'pr-10'}`}
+          className={`min-h-11 min-w-0 flex-1 rounded-lg px-3 text-left md:h-full md:min-h-0 pointer-coarse:min-h-11 ${selected ? '' : 'pr-10'}`}
         >
           <span className="block truncate">{value}</span>
         </button>

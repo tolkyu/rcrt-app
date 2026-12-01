@@ -14,6 +14,7 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { settingsVerticalsQuery } from '@/lib/queries/settings';
 import type { SettingsVertical } from '@/lib/schemas/vertical';
+import { TABLE_HEAD, TABLE_HEAD_CELL, TABLE_ROW } from './table-styles';
 const VerticalNameDialog = dynamic(() =>
   import('./vertical-name-dialog').then((module) => module.VerticalNameDialog),
 );
@@ -47,8 +48,8 @@ export function VerticalsView({
       label
     );
   };
-  const actions = (vertical: SettingsVertical) => (
-    <div className="flex items-center justify-end gap-1">
+  const actions = (vertical: SettingsVertical, className: string) => (
+    <div className={`flex items-center gap-1 ${className}`}>
       <RenameButton
         vertical={vertical}
         label={t('rename')}
@@ -61,7 +62,7 @@ export function VerticalsView({
             aria-label={`${t('history')}: ${vertical.name}`}
           >
             <History aria-hidden="true" />
-            <span className="hidden lg:inline">{t('history')}</span>
+            {t('history')}
           </Link>
         </Button>
       )}
@@ -99,32 +100,29 @@ export function VerticalsView({
   } else {
     body = (
       <>
-        <table className="hidden w-full text-sm md:table">
-          <thead>
-            <tr className="border-border text-muted-foreground border-b text-left text-xs font-medium">
-              <th scope="col" className="px-4 py-3 font-medium">
+        <table className="hidden w-full text-sm xl:table">
+          <thead className={TABLE_HEAD}>
+            <tr>
+              <th scope="col" className={TABLE_HEAD_CELL}>
                 {t('columns.name')}
               </th>
-              <th scope="col" className="px-4 py-3 font-medium">
+              <th scope="col" className={TABLE_HEAD_CELL}>
                 {t('columns.users')}
               </th>
-              <th scope="col" className="px-4 py-3 font-medium">
+              <th scope="col" className={TABLE_HEAD_CELL}>
                 {t('columns.createdAt')}
               </th>
-              <th scope="col" className="px-4 py-3 text-right font-medium">
+              <th scope="col" className={`${TABLE_HEAD_CELL} text-right`}>
                 <span className="sr-only">{t('columns.actions')}</span>
               </th>
             </tr>
           </thead>
           <tbody>
             {items.map((vertical) => (
-              <tr
-                key={vertical.id}
-                className="border-border h-12 border-b last:border-0"
-              >
+              <tr key={vertical.id} className={TABLE_ROW}>
                 <th
                   scope="row"
-                  className="text-foreground px-4 text-left font-semibold"
+                  className="text-foreground px-4 text-left font-semibold [overflow-wrap:anywhere]"
                 >
                   {vertical.name}
                 </th>
@@ -134,29 +132,26 @@ export function VerticalsView({
                 <td className="text-muted-foreground px-4 tabular-nums">
                   {t('createdDate', { at: new Date(vertical.createdAt) })}
                 </td>
-                <td className="px-4 text-right">{actions(vertical)}</td>
+                <td className="px-4">{actions(vertical, 'justify-end')}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <ul className="divide-border divide-y md:hidden">
+        <ul className="divide-border divide-y xl:hidden">
           {items.map((vertical) => (
-            <li
-              key={vertical.id}
-              className="flex items-center justify-between gap-3 p-4"
-            >
+            <li key={vertical.id} className="flex flex-col gap-3 p-4">
               <div className="min-w-0">
-                <p className="text-foreground text-base font-semibold break-words">
+                <p className="text-foreground text-base font-semibold [overflow-wrap:anywhere]">
                   {vertical.name}
                 </p>
                 <p className="text-muted-foreground text-sm">
                   {usersCount(vertical)}
                 </p>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-muted-foreground text-xs tabular-nums">
                   {t('createdOn', { at: new Date(vertical.createdAt) })}
                 </p>
               </div>
-              {actions(vertical)}
+              {actions(vertical, 'flex-wrap')}
             </li>
           ))}
         </ul>
@@ -205,7 +200,7 @@ function RenameButton({
       className="h-11 md:h-8"
     >
       <Pencil aria-hidden="true" />
-      <span className="hidden sm:inline">{label}</span>
+      {label}
     </Button>
   );
 }

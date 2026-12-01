@@ -26,7 +26,7 @@ export function SessionExpired() {
       </p>
       <Link
         href="/login"
-        className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-12 items-center justify-center rounded-lg px-5 text-base font-medium"
+        className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-11 items-center justify-center rounded-md px-5 text-base font-medium"
       >
         {t('sessionExpired.action')}
       </Link>
