@@ -40,6 +40,68 @@ afterAll(async () => {
   await Promise.all([jwks.stop(), fixture.close()]);
 });
 
+describe('D137 action-aware audit JSON boundary', () => {
+  it('drops malformed/candidate-correlated values and never publishes candidateId', async () => {
+    const privileged = createAuthFixture(jwks, 'migration');
+    try {
+      await privileged.run(async (args) => {
+        const ctx = await adminRequest(args);
+        const candidateId = randomUUID();
+        await ctx.db
+          .insert(schema.candidate)
+          .values({
+            id: candidateId,
+            verticalId: args.user.verticalId,
+            fullName: 'Private correlation fixture',
+            sourcerId: args.user.id,
+            ownerId: args.user.id,
+            sourcerSince: ctx.clock.now(),
+            lastActivityAt: ctx.clock.now(),
+          });
+        for (const kind of ['candidate', 'extra', 'purged'] as const) {
+          const [row] = await ctx.db
+            .insert(schema.auditLog)
+            .values({
+              occurredAt: ctx.clock.now(),
+              actorId: args.user.id,
+              actorKind: 'USER',
+              action: 'vacancy.updated',
+              entityType: 'vacancy',
+              entityId: randomUUID(),
+              candidateId: kind === 'candidate' ? candidateId : null,
+              before:
+                kind === 'purged'
+                  ? null
+                  : {
+                      version: 1,
+                      title: 'Private old canary',
+                      ...(kind === 'extra'
+                        ? { email: 'private@example.test' }
+                        : {}),
+                    },
+              after:
+                kind === 'purged'
+                  ? null
+                  : { version: 2, title: 'Private new canary' },
+              details: { fields: ['title'] },
+            })
+            .returning({ id: schema.auditLog.id });
+          const detail = await getAuditRecord(ctx, row!.id.toString());
+          expect(detail.before).toBeNull();
+          expect(detail.after).toBeNull();
+          expect(
+            Object.hasOwn(auditRecordSchema.parse(detail), 'candidateId'),
+          ).toBe(false);
+          expect(JSON.stringify(detail)).not.toContain('Private old canary');
+          expect(JSON.stringify(detail)).not.toContain('private@example.test');
+        }
+      });
+    } finally {
+      await privileged.close();
+    }
+  });
+});
+
 type FixtureArgs = Parameters<
   Parameters<ReturnType<typeof createAuthFixture>['run']>[0]
 >[0];

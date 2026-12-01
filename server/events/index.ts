@@ -178,8 +178,10 @@ export async function appendEvent<T extends EventType>(
 ): Promise<bigint> {
   const data = envelopeSchema.parse(draft);
   const payload = EVENT_PAYLOADS[data.type].parse(data.payload);
-  const pii = data.type === 'vacancy.updated' && data.pii !== null
-    ? validateVacancyHistoryWrite({ ...data, payload }) : data.pii;
+  const pii =
+    data.type === 'vacancy.updated' && data.pii !== null
+      ? validateVacancyHistoryWrite({ ...data, payload })
+      : data.pii;
   const actorId = ctx.auth?.userId ?? null;
   const [row] = await tx
     .insert(entityEvent)

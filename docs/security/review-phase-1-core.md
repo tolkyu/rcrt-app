@@ -66,3 +66,9 @@ The authz core is sound in structure: one module, fail-closed context, grants ke
 - No tests were run for this review. The parallel code-reviewer and QA own execution.
 - Supabase Auth/Realtime/Storage behaviour isn't proven by the plain-PostgreSQL tests.
 - No hosted/prod access; no security sign-off for Phase 1 as a whole.
+
+## SEC-CORE-07 erratum — D137 (2026-12-01)
+
+> «Baseline d520d08: event payloads вже per-type strict; vacancy.updated допускає тільки allowlisted field codes, включно salary. Audit details має PII-key guard і scalar allowlist; candidate-related audit rows вимагають candidateId. D137 не дозволяє raw old/new у entity_event.payload або audit.details. Vacancy salary range (D80/D137), title/location та решта approved simple diffs дозволені лише через strict event-specific purgeable side schema та audit before/after projection. Слово salary як field code не є salary value; не додавати глобальний SALARY bypass до guard. Rich description/requirements values заборонені також у side data/audit. Offer salary та bonus rules незмінні. Read/purge відділяє vacancy subject від correlation через exact subject/ID/type/sensitivity boundary D137-SEC; same-vacancy candidate/application/interview/offer rows не стають доступними чи purgeable цим flow. Потрібні SELECT GRANT разом із RLS SELECT policy та окремий approved resource purge для інших subjects. Live-history erasure не випливає з D137. Purge/restore гарантія лишається OPEN до реалізації selector/procedure, immutable exact-ID manifests, authoritative post-backup journal поза restored snapshot та fail-closed replay verification, включно негативними DB/restore тестами.»
+
+Current implementation scope: [ADR-022](../adr/022-vacancy-published-edit.md), write/storage/audit projection only; independent implementation review pending.

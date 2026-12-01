@@ -112,11 +112,22 @@ export async function getAuditRecord(
   if (id > MAX_BIGINT_ID) throw new NotFoundError();
   const row = await findAuditRecord(ctx.db, id);
   if (!row) throw new NotFoundError();
-  const projected = row.action === 'vacancy.updated'
-    ? row.entityType === 'vacancy' && uuid.safeParse(row.entityId).success && row.candidateId === null
-      ? projectVacancyUpdatedAudit({ before: row.before, after: row.after, details: row.details })
-      : { before: null, after: null, details: null }
-    : { before: storedJson.parse(row.before ?? null), after: storedJson.parse(row.after ?? null), details: storedJson.parse(row.details ?? null) };
+  const projected =
+    row.action === 'vacancy.updated'
+      ? row.entityType === 'vacancy' &&
+        uuid.safeParse(row.entityId).success &&
+        row.candidateId === null
+        ? projectVacancyUpdatedAudit({
+            before: row.before,
+            after: row.after,
+            details: row.details,
+          })
+        : { before: null, after: null, details: null }
+      : {
+          before: storedJson.parse(row.before ?? null),
+          after: storedJson.parse(row.after ?? null),
+          details: storedJson.parse(row.details ?? null),
+        };
   const details = storedJson.parse(projected.details);
   const userIds =
     details && typeof details === 'object' && !Array.isArray(details)

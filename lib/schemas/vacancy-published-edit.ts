@@ -18,21 +18,43 @@ export const publishedVacancyFields = {
   probationDays: draft.probationDays,
 };
 export const PUBLISHED_VACANCY_COLUMNS = [
-  'title', 'positionId', 'headcount', 'seniority', 'workFormat',
-  'employmentType', 'location', 'salaryMinMinor', 'salaryMaxMinor',
-  'salaryCurrency', 'probationDays',
+  'title',
+  'positionId',
+  'headcount',
+  'seniority',
+  'workFormat',
+  'employmentType',
+  'location',
+  'salaryMinMinor',
+  'salaryMaxMinor',
+  'salaryCurrency',
+  'probationDays',
 ] as const satisfies readonly (keyof typeof publishedVacancyFields)[];
 export type PublishedVacancyColumn = (typeof PUBLISHED_VACANCY_COLUMNS)[number];
 
-export const updatePublishedVacancySchema = z.object({
-  expectedVersion,
-  ...publishedVacancyFields,
-}).strict().refine(
-  (value) => PUBLISHED_VACANCY_COLUMNS.some((key) => value[key] !== undefined),
-  'empty_patch',
-).meta({ id: 'UpdatePublishedVacancyFields' });
-export type UpdatePublishedVacancyInput = z.input<typeof updatePublishedVacancySchema>;
-export const publishedVacancyUpdatedSchema = z.object({
-  id: z.uuid(), version: expectedVersion, updatedAt: z.iso.datetime(),
-}).strict().meta({ id: 'PublishedVacancyUpdated' });
-export type PublishedVacancyUpdated = z.infer<typeof publishedVacancyUpdatedSchema>;
+export const updatePublishedVacancySchema = z
+  .object({
+    expectedVersion,
+    ...publishedVacancyFields,
+  })
+  .strict()
+  .refine(
+    (value) =>
+      PUBLISHED_VACANCY_COLUMNS.some((key) => value[key] !== undefined),
+    'empty_patch',
+  )
+  .meta({ id: 'UpdatePublishedVacancyFields' });
+export type UpdatePublishedVacancyInput = z.input<
+  typeof updatePublishedVacancySchema
+>;
+export const publishedVacancyUpdatedSchema = z
+  .object({
+    id: z.uuid(),
+    version: expectedVersion,
+    updatedAt: z.iso.datetime(),
+  })
+  .strict()
+  .meta({ id: 'PublishedVacancyUpdated' });
+export type PublishedVacancyUpdated = z.infer<
+  typeof publishedVacancyUpdatedSchema
+>;

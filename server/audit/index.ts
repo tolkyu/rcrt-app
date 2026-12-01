@@ -45,7 +45,14 @@ const detailScalar = z.union([
   z.boolean(),
   z.number().finite(),
   z.null(),
-  z.enum(['descriptionDoc', 'requirementsDoc', 'positionId', 'teamLeadId', 'workFormat', 'employmentType', 'probationDays']),
+  z.enum([
+    'descriptionDoc',
+    'requirementsDoc',
+    'positionId',
+    'workFormat',
+    'employmentType',
+    'probationDays',
+  ]),
   z.uuid(),
   z.string().regex(/^[a-z][a-z0-9_.-]{0,63}$/),
   z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/),
@@ -106,8 +113,16 @@ export async function writeAudit(
 ): Promise<bigint> {
   const data = auditEntrySchema.parse(entry);
   if (data.action === 'vacancy.updated') {
-    z.object({ entityType: z.literal('vacancy'), entityId: z.uuid(), candidateId: z.null() }).parse(data);
-    validateVacancyUpdatedAuditWrite({ before: data.before, after: data.after, details: data.details });
+    z.object({
+      entityType: z.literal('vacancy'),
+      entityId: z.uuid(),
+      candidateId: z.null(),
+    }).parse(data);
+    validateVacancyUpdatedAuditWrite({
+      before: data.before,
+      after: data.after,
+      details: data.details,
+    });
   }
   const actorId = ctx.auth?.userId ?? null;
   const [row] = await tx

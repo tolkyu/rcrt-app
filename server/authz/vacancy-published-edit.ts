@@ -9,7 +9,20 @@ export function canEditPublishedVacancyField(
   field: PublishedVacancyColumn,
 ): boolean {
   if (field === 'probationDays')
-    return hasGrantCovering(auth, 'vacancy.probation_length.set', vacancy.verticalId);
+    return hasGrantCovering(
+      auth,
+      'vacancy.probation_length.set',
+      vacancy.verticalId,
+    );
   const broad = hasGrantCovering(auth, 'vacancy.update', vacancy.verticalId);
-  return broad || (field !== 'positionId' && hasOwnGrant(auth, 'vacancy.update', vacancy.verticalId, vacancy.teamLeadId));
+  return (
+    broad ||
+    (field !== 'positionId' &&
+      hasOwnGrant(
+        auth,
+        'vacancy.update',
+        vacancy.verticalId,
+        vacancy.teamLeadId,
+      ))
+  );
 }
