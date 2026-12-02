@@ -17,7 +17,7 @@
 | Дизайн M10: settings/profile/auth/states                            | [#24](https://github.com/tolkyu/rcrt-app/pull/24)                                                                                                                                                          | Не нова політика прав або MFA             |
 | Поставлені зміни CI та performance summary                          | [#10](https://github.com/tolkyu/rcrt-app/pull/10), [#18](https://github.com/tolkyu/rcrt-app/pull/18)                                                                                                       | Не виправлення поточного dependency audit |
 
-**D117 — вузький залишок приймання:** підтвердження повної потрібної viewport-матриці та фінального незалежного review ще не встановлено цим аудитом. Спочатку звірити наявні артефакти з критеріями; не повторювати всю реалізацію. D149 прийнято: create/draft ≤185 kB, інші маршрути ≤180 kB.
+**D117 — приймання:** автоматизовані 320 px, landscape і погоджена емуляція 200% reflow вже пройшли на фінальному SHA PR #9 `c2647a3`, merged як `370a9ac`: [desktop](https://github.com/tolkyu/rcrt-app/actions/runs/46521319972/job/142210769695), [mobile](https://github.com/tolkyu/rcrt-app/actions/runs/46521319972/job/142210769735), [request-mobile](https://github.com/tolkyu/rcrt-app/actions/runs/46521319972/job/142210770268). Цю матрицю не повторювати без конкретної зміни. Емуляція 200% — viewport 720×450; це не доказ справжнього browser zoom або фізичного телефону. Непідтвердженим лишається фінальне незалежне приймання інтегрованого D117: старий F10-B review не покриває його цілком. Фізичний телефон лишається за власником. D149 прийнято: create/draft ≤185 kB, інші маршрути ≤180 kB.
 
 ## Правило повторного відкриття
 
