@@ -238,6 +238,14 @@ export async function assertPositionUsable(
   verticalId: string,
 ): Promise<void> {
   const row = await lockPositionShared(tx, positionId);
+  assertLockedPositionUsable(ctx, row, verticalId);
+}
+
+export function assertLockedPositionUsable(
+  ctx: Pick<RequestContext, 'auth'>,
+  row: Awaited<ReturnType<typeof lockPositionShared>>,
+  verticalId: string,
+): void {
   const field = [{ path: 'body.positionId', code: 'invalid_position' }];
   if (
     !row ||
