@@ -328,14 +328,14 @@ describe('visibility, status, stale, merged validation and no-op order', () => {
     await scenario(async (s) => {
       const ctx = await s.as(rolesOf(world).head);
       for (const positionId of [randomUUID(), world.positions.p2])
-        expect(
-          await problem(
+        await expect(
+          problem(
             updatePublishedVacancy(ctx, world.v.assignedOpen, {
               expectedVersion: 1,
               positionId,
             }),
           ),
-        ).toMatchObject({
+        ).resolves.toMatchObject({
           status: 400,
           code: 'VALIDATION_FAILED',
           errors: [{ path: 'body.positionId', code: 'invalid_position' }],
@@ -343,14 +343,14 @@ describe('visibility, status, stale, merged validation and no-op order', () => {
       const inactive = await addPosition(s.tx, world.verticals.v1, s.actorId, {
         active: false,
       });
-      expect(
-        await problem(
+      await expect(
+        problem(
           updatePublishedVacancy(ctx, world.v.assignedOpen, {
             expectedVersion: 1,
             positionId: inactive,
           }),
         ),
-      ).toMatchObject({ status: 409, code: 'POSITION_INACTIVE' });
+      ).resolves.toMatchObject({ status: 409, code: 'POSITION_INACTIVE' });
       expect(
         await problem(
           updatePublishedVacancy(ctx, world.v.assignedOpen, {
@@ -440,31 +440,27 @@ async function httpSetup(args: AuthArgs) {
   await args.ctx.db
     .delete(schema.userRole)
     .where(eq(schema.userRole.userId, args.user.id));
-  await args.ctx.db
-    .insert(schema.userRole)
-    .values({
-      userId: args.user.id,
-      role: 'HEAD_RECRUITER',
-      verticalId: args.user.verticalId,
-    });
+  await args.ctx.db.insert(schema.userRole).values({
+    userId: args.user.id,
+    role: 'HEAD_RECRUITER',
+    verticalId: args.user.verticalId,
+  });
   const id = randomUUID();
   const positionId = await addPosition(
     args.ctx.db,
     args.user.verticalId,
     args.user.id,
   );
-  await args.ctx.db
-    .insert(schema.vacancy)
-    .values({
-      id,
-      verticalId: args.user.verticalId,
-      positionId,
-      title: 'HTTP published fields',
-      status: 'OPEN',
-      openedAt: NOW,
-      createdBy: args.user.id,
-      recruiterInitiated: true,
-    });
+  await args.ctx.db.insert(schema.vacancy).values({
+    id,
+    verticalId: args.user.verticalId,
+    positionId,
+    title: 'HTTP published fields',
+    status: 'OPEN',
+    openedAt: NOW,
+    createdBy: args.user.id,
+    recruiterInitiated: true,
+  });
   const call = (
     body: unknown,
     options: {

@@ -175,43 +175,73 @@ describe('published field authorization and version races', () => {
     const name = `Race position ${randomUUID()}`;
     const positionId = randomUUID();
     await admin`insert into app.position(id,vertical_id,name,name_key,created_by) values(${positionId},${world.verticals.v1},${name},${name.toLowerCase()},${who})`;
-    const refused = await race(
-      (tx) =>
-        tx`select id from app.position where id=${positionId} for no key update`,
-      async (tx) => {
+    let acquired: (pid: number) => void = () => undefined;
+    let failed: (error: unknown) => void = () => undefined;
+    const positionLocked = new Promise<number>((resolve, reject) => {
+      acquired = resolve;
+      failed = reject;
+    });
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const holding = admin
+      .begin(async (tx) => {
+        await tx`select id from app.position where id=${positionId} for no key update`;
         await tx`update app.position set is_active=false where id=${positionId}`;
-      },
-      async () => {
-        const writing = problem(
-          updatePublishedVacancy(contextFor(db, who, headRoles()), id, {
-            ...input,
-            positionId,
-          }),
-        );
-        const deadline = Date.now() + 10_000;
-        for (;;) {
-          const rows =
-            await probe`select 1 from pg_stat_activity where wait_event_type='Lock' and state='active' and query ilike '%position%' and query ilike '%for share%'`;
-          if (rows.length) break;
-          if (Date.now() > deadline)
-            throw new Error('Position wait not observed');
-          await new Promise((done) => setTimeout(done, 20));
-        }
-        await expect(
-          probe.begin(async (tx) => {
-            await tx`set local lock_timeout='1s'`;
-            await tx`select id from app.vacancy where id=${id} for no key update`;
-          }),
-        ).resolves.toBeUndefined();
-        await expect(
-          probe.begin(async (tx) => {
-            await tx`set local lock_timeout='100ms'`;
-            await tx`select id from app.app_user where id=${who} for no key update`;
-          }),
-        ).rejects.toMatchObject({ code: '55P03' });
-        return writing;
-      },
+        const [row] = await tx<
+          { pid: number }[]
+        >`select pg_backend_pid() as pid`;
+        if (!row) throw new Error('Position owner backend not found');
+        acquired(row.pid);
+        await released;
+      })
+      .catch((error: unknown) => {
+        failed(error);
+        throw error;
+      });
+    const writing = positionLocked.then(() =>
+      problem(
+        updatePublishedVacancy(contextFor(db, who, headRoles()), id, {
+          ...input,
+          positionId,
+        }),
+      ),
     );
+    const settled = Promise.allSettled([holding, writing]);
+    try {
+      const ownerPid = await positionLocked;
+      await expect
+        .poll(
+          async () =>
+            (
+              await probe`select 1 from pg_stat_activity where datname=current_database()
+                and ${ownerPid}=any(pg_blocking_pids(pid)) and wait_event_type='Lock'
+                and state='active' and query ilike '%position%' and query ilike '%for share%'`
+            ).length,
+          { timeout: 10_000 },
+        )
+        .toBe(1);
+      await expect(
+        probe.begin(async (tx) => {
+          await tx`set local lock_timeout='1s'`;
+          await tx`select id from app.vacancy where id=${id} for no key update`;
+        }),
+      ).resolves.toBeUndefined();
+      await expect(
+        probe.begin(async (tx) => {
+          await tx`set local lock_timeout='100ms'`;
+          await tx`select id from app.app_user where id=${who} for no key update`;
+        }),
+      ).rejects.toMatchObject({ code: '55P03' });
+    } finally {
+      release();
+      await settled;
+    }
+    const [ownerResult, writeResult] = await settled;
+    if (ownerResult.status === 'rejected') throw ownerResult.reason;
+    if (writeResult.status === 'rejected') throw writeResult.reason;
+    const refused = writeResult.value;
     expect(refused).toMatchObject({ status: 409, code: 'POSITION_INACTIVE' });
     expect(await counts(id)).toEqual({ events: 0, side: 0, audits: 0 });
   });

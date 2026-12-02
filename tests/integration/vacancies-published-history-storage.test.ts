@@ -160,14 +160,14 @@ describe('D137 operational storage and audit disclosure boundary', () => {
           salaryCurrency: 'PLN',
         })
         .where(eq(schema.vacancy.id, id));
-      expect(
-        await problem(
+      await expect(
+        problem(
           updatePublishedVacancy(ctx, id, {
             expectedVersion: 1,
             salaryMinMinor: '101',
           }),
         ),
-      ).toMatchObject({
+      ).resolves.toMatchObject({
         status: 400,
         code: 'VALIDATION_FAILED',
         errors: [{ path: 'body.salaryCurrency', code: 'invalid_salary' }],
