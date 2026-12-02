@@ -30,7 +30,7 @@ function AppearanceCard() {
   const tTheme = useTranslations('theme');
   const { theme, setTheme } = useTheme();
   return (
-    <Card className="lg:col-span-5">
+    <Card>
       <CardHeader>
         <CardTitle>{t('appearanceTitle')}</CardTitle>
         <CardDescription>{t('appearanceDescription')}</CardDescription>
@@ -85,15 +85,15 @@ export function ProfileView() {
         <SectionError onRetry={() => void refetch()} retrying={isFetching} />
       </Card>
     ) : (
-      <div className="skeleton-delayed grid gap-6 lg:grid-cols-12">
-        <Skeleton className="h-80 w-full lg:col-span-7" />
-        <Skeleton className="h-80 w-full lg:col-span-5" />
+      <div className="skeleton-delayed flex max-w-180 flex-col gap-6">
+        <Skeleton className="h-80 w-full" />
+        <Skeleton className="h-48 w-full" />
       </div>
     );
   const roles = sortRoles(me.roles);
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-12">
-      <Card className="lg:col-span-7">
+    <div className="flex max-w-180 flex-col gap-6">
+      <Card>
         <CardHeader>
           <CardTitle>{t('personalTitle')}</CardTitle>
         </CardHeader>
@@ -129,7 +129,7 @@ export function ProfileView() {
           </div>
         </CardContent>
       </Card>
-      <Card className="lg:col-span-5">
+      <Card>
         <CardHeader>
           <CardTitle>{t('accessTitle')}</CardTitle>
           <CardDescription>{t('accessDescription')}</CardDescription>

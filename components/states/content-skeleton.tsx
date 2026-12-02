@@ -9,8 +9,8 @@ export async function ContentSkeleton() {
       <Skeleton className="h-8 w-48" />
       <Skeleton className="mt-2 h-4 w-72 max-w-full" />
       <div className="mt-8 grid gap-6 lg:grid-cols-12">
-        <Skeleton className="h-64 rounded-xl lg:col-span-7" />
-        <Skeleton className="h-64 rounded-xl lg:col-span-5" />
+        <Skeleton className="h-64 rounded-lg lg:col-span-7" />
+        <Skeleton className="h-64 rounded-lg lg:col-span-5" />
       </div>
     </div>
   );

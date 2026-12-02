@@ -47,6 +47,7 @@ import {
 import { toast } from '@/lib/toast';
 import { useStickyBar } from '@/lib/use-sticky-bar';
 import { cn } from '@/lib/utils';
+import { TABLE_HEAD, TABLE_HEAD_CELL } from './table-styles';
 
 const PrioritiesLeaveDialog = dynamic(() =>
   import('./priorities-leave-dialog').then(
@@ -296,7 +297,7 @@ function VerticalTabs({
             aria-controls={panelId}
             tabIndex={active ? 0 : -1}
             className={cn(
-              'h-11 min-w-24 shrink-0 rounded-lg px-4 text-sm font-medium whitespace-nowrap md:h-10',
+              'h-11 min-w-24 shrink-0 rounded-lg px-4 text-sm font-medium whitespace-nowrap md:h-10 pointer-coarse:h-11',
               active
                 ? 'border-border bg-surface text-link dark:bg-primary-subtle border shadow-sm'
                 : 'text-muted-foreground hover:text-foreground',
@@ -589,17 +590,17 @@ function PriorityEditor({
             <caption className="sr-only">
               {t('caption', { vertical: base.vertical.name })}
             </caption>
-            <thead className="text-muted-foreground hidden text-left text-xs md:table-header-group">
+            <thead className={cn(TABLE_HEAD, 'hidden md:table-header-group')}>
               <tr>
-                <th scope="col" className="w-28 px-4 py-2 font-medium">
+                <th scope="col" className={cn(TABLE_HEAD_CELL, 'w-28')}>
                   {t('columns.priority')}
                 </th>
-                <th scope="col" className="px-4 py-2 font-medium">
+                <th scope="col" className={TABLE_HEAD_CELL}>
                   {t('columns.teamLead')}
                 </th>
                 <th
                   scope="col"
-                  className="w-28 px-4 py-2 text-right font-medium"
+                  className={cn(TABLE_HEAD_CELL, 'w-28 text-right')}
                 >
                   {t('columns.order')}
                 </th>

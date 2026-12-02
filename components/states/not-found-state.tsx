@@ -2,6 +2,7 @@ import { SearchX } from 'lucide-react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 /** One text for missing and forbidden objects, so a 404 never confirms that something exists (VIS-02). */
 export async function NotFoundState() {
@@ -18,7 +19,10 @@ export async function NotFoundState() {
       <p className="text-muted-foreground text-sm">
         {t('notFoundDescription')}
       </p>
-      <Link href="/" className={buttonVariants({ variant: 'secondary' })}>
+      <Link
+        href="/"
+        className={cn(buttonVariants({ variant: 'secondary' }), 'min-h-11')}
+      >
         {tStates('toStart')}
       </Link>
     </div>

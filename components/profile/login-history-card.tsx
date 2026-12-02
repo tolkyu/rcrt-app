@@ -18,7 +18,7 @@ export function LoginHistoryCard() {
   const history = useInfiniteQuery(myLoginHistoryQuery());
   const items = history.data?.pages.flatMap((page) => page.items) ?? [];
   return (
-    <Card className="lg:col-span-12">
+    <Card>
       <CardHeader>
         <CardTitle>{t('historyTitle')}</CardTitle>
       </CardHeader>

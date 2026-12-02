@@ -45,14 +45,11 @@ import { useMobile } from '@/lib/use-mobile';
 import { useHydrated } from '@/lib/use-hydrated';
 import { AuditActorFilter } from './audit-actor-filter';
 import { AuditActionFilter } from './audit-action-filter';
+import { AuditDateFilter } from './audit-date-filter';
 import { useAuditLabels } from './audit-labels';
+import { TABLE_HEAD, TABLE_HEAD_CELL, TABLE_ROW } from './table-styles';
 
 const loadRecordSheet = () => import('./audit-record-sheet');
-const AuditDateFilter = dynamic(() =>
-  loadOrReload(() => import('./audit-date-filter')).then(
-    (module) => module.AuditDateFilter,
-  ),
-);
 /** The record sheet is its own chunk (PERF-04 budget); it is fetched right after hydration so opening a row stays instant. */
 const AuditRecordSheet = dynamic(
   () => loadOrReload(loadRecordSheet).then((module) => module.AuditRecordSheet),
@@ -408,8 +405,8 @@ export function AuditView({
                 <col className="w-33" />
                 <col className="w-30" />
               </colgroup>
-              <thead>
-                <tr className="border-border text-muted-foreground border-b text-left text-xs">
+              <thead className={TABLE_HEAD}>
+                <tr>
                   {(
                     [
                       'time',
@@ -420,11 +417,7 @@ export function AuditView({
                       'ip',
                     ] as const
                   ).map((column) => (
-                    <th
-                      key={column}
-                      scope="col"
-                      className="px-4 py-3 font-medium"
-                    >
+                    <th key={column} scope="col" className={TABLE_HEAD_CELL}>
                       {t(`columns.${column}`)}
                     </th>
                   ))}
@@ -437,7 +430,8 @@ export function AuditView({
                     data-audit-row={entry.id}
                     onClick={() => openRecord(entry.id)}
                     className={cn(
-                      'border-border hover:bg-surface-muted h-12 cursor-pointer border-b last:border-0',
+                      TABLE_ROW,
+                      'hover:bg-surface-muted cursor-pointer',
                       search.record === entry.id && 'bg-primary-subtle',
                     )}
                   >
@@ -474,14 +468,12 @@ export function AuditView({
                         {labels.action(entry.action)}
                       </button>
                     </td>
-                    <td className="text-muted-foreground px-4">
+                    <td className="text-muted-foreground px-4 [overflow-wrap:anywhere]">
                       {entry.entity ? (
                         <>
                           {labels.entity({ ...entry.entity, label: '' })}
-                          <span className="whitespace-nowrap">
-                            {entry.entity.label ??
-                              labels.shortId(entry.entity.id)}
-                          </span>
+                          {entry.entity.label ??
+                            labels.shortId(entry.entity.id)}
                         </>
                       ) : (
                         '—'
@@ -517,7 +509,7 @@ export function AuditView({
                       <ResultChip result={entry.result} />
                     )}
                   </span>
-                  <span className="text-muted-foreground text-sm">
+                  <span className="text-muted-foreground text-sm [overflow-wrap:anywhere]">
                     {[labels.actor(entry), labels.entity(entry.entity)]
                       .filter(Boolean)
                       .join(' · ')}

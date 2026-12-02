@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiError, apiRequest } from '@/lib/api-client';
-import { FormMessage } from './auth-card';
+import { AUTH_BUTTON, FormMessage } from './auth-card';
 import { totpFallback } from './fallback-validation';
 import { lazyValidation, useWarmOnIdle } from './lazy-resolver';
 import type { TotpValues } from './totp-validation';
@@ -103,7 +103,11 @@ export function TotpCodeForm({
         </p>
       </div>
       {failure ? <FormMessage tone="error">{failure}</FormMessage> : null}
-      <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>
+      <Button
+        type="submit"
+        className={AUTH_BUTTON}
+        disabled={form.formState.isSubmitting}
+      >
         {form.formState.isSubmitting ? t('mfa.submitting') : t('mfa.submit')}
       </Button>
     </form>
