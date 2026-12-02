@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiRequest } from '@/lib/api-client';
 import { redirectResponseSchema } from '@/lib/schemas/auth';
-import { AuthCard, FormMessage, Spinner } from './auth-card';
+import { AUTH_BUTTON, AuthCard, FormMessage, Spinner } from './auth-card';
 import { takeNextPath } from './next-path';
 import { useFragmentToken } from './use-fragment-token';
 
@@ -54,7 +54,7 @@ export function ConfirmForm() {
         <FormMessage tone="error">
           {!tokenHash ? t('confirm.missing') : t('confirm.invalid')}
         </FormMessage>
-        <Button asChild variant="secondary" size="lg" className="w-full">
+        <Button asChild variant="secondary" className={`${AUTH_BUTTON} w-full`}>
           <Link href="/login">{t('confirm.newLink')}</Link>
         </Button>
       </AuthCard>
@@ -68,7 +68,11 @@ export function ConfirmForm() {
           {state === 'limited' ? t('rateLimited') : t('genericError')}
         </FormMessage>
       ) : null}
-      <Button size="lg" onClick={confirm} disabled={state === 'submitting'}>
+      <Button
+        className={AUTH_BUTTON}
+        onClick={confirm}
+        disabled={state === 'submitting'}
+      >
         {state === 'submitting' ? t('confirm.submitting') : t('confirm.submit')}
       </Button>
     </AuthCard>

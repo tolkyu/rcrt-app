@@ -14,7 +14,7 @@ import {
   type InviteInspection,
 } from '@/lib/schemas/auth';
 import { useRoleLabel } from './use-role-label';
-import { AuthCard, FormMessage, Spinner } from './auth-card';
+import { AUTH_BUTTON, AuthCard, FormMessage, Spinner } from './auth-card';
 import { useFragmentToken } from './use-fragment-token';
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -128,7 +128,7 @@ export function InviteFlow({ googleEnabled }: { googleEnabled: boolean }) {
             ? t('invite.missing')
             : t('invite.invalid')}
         </FormMessage>
-        <Button asChild variant="secondary" size="lg" className="w-full">
+        <Button asChild variant="secondary" className={`${AUTH_BUTTON} w-full`}>
           <Link href="/login">{t('invite.toLogin')}</Link>
         </Button>
       </AuthCard>
@@ -137,7 +137,11 @@ export function InviteFlow({ googleEnabled }: { googleEnabled: boolean }) {
     return (
       <AuthCard title={t('invite.title')}>
         <FormMessage tone="error">{t('genericError')}</FormMessage>
-        <Button variant="secondary" onClick={view.retry}>
+        <Button
+          variant="secondary"
+          className={AUTH_BUTTON}
+          onClick={view.retry}
+        >
           {t('retry')}
         </Button>
       </AuthCard>
@@ -186,7 +190,7 @@ export function InviteFlow({ googleEnabled }: { googleEnabled: boolean }) {
       {failure ? <FormMessage tone="error">{failure}</FormMessage> : null}
       <div className="flex flex-col gap-3">
         <Button
-          size="lg"
+          className={AUTH_BUTTON}
           onClick={() => accept(token)}
           disabled={pending !== null}
         >
@@ -196,7 +200,7 @@ export function InviteFlow({ googleEnabled }: { googleEnabled: boolean }) {
           <>
             <Button
               variant="outline"
-              size="lg"
+              className={AUTH_BUTTON}
               onClick={() => acceptWithGoogle(token)}
               disabled={pending !== null}
             >

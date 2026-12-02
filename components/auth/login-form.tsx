@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiError, apiRequest } from '@/lib/api-client';
-import { AuthCard, FormMessage } from './auth-card';
+import { AUTH_BUTTON, AuthCard, FormMessage } from './auth-card';
 import { GoogleMark } from './google-mark';
 import { loginFallback } from './fallback-validation';
 import { lazyValidation, useWarmOnIdle } from './lazy-resolver';
@@ -93,6 +93,7 @@ export function LoginForm({
       <AuthCard title={t('login.sentTitle')} description={t('login.sentBody')}>
         <Button
           variant="outline"
+          className={AUTH_BUTTON}
           onClick={() => {
             setSent(false);
             form.reset();
@@ -136,8 +137,7 @@ export function LoginForm({
         {failure ? <FormMessage tone="error">{failure}</FormMessage> : null}
         <Button
           type="submit"
-          size="lg"
-          className="h-auto min-h-12 py-2 text-center whitespace-normal"
+          className={`${AUTH_BUTTON} h-auto min-h-11 py-2 text-center whitespace-normal`}
           disabled={form.formState.isSubmitting}
         >
           {form.formState.isSubmitting
@@ -154,7 +154,7 @@ export function LoginForm({
           </div>
           <Button
             variant="outline"
-            size="lg"
+            className={AUTH_BUTTON}
             onClick={startGoogle}
             disabled={googlePending}
           >

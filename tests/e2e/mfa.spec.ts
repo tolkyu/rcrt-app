@@ -87,7 +87,7 @@ for (const [email, mode] of [
           exact: true,
         });
         await expect(exit).toHaveAttribute('href', '/profile');
-        expect((await exit.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+        expect((await exit.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await checkAccessibility(page, testInfo);
         await captureScreen(
           page,

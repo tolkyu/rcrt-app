@@ -46,7 +46,7 @@ export function UsersVirtualList({
     setPendingFocus(null);
   const virtual = useWindowVirtualizer({
     count: items.length,
-    estimateSize: () => (mobile ? 170 : 65),
+    estimateSize: () => (mobile ? 158 : 57),
     overscan: 5,
     scrollMargin: margin,
     getItemKey: (index) => items[index]!.id,

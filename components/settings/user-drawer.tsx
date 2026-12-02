@@ -662,8 +662,12 @@ export function UserDrawer({
         </div>
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList aria-label={t('tabsLabel')}>
-            <TabsTrigger value="profile">{t('tabProfile')}</TabsTrigger>
-            <TabsTrigger value="history">{t('tabHistory')}</TabsTrigger>
+            <TabsTrigger value="profile" className="pointer-coarse:h-11">
+              {t('tabProfile')}
+            </TabsTrigger>
+            <TabsTrigger value="history" className="pointer-coarse:h-11">
+              {t('tabHistory')}
+            </TabsTrigger>
           </TabsList>
           <TabsContent value="profile" className="flex flex-col gap-6">
             <RolesSection

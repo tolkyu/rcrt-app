@@ -99,7 +99,7 @@ test('keyboard opening moves focus into navigation, Escape restores its trigger,
       }),
     ).toBeVisible();
     await expect(
-      page.getByRole('cell', { name: '30.10.2026', exact: true }),
+      page.getByText('30.10.2026').filter({ visible: true }),
     ).toHaveCount(2);
     await trigger.click();
     await expect(dialog).toBeVisible();

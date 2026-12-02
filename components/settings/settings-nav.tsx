@@ -37,7 +37,7 @@ export function SettingsNav({
                 prefetch={true}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-120 md:min-h-10 md:whitespace-normal',
+                  'flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-120 md:min-h-10 md:whitespace-normal pointer-coarse:min-h-11',
                   active
                     ? 'bg-primary-subtle text-link'
                     : 'text-foreground hover:bg-surface-muted active:bg-surface-muted',
