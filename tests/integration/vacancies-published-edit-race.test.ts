@@ -197,10 +197,12 @@ describe('published field authorization and version races', () => {
             throw new Error('Position wait not observed');
           await new Promise((done) => setTimeout(done, 20));
         }
-        await probe.begin(async (tx) => {
-          await tx`set local lock_timeout='1s'`;
-          await tx`select id from app.vacancy where id=${id} for no key update`;
-        });
+        await expect(
+          probe.begin(async (tx) => {
+            await tx`set local lock_timeout='1s'`;
+            await tx`select id from app.vacancy where id=${id} for no key update`;
+          }),
+        ).resolves.toBeUndefined();
         await expect(
           probe.begin(async (tx) => {
             await tx`set local lock_timeout='100ms'`;
