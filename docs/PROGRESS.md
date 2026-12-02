@@ -1,6 +1,6 @@
 # PROGRESS
 
-## VAC-01-2 A ? coordinator checkpoint, 2026-12-02
+## VAC-01-2 A - coordinator checkpoint, 2026-12-02
 
 - PR #25 adds the published operational-fields command, strict purgeable old/new storage and sanitized audit projection; no migration, UI, timeline reader or purge/restore procedure. ADR-022 and [evidence](vacancy-published-edit-contract.md) describe the boundaries.
 - Local gates passed: 129 feature units, 14 performance-summary units, 140 unique integration cases and 306 affected regressions. Critical code/security/QA passed; 16 unit and 12 service mutation guards proved and restored. Hosted CI remains required.

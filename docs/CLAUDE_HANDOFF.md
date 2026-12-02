@@ -1,8 +1,8 @@
-# Handoff ? current state only
+# Handoff - current state only
 
 > Latest checkpoint only; earlier checkpoints: [archive](archive/handoff-log.md).
 
-## Checkpoint ? 2026-12-02 (Codex coordinator)
+## Checkpoint - 2026-12-02 (Codex coordinator)
 
 Owner appointed Codex coordinator and authorized continued Phase 2 work. Claude is stopped; do not depend on a Claude reply or resume duplicate writes. Never start Phase 3. Merge only on green CI, with a merge commit. At most two open PRs. D129 focused local checks; Newman and dev-ui remain CI-only.
 
