@@ -1,6 +1,6 @@
 # ADR-022 — Published vacancy operational fields
 
-- Status: implementation awaiting independent review and scheduled integration proofs.
+- Status: slice A independently reviewed; local integration proofs passed; hosted CI pending.
 - Scope: VAC-01-2b–2d; D75/D78/D115/D133/D134/D135/D136/D137.
 - Dependencies: [ADR-012](012-vacancies-foundation.md), [ADR-018](018-vacancy-content-editing.md), [D137 security design](../security/review-d137-history-values.md).
 
