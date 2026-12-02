@@ -2,6 +2,8 @@
 
 > **Rule:** latest checkpoint only (≤ ~60 lines). Move the old checkpoint to the top of `docs/archive/handoff-log.md` before rewriting.
 
+Completion labels and remaining scope: [confirmed delivery boundaries, 2026-12-02](DELIVERY_STATUS.md). Read this reconciliation before carrying historical `pending` labels into new work; the product checkpoint below retains its recorded ownership.
+
 ## Session start (owner rule, 2026-11-23)
 
 GitHub is the source of truth. Every session ends with all work pushed. Every new session starts with `git fetch`, then reads open PRs, their CI and this file on the remote. Compare them with the local worktrees before work.

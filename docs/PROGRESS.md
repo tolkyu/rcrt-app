@@ -1,5 +1,11 @@
 # PROGRESS
 
+## CLOSE-LEDGER-01 — confirmed delivery boundaries, 2026-12-02
+
+- [Delivery status](DELIVERY_STATUS.md) reconciles merged work at `main e0efb19`, the narrow D117 acceptance remainder, active worktree ownership and the remaining Phase 2 dependencies.
+- Closed implementation is reopened only for a concrete defect, changed requirement or impacting code/dependency change. Historical `pending` labels alone do not restart completed work. Existing regression gates remain.
+- This is a documentation checkpoint, not Phase 2/release approval. Product handoff ownership and source code are unchanged; hosted CI was not awaited.
+
 ## DESIGN-AUDIT-01 — design v2 audit and migration plan, 2026-11-30 (docs only)
 
 - `docs/ux/design-audit.md`, `docs/ux/design-migration-plan.md`, baseline in `screenshots/design-baseline/`. No application code changed. Awaiting owner review (DQ-1..DQ-9).
