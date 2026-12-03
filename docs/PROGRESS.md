@@ -1,5 +1,11 @@
 # PROGRESS
 
+## TOOLING-SEC-02 — dependency audit repair, 2026-12-02
+
+- Parent-scoped overrides update Postman `node-forge` to 1.4.1 and Puppeteer `ws` to 8.23.0. No application source, audit exemption or threshold changed.
+- Independent code and security reviews approved the exact diff; both verified real parent resolution and RSA/WebSocket compatibility. Coordinator rerun of `pnpm audit:check` passed; existing 36 focused units and frozen-install evidence were retained rather than repeated.
+- Local implementation/review complete; hosted CI remains a merge gate and was not awaited. On 2026-12-03 the owner explicitly authorized commit and push of this branch, without merge. The refreshed local dependency audit passed. Evidence: [tooling dependency repair](security/tooling-advisories-20261202.md). Active product handoff is unchanged; no merge or deployment.
+
 ## DESIGN-AUDIT-01 — design v2 audit and migration plan, 2026-11-30 (docs only)
 
 - `docs/ux/design-audit.md`, `docs/ux/design-migration-plan.md`, baseline in `screenshots/design-baseline/`. No application code changed. Awaiting owner review (DQ-1..DQ-9).
