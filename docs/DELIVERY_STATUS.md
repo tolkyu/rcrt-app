@@ -1,5 +1,7 @@
 # Стан поставки — 2026-12-02
 
+Оновлення публікації — 2026-12-03: dependency repair і hydration WIP запушені окремими гілками, без merge. Приймання D117 нижче зберігає свою визначену межу.
+
 База аудиту: `origin/main` / `main` **`e0efb19`** (merge M10, PR #24).
 Це поточний реєстр підтверджених меж роботи, а не приймання всієї Phase 2.
 Вимоги: [PRD](PRD.md); наступні дії й власники: [handoff](CLAUDE_HANDOFF.md).
@@ -28,7 +30,7 @@
 | Межа                                    | Статус і власник                                                                                                    | Наступний gate                                                                                                                                                                                                                                  |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | VAC-01-2 A: серверні operational fields | Codex 1; [#25](https://github.com/tolkyu/rcrt-app/pull/25) відкритий; `vacancy-published-fields`                    | Зелений hosted CI й merge координатором. UI, detail DTO, timeline reader, purge/restore не входять                                                                                                                                              |
-| HYDRATION-FIX-1                         | Codex 2; `vacancy-hydration-fix`; **ownership lock**                                                                | Локально: 12 E2E з утриманою гідратацією, 11 нових unit, 96 affected і 49 content; baseline 6 failures → після виправлення 6 pass. Performance: 80/80 повних вимірів, але 2 gates failed (mobile draft readiness, desktop card LCP); не закрито |
+| HYDRATION-FIX-1                         | Codex; WIP `f4fcd86`, `tolkyu/vacancy-hydration-fix`; без merge                                                     | Локально: 12 E2E з утриманою гідратацією, 11 нових unit, 96 affected і 49 content; baseline 6 failures → після виправлення 6 pass. Performance: 80/80 повних вимірів, але 2 gates failed (mobile draft readiness, desktop card LCP); не закрито |
 | M7                                      | `D:/recruiting-wt/m7`, `design/m7-list`; також є незавершений `D:/orca/recruiting-app/m7-recovery` із власним lease | Звірити поточного власника, не дублювати. D150: єдиний фільтр вертикалі з доступом і на телефоні                                                                                                                                                |
 | Candidate list/card UI                  | `D:/recruiting-wt/c1-ui` та `D:/recruiting-wt/c1-cardui`; **ownership locks**                                       | Перед записом звірити власника lease. Не створювати другу реалізацію; серверний C1 вже поставлено                                                                                                                                               |
 | M8 → M9 → M11                           | Послідовна черга Claude                                                                                             | M8 після M7 і hydration merge; M9 після M8; M11 після M7–M10. VAC-01-2 B узгодити за файлами з M8/M9                                                                                                                                            |
@@ -38,8 +40,8 @@
 ## Поточний CI — окремий блокер
 
 - На `main e0efb19` dependency audit падає окремо від функціональних перевірок, що пройшли. Не подавати це як функціональний регрес або завершене виправлення.
-- Окрема локальна repair-гілка від `e0efb19` має незакомічені pins **1.4.1 / 8.23.0**. За поточним звітом code/security review approved, локальний audit PASS.
-- Repair ще не merged; hosted підтвердження відсутнє. Для цього реєстру очікування hosted CI не виконували.
+- Dependency repair **1.4.1 / 8.23.0** від `e0efb19` закомічено й запушено з явного дозволу власника: [`8c7d0a5`, `tolkyu/ci-tooling-security`](https://github.com/tolkyu/rcrt-app/commit/8c7d0a5). Code/security review approved; повторний локальний audit 2026-12-03 PASS.
+- Repair не merged; новий hosted результат не перевірявся. Для цього реєстру очікування hosted CI не виконували. Сам merge лишається окремим gate.
 
 ## Залишок Phase 2 і залежності
 
