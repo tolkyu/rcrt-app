@@ -24,7 +24,6 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FilterBar, FilterBarResults } from '@/components/ui/filter-bar';
 import { FilterChips } from '@/components/ui/filter-chips';
-import { FilterSelectField } from '@/components/ui/filter-select-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { vacanciesQuery } from '@/lib/queries/vacancies';
@@ -194,19 +193,6 @@ export function VacanciesView({
   /** With several verticals a cleared filter is written as `vertical=all`, so the header preset cannot bring a vertical back (D83). */
   const clearedVertical =
     visibleVerticals.length > 1 ? ALL_VERTICALS : undefined;
-  const unknownVertical =
-    filters.vertical &&
-    !visibleVerticals.some((vertical) => vertical.id === filters.vertical);
-  const verticalOptions = [
-    { value: '', label: t('all') },
-    ...visibleVerticals.map((vertical) => ({
-      value: vertical.id,
-      label: vertical.name,
-    })),
-    ...(unknownVertical && filters.vertical
-      ? [{ value: filters.vertical, label: t('unknownVertical') }]
-      : []),
-  ];
   const { statusOptions, draftsEmpty } = useStatusChips(
     canAuthorDrafts,
     filters,
@@ -337,21 +323,6 @@ export function VacanciesView({
             {t('searchHint')}
           </span>
         </div>
-        <FilterSelectField
-          id="vacancies-filter-vertical"
-          label={t('filterVertical')}
-          value={filters.vertical ?? ''}
-          onChange={(value) =>
-            navigate(
-              (current) =>
-                withVacancyFilters(current, {
-                  vertical: value || clearedVertical,
-                }),
-              'replaceState',
-            )
-          }
-          options={verticalOptions}
-        />
         <UrgencyFilter
           value={filters.priority}
           onChange={(priority) =>

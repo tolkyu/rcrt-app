@@ -18,6 +18,45 @@ const hydrated = (page: Page) =>
     ),
   );
 
+test('the sole vacancy vertical filter fits 320 px and can clear an unavailable vertical [D150]', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(
+    '/vacancies?vertical=99999999-9999-4999-8999-999999999999&q=buyer&status=OPEN&urgency=URGENT&limit=50&cursor=10',
+  );
+  const filter = page.locator('[data-app-header]').getByRole('button', {
+    name: messages.shell.verticalFilter.replace(
+      '{name}',
+      messages.vacancies.unknownVertical,
+    ),
+    exact: true,
+  });
+  await expect(filter).toBeVisible();
+  expect((await filter.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(page.locator('#vacancies-filter-vertical')).toHaveCount(0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  await filter.click();
+  await page
+    .getByRole('menuitemradio', {
+      name: messages.shell.allVerticals,
+      exact: true,
+    })
+    .click();
+  await expect(page).toHaveURL(/vertical=all/);
+  expect(
+    Object.fromEntries(new URLSearchParams(new URL(page.url()).search)),
+  ).toEqual({
+    q: 'buyer',
+    status: 'OPEN',
+    urgency: 'URGENT',
+    limit: '50',
+    vertical: 'all',
+  });
+});
+
 async function open(page: Page, sidebar: 'expanded' | 'collapsed') {
   await page
     .context()
