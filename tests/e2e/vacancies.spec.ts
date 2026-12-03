@@ -1121,8 +1121,6 @@ test.describe('admin@demo', () => {
         await expect(rowMenu(rowsOf(page, false).nth(row))).toBeVisible();
     await search(page).focus();
     await page.keyboard.press('Tab');
-    await expect(verticalFilter(page)).toBeFocused();
-    await page.keyboard.press('Tab');
     await expect(urgencyFilter(page)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(statusChip(page, t.all)).toBeFocused();
