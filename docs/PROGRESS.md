@@ -1,5 +1,13 @@
 # PROGRESS
 
+## HYDRATION-FIX-1 — local proof and open performance gates, 2026-12-02
+
+- Existing five-component hydration guards/preloads received independent code/security and focused QA reviews. Fixed a verified 2 px urgency-placeholder mismatch without relaxing the ≤1 px browser assertion; publish/urgency/status now assert exactly one write and canonical results.
+- Fresh builds and all bundle caps passed (largest affected-route growth: 148 gzip bytes). Held chunks: desktop 6/6, mobile 6/6; 156 distinct focused units passed. Six SSR assertions fail on the main-source baseline and pass on the fixed code.
+- Ordinary shared-screen regression cohorts completed serially: desktop 219/1 skip, mobile 206/14 skips, request-desktop 167/17 skips, request-mobile 175/9 skips; **767 passed, 41 skipped, zero failed**. Earlier held-chunk passes are included in this later coverage, not counted twice.
+- **Not complete / not merge-ready:** the 80-visit comparison failed draft/mobile conditions readiness (+60.4 ms vs +50 limit) and desktop-card LCP. No thresholds changed; the earlier 79/80 attempt remains failed. Evidence, limits and bounded next diagnostic: [hydration QA](qa-hydration-fix.md).
+- CI was not awaited. No merge/deployment or production-data action. Existing product handoff ownership is preserved.
+
 ## DESIGN-AUDIT-01 — design v2 audit and migration plan, 2026-11-30 (docs only)
 
 - `docs/ux/design-audit.md`, `docs/ux/design-migration-plan.md`, baseline in `screenshots/design-baseline/`. No application code changed. Awaiting owner review (DQ-1..DQ-9).

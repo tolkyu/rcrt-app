@@ -12,11 +12,11 @@ let toggle: Promise<{ default: typeof UrgencyToggleComponent }> | undefined;
 const loadToggle = () => (toggle ??= import('./urgency-toggle'));
 const UrgencyToggle = lazy(loadToggle);
 
-/** Same outer size as the real control (4 px padding around a 44 px, md 40 px, item), so the section does not jump when the chunk arrives. */
+/** Match the control's 1 px border and 4 px padding around a 44 px, md 40 px, item. */
 const ControlPlaceholder = () => (
   <span
     aria-hidden="true"
-    className="bg-surface-muted block h-13 rounded-xl md:h-12"
+    className="bg-surface-muted box-content block h-13 rounded-xl border border-transparent md:h-12"
   />
 );
 

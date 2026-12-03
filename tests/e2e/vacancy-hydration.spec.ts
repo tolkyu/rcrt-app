@@ -57,7 +57,11 @@ test.use({ storageState: sessionFile(AUTHOR) });
 const markers = {
   conditions: ['vacancy-form-salary-hint'],
   urgency: ['urgency:', 'toast.failedDescription', 'vacancies.urgency'],
-  draft: ['draftErrors.positionRequired', 'draft.actions.publish'],
+  draft: [
+    'draftErrors.positionRequired',
+    'draft.actions.publish',
+    'publishRef',
+  ],
   status: ['h-11 max-md:basis-full', 'vacancies.statusMenu'],
   content: ['captureReadiness:', 'requirementsDoc:!1'],
 };
@@ -97,6 +101,14 @@ async function stableBox(region: Locator) {
   expect(box).not.toBeNull();
   if (!box) throw new Error('Missing hydration test region');
   return box;
+}
+
+function countWrites(page: Page, method: 'POST' | 'PUT', path: string) {
+  let count = 0;
+  page.on('request', (request) => {
+    if (request.method() === method && request.url().endsWith(path)) count += 1;
+  });
+  return () => count;
 }
 
 for (const route of ['create', 'draft'] as const) {
@@ -154,14 +166,11 @@ test('draft header exposes Publish only when a single press can publish', async 
     });
     await expect(publish).toHaveCount(0);
     held.release();
-    const writes: string[] = [];
-    page.on('request', (request) => {
-      if (
-        request.method() === 'POST' &&
-        request.url().endsWith(`/api/v1/vacancies/${draft.id}/publish`)
-      )
-        writes.push(request.url());
-    });
+    const writes = countWrites(
+      page,
+      'POST',
+      `/api/v1/vacancies/${draft.id}/publish`,
+    );
     const response = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
@@ -170,7 +179,7 @@ test('draft header exposes Publish only when a single press can publish', async 
     await publish.click();
     expect((await response).status()).toBe(200);
     expect((await detailOf(page.request, draft.id)).status).toBe('OPEN');
-    expect(writes).toHaveLength(1);
+    expect(writes()).toBe(1);
   } finally {
     held.release();
   }
@@ -247,17 +256,25 @@ test.describe('published vacancy', () => {
         name: messages.vacancies.urgency.URGENT,
         exact: true,
       });
+      const writes = countWrites(
+        page,
+        'PUT',
+        `/api/v1/vacancies/${published.id}/urgency`,
+      );
       const response = page.waitForResponse(
         (response) =>
           response.request().method() === 'PUT' &&
           response.url().endsWith(`/api/v1/vacancies/${published.id}/urgency`),
       );
-      await urgent.check();
+      await section
+        .getByText(messages.vacancies.urgency.URGENT, { exact: true })
+        .click();
       expect((await response).status()).toBe(200);
       await expect(urgent).toBeChecked();
       expect((await detailOf(page.request, published.id)).priority).toBe(
         'URGENT',
       );
+      expect(writes()).toBe(1);
       expect(
         Math.abs((await stableBox(section)).height - before.height),
       ).toBeLessThanOrEqual(1);
@@ -283,6 +300,11 @@ test.describe('published vacancy', () => {
       });
       await expect(hold).toHaveCount(0);
       held.release();
+      const writes = countWrites(
+        page,
+        'PUT',
+        `/api/v1/vacancies/${published.id}/status`,
+      );
       const response = page.waitForResponse(
         (response) =>
           response.request().method() === 'PUT' &&
@@ -293,6 +315,7 @@ test.describe('published vacancy', () => {
       expect((await detailOf(page.request, published.id)).status).toBe(
         'ON_HOLD',
       );
+      expect(writes()).toBe(1);
     } finally {
       held.release();
     }
