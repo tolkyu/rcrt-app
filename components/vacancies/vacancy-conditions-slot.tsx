@@ -12,7 +12,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { FormGroup } from '@/components/ui/form-group';
 import { LoadBoundary } from '@/components/ui/load-boundary';
-import { useHydrated } from '@/lib/use-hydrated';
 import type {
   VacancyConditionsBody,
   VacancyConditionsProps,
@@ -41,7 +40,6 @@ export function VacancyConditionsSlot({
   frames: ConditionsFrames;
 }) {
   if (typeof window !== 'undefined') void loadBody().catch(() => undefined);
-  const hydrated = useHydrated();
   const t = useTranslations('vacancyForm');
   const states = useTranslations('states');
   const common = useTranslations('common');
@@ -87,11 +85,7 @@ export function VacancyConditionsSlot({
           fallback={frame(true)}
         >
           <Suspense fallback={frame(false)}>
-            {hydrated ? (
-              <Body {...props} onReadyChange={ready} />
-            ) : (
-              frame(false)
-            )}
+            <Body {...props} onReadyChange={ready} fallback={frame(false)} />
           </Suspense>
         </LoadBoundary>
       </div>

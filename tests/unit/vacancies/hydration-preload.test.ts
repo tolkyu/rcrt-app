@@ -16,6 +16,7 @@ import messages from '@/messages/uk.json';
 
 const imports = vi.hoisted(() => ({
   conditions: vi.fn(),
+  conditionsMount: vi.fn(),
   urgency: vi.fn(),
   draft: vi.fn(),
   status: vi.fn(),
@@ -29,7 +30,12 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/components/vacancies/vacancy-conditions-group', () => {
   imports.conditions();
-  return { VacancyConditionsBody: () => null };
+  return {
+    VacancyConditionsBody: ({ fallback }: { fallback?: ReactNode }) => {
+      imports.conditionsMount();
+      return fallback;
+    },
+  };
 });
 vi.mock('@/components/vacancies/urgency-toggle', () => {
   imports.urgency();
@@ -163,6 +169,10 @@ describe('eligible chunks start while the client hydration gate is still closed'
       expect(imports[name]).not.toHaveBeenCalled();
       const view = show(child());
       await waitFor(() => expect(imports[name]).toHaveBeenCalledOnce());
+      if (name === 'conditions') {
+        await waitFor(() => expect(imports.conditionsMount).toHaveBeenCalled());
+        expect(view.container.textContent).toContain(messages.states.loading);
+      }
       expect(view.container.querySelector('button,input,select')).toBeNull();
       view.rerender(
         createElement(NextIntlClientProvider, {

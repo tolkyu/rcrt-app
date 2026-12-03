@@ -116,6 +116,9 @@ export async function captureScreen(
     keepFocus = false,
   }: { deviceViewport?: boolean; keepFocus?: boolean } = {},
 ) {
+  const assertionsOnly = process.env.E2E_SCREENSHOT_ASSERTIONS_ONLY === '1';
+  if (assertionsOnly && process.env.CI)
+    throw new Error('Assertion-only screenshots are restricted to local QA');
   if (!keepFocus) await page.mouse.move(0, 0);
   // The ring left by the last click or Escape is not part of the screen (UX-G-11); text fields keep focus, blurring them would validate.
   const blurred = keepFocus
@@ -172,8 +175,10 @@ export async function captureScreen(
     return needed;
   });
   const path = `screenshots/${phase}/${file}`;
-  mkdirSync(`screenshots/${phase}`, { recursive: true });
-  mkdirSync('screenshots/latest', { recursive: true });
+  if (!assertionsOnly) {
+    mkdirSync(`screenshots/${phase}`, { recursive: true });
+    mkdirSync('screenshots/latest', { recursive: true });
+  }
   try {
     await page.setViewportSize({
       width: viewport.width,
@@ -183,7 +188,8 @@ export async function captureScreen(
     });
     expect(await noHorizontalOverflow()).toBe(true);
     await settleRendering(page);
-    await page.screenshot({ path, animations: 'disabled', scale: 'css' });
+    if (!assertionsOnly)
+      await page.screenshot({ path, animations: 'disabled', scale: 'css' });
   } finally {
     await page.setViewportSize(viewport);
     await blurred?.evaluate((element) =>
@@ -191,6 +197,8 @@ export async function captureScreen(
     );
     await blurred?.dispose();
   }
-  copyFileSync(path, `screenshots/latest/${file}`);
-  await testInfo.attach(file, { path, contentType: 'image/png' });
+  if (!assertionsOnly) {
+    copyFileSync(path, `screenshots/latest/${file}`);
+    await testInfo.attach(file, { path, contentType: 'image/png' });
+  }
 }
