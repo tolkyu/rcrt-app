@@ -447,7 +447,7 @@ test.describe('Header vertical menu in the vacancies list [D150, UI-F3]', () => 
     });
     const hasMenu = async (url: string) =>
       (await (await page.request.get(url)).text()).includes(
-        'verticalFilterTitle',
+        '("verticalFilterTitle")',
       );
     await openHydrated(page, '/vacancies');
     const onLoad = scripts.length;

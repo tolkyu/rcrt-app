@@ -1,5 +1,12 @@
 # PROGRESS
 
+## Phase 2 recovery — 2026-12-03 (Codex)
+
+- PR #26 tooling repair merged as `c2b876b`; PR #25 published operational-fields API merged as `3052028`. Each PR passed all 13 hosted checks, including desktop/mobile E2E, Newman and performance. Post-merge main CI `47114960801` passed on `3052028`.
+- M7-R1 restores D150 in `tolkyu/m7-resume`: one header vertical filter on desktop/phone, truthful unavailable-vertical label and retry after a failed lazy import. Independent code/security reviews and focused units/typecheck/lint/format passed. Fresh production build/size passed; the 28-file/984-case shared-screen browser matrix is running in serial batches. Original stopped M7 source and approximately 876 PNG changes are preserved untouched.
+- Hydration conditions repair passed independent code review, 32 focused tests and four held-chunk cases. Fresh production build/size passed. The repaired 80/80 comparison passes 7/8 groups, including both previously failed timing gates; create/desktop maximum CLS now fails (0.00365034 baseline, 0.00488035 fixed). Shift-source diagnosis is next; no performance acceptance or causal speedup claim. Historical failures are retained. No Phase 3 or VAC-01-2 B work started.
+- Current handoff: [CLAUDE_HANDOFF](CLAUDE_HANDOFF.md). M7 execution evidence: [QA](qa-m7-r1.md). No deployment.
+
 ## VAC-01-2 A - coordinator checkpoint, 2026-12-02
 
 - PR #25 adds the published operational-fields command, strict purgeable old/new storage and sanitized audit projection; no migration, UI, timeline reader or purge/restore procedure. ADR-022 and [evidence](vacancy-published-edit-contract.md) describe the boundaries.

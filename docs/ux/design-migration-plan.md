@@ -90,6 +90,7 @@ Ownership is exclusive while the batch is open. FE = `senior-fullstack-engineer`
 
 ### M7 Vacancies list and inspector
 
+- **D150 header filter:** exactly one vertical filter on desktop and phone, including a one-vertical viewer. An inaccessible UUID keeps the localized unavailable label; clearing only the vertical preserves the other filters. The header remains inert before hydration and offers retry if its lazy code fails. Dashboard behavior is unchanged.
 - **Files (FE):** `components/vacancies/` vacancies-view, vacancies-list, vacancies-table-head, vacancies-pager, row-skeleton, recruiter-cell, urgency-filter, vacancy-preview, vacancy-badges, draft-row-menu, status-row-actions, status-row-menu, create-vacancy-link, request-vacancy-link. **(QA):** the list specs.
 - **Accept:** F11 fixed: with the inspector open at 1440 the longest seed title takes at most 3 lines, with the full title available; the first row is higher than in the baseline; same columns per role; red urgency rules D97/D99 unchanged; the urgent row stays distinct in dark; URL, filters, prefetch and back behaviour identical.
 - **SEC:** column and draft visibility.
