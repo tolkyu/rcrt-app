@@ -5,14 +5,18 @@ import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
 import { FormField } from '@/components/ui/form-field';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
+import { useHydrated } from '@/lib/use-hydrated';
+import type UrgencyToggleComponent from './urgency-toggle';
 
-const UrgencyToggle = lazy(() => import('./urgency-toggle'));
+let toggle: Promise<{ default: typeof UrgencyToggleComponent }> | undefined;
+const loadToggle = () => (toggle ??= import('./urgency-toggle'));
+const UrgencyToggle = lazy(loadToggle);
 
-/** Same outer size as the real control (4 px padding around a 44 px, md 40 px, item), so the section does not jump when the chunk arrives. */
+/** Match the control's 1 px border and 4 px padding around a 44 px, md 40 px, item. */
 const ControlPlaceholder = () => (
   <span
     aria-hidden="true"
-    className="bg-surface-muted block h-13 rounded-xl md:h-12"
+    className="bg-surface-muted box-content block h-13 rounded-xl border border-transparent md:h-12"
   />
 );
 
@@ -42,6 +46,8 @@ export function UrgencySection({
   Heading: 'h2' | 'h3';
   onRemoved: () => void;
 }) {
+  if (typeof window !== 'undefined') void loadToggle().catch(() => undefined);
+  const hydrated = useHydrated();
   const t = useTranslations('vacancies.urgency');
   const sectionRef = useRef<HTMLElement>(null);
   // A layout cleanup runs before the node leaves the DOM, so the focus is still readable.
@@ -69,7 +75,11 @@ export function UrgencySection({
         {(controlProps) => (
           <LoadBoundary fallback={<Unavailable />}>
             <Suspense fallback={<ControlPlaceholder />}>
-              <UrgencyToggle vacancy={vacancy} controlProps={controlProps} />
+              {hydrated ? (
+                <UrgencyToggle vacancy={vacancy} controlProps={controlProps} />
+              ) : (
+                <ControlPlaceholder />
+              )}
             </Suspense>
           </LoadBoundary>
         )}

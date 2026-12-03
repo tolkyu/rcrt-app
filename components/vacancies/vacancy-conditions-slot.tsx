@@ -12,7 +12,10 @@ import {
 import { Button } from '@/components/ui/button';
 import { FormGroup } from '@/components/ui/form-group';
 import { LoadBoundary } from '@/components/ui/load-boundary';
-import type { VacancyConditionsProps } from './vacancy-conditions-group';
+import type {
+  VacancyConditionsBody,
+  VacancyConditionsProps,
+} from './vacancy-conditions-group';
 import type { ConditionsStatus } from './use-conditions-readiness';
 
 export type ConditionsFrames = {
@@ -20,12 +23,13 @@ export type ConditionsFrames = {
   withoutProbation: ReactNode;
 };
 
-const createBody = () =>
-  lazy(() =>
-    import('./vacancy-conditions-group').then(({ VacancyConditionsBody }) => ({
-      default: VacancyConditionsBody,
-    })),
-  );
+let body: Promise<{ default: typeof VacancyConditionsBody }> | undefined;
+const loadBody = () =>
+  (body ??= import('./vacancy-conditions-group').then(
+    ({ VacancyConditionsBody }) => ({ default: VacancyConditionsBody }),
+  ));
+// Keep Suspense retries independent from the shared module promise.
+const createBody = () => lazy(async () => loadBody());
 
 export function VacancyConditionsSlot({
   onStatusChange,
@@ -35,6 +39,7 @@ export function VacancyConditionsSlot({
   onStatusChange: (status: ConditionsStatus) => void;
   frames: ConditionsFrames;
 }) {
+  if (typeof window !== 'undefined') void loadBody().catch(() => undefined);
   const t = useTranslations('vacancyForm');
   const states = useTranslations('states');
   const common = useTranslations('common');
@@ -48,6 +53,7 @@ export function VacancyConditionsSlot({
   );
   useLayoutEffect(() => () => onStatusChange('loading'), [onStatusChange]);
   const retry = () => {
+    body = undefined;
     onStatusChange('loading');
     setAttempt(({ key }) => ({ Body: createBody(), key: key + 1 }));
   };
@@ -79,7 +85,7 @@ export function VacancyConditionsSlot({
           fallback={frame(true)}
         >
           <Suspense fallback={frame(false)}>
-            <Body {...props} onReadyChange={ready} />
+            <Body {...props} onReadyChange={ready} fallback={frame(false)} />
           </Suspense>
         </LoadBoundary>
       </div>

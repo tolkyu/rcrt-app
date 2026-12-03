@@ -17,6 +17,7 @@ const OPEN_LIST_SPECS = [
   'e2e/vacancies-create-draft-count.spec.ts',
   'e2e/vacancies-draft-actions.spec.ts',
   'e2e/vacancy-content-*.spec.ts',
+  'e2e/vacancy-hydration.spec.ts',
   'e2e/vacancies-denial-back.spec.ts',
   'e2e/vacancy-request.spec.ts',
   'e2e/vacancy-assignment.spec.ts',

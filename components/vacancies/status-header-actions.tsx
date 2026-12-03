@@ -3,9 +3,13 @@
 import { lazy, Suspense, useState } from 'react';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
+import { useHydrated } from '@/lib/use-hydrated';
 import { MenuPlaceholder } from './draft-row-menu';
+import type StatusActionsComponent from './status-actions';
 
-const StatusActions = lazy(() => import('./status-actions'));
+let actions: Promise<{ default: typeof StatusActionsComponent }> | undefined;
+const loadActions = () => (actions ??= import('./status-actions'));
+const StatusActions = lazy(loadActions);
 
 /** The final blocks with the real layout classes, so the header keeps its height while the code arrives. */
 const Placeholder = ({ preview }: { preview: boolean }) => (
@@ -32,10 +36,13 @@ export function StatusHeaderActions({
   vacancy: VacancyDetail;
   preview: boolean;
 }) {
+  const hydrated = useHydrated();
   const [actionable, setActionable] = useState(false);
   if (!actionable && (vacancy.statusActions.length > 0 || vacancy.needsMfa))
     setActionable(true);
   if (!actionable) return null;
+  if (typeof window !== 'undefined') void loadActions().catch(() => undefined);
+  if (!hydrated) return <Placeholder preview={preview} />;
   return (
     <LoadBoundary fallback={null}>
       <Suspense fallback={<Placeholder preview={preview} />}>

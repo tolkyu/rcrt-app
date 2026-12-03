@@ -7,14 +7,18 @@ import { lazy, Suspense, type Ref } from 'react';
 import { Button } from '@/components/ui/button';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
+import { useHydrated } from '@/lib/use-hydrated';
 import {
   vacancyEditHref,
   type DraftActions,
 } from '@/lib/vacancy-draft-actions';
 import { MenuPlaceholder } from './draft-row-menu';
 import type { CardFocus } from './use-draft-publish';
+import type DraftActionsComponent from './draft-actions';
 
-const DraftActionButtons = lazy(() => import('./draft-actions'));
+let actions: Promise<{ default: typeof DraftActionsComponent }> | undefined;
+const loadActions = () => (actions ??= import('./draft-actions'));
+const DraftActionButtons = lazy(loadActions);
 
 /** The final blocks with the real layout classes, so the header keeps its height while the code arrives. */
 const ActionsPlaceholder = ({ stage }: { stage: DraftActions['stage'] }) =>
@@ -63,6 +67,9 @@ export function DraftHeaderActions({
   card: CardFocus;
   publishRef: Ref<HTMLButtonElement>;
 }) {
+  if (typeof window !== 'undefined') void loadActions().catch(() => undefined);
+  const hydrated = useHydrated();
+  if (!hydrated) return <ActionsPlaceholder stage={plan.stage} />;
   return (
     <LoadBoundary
       fallback={plan.stage === 'DRAFT' ? <EditOnly id={vacancy.id} /> : null}

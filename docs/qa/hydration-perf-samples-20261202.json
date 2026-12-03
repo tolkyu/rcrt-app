@@ -1,0 +1,2230 @@
+{
+  "probeVersion": 2,
+  "runId": "9c2e0dda-c00b-44cd-a028-605b2f21cf9a",
+  "mode": "comparison",
+  "expected": 80,
+  "complete": 80,
+  "status": "complete",
+  "startedAt": "2026-12-02T16:46:14.037Z",
+  "builds": {
+    "baseline": {
+      "head": "e0efb19db285a8c26c2b43bdffbf5b8b9ead1788",
+      "base": "e0efb19db285a8c26c2b43bdffbf5b8b9ead1788",
+      "probe": "4792755b81e743b63e9182ddc703edfe3e3cd4a066162c3fb8a07337d917dccc",
+      "dirty": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "buildId": "1p-ZvyEW_pc2VrUCwovRV",
+      "build": "910997b7bbc8953b7a59b9d456a9a9c3565b29c31fb6abca57c2ecdaa68aab00"
+    },
+    "fixed": {
+      "head": "8a895bedaa2cd6392693782a28e0e4508f772931",
+      "base": "e0efb19db285a8c26c2b43bdffbf5b8b9ead1788",
+      "probe": "4792755b81e743b63e9182ddc703edfe3e3cd4a066162c3fb8a07337d917dccc",
+      "dirty": "381f34e65b7800fdbec3d27943294a22ae8ff9805bee87768c8c55583291e295",
+      "buildId": "78jjIyKWmPnE91jMzmG5t",
+      "build": "ca60061c8509306ec0e30c64c773f38f3fe5a4d3d7fd5fe44d1fda10103d2a7d"
+    }
+  },
+  "rows": [
+    {
+      "side": "baseline",
+      "route": "create",
+      "device": "desktop",
+      "sample": 1,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 428,
+      "cls": 0.0036503358691808126,
+      "editorReady": 776.2999999998137,
+      "conditionsReady": 469.20000000018626,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 434,
+          "rootCommitObserved": 428.70000000018626,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 436.5,
+          "rootCommitObserved": 428.70000000018626,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "create",
+      "device": "desktop",
+      "sample": 1,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 136,
+      "cls": 0.004880350397055041,
+      "editorReady": 561.8000000002794,
+      "conditionsReady": 247.5,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 205.8000000002794,
+          "rootCommitObserved": 209.60000000009313,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 206.20000000018626,
+          "rootCommitObserved": 209.60000000009313,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "create",
+      "device": "desktop",
+      "sample": 2,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 404,
+      "cls": 0.0036503358691808126,
+      "editorReady": 755.3999999999069,
+      "conditionsReady": 440.60000000009313,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 405.89999999990687,
+          "rootCommitObserved": 408.79999999981374,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 406.29999999981374,
+          "rootCommitObserved": 408.79999999981374,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "create",
+      "device": "desktop",
+      "sample": 2,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 404,
+      "cls": 0.0036503358691808126,
+      "editorReady": 753.4000000003725,
+      "conditionsReady": 441.3000000002794,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 411.8000000002794,
+          "rootCommitObserved": 407,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 414.70000000018626,
+          "rootCommitObserved": 407,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "create",
+      "device": "desktop",
+      "sample": 3,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 424,
+      "cls": 0.0036503358691808126,
+      "editorReady": 771.8000000002794,
+      "conditionsReady": 457.8000000002794,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 429.39999999990687,
+          "rootCommitObserved": 424.39999999990687,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 431.8000000002794,
+          "rootCommitObserved": 424.39999999990687,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "create",
+      "device": "desktop",
+      "sample": 3,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 420,
+      "cls": 0.0036503358691808126,
+      "editorReady": 770.1000000000931,
+      "conditionsReady": 460.10000000009313,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 420.20000000018626,
+          "rootCommitObserved": 423.20000000018626,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 420.70000000018626,
+          "rootCommitObserved": 423.3000000002794,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "create",
+      "device": "desktop",
+      "sample": 4,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 408,
+      "cls": 0.0036503358691808126,
+      "editorReady": 755.5,
+      "conditionsReady": 444.8000000002794,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 407.70000000018626,
+          "rootCommitObserved": 410.70000000018626,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 408.3000000002794,
+          "rootCommitObserved": 410.70000000018626,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "create",
+      "device": "desktop",
+      "sample": 4,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 164,
+      "cls": 0.004880350397055041,
+      "editorReady": 539.3999999999069,
+      "conditionsReady": 235.39999999990687,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 200.39999999990687,
+          "rootCommitObserved": 195.70000000018626,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 203.10000000009313,
+          "rootCommitObserved": 195.79999999981374,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "create",
+      "device": "desktop",
+      "sample": 5,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 136,
+      "cls": 0.004880350397055041,
+      "editorReady": 571.4000000003725,
+      "conditionsReady": 260.70000000018626,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 224.90000000037253,
+          "rootCommitObserved": 218.60000000009313,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 228.10000000009313,
+          "rootCommitObserved": 218.70000000018626,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "create",
+      "device": "desktop",
+      "sample": 5,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 424,
+      "cls": 0.0036503358691808126,
+      "editorReady": 772.6999999997206,
+      "conditionsReady": 463.59999999962747,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 426.1999999997206,
+          "rootCommitObserved": 431.79999999981374,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 426.89999999990687,
+          "rootCommitObserved": 431.79999999981374,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft",
+      "device": "desktop",
+      "sample": 1,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 424,
+      "cls": 0.0036503358691808126,
+      "editorReady": 777,
+      "conditionsReady": 468,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 439.10000000009313,
+          "rootCommitObserved": 432.29999999981374,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 440.79999999981374,
+          "rootCommitObserved": 432.29999999981374,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft",
+      "device": "desktop",
+      "sample": 1,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 408,
+      "cls": 0.0036503358691808126,
+      "editorReady": 762.8999999999069,
+      "conditionsReady": 448.59999999962747,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 413.6999999997206,
+          "rootCommitObserved": 417,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 414.1999999997206,
+          "rootCommitObserved": 417,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft",
+      "device": "desktop",
+      "sample": 2,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 420,
+      "cls": 0.0036503358691808126,
+      "editorReady": 770.5999999996275,
+      "conditionsReady": 461.09999999962747,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 428.09999999962747,
+          "rootCommitObserved": 431.39999999990687,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 428.59999999962747,
+          "rootCommitObserved": 431.39999999990687,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft",
+      "device": "desktop",
+      "sample": 2,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 408,
+      "cls": 0.0036503358691808126,
+      "editorReady": 765.6999999997206,
+      "conditionsReady": 453.79999999981374,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 423.89999999990687,
+          "rootCommitObserved": 416.79999999981374,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 426,
+          "rootCommitObserved": 416.79999999981374,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft",
+      "device": "desktop",
+      "sample": 3,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 424,
+      "cls": 0.0036503358691808126,
+      "editorReady": 775.1999999997206,
+      "conditionsReady": 467.10000000009313,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 438.29999999981374,
+          "rootCommitObserved": 432,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 440.29999999981374,
+          "rootCommitObserved": 432,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft",
+      "device": "desktop",
+      "sample": 3,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 420,
+      "cls": 0.0036503358691808126,
+      "editorReady": 770.2000000001863,
+      "conditionsReady": 460.79999999981374,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 427.79999999981374,
+          "rootCommitObserved": 431.10000000009313,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 428.29999999981374,
+          "rootCommitObserved": 431.10000000009313,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft",
+      "device": "desktop",
+      "sample": 4,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 424,
+      "cls": 0.0036503358691808126,
+      "editorReady": 773.5,
+      "conditionsReady": 465.60000000009313,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 430.10000000009313,
+          "rootCommitObserved": 433.70000000018626,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 430.5,
+          "rootCommitObserved": 433.70000000018626,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft",
+      "device": "desktop",
+      "sample": 4,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 408,
+      "cls": 0.0036503358691808126,
+      "editorReady": 1056.5999999996275,
+      "conditionsReady": 447.6999999997206,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 420.79999999981374,
+          "rootCommitObserved": 415.79999999981374,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 423.5,
+          "rootCommitObserved": 415.79999999981374,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft",
+      "device": "desktop",
+      "sample": 5,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 420,
+      "cls": 0.0036503358691808126,
+      "editorReady": 776.4000000003725,
+      "conditionsReady": 463.70000000018626,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 435.10000000009313,
+          "rootCommitObserved": 429,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 437.10000000009313,
+          "rootCommitObserved": 429,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft",
+      "device": "desktop",
+      "sample": 5,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 408,
+      "cls": 0.0036503358691808126,
+      "editorReady": 772.0999999996275,
+      "conditionsReady": 456.1999999997206,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 415.6999999997206,
+          "rootCommitObserved": 420,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 416.29999999981374,
+          "rootCommitObserved": 420,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "card",
+      "device": "desktop",
+      "sample": 1,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 116,
+      "cls": 0.0001708050009645062,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 199.29999999981374,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 182.5,
+          "rootCommitObserved": 178.1999999997206,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 183,
+          "rootCommitObserved": 178.1999999997206,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "card",
+      "device": "desktop",
+      "sample": 1,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 420,
+      "cls": 0.00011445808149005486,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 460.3000000002794,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 425.3000000002794,
+          "rootCommitObserved": 427,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 425.5,
+          "rootCommitObserved": 427,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "card",
+      "device": "desktop",
+      "sample": 2,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 128,
+      "cls": 0.00011088324652777778,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 229.79999999981374,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 193.10000000009313,
+          "rootCommitObserved": 195.39999999990687,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 193.39999999990687,
+          "rootCommitObserved": 195.39999999990687,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "card",
+      "device": "desktop",
+      "sample": 2,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 108,
+      "cls": 0.0001708050009645062,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 179.5,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 171.5,
+          "rootCommitObserved": 167,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 172.20000000018626,
+          "rootCommitObserved": 167,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "card",
+      "device": "desktop",
+      "sample": 3,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 148,
+      "cls": 0.0001708050009645062,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 213.89999999990687,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 185.89999999990687,
+          "rootCommitObserved": 181.10000000009313,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 186.5,
+          "rootCommitObserved": 181.10000000009313,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "card",
+      "device": "desktop",
+      "sample": 3,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 148,
+      "cls": 0.00011088324652777778,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 209.39999999990687,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 167.8000000002794,
+          "rootCommitObserved": 170,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 168,
+          "rootCommitObserved": 170,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "card",
+      "device": "desktop",
+      "sample": 4,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 420,
+      "cls": 0.00011088324652777778,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 458.5,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 425.20000000018626,
+          "rootCommitObserved": 427,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 425.40000000037253,
+          "rootCommitObserved": 427,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "card",
+      "device": "desktop",
+      "sample": 4,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 404,
+      "cls": 0.00011088324652777778,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 431.1999999997206,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 412.6999999997206,
+          "rootCommitObserved": 408.09999999962747,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 413.29999999981374,
+          "rootCommitObserved": 408.1999999997206,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "card",
+      "device": "desktop",
+      "sample": 5,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 140,
+      "cls": 0.0001761213723851166,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 204.39999999990687,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 187.5,
+          "rootCommitObserved": 183.20000000018626,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 188.10000000009313,
+          "rootCommitObserved": 183.20000000018626,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "card",
+      "device": "desktop",
+      "sample": 5,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 408,
+      "cls": 0.00011088324652777778,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 445,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 410.89999999990687,
+          "rootCommitObserved": 412.89999999990687,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 411.10000000009313,
+          "rootCommitObserved": 412.89999999990687,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft-card",
+      "device": "desktop",
+      "sample": 1,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 112,
+      "cls": 0.00013840502829218107,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 197.10000000009313,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 171.60000000009313,
+          "rootCommitObserved": 166.79999999981374,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft-card",
+      "device": "desktop",
+      "sample": 1,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 424,
+      "cls": 0.00004686445071373457,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 461.1999999997206,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 426.1999999997206,
+          "rootCommitObserved": 427,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft-card",
+      "device": "desktop",
+      "sample": 2,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 424,
+      "cls": 0.00004686445071373457,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 463.29999999981374,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 428.89999999990687,
+          "rootCommitObserved": 429.60000000009313,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft-card",
+      "device": "desktop",
+      "sample": 2,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 108,
+      "cls": 0.00013840502829218107,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 190.89999999990687,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 171.79999999981374,
+          "rootCommitObserved": 167.79999999981374,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft-card",
+      "device": "desktop",
+      "sample": 3,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 408,
+      "cls": 0.00004686445071373457,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 445.59999999962747,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 414.09999999962747,
+          "rootCommitObserved": 410.39999999990687,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft-card",
+      "device": "desktop",
+      "sample": 3,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 132,
+      "cls": 0.00004686445071373457,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 196.70000000018626,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 161.10000000009313,
+          "rootCommitObserved": 162,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft-card",
+      "device": "desktop",
+      "sample": 4,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 124,
+      "cls": 0.00004686445071373457,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 210.79999999981374,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 180.5,
+          "rootCommitObserved": 181.6999999997206,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft-card",
+      "device": "desktop",
+      "sample": 4,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 412,
+      "cls": 0.00004686445071373457,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 450.5,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 419.79999999981374,
+          "rootCommitObserved": 415.5,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft-card",
+      "device": "desktop",
+      "sample": 5,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 420,
+      "cls": 0.00004686445071373457,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 456.09999999962747,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 425.09999999962747,
+          "rootCommitObserved": 421.5,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft-card",
+      "device": "desktop",
+      "sample": 5,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 408,
+      "cls": 0.00004686445071373457,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 445.5,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 414.10000000009313,
+          "rootCommitObserved": 415.10000000009313,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "create",
+      "device": "mobile-4g",
+      "sample": 1,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 860,
+      "cls": 0.0009943170365007813,
+      "editorReady": 3925.600000000093,
+      "conditionsReady": 2770.100000000093,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2431.600000000093,
+          "rootCommitObserved": 2410,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2438.3000000002794,
+          "rootCommitObserved": 2410,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "create",
+      "device": "mobile-4g",
+      "sample": 1,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 860,
+      "cls": 0.0009943170365007813,
+      "editorReady": 3781.2999999998137,
+      "conditionsReady": 2769,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2387.1999999997206,
+          "rootCommitObserved": 2408.100000000093,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2390.600000000093,
+          "rootCommitObserved": 2408.1999999997206,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "create",
+      "device": "mobile-4g",
+      "sample": 2,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 828,
+      "cls": 0.0009943170365007813,
+      "editorReady": 3825.5,
+      "conditionsReady": 2782.600000000093,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2400.2000000001863,
+          "rootCommitObserved": 2422.399999999907,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2406,
+          "rootCommitObserved": 2422.5,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "create",
+      "device": "mobile-4g",
+      "sample": 2,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 844,
+      "cls": 0.0009943170365007813,
+      "editorReady": 3847.4000000003725,
+      "conditionsReady": 2763.7000000001863,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2420.600000000093,
+          "rootCommitObserved": 2397.100000000093,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2427.7000000001863,
+          "rootCommitObserved": 2397.3000000002794,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "create",
+      "device": "mobile-4g",
+      "sample": 3,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 844,
+      "cls": 0.0009943170365007813,
+      "editorReady": 3874.5,
+      "conditionsReady": 2756.7999999998137,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2413.5,
+          "rootCommitObserved": 2390.2999999998137,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2420.7999999998137,
+          "rootCommitObserved": 2390.399999999907,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "create",
+      "device": "mobile-4g",
+      "sample": 3,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 828,
+      "cls": 0.0009943170365007813,
+      "editorReady": 3772,
+      "conditionsReady": 2728.9000000003725,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2356.100000000093,
+          "rootCommitObserved": 2375.100000000093,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2359.100000000093,
+          "rootCommitObserved": 2375.100000000093,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "create",
+      "device": "mobile-4g",
+      "sample": 4,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 804,
+      "cls": 0.0009943170365007813,
+      "editorReady": 3800.5,
+      "conditionsReady": 2769.5,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2388.8000000002794,
+          "rootCommitObserved": 2407.2000000001863,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2394.100000000093,
+          "rootCommitObserved": 2407.3000000002794,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "create",
+      "device": "mobile-4g",
+      "sample": 4,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 860,
+      "cls": 0.0009943170365007813,
+      "editorReady": 3919.7999999998137,
+      "conditionsReady": 2751.5,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2430.399999999907,
+          "rootCommitObserved": 2404.399999999907,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2438.399999999907,
+          "rootCommitObserved": 2404.399999999907,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "create",
+      "device": "mobile-4g",
+      "sample": 5,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 844,
+      "cls": 0.0009943170365007813,
+      "editorReady": 3896.399999999907,
+      "conditionsReady": 2756.600000000093,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2417.600000000093,
+          "rootCommitObserved": 2394,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2425.100000000093,
+          "rootCommitObserved": 2394,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "create",
+      "device": "mobile-4g",
+      "sample": 5,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 808,
+      "cls": 0.0009943170365007813,
+      "editorReady": 3819.9000000003725,
+      "conditionsReady": 2780.4000000003725,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2408.9000000003725,
+          "rootCommitObserved": 2428.2000000001863,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2414.2000000001863,
+          "rootCommitObserved": 2428.2000000001863,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft",
+      "device": "mobile-4g",
+      "sample": 1,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 2300,
+      "cls": 0.02755860939687638,
+      "editorReady": 3809.2000000001863,
+      "conditionsReady": 2560.9000000003725,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2256.8000000002794,
+          "rootCommitObserved": 2229.600000000093,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2266.100000000093,
+          "rootCommitObserved": 2229.600000000093,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft",
+      "device": "mobile-4g",
+      "sample": 1,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 2380,
+      "cls": 0.02755860939687638,
+      "editorReady": 3694.7999999998137,
+      "conditionsReady": 2677.5,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2296.100000000093,
+          "rootCommitObserved": 2318.600000000093,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2302.1999999997206,
+          "rootCommitObserved": 2318.6999999997206,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft",
+      "device": "mobile-4g",
+      "sample": 2,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 2320,
+      "cls": 0.02755860939687638,
+      "editorReady": 3663.399999999907,
+      "conditionsReady": 2623,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2246,
+          "rootCommitObserved": 2268.899999999907,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2254,
+          "rootCommitObserved": 2268.899999999907,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft",
+      "device": "mobile-4g",
+      "sample": 2,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 2284,
+      "cls": 0.02755860939687638,
+      "editorReady": 3875.100000000093,
+      "conditionsReady": 2574.5,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2249,
+          "rootCommitObserved": 2225,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2256,
+          "rootCommitObserved": 2225,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft",
+      "device": "mobile-4g",
+      "sample": 3,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 2332,
+      "cls": 0.02755860939687638,
+      "editorReady": 3867,
+      "conditionsReady": 2611.5,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2288.899999999907,
+          "rootCommitObserved": 2259.5,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2297.5,
+          "rootCommitObserved": 2259.5,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft",
+      "device": "mobile-4g",
+      "sample": 3,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 2348,
+      "cls": 0.02755860939687638,
+      "editorReady": 3649.5,
+      "conditionsReady": 2644.1999999997206,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2264,
+          "rootCommitObserved": 2287.7999999998137,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2270.1999999997206,
+          "rootCommitObserved": 2287.7999999998137,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft",
+      "device": "mobile-4g",
+      "sample": 4,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 2320,
+      "cls": 0.02755860939687638,
+      "editorReady": 3642.2999999998137,
+      "conditionsReady": 2616,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2236,
+          "rootCommitObserved": 2258.2999999998137,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2239.399999999907,
+          "rootCommitObserved": 2258.2999999998137,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft",
+      "device": "mobile-4g",
+      "sample": 4,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 2328,
+      "cls": 0.02755860939687638,
+      "editorReady": 3849,
+      "conditionsReady": 2595.2000000001863,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2284.4000000003725,
+          "rootCommitObserved": 2255.7000000001863,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2293,
+          "rootCommitObserved": 2255.7000000001863,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft",
+      "device": "mobile-4g",
+      "sample": 5,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 2268,
+      "cls": 0.02755860939687638,
+      "editorReady": 3759.6999999997206,
+      "conditionsReady": 2531.399999999907,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2229.1999999997206,
+          "rootCommitObserved": 2204.899999999907,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2238.7999999998137,
+          "rootCommitObserved": 2204.899999999907,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft",
+      "device": "mobile-4g",
+      "sample": 5,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 2332,
+      "cls": 0.02755860939687638,
+      "editorReady": 3652.6999999997206,
+      "conditionsReady": 2634.899999999907,
+      "cardReady": null,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "conditions",
+          "requestStart": 2258,
+          "rootCommitObserved": 2277.1999999997206,
+          "requestCount": 1
+        },
+        {
+          "stage": "content",
+          "requestStart": 2262.5,
+          "rootCommitObserved": 2277.1999999997206,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "card",
+      "device": "mobile-4g",
+      "sample": 1,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1136,
+      "cls": 0.026243985840159554,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 2528,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 2069.3000000002794,
+          "rootCommitObserved": 2045.9000000003725,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 2071.8000000002794,
+          "rootCommitObserved": 2045.9000000003725,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "card",
+      "device": "mobile-4g",
+      "sample": 1,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1212,
+      "cls": 0,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 2760.399999999907,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 2085.5,
+          "rootCommitObserved": 2098.7999999998137,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 2088.7000000001863,
+          "rootCommitObserved": 2098.7999999998137,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "card",
+      "device": "mobile-4g",
+      "sample": 2,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1200,
+      "cls": 0,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 2724.2999999998137,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 2066.899999999907,
+          "rootCommitObserved": 2082.5,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 2071.2999999998137,
+          "rootCommitObserved": 2082.5,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "card",
+      "device": "mobile-4g",
+      "sample": 2,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1128,
+      "cls": 0.026243985840159554,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 2542.5,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 2070,
+          "rootCommitObserved": 2046.7000000001863,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 2071.7999999998137,
+          "rootCommitObserved": 2046.7000000001863,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "card",
+      "device": "mobile-4g",
+      "sample": 3,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1204,
+      "cls": 0.026243985840159554,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 2545,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 2084.3000000002794,
+          "rootCommitObserved": 2061.8000000002794,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 2086.5,
+          "rootCommitObserved": 2061.8000000002794,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "card",
+      "device": "mobile-4g",
+      "sample": 3,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1200,
+      "cls": 0,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 2758.2000000001863,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 2085.2000000001863,
+          "rootCommitObserved": 2098.7000000001863,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 2088.8000000002794,
+          "rootCommitObserved": 2098.7000000001863,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "card",
+      "device": "mobile-4g",
+      "sample": 4,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1160,
+      "cls": 0,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 2708.2999999998137,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 2038.8999999999069,
+          "rootCommitObserved": 2052.399999999907,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 2042.7000000001863,
+          "rootCommitObserved": 2052.5,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "card",
+      "device": "mobile-4g",
+      "sample": 4,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1212,
+      "cls": 0.026243985840159554,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 2524,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 2058.600000000093,
+          "rootCommitObserved": 2037.9000000003725,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 2061.4000000003725,
+          "rootCommitObserved": 2038,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "card",
+      "device": "mobile-4g",
+      "sample": 5,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1196,
+      "cls": 0.026243985840159554,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 2595.600000000093,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 2131.5,
+          "rootCommitObserved": 2106.2000000001863,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 2135.2999999998137,
+          "rootCommitObserved": 2106.2000000001863,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "card",
+      "device": "mobile-4g",
+      "sample": 5,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1220,
+      "cls": 0,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": 2755.9000000003725,
+      "draftHeaderReady": null,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "status",
+          "requestStart": 2083.4000000003725,
+          "rootCommitObserved": 2099.4000000003725,
+          "requestCount": 1
+        },
+        {
+          "stage": "urgency",
+          "requestStart": 2087.600000000093,
+          "rootCommitObserved": 2099.600000000093,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft-card",
+      "device": "mobile-4g",
+      "sample": 1,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1160,
+      "cls": 0.000008493182992295772,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 2623.2999999998137,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 2060,
+          "rootCommitObserved": 2038.1999999997206,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft-card",
+      "device": "mobile-4g",
+      "sample": 1,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1188,
+      "cls": 0,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 2677.2999999998137,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 2094.600000000093,
+          "rootCommitObserved": 2104.600000000093,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft-card",
+      "device": "mobile-4g",
+      "sample": 2,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1156,
+      "cls": 0,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 2657.9000000003725,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 2056.3000000002794,
+          "rootCommitObserved": 2062.8000000002794,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft-card",
+      "device": "mobile-4g",
+      "sample": 2,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1196,
+      "cls": 0.000008493182992295772,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 2676.100000000093,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 2087.899999999907,
+          "rootCommitObserved": 2064.8000000002794,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft-card",
+      "device": "mobile-4g",
+      "sample": 3,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1128,
+      "cls": 0.000008493182992295772,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 2646.399999999907,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 2079.5,
+          "rootCommitObserved": 2060.100000000093,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft-card",
+      "device": "mobile-4g",
+      "sample": 3,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1172,
+      "cls": 0,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 2691.1999999997206,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 2106.1999999997206,
+          "rootCommitObserved": 2116.1999999997206,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft-card",
+      "device": "mobile-4g",
+      "sample": 4,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1136,
+      "cls": 0,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 2592.399999999907,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 2038.3999999999069,
+          "rootCommitObserved": 2044.8999999999069,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft-card",
+      "device": "mobile-4g",
+      "sample": 4,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1180,
+      "cls": 0.000008493182992295772,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 2676.8000000002794,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 2096.9000000003725,
+          "rootCommitObserved": 2074.8000000002794,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "baseline",
+      "route": "draft-card",
+      "device": "mobile-4g",
+      "sample": 5,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1144,
+      "cls": 0.000008493182992295772,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 2672.9000000003725,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 2090.4000000003725,
+          "rootCommitObserved": 2068.7000000001863,
+          "requestCount": 1
+        }
+      ]
+    },
+    {
+      "side": "fixed",
+      "route": "draft-card",
+      "device": "mobile-4g",
+      "sample": 5,
+      "stage": "complete",
+      "browserErrors": 0,
+      "lcp": 1188,
+      "cls": 0,
+      "editorReady": null,
+      "conditionsReady": null,
+      "cardReady": null,
+      "draftHeaderReady": 2648.7999999998137,
+      "hook": 1,
+      "timing": [
+        {
+          "stage": "draftHeader",
+          "requestStart": 2069.399999999907,
+          "rootCommitObserved": 2076.2999999998137,
+          "requestCount": 1
+        }
+      ]
+    }
+  ],
+  "finishedAt": "2026-12-02T16:50:52.173Z"
+}

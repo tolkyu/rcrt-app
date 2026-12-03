@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   type ChangeEvent,
   type FocusEvent,
+  type ReactNode,
 } from 'react';
 import {
   Controller,
@@ -23,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Select, type SelectOption } from '@/components/ui/select';
 import { VACANCY_FIELD_CLEARANCE } from '@/components/vacancies/vacancy-form-classes';
 import { VACANCY_FIELD_IDS, type VacancyFormValues } from '@/lib/vacancy-form';
+import { useHydrated } from '@/lib/use-hydrated';
 import {
   VACANCY_EMPLOYMENT_TYPES,
   VACANCY_PROBATION_DEFAULT,
@@ -65,7 +67,20 @@ export function VacancyConditionsGroup(props: VacancyConditionsProps) {
   );
 }
 
+type ConditionsBodyProps = VacancyConditionsProps & {
+  onReadyChange?: (ready: boolean) => void;
+};
+
 export function VacancyConditionsBody({
+  fallback,
+  ...props
+}: ConditionsBodyProps & { fallback?: ReactNode }) {
+  const hydrated = useHydrated();
+  if (fallback !== undefined && !hydrated) return fallback;
+  return <VacancyConditionsFields {...props} />;
+}
+
+function VacancyConditionsFields({
   control,
   register,
   setValue,
@@ -78,7 +93,7 @@ export function VacancyConditionsBody({
   showProbation,
   normalizeSalary,
   onReadyChange,
-}: VacancyConditionsProps & { onReadyChange?: (ready: boolean) => void }) {
+}: ConditionsBodyProps) {
   useLayoutEffect(() => {
     onReadyChange?.(false);
     return () => onReadyChange?.(false);

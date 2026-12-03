@@ -1,5 +1,19 @@
 # PROGRESS
 
+## HYDRATION-FIX-1 — conditions repair checkpoint, 2026-12-03
+
+- Draft PR #28 contains the reviewed conditions repair, four passing held-chunk checks and the explicit local screenshot-assertions-only helper. The repaired comparison collected 80/80 samples; 7/8 groups pass, but create/desktop maximum CLS grew from 0.00365034 to 0.00488035. No performance acceptance or threshold change.
+- A separate ten-visit source diagnostic did not reproduce the added shift. It attributes only common baseline footer shifts; it does not replace the failed comparison. Controlled readiness-order diagnosis and post-repair regression assertions remain in progress. Exact evidence and limitations: [hydration QA](qa-hydration-fix.md).
+- Main `3052028` integrated with one documentation-only conflict in this file; both historical checkpoints below retained. No application source conflict. Hosted CI runs while independent local work continues.
+
+## HYDRATION-FIX-1 — local proof and open performance gates, 2026-12-02
+
+- Existing five-component hydration guards/preloads received independent code/security and focused QA reviews. Fixed a verified 2 px urgency-placeholder mismatch without relaxing the ≤1 px browser assertion; publish/urgency/status now assert exactly one write and canonical results.
+- Fresh builds and all bundle caps passed (largest affected-route growth: 148 gzip bytes). Held chunks: desktop 6/6, mobile 6/6; 156 distinct focused units passed. Six SSR assertions fail on the main-source baseline and pass on the fixed code.
+- Ordinary shared-screen regression cohorts completed serially: desktop 219/1 skip, mobile 206/14 skips, request-desktop 167/17 skips, request-mobile 175/9 skips; **767 passed, 41 skipped, zero failed**. Earlier held-chunk passes are included in this later coverage, not counted twice.
+- **Not complete / not merge-ready:** the 80-visit comparison failed draft/mobile conditions readiness (+60.4 ms vs +50 limit) and desktop-card LCP. No thresholds changed; the earlier 79/80 attempt remains failed. Evidence, limits and bounded next diagnostic: [hydration QA](qa-hydration-fix.md).
+- CI was not awaited. No merge/deployment or production-data action. Existing product handoff ownership is preserved.
+
 ## VAC-01-2 A - coordinator checkpoint, 2026-12-02
 
 - PR #25 adds the published operational-fields command, strict purgeable old/new storage and sanitized audit projection; no migration, UI, timeline reader or purge/restore procedure. ADR-022 and [evidence](vacancy-published-edit-contract.md) describe the boundaries.
