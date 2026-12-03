@@ -1,38 +1,34 @@
-# Handoff — current state only
+# Handoff - current state only
 
-> **Rule:** latest checkpoint only (≤ ~60 lines). Move the old checkpoint to the top of `docs/archive/handoff-log.md` before rewriting.
+> Latest checkpoint only; earlier checkpoints: [archive](archive/handoff-log.md).
 
-## Session start (owner rule, 2026-11-23)
+## Checkpoint - 2026-12-02 (Codex coordinator)
 
-GitHub is the source of truth. Every session ends with all work pushed. Every new session starts with `git fetch`, then reads open PRs, their CI and this file on the remote. Compare them with the local worktrees before work.
+Owner appointed Codex coordinator and authorized continued Phase 2 work. Claude is stopped; do not depend on a Claude reply or resume duplicate writes. Never start Phase 3. Merge only on green CI, with a merge commit. At most two open PRs. D129 focused local checks; Newman and dev-ui remain CI-only.
 
-## Checkpoint — 2026-12-01 20:30 (Claude coordinator)
+Remote main: `e0efb19` (M10 / PR #24 merged). TASK B / PR #18 is done. Its green run `46674219350` summary was not captured; PR #25 adds identical validated summary output to stdout with a CLI equality test.
 
-**Owner orders in force:** work unattended, continue after a limit reset; Claude and Codex work in parallel without double work (2026-12-01); one owner per file, GO before each slice; merge only on green, by the coordinator; at most 2 open PRs (one each); no doomed CI runs; Claude subagents Sonnet medium, explicitly; never start Phase 3.
+| Work               | Checkout / branch                                                                           | State                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| VAC-01-2 A         | `D:/orca/recruiting-app/vacancy-published-fields`, `tolkyu/vacancy-published-fields-review` | PR #25, source `adaee0b`; CI required. Generated contracts included by coordinator.             |
+| HYDRATION-FIX-1    | `D:/orca/recruiting-app/vacancy-hydration-fix`, `tolkyu/vacancy-hydration-fix`              | `8a895be` on main; static/build/size pass, browser/runtime verification in progress.            |
+| Hydration baseline | `D:/orca/recruiting-app/vacancy-hydration-baseline`                                         | Pure main `e0efb19`, fresh build ready.                                                         |
+| M7                 | `D:/recruiting-wt/m7`, `design/m7-list`                                                     | Stopped dirty checkout preserved; source and 876 PNG changes need isolated recovery and review. |
 
-Merged on 2026-12-01: #10, #5, #9 (D117), #11 (M3), #12, #14, #21 (candidates: schema, list, card, history, D146 scope fix), #15, #16 (dead row menu), #17 (M4 Inter), #18 (TASK B, Codex), #20 (M5), #22 (M6). `main` = `34c55bf`.
+A evidence: 129 focused feature units, 14 summary units, 140 unique integration cases, 306 affected regressions; 16 unit and 12 service mutation guards proved. Critical code/security/QA passed. Mutations restored; shared vacancy helper diff empty. Full attribution and initial test-only failures: [contract](vacancy-published-edit-contract.md). Purge/restore, timeline reader, detail DTO and UI are outside A.
 
-| Work                                                  | Owner        | Where                                                               | State                                                                                             |
-| ----------------------------------------------------- | ------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| M7 vacancies list, D150                               | Claude agent | `D:/recruiting-wt/m7`, `design/m7-list`                             | running                                                                                           |
-| M10 settings, profile, auth                           | Claude agent | `D:/recruiting-wt/m10`, `design/m10-settings` (base M5, merge main) | running                                                                                           |
-| VAC-01-2 A, `PATCH /vacancies/{id}/fields`, ADR-022   | Codex 1      | `D:/orca/recruiting-app/vacancy-published-fields`                   | integration tests pending. Coordinator regenerates openapi and Postman. Then slice B, separate GO |
-| HYDRATION-FIX-1 (conditions, urgency, headers, Clear) | Codex 2      | `D:/orca/recruiting-app/vacancy-hydration-fix`                      | diff read and accepted in structure; needs early import, browser proof and timing numbers         |
+Hydration: same-size placeholders plus early shared chunk import; fresh baseline/fixed builds pass. Initial JS bytes create `181373 -> 181468` (+95), draft `181949 -> 182097` (+148), within +200 and route limits. Browser lost-press proof, CLS/LCP/readiness and shared-screen regressions remain open; do not claim runtime acceptance yet.
 
-## Next (in order)
+## Next
 
-1. PRs as they get ready: Codex slot (A or hydration), Claude slot (M10, then M7). 2. M8 card, request, positions (after hydration merges), M9 forms, M11 clean-up. 3. Candidate list and card UI (M6 is merged, so it may start; navigation item and Ukrainian copy from STORY-CAND-04-1/2). 4. C2 and later (after Codex releases `server/events`, `server/audit`). 5. VAC-01-2 B.
+1. Finish PR #25 hosted gates and hydrate runtime evidence in parallel; fix real failures, merge only green.
+2. Recover M7 without losing dirty source or screenshots; then M8, M9, M11, candidate UI and C2. VAC-01-2 B is a separate bounded slice after A; archive purge/restore remains an explicit dependency.
+3. Keep Phase 2 open until remaining design/product/QA gates are met; report owner questions without inventing decisions.
 
-## Lessons and notes
+## Shared resources
 
-- A stopped agent can leave the shared lock: check the owner file and the processes, then remove only a dead lock of your own agent. One heavy phase at most 10 minutes. Never kill processes by name (an agent killed every chrome.exe once). Never `git stash` (shared stack).
-- Delete `.next` before a build whose result you report: a stale build gave two false failures.
-- `pnpm test:api` and dev-ui run only in CI. CI seeds demo candidates. After a bulk candidate load run `VACUUM` (GIN pending list).
-- Local sign-in limit: 30 per 15 minutes per IP, reuse one sessions run.
-- CI downloads (Supabase images, browser) retry; a red group that never reached a test may be re-run alone.
-- Lost presses before hydration: never render a live control of a lazy chunk in the server HTML (`useHydrated` plus a same-size placeholder).
-- C4 gate: `docs/security/c1-schema-review.md`. Full D137 archive purge and restore stay open after VAC-01-2 A.
-- Vacancy history labels for the UI (from Codex): title «Назва вакансії», positionId «Посада», headcount «Кількість місць», seniority «Рівень», workFormat «Формат роботи», employmentType «Зайнятість», location «Локація», salary «Зарплатна вилка», probationDays «Випробувальний термін, днів».
-- Open for the owner: probation `daysLeft` rule and `poolOnly` refusal (ADR-021 errata); physical phone checks; Q-45, Q-52, Q-152. Hosted Cyrillic trigram check before release. Phase 7 demo videos.
-- M9: the create footer shows its loading reason for about a second at 1440. The hryvnia sign is not in the Inter subsets.
-- Watch: `vacancies:378`, `positions:185`, `dialog.spec:372`, `vacancy-form-screens:224`.
+- Lock `D:/recruiting-wt/.integration.lock`, owner file. Only its owner releases it; stale recovery needs verified stopped owner and authorization. Owner authorized recovery of the old stopped M7 lock. Each heavy phase at most 10 minutes; queue marker `.lock-queue/codex` while waiting.
+- Checkout edit leases remain held by Codex for A, hydration and baseline. Never stash; WIP backups are on origin (`tolkyu/vac-fields-wip-20261201`, `tolkyu/vac-hydration-wip-20261201`). Preserve them.
+- Disposable integration DB: port 55332 / recruiting_test. Shared local Supabase: port 55322 / postgres; retained data, no user/vacancy reseed or rate-limit deletion. Migration 0018 remains reserved; A needs no migration.
+- Reuse one auth-session run. Stop only own PIDs. Use a fresh active `.next` before reported builds; preserve old caches by moving them into ignored `.cache` if recursive deletion is blocked.
+- M7 binary backup: ignored `.cache/m7-takeover/tracked.patch` and copied new phone filter in A checkout. Do not commit the bulk screenshot changes without inspection.

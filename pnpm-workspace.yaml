@@ -9,3 +9,5 @@ overrides:
   'next>postcss': 8.5.23
   'openapi-to-postmanv2>js-yaml': 4.3.2
   'eslint>cross-spawn': 7.1.2
+  'postman-runtime>node-forge': 1.4.1
+  'puppeteer-core>ws': 8.23.0

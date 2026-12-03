@@ -296,6 +296,7 @@ export async function writePerfSummary() {
   });
   if (process.env.GITHUB_STEP_SUMMARY)
     await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
+  process.stdout.write(summary);
 }
 
 if (

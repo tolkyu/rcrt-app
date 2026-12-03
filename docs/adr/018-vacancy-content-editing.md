@@ -89,3 +89,9 @@ PK vacancy reads/lock/update, caller user/role lookup and `(vacancy_id,user_id)`
 Closed-state policy is resolved by D133; no owner policy question remains. Full content snapshots are deliberately absent from audit/events; a future history UI must not promise reconstruction from these events. Main risks are accidentally broadening Recruiter operational permissions, trusting assignments before the lock, or persisting free text into history.
 
 Delegate the exact implementation files above to one High critical specialist using the senior-fullstack role, with tests and generated contracts. Preserve concurrent documentation edits and existing draft behavior. Obtain security review of this contract before finalizing implementation; reviewer findings may narrow file edits, but any product-policy change returns to the owner. No UI, custom-role module, general vacancy edit, migration or candidate work belongs to this slice.
+
+## D137 clarification — operational command (ADR-022)
+
+> «Ці обмеження стосуються content command STORY-VAC-01-2a: descriptionDoc/requirementsDoc записуються в історію лише як коди полів; ні rich text, ні snapshots/hashes не зберігаються в history. D137 для окремого published operational command зберігає old→new простих полів, включно vacancy salary range і probationDays, тільки в strict entity_event_pii side data та audit_log.before/after. Основний vacancy.updated payload лишається {fields}; audit details містить тільки коди. D137 values reader потребує subject_type=vacancy, subject_id=vacancy_id=authorized vacancy, відсутніх candidate/application correlations, exact type=vacancy.updated і sensitivity=GENERAL; vacancy correlation не авторизує інші subjects. D137 не надає додаткових write permissions, live-history purge або offer.salary.read.»
+
+See [ADR-022](022-vacancy-published-edit.md). Content and draft write contracts above are unchanged.
