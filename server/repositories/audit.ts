@@ -155,6 +155,7 @@ export async function findAuditRecord(db: DbExecutor, id: bigint) {
       .select({
         before: auditLog.before,
         after: auditLog.after,
+        candidateId: auditLog.candidateId,
         details: auditLog.details,
         userAgent: auditLog.userAgent,
         requestId: auditLog.requestId,
