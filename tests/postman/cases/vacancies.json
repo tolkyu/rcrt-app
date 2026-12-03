@@ -4238,5 +4238,148 @@
     },
     "status": 200,
     "script": "vacancy-content-read-closed"
+  },
+  {
+    "operation": "createVacancy",
+    "name": "fields A: create isolated operational fixture",
+    "as": "head_recruiter_gambling",
+    "freshRateWindow": true,
+    "headers": { "Idempotency-Key": "newman-vacancy-fields-{{vacancy_run}}" },
+    "body": {
+      "mode": "PUBLISH",
+      "verticalId": "{{vacancy_gambling_vertical_id}}",
+      "positionId": "{{vacancy_gambling_position_id}}",
+      "title": "Тест API — fields {{vacancy_run}}"
+    },
+    "status": 201,
+    "script": "vacancy-fields-created"
+  },
+  {
+    "operation": "updatePublishedVacancyFields",
+    "name": "fields A: Head Recruiter saves grouped salary and headcount",
+    "as": "head_recruiter_gambling",
+    "params": { "vacancyId": "{{vacancy_fields_id}}" },
+    "body": "{\"expectedVersion\":{{vacancy_fields_version}},\"headcount\":2,\"salaryMinMinor\":\"0\",\"salaryMaxMinor\":\"10000\",\"salaryCurrency\":\"USD\"}",
+    "status": 200,
+    "script": "vacancy-fields-saved",
+    "snapshot": "vacancy_fields_saved"
+  },
+  {
+    "operation": "updatePublishedVacancyFields",
+    "name": "fields A: no-op keeps revision and timestamp",
+    "as": "head_recruiter_gambling",
+    "params": { "vacancyId": "{{vacancy_fields_id}}" },
+    "body": "{\"expectedVersion\":{{vacancy_fields_version}},\"headcount\":2}",
+    "status": 200,
+    "sameAs": "vacancy_fields_saved"
+  },
+  {
+    "operation": "updatePublishedVacancyFields",
+    "name": "fields A: stale is refused before no-op",
+    "as": "head_recruiter_gambling",
+    "params": { "vacancyId": "{{vacancy_fields_id}}" },
+    "body": { "expectedVersion": 1, "headcount": 2 },
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "updatePublishedVacancyFields",
+    "name": "fields A: Head Recruiter cannot change probation",
+    "as": "head_recruiter_gambling",
+    "params": { "vacancyId": "{{vacancy_fields_id}}" },
+    "body": "{\"expectedVersion\":{{vacancy_fields_version}},\"probationDays\":60}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "updatePublishedVacancyFields",
+    "name": "fields A: HR read access confers no write",
+    "as": "hr",
+    "params": { "vacancyId": "{{vacancy_fields_id}}" },
+    "body": "{\"expectedVersion\":{{vacancy_fields_version}},\"headcount\":3}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "updatePublishedVacancyFields",
+    "name": "fields A: foreign Recruiter sees unknown",
+    "as": "recruiter_crypto",
+    "params": { "vacancyId": "{{vacancy_fields_id}}" },
+    "body": "{\"expectedVersion\":{{vacancy_fields_version}},\"headcount\":3}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "updatePublishedVacancyFields",
+    "name": "fields A: Admin aal1 requires step-up",
+    "as": "admin_aal1",
+    "params": { "vacancyId": "{{vacancy_fields_id}}" },
+    "body": "{\"expectedVersion\":{{vacancy_fields_version}},\"probationDays\":60}",
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "updatePublishedVacancyFields",
+    "name": "fields A: Admin aal2 sets future offer default",
+    "as": "admin",
+    "params": { "vacancyId": "{{vacancy_fields_id}}" },
+    "body": "{\"expectedVersion\":{{vacancy_fields_version}},\"probationDays\":60}",
+    "status": 200,
+    "script": "vacancy-fields-saved"
+  },
+  {
+    "operation": "updatePublishedVacancyFields",
+    "name": "fields A: unknown key refuses entire patch",
+    "as": "head_recruiter_gambling",
+    "params": { "vacancyId": "{{vacancy_fields_id}}" },
+    "body": "{\"expectedVersion\":{{vacancy_fields_version}},\"headcount\":3,\"teamLeadId\":null}",
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "updatePublishedVacancyFields",
+    "name": "fields A: position cannot be cleared",
+    "as": "head_recruiter_gambling",
+    "params": { "vacancyId": "{{vacancy_fields_id}}" },
+    "body": "{\"expectedVersion\":{{vacancy_fields_version}},\"positionId\":null}",
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "updatePublishedVacancyFields",
+    "name": "fields A: missing CSRF",
+    "as": "head_recruiter_gambling",
+    "params": { "vacancyId": "{{vacancy_fields_id}}" },
+    "headers": { "X-CSRF-Protection": null },
+    "body": "{\"expectedVersion\":{{vacancy_fields_version}},\"headcount\":3}",
+    "status": 403,
+    "code": "CSRF_FORBIDDEN"
+  },
+  {
+    "operation": "updatePublishedVacancyFields",
+    "name": "fields A: Finance sees unknown",
+    "as": "finance",
+    "params": { "vacancyId": "{{vacancy_fields_id}}" },
+    "body": "{\"expectedVersion\":{{vacancy_fields_version}},\"headcount\":3}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "updatePublishedVacancyFields",
+    "name": "fields A: missing session",
+    "as": null,
+    "params": { "vacancyId": "{{vacancy_fields_id}}" },
+    "body": "{\"expectedVersion\":{{vacancy_fields_version}},\"headcount\":3}",
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "updatePublishedVacancyFields",
+    "name": "fields A: empty patch",
+    "as": "head_recruiter_gambling",
+    "params": { "vacancyId": "{{vacancy_fields_id}}" },
+    "body": "{\"expectedVersion\":{{vacancy_fields_version}}}",
+    "status": 400,
+    "code": "VALIDATION_FAILED"
   }
 ]

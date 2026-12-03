@@ -1,3 +1,6 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { join, resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { formatPerfSummary } from '../../scripts/perf-summary';
 
@@ -19,6 +22,37 @@ const baseline = {
 };
 
 describe('numeric performance summary boundary', () => {
+  it('publishes exactly the same validated text to stdout and the step summary', () => {
+    const cache = resolve('.cache');
+    mkdirSync(cache, { recursive: true });
+    const directory = mkdtempSync(join(cache, 'perf-stdout-'));
+    if (!resolve(directory).startsWith(`${cache}${sep}`))
+      throw new Error('Fixture is outside the task cache');
+    try {
+      const summaryFile = join(directory, 'summary.md');
+      const result = spawnSync(
+        process.execPath,
+        [
+          resolve('node_modules/tsx/dist/cli.mjs'),
+          resolve('scripts/perf-summary.ts'),
+        ],
+        {
+          cwd: directory,
+          encoding: 'utf8',
+          timeout: 10_000,
+          maxBuffer: 1_000_000,
+          env: { ...process.env, GITHUB_STEP_SUMMARY: summaryFile },
+        },
+      );
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe('');
+      expect(result.stdout).toBe(readFileSync(summaryFile, 'utf8'));
+      expect(result.stdout).toBe(formatPerfSummary({}));
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }, 15_000);
+
   it('renders fixed routes, deterministic size arithmetic, zero CLS and numeric medians', () => {
     const output = formatPerfSummary({
       foundation,

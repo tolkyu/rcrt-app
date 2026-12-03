@@ -1,5 +1,12 @@
 # PROGRESS
 
+## VAC-01-2 A - coordinator checkpoint, 2026-12-02
+
+- PR #25 adds the published operational-fields command, strict purgeable old/new storage and sanitized audit projection; no migration, UI, timeline reader or purge/restore procedure. ADR-022 and [evidence](vacancy-published-edit-contract.md) describe the boundaries.
+- Local gates passed: 129 feature units, 14 performance-summary units, 140 unique integration cases and 306 affected regressions. Critical code/security/QA passed; 16 unit and 12 service mutation guards proved and restored. Hosted CI remains required.
+- TASK B follow-up writes the same validated summary to stdout. The old green run 46674219350 remains documented as not captured.
+- Codex now coordinates the remaining Phase 2 work. Hydration runtime verification and isolated recovery of stopped M7 remain in progress; Phase 2 is not complete.
+
 ## TOOLING-SEC-02 — dependency audit repair, 2026-12-02
 
 - Parent-scoped overrides update Postman `node-forge` to 1.4.1 and Puppeteer `ws` to 8.23.0. No application source, audit exemption or threshold changed.
