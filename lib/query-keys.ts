@@ -1,3 +1,5 @@
+import type { CandidateListFilters } from './candidate-filters';
+
 /** TanStack Query key factory (ADR-007); the RSC prefetch and the client hooks use the same keys. */
 export const queryKeys = {
   me: () => ['me'] as const,
@@ -23,6 +25,12 @@ export const queryKeys = {
   /** Under `['vacancy', id]` so a write that refreshes the card refreshes the picker too. */
   vacancyAssignableRecruiters: (id: string) =>
     ['vacancy', id.toLowerCase(), 'assignable-recruiters'] as const,
+  candidatesAll: () => ['candidates'] as const,
+  candidates: (filters: CandidateListFilters) =>
+    ['candidates', 'list', filters] as const,
+  candidateSearch: (filters: CandidateListFilters, qHash: string) =>
+    ['candidates', 'search', { filters, qHash }] as const,
+  candidateFilterOptions: () => ['candidates', 'filterOptions'] as const,
   settingsVerticals: () => ['settings', 'verticals'] as const,
   settingsAudit: (filters: Readonly<Record<string, string | undefined>>) =>
     ['settings', 'audit', filters] as const,
