@@ -31,7 +31,7 @@ export function UrgencyFilter({
     [t],
   );
   return (
-    <div className="min-w-0 md:col-span-2 md:max-w-64">
+    <div className="w-full min-w-0 sm:w-56 lg:shrink-0">
       <FilterSelectField
         id="vacancies-filter-urgency"
         label={t('filters.urgency')}

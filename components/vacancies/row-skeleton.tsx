@@ -46,30 +46,30 @@ export function RowSkeleton({
                   key={row}
                   className="border-border border-b align-middle last:border-0"
                 >
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-2">
                     <Line height="h-6" className="w-56 xl:max-2xl:w-40" />
                     <Line height="h-5" className="w-16" />
                   </td>
-                  <td className="px-4 py-3 xl:max-[1600px]:hidden">
+                  <td className="px-4 py-2 xl:max-[1600px]:hidden">
                     <Line height="h-5" className="w-16" />
                   </td>
                   {showTeamLead && (
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-2">
                       <Line height="h-5" className="w-28" />
                     </td>
                   )}
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-2">
                     <Line height="h-5" className="w-20" />
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-2">
                     <Skeleton className="h-6 w-24 rounded-sm" />
                   </td>
-                  <td className="px-4 py-3 xl:max-[1720px]:hidden">
+                  <td className="px-4 py-2 xl:max-[1720px]:hidden">
                     <Line height="h-5" className="w-20" />
                   </td>
                   <td
                     className={cn(
-                      'bg-surface sticky right-0 z-10 px-2 py-3',
+                      'bg-surface sticky right-0 z-10 px-2 py-1',
                       !menuColumn && 'hidden xl:table-cell',
                     )}
                   >
