@@ -1,5 +1,12 @@
 # PROGRESS
 
+## Phase 2 continuation — 2026-12-04 (Codex)
+
+- PR #27 on `053991b` passed all 13 hosted checks. Header captures/gallery, code/security and scoped visual checks are published. Local 984-case matrix is complete: **925 pass, 59 existing conditional skips**, no remaining cases or unresolved post-repair test failures. Initial failures and focused corrections remain recorded. Final readiness-test/QA checkpoint needs fresh CI after push; application source is unchanged, no full local repetition.
+- Account-menu navigation test now waits for actual trigger hydration; focused desktop/mobile pass. Early user-menu interaction remains a separate unconfirmed Phase 2 concern, not a product-repair claim.
+- Draft PR #28 pushed `df2512a`; static/tests/quality pass, browser/performance jobs skipped. Original repaired maximum-CLS comparison still fails. Forty diagnostic visits explain common baseline footer shifts only; no acceptance waiver.
+- M7-R2 isolated in `m7-verify` / `tolkyu/m7-r2`: 75 focused units/typecheck/lint and independent code/security reviews pass; baseline geometry/build/browser execution is starting under the shared lock. Its list-screen matrix is 25 files / 946 collected cases, not passes. No third PR, Phase 3 or VAC-01-2 B advance. [Current handoff](CLAUDE_HANDOFF.md).
+
 ## Phase 2 recovery — 2026-12-03 (Codex)
 
 - PR #26 tooling repair merged as `c2b876b`; PR #25 published operational-fields API merged as `3052028`. Each PR passed all 13 hosted checks, including desktop/mobile E2E, Newman and performance. Post-merge main CI `47114960801` passed on `3052028`.
