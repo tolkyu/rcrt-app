@@ -137,6 +137,7 @@ describe('VacanciesList [STORY-VAC-04-1, UI-04..07]', () => {
     const link = within(table).getByRole('link', { name: first.title });
     expect(link.getAttribute('href')).toBe(`/vacancies/${first.id}`);
     expect(link.getAttribute('data-prefetch')).toBe('false');
+    expect(link.getAttribute('title')).toBe(first.title);
     const row = link.closest('tr')!;
     expect(within(row).getByText(messages.vacancies.urgent)).toBeTruthy();
     expect(within(row).getByText(messages.vacancies.fromBot)).toBeTruthy();
@@ -359,7 +360,7 @@ describe('urgent highlight [STORY-VAC-04-4, D97]', () => {
   });
 
   describe('row tint, hover and selection', () => {
-    const tint = 'bg-destructive-subtle';
+    const tint = 'bg-urgent-bg';
     const hover = 'hover:bg-destructive-subtle-hover';
     const touch = 'active:bg-destructive-subtle-hover';
     const baseHover = 'hover:bg-surface-muted';
@@ -420,14 +421,13 @@ describe('urgent highlight [STORY-VAC-04-4, D97]', () => {
       }
     });
 
-    it('shows the red edge beside the brand bar on a selected urgent row', () => {
+    it('retains urgent tint and edge with a selection outline on a selected urgent row', () => {
       renderList(items[0]!.id, true);
       const className = rows()[1]!.className;
-      expect(className).toContain('bg-primary-subtle');
+      expect(className).toContain(tint);
       expect(className).toContain(
-        'shadow-[inset_3px_0_0_var(--urgent-marker),inset_5px_0_0_var(--brand)]',
+        'shadow-[inset_3px_0_0_var(--urgent-marker),inset_0_0_0_2px_var(--primary)]',
       );
-      expect(className).not.toContain(tint);
       expect(className).not.toContain(hover);
       expect(className).not.toContain(baseHover);
     });
@@ -435,7 +435,7 @@ describe('urgent highlight [STORY-VAC-04-4, D97]', () => {
     it('keeps the plain brand bar on a selected normal row', () => {
       renderList(items[2]!.id, true);
       const className = rows()[3]!.className;
-      expect(className).toContain('shadow-[inset_2px_0_0_0_var(--brand)]');
+      expect(className).toContain('shadow-[inset_3px_0_0_0_var(--primary)]');
       expect(className).not.toContain('destructive');
     });
   });
