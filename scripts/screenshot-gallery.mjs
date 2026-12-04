@@ -896,9 +896,9 @@ const groups2 = [
         file: '32-admin-vacancies-header-vertical-crypto',
         label: 'вертикаль у шапці',
         dir: VAC,
-        variants: ['desktop-light', 'desktop-dark'],
+        variants: STANDARD,
         heading:
-          'Вакансії — вертикаль «Крипто» вибрана в шапці: список і фільтр «Вертикаль» звужені до трьох вакансій (на телефоні перемикача в шапці немає)',
+          'Вакансії — єдиний фільтр вертикалі в шапці компʼютера й телефона: вибрано «Крипто», список відфільтровано за цією вертикаллю',
       },
       {
         file: '32-head-recruiter-vacancies-filtered',

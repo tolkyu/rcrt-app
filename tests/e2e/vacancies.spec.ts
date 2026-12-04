@@ -6,11 +6,6 @@ import type { VacancyDetail, VacancyPage } from '../../lib/schemas/vacancy';
 import { E2E_ORIGIN, sessionFile } from '../support/e2e-session';
 import { openHydrated, waitForHydration } from '../support/hydration';
 import {
-  chooseOption,
-  expectOptionCount,
-  expectOptions,
-} from '../support/select';
-import {
   ALL_VISIBLE,
   DELETED_VACANCY,
   DRAFT_VACANCY,
@@ -69,7 +64,20 @@ const statusChip = (page: Page, label: string) =>
     name: new RegExp(`^${label}(, \\d+)?$`),
   });
 const verticalFilter = (page: Page) =>
-  page.getByLabel(t.filterVertical, { exact: true });
+  page
+    .locator('[data-app-header]')
+    .getByRole('button', { name: /^Вертикаль:/ });
+async function chooseVertical(page: Page, name: string) {
+  await verticalFilter(page).click();
+  await page.getByRole('menuitemradio', { name, exact: true }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+}
+async function expectVerticals(page: Page, names: readonly string[]) {
+  await verticalFilter(page).click();
+  await expect(page.getByRole('menuitemradio')).toHaveText([...names]);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+}
 const notFound = (page: Page) =>
   page.getByRole('heading', { level: 1, name: messages.errors.notFoundTitle });
 const resultsRegion = (page: Page) =>
@@ -232,7 +240,7 @@ test.describe('finance@demo', () => {
 test.describe('recruiter.crypto@demo', () => {
   test.use({ storageState: sessionFile('recruiter.crypto@demo') });
 
-  test('a single-vertical user is never redirected by a stored header vertical and has no switcher [D83]', async ({
+  test('a single-vertical user is never redirected by a stored header vertical and keeps the sole filter [D83]', async ({
     page,
     isMobile,
   }) => {
@@ -246,7 +254,7 @@ test.describe('recruiter.crypto@demo', () => {
       await expectNumbers(page, isMobile, [12, 7, 3]);
       await expect(
         page.getByRole('button', { name: /^Вертикаль:/ }),
-      ).toHaveCount(0);
+      ).toBeVisible();
     }
   });
 
@@ -380,7 +388,7 @@ test.describe('head.recruiter.gambling@demo', () => {
     isMobile,
   }) => {
     await openHydrated(page, '/vacancies');
-    await expectOptions(page, verticalFilter(page), [t.all, 'Гемблінг']);
+    await expectVerticals(page, [messages.shell.allVerticals, 'Гемблінг']);
     await expect(statusFilter(page).getByRole('radio')).toHaveText([
       t.all,
       t.filterStatuses.OPEN,
@@ -393,7 +401,12 @@ test.describe('head.recruiter.gambling@demo', () => {
     await expect(
       page.getByText(t.filteredEmpty.title, { exact: true }),
     ).toBeVisible();
-    await expectOptionCount(page, verticalFilter(page), t.unknownVertical, 1);
+    await expect(verticalFilter(page)).toHaveText(t.unknownVertical);
+    await verticalFilter(page).click();
+    await expect(
+      page.getByRole('menuitemradio', { name: t.unknownVertical, exact: true }),
+    ).toHaveCount(1);
+    await page.keyboard.press('Escape');
     await expect(page.locator('body')).not.toContainText('Крипто');
     await openHydrated(
       page,
@@ -714,8 +727,8 @@ test.describe('admin@demo', () => {
     isMobile,
   }) => {
     await openHydrated(page, '/vacancies');
-    await expectOptions(page, verticalFilter(page), [
-      t.all,
+    await expectVerticals(page, [
+      messages.shell.allVerticals,
       'Гемблінг',
       'Крипто',
     ]);
@@ -725,7 +738,7 @@ test.describe('admin@demo', () => {
     await expect(page).toHaveURL(/[?&]status=ON_HOLD(&|$)/);
 
     await statusChip(page, t.filterStatuses.OPEN).click();
-    await chooseOption(page, verticalFilter(page), 'Крипто');
+    await chooseVertical(page, 'Крипто');
     await expectNumbers(page, isMobile, [12, 7, 3]);
     await expect(page).toHaveURL(/[?&]vertical=[0-9a-f-]{36}(&|$)/);
     await expect(page).toHaveURL(/[?&]status=OPEN(&|$)/);
@@ -740,7 +753,7 @@ test.describe('admin@demo', () => {
     await expect(
       page.getByText(t.filteredEmpty.title, { exact: true }),
     ).toBeVisible();
-    await chooseOption(page, verticalFilter(page), 'Гемблінг');
+    await chooseVertical(page, 'Гемблінг');
     await expectNumbers(page, isMobile, [8]);
     await statusChip(page, t.filterStatuses.CANCELLED).click();
     await expectNumbers(page, isMobile, [6]);
@@ -761,7 +774,6 @@ test.describe('admin@demo', () => {
     page,
     isMobile,
   }) => {
-    test.skip(isMobile, 'the header vertical switcher is hidden on mobile');
     const inVertical = (key: 'gambling' | 'crypto') =>
       ALL_VISIBLE.filter((position) => demoVacancy(position).vertical === key);
     const switcher = (name: string) =>
@@ -790,20 +802,12 @@ test.describe('admin@demo', () => {
     await expect(switcher('Крипто')).toBeVisible();
     expect(await storedVertical()).toBe(DEMO_VERTICALS.crypto);
 
-    await chooseOption(page, verticalFilter(page), 'Гемблінг');
+    await chooseVertical(page, 'Гемблінг');
     await expectNumbers(page, isMobile, inVertical('gambling'));
     await expect(switcher('Гемблінг')).toBeVisible();
-    expect(await storedVertical()).toBe(DEMO_VERTICALS.crypto);
+    expect(await storedVertical()).toBe(DEMO_VERTICALS.gambling);
 
     await page.goto('/vacancies');
-    await waitForHydration(page);
-    await expect(page).toHaveURL(
-      new RegExp(`/vacancies[?]vertical=${DEMO_VERTICALS.crypto}$`),
-    );
-    await expect(verticalFilter(page)).toHaveText('Крипто');
-    await expectNumbers(page, isMobile, inVertical('crypto'));
-
-    await page.goto(`/vacancies?vertical=${DEMO_VERTICALS.gambling}`);
     await waitForHydration(page);
     await expect(page).toHaveURL(
       new RegExp(`/vacancies[?]vertical=${DEMO_VERTICALS.gambling}$`),
@@ -811,19 +815,27 @@ test.describe('admin@demo', () => {
     await expect(verticalFilter(page)).toHaveText('Гемблінг');
     await expectNumbers(page, isMobile, inVertical('gambling'));
 
-    await chooseOption(page, verticalFilter(page), t.all);
+    await page.goto(`/vacancies?vertical=${DEMO_VERTICALS.crypto}`);
+    await waitForHydration(page);
+    await expect(page).toHaveURL(
+      new RegExp(`/vacancies[?]vertical=${DEMO_VERTICALS.crypto}$`),
+    );
+    await expect(verticalFilter(page)).toHaveText('Крипто');
+    await expectNumbers(page, isMobile, inVertical('crypto'));
+
+    await chooseVertical(page, messages.shell.allVerticals);
     await expect(page).toHaveURL(/\/vacancies\?vertical=all$/);
     await expectNumbers(page, isMobile, ALL_VISIBLE);
     await expect(switcher(messages.shell.allVerticals)).toBeVisible();
     await page.reload();
     await waitForHydration(page);
     await expect(page).toHaveURL(/\/vacancies\?vertical=all$/);
-    await expect(verticalFilter(page)).toHaveText(t.all);
+    await expect(verticalFilter(page)).toHaveText(messages.shell.allVerticals);
     await expectNumbers(page, isMobile, ALL_VISIBLE);
 
     await page.goBack();
-    await expect(verticalFilter(page)).toHaveText('Крипто');
-    await expectNumbers(page, isMobile, inVertical('crypto'));
+    await expect(verticalFilter(page)).toHaveText('Гемблінг');
+    await expectNumbers(page, isMobile, inVertical('gambling'));
   });
 
   test('a stored header vertical presets a bare list link once; an unknown stored value is ignored [D83]', async ({
@@ -852,9 +864,9 @@ test.describe('admin@demo', () => {
     page,
     isMobile,
   }) => {
-    test.skip(isMobile, 'the header vertical switcher is hidden on mobile');
-    const nav = page.getByRole('navigation', { name: messages.shell.mainNav });
-    const link = (name: string) => nav.getByRole('link', { name, exact: true });
+    const nav = page.getByRole('navigation', {
+      name: isMobile ? messages.shell.mobileNav : messages.shell.mainNav,
+    });
 
     await openHydrated(page, '/vacancies');
     await page
@@ -871,9 +883,13 @@ test.describe('admin@demo', () => {
       .click();
     await expectNumbers(page, isMobile, [14, 12, 7, 3]);
 
-    await link(messages.nav.profile).click();
+    await nav
+      .getByRole('link', { name: messages.nav.profile, exact: true })
+      .click();
     await expect(page).toHaveURL(/\/profile$/);
-    await link(messages.nav.vacancies).click();
+    await nav
+      .getByRole('link', { name: messages.nav.vacancies, exact: true })
+      .click();
     await expect(page).toHaveURL(
       new RegExp(`/vacancies[?]vertical=${DEMO_VERTICALS.crypto}$`),
     );
@@ -1094,8 +1110,6 @@ test.describe('admin@demo', () => {
       for (const row of [0, 1])
         await expect(rowMenu(rowsOf(page, false).nth(row))).toBeVisible();
     await search(page).focus();
-    await page.keyboard.press('Tab');
-    await expect(verticalFilter(page)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(urgencyFilter(page)).toBeFocused();
     await page.keyboard.press('Tab');

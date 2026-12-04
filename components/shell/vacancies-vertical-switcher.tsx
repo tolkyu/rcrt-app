@@ -1,19 +1,17 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import {
   parseVacancyPageState,
   withVacancyFilters,
 } from '@/lib/vacancy-filters';
 import { navigateVacancies } from '@/lib/vacancy-navigation';
-import {
-  resolveVerticalFilter,
-  type VerticalOption,
-} from '@/lib/vertical-filter';
+import { ALL_VERTICALS, type VerticalOption } from '@/lib/vertical-filter';
 import { VerticalSwitcher } from './vertical-switcher';
 
-/** On «Вакансії» the switcher mirrors the URL filter and writes to it, so it can never disagree with the page's own «Вертикаль» control (D83). */
+/** The vacancy URL remains authoritative even when its vertical is no longer accessible (D83, D150). */
 export function VacanciesVerticalSwitcher({
   verticals,
   onChange,
@@ -21,6 +19,7 @@ export function VacanciesVerticalSwitcher({
   verticals: readonly VerticalOption[];
   onChange: (value: string) => void;
 }) {
+  const t = useTranslations('vacancies');
   const searchKey = useSearchParams().toString();
   const filterVertical = useMemo(
     () =>
@@ -30,7 +29,9 @@ export function VacanciesVerticalSwitcher({
   return (
     <VerticalSwitcher
       verticals={verticals}
-      value={resolveVerticalFilter(filterVertical, verticals)}
+      value={filterVertical ?? ALL_VERTICALS}
+      showSingle
+      unknownLabel={t('unknownVertical')}
       onChange={(next) => {
         onChange(next);
         navigateVacancies(

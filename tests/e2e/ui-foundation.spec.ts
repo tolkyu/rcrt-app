@@ -2,10 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { E2E_ORIGIN, sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
-import { chooseOption, listboxOf, optionsOf } from '../support/select';
 
 const t = messages;
-const RADIX_SELECT_MARKER = 'data-radix-select-viewport';
 const THEME_COLOR = { light: '#ffffff', dark: '#161b25' } as const;
 const SUBTLE_FILL = {
   OPEN: { light: 'rgb(233, 247, 238)', dark: 'rgb(24, 56, 42)' },
@@ -326,151 +324,141 @@ test.describe('vacancy chips and the lazy tooltip [UI-F2]', () => {
   });
 });
 
-test.describe('Select in the vacancies filter [UI-F3]', () => {
+test.describe('Header vertical menu in the vacancies list [D150, UI-F3]', () => {
   test.use({ storageState: sessionFile('admin@demo') });
-
   const vertical = (page: Page) =>
-    page.getByLabel(t.vacancies.filterVertical, { exact: true });
+    page.locator('[data-app-header]').getByRole('button', {
+      name: new RegExp(`^${t.shell.verticalFilter.split('{name}')[0]}`),
+    });
+  const popup = (page: Page) => page.getByRole('menu');
+  const options = (page: Page) => page.getByRole('menuitemradio');
   const verticalParam = (page: Page) =>
     expect.poll(() => new URL(page.url()).searchParams.get('vertical'));
-  const UUID = /^[0-9a-f-]{36}$/;
-  const popup = (page: Page) => page.locator('[data-slot="select-content"]');
 
-  test('a pointer choice writes the vertical to the URL, «Усі» writes the explicit all and the field does not move', async ({
-    page,
-  }) => {
-    await openHydrated(page, '/vacancies');
-    const field = vertical(page);
-    const before = await field.boundingBox();
-    await chooseOption(page, field, 'Крипто');
-    await verticalParam(page).toMatch(UUID);
-    await expect(field).toHaveText('Крипто');
-    expect(await field.boundingBox()).toEqual(before);
-
-    await chooseOption(page, field, t.vacancies.all);
-    await verticalParam(page).toBe('all');
-    await expect(field).toHaveText(t.vacancies.all);
-    expect(await field.boundingBox()).toEqual(before);
-  });
-
-  test('Escape closes the list, keeps the filter and returns focus to the field', async ({
+  test('a pointer choice writes the vertical to the URL and «Усі» writes explicit all', async ({
     page,
   }) => {
     await openHydrated(page, '/vacancies');
     const field = vertical(page);
     await field.click();
-    await expect(listboxOf(page)).toBeVisible();
+    await page
+      .getByRole('menuitemradio', { name: 'Крипто', exact: true })
+      .click();
+    await verticalParam(page).toMatch(/^[0-9a-f-]{36}$/);
+    await expect(field).toHaveText('Крипто');
+    await field.click();
+    await page
+      .getByRole('menuitemradio', { name: t.shell.allVerticals, exact: true })
+      .click();
+    await verticalParam(page).toBe('all');
+    await expect(field).toHaveText(t.shell.allVerticals);
+  });
+
+  test('Escape closes the menu, preserves the filter and returns focus to its trigger', async ({
+    page,
+  }) => {
+    await openHydrated(page, '/vacancies');
+    const field = vertical(page);
+    await field.click();
+    await expect(popup(page)).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(listboxOf(page)).toHaveCount(0);
+    await expect(popup(page)).toHaveCount(0);
     await expect(field).toBeFocused();
-    await expect(field).toHaveText(t.vacancies.all);
+    await expect(field).toHaveText(t.shell.allVerticals);
     await verticalParam(page).toBeNull();
   });
 
-  test('keyboard: Tab reaches the field, ArrowDown opens it, arrows and Enter choose, type-ahead picks on the closed field', async ({
+  test('keyboard: ArrowDown opens the menu, arrows and Enter choose; typeahead moves within the open menu', async ({
     page,
     isMobile,
   }) => {
-    test.skip(isMobile, 'the keyboard contract is viewport independent');
+    test.skip(isMobile, 'keyboard contract is viewport independent');
     await openHydrated(page, '/vacancies');
-    await page
-      .getByRole('searchbox', { name: t.vacancies.searchLabel, exact: true })
-      .focus();
-    await page.keyboard.press('Tab');
     const field = vertical(page);
-    await expect(field).toHaveAttribute('data-state', 'closed');
-    await expect(field).toBeFocused();
-
+    await field.focus();
     await page.keyboard.press('ArrowDown');
-    await expect(listboxOf(page)).toBeVisible();
-    await expect(optionsOf(page).first()).toBeFocused();
-    // Radix moves focus in a timeout, so a second key sent before the first has landed targets the old option.
+    await expect(popup(page)).toBeVisible();
+    await expect(options(page).first()).toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await expect(optionsOf(page).nth(1)).toBeFocused();
+    await expect(options(page).nth(1)).toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await expect(optionsOf(page).nth(2)).toBeFocused();
-    await expect(optionsOf(page).nth(2)).toHaveText('Крипто');
+    await expect(options(page).nth(2)).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(listboxOf(page)).toHaveCount(0);
+    await expect(popup(page)).toHaveCount(0);
     await expect(field).toBeFocused();
-    await verticalParam(page).toMatch(UUID);
     await expect(field).toHaveText('Крипто');
-
-    // Playwright cannot press Cyrillic keys, so the key events Radix type-ahead listens to are dispatched.
-    await page.evaluate((typed) => {
-      for (const key of typed)
-        document.activeElement?.dispatchEvent(
-          new KeyboardEvent('keydown', { key, bubbles: true }),
-        );
-    }, 'Гем');
+    await verticalParam(page).toMatch(/^[0-9a-f-]{36}$/);
+    await page.keyboard.press('ArrowDown');
+    await expect(popup(page)).toBeVisible();
+    await expect(options(page).first()).toBeFocused();
+    await page.evaluate(() => {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Г', bubbles: true }),
+      );
+    });
+    await expect(
+      page.getByRole('menuitemradio', { name: 'Гемблінг', exact: true }),
+    ).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(field).toHaveText('Гемблінг');
-    await verticalParam(page).toMatch(UUID);
+    await expect(popup(page)).toHaveCount(0);
   });
 
-  test('touch: a tap opens the list, the field text is 16 px, options and the list fit a phone', async ({
+  test('touch: the header trigger and menu options are at least 44 px and fit the phone', async ({
     page,
     isMobile,
   }) => {
-    test.skip(!isMobile, 'touch targets are a phone contract');
+    test.skip(!isMobile, 'coarse touch targets are a phone contract');
     await openHydrated(page, '/vacancies');
     const field = vertical(page);
-    const metrics = await field.evaluate((node) => ({
-      height: node.getBoundingClientRect().height,
-      font: getComputedStyle(node).fontSize,
-    }));
-    expect(metrics.font).toBe('16px');
-    expect(metrics.height).toBeGreaterThanOrEqual(44);
-
+    expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await field.tap();
-    await expect(optionsOf(page)).toHaveText([
-      t.vacancies.all,
+    await expect(options(page)).toHaveText([
+      t.shell.allVerticals,
       'Гемблінг',
       'Крипто',
     ]);
     await popup(page).evaluate((node) =>
       Promise.all(node.getAnimations().map((animation) => animation.finished)),
     );
-    const heights = await optionsOf(page).evaluateAll((nodes) =>
+    const heights = await options(page).evaluateAll((nodes) =>
       nodes.map((node) => node.getBoundingClientRect().height),
     );
     expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
-    const box = await popup(page).boundingBox();
-    const viewport = page.viewportSize()!;
-    expect(box!.x).toBeGreaterThanOrEqual(0);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
-
-    await page.getByRole('option', { name: 'Крипто', exact: true }).tap();
-    await expect(listboxOf(page)).toHaveCount(0);
-    await verticalParam(page).toMatch(UUID);
+    const box = (await popup(page).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await page
+      .getByRole('menuitemradio', { name: 'Крипто', exact: true })
+      .tap();
+    await expect(popup(page)).toHaveCount(0);
     await expect(field).toHaveText('Крипто');
   });
 
-  test('the Radix Select chunk is not requested on page load and arrives on the first hover', async ({
+  test('the vertical menu chunk is deferred until its trigger is hovered or focused', async ({
     page,
+    isMobile,
   }) => {
+    test.skip(isMobile, 'hover preload is a fine-pointer contract');
     const scripts: string[] = [];
     page.on('request', (request) => {
       if (/^\/_next\/static\/.*\.js$/.test(new URL(request.url()).pathname))
         scripts.push(request.url());
     });
-    const hasSelectCode = async (url: string) =>
+    const hasMenu = async (url: string) =>
       (await (await page.request.get(url)).text()).includes(
-        RADIX_SELECT_MARKER,
+        '("verticalFilterTitle")',
       );
-
     await openHydrated(page, '/vacancies');
     const onLoad = scripts.length;
     expect(onLoad).toBeGreaterThan(0);
-    expect(await Promise.all(scripts.map(hasSelectCode))).not.toContain(true);
-
+    expect(await Promise.all(scripts.map(hasMenu))).not.toContain(true);
     await vertical(page).hover();
     await expect
       .poll(async () =>
-        (await Promise.all(scripts.slice(onLoad).map(hasSelectCode))).some(
-          Boolean,
-        ),
+        (await Promise.all(scripts.slice(onLoad).map(hasMenu))).some(Boolean),
       )
       .toBe(true);
-    await expect(listboxOf(page)).toHaveCount(0);
+    await expect(popup(page)).toHaveCount(0);
   });
 });

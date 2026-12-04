@@ -240,7 +240,15 @@ test('/ lands on the first visible section and the shell exposes skip link and u
   await skip.press('Enter');
   await expect(page.locator('#main')).toBeFocused();
 
-  await page.getByRole('button', { name: t.shell.userMenu }).click();
+  const userMenu = page.getByRole('button', { name: t.shell.userMenu });
+  await expect
+    .poll(() =>
+      userMenu.evaluate((node) =>
+        Object.keys(node).some((key) => key.startsWith('__reactProps$')),
+      ),
+    )
+    .toBe(true);
+  await userMenu.click();
   const menu = page.getByRole('menu');
   await expect(
     menu.getByRole('menuitem', { name: t.nav.profile, exact: true }),

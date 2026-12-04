@@ -97,13 +97,12 @@ export function AppShell({
   );
 
   const switcherKind: SwitcherKind | null =
-    verticals.length === 0
-      ? null
-      : pathname === '/'
+    pathname === '/vacancies'
+      ? 'vacancies'
+      : pathname === '/' && verticals.length > 1
         ? 'dashboard'
-        : pathname === '/vacancies'
-          ? 'vacancies'
-          : null;
+        : null;
+  const mobileVertical = switcherKind === 'vacancies';
 
   const toggleCollapsed = () => {
     const next = !collapsed;
@@ -178,12 +177,20 @@ export function AppShell({
           <Link
             href="/"
             aria-label={t('homeLink')}
-            className="flex min-h-11 items-center rounded-md md:hidden"
+            className={cn(
+              'flex min-h-11 items-center rounded-md md:hidden',
+              mobileVertical && 'w-11 shrink-0 justify-center',
+            )}
           >
-            <BrandMark />
+            <BrandMark withWordmark={!mobileVertical} />
           </Link>
           {switcherKind && (
-            <div className="hidden md:block">
+            <div
+              className={cn(
+                'hidden min-w-0 md:block',
+                mobileVertical && 'flex flex-1 items-center md:flex-none',
+              )}
+            >
               <HeaderSwitcher
                 kind={switcherKind}
                 verticals={verticals}
@@ -192,7 +199,7 @@ export function AppShell({
               />
             </div>
           )}
-          <div className="ml-auto flex items-center gap-1 md:gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-2">
             <ThemeToggle />
             <UserMenu />
           </div>

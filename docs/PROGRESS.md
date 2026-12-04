@@ -1,5 +1,19 @@
 # PROGRESS
 
+## Phase 2 continuation — 2026-12-04 (Codex)
+
+- PR #27 on `053991b` passed all 13 hosted checks. Header captures/gallery, code/security and scoped visual checks are published. Local 984-case matrix is complete: **925 pass, 59 existing conditional skips**, no remaining cases or unresolved post-repair test failures. Initial failures and focused corrections remain recorded. Final readiness-test/QA checkpoint needs fresh CI after push; application source is unchanged, no full local repetition.
+- Account-menu navigation test now waits for actual trigger hydration; focused desktop/mobile pass. Early user-menu interaction remains a separate unconfirmed Phase 2 concern, not a product-repair claim.
+- Draft PR #28 pushed `df2512a`; static/tests/quality pass, browser/performance jobs skipped. Original repaired maximum-CLS comparison still fails. Forty diagnostic visits explain common baseline footer shifts only; no acceptance waiver.
+- M7-R2 isolated in `m7-verify` / `tolkyu/m7-r2`: 75 focused units/typecheck/lint and independent code/security reviews pass; baseline geometry/build/browser execution is starting under the shared lock. Its list-screen matrix is 25 files / 946 collected cases, not passes. No third PR, Phase 3 or VAC-01-2 B advance. [Current handoff](CLAUDE_HANDOFF.md).
+
+## Phase 2 recovery — 2026-12-03 (Codex)
+
+- PR #26 tooling repair merged as `c2b876b`; PR #25 published operational-fields API merged as `3052028`. Each PR passed all 13 hosted checks, including desktop/mobile E2E, Newman and performance. Post-merge main CI `47114960801` passed on `3052028`.
+- M7-R1 restores D150 in `tolkyu/m7-resume`: one header vertical filter on desktop/phone, truthful unavailable-vertical label and retry after a failed lazy import. Independent code/security reviews and focused units/typecheck/lint/format passed. Fresh production build/size passed; the 28-file/984-case shared-screen browser matrix is running in serial batches. Original stopped M7 source and approximately 876 PNG changes are preserved untouched.
+- Hydration conditions repair passed independent code review, 32 focused tests and four held-chunk cases. Fresh production build/size passed. The repaired 80/80 comparison passes 7/8 groups, including both previously failed timing gates; create/desktop maximum CLS now fails (0.00365034 baseline, 0.00488035 fixed). Shift-source diagnosis is next; no performance acceptance or causal speedup claim. Historical failures are retained. No Phase 3 or VAC-01-2 B work started.
+- Current handoff: [CLAUDE_HANDOFF](CLAUDE_HANDOFF.md). M7 execution evidence: [QA](qa-m7-r1.md). No deployment.
+
 ## VAC-01-2 A - coordinator checkpoint, 2026-12-02
 
 - PR #25 adds the published operational-fields command, strict purgeable old/new storage and sanitized audit projection; no migration, UI, timeline reader or purge/restore procedure. ADR-022 and [evidence](vacancy-published-edit-contract.md) describe the boundaries.

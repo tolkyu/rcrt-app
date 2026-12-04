@@ -268,7 +268,6 @@ test.describe('admin@demo states', () => {
     page,
     isMobile,
   }, testInfo) => {
-    test.skip(isMobile, 'the header vertical switcher is hidden on mobile');
     await freezeClock(page);
     const crypto = VISIBLE_VACANCIES['admin@demo'].filter(
       (position) => demoVacancy(position).vertical === 'crypto',
@@ -305,7 +304,7 @@ test.describe('admin@demo states', () => {
       await captureScreen(
         page,
         testInfo,
-        `32-admin-vacancies-header-vertical-crypto-desktop-${theme}.png`,
+        `32-admin-vacancies-header-vertical-crypto-${viewportOf(testInfo)}-${theme}.png`,
         'phase-2',
       );
     });
