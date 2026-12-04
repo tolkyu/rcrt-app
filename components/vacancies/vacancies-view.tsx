@@ -22,7 +22,7 @@ import { EmptyState } from '@/components/states/empty-state';
 import { SectionError } from '@/components/states/section-error';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { FilterBar, FilterBarResults } from '@/components/ui/filter-bar';
+import { FilterBarResults } from '@/components/ui/filter-bar';
 import { FilterChips } from '@/components/ui/filter-chips';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -283,23 +283,12 @@ export function VacanciesView({
           ) : undefined
         }
       />
-      <FilterBar
-        label={t('filtersLabel')}
-        reset={
-          filtered &&
-          !emptyResult && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="min-h-11"
-              onClick={reset}
-            >
-              {t('resetFilters')}
-            </Button>
-          )
-        }
+      <section
+        aria-label={t('filtersLabel')}
+        data-slot="filter-bar"
+        className="mb-4 flex min-w-0 flex-wrap items-end gap-3"
       >
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex w-full min-w-0 flex-col gap-1 lg:w-72 lg:shrink-0">
           <Label htmlFor="vacancies-search" className="text-xs">
             {t('searchLabel')}
           </Label>
@@ -333,7 +322,7 @@ export function VacanciesView({
           }
         />
         <FilterChips
-          className="md:col-span-2"
+          className="w-full min-w-0 lg:w-auto lg:flex-1"
           label={t('filterStatus')}
           value={filters.status ?? ''}
           onValueChange={(value) =>
@@ -347,7 +336,19 @@ export function VacanciesView({
           }
           options={statusOptions}
         />
-      </FilterBar>
+        {filtered && !emptyResult && (
+          <div className="w-full">
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              onClick={reset}
+            >
+              {t('resetFilters')}
+            </Button>
+          </div>
+        )}
+      </section>
       <DraftLeaveProvider value={draftLeave}>
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0">

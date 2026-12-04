@@ -74,6 +74,30 @@ describe('list beside the preview at 1280-1720 px [VAC-04, M5]', () => {
     expect(title).toContain('xl:max-2xl:min-w-48');
   });
 
+  it('omits team-lead identity only for the server-selected role view, in rows and loading state', () => {
+    const props = list().props;
+    const teamLead = {
+      id: crypto.randomUUID(),
+      fullName: 'Тестовий тімлід',
+      isActive: true,
+    };
+    mount(
+      createElement(VacanciesList, {
+        ...props,
+        items: [shareVacancy({ teamLead })],
+        showTeamLead: false,
+      }),
+    );
+    expect(
+      screen.queryByRole('columnheader', { name: t.columns.teamLead }),
+    ).toBeNull();
+    expect(screen.queryByText(teamLead.fullName)).toBeNull();
+    cleanup();
+    mount(createElement(RowSkeleton, { count: 1, showTeamLead: false }));
+    expect(document.querySelectorAll('thead th')).toHaveLength(6);
+    expect(document.querySelectorAll('tbody td')).toHaveLength(6);
+  });
+
   it('keeps row actions pinned on an opaque background', () => {
     mount(list());
     const head = headCell(t.columns.preview).className;

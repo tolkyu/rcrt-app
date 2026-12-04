@@ -1,5 +1,10 @@
 # PROGRESS
 
+## M7-R2 final local acceptance — 2026-12-04 (Codex)
+
+- Final shared-screen union: **883 PASS / 63 conditional SKIP, 946 unique cases**; no unresolved test failure. Independent code/security/performance reviews and scoped eight-image visual review pass. Initial failures and focused repairs remain documented in [QA](qa-m7-r2.md).
+- Eight final images and their paired latest copies published with the current gallery; gallery generation, document formatting and diff checks pass. Application source is unchanged from the tested artifact. Final-head hosted CI remains a merge gate; hydration PR #28 retains its failed CLS gate.
+
 ## Phase 2 continuation — 2026-12-04 (Codex)
 
 - PR #27 on `053991b` passed all 13 hosted checks. Header captures/gallery, code/security and scoped visual checks are published. Local 984-case matrix is complete: **925 pass, 59 existing conditional skips**, no remaining cases or unresolved post-repair test failures. Initial failures and focused corrections remain recorded. Final readiness-test/QA checkpoint needs fresh CI after push; application source is unchanged, no full local repetition.

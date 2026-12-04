@@ -120,18 +120,19 @@ export const VacanciesList = memo(function VacanciesList({
                     'border-border border-b align-middle last:border-0',
                     urgentRow(vacancy, selected) ??
                       (selected
-                        ? 'bg-primary-subtle shadow-[inset_2px_0_0_0_var(--brand)]'
+                        ? 'bg-accent shadow-[inset_3px_0_0_0_var(--primary)]'
                         : 'bg-surface hover:bg-surface-muted active:bg-surface-muted'),
                   )}
                 >
-                  <th scope="row" className="px-4 py-3 text-left font-normal">
+                  <th scope="row" className="px-4 py-2 text-left font-normal">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <Link
                           href={`/vacancies/${vacancy.id}`}
                           prefetch={false}
                           data-vacancy-link={vacancy.id}
-                          className="text-foreground inline-flex min-h-6 rounded-sm font-semibold [overflow-wrap:anywhere] hover:underline"
+                          title={vacancy.title}
+                          className="text-foreground line-clamp-3 min-h-6 min-w-0 rounded-sm text-sm leading-5 font-semibold [overflow-wrap:anywhere] hover:underline"
                         >
                           {vacancy.title}
                         </Link>
@@ -143,24 +144,24 @@ export const VacanciesList = memo(function VacanciesList({
                       </span>
                     </div>
                   </th>
-                  <td className="px-4 py-3 break-words xl:max-[1600px]:hidden">
+                  <td className="px-4 py-2 break-words xl:max-[1600px]:hidden">
                     {vacancy.vertical.name}
                   </td>
                   {showTeamLead && (
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-2">
                       <TeamLead vacancy={vacancy} />
                     </td>
                   )}
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-2">
                     <RecruiterCell
                       vacancy={vacancy}
                       verticals={selfAssignVerticals}
                     />
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-2">
                     <VacancyStatus status={vacancy.status} />
                   </td>
-                  <td className="text-muted-foreground px-4 py-3 whitespace-nowrap tabular-nums xl:max-[1720px]:hidden">
+                  <td className="text-muted-foreground px-4 py-2 whitespace-nowrap tabular-nums xl:max-[1720px]:hidden">
                     <OpenedAt
                       at={vacancy.openedAt}
                       draft={vacancy.status === 'DRAFT'}
@@ -168,7 +169,7 @@ export const VacanciesList = memo(function VacanciesList({
                   </td>
                   <td
                     className={cn(
-                      'sticky right-0 z-10 bg-inherit px-2 py-3',
+                      'sticky right-0 z-10 bg-inherit px-2 py-1',
                       !menuColumn && 'hidden xl:table-cell',
                     )}
                   >
