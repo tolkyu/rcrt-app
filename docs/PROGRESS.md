@@ -2,8 +2,9 @@
 
 ## M7 delivery and C1 recovery checkpoint — 2026-12-04 (Codex)
 
-- M7-R2 PR #29 merged as `0bdfa23` after all 13 hosted checks passed on final `8c45c61` (`47328909218`). Post-merge main CI `47331211915` is running. Local 946-case union and eight-image visual acceptance remain complete; no repeated local suite.
+- M7-R2 PR #29 merged as `0bdfa23` after all 13 hosted checks passed on final `8c45c61` (`47328909218`). Post-merge main CI `47331211915` also passed all 13 checks. Local 946-case union and eight-image visual acceptance remain complete; no repeated local suite.
 - C1-R1 transport checkpoint pushed `591430a`, with 177/177 units, typecheck/lint/format and independent critical code/security/QA PASS. QA added 15 scenarios / 16 real loopback HTTP requests. Main integrated conflict-free into the recovery branch at `746b49c`; no route consumer or standalone main merge. [R1 evidence](https://github.com/tolkyu/rcrt-app/blob/591430a/docs/c1-ui-recovery-r1.md), [next bounded plan](https://github.com/tolkyu/rcrt-app/blob/3e3c41e/docs/architecture/c1-ui-r2-integration-plan.md).
+- C1-R2-A pushed `ebb17ea`: candidate-local access controller, 26 final mounted cases PASS plus 81 unchanged earlier passes, final static gates and independent critical code/security/QA PASS (distinct 3/2/3 proofs). Initial added-entry and local-reset failures and focused repairs retained. [Evidence/limits](https://github.com/tolkyu/rcrt-app/blob/ebb17ea/docs/c1-ui-recovery-r2a.md). No route/UI exposure; R2-B/C/D and real browser/bundle gates remain open.
 - Read-only [M8/F10 diagnostic](ux/m8-f10-baseline.md) reproduces 40×44 coarse-table actions at 768px and initial mobile sticky-action occlusion. Product code is unchanged; M8 implementation remains next.
 - Hydration PR #28 retains its failed original CLS gate. No Phase 3, VAC-01-2 B, data reset or deployment. [Current handoff](CLAUDE_HANDOFF.md).
 
