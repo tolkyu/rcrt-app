@@ -230,7 +230,7 @@ export function PositionCards({ groups, grouped, handlers }: ListProps) {
           {grouped && (
             <GroupTitle
               group={group}
-              className="bg-background sticky top-(--shell-header) z-10 py-2"
+              className="bg-background py-2 [overflow-wrap:anywhere]"
             />
           )}
           {grouped && group.items.length === 0 && (

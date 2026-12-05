@@ -350,103 +350,117 @@ export function PositionsView({
 
   return (
     <>
-      <Link
-        href={listHref}
-        className={cn(
-          buttonVariants({ variant: 'ghost', size: 'md' }),
-          'mb-2 -ml-3 h-11 text-sm',
-        )}
+      <div
+        data-slot="positions-page"
+        className="positions-pane:flex positions-pane:h-full positions-pane:min-h-0 positions-pane:flex-col positions-pane:[main:has(&)]:h-[calc(100dvh-var(--shell-header)-var(--chrome-bottom))] positions-pane:[main:has(&)]:min-h-0 positions-pane:[main:has(&)]:flex-none positions-pane:[main:has(&)]:p-0 contents max-md:[html:has(&)]:scroll-pt-[calc(var(--shell-header)+0.5rem)] max-md:[html:has(&)]:scroll-pb-2"
       >
-        <ChevronLeft aria-hidden="true" />
-        {t('backToVacancies')}
-      </Link>
-      <div className="max-w-5xl">
-        <PageHeader
-          title={t('title')}
-          subtitle={
-            selected
-              ? t('subtitleVertical', { vertical: selected.name })
-              : t('subtitle')
-          }
-          actions={
-            showCreate ? createButton('hidden h-10 md:inline-flex') : undefined
-          }
-        />
-      </div>
-      {(mfaLost || listLost === 'mfa') && (
-        <MfaRequiredAlert
-          message={t('errors.mfaRequired')}
-          next={`/vacancies/positions${searchKey ? `?${searchKey}` : ''}`}
-        />
-      )}
-      {listLost === null && (
-        <div className="max-w-5xl max-md:[html:has(&)]:scroll-pt-[calc(var(--shell-header)+2.5rem)] max-md:[html:has(&)]:scroll-pb-[calc(var(--chrome-bottom)+var(--sticky-bar-bottom)+0.5rem)]">
-          <section
-            aria-label={t('filtersLabel')}
-            className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-1"
-          >
-            {managedVerticals.length > 1 && (
-              <div className="w-full sm:w-64">
-                <FilterSelect
-                  label={t('filterVertical')}
-                  value={vertical}
-                  onChange={(value) => navigate({ vertical: value })}
-                >
-                  <option value={ALL_VERTICALS}>{t('allVerticals')}</option>
-                  {managedVerticals.map((entry) => (
-                    <option key={entry.id} value={entry.id}>
-                      {entry.name}
-                    </option>
-                  ))}
-                </FilterSelect>
-              </div>
+        <div
+          data-slot="positions-scrollport"
+          className="positions-pane:block positions-pane:min-h-0 positions-pane:flex-1 positions-pane:overflow-y-auto positions-pane:scroll-py-2 positions-pane:px-4 positions-pane:pt-6 positions-pane:pb-4 contents"
+        >
+          <Link
+            href={listHref}
+            className={cn(
+              buttonVariants({ variant: 'ghost', size: 'md' }),
+              'mb-2 -ml-3 h-11 text-sm',
             )}
-            <label className="flex min-h-11 items-center gap-2 text-sm">
-              <input
-                ref={inactiveToggle}
-                type="checkbox"
-                checked={showInactive}
-                onChange={(event) =>
-                  navigate({ inactive: event.target.checked })
-                }
-                className="accent-primary size-5"
-              />
-              {t('showInactive')}
-            </label>
-          </section>
-          <section
-            aria-label={t('listLabel')}
-            className={
-              hasRows && layout === 'cards'
-                ? undefined
-                : 'border-border bg-surface overflow-hidden rounded-xl border'
-            }
           >
-            {body}
-          </section>
-          {query.isError && data && (
-            <SectionError
-              onRetry={() => void query.refetch()}
-              retrying={query.isFetching}
+            <ChevronLeft aria-hidden="true" />
+            {t('backToVacancies')}
+          </Link>
+          <div className="max-w-5xl">
+            <PageHeader
+              title={t('title')}
+              subtitle={
+                selected
+                  ? t('subtitleVertical', { vertical: selected.name })
+                  : t('subtitle')
+              }
+              actions={
+                showCreate
+                  ? createButton('hidden h-10 md:inline-flex')
+                  : undefined
+              }
+            />
+          </div>
+          {(mfaLost || listLost === 'mfa') && (
+            <MfaRequiredAlert
+              message={t('errors.mfaRequired')}
+              next={`/vacancies/positions${searchKey ? `?${searchKey}` : ''}`}
             />
           )}
-          <p role="status" className="text-muted-foreground mt-4 text-sm">
-            {visibleCount > 0 ? t('shown', { count: visibleCount }) : null}
-          </p>
-          <p className="text-muted-foreground mt-2 flex items-start gap-2 text-sm">
-            <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            {t('permanentNote')}
-          </p>
-          {showCreate && (
-            <div
-              ref={stickyCreate}
-              className="sticky bottom-[calc(var(--chrome-bottom)+0.5rem)] z-10 mt-4 md:hidden"
-            >
-              {createButton('h-12 w-full shadow-md')}
+          {listLost === null && (
+            <div className="max-w-5xl">
+              <section
+                aria-label={t('filtersLabel')}
+                className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-1"
+              >
+                {managedVerticals.length > 1 && (
+                  <div className="w-full sm:w-64">
+                    <FilterSelect
+                      label={t('filterVertical')}
+                      value={vertical}
+                      onChange={(value) => navigate({ vertical: value })}
+                    >
+                      <option value={ALL_VERTICALS}>{t('allVerticals')}</option>
+                      {managedVerticals.map((entry) => (
+                        <option key={entry.id} value={entry.id}>
+                          {entry.name}
+                        </option>
+                      ))}
+                    </FilterSelect>
+                  </div>
+                )}
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <input
+                    ref={inactiveToggle}
+                    type="checkbox"
+                    checked={showInactive}
+                    onChange={(event) =>
+                      navigate({ inactive: event.target.checked })
+                    }
+                    className="accent-primary size-5"
+                  />
+                  {t('showInactive')}
+                </label>
+              </section>
+              <section
+                aria-label={t('listLabel')}
+                className={
+                  hasRows && layout === 'cards'
+                    ? undefined
+                    : 'border-border bg-surface overflow-hidden rounded-xl border'
+                }
+              >
+                {body}
+              </section>
+              {query.isError && data && (
+                <SectionError
+                  onRetry={() => void query.refetch()}
+                  retrying={query.isFetching}
+                />
+              )}
+              <p role="status" className="text-muted-foreground mt-4 text-sm">
+                {visibleCount > 0 ? t('shown', { count: visibleCount }) : null}
+              </p>
+              <p className="text-muted-foreground mt-2 flex items-start gap-2 text-sm">
+                <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                {t('permanentNote')}
+              </p>
             </div>
           )}
         </div>
-      )}
+        {listLost === null && showCreate && (
+          <div
+            data-slot="positions-footer"
+            className="positions-pane:shrink-0 positions-pane:px-4 py-2 md:hidden"
+          >
+            <div ref={stickyCreate}>
+              {createButton('h-12 w-full shadow-md')}
+            </div>
+          </div>
+        )}
+      </div>
       {dialog?.kind === 'name' && (
         <PositionNameDialog
           key={dialog.target?.id ?? 'new'}

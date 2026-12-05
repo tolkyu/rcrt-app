@@ -17,4 +17,10 @@
 - Temporary DOM/CSS prototype1 PASS at390×844,320×568,390×400,767×320,767×280,768×1024,1024×900: initial axe violations0; ordinary scrolling reaches all16 actions; forward Tab16 at every size and reverse Tab16 at mobile sizes; no hit-test failures or horizontal overflow. Normal phone mode has zero outer document scroll and one local scrollport; short landscape uses one document scroller. This is **prototype evidence**, not proof of a built React implementation.
 - Private ignored evidence remains in sibling `m8-detail/.cache/m8-runtime/positions-*`; source/data untouched by those probes. First initial-overlap repair candidate passed; further product work must retain original failures and the two-repair cap.
 
-Next: implement/review the proven R2 layout, build and measure the fresh artifact under the shared lock, then validate actual React/dialog/focus/navigation behavior and the full positions matrix. Only two PRs may be open; M8-A PR31 and hydration PR28 currently occupy both slots. Keep this branch separate until its gates and publication slot are ready.
+## R2 source and fresh build complete
+
+- Implemented the proven one-scrollport/flow-footer layout, mobile static group headings and a scoped six-line CSS variant; shared shell/hook/state/handlers unchanged. Independent code and security source review PASS. One confirmed local-overflow blocker was fixed only in the mobile group heading, with canonical worst-name regression coverage.
+- Fresh build and size exits0; artifact `WnvZD_uSc2cJEFY_J_DpC`, positions163.71kB gzip/180kB cap. Installed CSS/manifest independently verified; no runtime performance claim. Engineer47units/typecheck/lint/format and final new-test static gates PASS.
+- Geometry spec358lines,36 cases per normal project; complete B inventory170 collected, zero actual B browser executions. Old A server cannot establish B acceptance. [Source/build review](review-m8-b.md), [QA](qa-m8-b.md).
+
+Next: the owner starts the fresh B artifact because automatic approval rejected server launches. Then run actual React geometry/dialog/focus/navigation and the complete170-case matrix, captures/UX and remaining gates. Only two PRs may be open; M8-A PR31 and hydration PR28 currently occupy both slots. Keep this branch separate until its gates and publication slot are ready.
