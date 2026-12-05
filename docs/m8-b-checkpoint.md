@@ -30,4 +30,10 @@
 - Fresh combined build and size exits0; artifact `hdkvuI4jsm-fYpZuz0us2`, logs `.cache/m8b-runtime/combined-{build,size}.log`. The earlier B-only artifact is superseded for runtime acceptance.
 - Owner instructed to switch manually from A to B only after this build completed. A PID18592 still served3100 at the last observation; no B runtime acceptance yet. Automatic server launches remain rejected by approval review (`blocked by policy`); no alternate launch was attempted.
 
-Next: verify the owner-started combined B artifact, then run actual React geometry/dialog/focus/navigation and the complete170-case matrix, captures/UX and remaining gates. PR31 is merged, leaving one draft publication slot beside hydration PR28. B remains separate until its gates pass.
+## Actual local gates complete
+
+- Exact B artifact verified on the owner-started server. All170 distinct cases PASS, no skip/failure/missing/duplicate IDs or repeated passes; root independently reconciled the raw ledger. Geometry72 includes initial axe, targets, ordinary scrolling, focus and dialog lifecycle. One named pending-MFA fixture renewed; no reset/reseed.
+- Six approved PNG pairs match latest copies; independent UX PASS. Five initial captures and one ordinary-scrolled inactive mobile image show both initial separation and Activate. Initial inactive image retained privately. Gallery regenerated; no extra screenshot permutations.
+- Bounded actual runtime observations: real SSR and post-hydration300 rows error-free at390/768/1440 with correct native scroll. Original detached-SSR fixture418 and failed first visibility event retained; repair2 PASS. Large synthetic desktop replacement shifts0.605642/0.461592 remain a limitation, not general CLS/capacity acceptance. Hosted performance gate remains required. [Performance](perf/review-m8-b.md).
+
+Next: publish this evidence to draft PR32, wait current draft checks green, then ready/full hosted CI before an authorized merge commit. Local slice gates complete within recorded limits; no deployment or whole-M8 acceptance. C combined artifact is separately ready for its owner-started server and64-case matrix. PR28/32 occupy the two publication slots.
