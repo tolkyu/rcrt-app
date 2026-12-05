@@ -49,7 +49,17 @@ Root owns artifact binding, live GO, the separate initial geometry checks and au
 
 Root completed the combined B+C build at `0dc7e22`, exact artifact `DFu8T3DkqpeEbrYjP4Zcd`,19:24UTC, build/config/size exits0. Request162.12kB and positions163.71kB gzip, both180kB caps. The private runner ledger is now bound to this artifact/head; its original64 IDs and unbound ledger are retained. No recollection or case execution. Guards still require exact `M8C_ROOT_GO` plus live manifest200 before browser work. Owner switch requested; manifest404 at last root observation means runtime remains unrun. Original standalone `gQKSYprxcBkbRA2LgDyr_` is historical and must not be used for combined acceptance.
 
+## Post-fix geometry and capture helper prepared
+
+Ignored `request-geometry-capture.mjs` has separate `geometry` / `capture` modes. Both refuse absent or mismatched exact root GO, require live combined manifest200 and a valid existing TL session, use a bounded atomic shared lock, abort all mutating requests and retain page/HTTP errors without filtering. It performs no SSR/query detachment. No mode was executed during preparation.
+
+- Geometry:320x568,390x844,720x900 mobile48px and1440x900 fine-pointer40px; initial footer/native control rectangles, horizontal overflow, ordinary wheel plus actual forward/reverse Tab through comment/exit/submit, center hit-testing, viewport/footer/navigation bounds and painted focus indicators. Reflow is not actual browser zoom.
+- Capture: additional `M8C_CAPTURE_GO` and completed64-case reconciliation required. Exactly three approved new phase-2/latest names: `95-team-lead-vacancy-request-form-{desktop-light,desktop-dark,mobile-light}.png`. Original `captureScreen` uses `deviceViewport:true`, fixed clock, reduced motion and font/animation settling. Parent owns gallery metadata/regeneration. No PNG was written during preparation.
+- Source syntax check PASS; no install, server, browser, auth, database, request or test execution. The64 existing case IDs and prior successful unit/static gates were not repeated. Original pre-fix44px images and measurement remain in sibling B's private cache.
+
 ## Code quality (thermo-nuclear)
+
+Prepared gallery entry is retained privately in `.cache/m8c-qa-run/gallery-entry.patch`; apply only after the three approved request PNGs exist, then regenerate the gallery. The generator intentionally rejects missing files, so no incomplete gallery entry is published while C runtime is pending.
 
 Inspected only the current two-class product diff. Blocking findings:0. Non-blocking findings introduced by the slice:0. No new branch, wrapper, helper, cast, import, duplicated rule, shared-layer edit or file growth. The existing local responsive classes preserve `md:h-10`; root already reviewed the small non-risk diff. No application edits by QA.
 
