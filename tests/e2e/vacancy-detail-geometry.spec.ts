@@ -9,6 +9,7 @@ import messages from '../../messages/uk.json' with { type: 'json' };
 import { sessionFile, type E2EUser } from '../support/e2e-session';
 import { VACANCY_LOCATION_MAX } from '../../lib/vacancy-options';
 import { VACANCY_TITLE_MAX } from '../../lib/vacancy-limits';
+import { richTextDocSchema } from '../../lib/schemas/rich-text';
 import { openHydrated } from '../support/hydration';
 import { withOwner } from '../support/vacancy-request-db';
 import { addTeamFixture } from '../support/vacancy-team-db';
@@ -16,7 +17,7 @@ import { textDoc } from './support/vacancy-content';
 
 const t = messages.vacancies;
 const TOKEN = 'НаддовгийТокен'.repeat(18).slice(0, VACANCY_LOCATION_MAX);
-const DESCRIPTION = `Обов’язки медіабаєра 👩🏽‍💻 ${TOKEN}`;
+const DESCRIPTION = `Обов’язки медіабаєра 🚀 ${TOKEN}`;
 const test = base.extend<{
   vacancy: Awaited<ReturnType<typeof addTeamFixture>>;
 }>({
@@ -37,8 +38,8 @@ const test = base.extend<{
         (sql) => sql`
         update app.vacancy set salary_min_minor = 123456789,
           salary_max_minor = 987654321, salary_currency = 'USD',
-          location = ${TOKEN}, description_doc = ${sql.json(textDoc(DESCRIPTION))},
-          requirements_doc = ${sql.json(textDoc('Вимоги до кандидата: досвід та уважність.'))}
+          location = ${TOKEN}, description_doc = ${sql.json(richTextDocSchema.parse(textDoc(DESCRIPTION)))},
+          requirements_doc = ${sql.json(richTextDocSchema.parse(textDoc('Вимоги до кандидата: досвід та уважність.')))}
         where id = ${vacancy.id} and title = ${vacancy.title}`,
       );
       await run(vacancy);

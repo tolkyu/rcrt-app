@@ -1388,6 +1388,20 @@ groups2.push(
           heading: 'Можна редагувати: керівник рекрутингу',
         },
         {
+          file: '51-head-recruiter-vacancy-content-card-loading',
+          label: 'Керівник рекрутингу',
+          dir: VAC,
+          heading: 'Завантаження блока в широкій картці',
+          variants: ['desktop-light'],
+        },
+        {
+          file: '51-head-recruiter-vacancy-content-card-error',
+          label: 'Керівник рекрутингу',
+          dir: VAC,
+          heading: 'Помилка завантаження блока в широкій картці',
+          variants: ['desktop-light'],
+        },
+        {
           file: '51-admin-vacancy-content-card-editable',
           label: 'Адміністратор',
           dir: VAC,

@@ -1,5 +1,11 @@
 # PROGRESS
 
+## M8-A resumed runtime — 2026-12-05 (Codex)
+
+- Owner manually started the frozen artifact after server-launch approval rejection. Geometry9 PASS, names/40 keyboard-focus checks PASS;13 changed captures/latest pairs and independent scoped visual review PASS. Production source/artifact unchanged. One illegal-emoji fixture repair and one native-radio diagnostic correction retain original failure evidence; no product repair.
+- QA inventory expanded to44 whole files/1276 unique cases for default inspector consumers. All403 desktop cases reconcile to398PASS/5conditionalSKIP; remaining873 cases running serially. Counts are not overall acceptance. Scoped runtime perf is observational only; hydration PR28 failed gate stays open. [Review](review-m8-a.md), [QA](qa-m8-a.md), [handoff](CLAUDE_HANDOFF.md).
+- Draft PR31 remains unmerged; hosted draft static/tests/secrets/quality passed on c73ecfd, browser/perf skipped. Fresh full CI, remaining QA and M8-B/C are open. No deployment or Phase3 advance.
+
 ## M8-A source checkpoint — 2026-12-05 (Codex)
 
 - Implemented full-width detail/pending and xl 1:1.6 section grid, with unchanged inspector, action gates, labels and data behavior. Source-only code/security review PASS; 98 engineer units + distinct 5 code-review and 24 security cases PASS. Product static gates, fresh production build and all initial-JS caps PASS; card 167.7 kB gzip.

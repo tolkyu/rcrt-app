@@ -1,28 +1,31 @@
 # Handoff — current state only
 
-> Earlier checkpoints: [archive](archive/handoff-log.md). Read current GitHub state before continuing.
+> Earlier checkpoints: [archive](archive/handoff-log.md). Verify current GitHub state before continuing.
 
-## Checkpoint — 2026-12-05 (Codex, M8-A draft)
+## Checkpoint — 2026-12-05 (Codex, M8-A runtime in progress)
 
-Owner requested Phase 2 continuation at M8. Existing autonomous Phase 2/green-CI merge authorization persists; at most two open PRs, merge commits. No Phase 3 or VAC-01-2 B authorization. Preserve persistent data and stopped trees.
+Owner requested Phase 2 continuation at M8 and explicitly authorized necessary work. Existing autonomous Phase 2/green-CI merge authorization persists; at most two open PRs, merge commits. No Phase 3 or VAC-01-2 B authorization. Preserve persistent data and stopped trees.
 
-- Main `56d482d` and hosted run `47335621232` verified SUCCESS. M7 is complete; do not repeat its matrix.
-- **M8-A source implemented**, isolated `D:/orca/recruiting-app/m8-detail`, branch `tolkyu/m8-detail`: full-width detail/pending, xl 1:1.6 grid, 24 px gaps, urgency/team then conditions, readable full-width content. Inspector remains one column; actions/permissions/strings unchanged.
-- Engineer 98 units, independent code 5 mounted cases and security 24 denial/draft cases PASS; product typecheck/lint/format, production build exit 0 and all route size caps PASS. Card 167.7 kB gzip. [Review](review-m8-a.md), [QA](qa-m8-a.md), [performance scope](perf/review-m8-a.md).
-- **Runtime BLOCKED:** automatic command approval rejected hidden and foreground local server starts, giving only `blocked by policy`. No server was started and no alternative launch path attempted. Geometry/shared-screen E2E, captures, visual acceptance, zoom/focus/layout-stability checks remain unrun. Collected QA cases are not passes. Keep draft; no merge/deploy/M8 acceptance.
-- M8-B positions/F10 and M8-C visual inspection remain. [Plan](ux/m8-implementation-plan.md), [F10 baseline](ux/m8-f10-baseline.md). At coarse 768 px actions were 40×44; mobile sticky create initially obscured two action centers. No speculative fix.
-- C1 recovery remains separate, unexposed, latest known branch `tolkyu/c1-ui-recovery`; previous R2-A `ebb17ea` accepted only scoped controller work. Next R2-B validated consumer/raw-query generation disposal, then R2-C/D. Verify current branch before touching it; do not recreate accepted R0/R1/R2-A.
-- Hydration draft PR #28 `df2512a` still blocked by original repaired maximum-CLS gate. Its draft static/test successes do not close browser/performance gates. No new hydration changes.
+- **M7 COMPLETE.** Main `56d482d`, hosted run `47335621232` verified SUCCESS before M8. Do not repeat completed M7 work.
+- **M8-A source complete/reviewed**, `D:/orca/recruiting-app/m8-detail`, branch `tolkyu/m8-detail`, draft PR #31. Published implementation `c73ecfd`; local test repair/captures/reports extend it. Full-width detail/pending, xl 1:1.6 grid/gap24, readable content; inspector/actions/permissions/strings unchanged.
+- Engineer98 units, independent code5 and security24 cases PASS; static/typecheck/build exit0 and all route JS caps PASS (card167.7 kB gzip). Product source remains frozen at the original artifact `roLnFUaaaaUX_gJJcFyMg`.
+- **SERVER BLOCK RESOLVED BY OWNER:** automatic approval rejected local server starts. Owner manually started exact artifact on3100/PID18592; it remains running and must not be stopped by an agent. Do not retry another launch path. No3101 needed by this selected scope.
+- Geometry9/9 PASS after one test-only ZWJ fixture repair/canonical schema guard. Original500 retained. Names/keyboard supplement PASS: bounded names <=120 chars, 40 real Tab-focus checks at320/390/720/1024/1440. Initial sr-only-radio hit-test assumption corrected to painted label with2pxfocus outline; no product fix.
+- **QA matrix44 whole files/1276 unique cases.** All403desktop completed=398PASS/5conditionalSKIP; remaining873 mobile/request cases running. Use saved per-case ledger, never repeat passes. The original32/37-file inventories were expanded for default inspector consumers. See [QA](qa-m8-a.md); collection is not execution.
+- **13 changed PNGs**, latest pairs match; gallery regenerated. Independent visual PASS covers initial11 and two private-state appendix images. Private CANCELLED image is a visible-DTO fixture, not an actual transition proof. [UX](ux/review-m8-a.md).
+- Scoped runtime/performance observations PASS in short readiness windows, with explicit limits; no speedup/general CLS/latency claim. Actual browser zoom and physical-phone checks remain owner-run. [Source review](review-m8-a.md), [performance](perf/review-m8-a.md).
+- Hosted draft CI on `c73ecfd` passed static/tests/secrets/quality; browser/performance jobs skipped by policy. Current local checkpoint and remaining acceptance need fresh CI. Keep draft, no merge/deploy/M8 acceptance yet.
+- **M8-B/C next:** positions/F10 and visual inspection remain by [plan](ux/m8-implementation-plan.md). C1-R2-B stays separate/unexposed; verify its live branch. Hydration draft PR #28 `df2512a` retains its failed original maximum-CLS gate. No new changes to those streams.
 
 ## Next
 
-1. Resolve server-execution approval block or obtain an owner-started test server for this exact artifact; reuse private sessions and validate them first. Run new geometry then complete the QA inventory serially under the shared lock. Retain original failures, at most two repairs per failure; do not count collection as execution.
-2. Complete scoped UX/performance/browser/capture gates and hosted CI before ready/merge. Continue M8-B/C by dependencies; no M9 advance yet.
-3. Resume separate C1 and hydration streams from verified checkpoints, preserving scope boundaries.
+1. Continue only missing case IDs from `.cache/m8-qa-prep/reconciliation.json` against `collection-final.json`; 44files/1276cases. Runner: one worker/no-deps/maxfail1/global540000, assertions-only PNG mode. Native PowerShell script execution was disabled; use direct CLI plus inline atomic lock, never change ExecutionPolicy.
+2. Resolve unexpected failures with retained originals and at most two repairs per failure. At cohort boundaries serialize auth `/me` and save refreshed private cookies on200; renew only named401 fixtures, normal Admin TOTP before pending aal1. Never reset/reseed/delete rate-limit rows.
+3. Finalize QA/UX/performance evidence, push clean checkpoint, complete hosted full CI before ready/merge. M8-B/C follow; no M9/Phase3 advance.
 
 ## Resources
 
-- Root edit lease `codex-m8-20261205` releases after pushed checkpoint. Shared `D:/recruiting-wt/.integration.lock` absent after successful build; no owned application server. Fresh artifact and logs in ignored `.next` / `.cache/m8-runtime`.
-- Private `.env` and `.playwright-auth` copied from m7-verify; no secrets published. Persistent Supabase 55322 preserved, no reset/reseed/rate-limit deletion. Disposable integration DB55332 not used; migration0018 remains reserved.
-- Old M7 dirty source/~876 PNGs, candidate WIP and unrelated larvacean D137 file untouched. No screenshot changes.
-- MEDIUM/standard visual risk; at most two active workers, no nested agents. Usage/cost unknown; no savings claim.
+- Root checkout lease `codex-m8-runtime-20261205` remains active during resumed work. Shared file lock `D:/recruiting-wt/.integration.lock` is atomically created per bounded phase and released afterwards. Never steal it.
+- Owner server18592/3100 preserved. Ignored `.next`, `.cache/m8-*`, `.playwright-auth`, `.env` hold local runtime/private evidence. Persistent Supabase55322 preserved; disposable55332 unused; migration0018 reserved.
+- An earlier QA worker hit a usage limit; a new bounded QA worker resumed saved results. No source/product escalation or repeated passing suite. At most two active workers/no nesting; usage/cost unknown.
+- Original M7 dirty source/~876 PNGs, candidate WIP and unrelated larvacean D137 document untouched.
