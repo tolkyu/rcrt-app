@@ -1,6 +1,6 @@
 # M8-A QA — detail layout
 
-STATUS: NEEDS_REVIEW. Runtime in progress; geometry **9/9 PASS**, complete normal-desktop matrix **398 PASS / 5 conditional SKIP (403 identities)**. Mobile/request runtime and final acceptance remain open.
+STATUS: NEEDS_REVIEW. Full shared-screen matrix complete: **1182 PASS / 94 declared conditional SKIP, 1276 unique identities across 44 files**; geometry **9/9 PASS**. No missing, duplicate or unresolved failing case. Coordinator owns final M8-A acceptance and hosted gates; remaining evidence limits are explicit below.
 
 - Checkout `D:/orca/recruiting-app/m8-detail`, branch `tolkyu/m8-detail`, base `56d482d`; MEDIUM complexity, standard visual risk. Initial root lease `codex-m8-20261205`, resumed runtime lease `codex-m8-runtime-20261205`; no separate worker lease, nested agents, commit or push.
 - QA owns only `tests/e2e/vacancy-detail-geometry.spec.ts`, this report and ignored `.cache/m8-qa-*` evidence. Product files belong to the engineer. Private sessions/environment were copied by the coordinator. Authorized exact named setup renewals and scoped test fixtures were used during resumed runtime; no server was launched/stopped by QA.
@@ -16,7 +16,15 @@ STATUS: NEEDS_REVIEW. Runtime in progress; geometry **9/9 PASS**, complete norma
 
 ## Complete shared-screen matrix
 
-**44 files / 1276 collected cases**: desktop **403**, mobile **403**, request desktop **235**, request mobile **235**. At this checkpoint **403 unique identities complete = 398 PASS / 5 conditional SKIP**, 873 remain unrun. Complete files are selected without title filters; screenshot specs retain functional assertions. Evidence: `.cache/m8-qa-prep/matrix-files.json`, `collection-final.json`, `counts-final.json`, `reconciliation.json`.
+**44 files / 1276 executed or declared conditionally skipped identities**: desktop **403**, mobile **403**, request desktop **235**, request mobile **235**. Final **1182 PASS / 94 declared conditional SKIP; zero missing identities**. Complete files are selected without title filters; screenshot specs retain functional assertions. Evidence: `.cache/m8-qa-prep/matrix-files.json`, `collection-final.json`, `counts-final.json`, `reconciliation.json`, `file-results.json`.
+
+| Project               |     PASS | Conditional SKIP |    Total |
+| --------------------- | -------: | ---------------: | -------: |
+| `e2e-desktop`         |      398 |                5 |      403 |
+| `e2e-mobile`          |      363 |               40 |      403 |
+| `e2e-request-desktop` |      209 |               26 |      235 |
+| `e2e-request-mobile`  |      212 |               23 |      235 |
+| **Total**             | **1182** |           **94** | **1276** |
 
 | Projects                                    | Complete files under `tests/e2e/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -34,7 +42,7 @@ The initial 32/37-file inventories were too narrow: a populated xl list automati
 3. Preparation review found an over-limit synthetic location. Corrected to the canonical 200-character cap before runtime; title uses its canonical cap too. Original collection remains preparation history. No browser/product failure or failing-before reproduction is claimed.
 4. An initial inline PowerShell/Node formatter probe lost string quotes and failed syntax parsing; replaced once by the ignored TypeScript proof, which passed. No production mutation or weakened assertion.
 
-Coordinator reported that automatic approval review rejected both hidden server launch and foreground `next start`, with reason **“blocked by policy”**. QA did not try another launch path. Build success does not establish live geometry, accessibility or visual acceptance. The owner later started the frozen production artifact on3100/PID18592; that server is preserved. Geometry and the first desktop cohort subsequently ran as recorded below. Remaining shared-screen matrix, pending-card geometry, long participant-name runtime stress, actual 200% zoom, lean visual review and runtime performance remain open. Reflow viewport checks are not actual zoom or physical-phone evidence. No screenshot was written by QA; no persistent fixture was reset/reseeded or rate-limit row deleted. Two-repair maximum remains in force; no same failure required a second repair.
+Coordinator reported that automatic approval review rejected both hidden server launch and foreground `next start`, with reason **“blocked by policy”**. QA did not try another launch path. Build success does not establish live geometry, accessibility or visual acceptance. The owner later started the frozen production artifact on3100/PID18592; that server is preserved. Geometry and all 1276 shared-screen identities subsequently completed as recorded below. Coordinator supplemental evidence closes the scoped long-name/focus and 13-image visual checks, while actual 200% browser zoom, physical-phone behavior and forced pending-to-loaded whole-card height parity are not certified here. Reflow viewport checks are not actual zoom or physical-phone evidence. No screenshot was written by QA; no persistent fixture was reset/reseeded or rate-limit row deleted. Two-repair maximum remains in force; no same failure required a second repair.
 
 ## Code quality (thermo-nuclear)
 
@@ -46,14 +54,14 @@ Reviewed only the three-file M8-A product diff plus the new test. **No blocking 
 | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Submit/mutation lifecycle, idempotency, optimistic rollback, request order, cache/query keys                                                        | n/a: product changes only layout; new fixture SQL is scoped with finally cleanup, not an application mutation flow. Existing whole-file regression cases remain selected.                           |
 | Authz/PII/audit labels, grants and branded scopes, server schema/predicate rules                                                                    | checked: no product rule, field visibility, role predicate, event, search URL or server file changed; no private session content in evidence. Domain/authz coverage not measured because unchanged. |
-| Lazy chunks, denied/error/retry/session paths, focus recovery                                                                                       | checked statically: existing branches/handlers preserved; matching E2E selected, selected runtime in progress; completed paths recorded below. No new lazy import or rejected promise.              |
+| Lazy chunks, denied/error/retry/session paths, focus recovery                                                                                       | checked: existing branches/handlers preserved; complete shared-screen E2E finished, including matching failure/session/navigation paths. No new lazy import or rejected promise.                    |
 | Test fixtures, clock, cleanup and deterministic assertions                                                                                          | checked: unique fixture id/title; fixed creation/opening date; exact salary/date proof; no sleeps or shared seed mutation. Role typing validated.                                                   |
 | Budget/build, structure and skeleton                                                                                                                | checked: root build/size evidence above; product components below ~400 lines; loaded/pending card width classes agree statically. Actual skeleton geometry remains unrun.                           |
 | TypeScript, comments, style, dead code, lint/typecheck                                                                                              | checked: relevant skills applied; no cast/any/suppression/extra comment; focused final static commands pass.                                                                                        |
-| Runtime, screenshot/tsconfig scope, resource ownership, review cap                                                                                  | checked: no QA server launch/stop; browser/scoped fixtures use the named serialized root lock. Runtime in progress; no tsconfig or PNG change by QA. No test failure hidden or threshold lowered.   |
+| Runtime, screenshot/tsconfig scope, resource ownership, review cap                                                                                  | checked: no QA server launch/stop; all browser cohorts/scoped fixtures used the named serialized root lock. Full matrix complete; no tsconfig or PNG change by QA. Original failures retained.      |
 | Other checklist items: forms/resolvers/editor undo/keyboard/composition, new DTO/table/module/SQL ordering, server logs, translations, cloned props | n/a: untouched by this layout/test-only slice.                                                                                                                                                      |
 
-Next: run only the remaining 873 mobile/request identities of the 1276-case union in bounded serial batches and screenshot assertions-only mode. Keep coordinator changed-state captures/visual review as a separate gate. Do not claim M8-A acceptance until all gates pass.
+Next: coordinator reviews final evidence and its explicit limits, then completes hosted gates. No repeated passing local suite is needed for this unchanged product artifact. M8-B/C and hydration remain separate work.
 
 ## Resumed runtime — 2026-12-05
 
@@ -89,3 +97,84 @@ Checked exclusions: `vacancy-form-worst-screens.spec.ts:121–145` stays on crea
 - Reconciliation after this batch: **1276 expected / 403 complete / 873 missing**, zero duplicate or unexpected identities and zero nonpassing attempts in the resumed case ledger. Complete desktop total: **398 PASS / 5 conditional SKIP**. Original repaired geometry failure remains in the failure history above; it is not counted as an accepted pass attempt.
 - All ten normal saved actors returned `/me:200` before this cohort ended. Further auth probes/refresh-cookie persistence run only at locked cohort boundaries and write only to the same private named session file. Renew an existing exact setup case only after an actual 401; normal Admin TOTP precedes pending Admin renewal.
 - Evidence: `.cache/m8-qa-prep/desktop-additional-{log,cases.json,result.json}`, `auth-all-status.json`, `reconciliation.json`. Product source and owner-started production server remain unchanged.
+
+## Final runtime closure — 2026-12-05
+
+| Cohort                   | PASS | Conditional SKIP | Total | Duration | CLI exit |
+| ------------------------ | ---: | ---------------: | ----: | -------- | -------: |
+| desktop additional       |  115 |                4 |   119 | 5.2 min  |        0 |
+| mobile core              |  122 |               17 |   139 | 3.2 min  |        0 |
+| mobile rest              |  130 |               15 |   145 | 5.0 min  |        0 |
+| mobile additional        |  111 |                8 |   119 | 4.9 min  |        0 |
+| request desktop content  |   97 |               18 |   115 | 4.5 min  |        0 |
+| request mobile content   |  112 |                3 |   115 | 4.4 min  |        0 |
+| request desktop workflow |  112 |                8 |   120 | 2.9 min  |        0 |
+| request mobile workflow  |  100 |               20 |   120 | 2.4 min  |        0 |
+
+- The eight resumed cohorts completed all remaining **992 identities = 899 PASS / 93 declared conditional SKIP**. Earlier geometry/core/rest accounted for **283 PASS / 1 conditional SKIP**; accepted final union is **1182 PASS / 94 conditional SKIP**. Original failed geometry attempt and its repaired retry are retained separately; failures never contribute a passing identity.
+- Final reconciliation at '2026-12-05T09:52:32Z': **1276 expected, 1276 completed, zero missing, zero duplicate/unexpected/nonpassing resumed attempts**. The nine geometry accepted identities are tied to the prior repair/remaining logs. Every non-geometry completion is matched by collected project + case ID; no passed identity was rerun. Skips must have both actual and expected status 'skipped'; none was added to bypass a failure. The mobile geometry nine intentionally avoid rerunning the six-width geometry matrix; other skips retain existing project/device conditions.
+- All cohorts used one explicit project, whole-file lists, '--no-deps --workers=1 --max-failures=1 --global-timeout=540000' and screenshot assertions-only mode. Actual CLI exits were saved independently of shell-wrapper exit. Each shared lock was acquired atomically and released within its ten-minute bound. Final lock is released; owner-started3100/PID18592 was never stopped or relaunched by QA.
+- Boundary-only '/me' probes returned 200 for all ten normal saved actors through the final cohort boundary at approximately09:50UTC. Refreshed storage state was persisted to the same private named session files; no additional sign-in renewal was needed during these eight cohorts. Content/MFA desktop and mobile ran before either share workflow. Root supplemental windows were serialized between cohorts.
+- Evidence prefixes under ignored '.cache/m8-qa-prep/': 'desktop-additional', 'mobile-{core,rest,additional}', 'request-{desktop,mobile}-{content,workflow}'; each has a log, case ledger and actual-exit result. 'reconciliation.json' and 'file-results.json' hold final IDs/counts; original failed traces remain private/ignored.
+- Coordinator evidence is separate from this execution: **13 static captures reviewed PASS**, including private draft/cancelled states, in [UX review](ux/review-m8-a.md); **40 real-Tab focus checks across 320/390/720 reflow/1024/1440** with canonical-bounded long participant names reported PASS. The initial native sr-only-radio hit-test harness mistake was corrected once to measure the painted label and focus outline; its original evidence was retained. These observations do not establish actual browser zoom or physical-device behavior.
+- [Performance review](perf/review-m8-a.md) records six bounded visits and its retained initial mobile-list harness failure. No latency, CLS, LCP, INP, field performance or hydration acceptance is claimed here. Forced pending-to-loaded whole-card height parity and actual200% zoom remain outside this QA proof. M8-B focus/target issues remain separate; no product repair was made by QA.
+- Final engineering self-check: applicable groups above reviewed again; product/test/config unchanged in this continuation, only this report and ignored execution helpers/evidence changed. Reused passing typecheck/lint/unit/build/size under D129; did not repeat static/full suites. Report formatting and diff whitespace checked. Domain/authz branch coverage remains unmeasured because those sources are unchanged. No nested agents, commit, push, reset, reseed, rate-limit deletion or server operation by QA; root retains its checkout lease. Usage/cost unknown; no savings claim.
+- Report-generation helper initially failed syntax parsing because inline Markdown backticks ended its JavaScript template. Repair1 bounded replacement still left a delimiter; repair2 converted only appendix text-line delimiters, then `node --check`, generation and report formatting passed. No browser case, product file, threshold or result was changed; the two-repair cap was respected.
+
+### Final whole-file results
+
+Each cell is **PASS / conditional SKIP**. Zero unrun/failing identities in every row; file totals derive from the collected identity map and case reporter, not log-line counting. Paths are relative to 'tests/e2e/'.
+
+Normal projects:
+
+| Whole file                               | Desktop PASS / SKIP | Mobile PASS / SKIP |
+| ---------------------------------------- | ------------------: | -----------------: |
+| `positions-screens.spec.ts`              |              30 / 0 |             30 / 0 |
+| `positions.spec.ts`                      |              17 / 0 |             17 / 0 |
+| `shell-hydration.spec.ts`                |               2 / 0 |              2 / 0 |
+| `shell-layout.spec.ts`                   |               6 / 2 |              3 / 5 |
+| `shell.spec.ts`                          |              10 / 0 |              9 / 1 |
+| `ui-foundation.spec.ts`                  |              23 / 1 |             22 / 2 |
+| `vacancies-create-basics.spec.ts`        |              28 / 0 |             28 / 0 |
+| `vacancies-create-conditions.spec.ts`    |              34 / 0 |             34 / 0 |
+| `vacancies-create-limits-errors.spec.ts` |               7 / 0 |              6 / 1 |
+| `vacancies-create-team-lead.spec.ts`     |               8 / 0 |              8 / 0 |
+| `vacancies-draft-close.spec.ts`          |              23 / 0 |             20 / 3 |
+| `vacancies-draft-forward.spec.ts`        |               2 / 0 |              2 / 0 |
+| `vacancies-edit-access.spec.ts`          |              38 / 0 |             37 / 1 |
+| `vacancies-edit.spec.ts`                 |              27 / 0 |             27 / 0 |
+| `vacancies-screens.spec.ts`              |              24 / 0 |             18 / 6 |
+| `vacancies.spec.ts`                      |              52 / 1 |             46 / 7 |
+| `vacancy-detail-geometry.spec.ts`        |               9 / 0 |              0 / 9 |
+| `vacancy-draft-screens.spec.ts`          |              23 / 0 |             23 / 0 |
+| `vacancy-form-screens.spec.ts`           |              27 / 1 |             28 / 0 |
+| `vacancy-list-geometry.spec.ts`          |               5 / 0 |              0 / 5 |
+| `vacancy-toast-screens.spec.ts`          |               3 / 0 |              3 / 0 |
+
+Request projects:
+
+| Whole file                                  | Desktop PASS / SKIP | Mobile PASS / SKIP |
+| ------------------------------------------- | ------------------: | -----------------: |
+| `vacancies-create-draft-count.spec.ts`      |               8 / 0 |              8 / 0 |
+| `vacancies-denial-back.spec.ts`             |              15 / 0 |             12 / 3 |
+| `vacancies-draft-actions.spec.ts`           |              21 / 2 |             20 / 3 |
+| `vacancy-assignment.spec.ts`                |              15 / 0 |             15 / 0 |
+| `vacancy-content-draft-adoption.spec.ts`    |               1 / 0 |              1 / 0 |
+| `vacancy-content-draft-boundaries.spec.ts`  |              11 / 0 |             11 / 0 |
+| `vacancy-content-draft-concurrency.spec.ts` |               1 / 0 |              1 / 0 |
+| `vacancy-content-draft-identity.spec.ts`    |               2 / 0 |              2 / 0 |
+| `vacancy-content-draft-screens.spec.ts`     |               5 / 0 |              3 / 2 |
+| `vacancy-content-edit.spec.ts`              |              18 / 0 |             18 / 0 |
+| `vacancy-content-mfa.spec.ts`               |               3 / 0 |              3 / 0 |
+| `vacancy-content-nav.spec.ts`               |               3 / 0 |              3 / 0 |
+| `vacancy-content-preview-layout.spec.ts`    |               1 / 0 |              0 / 1 |
+| `vacancy-content-runtime.spec.ts`           |               3 / 0 |              3 / 0 |
+| `vacancy-content-screens.spec.ts`           |              31 / 3 |             34 / 0 |
+| `vacancy-content-session.spec.ts`           |               1 / 0 |              1 / 0 |
+| `vacancy-content-status.spec.ts`            |               3 / 0 |              3 / 0 |
+| `vacancy-content-toolbar.spec.ts`           |              0 / 14 |             14 / 0 |
+| `vacancy-content-ui.spec.ts`                |              14 / 1 |             15 / 0 |
+| `vacancy-request.spec.ts`                   |              17 / 0 |             17 / 0 |
+| `vacancy-share.spec.ts`                     |              17 / 0 |             15 / 2 |
+| `vacancy-status.spec.ts`                    |               7 / 0 |              7 / 0 |
+| `vacancy-team-screens.spec.ts`              |              12 / 6 |             6 / 12 |

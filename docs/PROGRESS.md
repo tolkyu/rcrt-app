@@ -1,5 +1,11 @@
 # PROGRESS
 
+## M8-A local QA complete — 2026-12-05 (Codex)
+
+- Complete shared-screen union:1182PASS/94declaredconditionalSKIP,1276 unique cases across44whole files; zero missing/duplicate/unresolved failing IDs. Source/code/security reviews,13-image visual review,40keyboard checks, scoped runtime observations and earlier build/size/static gates pass within their stated limits. Original fixture/harness failures retained; no product repair or repeated successful local suite. [QA](qa-m8-a.md), [UX](ux/review-m8-a.md), [review](review-m8-a.md).
+- Hosted draft47503721228 on0bf17fb passed static/tests/secrets/quality, skipped browser/perf by policy. Final evidence needs fresh checks/full hosted CI before merge. Actual browser zoom/physical phone and whole-card pending-height parity remain unclaimed; no Phase2/deployment acceptance.
+- M8-B R1 source checkpoint1a86530 pushed in separatetolkyu/m8-positions; R2 initial-overlap prototype passed7viewport sizes with axe0 and complete focus/scroll reachability, then implementation started. Fresh built React evidence and B gates remain open. M8-C follows. [Handoff](CLAUDE_HANDOFF.md).
+
 ## M8-A resumed runtime — 2026-12-05 (Codex)
 
 - Owner manually started the frozen artifact after server-launch approval rejection. Geometry9 PASS, names/40 keyboard-focus checks PASS;13 changed captures/latest pairs and independent scoped visual review PASS. Production source/artifact unchanged. One illegal-emoji fixture repair and one native-radio diagnostic correction retain original failure evidence; no product repair.
