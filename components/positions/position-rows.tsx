@@ -36,7 +36,7 @@ function PositionActions({
   const card = layout === 'card';
   const buttonClass = card
     ? 'h-auto min-h-11 flex-1 py-2 whitespace-normal'
-    : 'h-8';
+    : 'h-8 pointer-coarse:min-w-11';
   const labelClass = card ? undefined : 'hidden lg:inline';
   const common = {
     variant: card ? ('outline' as const) : ('ghost' as const),
@@ -234,7 +234,7 @@ export function PositionCards({ groups, grouped, handlers }: ListProps) {
             />
           )}
           {grouped && group.items.length === 0 && (
-            <div className="border-border bg-surface rounded-2xl border p-4">
+            <div className="border-border bg-surface rounded-xl border p-4">
               <GroupEmpty group={group} handlers={handlers} />
             </div>
           )}
@@ -242,7 +242,7 @@ export function PositionCards({ groups, grouped, handlers }: ListProps) {
             {group.items.map((position) => (
               <li
                 key={position.id}
-                className="border-border bg-surface rounded-2xl border p-4 [contain-intrinsic-size:auto_10rem] [content-visibility:auto]"
+                className="border-border bg-surface rounded-xl border p-4 [contain-intrinsic-size:auto_10rem] [content-visibility:auto]"
               >
                 <p
                   tabIndex={-1}

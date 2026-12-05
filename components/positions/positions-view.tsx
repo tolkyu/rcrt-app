@@ -82,7 +82,7 @@ function PositionsSkeleton({ layout }: { layout: ListLayout }) {
       ) : (
         <div className="flex flex-col gap-2">
           {Array.from({ length: 3 }, (_, index) => (
-            <Skeleton key={index} className="h-32 w-full rounded-2xl" />
+            <Skeleton key={index} className="h-32 w-full rounded-xl" />
           ))}
         </div>
       )}
@@ -380,7 +380,7 @@ export function PositionsView({
         />
       )}
       {listLost === null && (
-        <div className="max-w-5xl">
+        <div className="max-w-5xl max-md:[html:has(&)]:scroll-pt-[calc(var(--shell-header)+2.5rem)] max-md:[html:has(&)]:scroll-pb-[calc(var(--chrome-bottom)+var(--sticky-bar-bottom)+0.5rem)]">
           <section
             aria-label={t('filtersLabel')}
             className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-1"
@@ -419,7 +419,7 @@ export function PositionsView({
             className={
               hasRows && layout === 'cards'
                 ? undefined
-                : 'border-border bg-surface overflow-hidden rounded-xl border shadow-sm'
+                : 'border-border bg-surface overflow-hidden rounded-xl border'
             }
           >
             {body}
