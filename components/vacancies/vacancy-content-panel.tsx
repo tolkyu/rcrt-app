@@ -82,7 +82,7 @@ export function VacancyContentPanel({
   if (state.kind === 'readable' && state.content.status === 'DRAFT')
     return null;
   return (
-    <section aria-labelledby="vacancy-content-detail">
+    <section aria-labelledby="vacancy-content-detail" className="min-w-0">
       {/* The row always reserves the link's 44 px, so the card does not move when the access read resolves. */}
       <div className="mb-2 flex min-h-11 items-center justify-between gap-2">
         <h2
@@ -94,7 +94,7 @@ export function VacancyContentPanel({
         <VacancyContentEditLink id={id} state={state} />
       </div>
       {state.kind === 'readable' ? (
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex max-w-prose min-w-0 flex-col gap-4">
           {CONTENT_FIELDS.map((field) => {
             const document = state.content[field];
             return (

@@ -1,5 +1,11 @@
 # PROGRESS
 
+## M8-A source checkpoint — 2026-12-05 (Codex)
+
+- Implemented full-width detail/pending and xl 1:1.6 section grid, with unchanged inspector, action gates, labels and data behavior. Source-only code/security review PASS; 98 engineer units + distinct 5 code-review and 24 security cases PASS. Product static gates, fresh production build and all initial-JS caps PASS; card 167.7 kB gzip.
+- Runtime remains blocked by automatic command approval rejecting local server launches (`blocked by policy`). New geometry tests and the complete shared-screen inventory are prepared, not browser-verified. No captures or M8 acceptance; draft only. [Evidence/limits](review-m8-a.md), [QA](qa-m8-a.md), [handoff](CLAUDE_HANDOFF.md).
+- M7/main baseline verified green (`56d482d`, run `47335621232`). M8-B/C, separate C1-R2-B and failed hydration acceptance remain open. No merge/deployment, data reset or Phase 3 advance.
+
 ## M7 delivery and C1 recovery checkpoint — 2026-12-04 (Codex)
 
 - M7-R2 PR #29 merged as `0bdfa23` after all 13 hosted checks passed on final `8c45c61` (`47328909218`). Post-merge main CI `47331211915` also passed all 13 checks. Local 946-case union and eight-image visual acceptance remain complete; no repeated local suite.

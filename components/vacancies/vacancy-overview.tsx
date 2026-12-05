@@ -158,7 +158,13 @@ function VacancyOverviewContent({
     return absent;
   })();
   return (
-    <div className="flex min-w-0 flex-col gap-5 p-4 md:p-5">
+    <div
+      className={
+        preview
+          ? 'flex min-w-0 flex-col gap-5 p-4 md:p-5'
+          : 'flex min-w-0 flex-col gap-6 p-4 md:p-5'
+      }
+    >
       <DetailHeader
         eyebrow={vacancy.number}
         title={preview ? vacancy.title : undefined}
@@ -277,85 +283,101 @@ function VacancyOverviewContent({
           </p>
         </section>
       )}
-      {vacancy.canChangeUrgency && (
-        <UrgencySection
-          key={vacancy.id}
-          vacancy={vacancy}
-          preview={preview}
-          Heading={preview ? 'h3' : 'h2'}
-          onRemoved={markUrgencyRemoved}
-        />
-      )}
-      <section
-        aria-labelledby={`vacancy-team-${preview ? 'preview' : 'detail'}`}
+      <div
+        className={
+          preview
+            ? 'flex min-w-0 flex-col gap-5'
+            : 'grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]'
+        }
       >
-        <Heading
-          ref={teamHeadingRef}
-          tabIndex={-1}
-          id={`vacancy-team-${preview ? 'preview' : 'detail'}`}
-          className="mb-2 text-sm font-semibold focus:outline-none"
+        <div
+          className={
+            preview
+              ? 'flex min-w-0 flex-col gap-5'
+              : 'flex min-w-0 flex-col gap-6'
+          }
         >
-          {t('teamTitle')}
-        </Heading>
-        <TeamPanel
-          key={vacancy.id}
-          vacancy={vacancy}
-          preview={preview}
-          onLost={onClaimLost}
-        />
-      </section>
-      <section
-        aria-labelledby={`vacancy-terms-${preview ? 'preview' : 'detail'}`}
-      >
-        <Heading
-          id={`vacancy-terms-${preview ? 'preview' : 'detail'}`}
-          className="mb-2 text-sm font-semibold"
-        >
-          {t('termsTitle')}
-        </Heading>
-        <dl className="divide-border divide-y">
-          <Field label={t('fields.vertical')}>{vacancy.vertical.name}</Field>
-          <Field label={t('fields.position')}>
-            {vacancy.position?.name ?? absent}
-          </Field>
-          <Field label={t('fields.headcount')}>
-            {t('headcount', { count: vacancy.headcount })}
-          </Field>
-          <Field label={t('fields.seniority')}>
-            {vacancy.seniority ?? absent}
-          </Field>
-          <Field label={t('fields.workFormat')}>
-            {vacancy.workFormat
-              ? t(`workFormat.${vacancy.workFormat}`)
-              : absent}
-          </Field>
-          <Field label={t('fields.employmentType')}>
-            {vacancy.employmentType ?? absent}
-          </Field>
-          <Field label={t('fields.location')}>
-            {vacancy.location ?? absent}
-          </Field>
-          <Field label={t('fields.salary')}>{salary}</Field>
-          <Field label={t('fields.probation')}>
-            {t('probationDays', { count: vacancy.probationDays })}
-          </Field>
-          {vacancy.openedAt && (
-            <Field label={t('fields.openedAt')}>
-              {t('date', { at: new Date(vacancy.openedAt) })}
-            </Field>
+          {vacancy.canChangeUrgency && (
+            <UrgencySection
+              key={vacancy.id}
+              vacancy={vacancy}
+              preview={preview}
+              Heading={preview ? 'h3' : 'h2'}
+              onRemoved={markUrgencyRemoved}
+            />
           )}
-          <Field label={t('fields.createdAt')}>
-            {t('date', { at: new Date(vacancy.createdAt) })}
-          </Field>
-          <Field label={t('fields.origin')}>
-            {t(
-              vacancy.recruiterInitiated
-                ? 'recruiterInitiated'
-                : 'teamLeadRequest',
+          <section
+            aria-labelledby={`vacancy-team-${preview ? 'preview' : 'detail'}`}
+          >
+            <Heading
+              ref={teamHeadingRef}
+              tabIndex={-1}
+              id={`vacancy-team-${preview ? 'preview' : 'detail'}`}
+              className="mb-2 text-sm font-semibold focus:outline-none"
+            >
+              {t('teamTitle')}
+            </Heading>
+            <TeamPanel
+              key={vacancy.id}
+              vacancy={vacancy}
+              preview={preview}
+              onLost={onClaimLost}
+            />
+          </section>
+        </div>
+        <section
+          aria-labelledby={`vacancy-terms-${preview ? 'preview' : 'detail'}`}
+        >
+          <Heading
+            id={`vacancy-terms-${preview ? 'preview' : 'detail'}`}
+            className="mb-2 text-sm font-semibold"
+          >
+            {t('termsTitle')}
+          </Heading>
+          <dl className="divide-border divide-y">
+            <Field label={t('fields.vertical')}>{vacancy.vertical.name}</Field>
+            <Field label={t('fields.position')}>
+              {vacancy.position?.name ?? absent}
+            </Field>
+            <Field label={t('fields.headcount')}>
+              {t('headcount', { count: vacancy.headcount })}
+            </Field>
+            <Field label={t('fields.seniority')}>
+              {vacancy.seniority ?? absent}
+            </Field>
+            <Field label={t('fields.workFormat')}>
+              {vacancy.workFormat
+                ? t(`workFormat.${vacancy.workFormat}`)
+                : absent}
+            </Field>
+            <Field label={t('fields.employmentType')}>
+              {vacancy.employmentType ?? absent}
+            </Field>
+            <Field label={t('fields.location')}>
+              {vacancy.location ?? absent}
+            </Field>
+            <Field label={t('fields.salary')}>{salary}</Field>
+            <Field label={t('fields.probation')}>
+              {t('probationDays', { count: vacancy.probationDays })}
+            </Field>
+            {vacancy.openedAt && (
+              <Field label={t('fields.openedAt')}>
+                {t('date', { at: new Date(vacancy.openedAt) })}
+              </Field>
             )}
-          </Field>
-        </dl>
-      </section>
+            <Field label={t('fields.createdAt')}>
+              {t('date', { at: new Date(vacancy.createdAt) })}
+            </Field>
+            <Field label={t('fields.origin')}>
+              {t(
+                vacancy.recruiterInitiated
+                  ? 'recruiterInitiated'
+                  : 'teamLeadRequest',
+              )}
+            </Field>
+          </dl>
+        </section>
+      </div>
       {!privateDraft && content}
     </div>
   );
