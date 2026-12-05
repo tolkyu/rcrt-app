@@ -1,5 +1,23 @@
 # PROGRESS
 
+## M8-A local QA complete — 2026-12-05 (Codex)
+
+- Complete shared-screen union:1182PASS/94declaredconditionalSKIP,1276 unique cases across44whole files; zero missing/duplicate/unresolved failing IDs. Source/code/security reviews,13-image visual review,40keyboard checks, scoped runtime observations and earlier build/size/static gates pass within their stated limits. Original fixture/harness failures retained; no product repair or repeated successful local suite. [QA](qa-m8-a.md), [UX](ux/review-m8-a.md), [review](review-m8-a.md).
+- Hosted draft47503721228 on0bf17fb passed static/tests/secrets/quality, skipped browser/perf by policy. Final evidence needs fresh checks/full hosted CI before merge. Actual browser zoom/physical phone and whole-card pending-height parity remain unclaimed; no Phase2/deployment acceptance.
+- M8-B R1 source checkpoint1a86530 pushed in separatetolkyu/m8-positions; R2 initial-overlap prototype passed7viewport sizes with axe0 and complete focus/scroll reachability, then implementation started. Fresh built React evidence and B gates remain open. M8-C follows. [Handoff](CLAUDE_HANDOFF.md).
+
+## M8-A resumed runtime — 2026-12-05 (Codex)
+
+- Owner manually started the frozen artifact after server-launch approval rejection. Geometry9 PASS, names/40 keyboard-focus checks PASS;13 changed captures/latest pairs and independent scoped visual review PASS. Production source/artifact unchanged. One illegal-emoji fixture repair and one native-radio diagnostic correction retain original failure evidence; no product repair.
+- QA inventory expanded to44 whole files/1276 unique cases for default inspector consumers. All403 desktop cases reconcile to398PASS/5conditionalSKIP; remaining873 cases running serially. Counts are not overall acceptance. Scoped runtime perf is observational only; hydration PR28 failed gate stays open. [Review](review-m8-a.md), [QA](qa-m8-a.md), [handoff](CLAUDE_HANDOFF.md).
+- Draft PR31 remains unmerged; hosted draft static/tests/secrets/quality passed on c73ecfd, browser/perf skipped. Fresh full CI, remaining QA and M8-B/C are open. No deployment or Phase3 advance.
+
+## M8-A source checkpoint — 2026-12-05 (Codex)
+
+- Implemented full-width detail/pending and xl 1:1.6 section grid, with unchanged inspector, action gates, labels and data behavior. Source-only code/security review PASS; 98 engineer units + distinct 5 code-review and 24 security cases PASS. Product static gates, fresh production build and all initial-JS caps PASS; card 167.7 kB gzip.
+- Runtime remains blocked by automatic command approval rejecting local server launches (`blocked by policy`). New geometry tests and the complete shared-screen inventory are prepared, not browser-verified. No captures or M8 acceptance; draft only. [Evidence/limits](review-m8-a.md), [QA](qa-m8-a.md), [handoff](CLAUDE_HANDOFF.md).
+- M7/main baseline verified green (`56d482d`, run `47335621232`). M8-B/C, separate C1-R2-B and failed hydration acceptance remain open. No merge/deployment, data reset or Phase 3 advance.
+
 ## M7 delivery and C1 recovery checkpoint — 2026-12-04 (Codex)
 
 - M7-R2 PR #29 merged as `0bdfa23` after all 13 hosted checks passed on final `8c45c61` (`47328909218`). Post-merge main CI `47331211915` also passed all 13 checks. Local 946-case union and eight-image visual acceptance remain complete; no repeated local suite.
