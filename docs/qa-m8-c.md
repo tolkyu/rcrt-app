@@ -4,6 +4,8 @@
 
 **64 unique cases collected; zero C browser cases executed.** No server, browser, auth, database, build or mutation operation by this worker. Root's separate build/size result records artifact `gQKSYprxcBkbRA2LgDyr_` at `78e99cb`, build/config/size exits0; this was read from `.cache/m8c-runtime/result.json`, not rerun. B's server and170-case acceptance remain separate.
 
+Runtime preparation refreshed after root integrated B at `8414b5b`. Root reports the C request component and B product/test files remained byte-identical to their reviewed source. The original64 IDs were copied unchanged from the saved collection; no recollection. The earlier `gQKSYprxcBkbRA2LgDyr_` artifact predates B integration and is not bound to the runtime runner.
+
 ## Complete changed-screen inventory
 
 `VacancyRequestForm` has one page consumer: `app/(app)/vacancies/request/page.tsx:35`. Searches for the literal route, `REQUEST_PAGE`, component name and module name in all E2E/foundation specs found exactly two actual request-screen consumers:
@@ -31,6 +33,17 @@ The private config removes `webServer` and all project dependencies and **refuse
 5. Capture only changed request desktop/mobile light plus one dark, fixed fixture/clock/fonts and reduced motion, then independent UX review/gallery update. Existing unchanged detail captures are reusable. Physical phone/actual browser zoom remain explicitly separate evidence.
 
 The64 existing cases do not by themselves pin both48px/40px heights; post-fix geometry and sticky-field/focus checks above remain required. No passing full A suite was repeated.
+
+## Runtime runner ready, no GO
+
+Ignored `.cache/m8c-qa-run` now contains the adapted B serial runner, private atomic case reporter, continuation selector, guarded runtime config and unchanged64-ID ledger. Its four batches retain the table's17/15/17/15 counts. `node --check` passes for all four modules; no config evaluation, test recollection or runtime execution was performed during this follow-up.
+
+- `ledger.json` records integrated HEAD `8414b5b` and deliberately has `buildId: null`. Root must bind the fresh combined C artifact; neither the runner nor config accepts an unset Build ID or absent/mismatched `M8C_ROOT_GO`.
+- After GO, the runner atomically acquires the named shared lock for owner `codex-m8c-request-20261205` and verifies the exact artifact's public manifest200 before launching Playwright. Config has no server startup or dependency projects; trace/video/automatic screenshots are off. The runner preserves assertion-only screenshots behavior.
+- One worker, retries0, max-failures1, global510s, watchdog540s, one whole-file/project batch at a time. Numbered exclusive logs/selection/exit files and atomic per-case snapshots preserve earlier results. Selected exact IDs must reconcile to the requested continuation.
+- Initial mode refuses existing evidence; continue selects only unrun IDs. Root-approved repair selects unresolved failures only and caps a stable bug ID at two attempts across all batches. Successful cases and expected conditional skips cannot be selected for repair. Different-artifact history requires root reconciliation.
+
+Root owns artifact binding, live GO, the separate initial geometry checks and auth readiness. This preparation does not authorize any request to the current B server as C evidence.
 
 ## Code quality (thermo-nuclear)
 

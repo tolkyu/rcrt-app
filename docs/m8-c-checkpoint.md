@@ -16,6 +16,7 @@
 - Direct existing dependency CLI entrypoints then ran without installation: `node node_modules/vitest/vitest.mjs run --project unit tests/unit/vacancy-request.test.ts tests/unit/vacancies/use-request-vacancy.test.ts`: **59/59 PASS**, two files. Existing behavior tests reused; no class-mirroring test added.
 - `node node_modules/next/dist/bin/next typegen`, `node node_modules/typescript/bin/tsc --noEmit`, focused ESLint, Prettier and `git diff --check`: **all exit0**. No `tsconfig.json` or screenshot changes.
 - Root subsequently ran one isolated production build and the existing size-config/size-limit CLIs directly under the shared lock: all exits0 at `78e99cb`, artifact `gQKSYprxcBkbRA2LgDyr_`, finished16:36:24UTC. Request route162.12kB gzip/180kB cap; all route caps PASS. Correct route verified in the generated manifest/config and size log. Private logs `.cache/m8c-runtime/{build,size}.log`; no speedup/runtime claim, no C server started, frozen B unchanged.
+- Subsequently integrated B branch `fd5a817` as merge `8414b5b`. Only conflict was the documentation insertion in PROGRESS; both checkpoints retained, formatting/marker/diff checks PASS. All four B source/test files are byte-identical to B; request form is byte-identical to `78e99cb`. No passing unit suite repeated for documentation resolution. The standalone C artifact above is historical; a fresh combined build is required before C runtime. [Exact64-case inventory and guarded runner preparation](qa-m8-c.md).
 
 ## Engineering self-check
 
