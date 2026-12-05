@@ -15,6 +15,7 @@
 - Initial `corepack pnpm` validation wrappers did not execute their tools: pnpm11 attempted dependency reconciliation for the new checkout and aborted with `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`. No purge, install override or `CI=true` was allowed. Existing dependency junction was retained.
 - Direct existing dependency CLI entrypoints then ran without installation: `node node_modules/vitest/vitest.mjs run --project unit tests/unit/vacancy-request.test.ts tests/unit/vacancies/use-request-vacancy.test.ts`: **59/59 PASS**, two files. Existing behavior tests reused; no class-mirroring test added.
 - `node node_modules/next/dist/bin/next typegen`, `node node_modules/typescript/bin/tsc --noEmit`, focused ESLint, Prettier and `git diff --check`: **all exit0**. No `tsconfig.json` or screenshot changes.
+- Root subsequently ran one isolated production build and the existing size-config/size-limit CLIs directly under the shared lock: all exits0 at `78e99cb`, artifact `gQKSYprxcBkbRA2LgDyr_`, finished16:36:24UTC. Request route162.12kB gzip/180kB cap; all route caps PASS. Correct route verified in the generated manifest/config and size log. Private logs `.cache/m8c-runtime/{build,size}.log`; no speedup/runtime claim, no C server started, frozen B unchanged.
 
 ## Engineering self-check
 
@@ -22,7 +23,7 @@
 - **Checked:** submit/mutation/cache/error/keyboard logic is byte-unchanged; existing59 request cases pass. Editor, idempotency, reconciliation, authorization, PII/audit and database changes are n/a because this patch changes only local heights.
 - **Checked:** lazy imports, skeletons, field validation, DTO visibility, URL/query keys and responsive variant detection are unchanged; no new asynchronous failure path or number-bearing UI copy.
 - **Checked:** focused static/unit checks and unintended-file review. No concurrent heavy run launched. No successful full suite repeated, no data reset/reseed or rate-limit change.
-- **Pending, not waived:** production build/size, actual post-fix48px mobile/40px desktop geometry, sticky-footer field/focus reachability and lean changed-request captures/UX review. Shared-screen inventory must include whole `vacancy-request.spec.ts`; `vacancy-content-ui.spec.ts` also references the request route and requires owning-consumer classification before the final union. No E2E executed here.
+- **Build/size PASS; pending, not waived:** actual post-fix48px mobile/40px desktop geometry, sticky-footer field/focus reachability and lean changed-request captures/UX review. Shared-screen inventory must include whole `vacancy-request.spec.ts`; `vacancy-content-ui.spec.ts` also references the request route and requires owning-consumer classification before the final union. No E2E executed here.
 - **Checked:** root inspected the exact two-class diff and confirmed unchanged desktop/handlers; the small non-risk exception applies without a separate reviewer. **Pending:** integration/publication gates. This source checkpoint does not close C1, M8-C or Phase2 acceptance.
 
 Manual verification after an accepted build: seeded `vasyl.tl@demo` → vacancies → request; check exit/submit48px at390px and40px at1440px, reach the final fields by normal scroll/Tab, then check submit/leave behavior through the complete request regression matrix.

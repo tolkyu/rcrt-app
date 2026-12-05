@@ -1,5 +1,11 @@
 # PROGRESS
 
+## Isolated M8-C request footer — 2026-12-05 (Codex)
+
+- Branch `tolkyu/m8-request-actions`, source `78e99cb`, base/main `284d5d3`. Two local mobile footer heights44→48px, desktop40px and handlers unchanged.59 existing units/typegen/typecheck/lint/format PASS; root small-risk diff review PASS.
+- One isolated production build/size PASS: artifact `gQKSYprxcBkbRA2LgDyr_`, request162.12kB gzip/180kB; all route caps PASS. No C server or post-fix runtime yet. Exact shared-screen inventory preparation is collection-only. [Checkpoint](m8-c-checkpoint.md), [visual finding](ux/review-m8-c.md).
+- Separate B draft PR32 executes its own170-case matrix on owner-started artifact `hdkvuI4jsm-fYpZuz0us2`; C did not rebuild/restart B. A post-merge main CI `47531369354` verified all13 SUCCESS. No third PR, deployment or acceptance advance.
+
 ## M8-A local QA complete — 2026-12-05 (Codex)
 
 - Complete shared-screen union:1182PASS/94declaredconditionalSKIP,1276 unique cases across44whole files; zero missing/duplicate/unresolved failing IDs. Source/code/security reviews,13-image visual review,40keyboard checks, scoped runtime observations and earlier build/size/static gates pass within their stated limits. Original fixture/harness failures retained; no product repair or repeated successful local suite. [QA](qa-m8-a.md), [UX](ux/review-m8-a.md), [review](review-m8-a.md).
