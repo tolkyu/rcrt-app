@@ -1,5 +1,11 @@
 # PROGRESS
 
+## M8-B merged / M8-C runtime pending - 2026-12-05 (Codex)
+
+- B PR32 merged as`e02f251` after all13 full hosted jobs SUCCESS on`76758d6`, run`47560412476`; post-merge main`47561906460` remains in progress. Local170/170 and independent six-image review complete; recorded synthetic bulk-replacement CLS limits unchanged. No deployment initiated.
+- C synchronized merged main as`6299df8`; only PROGRESS conflict, both records kept. Complete runtime-input diff against built`0dc7e22` is empty, so combined artifact`DFu8T3DkqpeEbrYjP4Zcd` remains valid.59 units/static/build/size pass; request162.12kB gzip/180kB.
+- C64 cases and guarded geometry/capture helpers prepared, unrun. Owner switch requested; live C manifest404 at19:52UTC, B still served. No alternate launch or owner-server stop. C draft/publication and actual runtime/three captures/UX/full hosted gates remain before M8 acceptance; physical phone/actual zoom remain unclaimed.
+
 ## Isolated M8-C request footer — 2026-12-05 (Codex)
 
 - Branch `tolkyu/m8-request-actions`, source `78e99cb`, base/main `284d5d3`. Two local mobile footer heights44→48px, desktop40px and handlers unchanged.59 existing units/typegen/typecheck/lint/format PASS; root small-risk diff review PASS.
