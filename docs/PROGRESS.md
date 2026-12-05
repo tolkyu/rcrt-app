@@ -1,5 +1,11 @@
 # PROGRESS
 
+## M8-A merged; M8-B combined build ready — 2026-12-05 (Codex)
+
+- A PR31 merged as `284d5d3` after all13 full hosted jobs passed on `2dcacd2`, run `47529451783`. Post-merge main run `47531369354` is in progress; no deployment.
+- B integrated main conflict-free as `5136687`, retaining its four product/test files unchanged. Fresh combined build/size exits0; artifact `hdkvuI4jsm-fYpZuz0us2`. Source/code/security/performance review and47 focused units pass;170 browser cases are prepared and unrun against B.
+- Owner manual switch from A to B is pending because automatic approval rejected server starts. Actual B runtime/visual gates, F10 and M8-C remain open. No repeated passing A suite or Phase3 advance. [B checkpoint](m8-b-checkpoint.md).
+
 ## M8-A local QA complete — 2026-12-05 (Codex)
 
 - Complete shared-screen union:1182PASS/94declaredconditionalSKIP,1276 unique cases across44whole files; zero missing/duplicate/unresolved failing IDs. Source/code/security reviews,13-image visual review,40keyboard checks, scoped runtime observations and earlier build/size/static gates pass within their stated limits. Original fixture/harness failures retained; no product repair or repeated successful local suite. [QA](qa-m8-a.md), [UX](ux/review-m8-a.md), [review](review-m8-a.md).

@@ -1,6 +1,6 @@
 # M8-B — positions checkpoint
 
-2026-12-05; base `56d482d`, isolated `tolkyu/m8-positions`. MEDIUM complexity, standard visual risk. Root lease `codex-m8-positions-20261205`; no merge/deployment or F10 acceptance.
+2026-12-05; initial base `56d482d`, isolated `tolkyu/m8-positions`. MEDIUM complexity, standard visual risk. Root lease `codex-m8-positions-20261205`; no B merge/deployment or F10 acceptance.
 
 ## R1 source preparation
 
@@ -23,4 +23,11 @@
 - Fresh build and size exits0; artifact `WnvZD_uSc2cJEFY_J_DpC`, positions163.71kB gzip/180kB cap. Installed CSS/manifest independently verified; no runtime performance claim. Engineer47units/typecheck/lint/format and final new-test static gates PASS.
 - Geometry spec358lines,36 cases per normal project; complete B inventory170 collected, zero actual B browser executions. Old A server cannot establish B acceptance. [Source/build review](review-m8-b.md), [QA](qa-m8-b.md).
 
-Next: the owner starts the fresh B artifact because automatic approval rejected server launches. Then run actual React geometry/dialog/focus/navigation and the complete170-case matrix, captures/UX and remaining gates. Only two PRs may be open; M8-A PR31 and hydration PR28 currently occupy both slots. Keep this branch separate until its gates and publication slot are ready.
+## M8-A integration — 14:38 UTC
+
+- A PR31 merged as `284d5d3` after all13 full hosted jobs passed on `2dcacd2` (run `47529451783`). Post-merge main run `47531369354` remains in progress at this checkpoint.
+- Integrated main conflict-free as `5136687`; all four B product/test files remain byte-identical to `2df1a6f`. No repeated passing unit or A browser suite.
+- Fresh combined build and size exits0; artifact `hdkvuI4jsm-fYpZuz0us2`, logs `.cache/m8b-runtime/combined-{build,size}.log`. The earlier B-only artifact is superseded for runtime acceptance.
+- Owner instructed to switch manually from A to B only after this build completed. A PID18592 still served3100 at the last observation; no B runtime acceptance yet. Automatic server launches remain rejected by approval review (`blocked by policy`); no alternate launch was attempted.
+
+Next: verify the owner-started combined B artifact, then run actual React geometry/dialog/focus/navigation and the complete170-case matrix, captures/UX and remaining gates. PR31 is merged, leaving one draft publication slot beside hydration PR28. B remains separate until its gates pass.

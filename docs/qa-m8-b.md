@@ -47,6 +47,30 @@ Actual B browser execution waits for a fresh build and root-owned B server GO. T
 
 Schema-valid group heading overflow passed the first temporary wrap repair; root owns the source repair/review. No new structural finding from the bounded inspected diff; no QA approval of the unbuilt implementation. `positions-view.tsx` already exceeds400 lines; slice wraps existing content without a new state/handler abstraction. Full tracked diff after QA additions:330 insertions/98 deletions. Root notified that combined churn slightly exceeds the approximate400-line slice target and geometry file growth needs review. No assertions removed to meet a size target.
 
+## Fresh B runner prepared; awaiting server GO
+
+Current combined source checkpoint `5136687`, production change `8c9cacf`; four source/test files unchanged from `2df1a6f`. Root reports combined build/size exit0 and current build ID `hdkvuI4jsm-fYpZuz0us2`; earlier positions163.71kB and independent code/security/performance source PASS remain root-provided evidence. Combined build is complete; runtime remains unrun. Private ledger keeps the prior fingerprint `2df1a6f` / `WnvZD_uSc2cJEFY_J_DpC` as history. Root copied private actor fixtures from A. Server stop/start belongs to its owner; QA has not launched or stopped either server, and A remains the owner-reported active server while the switch is pending.
+
+Private ignored `.cache/m8b-qa-run/` contains the config, case reporter, exact170-ID ledger, guarded batch runner and actor-check script. Config disables `webServer`, dependencies, retries, trace/video/screenshot output. Existing private reporter sanitizes failures; separate case reporter saves opaque IDs, project/file/status/duration/error count without error payloads. Screens execute with local assertions-only mode. Listing under this config confirms all170 IDs exactly match the earlier inventory; zero browser cases executed. Four configured projects: sessions (renewal only), desktop, mobile, admin-desktop.
+
+| Serial batch      | Project           | Cases |
+| ----------------- | ----------------- | ----: |
+| desktop-geometry  | e2e-desktop       |    36 |
+| desktop-positions | e2e-desktop       |    17 |
+| desktop-screens   | e2e-desktop       |    30 |
+| mobile-geometry   | e2e-mobile        |    36 |
+| mobile-positions  | e2e-mobile        |    17 |
+| mobile-screens    | e2e-mobile        |    30 |
+| admin-related     | e2e-admin-desktop |     4 |
+
+Each batch uses one worker, max-failures1, global timeout510s and watchdog540s under its own atomic named shared lock owned by `codex-m8-positions-20261205`. Logs and new run evidence use exclusive creation; each result updates atomically after every completed case so a stopped process preserves passes. The runner refuses execution unless root explicitly authorizes the exact build through `M8B_ROOT_GO`, then verifies that build's public manifest returns200 under the lock. Run only one named batch, review its result, then continue. Geometry runs first. Full mobile36 geometry cases remain in scope; no duplicate-case waiver.
+
+Continuation modes: `initial` refuses existing batch evidence; `continue` selects only unexecuted IDs, excluding passed cases, genuine conditional skips and unresolved failures. A max-failures skipped remainder with expected status `passed` stays pending. `repair` selects only failed IDs from an explicit root-approved JSON authorization carrying bug ID and numbered attempt. Maximum two repair runs per bug across all batches; a third attempt is refused. Each run has a new numbered prefix; original failure logs/results remain. Playwright's installed `--test-list` support selects the exact remaining titles; the reporter verifies resulting IDs against the plan. Unexpected build history requires root reconciliation, not automatic pass repetition.
+
+After GO only: read `/api/v1/me` for required fixtures and persist state on200. Required actor set: Admin, Head Recruiter Gambling, Recruiter1 Gambling, Vasyl TL, HR, Head HR, Finance, plus pending-MFA Admin. A401 authorizes only that actor's exact existing `e2e-sessions` setup case, never full setup or rate-limit deletion. Pending-MFA renewal must follow any full Admin TOTP renewal because successful TOTP invalidates other aal1 sessions. All renewal/check operations remain under the shared lock. No live fixture checks were performed during preparation.
+
+Preparation validation: all new `.mjs` files pass `node --check`; initial actual config collection170 and exact-ID comparison PASS. Five synthetic continuation assertions PASS (pending selection, failed-only repair, pass exclusion, third-repair rejection, initial-repeat rejection). A two-ID subset `--list` check confirms exact continuation selection2/2 without browser execution. Combined fingerprint/head updated without recollecting unchanged cases. No source/test changes or repeat static/unit suite. Actual B runtime, lean PNG and runtime performance acceptance remain open; wait for root GO after the owner's server switch.
+
 ## Engineering self-check
 
 - Checked: ownership/lease boundary, initial HEAD/dirty scope, shared lock, private logs, API mutation aborts, canonical validation, normal browser cleanup, preserved failure evidence and separate A/B ledgers.
