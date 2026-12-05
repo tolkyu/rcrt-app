@@ -45,6 +45,10 @@ Ignored `.cache/m8c-qa-run` now contains the adapted B serial runner, private at
 
 Root owns artifact binding, live GO, the separate initial geometry checks and auth readiness. This preparation does not authorize any request to the current B server as C evidence.
 
+## Combined artifact binding
+
+Root completed the combined B+C build at `0dc7e22`, exact artifact `DFu8T3DkqpeEbrYjP4Zcd`,19:24UTC, build/config/size exits0. Request162.12kB and positions163.71kB gzip, both180kB caps. The private runner ledger is now bound to this artifact/head; its original64 IDs and unbound ledger are retained. No recollection or case execution. Guards still require exact `M8C_ROOT_GO` plus live manifest200 before browser work. Owner switch requested; manifest404 at last root observation means runtime remains unrun. Original standalone `gQKSYprxcBkbRA2LgDyr_` is historical and must not be used for combined acceptance.
+
 ## Code quality (thermo-nuclear)
 
 Inspected only the current two-class product diff. Blocking findings:0. Non-blocking findings introduced by the slice:0. No new branch, wrapper, helper, cast, import, duplicated rule, shared-layer edit or file growth. The existing local responsive classes preserve `md:h-10`; root already reviewed the small non-risk diff. No application edits by QA.

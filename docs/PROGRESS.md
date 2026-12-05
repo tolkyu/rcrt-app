@@ -5,6 +5,7 @@
 - Branch `tolkyu/m8-request-actions`, source `78e99cb`, base/main `284d5d3`. Two local mobile footer heights44→48px, desktop40px and handlers unchanged.59 existing units/typegen/typecheck/lint/format PASS; root small-risk diff review PASS.
 - One isolated production build/size PASS: artifact `gQKSYprxcBkbRA2LgDyr_`, request162.12kB gzip/180kB; all route caps PASS. No C server or post-fix runtime yet. Exact shared-screen inventory preparation is collection-only. [Checkpoint](m8-c-checkpoint.md), [visual finding](ux/review-m8-c.md).
 - Separate B draft PR32 executes its own170-case matrix on owner-started artifact `hdkvuI4jsm-fYpZuz0us2`; C did not rebuild/restart B. A post-merge main CI `47531369354` verified all13 SUCCESS. No third PR, deployment or acceptance advance.
+- Current combined C build at0dc7e22 PASS, artifactDFu8T3DkqpeEbrYjP4Zcd, request162.12kB and positions163.71kB gzip/180kB. Exact64-ID runner bound; owner manual switch requested, C manifest404 at last observation, no C runtime yet. B170/170 and six-image visual review now complete; Bfinalevidence76758d6/fullhostedgates remain separate.
 
 ## M8-A merged; M8-B combined build ready — 2026-12-05 (Codex)
 
