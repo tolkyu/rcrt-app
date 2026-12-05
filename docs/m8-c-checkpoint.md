@@ -1,0 +1,28 @@
+# M8-C — request footer source checkpoint
+
+2026-12-05; base `284d5d3`, isolated `tolkyu/m8-request-actions`. SIMPLE complexity / small visual risk; M8 / VAC-04 / UI-04. Assigned engineer owns the two local request classes and this report under root lease `codex-m8c-request-20261205`; configured Sol Medium, no nested agents. Token/cost totals unavailable.
+
+| Before                                                                              | After / source change                                           | Why                                                       |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------- |
+| Owner-started unchanged A request at390px, light/dark: exit and submit each358×44px | Both local mobile classes use `h-12`; desktop remains `md:h-10` | Existing design-system mobile sticky-action target is48px |
+
+- Only product diff: two `h-11` → `h-12` replacements in `components/vacancies/vacancy-request-form.tsx`. Shared frame, handlers, labels, disabled/pending reasons, keyboard shortcuts, submit/leave guard and permissions are unchanged.
+- Original rendered mismatch and four private diagnostic images remain in sibling B `.cache/m8c-inspection`; [visual report](ux/review-m8-c.md). Those are pre-fix observations of A, not post-fix or B acceptance.
+- Frozen B artifact `hdkvuI4jsm-fYpZuz0us2` and its owner-started-server workflow are untouched. No build, server action, browser, database, commit or push by this engineer.
+
+## Executed checks
+
+- Initial `corepack pnpm` validation wrappers did not execute their tools: pnpm11 attempted dependency reconciliation for the new checkout and aborted with `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`. No purge, install override or `CI=true` was allowed. Existing dependency junction was retained.
+- Direct existing dependency CLI entrypoints then ran without installation: `node node_modules/vitest/vitest.mjs run --project unit tests/unit/vacancy-request.test.ts tests/unit/vacancies/use-request-vacancy.test.ts`: **59/59 PASS**, two files. Existing behavior tests reused; no class-mirroring test added.
+- `node node_modules/next/dist/bin/next typegen`, `node node_modules/typescript/bin/tsc --noEmit`, focused ESLint, Prettier and `git diff --check`: **all exit0**. No `tsconfig.json` or screenshot changes.
+
+## Engineering self-check
+
+- **Checked:** actual branch/base, assigned lease, exact two-class diff, preserved concurrent files and original mismatch. No type casts, comments, new imports/dependencies, hooks, duplicate domain rules, motion or shared primitive edits.
+- **Checked:** submit/mutation/cache/error/keyboard logic is byte-unchanged; existing59 request cases pass. Editor, idempotency, reconciliation, authorization, PII/audit and database changes are n/a because this patch changes only local heights.
+- **Checked:** lazy imports, skeletons, field validation, DTO visibility, URL/query keys and responsive variant detection are unchanged; no new asynchronous failure path or number-bearing UI copy.
+- **Checked:** focused static/unit checks and unintended-file review. No concurrent heavy run launched. No successful full suite repeated, no data reset/reseed or rate-limit change.
+- **Pending, not waived:** production build/size, actual post-fix48px mobile/40px desktop geometry, sticky-footer field/focus reachability and lean changed-request captures/UX review. Shared-screen inventory must include whole `vacancy-request.spec.ts`; `vacancy-content-ui.spec.ts` also references the request route and requires owning-consumer classification before the final union. No E2E executed here.
+- **Checked:** root inspected the exact two-class diff and confirmed unchanged desktop/handlers; the small non-risk exception applies without a separate reviewer. **Pending:** integration/publication gates. This source checkpoint does not close C1, M8-C or Phase2 acceptance.
+
+Manual verification after an accepted build: seeded `vasyl.tl@demo` → vacancies → request; check exit/submit48px at390px and40px at1440px, reach the final fields by normal scroll/Tab, then check submit/leave behavior through the complete request regression matrix.
