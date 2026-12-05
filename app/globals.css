@@ -1,6 +1,12 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
+@custom-variant positions-pane {
+  @media (width < 48rem) and (height >= 20rem) {
+    @slot;
+  }
+}
+
 /* Themes follow `color-scheme` (`.light` / `.dark` on <html>, none = the OS), so `dark:` must too, not the OS alone. */
 @custom-variant dark {
   &:where(.dark, .dark *) {
