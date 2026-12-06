@@ -1,5 +1,11 @@
 # PROGRESS
 
+## C1-R2-C0 — bounded return-path design complete — 2026-12-06
+
+- Sol High architect verified owning parser/redirect/persistence sources and defined a pure `canonicalCandidateReturnPath(string): string | null`, exact list-root matching, reused filter serialization and once-only query decoding. Full original input must reach existing safeNextPath first; caller fallback remains unchanged.
+- Next implementation owns one new helper and test file only (≤400 combined lines); no actual auth/middleware/storage/route wiring. Pool syntax survives pre-auth; verified route/API scope still owns hidden-pool removal. [Contract and gates](architecture/c1-ui-r2c-return-plan.md).
+- Source inspection only; no tests/runtime or privacy-in-live-callers acceptance. Claude's independent controlled-runtime harness preparation continues in parallel; native build/browser GO remains separate.
+
 ## C1-R2-B1b-0 — bootstrap source integrated; runtime open — 2026-12-06
 
 - Claude's `374a6da` integrated conflict-free as `f88a5e3`; list/hook/test remain byte-identical. Engineer 17 mounted/static gates PASS, independent critical code/design APPROVED, security PASS, source-performance no blocker and QA two distinct proofs PASS first attempt. No integration suite repetition. [Evidence](c1-ui-recovery-r2b1b0.md).

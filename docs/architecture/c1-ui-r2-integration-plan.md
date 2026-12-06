@@ -33,6 +33,8 @@ R2-B/D depend on separately recovered renderer components; copying the view alon
 
 Before the B3 consumer, resolve raw-query lifetime invalidation under forced hash collisions without resetting the terminal access latch. Split B1 into B1a cells/head/stage chip, then the [B1b measured list](c1-ui-r2b-list-plan.md). Before route exposure, verify the story's virtualized-table requirement; the original WIP list's two `.map` renderers do not establish this gate. These are implementation dependencies, not new product decisions.
 
+R2-C is also split: [C0 pure return-path helper](c1-ui-r2c-return-plan.md) and its real composition tests first, without caller edits; C1 shared middleware/auth/storage wiring only after critical code/security/QA approval and recensus. Validate the full original target with existing safeNextPath before reducing candidate syntax. A helper test does not prove actual caller ordering or storage privacy.
+
 ## Required behavior and allowed/denied tests
 
 - **Allowed:** real scoped API reads for Recruiter/HREC/Admin and partial-scope HR/TL; filtered RSC page uses the same key/`pages`/`pageParams:[null]` as the consumer. Empty out-of-scope filter results are successful empty results, not denials. DTO omission is preserved.
