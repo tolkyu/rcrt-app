@@ -1,6 +1,13 @@
 # M8-C — request footer source checkpoint
 
-2026-12-05; base `284d5d3`, isolated `tolkyu/m8-request-actions`. SIMPLE complexity / small visual risk; M8 / VAC-04 / UI-04. Assigned engineer owns the two local request classes and this report under root lease `codex-m8c-request-20261205`; configured Sol Medium, no nested agents. Token/cost totals unavailable.
+Initial checkpoint2026-12-05; isolated `tolkyu/m8-request-actions`, now based on merged main `e02f251`. M8 / VAC-04 / UI-04 / G20. Configured Sol Medium; no nested agents. Token/cost totals unavailable. Historical stages below retain their original source/evidence boundaries; this section supersedes them.
+
+## Current R1 correction - 2026-12-06
+
+- Old artifact DFu loaded geometry4/4 and20 focus checks PASS, but64-case matrix stopped at2PASS/2FAIL/60unrun. An invalid-body boundary probe returned403 CSRF_FORBIDDEN for expected Origin3100; `.env` defaults3000 and the short launch relied on inherited variables. No application CSRF guard is changed. Original stop evidence retained.
+- Source review found request-loading44px versus loaded48px, beyond F9/G20 parity2px. Fix `ebafdde`: optional mobileHeight44|48 preserves original shared44px default; only both REQUEST_BUTTONS choose48. Focused source APPROVED;31 existing skeleton units/typecheck/lint/format and18 real-render default comparisons PASS. Actual new built loading/live parity remains pending. [Review](review-m8-c.md).
+- Separate runtime checkout `D:/orca/recruiting-app/m8-request-runtime`, source `ebafdde`, exact artifact `kJ86yfHuK3V-MkUI_Ooa6`, build/config/size exits0. Request162.11kB gzip/180kB; all route caps PASS. Explicit build flags APP_ENV=test, APP_URL=http://localhost:3100, AUTH_GOOGLE_ENABLED=false. Existing owner server and source-checkout `.next` were not rebuilt/stopped.
+- Owner must restart into that runtime checkout using all three variables. New manifest404 at00:26UTC; R1 acceptance unrun. Separate guarded64-ID runner and parity/capture helper preserve old results and issue counters. Two old passes explicitly superseded because source/configuration changed. Keep draft PR33 until new Origin probe400, geometry/parity,64 cases, three PNGs/UX and hosted gates complete. No deployment or whole-M8 acceptance.
 
 | Before                                                                              | After / source change                                           | Why                                                       |
 | ----------------------------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------- |

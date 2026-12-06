@@ -1,5 +1,12 @@
 # PROGRESS
 
+## M8-C R1 built / corrected runtime restart pending - 2026-12-06
+
+- Old C geometry4/4 and20 focus checks PASS; matrix2PASS/2FAIL/60unrun retained. Both write failures map to CSRF; schema-invalid Origin3100 probe403 CSRF_FORBIDDEN, DB read-only probe PASS. Full startup variables are now required explicitly; no guard/client-Origin spoof.
+- C-R1 source `ebafdde`: only request-loading buttons opt into48px, other skeleton defaults44px/md40 unchanged.31 units/static gates and18 default real-render comparisons PASS; focused source review APPROVED. Fresh isolated runtime artifact `kJ86yfHuK3V-MkUI_Ooa6` in `m8-request-runtime`, build/config/size0, request162.11kB gzip/180kB. Old owner server untouched.
+- Same64 IDs prepared in separate R1 runner, old history/counters retained; controlled actual RequestLoading SSR versus loaded geometry must be within2px. Owner full-block restart pending, new manifest404 at00:26UTC, no corrected-target live QA/PNGs yet. PR33 draft CI `47586890607` passes non-runtime checks; no C/M8 acceptance.
+- B post-merge main `47561906460` verified all13 SUCCESS. No repeated B170/A1276, deployment or M9/Phase3 advance. [C source review](review-m8-c.md), [QA](qa-m8-c.md).
+
 ## M8-B merged / M8-C runtime pending - 2026-12-05 (Codex)
 
 - B PR32 merged as`e02f251` after all13 full hosted jobs SUCCESS on`76758d6`, run`47560412476`; post-merge main`47561906460` remains in progress. Local170/170 and independent six-image review complete; recorded synthetic bulk-replacement CLS limits unchanged. No deployment initiated.
