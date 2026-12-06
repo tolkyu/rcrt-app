@@ -36,9 +36,7 @@ export const useListPresentation = (): RenderedPresentations =>
 
 /** Hidden presentations are skipped: a `display: none` subtree has no client rects. */
 function visibleGeometry(root: HTMLElement): ListGeometry | null {
-  for (const presentation of root.querySelectorAll<HTMLElement>(
-    '[data-list-presentation]',
-  )) {
+  for (const presentation of root.children) {
     if (presentation.getClientRects().length === 0) continue;
     const body = presentation.querySelector('tbody') ?? presentation;
     return {
@@ -75,13 +73,8 @@ function upstreamElements(root: HTMLElement): Element[] {
 }
 
 /**
- * Visible list body top (document coordinates) and available width; null until the first layout-effect sample.
- * There is no permanent frame loop: a trigger (mount or presentation change, a size change of the list or of
- * anything above it, window resize, font load, the document becoming visible, an element inserted or removed
- * among those ancestors' children) samples at once and runs a rAF burst until the geometry has been stable for
- * a few frames, so an idle page requests no frames. Scroll is not a trigger: the origin is in document coordinates.
- * Limit: movement that changes no element size and no ancestor child list (a transform, `position`/`top`, margins,
- * or a late style change on a sibling above) is not detected until the next trigger.
+ * Visible list body top (document coordinates) and available width, sampled in short rAF bursts after a trigger so an idle page requests no frames.
+ * Limit: movement that changes no element size and no ancestor child list (transform, position/top, margins, a late style change on a sibling above) is not detected until the next trigger.
  */
 export function useCandidatesListLayout(
   root: RefObject<HTMLElement | null>,
@@ -138,19 +131,28 @@ export function useCandidatesListLayout(
       typeof ResizeObserver === 'undefined'
         ? null
         : new ResizeObserver(trigger);
+    const watched = new Set<Element>();
     const watchSizes = () => {
-      resizes?.disconnect();
+      if (!resizes) return;
       const element = root.current;
-      if (element)
-        for (const watched of upstreamElements(element))
-          resizes?.observe(watched);
+      const next = new Set(element ? upstreamElements(element) : []);
+      for (const old of watched)
+        if (!next.has(old)) {
+          resizes.unobserve(old);
+          watched.delete(old);
+        }
+      for (const added of next)
+        if (!watched.has(added)) {
+          resizes.observe(added);
+          watched.add(added);
+        }
     };
     const inserts =
       typeof MutationObserver === 'undefined'
         ? null
         : new MutationObserver(() => {
             watchSizes();
-            trigger();
+            burst();
           });
     for (
       let node = root.current?.parentElement ?? null;
