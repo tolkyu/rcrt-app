@@ -121,8 +121,8 @@ export function TagList({ tags }: { tags: readonly string[] }) {
   return (
     <ul className="flex flex-wrap items-center gap-1">
       {tags.slice(0, MAX_TAGS_SHOWN).map((tag, index) => (
-        <li key={`${index}:${tag}`}>
-          <Badge size="sm" truncate>
+        <li key={`${index}:${tag}`} className="max-w-full min-w-0">
+          <Badge size="sm" truncate className="max-w-[min(100%,12rem)]">
             {tag}
           </Badge>
         </li>

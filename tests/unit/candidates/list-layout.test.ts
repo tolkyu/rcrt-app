@@ -102,6 +102,35 @@ const frames = new Map<number, FrameRequestCallback>();
 let nextFrame = 1;
 const rectCalls: { element: Element; hidden: boolean }[] = [];
 
+class FakeResizeObserver {
+  static instances: FakeResizeObserver[] = [];
+  readonly observed = new Set<Element>();
+  readonly observeCalls: Element[] = [];
+  constructor(private readonly callback: ResizeObserverCallback) {
+    FakeResizeObserver.instances.push(this);
+  }
+  observe(element: Element) {
+    this.observed.add(element);
+    this.observeCalls.push(element);
+  }
+  unobserve(element: Element) {
+    this.observed.delete(element);
+  }
+  disconnect() {
+    this.observed.clear();
+  }
+  fire() {
+    this.callback([], this as unknown as ResizeObserver);
+  }
+}
+const liveResizeObservers = () =>
+  FakeResizeObserver.instances.filter((observer) => observer.observed.size > 0);
+const fireResizeObservers = () =>
+  act(() => {
+    for (const observer of liveResizeObservers()) observer.fire();
+  });
+const fonts = new EventTarget();
+
 const remWidth = (query: string) =>
   Number(/min-width:\s*([\d.]+)rem/.exec(query)?.[1]) * 16;
 
@@ -194,6 +223,11 @@ function installBrowser() {
     return nextFrame++;
   });
   vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+  vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: fonts,
+  });
   Object.defineProperty(window, 'scrollY', {
     configurable: true,
     get: () => scroll,
@@ -254,15 +288,26 @@ beforeEach(() => {
   mediaListeners.clear();
   frames.clear();
   rectCalls.length = 0;
+  FakeResizeObserver.instances = [];
   installBrowser();
 });
 
+/** Elements the tests put next to the rendered list; removed after every test. */
+const extra = (tag = 'div') => {
+  const element = document.createElement(tag);
+  element.setAttribute('data-test-extra', '');
+  return element;
+};
+
 afterEach(() => {
+  for (const element of document.body.querySelectorAll('[data-test-extra]'))
+    element.remove();
   root?.unmount();
   host?.remove();
   root = undefined;
   host = undefined;
   cleanup();
+  Reflect.deleteProperty(document, 'fonts');
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -526,36 +571,47 @@ describe('candidate list hydration and pruning [CAND-04, PERF-02/03/05]', () => 
   });
 });
 
+/** Flushes frames until none is pending (bounded), returning how many ran. */
+async function settle(limit = 100) {
+  let ran = 0;
+  while (frames.size > 0 && ran < limit) {
+    await flushFrame();
+    ran += 1;
+  }
+  return ran;
+}
+const width = () =>
+  document.body
+    .querySelector('[data-list-width]')
+    ?.getAttribute('data-list-width');
+
 describe('candidate list origin tracking [PERF-02/03]', () => {
   it('reports the first measurement synchronously and movement without a document resize', async () => {
     render(list());
     expect(origin(document.body)).toBe('120');
-    expect(
-      document.body
-        .querySelector('[data-list-width]')
-        ?.getAttribute('data-list-width'),
-    ).toBe('1000');
+    expect(width()).toBe('1000');
     layout.tableTop = 180;
     expect(origin(document.body)).toBe('120');
     await flushFrame();
     expect(origin(document.body)).toBe('180');
     layout.tableWidth = 900;
     await flushFrame();
-    expect(
-      document.body
-        .querySelector('[data-list-width]')
-        ?.getAttribute('data-list-width'),
-    ).toBe('900');
+    expect(width()).toBe('900');
   });
 
-  it('is independent of the window scroll position', async () => {
+  it('is independent of the window scroll position and requests no frame for scrolling', async () => {
     render(list());
+    await settle();
     scroll = 400;
+    await act(async () => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+    expect(frames.size).toBe(0);
     await flushFrame();
     expect(origin(document.body)).toBe('120');
   });
 
-  it('stops and restarts the frame loop with document visibility and on unmount', async () => {
+  it('stops and restarts the burst with document visibility and on unmount', async () => {
     const { unmount } = render(list());
     expect(frames.size).toBe(1);
     visibility = 'hidden';
@@ -564,7 +620,10 @@ describe('candidate list origin tracking [PERF-02/03]', () => {
     });
     expect(frames.size).toBe(0);
     layout.tableTop = 150;
-    await flushFrame();
+    await act(async () => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(frames.size).toBe(0);
     expect(origin(document.body)).toBe('120');
     visibility = 'visible';
     await act(async () => {
@@ -583,11 +642,208 @@ describe('candidate list origin tracking [PERF-02/03]', () => {
     expect(rectCalls.length).toBe(calls);
   });
 
-  it('leaves exactly one frame loop after a StrictMode double mount', () => {
+  it('leaves exactly one burst and one observer set after a StrictMode double mount', () => {
     const { unmount } = render(createElement(StrictMode, null, list()));
     expect(frames.size).toBe(1);
+    expect(liveResizeObservers()).toHaveLength(1);
     unmount();
     expect(frames.size).toBe(0);
+    expect(liveResizeObservers()).toHaveLength(0);
+  });
+});
+
+describe('candidate list event-driven bursts [PERF-02/03/05]', () => {
+  const triggers: [string, () => Promise<void> | void][] = [
+    ['an observed size change', () => fireResizeObservers()],
+    [
+      'a window resize',
+      () =>
+        act(() => {
+          window.dispatchEvent(new Event('resize'));
+        }),
+    ],
+    [
+      'a font load',
+      () =>
+        act(() => {
+          fonts.dispatchEvent(new Event('loadingdone'));
+        }),
+    ],
+  ];
+  const insertAbove = async () => {
+    const element = extra();
+    await act(async () => {
+      document.body.prepend(element);
+      await Promise.resolve();
+    });
+    return element;
+  };
+
+  it('runs a burst until the geometry is stable for three frames, then requests no frame', async () => {
+    render(list());
+    expect(await settle()).toBe(3);
+    expect(frames.size).toBe(0);
+    const calls = rectCalls.length;
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(frames.size).toBe(0);
+    expect(rectCalls.length).toBe(calls);
+  });
+
+  it('keeps sampling while the geometry still moves and restarts the stability count', async () => {
+    render(list());
+    for (let step = 1; step <= 5; step += 1) {
+      layout.tableTop = 120 + step * 10;
+      await flushFrame();
+      expect(frames.size).toBe(1);
+    }
+    expect(origin(document.body)).toBe('170');
+    expect(await settle()).toBe(3);
+  });
+
+  it('caps a burst at 30 frames when the geometry never settles', async () => {
+    render(list());
+    let ran = 0;
+    while (frames.size > 0 && ran < 100) {
+      layout.tableTop += 5;
+      await flushFrame();
+      ran += 1;
+    }
+    expect(ran).toBe(30);
+    expect(frames.size).toBe(0);
+  });
+
+  it.each(triggers)(
+    'starts a burst on %s and then goes idle',
+    async (_name, fire) => {
+      render(list());
+      await settle();
+      expect(frames.size).toBe(0);
+      layout.tableTop = 260;
+      await fire();
+      expect(origin(document.body)).toBe('260');
+      expect(frames.size).toBe(1);
+      layout.tableTop = 275;
+      await flushFrame();
+      expect(origin(document.body)).toBe('275');
+      expect(await settle()).toBe(3);
+      expect(frames.size).toBe(0);
+    },
+  );
+
+  it('starts a burst on a presentation change', async () => {
+    render(list());
+    await settle();
+    layout.cardsTop = 77;
+    await setViewport(390);
+    expect(origin(document.body)).toBe('77');
+    expect(frames.size).toBe(1);
+    expect(await settle()).toBe(3);
+  });
+
+  it('observes the list root and the preceding siblings along the ancestor chain, not following ones or the body', async () => {
+    const above = extra('header');
+    const aboveParent = extra();
+    const wrapper = extra('main');
+    const below = extra('footer');
+    document.body.append(above, wrapper, below);
+    wrapper.append(aboveParent);
+    const { container } = render(list(), {
+      container: wrapper.appendChild(document.createElement('section')),
+    });
+    const listRoot = container.querySelector('[data-list-origin]')!;
+    const [observer] = liveResizeObservers();
+    expect(liveResizeObservers()).toHaveLength(1);
+    const observed = [...observer!.observed];
+    expect(observed).toContain(listRoot);
+    expect(observed).toContain(aboveParent);
+    expect(observed).toContain(above);
+    expect(observed).not.toContain(below);
+    expect(observed).not.toContain(document.body);
+    expect(observed).not.toContain(container);
+  });
+
+  it('observes an element inserted above after mount and starts a burst when it resizes', async () => {
+    render(list());
+    await settle();
+    const [observer] = liveResizeObservers();
+    const before = observer!.observeCalls.length;
+    const inserted = await insertAbove();
+    expect(observer!.observed.has(inserted)).toBe(true);
+    expect(observer!.observeCalls.slice(before)).toEqual([inserted]);
+    await settle();
+    layout.tableTop = 300;
+    await fireResizeObservers();
+    expect(origin(document.body)).toBe('300');
+    expect(frames.size).toBe(1);
+  });
+
+  it('does not sample synchronously for an inserted element: the first burst frame does', async () => {
+    render(list());
+    await settle();
+    layout.tableTop = 260;
+    const calls = rectCalls.length;
+    await insertAbove();
+    expect(rectCalls.length).toBe(calls);
+    expect(origin(document.body)).toBe('120');
+    expect(frames.size).toBe(1);
+    await flushFrame();
+    expect(origin(document.body)).toBe('260');
+    expect(await settle()).toBe(3);
+  });
+
+  it('restarts the 30-frame cap when a trigger arrives during a burst', async () => {
+    render(list());
+    const move = async () => {
+      layout.tableTop += 5;
+      await flushFrame();
+    };
+    for (let frame = 1; frame <= 29; frame += 1) {
+      await move();
+      expect(frames.size).toBe(1);
+    }
+    await act(async () => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    for (let frame = 1; frame <= 29; frame += 1) {
+      await move();
+      expect(frames.size).toBe(1);
+    }
+    await move();
+    expect(frames.size).toBe(0);
+  });
+
+  it('releases every observer and listener on unmount and ignores later triggers', async () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const fontAdd = vi.spyOn(fonts, 'addEventListener');
+    const fontRemove = vi.spyOn(fonts, 'removeEventListener');
+    const mutationDisconnect = vi.spyOn(
+      MutationObserver.prototype,
+      'disconnect',
+    );
+    const { unmount } = render(list());
+    await settle();
+    expect(liveResizeObservers()).toHaveLength(1);
+    unmount();
+    expect(liveResizeObservers()).toHaveLength(0);
+    expect(mutationDisconnect).toHaveBeenCalled();
+    const registered = (spy: typeof add, name: string) =>
+      spy.mock.calls.filter(([type]) => type === name).map(([, fn]) => fn);
+    expect(registered(remove, 'resize')).toEqual(registered(add, 'resize'));
+    expect(fontRemove.mock.calls.map(([, fn]) => fn)).toEqual(
+      fontAdd.mock.calls.map(([, fn]) => fn),
+    );
+    const calls = rectCalls.length;
+    await act(async () => {
+      window.dispatchEvent(new Event('resize'));
+      fonts.dispatchEvent(new Event('loadingdone'));
+      document.body.prepend(extra());
+      await Promise.resolve();
+    });
+    expect(frames.size).toBe(0);
+    expect(rectCalls.length).toBe(calls);
   });
 });
 

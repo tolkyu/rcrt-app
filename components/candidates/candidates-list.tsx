@@ -18,12 +18,12 @@ import {
 
 /** Fixed layout takes widths from the first header row; below `xl` the hidden source/tags cells drop out. */
 const TABLE_CLASS = [
-  'w-full min-w-[54rem] table-fixed text-sm xl:min-w-[71rem]',
-  '[&_thead_th:nth-child(1)]:w-[16rem]',
-  '[&_thead_th:nth-child(2)]:w-[18rem]',
-  '[&_thead_th:nth-child(3)]:w-[10rem]',
-  '[&_thead_th:nth-child(4)]:w-[7rem]',
-  '[&_thead_th:nth-child(5)]:w-[10rem]',
+  'w-full min-w-[48rem] table-fixed text-sm xl:min-w-[64rem]',
+  '[&_thead_th:nth-child(1)]:w-[14rem]',
+  '[&_thead_th:nth-child(2)]:w-[15rem]',
+  '[&_thead_th:nth-child(3)]:w-[9rem]',
+  '[&_thead_th:nth-child(4)]:w-[8rem]',
+  '[&_thead_th:nth-child(5)]:w-[8rem]',
   '[&_thead_th:nth-child(6)]:w-[10rem]',
 ].join(' ');
 const WIDE_CELL = 'hidden xl:table-cell';
