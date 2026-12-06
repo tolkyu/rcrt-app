@@ -1,6 +1,6 @@
 # C1-R2-B2a — error and pager recovery
 
-STATUS: NEEDS_REVIEW. 2026-12-06. MEDIUM complexity / standard UI risk.
+STATUS: DONE within the unexposed renderer scope. 2026-12-06. MEDIUM complexity / standard UI risk. Independent review and conflict-free root integration are recorded below.
 
 - Checkout: `D:/orca/recruiting-app/c1-feedback-controls`.
 - Branch: `tolkyu/c1-feedback-controls`; exact clean starting HEAD/base: `44f7ccc921427566f7ffba8dff23c5f81b416a0d`.
@@ -77,8 +77,15 @@ Numbers below follow the 77 checklist items in `docs/engineering-self-check.md` 
 | 72         | checked: focused Prettier on all four files                                                                                                                                 |
 | 73–77      | n/a: no DB, shared-screen exposure, useMobile, server load or route import; runtime/browser/bundle gates deferred                                                           |
 
+## Independent review and root integration
+
+- Independent Sol Medium code-reviewer/source UI-QA review of exact `f6425f84c510fcac9c08eb3606c93fefee9d2187`: **APPROVED**, no blocking, should-fix or optional findings. The reviewer inspected all four files, real shared primitives, all 22 mounted cases and the production-consumer census; no passing suite was repeated.
+- Root checked the clean pushed commit and final SHA256 against that review, then fast-forwarded recovery without conflicts. Product/test files are unchanged; no conflict-resolution test or repeated full suite was needed under D129. Existing candidate provider/authz/filter contracts are unchanged on current main `028e067`.
+- Verified hashes: error `C19D209E6BECFE7E43A2153DC30ED2A143966E7498C43B8EBF4C9FCD0E4439FA`; pager `EA9F5F60F9BFB262D5D6E1EE9A669041A1155C1F2AD608E290380C68E7632C23`; test `022212F19DDE5EEEF37FC22C9F79FF04755E2D3B449322AF468CA31A61CE8B5B`.
+- This completes the widget/source contract only. Browser/native geometry, parent denial/authorization behavior and whole-candidate-screen acceptance remain later consumer gates. The separate bootstrap sampler/performance review is not acceptance of this future screen.
+
 ## Remaining gates and baseline
 
-Root must independently review/QA and integrate this branch. No PR, merge, deployment or whole-C1 acceptance. Build, route bundle size, browser/Playwright, screenshots, runtime performance/hydration, server authorization, actual assistive technology, phone and zoom gates are explicitly skipped/deferred by this dispatch. No API/DB/auth setup, environment copying, server changes or other worktree/module edits.
+No PR, main merge, deployment or whole-C1 acceptance. Build, route bundle size, browser/Playwright, screenshots, runtime performance/hydration, server authorization, actual assistive technology, phone and zoom gates are explicitly skipped/deferred by this dispatch. No API/DB/auth setup, environment copying, server changes or other worktree/module edits.
 
-Single dispatched senior-fullstack worker; no subagents/helper workers. Tool: Codex with PowerShell/Node/direct installed binaries. Exact active model/effort, token usage/cost and aggregate tool-call/elapsed metrics are not exposed as a verified task aggregate; unknown, with no savings claim. Start was clean at the exact assigned base. Final commit SHA is reported in worker_done; this file cannot include its own commit hash. Recommended next step: root's bounded independent review, then integration under root ownership.
+Single dispatched senior-fullstack worker, then separate independent review; no nested delegation. Orca receipts identify Sol Medium for both assignments. Token usage/cost and aggregate tool-call/elapsed metrics remain unknown, with no savings claim. Start was clean at the exact assigned base. Source commit is recorded above; this document's final revision follows root integration. Next: later consumer wiring and its explicit runtime/access gates.

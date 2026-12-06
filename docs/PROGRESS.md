@@ -1,5 +1,11 @@
 # PROGRESS
 
+## C1-R2-B2a — error/pager widgets integrated, unexposed — 2026-12-06
+
+- Engineer branch `f6425f8` fast-forwarded into recovery without conflicts: 80 production lines, 22 real-provider mounted cases and focused static gates PASS. Independent code/source UI-QA APPROVED with no findings; root verified reviewed hashes and exact source identity. No passing suites repeated.
+- Typed 429 feedback, safe generic errors, loaded-count ICU/status, conditional pending controls and current callbacks are complete as supplied-only widgets. No list, skeleton, view/route, API/provider or shared primitive change. [Evidence](c1-ui-recovery-r2b2a.md).
+- Claude's separate bootstrap `374a6da` has independent code/design and source-performance approval; security/QA/native geometry/hydration/tracker cost/bundle gates remain open. No runtime GO, candidate exposure, PR or whole-C1 acceptance.
+
 ## C1-R2-B1b — plan repaired after independent review — 2026-12-06
 
 - Claude's source-only review found four blocking plan risks: count-threshold remount/cache loss, underspecified scroll origin, auto-layout column instability and desktop-first mobile hydration. No runtime failure was claimed or reproduced.
