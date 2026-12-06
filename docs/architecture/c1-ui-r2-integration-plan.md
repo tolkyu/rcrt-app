@@ -31,7 +31,7 @@ Each row is a separate reviewable change of **at most 400 production code lines*
 
 R2-B/D depend on separately recovered renderer components; copying the view alone cannot compile. Recover these bounded groups in order: **B0 filters/messages first** (~309 existing lines), because `lib/i18n/types.d.ts` derives valid namespaces from `messages/uk.json`; B1 cells/head/list/stage-chip (~323), then B2 error/pager/skeleton (~179). Adapt to current sources and keep each below 400. These groups are renderer work, not permission to expose a route. R2-A/C can proceed independently. Integration acceptance remains open until the real consumer/browser gates pass; shell navigation exposure/full list acceptance are later. Do not bulk-copy the 3,226-line WIP.
 
-Before the B3 consumer, resolve raw-query lifetime invalidation under forced hash collisions without resetting the terminal access latch. Before route exposure, verify the story's virtualized-table requirement; the original WIP list's two `.map` renderers do not establish this gate. These are implementation dependencies, not new product decisions.
+Before the B3 consumer, resolve raw-query lifetime invalidation under forced hash collisions without resetting the terminal access latch. Split B1 into B1a cells/head/stage chip, then the [B1b measured list](c1-ui-r2b-list-plan.md). Before route exposure, verify the story's virtualized-table requirement; the original WIP list's two `.map` renderers do not establish this gate. These are implementation dependencies, not new product decisions.
 
 ## Required behavior and allowed/denied tests
 

@@ -1,5 +1,11 @@
 # PROGRESS
 
+## C1-R2-B1a — scoped cells and stage icons complete, unexposed — 2026-12-06
+
+- Recovered candidate identity/application/owner/source/tag cells, six native column headers and stage chips. Only supplied DTO fields render; no hidden contacts/counts, selection, navigation or route exposure.
+- Engineer 35 mounted tests/static checks PASS. Independent review found missing required stage icons: 11 regression failures before repair1, 11 focused PASS after; 24 unchanged cases not repeated. Final critical code/design review APPROVED, independent security three SSR/DOM proofs PASS and QA three distinct mounted transition/semantic proofs PASS.
+- Root verified final hashes; build/browser/server authorization remain separate. Added the bounded measured-list plan; original nonvirtualized WIP is not accepted as the final list. [Evidence](c1-ui-recovery-r2b1a.md), [next list plan](architecture/c1-ui-r2b-list-plan.md). M8-C merged separately as `8dca2e1` after all 13 hosted checks; post-merge main verification remains pending.
+
 ## C1-R2-B0 — scoped filter renderer complete, unexposed — 2026-12-06
 
 - Recovered callback-only candidate filters and additive Ukrainian namespace: 312 production lines. Shared controls/constants retained; hidden pool and permission-specific search hint, scoped options and unavailable values checked. No route/navigation/provider/API exposure.
