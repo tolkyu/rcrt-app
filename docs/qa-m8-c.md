@@ -2,7 +2,26 @@
 
 2026-12-05; source `78e99cb`, `tolkyu/m8-request-actions`. SIMPLE preparation / small visual risk. M8 / VAC-04 / UI-04 / SHOT-01..03. Configured Sol Medium; no nested agents. Shared root lease `codex-m8c-request-20261205`. Worker owns only this report and ignored `.cache/m8c-qa-*`; concurrent root checkpoint/progress edits preserved.
 
-**64 unique cases collected; zero C browser cases executed.** No server, browser, auth, database, build or mutation operation by this worker. Root's separate build/size result records artifact `gQKSYprxcBkbRA2LgDyr_` at `78e99cb`, build/config/size exits0; this was read from `.cache/m8c-runtime/result.json`, not rerun. B's server and170-case acceptance remain separate.
+**Initial actual run paused:2 PASS,2 FAIL,60 unrun of64; loaded geometry4/4 PASS.** Current stop state below supersedes the earlier preparation-only sections. B's170-case acceptance remains separate and was not repeated.
+
+## Initial actual C stop state - 2026-12-05 20:47 UTC
+
+- Owner-started combined artifact `DFu8T3DkqpeEbrYjP4Zcd` verified by public manifest200 before live work. All eight required existing actor `/me` checks returned200 and refreshed private state; no session renewal or setup case needed. Root owns the checkout lease; each actual phase used an atomic bounded shared lock, now released.
+- Loaded real-SSR geometry320/390/720/1440: all four PASS. Both actions48px at320/390/720,40px at fine-pointer1440. Twenty actual forward/reverse focus checks through comment, exit and native submit passed painted-indicator, full header/footer/navigation bounds and center/edge hit-testing. Page/HTTP errors0, read-only mutation requests0, no horizontal overflow. `geometry-01.json` retains exact dimensions and observations; this does not certify the loading state or actual browser zoom.
+
+| Batch              | PASS | FAIL | Unrun |
+| ------------------ | ---: | ---: | ----: |
+| request desktop    |    0 |    1 |    16 |
+| content-ui desktop |    2 |    1 |    12 |
+| request mobile     |    0 |    0 |    17 |
+| content-ui mobile  |    0 |    0 |    15 |
+| Total              |    2 |    2 |    60 |
+
+First request case failed at `vacancy-request.spec.ts:109`, waiting for the new-card URL after submit; its captured UI contains the forbidden notice. The content retry case failed at `vacancy-content-ui.spec.ts:199`, waiting for Retry to appear. Existing privacy reporters retained sanitized diagnostics; only failed-step locations were decoded from those already-sanitized HTML reports. The second independent desktop batch was launched before the first result was fully inspected; after its first failure, all remaining work stopped. Future batches must use one tool call and inspected native exit/result before any next batch.
+
+**Confirmed boundary issue `M8C-QA-ORIGIN-1`:** root authorized exactly one schema-invalid `{}` request probe with explicit localhost3100 Origin/CSRF transport header. It returned403 `CSRF_FORBIDDEN`, before the valid-payload handler. Only status/code were saved in `origin-probe-01.json`; no headers, cookies or idempotency key were logged and no valid vacancy payload was submitted. A separately guarded read-only owner `select1` succeeded, excluding basic DB connectivity as the cause. The content retry failure is retained separately and is not yet causally attributed solely to the origin issue.
+
+Original numbered case/log/HTML/exit files and `initial-stop-reconciliation.json` retain four unique executed IDs, two failed IDs, zero duplicates and sixty unrun IDs. No repair or successful-case repeat was performed. No reset/reseed/rate-limit deletion, server action, build, install, source change or PNG capture. Root also reported separate source finding C-R1 (request loading44px versus loaded48px); its fix/new artifact and runtime origin diagnosis are pending. Do not rerun the old artifact. Root must reconcile retained IDs before authorizing failed/unrun cases on the replacement artifact; the two successful IDs stay complete unless a concrete change invalidates them.
 
 Runtime preparation refreshed after root integrated B at `8414b5b`. Root reports the C request component and B product/test files remained byte-identical to their reviewed source. The original64 IDs were copied unchanged from the saved collection; no recollection. The earlier `gQKSYprxcBkbRA2LgDyr_` artifact predates B integration and is not bound to the runtime runner.
 
