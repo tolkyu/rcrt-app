@@ -1,5 +1,43 @@
 # PROGRESS
 
+## M8-B local gates complete / C combined ready - 2026-12-05 (Codex)
+
+- Actual B170/170PASS across seven batches, zero missing/duplicate/failed/skipped cases; root independently reconciled raw IDs. Source/code/security,47 units/static/build/size and six-image independent visual gates PASS.72 geometry cases establish initial axe/44px targets/footer separation/focus reachability. No repeated successful A/B suite. [QA](qa-m8-b.md), [UX](ux/review-m8-b.md).
+- Runtime B real SSR and post-hydration300 rows at390/768/1440 had no page/HTTP errors. Detached-SSR fixture418 and first harness timeout retained; second repair PASS, two-repair cap exhausted for that diagnostic. Synthetic7-to300 desktop shifts0.605642/0.461592 are explicitly not general CLS/capacity acceptance. Full hosted performance gate required. [Performance](perf/review-m8-b.md).
+- C integrated B as8414b5b, checkpoint0dc7e22; only documentation conflict, reviewed product files unchanged. Fresh combined build/size PASS, artifactDFu8T3DkqpeEbrYjP4Zcd, request162.12kB gzip/180kB.64 cases prepared/unrun; owner manual switch requested after B runtime finished. B PR32 still needs latest/full hosted CI; no third PR or deployment.
+
+## M8 resumed server verification — 2026-12-05 16:34 UTC (Codex)
+
+- A post-merge main `284d5d3`, run `47531369354`: all13 hosted jobs SUCCESS. B draft `fd5a817`, run `47532311236`: static/secrets/tests/quality PASS; runtime jobs skipped by draft policy.
+- Owner reported B started, but live build fingerprint still shows old A: A manifest200, B manifest404, public login A ID, PID18592. Asked for manual switch again; B170 cases remain unrun. No server stopped or alternate launch attempted.
+- C source checkpoint `78e99cb` pushed separately: two mobile footer heights44→48px, desktop40 retained;59units/typecheck/lint/format PASS. Actual C build/runtime/E2E pending; collecting exact shared-screen inventory only. No acceptance or third PR.
+- Update16:36UTC: owner switch now verified B manifest200/PID17328; root GO issued for exact170-case runtime matrix. Isolated C build/size also PASS, artifact `gQKSYprxcBkbRA2LgDyr_`, request162.12kB gzip/180kB. No C server/runtime yet.
+
+## M8-A merged; M8-B combined build ready — 2026-12-05 (Codex)
+
+- A PR31 merged as `284d5d3` after all13 full hosted jobs passed on `2dcacd2`, run `47529451783`. Post-merge main run `47531369354` is in progress; no deployment.
+- B integrated main conflict-free as `5136687`, retaining its four product/test files unchanged. Fresh combined build/size exits0; artifact `hdkvuI4jsm-fYpZuz0us2`. Source/code/security/performance review and47 focused units pass;170 browser cases are prepared and unrun against B.
+- Owner manual switch from A to B is pending because automatic approval rejected server starts. Actual B runtime/visual gates, F10 and M8-C remain open. No repeated passing A suite or Phase3 advance. [B checkpoint](m8-b-checkpoint.md).
+- B draft PR32 published at `79b4db8`; draft CI `47532031966` in progress. C inspection opened10 images and confirmed44px request-footer actions against48px policy. Isolated two-class repair active on `tolkyu/m8-request-actions`; built C runtime remains unrun. [C review](ux/review-m8-c.md).
+
+## M8-A local QA complete — 2026-12-05 (Codex)
+
+- Complete shared-screen union:1182PASS/94declaredconditionalSKIP,1276 unique cases across44whole files; zero missing/duplicate/unresolved failing IDs. Source/code/security reviews,13-image visual review,40keyboard checks, scoped runtime observations and earlier build/size/static gates pass within their stated limits. Original fixture/harness failures retained; no product repair or repeated successful local suite. [QA](qa-m8-a.md), [UX](ux/review-m8-a.md), [review](review-m8-a.md).
+- Hosted draft47503721228 on0bf17fb passed static/tests/secrets/quality, skipped browser/perf by policy. Final evidence needs fresh checks/full hosted CI before merge. Actual browser zoom/physical phone and whole-card pending-height parity remain unclaimed; no Phase2/deployment acceptance.
+- M8-B R1 source checkpoint1a86530 pushed in separatetolkyu/m8-positions; R2 initial-overlap prototype passed7viewport sizes with axe0 and complete focus/scroll reachability, then implementation started. Fresh built React evidence and B gates remain open. M8-C follows. [Handoff](CLAUDE_HANDOFF.md).
+
+## M8-A resumed runtime — 2026-12-05 (Codex)
+
+- Owner manually started the frozen artifact after server-launch approval rejection. Geometry9 PASS, names/40 keyboard-focus checks PASS;13 changed captures/latest pairs and independent scoped visual review PASS. Production source/artifact unchanged. One illegal-emoji fixture repair and one native-radio diagnostic correction retain original failure evidence; no product repair.
+- QA inventory expanded to44 whole files/1276 unique cases for default inspector consumers. All403 desktop cases reconcile to398PASS/5conditionalSKIP; remaining873 cases running serially. Counts are not overall acceptance. Scoped runtime perf is observational only; hydration PR28 failed gate stays open. [Review](review-m8-a.md), [QA](qa-m8-a.md), [handoff](CLAUDE_HANDOFF.md).
+- Draft PR31 remains unmerged; hosted draft static/tests/secrets/quality passed on c73ecfd, browser/perf skipped. Fresh full CI, remaining QA and M8-B/C are open. No deployment or Phase3 advance.
+
+## M8-A source checkpoint — 2026-12-05 (Codex)
+
+- Implemented full-width detail/pending and xl 1:1.6 section grid, with unchanged inspector, action gates, labels and data behavior. Source-only code/security review PASS; 98 engineer units + distinct 5 code-review and 24 security cases PASS. Product static gates, fresh production build and all initial-JS caps PASS; card 167.7 kB gzip.
+- Runtime remains blocked by automatic command approval rejecting local server launches (`blocked by policy`). New geometry tests and the complete shared-screen inventory are prepared, not browser-verified. No captures or M8 acceptance; draft only. [Evidence/limits](review-m8-a.md), [QA](qa-m8-a.md), [handoff](CLAUDE_HANDOFF.md).
+- M7/main baseline verified green (`56d482d`, run `47335621232`). M8-B/C, separate C1-R2-B and failed hydration acceptance remain open. No merge/deployment, data reset or Phase 3 advance.
+
 ## M7 delivery and C1 recovery checkpoint — 2026-12-04 (Codex)
 
 - M7-R2 PR #29 merged as `0bdfa23` after all 13 hosted checks passed on final `8c45c61` (`47328909218`). Post-merge main CI `47331211915` also passed all 13 checks. Local 946-case union and eight-image visual acceptance remain complete; no repeated local suite.

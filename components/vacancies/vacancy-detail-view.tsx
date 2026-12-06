@@ -51,7 +51,7 @@ export function VacancyDetailView({
       {vacancy && (
         <>
           <PageHeader title={vacancy.title} />
-          <Card className="max-w-3xl">
+          <Card className="min-w-0">
             <VacancyOverview
               vacancy={vacancy}
               canAuthorDrafts={canAuthorDrafts}
@@ -94,7 +94,7 @@ export function VacancyDetailView({
         <div role="status" className="skeleton-delayed">
           <span className="sr-only">{t('previewLoading')}</span>
           <Skeleton className="h-8 w-64" />
-          <Card className="mt-6 flex max-w-3xl flex-col gap-5 p-4 md:p-5">
+          <Card className="mt-6 flex min-w-0 flex-col gap-6 p-4 md:p-5">
             <Skeleton className="h-6 w-24" />
             <TeamSkeleton />
             <Skeleton className="h-64 w-full" />
