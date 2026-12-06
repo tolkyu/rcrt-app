@@ -1,5 +1,12 @@
 # PROGRESS
 
+## M8-C merged / C1 renderer recovery pushed — 2026-12-06
+
+- PR33 merged as `8dca2e1` after exact final head `e940f7c` passed all 13 full hosted jobs in run `47631954168`, with no runtime skips. Post-merge main run `47667135974` also passed all 13 jobs on that exact merge SHA; root independently verified counts and conclusions.
+- Independent audit confirmed accepted C source unchanged, exact 64-case union (63 PASS / 1 declared desktop touch-only SKIP, mobile counterpart PASS), three matching capture pairs and bounded loading parity/focus evidence. Local successful suites were not repeated. Historical pending statements in QA/source review are explicitly marked. [QA](qa-m8-c.md), [review](review-m8-c.md), [UX](ux/review-m8-c.md).
+- Separate recovery branch `tolkyu/c1-ui-recovery` checkpoint `84d3f53` contains reviewed B0 filters/messages and B1a cells/head/stage icons. Engineer units, independent critical code/security/QA gates PASS; required-icon repair1 retained its 11 failing-before / 11 passing-after proof. No candidate route/list/view/nav exposure; virtualized list and access/search/server/browser gates remain open.
+- Physical-phone/actual-zoom checks and hydration PR28's original CLS failure remain separate. No deployment, M9, Phase 3 or VAC-01-2 B advance.
+
 ## M8-C local acceptance complete / full hosted CI pending - 2026-12-06
 
 - Source ebafdde / exact production artifact `kJ86yfHuK3V-MkUI_Ooa6`. Four serial whole-file/project batches: request desktop17PASS, content desktop14PASS/1declaredSKIP, request mobile17PASS, content mobile15PASS. Exact64unique=63PASS/1expected touch-only desktopSKIP; mobile counterpartPASS; zero failed/missing/unexpected/duplicate IDs, all exits0, no retries. No successful suite repeated.
