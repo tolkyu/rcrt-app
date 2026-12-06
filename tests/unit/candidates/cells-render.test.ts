@@ -233,6 +233,19 @@ describe('candidate display cells [CAND-04, VIS-01/02]', () => {
     ).toBe(true);
   });
 
+  it('lets each tag shrink inside a narrow column and keeps the 12rem ceiling', () => {
+    const { container } = mount(createElement(TagList, { tags: item.tags }));
+    for (const tag of container.querySelectorAll(
+      'li:has([data-slot="badge"])',
+    )) {
+      expect(tag.classList.contains('min-w-0')).toBe(true);
+      expect(tag.classList.contains('max-w-full')).toBe(true);
+      const badge = tag.querySelector('[data-slot="badge"]')!;
+      expect(badge.classList.contains('max-w-[min(100%,12rem)]')).toBe(true);
+      expect(badge.classList.contains('max-w-48')).toBe(false);
+    }
+  });
+
   it('escapes hostile text in identity, vacancy, owner and visible/overflow tags', () => {
     const hostile = '<img src=x onerror=alert(1)>';
     const application = item.applications[0];
