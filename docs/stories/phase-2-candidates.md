@@ -24,8 +24,8 @@
 | ------------------------------------------------------------ | --------------------------------------------------------- | ------------------------------------- |
 | STORY-VAC-04-3 visible-only funnel/counts, linked candidates | C1 + C4                                                   | —                                     |
 | Full vacancy history with application events                 | C4 (`application.created` events)                         | —                                     |
-| STORY-VAC-05-1 clone with rejected-good suggestions          | C4 + rejected applications (Phase 3 reject, or seed only) | Q-127 (D142 covers `NEW` reject only) |
-| STORY-ARCH-03-1 delete vacancy with active applications      | C4 + C5 (talent pool target) + reject (Phase 3)           | Q-100 (D142 covers `NEW` reject only) |
+| STORY-VAC-05-1 clone with rejected-good suggestions          | C4 + rejected applications (Phase 3 reject, or seed only) | — (suggestions move to Phase 3, D154) |
+| STORY-ARCH-03-1 delete vacancy with active applications      | C4 + C5 (talent pool target) + reject (Phase 3)           | — (D152, D153)                        |
 | D53 recruiter read access to a vacancy via own application   | C4 (STORY-VIS-03-1)                                       | —                                     |
 
 ## Shared candidate rules
@@ -126,7 +126,7 @@ As the **owner reviewing candidates**, I want realistic Ukrainian candidates acr
 | Head HR / HR / Team Lead | no (403 on route, no button) | no (403)     | no                       | no                      |
 | Finance                  | 404                          | 404          | 404                      | 404                     |
 
-Profile-edit holders follow the Q-122 default (Admin, Head Recruiter in vertical, Recruiter own); confirm with the owner.
+Profile-edit holders: Admin, Head Recruiter in vertical, Recruiter own (Q-122 confirmed, D158).
 
 ### STORY-CAND-01-1: Create a candidate («Новий кандидат»)
 
@@ -187,7 +187,7 @@ As a **Recruiter (own) or Head Recruiter**, I want to mark a candidate as a form
 
 **Acceptance criteria**
 
-- Given `recruiter1` on his candidate, When he sets «Колишній працівник» with the leave date (if Q-47 = mandatory), Then the flag is stored, `candidate.flag_set {flag: FORMER_EMPLOYEE}`, audit row.
+- Given `recruiter1` on his candidate, When he sets «Колишній працівник» with the leave date (mandatory, D158), Then the flag is stored, `candidate.flag_set {flag: FORMER_EMPLOYEE}`, audit row.
 - Given Admin at aal2, When he clears it with a mandatory multi-line reason (D113), Then cleared, `candidate.flag_cleared`, reason in the PII store, audit.
 - (negative) Given Head Recruiter or Recruiter, When they try to clear, Then 403 and nothing changes (D66); Admin at aal1 → 401 `MFA_REQUIRED`; Head HR → 403 (D66 grants no Head HR right; see conflict with ERD/threat model).
 - Referrer / self-referral flag (BONUS-05, D38): not in the Phase 2 form; ships with Phase 4 bonuses (D140).
@@ -217,8 +217,8 @@ As a **Recruiter**, I want to upload CVs and other files to the candidate, so th
 
 - Given `recruiter1` on Олена's card, When he drops `Shevchuk_CV.pdf` (2.4 MB), Then: upload intent authorised → signed upload URL (random key `{bucket}/{vertical}/{file_id}`, `upsert:false`) → browser uploads directly → `complete` (only by the same user, `PENDING` only) verifies real size, MIME by magic bytes and extension → `READY`; CV «Версія 1» appears in «Резюме».
 - Given a second CV, Then «Версія 2» becomes current; version 1 stays listed and downloadable.
-- Given PDF, Then inline preview (Q-90 viewer choice; scripting off); DOC/DOCX download-only with «Файл не перевірено антивірусом» _(proposed)_; `.docm`, macro DOCX (`vbaProject.bin`), > 10 MB, other types → refused with a field error, object removed.
-- Given attachments, Then types/limits per Q-124 (default PDF, DOC/DOCX, PNG, JPG ≤ 10 MB).
+- Given PDF, Then inline preview (browser viewer, D158; scripting off); DOC/DOCX download-only with «Файл не перевірено антивірусом» _(proposed)_; `.docm`, macro DOCX (`vbaProject.bin`), > 10 MB, other types → refused with a field error, object removed.
+- Given attachments, Then types/limits PDF, DOC/DOCX, PNG, JPG ≤ 10 MB (D158).
 - Given «Завантажити» / preview, Then the server re-checks `candidate.file.read` and etag, mints a 60 s URL with `Content-Disposition` sanitized filename, writes an audit row (CV download, AUD), returns `no-store`; the URL is never in list or card DTOs, logs or Sentry.
 - Given `vasyl.tl@demo` on Ігор's card, Then he previews/downloads the CV as is (D48), no contact fields elsewhere.
 - Given an upload abandoned, Then `PENDING` rows/objects are cleaned by `files-cleanup`; per-user upload-intent limit (DG-09) → 429.
@@ -288,7 +288,7 @@ As a **Recruiter (application owner), Head Recruiter of the vertical or Admin**,
 - Given two users close the same application at once, Then one succeeds, the other gets 409 `STALE_STATE`.
 - (negative) Recruiter who cannot read the application → 404; a Recruiter who reads it as the sourcer but is not its owner → 403 (read access kept, ADR-021 B-5); Team Lead, HR, Head HR → 403 before the body is read; Finance → 404; a stale version on an out-of-scope application → 404, never 409 (B-3).
 
-**Open detail (Phase 3 questions, defaults applied, not new policy):** reason list and comment rule follow the Q-69 / Q-118 recommendations; who records «Самовідвід» follows the Q-56 recommendation. Confirm when Phase 3 answers arrive.
+**Defaults confirmed (D158):** reason list and comment rule follow the Q-69 / Q-118 recommendations; who records «Самовідвід» follows the Q-56 recommendation.
 
 ### STORY-VAC-04-3: Candidates and counts on the vacancy card (visible only)
 
@@ -327,7 +327,8 @@ As a **Recruiter**, I want read-only access to any vacancy where I own an applic
 **Acceptance criteria**
 
 - Given `recruiter1` owns an application on V-0009 (Taras, assigned to recruiter2), Then V-0009 appears in his «Вакансії» list and card read-only: no edit, status, assignment or content controls; candidate list scoped to his own applications.
-- Given the application is later closed, Then read access stays while he is its owner or sourcer (authz application `own` has no stage filter).
+- Given the application is later closed, Then read access stays while he is its owner (D157; authz application `own` has no stage filter).
+- Given `recruiter2` is only the sourcer of an application on V-0009 (owner is another recruiter), Then the application shows on the candidate card but V-0009 stays 404 for him (D157).
 - (negative) Write calls on V-0009 by recruiter1 → 403; a vacancy without his application → 404 as before.
 
 ### STORY-ROLE-06-2: Applications are open work on deactivation / role removal
@@ -414,12 +415,12 @@ As a **Head Recruiter or Admin**, I want to merge two records of the same person
 - Given a stale `expectedVersion` on A or B, Then 409 `STALE_STATE`, nothing changes (ADR-021 §Write order, both rows locked).
 - Given A = B, B already merged or soft-deleted, Then 400 / 404; given B is transferred or deleted concurrently, Then 409.
 - Given the merge succeeds, Then A's profile fields stay (B's values are not copied), B's dedupe keys are freed, B's card → 404 for everyone; B's applications keep their own events and `sourcer_id`.
-- Given owner, CV-version order and reason rules, Then they follow Q-207 (default: A keeps sourcer, owner and profile; CV versions of both are numbered by upload date; reason mandatory, multi-line, D113); build waits for the answer.
+- Given owner, CV-version order and reason rules, Then (D156) A keeps sourcer, owner and profile fields; CV versions of both are numbered by upload date; the reason is mandatory and multi-line (D113).
 - (negative) Recruiter/HR/TL → 403; Finance 404; Head Recruiter cannot merge a candidate he cannot read (404, P2-08); Admin at `aal1` → 401 `MFA_REQUIRED`.
 
-### STORY-BONUS-05-1: 180-day takeover — blocked by Q-45
+### STORY-BONUS-05-1: 180-day takeover — deferred to Phase 4 (D158)
 
-Takeover of a candidate inactive 180+ days (D8) needs the Q-45 mechanism; not built until answered.
+Takeover of a candidate inactive 180+ days (D8) needs the Q-45 mechanism; not built in Phase 2 (owner 2026-12-06).
 
 ---
 
@@ -432,7 +433,7 @@ As a **Head Recruiter or Admin**, I want to delete a wrong or unwanted candidate
 **Acceptance criteria**
 
 - Given Head Recruiter Гемблінг and a candidate without active applications, When he deletes with a mandatory reason, Then `deleted_at/by/reason` set, 404 for everyone outside the Deleted archive (Phase 5), dedupe keys freed, `candidate.deleted` event, audit.
-- Given active applications, Then behaviour per Q-52 (default: close them first → 409 `CANDIDATE_HAS_ACTIVE_APPLICATIONS`, the same code as transfer).
+- Given active applications, Then behaviour per Q-52 (confirmed, D158: close them first → 409 `CANDIDATE_HAS_ACTIVE_APPLICATIONS`, the same code as transfer).
 - Given a stale `expectedVersion`, Then 409 `STALE_STATE`; given the candidate is merged or transferred concurrently, Then 404/409; given a repeated delete, Then 404.
 - Given the delete succeeded, Then a new candidate with the same email is accepted (keys freed); the shared link opens 404; the reason (multi-line, D113) is stored in the PII part and never in lists or history values.
 - (negative) Recruiter → no action, API 403 (D65; wireframe «Видалити» for Recruiter is void); Head HR/HR/TL 403; other-vertical Head Recruiter 404.
@@ -475,11 +476,11 @@ As a **recruiting participant**, I want key counts on «Головна», so tha
 
 **Acceptance criteria**
 
-- Given Q-152 definitions (default: «Кандидати» = visible active applications, «Відкриті вакансії» = visible `OPEN`, «На співбесідах» = visible `TL_INTERVIEW`, «Вийшли на роботу» = visible applications that entered `PROBATION` in the period), Then 4 tiles show counts within the viewer's scope; «Середній час найму» absent until Phase 4 (no placeholder).
+- Given the D155 definitions («Кандидати» = distinct people with a visible active application, «Відкриті вакансії» = visible `OPEN`, «На співбесідах» = visible `TL_INTERVIEW`, «Вийшли на роботу» = visible applications that entered `PROBATION` in the current Kyiv calendar month), Then 4 tiles show counts within the viewer's scope; «Середній час найму» absent until Phase 4 (no placeholder).
 - Given `recruiter1`, Then counts cover only his applications; given Vasyl, only his vacancies; given HR, only from Polygraph.
 - Given a tile click, Then the matching filtered list opens; a tile whose count has no equal list filter (e.g. a period count) is not a link (no inert controls).
 - Given zero, Then the tile shows 0 (no dash, no placeholder); given loading, a skeleton of 4 tiles without layout shift; given an error, a retry inside the row only.
-- Given the unit of count, period of «Вийшли на роботу» and its link, Then they follow Q-206 (default: «Кандидати» = distinct people with a visible active application, so the click-through list matches; period = current Kyiv calendar month, no selector); build waits for the answer.
+- Given the unit of count, period of «Вийшли на роботу» and its link, Then (D155) «Кандидати» counts distinct people, so the click-through list matches; the period is the current Kyiv calendar month with no selector; «Вийшли на роботу» is shown (counts come from the seed until Phase 3).
 - (negative) Finance has no «Головна»; no tile reveals unscoped totals.
 
 - Given Phase 2, Then the host is a new «Головна» page with the KPI row only; role landing pages stay as D84; no deltas («+12 за тиждень») (D145).
@@ -504,7 +505,7 @@ As a **recruiting participant**, I want key counts on «Головна», so tha
 
 ## V4 — vacancy stories that need candidates (expanded here; `phase-2.md` V4 table points to this section)
 
-**Pending answers:** Q-100 (one choice or per application), Q-200..Q-205, Q-208 in `docs/OPEN_QUESTIONS.md`. Parts marked «default» follow the BA recommendation and ship only after the owner confirms.
+**Decided by the owner 2026-12-06:** D152 (ARCH-03), D153 (cancel), D154 (clone), D157 (D53). All answers below are final; no pending question blocks V4.
 
 ### STORY-VAC-05-1: Clone a vacancy (VAC-05)
 
@@ -513,10 +514,10 @@ As a **Head Recruiter, Admin or Recruiter who may create vacancies**, I want to 
 **Acceptance criteria**
 
 - Given V-0003 `FILLED` in «Закриті» (ARCH-02) and Head Recruiter of its vertical, When he chooses «Клонувати» _(proposed)_, Then a new vacancy with the next `V-NNNN` is created in the same vertical and `cloned_from_vacancy_id` points to V-0003; the original keeps version, status, events and numbers unchanged.
-- Given Q-204 default, Then the copy is a `DRAFT` of the actor (D92, author-only) with position, title, headcount, level, work format, employment, location, salary range, probation days, description and requirements copied; urgency is «звичайна»; Team Lead, recruiters, dates and status history are not copied; no bonus or reward is copied (D114, ERD DG-19).
-- Given the source position is inactive, Then the form asks for an active position of the vertical (Q-204 default).
+- Given D154, Then the copy is a `DRAFT` of the actor (D92, author-only) with position, title, headcount, level, work format, employment, location, salary range, probation days, description and requirements copied; urgency is «звичайна»; Team Lead, recruiters, dates and status history are not copied; no bonus or reward is copied (D114, ERD DG-19).
+- Given the source position is inactive, Then the form asks for an active position of the vertical (D154).
 - Given a double click, Then one clone (idempotency key); given 30 writes/min exceeded, Then 429.
-- Given Q-205 default, Then no «rejected-good» suggestions are offered in V4; they ship in Phase 3 after Q-127.
+- Given D154, Then no «rejected-good» suggestions are offered in Phase 2; they ship in Phase 3 after Q-127.
 - Given the clone, Then `vacancy.cloned` (ADR-003; payload ids only) on the original and the copy, `vacancy.created` on the copy, one audit row, one transaction.
 - (negative) Clone = `vacancy.read` on the source and `vacancy.create` in the vertical (authz matrix, no separate code): Team Lead, HR, Head HR → 403; Finance 404; a source the actor cannot read, or someone else's `DRAFT` → 404; Head Recruiter of another vertical → 404; Admin at `aal1` → 401 `MFA_REQUIRED`.
 
@@ -529,16 +530,16 @@ As a **Head Recruiter, Admin or a Recruiter deleting his own recruiter-initiated
 **Acceptance criteria**
 
 - Given a vacancy without applications, When an allowed user confirms «Видалити», Then it is soft-deleted (`deleted_at/by`), 404 for everyone outside the Phase 5 Deleted archive, `vacancy.deleted` event (ADR-003), one audit row; the number is not reused.
-- Given a vacancy whose applications are all at `NEW`, Then the dialog requires one choice for all (Q-100 default: plus «Налаштувати окремо» per application): «У кадровий резерв» or «Відхилити з причиною» (Q-200 default); «На іншу вакансію» is absent until Phase 3.
-- Given «У кадровий резерв», Then each application closes with the system reason of Q-201 (default «Вакансію видалено»), the candidate returns to «Резерв» if no other active application exists.
-- Given «Відхилити з причиною», Then reason from the active `rejection_reason` list and the comment rule of Q-118 default (mandatory for «Інше»); same transition as T23.
+- Given a vacancy whose applications are all at `NEW`, Then the dialog requires one choice for all (D152: plus «Налаштувати окремо» per application): «У кадровий резерв» or «Відхилити з причиною» (D152); «На іншу вакансію» is absent until Phase 3.
+- Given «У кадровий резерв», Then each application closes with the system reason «Вакансію видалено» (D152), the candidate returns to «Резерв» if no other active application exists.
+- Given «Відхилити з причиною», Then reason from the active `rejection_reason` list and the comment rule of Q-118 (D158) (mandatory for «Інше»); same transition as T23.
 - Given the choice, Then in one transaction (vacancy locked first, then applications): every application closes, `vacancy_stage_count` NEW decrements, `application.stage_changed` per application, the vacancy is soft-deleted; any failure leaves everything unchanged.
 - Given an application appears or changes between opening the dialog and submit, Then 409 `STALE_STATE` and the dialog reloads with the real list.
 - Given an application past `NEW` (seed only in Phase 2), Then no control; API 409 `VACANCY_HAS_ACTIVE_APPLICATIONS` _(proposed code)_ until the Phase 3 transitions exist.
-- Given a Recruiter deleting his own recruiter-initiated vacancy with no application past `NEW` (D13) and applications he cannot read, Then Q-202 default: the dialog shows only his readable applications; the others go to the pool with the Q-201 reason; no hidden count is shown.
+- Given a Recruiter deleting his own recruiter-initiated vacancy with no application past `NEW` (D13) and applications he cannot read, Then (D152) the dialog shows only his readable applications; the others go to the pool with the Q-201 reason; no hidden count is shown.
 - (negative) Team Lead, HR, Head HR → 403; Finance 404; Recruiter on a vacancy he did not initiate → 403 (read) or 404 (no read); Head Recruiter of another vertical → 404; someone else's `DRAFT` → 404 (D92); Admin at `aal1` → 401 `MFA_REQUIRED`; a decision key outside the contract → 400.
 
-**Copy (proposed):** `vacancies.delete.title` «Видалити вакансію», `vacancies.delete.toPool` «У кадровий резерв», `vacancies.delete.reject` «Відхилити з причиною». **Edges:** `ON_HOLD`/`FILLED`/`CANCELLED` vacancies follow the same rule; cancel with active applications is Q-203, not this story; restore stays Phase 5; no deletion reason is collected (PRD is silent; the confirmation dialog states that the action is irreversible outside the Deleted archive).
+**Copy (proposed):** `vacancies.delete.title` «Видалити вакансію», `vacancies.delete.toPool` «У кадровий резерв», `vacancies.delete.reject` «Відхилити з причиною». **Edges:** `ON_HOLD`/`FILLED`/`CANCELLED` vacancies follow the same rule; cancel with active applications leaves them active (D153: banner on the vacancy card, closed one by one) and is not this story; restore stays Phase 5; no deletion reason is collected (PRD is silent; the confirmation dialog states that the action is irreversible outside the Deleted archive).
 
 ---
 
@@ -615,14 +616,11 @@ As a **Head Recruiter, Admin or a Recruiter deleting his own recruiter-initiated
 
 ## Ready for design
 
-- C1 (after ADR adds photo/version columns and confirms Phase 2 `application`; seed per D138), C2 (with Q-122 default; D140), C3 (D141), C4 incl. STORY-CAND-03-4 (D142), C5, C7 (D144), C8, C9 (D145; Q-152 tile definitions use the stated default), C10 (D143).
+- C1 (after ADR adds photo/version columns and confirms Phase 2 `application`; seed per D138), C2 (D140, D158), C3 (D141), C4 incl. STORY-CAND-03-4 (D142), C5, C7 (D144), C8, C9 (D145, D155), C10 (D143).
 - C6 possible duplicates and merge (STORY-CAND-02-2, -02-3; D143).
 
 ## Blocked by questions
 
-- STORY-BONUS-05-1 180-day takeover — Q-45.
-- STORY-CAND-DEL-1 with active applications — Q-52 (default: close first → 409).
-- C9 tile unit, period and link — Q-152, Q-206 (default stated; not silently accepted).
-- STORY-CAND-02-3 merge details — Q-207. STORY-VIS-03-1 sourcer read — Q-208.
-- STORY-VAC-05-1 — Q-204, Q-205 (Q-127 for Phase 3). STORY-ARCH-03-1 — Q-100, Q-200..Q-203.
+- STORY-BONUS-05-1 180-day takeover — deferred to Phase 4 (Q-45, D158).
+- Nothing else is blocked: Q-200..Q-208 and the listed defaults were decided on 2026-12-06 (D152–D158).
 - Architect/database/UX conflicts in «Conflicts found» items 1–5, 7–10 (not owner questions).

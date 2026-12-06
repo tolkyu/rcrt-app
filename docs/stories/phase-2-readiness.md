@@ -1,40 +1,40 @@
 # Phase 2 — Backlog readiness audit (2026-12-06)
 
-> Scope: remaining Phase 2 work = C1 card UI and list, C2–C10, V4 (VAC-04-3, VAC-05-1, ARCH-03-1). Sources: PRD (grep), decision log D1–D151, `phase-2-candidates.md`, `phase-2.md` (V4 table, VAC-01-2), ADR-021, ADR-017, `authz-matrix.md`. Stories expanded in place in `phase-2-candidates.md`. New questions Q-200..Q-208 are in `docs/OPEN_QUESTIONS.md`. D151 (candidate list column widths) is recorded in the PRD.
-> State values: **ready** (decided behaviour, build now; a default of an open Q is named) · **needs GWT** · **blocked by Q-x** · **needs owner decision**. «Needs GWT» items below were expanded by this audit and are now ready.
+> Scope: remaining Phase 2 work = C1 card UI and list, C2–C10, V4 (VAC-04-3, VAC-05-1, ARCH-03-1). Sources: PRD (grep), decision log D1–D158, `phase-2-candidates.md`, `phase-2.md` (V4 table, VAC-01-2), ADR-021, ADR-017, `authz-matrix.md`. Stories expanded in place in `phase-2-candidates.md`. New questions Q-200..Q-208 are in `docs/OPEN_QUESTIONS.md`. D151 (candidate list column widths) is recorded in the PRD.
+> State values: **ready** (decided behaviour, build now; the D-number of the owner answer is named) · **needs GWT** · **blocked by Q-x** · **needs owner decision**. **Update 2026-12-06:** the owner answered Q-200..Q-208 and confirmed the listed defaults («все за рекомендацією», D152–D158); every row is ready except BONUS-05-1 (deferred to Phase 4). «Needs GWT» items below were expanded by this audit and are now ready.
 
 ## 1. Story readiness
 
-| #   | Story                                  | Inc | State                                     | Depends on                    | Smallest first slice (≤ 400 lines)                                                               |
-| --- | -------------------------------------- | --- | ----------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------ |
-| 1   | CAND-04-1 list UI                      | C1  | ready (D151 added)                        | recovery checkpoint `84d3f53` | Measured virtualized list with the 6 D151 columns, no route exposure                             |
-| 2   | CAND-04-2 card UI                      | C1  | ready                                     | row 1, history endpoint       | Header + info strip + read-only stepper + identical 404 page; tabs and history in the next slice |
-| 3   | CAND-01-1 create                       | C2  | ready                                     | C1                            | Zod schema + normalizers (email, E.164, Telegram, LinkedIn) + service + `POST`, no UI            |
-| 4   | CAND-02-1 exact duplicate              | C2  | ready (S-08: submit only)                 | row 3                         | Unique-index race + HIDDEN/VISIBLE response + 20/day limit                                       |
-| 5   | CAND-01-2 edit                         | C2  | ready (Q-122 default)                     | row 3                         | `PATCH` with `expectedVersion`, no-op, immutable keys                                            |
-| 6   | CAND-05-1 former employee              | C2  | ready (Q-47 default)                      | row 5                         | Set flag (Recruiter own, Head Recruiter); Admin `aal2` clear in a second slice                   |
-| 7   | CAND-01-3 CV and attachments           | C3  | ready (Q-90, Q-124 defaults)              | C2, security review           | Upload intent + `complete` + signed read for PDF CV, no UI                                       |
-| 8   | CAND-01-4 photo                        | C3  | ready                                     | row 7                         | `complete` re-encode (EXIF, 1024 px) + bind to candidate                                         |
-| 9   | CAND-03-1 add to vacancy               | C4  | ready (D148)                              | C2                            | `application.create` service + `POST`, T01, `vacancy_stage_count` migration + backfill, no UI    |
-| 10  | CAND-03-4 close at `NEW`               | C4  | ready (Q-56, Q-69, Q-118 defaults)        | row 9                         | T23/T24 rows in `server/domain/pipeline/` + endpoints                                            |
-| 11  | VAC-04-3 vacancy candidates and counts | V4  | ready (edges added)                       | row 9                         | Scoped counts + list endpoint on the vacancy card, no funnel UI                                  |
-| 12  | VAC-04-5 application events in history | V4  | was needs GWT → expanded (proposed ID)    | row 9                         | Union feed query with application scope predicate                                                |
-| 13  | VIS-03-1 D53 read access               | V4  | needs owner decision Q-208                | row 9                         | `vacancyReadWhere` arm for owned applications (owner-only until answered)                        |
-| 14  | ROLE-06-2 open work on deactivation    | C4  | ready                                     | row 9                         | Open-work query for applications + reassign endpoint with reason                                 |
-| 15  | CAND-03-2 pool                         | C5  | was needs GWT → expanded                  | rows 9, 10                    | Integration tests of pool semantics (filter already in C1), ≤ 150 lines                          |
-| 16  | CAND-03-3 propose from pool            | C5  | was needs GWT → expanded                  | row 9                         | Picker query (20/page, cursor) + action on the vacancy card                                      |
-| 17  | CAND-02-2 possible duplicate           | C6  | was needs GWT → expanded                  | row 4                         | Partial-match query (trigram 0.6 + key) + panel                                                  |
-| 18  | CAND-02-3 merge                        | C6  | needs owner decision Q-207 (GWT expanded) | rows 9, 17                    | Merge service transaction, no UI                                                                 |
-| 19  | BONUS-05-1 180-day takeover            | C6  | blocked by Q-45                           | Phase 4 bonuses               | None; recommend deferring to Phase 4                                                             |
-| 20  | CAND-DEL-1 delete                      | C7  | ready (Q-52 default: close first → 409)   | row 9                         | Service + endpoint, no UI                                                                        |
-| 21  | CAND-06-1 transfer                     | C7  | ready                                     | row 9                         | Service + `candidate_vertical_transfer` + events, no UI                                          |
-| 22  | UI-09-2 share                          | C8  | ready (edges added)                       | row 2                         | Button + clipboard + toast (~80 lines)                                                           |
-| 23  | UI-01-1 KPI row                        | C9  | needs owner decision Q-206 (Q-152)        | rows 9, 10                    | Count queries per role, no page                                                                  |
-| 24  | UI-03-1 Ctrl+K                         | C10 | was needs GWT → expanded                  | C1 `POST /candidates/search`  | Candidate block in the palette (`mode: PALETTE`)                                                 |
-| 25  | VAC-05-1 clone                         | V4  | needs owner decision Q-204, Q-205         | V2 create form                | Clone service + `POST`, copy per Q-204                                                           |
-| 26  | ARCH-03-1 delete with applications     | V4  | needs owner decision Q-100, Q-200..Q-203  | rows 9, 10, 15                | Resolution service transaction (lock vacancy → close applications → soft-delete), no UI          |
+| #   | Story                                  | Inc | State                                           | Depends on                    | Smallest first slice (≤ 400 lines)                                                               |
+| --- | -------------------------------------- | --- | ----------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------ |
+| 1   | CAND-04-1 list UI                      | C1  | ready (D151 added)                              | recovery checkpoint `84d3f53` | Measured virtualized list with the 6 D151 columns, no route exposure                             |
+| 2   | CAND-04-2 card UI                      | C1  | ready                                           | row 1, history endpoint       | Header + info strip + read-only stepper + identical 404 page; tabs and history in the next slice |
+| 3   | CAND-01-1 create                       | C2  | ready                                           | C1                            | Zod schema + normalizers (email, E.164, Telegram, LinkedIn) + service + `POST`, no UI            |
+| 4   | CAND-02-1 exact duplicate              | C2  | ready (S-08: submit only)                       | row 3                         | Unique-index race + HIDDEN/VISIBLE response + 20/day limit                                       |
+| 5   | CAND-01-2 edit                         | C2  | ready (Q-122 confirmed, D158)                   | row 3                         | `PATCH` with `expectedVersion`, no-op, immutable keys                                            |
+| 6   | CAND-05-1 former employee              | C2  | ready (Q-47 confirmed, D158)                    | row 5                         | Set flag (Recruiter own, Head Recruiter); Admin `aal2` clear in a second slice                   |
+| 7   | CAND-01-3 CV and attachments           | C3  | ready (Q-90, Q-124 confirmed, D158)             | C2, security review           | Upload intent + `complete` + signed read for PDF CV, no UI                                       |
+| 8   | CAND-01-4 photo                        | C3  | ready                                           | row 7                         | `complete` re-encode (EXIF, 1024 px) + bind to candidate                                         |
+| 9   | CAND-03-1 add to vacancy               | C4  | ready (D148)                                    | C2                            | `application.create` service + `POST`, T01, `vacancy_stage_count` migration + backfill, no UI    |
+| 10  | CAND-03-4 close at `NEW`               | C4  | ready (Q-56, Q-69, Q-118 confirmed, D158)       | row 9                         | T23/T24 rows in `server/domain/pipeline/` + endpoints                                            |
+| 11  | VAC-04-3 vacancy candidates and counts | V4  | ready (edges added)                             | row 9                         | Scoped counts + list endpoint on the vacancy card, no funnel UI                                  |
+| 12  | VAC-04-5 application events in history | V4  | was needs GWT → expanded (proposed ID)          | row 9                         | Union feed query with application scope predicate                                                |
+| 13  | VIS-03-1 D53 read access               | V4  | ready (D157)                                    | row 9                         | `vacancyReadWhere` arm for owned applications (owner only, D157)                                 |
+| 14  | ROLE-06-2 open work on deactivation    | C4  | ready                                           | row 9                         | Open-work query for applications + reassign endpoint with reason                                 |
+| 15  | CAND-03-2 pool                         | C5  | was needs GWT → expanded                        | rows 9, 10                    | Integration tests of pool semantics (filter already in C1), ≤ 150 lines                          |
+| 16  | CAND-03-3 propose from pool            | C5  | was needs GWT → expanded                        | row 9                         | Picker query (20/page, cursor) + action on the vacancy card                                      |
+| 17  | CAND-02-2 possible duplicate           | C6  | was needs GWT → expanded                        | row 4                         | Partial-match query (trigram 0.6 + key) + panel                                                  |
+| 18  | CAND-02-3 merge                        | C6  | ready (D156)                                    | rows 9, 17                    | Merge service transaction, no UI                                                                 |
+| 19  | BONUS-05-1 180-day takeover            | C6  | deferred to Phase 4 (D158)                      | Phase 4 bonuses               | None; recommend deferring to Phase 4                                                             |
+| 20  | CAND-DEL-1 delete                      | C7  | ready (Q-52 confirmed, D158: close first → 409) | row 9                         | Service + endpoint, no UI                                                                        |
+| 21  | CAND-06-1 transfer                     | C7  | ready                                           | row 9                         | Service + `candidate_vertical_transfer` + events, no UI                                          |
+| 22  | UI-09-2 share                          | C8  | ready (edges added)                             | row 2                         | Button + clipboard + toast (~80 lines)                                                           |
+| 23  | UI-01-1 KPI row                        | C9  | ready (D155)                                    | rows 9, 10                    | Count queries per role, no page                                                                  |
+| 24  | UI-03-1 Ctrl+K                         | C10 | was needs GWT → expanded                        | C1 `POST /candidates/search`  | Candidate block in the palette (`mode: PALETTE`)                                                 |
+| 25  | VAC-05-1 clone                         | V4  | ready (D154)                                    | V2 create form                | Clone service + `POST`, copy per Q-204                                                           |
+| 26  | ARCH-03-1 delete with applications     | V4  | ready (D152, D153)                              | rows 9, 10, 15                | Resolution service transaction (lock vacancy → close applications → soft-delete), no UI          |
 
-**Counts (after this audit):** ready 20 · needs owner decision 5 (rows 13, 18, 23, 25, 26) · blocked 1 (row 19). **Before the audit:** ready 15 · needs GWT 5 (rows 12, 15, 16, 17, 24) · needs owner decision 5 · blocked 1.
+**Counts (after the owner answers, 2026-12-06):** ready 25 · deferred to Phase 4 1 (row 19). **After the audit, before the answers:** ready 20 · needs owner decision 5 (rows 13, 18, 23, 25, 26) · blocked 1. **Before the audit:** ready 15 · needs GWT 5 (rows 12, 15, 16, 17, 24) · needs owner decision 5 · blocked 1.
 **Expanded in place** (`phase-2-candidates.md`): CAND-04-1 (D151), CAND-01-1 (after-save), VAC-04-3, VAC-04-5 (new), CAND-03-2, CAND-03-3, CAND-02-2, CAND-02-3, CAND-DEL-1, CAND-06-1, UI-09-2, UI-01-1, UI-03-1; new V4 section with VAC-05-1 and ARCH-03-1.
 
 ## 2. Gaps and contradictions
@@ -70,19 +70,19 @@
 | 6    | C5 pool (rows 15, 16)                               | Needs applications; ARCH-03 «to pool» reuses it                                           |
 | 7    | C10 search (row 24) — second lane from step 3       | Needs only the C1 search endpoint; independent files                                      |
 | 8    | C3 files (rows 7, 8) — second lane from step 3      | Heavy security review; independent of applications; TL needs the CV                       |
-| 9    | C9 KPI row (row 23)                                 | Counts need applications; waits for Q-206                                                 |
-| 10   | VAC-05-1 clone (row 25)                             | Core clone has no candidate dependency but waits for Q-204, Q-205                         |
-| 11   | ARCH-03-1 delete (row 26)                           | Needs C4, C5 and answers Q-100, Q-200..Q-203; riskiest V4 write, last                     |
+| 9    | C9 KPI row (row 23)                                 | Counts need applications; tiles fixed by D155                                             |
+| 10   | VAC-05-1 clone (row 25)                             | Core clone has no candidate dependency; rules fixed by D154                               |
+| 11   | ARCH-03-1 delete (row 26)                           | Needs C4 and C5; rules fixed by D152, D153; riskiest V4 write, last                       |
 | 12   | C7 delete + transfer (rows 20, 21)                  | Need applications to test the guards; low urgency, no downstream                          |
-| 13   | C6 duplicates + merge (rows 17, 18)                 | Merge touches applications and files; waits for Q-207                                     |
-| 14   | VIS-03-1 (row 13)                                   | Placed after step 5 if Q-208 is answered earlier; one scope arm                           |
-| —    | BONUS-05-1 (row 19)                                 | Blocked by Q-45; defer to Phase 4                                                         |
+| 13   | C6 duplicates + merge (rows 17, 18)                 | Merge touches applications and files; rules fixed by D156                                 |
+| 14   | VIS-03-1 (row 13)                                   | Placed after step 5; one scope arm, owner only (D157)                                     |
+| —    | BONUS-05-1 (row 19)                                 | Q-45 deferred to Phase 4 (D158)                                                           |
 
 Two lanes only (max two workers): lane A = steps 2–6, 9–13; lane B = steps 7, 8 once step 3 is done. Authz, files, PII and money slices (steps 2, 4, 8, 11, 13) need `security-engineer`; lists and counts (steps 5, 9) need `performance-engineer`.
 
-## 4. Owner questions (new, one line each)
+## 4. Owner questions — answered 2026-12-06 («все за рекомендацією»)
 
-Full text with options is in `docs/OPEN_QUESTIONS.md` (Q-200..Q-208).
+Decisions: Q-200..Q-202 → D152, Q-203 → D153, Q-204/Q-205 → D154, Q-206 → D155, Q-207 → D156, Q-208 → D157, listed defaults → D158. Full text in `docs/OPEN_QUESTIONS.md`.
 
 | #     | Питання                                                                        | Варіанти                                                                                   | Рекомендація                     |
 | ----- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | -------------------------------- |
@@ -96,7 +96,7 @@ Full text with options is in `docs/OPEN_QUESTIONS.md` (Q-200..Q-208).
 | Q-207 | Хто лишається відповідальним при злитті, як нумеруємо CV, чи потрібна причина? | а) картка A, нумерація за датою, причина обовʼязкова; б) виконавець обирає відповідального | а)                               |
 | Q-208 | Чи відкриває вакансію сорсер без власної заявки (D53)?                         | а) лише власник заявки; б) власник або сорсер                                              | а) — як D53 і код                |
 
-### Existing open questions the build relies on (confirm defaults)
+### Existing questions — defaults confirmed (D158)
 
 | #   | ID                  | Питання                                       | Рекомендація (вже в `OPEN_QUESTIONS.md`)               |
 | --- | ------------------- | --------------------------------------------- | ------------------------------------------------------ |
@@ -108,5 +108,5 @@ Full text with options is in `docs/OPEN_QUESTIONS.md` (Q-200..Q-208).
 | 6   | Q-56 / Q-69 / Q-118 | Самовідвід, причини, коментар до відмови      | Як у рекомендаціях; коментар обовʼязковий для «Інше»   |
 | 7   | Q-100               | Видалення вакансії: одне рішення чи по кожній | б) одне для всіх + «Налаштувати окремо»                |
 | 8   | Q-152               | Плитки KPI                                    | Див. Q-206                                             |
-| 9   | Q-45                | Перехоплення кандидата після 180 днів         | Відкласти до фази 4; у фазі 2 не будувати              |
-| 10  | Q-127               | Які відмови пропонувати при клонуванні        | Не потрібно у фазі 2, якщо Q-205 = а)                  |
+| 9   | Q-45                | Перехоплення кандидата після 180 днів         | Відкласти до фази 4 (D158)                             |
+| 10  | Q-127               | Які відмови пропонувати при клонуванні        | Не потрібно у фазі 2 (D154)                            |
