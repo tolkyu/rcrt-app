@@ -7,6 +7,10 @@
 - Three approved95 request PNGs captured (desktop light/dark, mobile light), exact matching latest copies, gallery regenerated. Independent ux-ui-designer Sol Medium opened all3 and returned PASS,0blocking findings. Actual browser zoom and physical phone remain unclaimed.
 - Origin probe02 normal3100 transport returned400 VALIDATION_FAILED;8actors200 without renewal. Original DFu failures and empty geometry01/interruption preserved. C-R1 product repair1 PASS; Origin configuration repair1 PASS; M8C-QA-PARITY-1 measurement repair1 PASS (geometry02), no threshold relaxed. Root completed partial-state and post-browser-cleanup acceptance persistence; helper syntax PASS. Correct server unchanged. Private reconciliation/geometry02/capture01 retain raw evidence; tokens/cost unknown. Full hosted gates remain.
 
+## Historical preparation and execution records
+
+The records below preserve their original pending gates and failures. Current local acceptance is recorded above; full hosted delivery gates remain required.
+
 2026-12-05; source `78e99cb`, `tolkyu/m8-request-actions`. SIMPLE preparation / small visual risk. M8 / VAC-04 / UI-04 / SHOT-01..03. Configured Sol Medium; no nested agents. Shared root lease `codex-m8c-request-20261205`. Worker owns only this report and ignored `.cache/m8c-qa-*`; concurrent root checkpoint/progress edits preserved.
 
 **R1 matrix complete: 64 unique = 63 PASS + 1 source-declared touch-only desktop SKIP.** Same source `ebafdde` / artifact `kJ86yfHuK3V-MkUI_Ooa6`; all four batch exits0, zero failures/missing/unexpected/duplicates. The mobile counterpart passed. Origin probe02 returned400 `VALIDATION_FAILED`; all eight actor checks returned200. Root executed and reconciled this evidence; QA did not repeat cases. Loading parity, captures and independent UX remain pending. Historical DFu evidence and B170 acceptance are preserved.
