@@ -77,12 +77,14 @@ describe('C0 canonical list syntax [CAND-04, ADR-021 B-6]', () => {
       input: '/candidates?stage=%&source=OTHER&%ZZ=transient',
       expected: '/candidates?source=OTHER',
     },
+    {
+      id: 'C14 second leading question mark belongs to the key',
+      input: '/candidates??stage=NEW&source=OTHER',
+      expected: '/candidates?source=OTHER',
+    },
   ])('$id', ({ input, expected }) => {
-    const original = input;
-    const result = canonicalCandidateReturnPath(input);
-    expect(result).toBe(expected);
+    expect(canonicalCandidateReturnPath(input)).toBe(expected);
     expect(canonicalCandidateReturnPath(expected)).toBe(expected);
-    expect(input === original).toBe(true);
   });
 
   it.each([
@@ -140,6 +142,14 @@ describe('C0 canonical list syntax [CAND-04, ADR-021 B-6]', () => {
     { id: 'N16 prefix', input: '/candidates-other' },
     { id: 'N17 outer login', input: '/login?next=%2Fcandidates' },
     { id: 'N18 backslash', input: '/candidates\\' },
+    { id: 'N19 Cyrillic lookalike', input: '/сandidates' },
+    { id: 'N20 fullwidth letter', input: '/ｃandidates' },
+    { id: 'N21 fullwidth solidus', input: '／candidates' },
+    { id: 'N22 trailing newline', input: '/candidates\n' },
+    { id: 'N23 path parameter', input: '/candidates;x' },
+    { id: 'N24 trailing dot segment', input: '/candidates/.' },
+    { id: 'N25 javascript scheme', input: 'javascript:alert(1)' },
+    { id: 'N26 data scheme', input: 'data:text/html,x' },
   ])('$id stays outside scope', ({ input }) => {
     expect(canonicalCandidateReturnPath(input)).toBeNull();
   });

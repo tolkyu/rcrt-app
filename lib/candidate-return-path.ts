@@ -3,7 +3,7 @@ import {
   parseCandidatePageFilters,
 } from './candidate-filters';
 
-/** Validate the original target before reduction so stripping cannot bypass redirect rejection. */
+/** Callers run safeNextPath on the full original first; this only reduces an accepted target. */
 export function canonicalCandidateReturnPath(value: string): string | null {
   const fragment = value.indexOf('#');
   const target = fragment === -1 ? value : value.slice(0, fragment);
@@ -13,7 +13,7 @@ export function canonicalCandidateReturnPath(value: string): string | null {
 
   const search = candidatePageUrlSearch(
     parseCandidatePageFilters(
-      new URLSearchParams(question === -1 ? '' : target.slice(question + 1)),
+      new URLSearchParams(question === -1 ? '' : target.slice(question)),
     ),
   );
   return search ? `/candidates?${search}` : '/candidates';
