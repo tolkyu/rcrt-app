@@ -1,6 +1,19 @@
 # M8-C — request footer source checkpoint
 
+## Local acceptance complete - 2026-12-06
+
+- Source ebafdde / exact production artifact `kJ86yfHuK3V-MkUI_Ooa6`. Four serial whole-file/project batches: request desktop17PASS, content desktop14PASS/1declaredSKIP, request mobile17PASS, content mobile15PASS. Exact64unique=63PASS/1expected touch-only desktopSKIP; mobile counterpartPASS; zero failed/missing/unexpected/duplicate IDs, all exits0, no retries. No successful suite repeated.
+- Actual loaded geometry and controlled real-component SSR parity PASS at320/390/720/1440; maximum delta0px against2px gate. Both mobile actions48px, desktop40px;20 real forward/reverse focus observations PASS, no horizontal overflow/page/HTTP errors/mutations. Script-free loading fixture has0script tags/requests; this is not an actual Suspense-transition or CLS claim.
+- Three approved95 request PNGs captured (desktop light/dark, mobile light), exact matching latest copies, gallery regenerated. Independent ux-ui-designer Sol Medium opened all3 and returned PASS,0blocking findings. Actual browser zoom and physical phone remain unclaimed.
+- C-R1/source and Origin repair1 now validated. Geometry measurement01 interrupted; JS-disabled doubleRAF causal control confirmed, harness repair1 PASS in geometry02. Original evidence retained. PR33 full hosted CI and authorized merge remain pending.
+
 Initial checkpoint2026-12-05; isolated `tolkyu/m8-request-actions`, now based on merged main `e02f251`. M8 / VAC-04 / UI-04 / G20. Configured Sol Medium; no nested agents. Token/cost totals unavailable. Historical stages below retain their original source/evidence boundaries; this section supersedes them.
+
+## Corrected runtime matrix - 2026-12-06
+
+- Correct runtime kJ86yfHuK3V-MkUI_Ooa6 / source ebafdde verified manifest200. All8 required actor sessions returned200; no renewal/reset/reseed. Schema-invalid normal-Origin3100 probe02 returned400 VALIDATION_FAILED; runtime configuration repair1 PASS, no CSRF guard change.
+- Exact64-case matrix complete across four serial whole-file/project batches: request desktop17PASS, content desktop14PASS/1declaredSKIP, request mobile17PASS, content mobile15PASS. Total63PASS/1expectedSKIP,64unique; zero missing/unexpected/duplicate/failing IDs, all exits0, no retries. Desktop touch-only skip is explicit at vacancy-content-ui.spec.ts:420-423; its mobile counterpart passed. Same-artifact reconciliation retained privately; passing cases will not repeat.
+- Geometry measurement01 interrupted before a saved case; original empty report and interruption retained. Local causal control proves double requestAnimationFrame times out only with page JavaScript disabled; fonts/immediate evaluation resolve in both modes. No application requests in control. M8C-QA-PARITY-1 harness repair1 authorized; strict2px threshold unchanged. Actual accepted parity/focus, three PNGs, independent UX and hosted full CI remain pending; PR33 remains draft.
 
 ## Current R1 correction - 2026-12-06
 

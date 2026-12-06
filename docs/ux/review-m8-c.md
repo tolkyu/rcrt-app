@@ -1,5 +1,18 @@
 # M8-C — bounded visual inspection
 
+## Corrected C-R1 visual review PASS - 2026-12-06
+
+Independent ux-ui-designer Sol Medium opened all three actual `95-team-lead-vacancy-request-form` PNGs (desktop light, desktop dark, mobile light). Blocking findings0.
+
+| Before                              | After                                                      | Why                            |
+| ----------------------------------- | ---------------------------------------------------------- | ------------------------------ |
+| Mobile request actions44px          | Both48px; desktop40px retained                             | Existing sticky-action policy  |
+| Request loading44px versus live48px | Actual loading/live comparison delta0px at all four widths | Within existing2px parity gate |
+
+Both desktop themes retain coherent alignment, readable Ukrainian text and distinct primary/secondary actions. Mobile labels wrap without horizontal clipping; stacked actions remain separated from BottomNav. No visible error state. Reviewer independently read four geometry passes and20focus observations; no tests repeated or product edits.
+
+Gallery: [phase2](../../screenshots/phase-2/index.html). Static review does not certify physical phone, actual zoom, Suspense transitions or CLS. Earlier findings below are historical.
+
 2026-12-05; M8 / VAC-04 / UI-04. MEDIUM scope, standard visual risk. **One confirmed request-footer mismatch: mobile actions are44px; product policy requires48px.** No observed mismatch in the six current A detail captures. C remains open pending its bounded local repair and validation.
 
 Read-only source/image inspection at combined B `5136687`; vacancy source is unchanged versus main `284d5d3`. Own only this report under root lease `codex-m8-positions-20261205`; no browser, server, build, tests, database or image changes. Skills: `emil-design-eng`, `typescript-best-practices`. Criteria: [M8 plan](m8-implementation-plan.md), [design system](design-system.md:109), established shared UI primitives.

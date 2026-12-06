@@ -1,5 +1,12 @@
 # PROGRESS
 
+## M8-C local acceptance complete / full hosted CI pending - 2026-12-06
+
+- Source ebafdde / exact production artifact `kJ86yfHuK3V-MkUI_Ooa6`. Four serial whole-file/project batches: request desktop17PASS, content desktop14PASS/1declaredSKIP, request mobile17PASS, content mobile15PASS. Exact64unique=63PASS/1expected touch-only desktopSKIP; mobile counterpartPASS; zero failed/missing/unexpected/duplicate IDs, all exits0, no retries. No successful suite repeated.
+- Actual loaded geometry and controlled real-component SSR parity PASS at320/390/720/1440; maximum delta0px against2px gate. Both mobile actions48px, desktop40px;20 real forward/reverse focus observations PASS, no horizontal overflow/page/HTTP errors/mutations. Script-free loading fixture has0script tags/requests; this is not an actual Suspense-transition or CLS claim.
+- Three approved95 request PNGs captured (desktop light/dark, mobile light), exact matching latest copies, gallery regenerated. Independent ux-ui-designer Sol Medium opened all3 and returned PASS,0blocking findings. Actual browser zoom and physical phone remain unclaimed.
+- Normal-Origin probe02 returned400 VALIDATION_FAILED, all8actors200, no renewal/reset/reseed. C-R1 product repair1 and Origin configuration repair1 PASS. Geometry harness repair1 PASS after causal JS-disabled RAF stall; originals preserved. No server/build/app changes during QA. PR33 publication/full13 hosted gates remain before merge; no M9/Phase3/deployment. [QA](qa-m8-c.md), [UX](ux/review-m8-c.md).
+
 ## M8-C R1 built / corrected runtime restart pending - 2026-12-06
 
 - Old C geometry4/4 and20 focus checks PASS; matrix2PASS/2FAIL/60unrun retained. Both write failures map to CSRF; schema-invalid Origin3100 probe403 CSRF_FORBIDDEN, DB read-only probe PASS. Full startup variables are now required explicitly; no guard/client-Origin spoof.

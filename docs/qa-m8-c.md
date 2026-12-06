@@ -1,8 +1,25 @@
 # M8-C — request QA preparation
 
+## Final local runtime evidence - 2026-12-06
+
+- Source ebafdde / exact production artifact `kJ86yfHuK3V-MkUI_Ooa6`. Four serial whole-file/project batches: request desktop17PASS, content desktop14PASS/1declaredSKIP, request mobile17PASS, content mobile15PASS. Exact64unique=63PASS/1expected touch-only desktopSKIP; mobile counterpartPASS; zero failed/missing/unexpected/duplicate IDs, all exits0, no retries. No successful suite repeated.
+- Actual loaded geometry and controlled real-component SSR parity PASS at320/390/720/1440; maximum delta0px against2px gate. Both mobile actions48px, desktop40px;20 real forward/reverse focus observations PASS, no horizontal overflow/page/HTTP errors/mutations. Script-free loading fixture has0script tags/requests; this is not an actual Suspense-transition or CLS claim.
+- Three approved95 request PNGs captured (desktop light/dark, mobile light), exact matching latest copies, gallery regenerated. Independent ux-ui-designer Sol Medium opened all3 and returned PASS,0blocking findings. Actual browser zoom and physical phone remain unclaimed.
+- Origin probe02 normal3100 transport returned400 VALIDATION_FAILED;8actors200 without renewal. Original DFu failures and empty geometry01/interruption preserved. C-R1 product repair1 PASS; Origin configuration repair1 PASS; M8C-QA-PARITY-1 measurement repair1 PASS (geometry02), no threshold relaxed. Root completed partial-state and post-browser-cleanup acceptance persistence; helper syntax PASS. Correct server unchanged. Private reconciliation/geometry02/capture01 retain raw evidence; tokens/cost unknown. Full hosted gates remain.
+
 2026-12-05; source `78e99cb`, `tolkyu/m8-request-actions`. SIMPLE preparation / small visual risk. M8 / VAC-04 / UI-04 / SHOT-01..03. Configured Sol Medium; no nested agents. Shared root lease `codex-m8c-request-20261205`. Worker owns only this report and ignored `.cache/m8c-qa-*`; concurrent root checkpoint/progress edits preserved.
 
-**R1 replacement prepared; zero new-target executions.** Historical artifact `DFu8T3DkqpeEbrYjP4Zcd` stopped at2 PASS/2 FAIL/60 unrun, with loaded geometry4/4 PASS. All original evidence remains unchanged. B's170-case acceptance remains separate and was not repeated.
+**R1 matrix complete: 64 unique = 63 PASS + 1 source-declared touch-only desktop SKIP.** Same source `ebafdde` / artifact `kJ86yfHuK3V-MkUI_Ooa6`; all four batch exits0, zero failures/missing/unexpected/duplicates. The mobile counterpart passed. Origin probe02 returned400 `VALIDATION_FAILED`; all eight actor checks returned200. Root executed and reconciled this evidence; QA did not repeat cases. Loading parity, captures and independent UX remain pending. Historical DFu evidence and B170 acceptance are preserved.
+
+## R1 execution and parity harness repair1 - 2026-12-06
+
+- `.cache/m8c-r1-qa-run/reconciliation.json`: request desktop17 PASS; content desktop14 PASS/1 declared SKIP; request mobile17 PASS; content mobile15 PASS. The skipped case is the source-declared touch-screen Save explanation (`tests/e2e/vacancy-content-ui.spec.ts:420-423`), with its mobile counterpart PASS. No claim of64 passes.
+- Original `geometry-01.json` remains0bytes after root interruption; it provides no current-target case result. The first save was after parity, and metadata lock expiry supplied no watchdog. Stable harness issue `M8C-QA-PARITY-1`, repair1 authorized separately; product C-R1 remains source repair1.
+- Root ran `parity-control-01.json`: local markup, zero network requests; immediate evaluation and fonts resolved with JS off/on. Double RAF with JS off reached the2s Node deadline; JS on resolved35ms. This isolates the measurement callback stall, not an application failure.
+- Harness repair1 enables JavaScript solely for measurement in the script-free cloned actual RequestLoading SSR document. It removes script/preload tags, aborts and records script resource requests, asserts zero script tags and requires zero script requests. Actual production CSS, natural geometry and maximum2px gate remain unchanged. It proves neither an actual Suspense transition nor CLS.
+- Before long awaits, the helper saves partial state and stage; evaluates/navigation have15s Node deadlines, total run165s, cleanup bounded, hard watchdog179s. Shared lock release checks the unique token, owner and phase. Original evidence is never overwritten.
+- Capture now requires the exact same-artifact64-case reconciliation above, the exact declared skip and passing mobile counterpart, four passed batches, zero failed/missing/unexpected cases, accepted parity and separate capture GO. Three approved PNG pairs remain unrun.
+- Self-check: scoped helper/report only; native syntax check pending below. No browser/test execution, app/server/build/DB changes or repeated passing suites. Root owns launch, acceptance and gallery. Source units/default-render/build evidence is inherited unchanged; no whole-M8 acceptance.
 
 ## Corrected R1 target preparation - 2026-12-06
 
