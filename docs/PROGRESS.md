@@ -1,5 +1,7 @@
 # PROGRESS
 
+Phase 2 backlog readiness 2026-12-06: 26 stories audited, Q-200..Q-208 and listed defaults decided by owner (D151–D158); all remaining Phase 2 stories ready except BONUS-05-1 (Phase 4).
+
 ## M8-C merged / C1 renderer recovery pushed — 2026-12-06
 
 - PR33 merged as `8dca2e1` after exact final head `e940f7c` passed all 13 full hosted jobs in run `47631954168`, with no runtime skips. Post-merge main run `47667135974` also passed all 13 jobs on that exact merge SHA; root independently verified counts and conclusions.
