@@ -1,5 +1,12 @@
 # PROGRESS
 
+## C1-R2-B1b — plan repaired after independent review — 2026-12-06
+
+- Claude's source-only review found four blocking plan risks: count-threshold remount/cache loss, underspecified scroll origin, auto-layout column instability and desktop-first mobile hydration. No runtime failure was claimed or reproduced.
+- Focused Sol High architecture validation selected persistent virtualization, CSS-responsive real-data SSR bootstrap with hidden-tree pruning, visible-node-only measurement and fixed header widths with synchronized 4/6-column spacers. The first implementation slice proves bootstrap/layout before full virtual spacing; current cells/head/shared hooks stay unchanged.
+- Added append anchoring, upstream layout movement, hydration DOM identity/no new shift, generation/shrink/reorder and End-key pager gates. Existing PERF-03 thresholds retained; mobile CLS <0.1 does not waive component hydration stability. Frame-tracker cost and native table geometry remain unmeasured. [Revised plan](architecture/c1-ui-r2b-list-plan.md).
+- Main `028e067` is green; M8-C's exact code merge `8dca2e1` passed all 13 pre/post hosted checks. C1 remains unexposed; only bounded isolated bootstrap work may follow this plan, with root-owned reviews/runtime GO and merges.
+
 ## C1-R2-B1a — scoped cells and stage icons complete, unexposed — 2026-12-06
 
 - Recovered candidate identity/application/owner/source/tag cells, six native column headers and stage chips. Only supplied DTO fields render; no hidden contacts/counts, selection, navigation or route exposure.
