@@ -1,0 +1,53 @@
+# M8-C — request footer source checkpoint
+
+## Local acceptance complete - 2026-12-06
+
+- Source ebafdde / exact production artifact `kJ86yfHuK3V-MkUI_Ooa6`. Four serial whole-file/project batches: request desktop17PASS, content desktop14PASS/1declaredSKIP, request mobile17PASS, content mobile15PASS. Exact64unique=63PASS/1expected touch-only desktopSKIP; mobile counterpartPASS; zero failed/missing/unexpected/duplicate IDs, all exits0, no retries. No successful suite repeated.
+- Actual loaded geometry and controlled real-component SSR parity PASS at320/390/720/1440; maximum delta0px against2px gate. Both mobile actions48px, desktop40px;20 real forward/reverse focus observations PASS, no horizontal overflow/page/HTTP errors/mutations. Script-free loading fixture has0script tags/requests; this is not an actual Suspense-transition or CLS claim.
+- Three approved95 request PNGs captured (desktop light/dark, mobile light), exact matching latest copies, gallery regenerated. Independent ux-ui-designer Sol Medium opened all3 and returned PASS,0blocking findings. Actual browser zoom and physical phone remain unclaimed.
+- C-R1/source and Origin repair1 now validated. Geometry measurement01 interrupted; JS-disabled doubleRAF causal control confirmed, harness repair1 PASS in geometry02. Original evidence retained. PR33 full hosted CI and authorized merge remain pending.
+
+Initial checkpoint2026-12-05; isolated `tolkyu/m8-request-actions`, now based on merged main `e02f251`. M8 / VAC-04 / UI-04 / G20. Configured Sol Medium; no nested agents. Token/cost totals unavailable. Historical stages below retain their original source/evidence boundaries; this section supersedes them.
+
+## Corrected runtime matrix - 2026-12-06
+
+- Correct runtime kJ86yfHuK3V-MkUI_Ooa6 / source ebafdde verified manifest200. All8 required actor sessions returned200; no renewal/reset/reseed. Schema-invalid normal-Origin3100 probe02 returned400 VALIDATION_FAILED; runtime configuration repair1 PASS, no CSRF guard change.
+- Exact64-case matrix complete across four serial whole-file/project batches: request desktop17PASS, content desktop14PASS/1declaredSKIP, request mobile17PASS, content mobile15PASS. Total63PASS/1expectedSKIP,64unique; zero missing/unexpected/duplicate/failing IDs, all exits0, no retries. Desktop touch-only skip is explicit at vacancy-content-ui.spec.ts:420-423; its mobile counterpart passed. Same-artifact reconciliation retained privately; passing cases will not repeat.
+- Geometry measurement01 interrupted before a saved case; original empty report and interruption retained. Local causal control proves double requestAnimationFrame times out only with page JavaScript disabled; fonts/immediate evaluation resolve in both modes. No application requests in control. M8C-QA-PARITY-1 harness repair1 authorized; strict2px threshold unchanged. Actual accepted parity/focus, three PNGs, independent UX and hosted full CI remain pending; PR33 remains draft.
+
+## Current R1 correction - 2026-12-06
+
+- Old artifact DFu loaded geometry4/4 and20 focus checks PASS, but64-case matrix stopped at2PASS/2FAIL/60unrun. An invalid-body boundary probe returned403 CSRF_FORBIDDEN for expected Origin3100; `.env` defaults3000 and the short launch relied on inherited variables. No application CSRF guard is changed. Original stop evidence retained.
+- Source review found request-loading44px versus loaded48px, beyond F9/G20 parity2px. Fix `ebafdde`: optional mobileHeight44|48 preserves original shared44px default; only both REQUEST_BUTTONS choose48. Focused source APPROVED;31 existing skeleton units/typecheck/lint/format and18 real-render default comparisons PASS. Actual new built loading/live parity remains pending. [Review](review-m8-c.md).
+- Separate runtime checkout `D:/orca/recruiting-app/m8-request-runtime`, source `ebafdde`, exact artifact `kJ86yfHuK3V-MkUI_Ooa6`, build/config/size exits0. Request162.11kB gzip/180kB; all route caps PASS. Explicit build flags APP_ENV=test, APP_URL=http://localhost:3100, AUTH_GOOGLE_ENABLED=false. Existing owner server and source-checkout `.next` were not rebuilt/stopped.
+- Owner must restart into that runtime checkout using all three variables. New manifest404 at00:26UTC; R1 acceptance unrun. Separate guarded64-ID runner and parity/capture helper preserve old results and issue counters. Two old passes explicitly superseded because source/configuration changed. Keep draft PR33 until new Origin probe400, geometry/parity,64 cases, three PNGs/UX and hosted gates complete. No deployment or whole-M8 acceptance.
+
+| Before                                                                              | After / source change                                           | Why                                                       |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------- |
+| Owner-started unchanged A request at390px, light/dark: exit and submit each358×44px | Both local mobile classes use `h-12`; desktop remains `md:h-10` | Existing design-system mobile sticky-action target is48px |
+
+- Only product diff: two `h-11` → `h-12` replacements in `components/vacancies/vacancy-request-form.tsx`. Shared frame, handlers, labels, disabled/pending reasons, keyboard shortcuts, submit/leave guard and permissions are unchanged.
+- Original rendered mismatch and four private diagnostic images remain in sibling B `.cache/m8c-inspection`; [visual report](ux/review-m8-c.md). Those are pre-fix observations of A, not post-fix or B acceptance.
+- Frozen B artifact `hdkvuI4jsm-fYpZuz0us2` and its owner-started-server workflow are untouched. No build, server action, browser, database, commit or push by this engineer.
+
+## Executed checks
+
+- Initial `corepack pnpm` validation wrappers did not execute their tools: pnpm11 attempted dependency reconciliation for the new checkout and aborted with `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`. No purge, install override or `CI=true` was allowed. Existing dependency junction was retained.
+- Direct existing dependency CLI entrypoints then ran without installation: `node node_modules/vitest/vitest.mjs run --project unit tests/unit/vacancy-request.test.ts tests/unit/vacancies/use-request-vacancy.test.ts`: **59/59 PASS**, two files. Existing behavior tests reused; no class-mirroring test added.
+- `node node_modules/next/dist/bin/next typegen`, `node node_modules/typescript/bin/tsc --noEmit`, focused ESLint, Prettier and `git diff --check`: **all exit0**. No `tsconfig.json` or screenshot changes.
+- Root subsequently ran one isolated production build and the existing size-config/size-limit CLIs directly under the shared lock: all exits0 at `78e99cb`, artifact `gQKSYprxcBkbRA2LgDyr_`, finished16:36:24UTC. Request route162.12kB gzip/180kB cap; all route caps PASS. Correct route verified in the generated manifest/config and size log. Private logs `.cache/m8c-runtime/{build,size}.log`; no speedup/runtime claim, no C server started, frozen B unchanged.
+- Subsequently integrated B branch `fd5a817` as merge `8414b5b`. Only conflict was the documentation insertion in PROGRESS; both checkpoints retained, formatting/marker/diff checks PASS. All four B source/test files are byte-identical to B; request form is byte-identical to `78e99cb`. No passing unit suite repeated for documentation resolution. The standalone C artifact above is historical; a fresh combined build is required before C runtime. [Exact64-case inventory and guarded runner preparation](qa-m8-c.md).
+- **Fresh combined build complete:** at `0dc7e22`, artifact `DFu8T3DkqpeEbrYjP4Zcd`, finished19:24UTC. Build/config/size exits0; request162.12kB and positions163.71kB gzip, both180kB caps; all route caps PASS. Logs `.cache/m8c-runtime/combined-{build,size}.log`, result `combined-result.json`. Root reverified exact route entries and unchanged reviewed B/C product files. This supersedes the standalone C artifact for runtime.
+- Exact64-ID runner bound to this combined artifact and source head; private B auth files copied without exposing cookies. Owner manual switch requested because automatic server launch was rejected (`blocked by policy`). Current C manifest still404 at last observation, so no C browser execution or post-fix48px acceptance is claimed. B170 tests and six-image review are complete and are not repeated here.
+- B subsequently merged as`e02f251` after all13 full hosted jobs SUCCESS on`76758d6` (run`47560412476`). C synchronized main as`6299df8`, retaining both PROGRESS records; full runtime-input diff versus built`0dc7e22` is empty. No repeated build/units for docs and images integration. Post-merge main CI`47561906460` pending; C runtime still blocked on owner switch, exact manifest404 at19:52UTC.
+
+## Engineering self-check
+
+- **Checked:** actual branch/base, assigned lease, exact two-class diff, preserved concurrent files and original mismatch. No type casts, comments, new imports/dependencies, hooks, duplicate domain rules, motion or shared primitive edits.
+- **Checked:** submit/mutation/cache/error/keyboard logic is byte-unchanged; existing59 request cases pass. Editor, idempotency, reconciliation, authorization, PII/audit and database changes are n/a because this patch changes only local heights.
+- **Checked:** lazy imports, skeletons, field validation, DTO visibility, URL/query keys and responsive variant detection are unchanged; no new asynchronous failure path or number-bearing UI copy.
+- **Checked:** focused static/unit checks and unintended-file review. No concurrent heavy run launched. No successful full suite repeated, no data reset/reseed or rate-limit change.
+- **Build/size PASS; pending, not waived:** actual post-fix48px mobile/40px desktop geometry, sticky-footer field/focus reachability and lean changed-request captures/UX review. Shared-screen inventory must include whole `vacancy-request.spec.ts`; `vacancy-content-ui.spec.ts` also references the request route and requires owning-consumer classification before the final union. No E2E executed here.
+- **Checked:** root inspected the exact two-class diff and confirmed unchanged desktop/handlers; the small non-risk exception applies without a separate reviewer. **Pending:** integration/publication gates. This source checkpoint does not close C1, M8-C or Phase2 acceptance.
+
+Manual verification after an accepted build: seeded `vasyl.tl@demo` → vacancies → request; check exit/submit48px at390px and40px at1440px, reach the final fields by normal scroll/Tab, then check submit/leave behavior through the complete request regression matrix.

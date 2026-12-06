@@ -26,6 +26,16 @@ export const vacancyRequestSkeleton: readonly FormSkeletonRow[] = [
 
 /** Both request buttons take a full row on a phone. */
 export const REQUEST_BUTTONS: readonly FormSkeletonButton[] = [
-  { message: 'vacancyRequest.exit', variant: 'outline', stacked: true },
-  { message: 'vacancyRequest.title', variant: 'primary', stacked: true },
+  {
+    message: 'vacancyRequest.exit',
+    variant: 'outline',
+    stacked: true,
+    mobileHeight: 48,
+  },
+  {
+    message: 'vacancyRequest.title',
+    variant: 'primary',
+    stacked: true,
+    mobileHeight: 48,
+  },
 ];
