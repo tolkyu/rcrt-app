@@ -1028,6 +1028,20 @@ const bothRoles = (state, heading) =>
   );
 const POSITION_ACCESS = 'Адміністратор, Керівник рекрутингу';
 
+groups2.push({
+  screen: 'Вакансії — заявка',
+  role: 'Тімлід',
+  roles: ['Тімлід'],
+  states: [
+    {
+      file: '95-team-lead-vacancy-request-form',
+      dir: VAC,
+      heading: 'Заявка на вакансію — форма з діями внизу сторінки (Тімлід)',
+      variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+    },
+  ],
+});
+
 /** «Довідник посад» (V2a T3, D76): Admin and Head Recruiter; data is a fixed Ukrainian catalog served to the page, not the shared database. */
 groups2.push(
   {

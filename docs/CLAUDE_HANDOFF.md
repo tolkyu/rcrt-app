@@ -2,32 +2,36 @@
 
 > Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub before continuing.
 
-## Checkpoint - 2026-12-06 (C1 return helper contract ready; harness preparation parallel)
+## Checkpoint - 2026-12-06 (Claude coordinates again; B1b-0 runtime-proven, C0 helper integrated)
 
-Owner authorized continued Phase2 work with the same specialist models and asked Claude to agree a bounded agent split with Codex. Codex retains coordination/merge ownership; Claude may supervise one explicitly assigned specialist on an isolated named worktree. Retain existing role efforts, critical/security High and at most two active specialists total; no further delegation. Existing green-CI merge-commit authorization persists. Max two open PRs; no deployment, Phase3, M9 or VAC-01-2 B advance.
+The owner made Claude the main coordinator again on 2026-12-06 («ти головний»). Codex works on lanes that Claude assigns. Codex is currently stopped at its usage limit; its coordinator mail waits for a person to continue the chat. Existing rules stay: at most two active specialists, max two open PRs, merges only on green CI with true merge commits, shared lock `D:/recruiting-wt/.integration.lock`, no Phase 3, M9, VAC-01-2 B or deployment, no shared-DB reset.
 
-- Recovery branch `tolkyu/c1-ui-recovery`, integrated bootstrap source `f88a5e3` and feedback `f6425f8`. Conflict-free main integration `12557fd` includes M8 A/B through `e02f251`; comparison with current green main `028e067` found no changes to candidate provider/authz/filter contracts. R1/R2-A helpers remain unexposed; do not bulk-copy original WIP.
-- B0 `3ebe162`: callback-only scoped filters plus additive candidate messages; 12 mounted tests and static gates PASS. Independent critical code APPROVED, security four SSR/DOM proofs PASS, QA three mounted transitions PASS, 67-message translation proof PASS. [Evidence](c1-ui-recovery-r2b0.md).
-- B1a `6033b28`: supplied-only candidate cells, native headers and all 11 stage icons; 264 production lines. Initial 35 mounted tests PASS. Review found missing design-required icons; repair1 has 11 FAIL before / 11 PASS after, 24 unchanged cases excluded. Final critical code/design APPROVED; security three SSR/DOM proofs PASS; independent QA three mounted transitions/semantics PASS. Root verified reviewed hashes. [Evidence](c1-ui-recovery-r2b1a.md).
-- B2a `f6425f8`: 80-line error/pager widgets; 22 mounted tests and static gates PASS. Independent code/source UI-QA APPROVED, root verified source/test hashes and integrated conflict-free without repeating suites. [Evidence](c1-ui-recovery-r2b2a.md). Skeleton remains dependent on actual list geometry.
-- No view/route/navigation/API/provider exposure; the recovered list is still test-only. No whole-C1, server authorization, browser geometry, actual assistive technology, route bundle or runtime performance acceptance.
-- M8-C PR33 merged `8dca2e1`, exact head `e940f7c`, all13 pre/post hosted jobs SUCCESS in `47631954168` / `47667135974`. Docs PR34 merged `028e067`; docs-only CI `47668877577` PASS with policy-approved skips. Hydration draft PR28 retains its separate original CLS failure; no waiver.
-- Claude's independent B1b plan review requested four repairs. Focused Sol High architecture validation selected one virtualizer lifetime, visible-data CSS-responsive SSR bootstrap, measured origin and fixed header widths/4-or-6 spacers. [Revised plan](architecture/c1-ui-r2b-list-plan.md). No tests/browser/build/DB run for this plan repair; upstream jump/frame risks remain source inferences, not observed regressions.
-- The first isolated slice is **B1b-0 bootstrap/layout**, before full virtual spacers. Native geometry, hydration no-new-shift and frame-tracker performance remain actual gates; mobile CLS <0.1 is not a substitute for component stability.
-- Bootstrap `374a6da` from `D:/orca/recruiting-app/c1-list-bootstrap` integrated conflict-free as `f88a5e3`, exact source/test hashes unchanged. 267 production lines; engineer17/static PASS, critical code/design APPROVED, security PASS, source-performance no blocker, independent QA two distinct mounted/SSR proofs PASS first attempt. Claude repeated17 once; do not repeat passing suites. [Evidence](c1-ui-recovery-r2b1b0.md). Native/runtime acceptance and full virtualization remain open.
-- C0 return-path contract is ready after Sol High source architecture review: exact root-only pure helper, existing filter parser, no recursive decoding, original-first safeNextPath validation and unchanged fallbacks. [Contract](architecture/c1-ui-r2c-return-plan.md). The implementation task owns only a new helper/test pair, no callers; critical review/security/QA remain required.
+- Recovery branch `tolkyu/c1-ui-recovery` integrates:
+  - B0 filters, B1a cells and B2a error/pager widgets (earlier checkpoints);
+  - **B1b-0 bootstrap** from `tolkyu/c1-list-bootstrap` `8c52092`;
+  - **C0 return-path helper** from `tolkyu/c1-return-path-plan` `cf38ff4`;
+  - main `4e6de97` (M8-C plus PR35 docs).
+    Nothing is exposed yet: no route, view or navigation.
+- **B1b-0** CSS-responsive real-data SSR bootstrap, the D151 column widths and the event-driven origin tracker. The tracker samples in rAF bursts that stop after 3 stable frames (cap 30), so it uses 0 rAF while idle. Production is 337 lines.
+  - Source gates: Codex critical code/design, security, QA and perf-source gates passed on `374a6da`. After those gates, an independent Claude review of `374a6da..ef75ca2` returned APPROVED, and all notes were fixed in R4 (`eebf6b9`, `89db95d`, `8c52092`). Mounted tests: 65/65.
+  - Controlled native SSR→hydrate harness (ignored `.cache/c1-bootstrap-runtime` in the bootstrap checkout; real globals.css, Inter, uk messages, synthetic DTOs):
+    - Hydration: 0 px component shift, node identity kept, hidden presentation pruned, no table in hydrated mobile, 4/6 native columns, no cell overlap or content overflow, one-line headers, «Рекомендація» fits (0.16 px headroom at 1280/1320).
+    - Origin: 4/4, upstream ±120 tracked within 2 frames.
+    - Lifecycle: 2/2, idle 0 rAF; a resize causes a 4-frame burst.
+    - Passive traces: idle cost is not measurable; while upstream content moves, about +18–27 ms/s main-thread time (n=1 per scenario).
+    - Limits: fractional viewports and the hidden-tab check are UNAVAILABLE_SETUP. The controlled shell wrapper is not the real route. Real-route CLS/LCP/INP and bundle size are not measured.
+  - Product repairs found by the harness: tag badges overflowed the fixed tags column (`67e634d`), and «Рекомендація» was too wide for Джерело at 7rem (D151 changed to Джерело 8, Теги 8).
+- **C0** `canonicalCandidateReturnPath`: a pure helper with an open-redirect-safe output set. The independent review returned APPROVED; notes 1–4 were fixed in `cf38ff4`; tests 73/73. No callers are wired yet.
+- **Docs PR35** merged as `4e6de97` on green docs CI: Phase 2 readiness audit (`docs/stories/phase-2-readiness.md`), owner decisions D151–D158 (Q-100 b, Q-200..Q-208 and defaults). The remaining Phase 2 stories are ready, except BONUS-05-1 (Phase 4).
 
 ## Next
 
-1. Claude may prepare the separately assigned ignored native-SSR/hydration harness in its bootstrap checkout, preserving all tracked source. Root must inspect it before build/browser GO. Exact source/artifact binding, the shared heavy lock and no owner-server/DB changes remain required; no shipping candidate route for convenience.
-2. Prove [B1b-0 bootstrap/layout](architecture/c1-ui-r2b-list-plan.md) native geometry, width fit, hydration stability and tracker cost. Activity proposal is10rem/minima54/71rem, unmeasured. Full B1b-1 virtualization requires root approval of that proof first. Do not copy the users lifecycle or old nonvirtualized list unchanged.
-3. In parallel, a High engineer may implement the bounded R2-C0 helper/tests on its isolated return-path branch. No shared auth/middleware/storage callers yet. Recover remaining renderer states, then B3 consumer with collision-safe raw-query lifetime and the existing terminal access latch. Keep scope/session/denial/late-result tests in the [R2 plan](architecture/c1-ui-r2-integration-plan.md).
-4. Return-path/server consumer and route/nav exposure require separate critical/security/QA/performance/browser/build gates. Candidate whole-screen specs are not yet recovered or passed. Do not open a third PR.
+1. B1b-1: the virtualizer on the bootstrap parent (one instance, keyed, measured rows, generation reset, append anchor, End/pager reachability). Rule first: the ResizeObserver watches the root width plus the upstream elements, not the root height ([plan](architecture/c1-ui-r2b-list-plan.md)).
+2. Skeleton and remaining renderer states, then the B3 consumer (raw-query lifetime, access latch) and the C0 callers. Then the route/navigation exposure with full critical/security/QA/perf/browser/build gates, and the candidate E2E specs.
+3. Then the build order from `docs/stories/phase-2-readiness.md` (C8 share, C2a create plus dedupe, C2b edit, C4a add to vacancy, …).
+4. Draft PR28 (hydration dead press) keeps its original CLS failure; it is the only other open PR.
 
 ## Resources and preserved work
 
-- Checkout lease `codex-c1-return-contract-20261206` covers this root's contract/checkpoint; release after clean published handoff. Harness/return-path authors acquire their own isolated checkout leases. Read-only reviewers do not acquire write leases; at most two specialists active globally.
-- No shared build/integration/Playwright lock taken for these unexposed slices. Heavy work must acquire `D:/recruiting-wt/.integration.lock` atomically; never steal.
-- Persistent Supabase55322 unchanged; no reset/reseed/rate-limit deletion, server launch or owner-server stop. Disposable55332 unused.
-- Original candidate WIP lease/dirty PNGs, M7 dirty source/captures and unrelated larvacean D137 document preserved. Private caches/auth/env remain ignored.
-- Token/cost unavailable; no savings or comparative speed claim. Actual phone/zoom remain owner checks.
+- Worktrees: `D:/orca/recruiting-app/c1-list-bootstrap` (harness and runs in ignored `.cache`, GO files in `.cache/c1-go`), `D:/orca/recruiting-app/c1-return-path-plan`, `D:/orca/recruiting-app/ba-p2-readiness` (merged). No lease is held after this checkpoint; the shared lock is absent.
+- Persistent Supabase 55322 unchanged; no reset, reseed or rate-limit deletion. Original candidate WIP, M7 dirty captures and the larvacean D137 document are preserved.

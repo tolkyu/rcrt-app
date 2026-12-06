@@ -10,6 +10,7 @@ import { Skeleton } from './skeleton';
 export interface FormSkeletonButton {
   message: MessageKey;
   variant: 'outline' | 'primary';
+  mobileHeight?: 44 | 48;
   /** The real button takes the whole row on a phone (`basis-full`). */
   stacked?: boolean;
   /** The real button always has its own row on a phone (`basis-full!`, above the footer's `flex-1`). */
@@ -206,6 +207,7 @@ function ButtonSkeleton({ button }: { button: FormSkeletonButton }) {
     <Skeleton
       className={cn(
         'inline-flex h-11 items-center justify-center rounded-md text-sm font-medium whitespace-nowrap md:h-10 pointer-coarse:min-h-11',
+        button.mobileHeight === 48 && 'h-12',
         !button.wrapped && chrome,
         button.stacked && 'basis-full md:basis-auto',
         button.fullRow && 'max-md:basis-full!',

@@ -1,5 +1,11 @@
 # PROGRESS
 
+## C1-R2-B1b-0 runtime-proven, C0 helper integrated; Claude coordinates — 2026-12-06
+
+- Phase 2 backlog readiness 2026-12-06: 26 stories audited, Q-200..Q-208 and listed defaults decided by owner (D151–D158); all remaining Phase 2 stories ready except BONUS-05-1 (Phase 4). PR35 merged `4e6de97`.
+- B1b-0 `8c52092` integrated: controlled native SSR→hydrate harness proves 0 px component shift, node identity, pruning, 4/6 columns, D151 widths (all 6 columns from about 1320 px), origin tracking ≤2 frames and idle 0 rAF (event-driven bursts). Harness found and fixed tag overflow and the Джерело width. Independent post-gate review APPROVED; notes fixed. Real-route CLS/LCP/INP and bundle remain later gates.
+- C0 return-path helper `cf38ff4` integrated: pure, open-redirect-safe; independent review APPROVED; 73 tests. No callers yet. Owner made Claude coordinator again; Codex runs assigned lanes.
+
 ## C1-R2-C0 — bounded return-path design complete — 2026-12-06
 
 - Sol High architect verified owning parser/redirect/persistence sources and defined a pure `canonicalCandidateReturnPath(string): string | null`, exact list-root matching, reused filter serialization and once-only query decoding. Full original input must reach existing safeNextPath first; caller fallback remains unchanged.
@@ -37,6 +43,40 @@
 - Recovered callback-only candidate filters and additive Ukrainian namespace: 312 production lines. Shared controls/constants retained; hidden pool and permission-specific search hint, scoped options and unavailable values checked. No route/navigation/provider/API exposure.
 - Engineer 12 mounted tests/typegen/typecheck/focused lint/format PASS; independent critical code review APPROVED, security four SSR/DOM proofs PASS, QA three distinct mounted transitions PASS, 67-message translation proof PASS. Root verified reviewed hashes. No passing suites repeated; no build/browser/DB run for this unexposed renderer.
 - Conflict-free main sync `12557fd` retains A/B M8 delivery. M8-C PR33 full hosted CI is separate; max two open PRs retained. Next bounded cells/head/stage-chip recovery and later virtualized list/access integration. [Evidence and limits](c1-ui-recovery-r2b0.md).
+
+## M8-C merged / C1 renderer recovery pushed — 2026-12-06
+
+- PR33 merged as `8dca2e1` after exact final head `e940f7c` passed all 13 full hosted jobs in run `47631954168`, with no runtime skips. Post-merge main run `47667135974` also passed all 13 jobs on that exact merge SHA; root independently verified counts and conclusions.
+- Independent audit confirmed accepted C source unchanged, exact 64-case union (63 PASS / 1 declared desktop touch-only SKIP, mobile counterpart PASS), three matching capture pairs and bounded loading parity/focus evidence. Local successful suites were not repeated. Historical pending statements in QA/source review are explicitly marked. [QA](qa-m8-c.md), [review](review-m8-c.md), [UX](ux/review-m8-c.md).
+- Separate recovery branch `tolkyu/c1-ui-recovery` checkpoint `84d3f53` contains reviewed B0 filters/messages and B1a cells/head/stage icons. Engineer units, independent critical code/security/QA gates PASS; required-icon repair1 retained its 11 failing-before / 11 passing-after proof. No candidate route/list/view/nav exposure; virtualized list and access/search/server/browser gates remain open.
+- Physical-phone/actual-zoom checks and hydration PR28's original CLS failure remain separate. No deployment, M9, Phase 3 or VAC-01-2 B advance.
+
+## M8-C local acceptance complete / full hosted CI pending - 2026-12-06
+
+- Source ebafdde / exact production artifact `kJ86yfHuK3V-MkUI_Ooa6`. Four serial whole-file/project batches: request desktop17PASS, content desktop14PASS/1declaredSKIP, request mobile17PASS, content mobile15PASS. Exact64unique=63PASS/1expected touch-only desktopSKIP; mobile counterpartPASS; zero failed/missing/unexpected/duplicate IDs, all exits0, no retries. No successful suite repeated.
+- Actual loaded geometry and controlled real-component SSR parity PASS at320/390/720/1440; maximum delta0px against2px gate. Both mobile actions48px, desktop40px;20 real forward/reverse focus observations PASS, no horizontal overflow/page/HTTP errors/mutations. Script-free loading fixture has0script tags/requests; this is not an actual Suspense-transition or CLS claim.
+- Three approved95 request PNGs captured (desktop light/dark, mobile light), exact matching latest copies, gallery regenerated. Independent ux-ui-designer Sol Medium opened all3 and returned PASS,0blocking findings. Actual browser zoom and physical phone remain unclaimed.
+- Normal-Origin probe02 returned400 VALIDATION_FAILED, all8actors200, no renewal/reset/reseed. C-R1 product repair1 and Origin configuration repair1 PASS. Geometry harness repair1 PASS after causal JS-disabled RAF stall; originals preserved. No server/build/app changes during QA. PR33 publication/full13 hosted gates remain before merge; no M9/Phase3/deployment. [QA](qa-m8-c.md), [UX](ux/review-m8-c.md).
+
+## M8-C R1 built / corrected runtime restart pending - 2026-12-06
+
+- Old C geometry4/4 and20 focus checks PASS; matrix2PASS/2FAIL/60unrun retained. Both write failures map to CSRF; schema-invalid Origin3100 probe403 CSRF_FORBIDDEN, DB read-only probe PASS. Full startup variables are now required explicitly; no guard/client-Origin spoof.
+- C-R1 source `ebafdde`: only request-loading buttons opt into48px, other skeleton defaults44px/md40 unchanged.31 units/static gates and18 default real-render comparisons PASS; focused source review APPROVED. Fresh isolated runtime artifact `kJ86yfHuK3V-MkUI_Ooa6` in `m8-request-runtime`, build/config/size0, request162.11kB gzip/180kB. Old owner server untouched.
+- Same64 IDs prepared in separate R1 runner, old history/counters retained; controlled actual RequestLoading SSR versus loaded geometry must be within2px. Owner full-block restart pending, new manifest404 at00:26UTC, no corrected-target live QA/PNGs yet. PR33 draft CI `47586890607` passes non-runtime checks; no C/M8 acceptance.
+- B post-merge main `47561906460` verified all13 SUCCESS. No repeated B170/A1276, deployment or M9/Phase3 advance. [C source review](review-m8-c.md), [QA](qa-m8-c.md).
+
+## M8-B merged / M8-C runtime pending - 2026-12-05 (Codex)
+
+- B PR32 merged as`e02f251` after all13 full hosted jobs SUCCESS on`76758d6`, run`47560412476`; post-merge main`47561906460` remains in progress. Local170/170 and independent six-image review complete; recorded synthetic bulk-replacement CLS limits unchanged. No deployment initiated.
+- C synchronized merged main as`6299df8`; only PROGRESS conflict, both records kept. Complete runtime-input diff against built`0dc7e22` is empty, so combined artifact`DFu8T3DkqpeEbrYjP4Zcd` remains valid.59 units/static/build/size pass; request162.12kB gzip/180kB.
+- C64 cases and guarded geometry/capture helpers prepared, unrun. Owner switch requested; live C manifest404 at19:52UTC, B still served. No alternate launch or owner-server stop. C draft/publication and actual runtime/three captures/UX/full hosted gates remain before M8 acceptance; physical phone/actual zoom remain unclaimed.
+
+## Isolated M8-C request footer — 2026-12-05 (Codex)
+
+- Branch `tolkyu/m8-request-actions`, source `78e99cb`, base/main `284d5d3`. Two local mobile footer heights44→48px, desktop40px and handlers unchanged.59 existing units/typegen/typecheck/lint/format PASS; root small-risk diff review PASS.
+- One isolated production build/size PASS: artifact `gQKSYprxcBkbRA2LgDyr_`, request162.12kB gzip/180kB; all route caps PASS. No C server or post-fix runtime yet. Exact shared-screen inventory preparation is collection-only. [Checkpoint](m8-c-checkpoint.md), [visual finding](ux/review-m8-c.md).
+- Separate B draft PR32 executes its own170-case matrix on owner-started artifact `hdkvuI4jsm-fYpZuz0us2`; C did not rebuild/restart B. A post-merge main CI `47531369354` verified all13 SUCCESS. No third PR, deployment or acceptance advance.
+- Current combined C build at0dc7e22 PASS, artifactDFu8T3DkqpeEbrYjP4Zcd, request162.12kB and positions163.71kB gzip/180kB. Exact64-ID runner bound; owner manual switch requested, C manifest404 at last observation, no C runtime yet. B170/170 and six-image visual review now complete; Bfinalevidence76758d6/fullhostedgates remain separate.
 
 ## M8-B local gates complete / C combined ready - 2026-12-05 (Codex)
 
