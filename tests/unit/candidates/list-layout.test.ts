@@ -105,11 +105,13 @@ const rectCalls: { element: Element; hidden: boolean }[] = [];
 class FakeResizeObserver {
   static instances: FakeResizeObserver[] = [];
   readonly observed = new Set<Element>();
+  readonly observeCalls: Element[] = [];
   constructor(private readonly callback: ResizeObserverCallback) {
     FakeResizeObserver.instances.push(this);
   }
   observe(element: Element) {
     this.observed.add(element);
+    this.observeCalls.push(element);
   }
   unobserve(element: Element) {
     this.observed.delete(element);
@@ -290,7 +292,16 @@ beforeEach(() => {
   installBrowser();
 });
 
+/** Elements the tests put next to the rendered list; removed after every test. */
+const extra = (tag = 'div') => {
+  const element = document.createElement(tag);
+  element.setAttribute('data-test-extra', '');
+  return element;
+};
+
 afterEach(() => {
+  for (const element of document.body.querySelectorAll('[data-test-extra]'))
+    element.remove();
   root?.unmount();
   host?.remove();
   root = undefined;
@@ -658,16 +669,15 @@ describe('candidate list event-driven bursts [PERF-02/03/05]', () => {
           fonts.dispatchEvent(new Event('loadingdone'));
         }),
     ],
-    [
-      'an inserted element above the list',
-      async () => {
-        await act(async () => {
-          document.body.prepend(document.createElement('div'));
-          await Promise.resolve();
-        });
-      },
-    ],
   ];
+  const insertAbove = async () => {
+    const element = extra();
+    await act(async () => {
+      document.body.prepend(element);
+      await Promise.resolve();
+    });
+    return element;
+  };
 
   it('runs a burst until the geometry is stable for three frames, then requests no frame', async () => {
     render(list());
@@ -733,10 +743,10 @@ describe('candidate list event-driven bursts [PERF-02/03/05]', () => {
   });
 
   it('observes the list root and the preceding siblings along the ancestor chain, not following ones or the body', async () => {
-    const above = document.createElement('header');
-    const aboveParent = document.createElement('div');
-    const wrapper = document.createElement('main');
-    const below = document.createElement('footer');
+    const above = extra('header');
+    const aboveParent = extra();
+    const wrapper = extra('main');
+    const below = extra('footer');
     document.body.append(above, wrapper, below);
     wrapper.append(aboveParent);
     const { container } = render(list(), {
@@ -752,9 +762,56 @@ describe('candidate list event-driven bursts [PERF-02/03/05]', () => {
     expect(observed).not.toContain(below);
     expect(observed).not.toContain(document.body);
     expect(observed).not.toContain(container);
-    above.remove();
-    wrapper.remove();
-    below.remove();
+  });
+
+  it('observes an element inserted above after mount and starts a burst when it resizes', async () => {
+    render(list());
+    await settle();
+    const [observer] = liveResizeObservers();
+    const before = observer!.observeCalls.length;
+    const inserted = await insertAbove();
+    expect(observer!.observed.has(inserted)).toBe(true);
+    expect(observer!.observeCalls.slice(before)).toEqual([inserted]);
+    await settle();
+    layout.tableTop = 300;
+    await fireResizeObservers();
+    expect(origin(document.body)).toBe('300');
+    expect(frames.size).toBe(1);
+  });
+
+  it('does not sample synchronously for an inserted element: the first burst frame does', async () => {
+    render(list());
+    await settle();
+    layout.tableTop = 260;
+    const calls = rectCalls.length;
+    await insertAbove();
+    expect(rectCalls.length).toBe(calls);
+    expect(origin(document.body)).toBe('120');
+    expect(frames.size).toBe(1);
+    await flushFrame();
+    expect(origin(document.body)).toBe('260');
+    expect(await settle()).toBe(3);
+  });
+
+  it('restarts the 30-frame cap when a trigger arrives during a burst', async () => {
+    render(list());
+    const move = async () => {
+      layout.tableTop += 5;
+      await flushFrame();
+    };
+    for (let frame = 1; frame <= 29; frame += 1) {
+      await move();
+      expect(frames.size).toBe(1);
+    }
+    await act(async () => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    for (let frame = 1; frame <= 29; frame += 1) {
+      await move();
+      expect(frames.size).toBe(1);
+    }
+    await move();
+    expect(frames.size).toBe(0);
   });
 
   it('releases every observer and listener on unmount and ignores later triggers', async () => {
@@ -782,7 +839,7 @@ describe('candidate list event-driven bursts [PERF-02/03/05]', () => {
     await act(async () => {
       window.dispatchEvent(new Event('resize'));
       fonts.dispatchEvent(new Event('loadingdone'));
-      document.body.prepend(document.createElement('div'));
+      document.body.prepend(extra());
       await Promise.resolve();
     });
     expect(frames.size).toBe(0);
