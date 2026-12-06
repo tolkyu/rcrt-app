@@ -1,5 +1,11 @@
 # PROGRESS
 
+## C1-R2-B0 — scoped filter renderer complete, unexposed — 2026-12-06
+
+- Recovered callback-only candidate filters and additive Ukrainian namespace: 312 production lines. Shared controls/constants retained; hidden pool and permission-specific search hint, scoped options and unavailable values checked. No route/navigation/provider/API exposure.
+- Engineer 12 mounted tests/typegen/typecheck/focused lint/format PASS; independent critical code review APPROVED, security four SSR/DOM proofs PASS, QA three distinct mounted transitions PASS, 67-message translation proof PASS. Root verified reviewed hashes. No passing suites repeated; no build/browser/DB run for this unexposed renderer.
+- Conflict-free main sync `12557fd` retains A/B M8 delivery. M8-C PR33 full hosted CI is separate; max two open PRs retained. Next bounded cells/head/stage-chip recovery and later virtualized list/access integration. [Evidence and limits](c1-ui-recovery-r2b0.md).
+
 ## M8-B local gates complete / C combined ready - 2026-12-05 (Codex)
 
 - Actual B170/170PASS across seven batches, zero missing/duplicate/failed/skipped cases; root independently reconciled raw IDs. Source/code/security,47 units/static/build/size and six-image independent visual gates PASS.72 geometry cases establish initial axe/44px targets/footer separation/focus reachability. No repeated successful A/B suite. [QA](qa-m8-b.md), [UX](ux/review-m8-b.md).
