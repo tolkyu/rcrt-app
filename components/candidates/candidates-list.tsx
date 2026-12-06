@@ -22,8 +22,8 @@ const TABLE_CLASS = [
   '[&_thead_th:nth-child(1)]:w-[14rem]',
   '[&_thead_th:nth-child(2)]:w-[15rem]',
   '[&_thead_th:nth-child(3)]:w-[9rem]',
-  '[&_thead_th:nth-child(4)]:w-[7rem]',
-  '[&_thead_th:nth-child(5)]:w-[9rem]',
+  '[&_thead_th:nth-child(4)]:w-[8rem]',
+  '[&_thead_th:nth-child(5)]:w-[8rem]',
   '[&_thead_th:nth-child(6)]:w-[10rem]',
 ].join(' ');
 const WIDE_CELL = 'hidden xl:table-cell';
