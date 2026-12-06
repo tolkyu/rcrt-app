@@ -1,5 +1,12 @@
 # PROGRESS
 
+## C1-R2-B1b-0 — bootstrap source integrated; runtime open — 2026-12-06
+
+- Claude's `374a6da` integrated conflict-free as `f88a5e3`; list/hook/test remain byte-identical. Engineer 17 mounted/static gates PASS, independent critical code/design APPROVED, security PASS, source-performance no blocker and QA two distinct proofs PASS first attempt. No integration suite repetition. [Evidence](c1-ui-recovery-r2b1b0.md).
+- The CSS-responsive real-data bootstrap is complete at source level. Native columns/activity fit, hydration no-new-shift, rAF tracker cost, bundle/route budgets and whole-screen/access acceptance remain open. An isolated exact-source harness must be prepared/reviewed before root runtime GO; no route/server/DB exposure.
+- Parallel feedback widgets remain accepted. Next: controlled native proof for the bootstrap plus independent return-path design; full virtual spacing remains gated.
+- Phase 7 non-UI wording debt (D126): the optional missing-matchMedia comment should describe compatibility policy rather than jsdom when touched. No UI defect or behavior waiver is deferred by this item.
+
 ## C1-R2-B2a — error/pager widgets integrated, unexposed — 2026-12-06
 
 - Engineer branch `f6425f8` fast-forwarded into recovery without conflicts: 80 production lines, 22 real-provider mounted cases and focused static gates PASS. Independent code/source UI-QA APPROVED with no findings; root verified reviewed hashes and exact source identity. No passing suites repeated.
