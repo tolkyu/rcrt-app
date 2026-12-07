@@ -575,7 +575,12 @@ describe('POST /api/v1/candidates over HTTP [STORY-CAND-01-1, CAND-01, D140, D51
       expect((await make('1900-01-01')).status).toBe(201);
       expect((await make('2026-11-16')).status).toBe(201);
       expect((await make('2025-01-31')).status).toBe(201);
-      args.at(new Date('2026-11-16T23:30:00Z'));
+      const lateEvening = new Date('2026-11-16T23:30:00Z');
+      args.at(lateEvening);
+      await args.ctx.db
+        .update(schema.userSession)
+        .set({ lastSeenAt: lateEvening })
+        .where(eq(schema.userSession.sessionId, args.user.sessionId));
       expect((await make('2026-11-17')).status).toBe(201);
       expect((await make('2026-11-18')).status).toBe(400);
     });
