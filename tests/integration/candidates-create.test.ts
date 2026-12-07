@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { candidateCardSchema } from '../../lib/schemas/candidate-card';
 import { createCandidateSchema } from '../../lib/schemas/candidate-create';
@@ -14,12 +14,14 @@ import { startJwksFixture } from '../unit/auth/jwks-fixture';
 
 let jwks: Awaited<ReturnType<typeof startJwksFixture>>;
 let fixture: ReturnType<typeof createAuthFixture>;
+let privileged: ReturnType<typeof createAuthFixture>;
 beforeAll(async () => {
   jwks = await startJwksFixture();
   fixture = createAuthFixture(jwks);
+  privileged = createAuthFixture(jwks, 'migration');
 });
 afterAll(async () => {
-  await Promise.all([jwks.stop(), fixture.close()]);
+  await Promise.all([jwks.stop(), fixture.close(), privileged.close()]);
 });
 
 type Args = Parameters<
@@ -41,7 +43,6 @@ interface Created {
   tags: string[];
 }
 
-/** The same spec as `app/api/v1/candidates` POST, built on the fixture's transaction so CSRF, header, Zod, authz, service and response schema all run. */
 function route(args: Args, identity: Identity) {
   const logs: string[] = [];
   const defineRoute = createRouteFactory({
@@ -313,7 +314,7 @@ describe('POST /api/v1/candidates over HTTP [STORY-CAND-01-1, CAND-01, D140, D51
       const events = await args.ctx.db
         .select({ id: schema.entityEvent.id })
         .from(schema.entityEvent)
-        .where(eq(schema.entityEvent.type, 'candidate.created'));
+        .where(eq(schema.entityEvent.verticalId, args.user.verticalId));
       expect(events).toHaveLength(1);
     });
   });
@@ -372,6 +373,41 @@ describe('POST /api/v1/candidates over HTTP [STORY-CAND-01-1, CAND-01, D140, D51
         ownerId: args.user.id,
         createdBy: admin.id,
       });
+
+      const pickedHead = await asAdmin.create({
+        verticalId: vertical,
+        fullName: 'Від адміністратора до голови',
+        sourcerId: head.id,
+      });
+      expect(pickedHead.status).toBe(201);
+      expect(
+        await rowOf(args, ((await pickedHead.json()) as Created).id),
+      ).toMatchObject({
+        sourcerId: head.id,
+        ownerId: head.id,
+        createdBy: admin.id,
+      });
+
+      const dual = await addUser(args, 'ADMIN', null, { aal: 'aal2' });
+      await args.ctx.db
+        .insert(schema.userRole)
+        .values({ userId: dual.id, role: 'RECRUITER', verticalId: vertical });
+      const asDual = route(args, dual.identity);
+      const self = await asDual.create({
+        verticalId: vertical,
+        fullName: 'Адмін сам собі',
+        sourcerId: dual.id,
+      });
+      expect(self.status).toBe(400);
+      expect(await self.json()).toMatchObject({
+        errors: [{ path: 'body.sourcerId', code: 'not_eligible' }],
+      });
+      const other = await asDual.create({
+        verticalId: vertical,
+        fullName: 'Адмін іншому',
+        sourcerId: head.id,
+      });
+      expect(other.status).toBe(201);
 
       const lead = await addUser(args, 'TEAM_LEAD', vertical);
       const hr = await addUser(args, 'HR', vertical);
@@ -461,7 +497,8 @@ describe('POST /api/v1/candidates over HTTP [STORY-CAND-01-1, CAND-01, D140, D51
 
       const rows = await args.ctx.db
         .select({ id: schema.candidate.id })
-        .from(schema.candidate);
+        .from(schema.candidate)
+        .where(inArray(schema.candidate.verticalId, [vertical, elsewhere]));
       expect(rows).toHaveLength(0);
     });
   });
@@ -508,7 +545,8 @@ describe('POST /api/v1/candidates over HTTP [STORY-CAND-01-1, CAND-01, D140, D51
       );
       const rows = await args.ctx.db
         .select({ id: schema.candidate.id })
-        .from(schema.candidate);
+        .from(schema.candidate)
+        .where(eq(schema.candidate.verticalId, args.user.verticalId));
       expect(rows).toHaveLength(0);
     });
   });
@@ -522,17 +560,76 @@ describe('POST /api/v1/candidates over HTTP [STORY-CAND-01-1, CAND-01, D140, D51
           fullName: 'Згода',
           consentGivenOn,
         });
-      expect((await make('2026-11-17')).status).toBe(400);
       const future = await make('2026-11-17');
+      expect(future.status).toBe(400);
       expect(await future.json()).toMatchObject({
         errors: [{ path: 'body.consentGivenOn', code: 'future_date' }],
       });
+      for (const day of ['0000-01-01', '0001-01-01', '1899-12-31']) {
+        const refused = await make(day);
+        expect(refused.status, day).toBe(400);
+        expect(await refused.json()).toMatchObject({
+          errors: [{ path: 'body.consentGivenOn', code: 'custom' }],
+        });
+      }
+      expect((await make('1900-01-01')).status).toBe(201);
       expect((await make('2026-11-16')).status).toBe(201);
       expect((await make('2025-01-31')).status).toBe(201);
-      // 23:30 UTC is already the next day in Kyiv.
       args.at(new Date('2026-11-16T23:30:00Z'));
       expect((await make('2026-11-17')).status).toBe(201);
       expect((await make('2026-11-18')).status).toBe(400);
+    });
+  });
+
+  it('does not replay a 409: the key is released and the same key can be used with a corrected body [D49]', async () => {
+    await fixture.run(async (args) => {
+      const mine = route(args, args.identity);
+      await mine.create(story(args.user.verticalId));
+      const key = randomUUID();
+      const duplicate = {
+        verticalId: args.user.verticalId,
+        fullName: 'Інша Особа',
+        phone: '067 123 45 67',
+      };
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const refused = await mine.create(duplicate, key);
+        expect(refused.status).toBe(409);
+        expect(await refused.json()).toMatchObject({
+          code: 'DUPLICATE_CANDIDATE',
+        });
+      }
+      const stored = await args.ctx.db
+        .select({ id: schema.idempotencyKey.id })
+        .from(schema.idempotencyKey)
+        .where(eq(schema.idempotencyKey.key, key));
+      expect(stored).toHaveLength(0);
+      const fixed = await mine.create(
+        { ...duplicate, phone: '067 765 43 21' },
+        key,
+      );
+      expect(fixed.status).toBe(201);
+    });
+  });
+
+  it('lets a new candidate reuse the keys of a soft-deleted one [D49, IDX-18..21]', async () => {
+    await privileged.run(async (args) => {
+      const mine = route(args, args.identity);
+      const first = (await (
+        await mine.create(story(args.user.verticalId))
+      ).json()) as Created;
+      const blocked = await mine.create(story(args.user.verticalId));
+      expect(blocked.status).toBe(409);
+      await args.ctx.db
+        .update(schema.candidate)
+        .set({
+          deletedAt: args.ctx.clock.now(),
+          deletedBy: args.user.id,
+          deleteReason: 'Тест',
+        })
+        .where(eq(schema.candidate.id, first.id));
+      const again = await mine.create(story(args.user.verticalId));
+      expect(again.status).toBe(201);
+      expect(((await again.json()) as Created).id).not.toBe(first.id);
     });
   });
 

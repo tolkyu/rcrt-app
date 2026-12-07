@@ -119,7 +119,6 @@ export const EVENT_PAYLOADS = {
     .object({ from: vacancyPriority, to: vacancyPriority })
     .strict()
     .refine((value) => value.from !== value.to),
-  /** Ids and the channel enum only; every contact and name lives in the audit row (D139, SEC-CORE-07). */
   'candidate.created': z
     .object({
       verticalId: id,

@@ -63,6 +63,8 @@ Verified code state (2026-11-24):
 | Grants                        | `app_rw`: `SELECT` on the four new tables. `INSERT`/column `UPDATE` grants arrive with their writers (C2 candidate, C4 application, C7 transfer/delete) — precedent `0012`                                                                                                                                                                                                                                                                                                                       |
 | C3 additions                  | `file_object_bucket_chk` + `photo`, size/MIME CHECK rows; trigger `candidate_photo_guard` (§Photo)                                                                                                                                                                                                                                                                                                                                                                                               |
 
+Migration `0018_candidate_create` (C2a): `GRANT INSERT ON app.candidate TO app_rw` only. Manual rollback before the create route is deployed: `REVOKE INSERT ON app.candidate FROM app_rw;` and `DELETE FROM drizzle.__drizzle_migrations WHERE created_at = 1796583014880;`.
+
 ## Search (C1 list, C10 Ctrl+K)
 
 - Fold (`lib/candidate-search.ts`, one function for writes, seed and queries): NFC → `toLocaleLowerCase('uk')` → apostrophes `ʼ’'\`` → `'` → whitespace collapsed.

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { hasOnlyVisibleChars } from './visible-text';
 
-/** `value` is what the card shows; `key` is the company-wide duplicate key (D49) and is never shown. */
 export interface ContactKey {
   readonly value: string;
   readonly key: string;
@@ -28,7 +27,6 @@ function internationalDigits(plus: boolean, digits: string): string {
   return digits.length === 9 ? `380${digits}` : '';
 }
 
-/** D140: a number without a country code is Ukrainian; any other country needs `+` or `00`. */
 export function parsePhone(raw: string): ContactKey | null {
   const text = raw.trim();
   if (!/^\+?[\d\s().-]+$/.test(text)) return null;
@@ -47,7 +45,6 @@ const TELEGRAM_LINK =
   /^(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\/([^/?#\s]+)\/?(?:[?#].*)?$/i;
 const TELEGRAM_HANDLE = /^[A-Za-z0-9_]{5,32}$/;
 
-/** `@handle`, `handle` or a t.me link; `@User` and `user` share one key. */
 export function parseTelegram(raw: string): ContactKey | null {
   const text = raw.trim();
   const handle = (TELEGRAM_LINK.exec(text)?.[1] ?? text).replace(/^@/, '');
@@ -71,7 +68,6 @@ function secureUrl(raw: string): URL | null {
     : null;
 }
 
-/** `https://` only; `www.`, a country subdomain, a trailing slash and a query string do not change the key. */
 export function parseLinkedin(raw: string): ContactKey | null {
   const url = secureUrl(raw.trim());
   if (!url) return null;

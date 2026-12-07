@@ -131,7 +131,6 @@ function presentCard(
   };
 }
 
-/** The card as the caller may read it, on the pool or inside the writer's transaction. */
 export async function readCandidateCard(
   ctx: RequestContext,
   db: DbExecutor,

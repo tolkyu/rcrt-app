@@ -9,7 +9,7 @@ import {
   type ContactKey,
 } from '../candidate-contacts';
 import { foldSearch } from '../candidate-search';
-import { normalizePositionName } from '../position-name';
+import { normalizePositionName as collapseWhitespace } from '../position-name';
 import { VACANCY_SALARY_CURRENCIES } from '../vacancy-options';
 import { hasOnlyVisibleChars } from '../visible-text';
 import { richTextDocSchema } from './rich-text';
@@ -21,17 +21,17 @@ export const CANDIDATE_TEXT_MAX = 200;
 export const CANDIDATE_TAG_MAX = 30;
 export const CANDIDATE_TAGS_MAX = 20;
 export const CANDIDATE_PORTFOLIO_MAX = 5;
+export const CONSENT_DATE_MIN = '1900-01-01';
 export const CANDIDATE_WRITE_RATE_LIMIT = {
   perUser: 30,
   windowSeconds: 60,
 } as const;
 
-/** NFC, collapsed whitespace; line breaks, control and zero-width characters are rejected before the value is stored. */
 const line = (min: number, max: number) =>
   z
     .string()
     .refine(hasOnlyVisibleChars, 'invalid_chars')
-    .overwrite(normalizePositionName)
+    .overwrite(collapseWhitespace)
     .min(min)
     .max(max);
 
@@ -103,10 +103,14 @@ export const createCandidateSchema = z
     summaryDoc: richTextDocSchema.nullish(),
     tags: tags.optional(),
     sourceChannel: z.enum(CANDIDATE_SOURCE_CHANNELS).nullish(),
-    consentGivenOn: z.iso.date().nullish().meta({
-      description:
-        'Kyiv calendar date of the consent; earlier dates are allowed, a future one is a 400 (D140).',
-    }),
+    consentGivenOn: z.iso
+      .date()
+      .refine((day) => day >= CONSENT_DATE_MIN, 'invalid_date')
+      .nullish()
+      .meta({
+        description:
+          'Kyiv calendar date of the consent; earlier dates are allowed, a future one is a 400 (D140).',
+      }),
   })
   .strict()
   .meta({ id: 'CreateCandidate' });

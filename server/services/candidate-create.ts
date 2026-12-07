@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { kyivDate } from '../../lib/audit-period';
+import { kyivDate } from '../../lib/kyiv-date';
 import { candidateSearchKeys } from '../../lib/candidate-search';
 import {
   IDEMPOTENCY_TTL_MS,
@@ -14,9 +14,9 @@ import { writeAudit } from '../audit';
 import { hasAnyGrant, requirePermission } from '../authz/can';
 import {
   authorizeCandidateCreate,
-  type SourcerMode,
+  resolveSourcer,
 } from '../authz/candidate-create';
-import type { UserId, VerticalId } from '../authz/types';
+import type { VerticalId } from '../authz/types';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import { appendEvent } from '../events';
@@ -35,29 +35,10 @@ import { verticalExists } from '../repositories/vertical';
 import { requestHash } from '../security/idempotency';
 import { consumeRateLimit } from '../security/rate-limit';
 import { readCandidateCard } from './candidate-card';
-import { lockAuthors } from './vacancy';
+import { lockAuthors } from './shared/lock-authors';
 
 const CREATE_OPERATION = 'candidate.create';
 
-/** D51, D140: a creator who may be sourcer is the sourcer and sends no `sourcerId`; an Admin must name one. */
-function requestedSourcer(
-  mode: SourcerMode,
-  creatorId: UserId,
-  sourcerId: string | undefined,
-): string {
-  if (mode === 'PICK') {
-    if (sourcerId === undefined)
-      throw new ValidationError([{ path: 'body.sourcerId', code: 'required' }]);
-    return sourcerId;
-  }
-  if (sourcerId !== undefined)
-    throw new ValidationError([
-      { path: 'body.sourcerId', code: 'not_allowed' },
-    ]);
-  return creatorId;
-}
-
-/** CAND-01: key, locks and inserts share one transaction; an exact duplicate key rolls back as a neutral 409 until STORY-CAND-02-1 adds HIDDEN/VISIBLE. */
 export async function createCandidate(
   ctx: RequestContext,
   body: CreateCandidateInput,
@@ -68,7 +49,7 @@ export async function createCandidate(
   const key = idempotencyKeySchema.parse(rawKey);
   const verticalId = body.verticalId as VerticalId;
   const now = ctx.clock.now();
-  requestedSourcer(
+  resolveSourcer(
     authorizeCandidateCreate(ctx.auth, verticalId),
     ctx.auth.userId,
     body.sourcerId,
@@ -115,7 +96,7 @@ export async function createCandidate(
       body.sourcerId ? [body.sourcerId] : [],
     );
     const mode = authorizeCandidateCreate(authors.auth, verticalId);
-    const sourcerId = requestedSourcer(mode, ctx.auth.userId, body.sourcerId);
+    const sourcerId = resolveSourcer(mode, ctx.auth.userId, body.sourcerId);
     if (!authors.isEligibleSourcer(sourcerId, verticalId)) {
       if (mode === 'SELF') throw new ForbiddenError();
       throw new ValidationError([

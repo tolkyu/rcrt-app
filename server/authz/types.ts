@@ -28,7 +28,6 @@ export const isTeamLeadAssignment = (assignment: { readonly role: string }) =>
 export const isRecruiterAssignment = (assignment: { readonly role: string }) =>
   assignment.role === 'RECRUITER';
 
-/** The roles that may be sourcer and owner of a candidate in their vertical (D51, D140). */
 export const isSourcerAssignment = (assignment: { readonly role: string }) =>
   assignment.role === 'RECRUITER' || assignment.role === 'HEAD_RECRUITER';
 

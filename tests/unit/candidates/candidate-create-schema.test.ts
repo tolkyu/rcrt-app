@@ -116,6 +116,9 @@ describe('create candidate contract [CAND-01, D140]', () => {
       { expectedSalary: { amountMinor: '100', currency: 'PLN' } },
       'expectedSalary.currency:invalid_value',
     ],
+    ['year 0', { consentGivenOn: '0000-01-01' }, 'consentGivenOn:custom'],
+    ['year 1', { consentGivenOn: '0001-01-01' }, 'consentGivenOn:custom'],
+    ['before 1900', { consentGivenOn: '1899-12-31' }, 'consentGivenOn:custom'],
     [
       'not a calendar date',
       { consentGivenOn: '2026-02-30' },
@@ -157,6 +160,10 @@ describe('create candidate contract [CAND-01, D140]', () => {
     expect(issues({ ...base, sourcerId: 'x' })).toContain(
       'sourcerId:invalid_format',
     );
+  });
+
+  it('accepts the first allowed consent date', () => {
+    expect(issues({ ...base, consentGivenOn: '1900-01-01' })).toEqual([]);
   });
 
   it('accepts a salary in minor units and null clears optional fields', () => {

@@ -307,7 +307,6 @@ export function candidateCardApplicationsQuery(
 export type NewCandidate = typeof candidate.$inferInsert;
 export type CandidateKeyKind = 'EMAIL' | 'PHONE' | 'TELEGRAM' | 'LINKEDIN';
 
-/** Raised when a live candidate already holds a duplicate key (D49, IDX-18..21); the service decides what the caller may learn. */
 export class CandidateKeyTakenError extends Error {
   constructor(readonly kind: CandidateKeyKind) {
     super('CANDIDATE_KEY_TAKEN');
