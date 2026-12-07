@@ -8,6 +8,7 @@
 - 2026-12-07: B2b list loading skeleton `7275412` integrated (shared geometry module `candidates-list-geometry.ts`, harness skeleton→list swap ≤ 0.5 px at 390/1320/1440). Tests 393/393.
 - 2026-12-07: PR36 C2a create API merged to main `91853c6`. CARD-02 history text and CARD-03 card queries (Codex, `d25aad8`) integrated; candidate tests 489/489. Next: B3 consumer (list worker), C2a-2 dedupe, CARD-04 (Codex).
 - 2026-12-07: CARD-04 card access lifetime (Codex `8d61187`, independent review APPROVED) integrated; candidate tests 520/520. B3 consumer `2718136` on `tolkyu/c1-list-consumer`: CHANGES REQUESTED (retry after retained data, generation key/scroll reset, jsdom pragmas); fixes B3-R1 in progress. Queued: C1-R2-C1 return-path callers.
+- 2026-12-07: B3 consumer integrated (`9684cac` after R1/R2 fixes; Codex re-review confirmed R1, root focused check of R2). New `unit-candidates-dom` jsdom project; all jsdom pragmas removed; `test:unit` covers all three projects. Tests 561/561. PR37 C2a-2 dedupe green CI but security CHANGES REQUESTED (cap check-then-act race); fix C2a-2-R1 queued on the C2a worker (usage limit until 15:40Z). Next list: C1-R2-C1 callers, then R2-D.
 
 ### Earlier in this checkpoint (2026-12-06)
 
