@@ -10,23 +10,18 @@ import {
   SourceName,
   TagList,
 } from './candidate-cells';
+import {
+  CARDS_CLASS,
+  TABLE_CLASS,
+  TABLE_WRAPPER_CLASS,
+  WIDE_CELL,
+} from './candidates-list-geometry';
 import { CandidatesTableHead } from './candidates-table-head';
 import {
   useCandidatesListLayout,
   useCandidatesVirtualRows,
   useListPresentation,
 } from './use-candidates-list-layout';
-
-const TABLE_CLASS = [
-  'w-full min-w-[48rem] table-fixed text-sm xl:min-w-[64rem]',
-  '[&_thead_th:nth-child(1)]:w-[14rem]',
-  '[&_thead_th:nth-child(2)]:w-[15rem]',
-  '[&_thead_th:nth-child(3)]:w-[9rem]',
-  '[&_thead_th:nth-child(4)]:w-[8rem]',
-  '[&_thead_th:nth-child(5)]:w-[8rem]',
-  '[&_thead_th:nth-child(6)]:w-[10rem]',
-].join(' ');
-const WIDE_CELL = 'hidden xl:table-cell';
 
 function LastActivity({ at, line }: { at: string; line?: boolean }) {
   const t = useTranslations('candidates.list');
@@ -203,10 +198,7 @@ function CandidatesListLifetime({
       className="[overflow-anchor:none]"
     >
       {presentation !== 'cards' && (
-        <div
-          data-list-presentation="table"
-          className="hidden overflow-x-auto md:block"
-        >
+        <div data-list-presentation="table" className={TABLE_WRAPPER_CLASS}>
           <table className={TABLE_CLASS} aria-rowcount={items.length + 1}>
             <caption className="sr-only">{t('caption')}</caption>
             <CandidatesTableHead />
@@ -218,7 +210,7 @@ function CandidatesListLifetime({
         <ul
           data-list-presentation="cards"
           aria-label={t('caption')}
-          className="divide-border divide-y md:hidden"
+          className={CARDS_CLASS}
         >
           {render(true)}
         </ul>
