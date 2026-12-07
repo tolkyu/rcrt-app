@@ -1,6 +1,14 @@
 'use client';
 
 import {
+  defaultRangeExtractor,
+  measureElement as measureDomElement,
+  useWindowVirtualizer,
+  type Range,
+  type Virtualizer,
+} from '@tanstack/react-virtual';
+import {
+  useCallback,
   useLayoutEffect,
   useRef,
   useState,
@@ -9,7 +17,6 @@ import {
 } from 'react';
 
 export type ListPresentation = 'table' | 'cards';
-/** `both` is the server and first hydration render: CSS shows exactly one of them. */
 export type RenderedPresentations = ListPresentation | 'both';
 
 export interface ListGeometry {
@@ -17,7 +24,6 @@ export interface ListGeometry {
   readonly width: number;
 }
 
-/** Same range as Tailwind `md` (`width >= 48rem`), so no fractional width falls between the CSS gates. */
 const TABLE_QUERY = '(min-width: 48rem)';
 const EPSILON = 0.01;
 
@@ -26,15 +32,12 @@ const subscribe = (changed: () => void) => {
   media?.addEventListener('change', changed);
   return () => media?.removeEventListener('change', changed);
 };
-// `matchMedia` is missing in jsdom: such a test environment is the desktop presentation.
 const snapshot = (): ListPresentation =>
   (window.matchMedia?.(TABLE_QUERY).matches ?? true) ? 'table' : 'cards';
 
-/** The server snapshot keeps both presentations so hydration matches; afterwards only the CSS-visible one stays mounted. */
 export const useListPresentation = (): RenderedPresentations =>
   useSyncExternalStore(subscribe, snapshot, () => 'both');
 
-/** Hidden presentations are skipped: a `display: none` subtree has no client rects. */
 function visibleGeometry(root: HTMLElement): ListGeometry | null {
   for (const presentation of root.children) {
     if (presentation.getClientRects().length === 0) continue;
@@ -51,11 +54,9 @@ const moved = (a: ListGeometry, b: ListGeometry) =>
   Math.abs(a.origin - b.origin) > EPSILON ||
   Math.abs(a.width - b.width) > EPSILON;
 
-/** Frames in a row without a geometry change that end a burst, and the hard cap that bounds a burst. */
 const STABLE_FRAMES = 3;
 const MAX_BURST_FRAMES = 30;
 
-/** The list root plus the preceding siblings of every ancestor up to `document.body`: what can push the list origin by size. */
 function upstreamElements(root: HTMLElement): Element[] {
   const elements: Element[] = [root];
   for (
@@ -72,10 +73,6 @@ function upstreamElements(root: HTMLElement): Element[] {
   return elements;
 }
 
-/**
- * Visible list body top (document coordinates) and available width, sampled in short rAF bursts after a trigger so an idle page requests no frames.
- * Limit: movement that changes no element size and no ancestor child list (transform, position/top, margins, a late style change on a sibling above) is not detected until the next trigger.
- */
 export function useCandidatesListLayout(
   root: RefObject<HTMLElement | null>,
   presentation: RenderedPresentations,
@@ -127,10 +124,24 @@ export function useCandidatesListLayout(
     const onVisibility = () =>
       document.visibilityState === 'hidden' ? stop() : trigger();
 
+    let rootWidth: number | null = null;
     const resizes =
       typeof ResizeObserver === 'undefined'
         ? null
-        : new ResizeObserver(trigger);
+        : new ResizeObserver((entries) => {
+            let relevant = false;
+            for (const entry of entries) {
+              if (entry.target !== root.current) relevant = true;
+              else if (
+                rootWidth === null ||
+                Math.abs(entry.contentRect.width - rootWidth) > EPSILON
+              ) {
+                relevant = true;
+                rootWidth = entry.contentRect.width;
+              }
+            }
+            if (relevant) trigger();
+          });
     const watched = new Set<Element>();
     const watchSizes = () => {
       if (!resizes) return;
@@ -178,4 +189,159 @@ export function useCandidatesListLayout(
   }, [root, presentation]);
 
   return geometry;
+}
+
+const ALL_ROWS_LIMIT = 100;
+const OVERSCAN = 8;
+const ESTIMATE: Record<RenderedPresentations, number> = {
+  both: 120,
+  table: 120,
+  cards: 240,
+};
+
+export type ListPart =
+  | { readonly kind: 'row'; readonly index: number }
+  | { readonly kind: 'space'; readonly key: string; readonly height: number };
+
+export interface VirtualRows {
+  readonly parts: readonly ListPart[];
+  readonly measureRef: (element: HTMLElement | null) => void;
+}
+
+const rowsOf = (element: HTMLElement | null) =>
+  element?.querySelectorAll<HTMLElement>('[data-index]') ?? [];
+
+function meanRowHeight(element: HTMLElement | null) {
+  const rows = rowsOf(element);
+  let total = 0;
+  for (const row of rows) total += row.offsetHeight;
+  return rows.length ? Math.round(total / rows.length) : 0;
+}
+
+function measureRows(
+  virtual: Virtualizer<Window, HTMLElement>,
+  element: HTMLElement | null,
+) {
+  virtual.getVirtualItems();
+  virtual.shouldAdjustScrollPositionOnItemSizeChange = () => false;
+  for (const row of rowsOf(element))
+    if (row.offsetHeight > 0)
+      virtual.resizeItem(Number(row.dataset.index), row.offsetHeight);
+  virtual.shouldAdjustScrollPositionOnItemSizeChange = undefined;
+}
+
+export function useCandidatesVirtualRows(
+  root: RefObject<HTMLElement | null>,
+  ids: readonly string[],
+  presentation: RenderedPresentations,
+  geometry: ListGeometry | null,
+  resetToTop: boolean,
+): VirtualRows | null {
+  const windowed = useRef(false);
+  const listeners = useRef(new Set<() => void>());
+  const subscribe = useCallback((listener: () => void) => {
+    const all = listeners.current;
+    all.add(listener);
+    return () => void all.delete(listener);
+  }, []);
+  const virtualized = useSyncExternalStore(
+    subscribe,
+    () => windowed.current,
+    () => false,
+  );
+  const estimate = useRef(ESTIMATE[presentation]);
+  const margin = geometry?.origin ?? 0;
+  const count = ids.length;
+  const getItemKey = useCallback((index: number) => ids[index]!, [ids]);
+  const estimateSize = useCallback(() => estimate.current, []);
+  const rangeExtractor = useCallback(
+    (range: Range) =>
+      count <= ALL_ROWS_LIMIT
+        ? Array.from({ length: count }, (_, index) => index)
+        : defaultRangeExtractor(range),
+    [count],
+  );
+  const measureElement = useCallback(
+    (
+      element: HTMLElement,
+      entry: ResizeObserverEntry | undefined,
+      instance: Virtualizer<Window, HTMLElement>,
+    ) => {
+      const size = measureDomElement<HTMLElement>(element, entry, instance);
+      return size > 0
+        ? size
+        : (instance.itemSizeCache.get(
+            instance.options.getItemKey(instance.indexFromElement(element)),
+          ) ?? estimate.current);
+    },
+    [],
+  );
+  const virtual = useWindowVirtualizer<HTMLElement>({
+    count,
+    estimateSize,
+    getItemKey,
+    overscan: OVERSCAN,
+    scrollMargin: margin,
+    rangeExtractor,
+    measureElement,
+  });
+
+  useLayoutEffect(() => {
+    if (virtualized || !geometry || presentation === 'both') return;
+    if (resetToTop && window.scrollY > geometry.origin)
+      window.scrollTo(0, geometry.origin);
+    estimate.current = meanRowHeight(root.current) || estimate.current;
+    virtual.measure();
+    measureRows(virtual, root.current);
+    windowed.current = true;
+    for (const listener of listeners.current) listener();
+  }, [virtualized, geometry, presentation, resetToTop, root, virtual]);
+
+  const anchor = useRef<{ key: string; offset: number } | null>(null);
+  const settled = useRef<string | null>(null);
+  const layoutKey = `${presentation}:${geometry?.width}`;
+  useLayoutEffect(() => {
+    if (!virtualized) return;
+    const changed = settled.current !== null && settled.current !== layoutKey;
+    settled.current = layoutKey;
+    if (!changed) return;
+    estimate.current = meanRowHeight(root.current) || estimate.current;
+    virtual.measure();
+    measureRows(virtual, root.current);
+    virtual.getVirtualItems();
+    const before = anchor.current;
+    const item =
+      virtual.measurementsCache[before ? ids.indexOf(before.key) : -1];
+    if (before && item) {
+      const top = Math.max(0, item.start - before.offset);
+      if (Math.abs(top - window.scrollY) > 0.5) window.scrollTo(0, top);
+    }
+  }, [virtualized, layoutKey, virtual, ids, root]);
+  useLayoutEffect(() => {
+    if (!virtualized) return;
+    const item = virtual.getVirtualItemForOffset(window.scrollY);
+    anchor.current = item
+      ? { key: item.key as string, offset: item.start - window.scrollY }
+      : null;
+  });
+
+  useLayoutEffect(() => {
+    const present = new Set<unknown>(ids);
+    for (const key of virtual.itemSizeCache.keys())
+      if (!present.has(key)) virtual.itemSizeCache.delete(key);
+  }, [ids, virtual]);
+
+  if (!virtualized) return null;
+  const parts: ListPart[] = [];
+  let offset = margin;
+  for (const row of virtual.getVirtualItems()) {
+    const height = Math.max(0, row.start - offset);
+    if (height)
+      parts.push({ kind: 'space', key: `space-${row.index}`, height });
+    parts.push({ kind: 'row', index: row.index });
+    offset = row.end;
+  }
+  const tail = Math.max(0, virtual.getTotalSize() + margin - offset);
+  if (tail) parts.push({ kind: 'space', key: 'tail', height: tail });
+  return { parts, measureRef: virtual.measureElement };
 }
