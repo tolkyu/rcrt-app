@@ -92,3 +92,5 @@ export function telegramHref(raw: string): string | null {
   const match = /^@?([A-Za-z][A-Za-z0-9_]{4,31})$/.exec(raw.trim());
   return match ? `https://t.me/${match[1]}` : null;
 }
+
+export const MAX_SELECTABLE_APPLICATIONS = 100;

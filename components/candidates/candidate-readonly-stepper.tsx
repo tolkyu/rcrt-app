@@ -79,7 +79,9 @@ function StepItem({
       >
         {t(`stages.${step.stage}`)}
       </span>
-      <span className="sr-only">{t(`card.step.${step.state}`)}</span>
+      {step.state !== 'current' && (
+        <span className="sr-only">{t(`card.step.${step.state}`)}</span>
+      )}
       {probation && step.stage === 'PROBATION' && (
         <span className="text-muted-foreground text-xs">
           {t('card.probation', {

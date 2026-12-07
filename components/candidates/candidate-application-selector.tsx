@@ -4,10 +4,11 @@ import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
-import { selectApplication } from '@/lib/candidate-card-view';
+import {
+  MAX_SELECTABLE_APPLICATIONS,
+  selectApplication,
+} from '@/lib/candidate-card-view';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
-
-export const MAX_SELECTABLE_APPLICATIONS = 100;
 
 export function CandidateApplicationSelector({
   applications,

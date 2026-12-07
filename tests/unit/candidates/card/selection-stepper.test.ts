@@ -346,7 +346,10 @@ describe('read-only stepper [CAND-04-2, HIST-02]', () => {
     );
     const list = container.querySelector('[data-view="complete"]');
     expect(list?.querySelectorAll('li')).toHaveLength(STEPPER_STAGES.length);
-    expect(list?.textContent).toContain(copy.card.step.current);
+    expect(list?.textContent).not.toContain(copy.card.step.current);
+    expect(
+      list?.querySelector('[aria-current="step"]')?.getAttribute('data-stage'),
+    ).toBe('OFFER');
     expect(list?.textContent).toContain(copy.card.step.done);
     expect(list?.textContent).toContain(copy.card.step.upcoming);
     expect(screen.getByRole('group', { name: copy.card.stepper })).toBeTruthy();

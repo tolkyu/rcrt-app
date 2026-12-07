@@ -18,7 +18,7 @@ import {
 } from '@/lib/queries/candidates';
 import { hasAnyGrant } from '@/server/authz/can';
 import { canSeeCandidatePool } from '@/server/authz/candidate-scope';
-import { NotFoundError } from '@/server/http/errors';
+import { NotFoundError, UnauthenticatedError } from '@/server/http/errors';
 import { describeError, logger } from '@/server/observability/logger';
 import { getQueryClient } from '@/server/query/query-client';
 import {
@@ -54,6 +54,8 @@ async function CandidatesFallback() {
 
 const logFailure = (message: string) => (error: unknown) => {
   if (error instanceof NotFoundError) return;
+  if (error instanceof UnauthenticatedError && error.code === 'MFA_REQUIRED')
+    return;
   logger.error({ err: describeError(error) }, message);
 };
 
