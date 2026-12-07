@@ -22,7 +22,11 @@ describe('audit viewer labels for candidate actions [AUD, STORY-CAND-01-1]', () 
   const written = writtenCandidateActions();
 
   it('the services write the actions this suite expects, so the scan cannot go blind', () => {
-    expect(written).toEqual(['candidate.created']);
+    expect(written).toEqual([
+      'candidate.created',
+      'candidate.duplicate_blocked',
+      'candidate.duplicate_capped',
+    ]);
   });
 
   it.each(written)('%s has a Ukrainian label, not «Інша дія»', (code) => {

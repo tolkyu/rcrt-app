@@ -49823,6 +49823,134 @@
               }
             }
           ]
+        },
+        {
+          "name": "createCandidate — a candidate the Head Recruiter may read is answered VISIBLE with its id, whatever the key spelling",
+          "request": {
+            "name": "createCandidate — a candidate the Head Recruiter may read is answered VISIBLE with its id, whatever the key spelling",
+            "description": {},
+            "url": {
+              "path": ["candidates"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-create-candidate-0009"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "X-CSRF-Protection", "value": "1" }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_head_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"verticalId\":\"642fca3c-ce33-4a80-a5e4-159390faf912\",\"fullName\":\"Тест API — дублікат не створюється\",\"email\":\" DEMO.Candidate.0001@Example.com\"}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem DUPLICATE_CANDIDATE\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:duplicate-candidate\",\"status\":409,\"code\":\"DUPLICATE_CANDIDATE\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"details\",\"requestId\",\"status\",\"type\"]));",
+                  "pm.test('duplicate answer', () => pm.expect(pm.response.json().details).to.deep.equal({\"match\":\"VISIBLE\",\"candidateId\":\"c15b0c9f-ab3a-4d12-a9f6-9b438e06d8ab\"}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "createCandidate — a candidate of another vertical is answered HIDDEN with no id and no field",
+          "request": {
+            "name": "createCandidate — a candidate of another vertical is answered HIDDEN with no id and no field",
+            "description": {},
+            "url": {
+              "path": ["candidates"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-create-candidate-0010"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "X-CSRF-Protection", "value": "1" }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_recruiter_crypto}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"verticalId\":\"80f8259e-9952-4cc8-a673-aab0d0f77919\",\"fullName\":\"Тест API — дублікат не створюється\",\"linkedinUrl\":\"https://www.linkedin.com/in/Demo-Candidate-0001/?utm_source=x\"}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem DUPLICATE_CANDIDATE\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:duplicate-candidate\",\"status\":409,\"code\":\"DUPLICATE_CANDIDATE\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"details\",\"requestId\",\"status\",\"type\"]));",
+                  "pm.test('duplicate answer', () => pm.expect(pm.response.json().details).to.deep.equal({\"match\":\"HIDDEN\"}));"
+                ]
+              }
+            }
+          ]
         }
       ],
       "event": []

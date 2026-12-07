@@ -2,6 +2,7 @@ import 'server-only';
 import { createHmac } from 'node:crypto';
 import type { DbExecutor } from '../db';
 import type { Clock } from '../domain/clock';
+import { kyivDayWindow } from '../audit/period';
 import type { RequestContext } from '../context/request-context';
 import { RateLimitedError, UnauthenticatedError } from '../http/errors';
 import { lockMfaState, setMfaLock } from '../repositories/auth';
@@ -12,9 +13,7 @@ import {
 } from '../repositories/rate-limit';
 
 export interface RateLimitBucket {
-  /** Bucket family, e.g. `auth:email`; the identifier itself is stored only as an HMAC. */
   readonly namespace: string;
-  /** Unknown IPs share a conservative bucket; missing non-IP identifiers do not create a bucket. */
   readonly value: string | null;
   readonly limit: number;
 }
@@ -26,6 +25,9 @@ export interface AuthRateLimitConfig {
 }
 
 const WINDOW_SECONDS = 900;
+export const DUPLICATE_HIDDEN_DAILY_LIMIT = 20;
+const DUPLICATE_HIDDEN_NAMESPACE = 'candidate:duplicate:hidden';
+const DUPLICATE_CAPPED_NAMESPACE = 'candidate:duplicate:capped';
 export const SEARCH_RATE_LIMIT = { perUser: 120, windowSeconds: 60 } as const;
 const defaultAuthConfig: AuthRateLimitConfig = {
   emailLimit: 10,
@@ -33,7 +35,6 @@ const defaultAuthConfig: AuthRateLimitConfig = {
   windowSeconds: WINDOW_SECONDS,
 };
 
-/** Limits from docs/security/t4-auth-requirements.md (C02, C10, E09, F04); one 15-minute fixed window. */
 export const AUTH_LIMITS = {
   confirmPerIp: 30,
   confirmPerToken: 5,
@@ -71,7 +72,6 @@ function windowOf(now: Date, windowSeconds: number) {
   };
 }
 
-/** Counts every bucket before rejecting, so rotating one identifier cannot bypass the others (DG-09). */
 export async function consumeRateLimit(
   db: DbExecutor,
   now: Date,
@@ -114,7 +114,6 @@ export async function consumeRateLimit(
   }
 }
 
-/** Throws while a failure counter is at its limit, without counting this call (TOTP lockout, T4-F04). */
 export async function assertBelowLimit(
   db: DbExecutor,
   now: Date,
@@ -130,6 +129,37 @@ export async function assertBelowLimit(
     start,
   );
   if (count >= bucket.limit) throw new RateLimitedError(retryAfter);
+}
+
+export interface HiddenMatchSlot {
+  readonly release: () => Promise<void>;
+}
+
+export type HiddenMatchReservation =
+  | { readonly slot: HiddenMatchSlot }
+  | { readonly retryAfter: number; readonly firstCapped: boolean };
+
+export async function reserveHiddenMatch(
+  db: DbExecutor,
+  now: Date,
+  secret: string,
+  userId: string,
+): Promise<HiddenMatchReservation> {
+  assertConfig(secret, now, [DUPLICATE_HIDDEN_DAILY_LIMIT]);
+  const { start, retryAfter } = kyivDayWindow(now);
+  const key = bucketKey(DUPLICATE_HIDDEN_NAMESPACE, userId, secret);
+  const [reserved] = await incrementRateLimitBuckets(db, [key], start);
+  if (reserved!.count <= DUPLICATE_HIDDEN_DAILY_LIMIT)
+    return {
+      slot: { release: () => decrementRateLimitBucket(db, key, start) },
+    };
+  await decrementRateLimitBucket(db, key, start);
+  const [capped] = await incrementRateLimitBuckets(
+    db,
+    [bucketKey(DUPLICATE_CAPPED_NAMESPACE, userId, secret)],
+    start,
+  );
+  return { retryAfter, firstCapped: capped!.count === 1 };
 }
 
 export async function consumeSearchRateLimit(
@@ -151,7 +181,6 @@ export async function consumeSearchRateLimit(
   );
 }
 
-/** Reserves capacity under a short user lock; provider I/O runs only after this transaction commits. */
 export async function reserveMfaAttempt(
   db: DbExecutor,
   clock: Clock,
@@ -208,7 +237,6 @@ export async function reserveMfaAttempt(
   };
 }
 
-/** Magic-link requests: per normalised email and per trusted client IP (STORY-FND-5). */
 export async function consumeAuthRateLimit(
   db: DbExecutor,
   now: Date,

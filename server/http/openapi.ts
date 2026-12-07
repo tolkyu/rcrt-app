@@ -17,7 +17,7 @@ export const problemSchema = z
       .optional(),
     details: z.record(z.string(), z.string()).optional().meta({
       description:
-        'Ids the caller may act on next, e.g. `userId` of the deactivated holder of an invited address.',
+        'Ids the caller may act on next, e.g. `userId` of the deactivated holder of an invited address, or `match` (`VISIBLE`/`HIDDEN`) and `candidateId` of a duplicate candidate the caller may read.',
     }),
   })
   .meta({
@@ -36,7 +36,6 @@ export function createApiRegistry(): OpenAPIRegistry {
   return registry;
 }
 
-/** Routes register here as their modules load; `pnpm api:openapi` imports every route module first. */
 export const apiRegistry = createApiRegistry();
 
 export function buildOpenApiDocument(registry: OpenAPIRegistry = apiRegistry) {

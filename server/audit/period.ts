@@ -1,6 +1,7 @@
 import 'server-only';
 import { TZDate } from '@date-fns/tz';
 import { addDays, differenceInCalendarDays } from 'date-fns';
+import { kyivDate } from '../../lib/kyiv-date';
 
 const KYIV = 'Europe/Kyiv';
 
@@ -13,7 +14,6 @@ function kyivMidnight(date: string) {
   return new TZDate(year, month - 1, day, KYIV);
 }
 
-/** Kyiv dates → UTC instants `[from 00:00, day after to 00:00)`; adding a day in the Kyiv zone keeps DST right (STORY-AUD-2). */
 export function kyivDateBounds(from?: string, to?: string) {
   return {
     from: from ? new Date(kyivMidnight(from).getTime()) : undefined,
@@ -21,7 +21,15 @@ export function kyivDateBounds(from?: string, to?: string) {
   };
 }
 
-/** Inclusive length of a Kyiv date range in days. */
 export function periodDays(from: string, to: string) {
   return differenceInCalendarDays(kyivMidnight(to), kyivMidnight(from)) + 1;
+}
+
+export function kyivDayWindow(at: Date) {
+  const start = kyivMidnight(kyivDate(at));
+  const end = addDays(start, 1);
+  return {
+    start: new Date(start.getTime()),
+    retryAfter: Math.ceil((end.getTime() - at.getTime()) / 1000),
+  };
 }
