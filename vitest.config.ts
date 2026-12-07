@@ -10,6 +10,20 @@ const databaseTestEnv = Object.fromEntries(
   }),
 );
 
+const candidateDomTests = [
+  'access',
+  'cells-render',
+  'feedback-controls',
+  'filters-render',
+  'list-layout',
+  'list-skeleton',
+  'list-virtualization',
+  'navigation',
+  'search-input',
+  'view',
+  'view-generation',
+].map((name) => `tests/unit/candidates/${name}.test.ts`);
+
 export default defineConfig({
   oxc: { jsx: { runtime: 'automatic' } },
   resolve: {
@@ -28,7 +42,11 @@ export default defineConfig({
           name: 'unit',
           environment: 'node',
           include: ['tests/unit/**/*.test.ts'],
-          exclude: [...configDefaults.exclude, 'tests/unit/candidates/card/**'],
+          exclude: [
+            ...configDefaults.exclude,
+            'tests/unit/candidates/card/**',
+            ...candidateDomTests,
+          ],
         },
       },
       {
@@ -37,6 +55,14 @@ export default defineConfig({
           name: 'unit-card',
           environment: 'jsdom',
           include: ['tests/unit/candidates/card/*.test.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'unit-candidates-dom',
+          environment: 'jsdom',
+          include: candidateDomTests,
         },
       },
       {

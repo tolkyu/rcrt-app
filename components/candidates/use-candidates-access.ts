@@ -29,9 +29,9 @@ export interface CandidatesAccessGeneration {
 }
 
 interface Options {
-  /** Effective grants supplied by the verified server boundary; never role names or client identity. */
   readonly grants: Me['grants'];
   readonly readKeys: readonly QueryKey[];
+  readonly lifetime?: number;
   readonly clearLocal: () => void;
   readonly refresh: () => void | Promise<void>;
 }
@@ -50,8 +50,8 @@ const grantStamp = (grants: Options['grants']) =>
       )
       .sort(),
   );
-const readsStamp = (keys: readonly QueryKey[]) =>
-  JSON.stringify(keys.map(hashKey).sort());
+const readsStamp = (keys: readonly QueryKey[], lifetime = 0) =>
+  JSON.stringify([keys.map(hashKey).sort(), lifetime]);
 const denialOf = (error: unknown): Denial | null =>
   error instanceof ApiError &&
   (isSessionLoss(error) ||
@@ -75,6 +75,7 @@ class CandidateAccessScope {
   };
   private options: Options | null = null;
   private readKeys: readonly QueryKey[] = [];
+  private lifetime = 0;
   grants: string | null = null;
   reads = readsStamp([]);
   constructor(readonly client: QueryClient) {}
@@ -109,7 +110,6 @@ class CandidateAccessScope {
       queryKey: queryKeys.candidatesAll(),
     })) {
       if (wanted && !wanted.has(query.queryHash)) continue;
-      // destroy cancels without revert, before stripping retained observer data (ADR-021 B-6).
       query.destroy();
       query.setState({
         data: undefined,
@@ -152,7 +152,8 @@ class CandidateAccessScope {
       this.deny({ reason: 'scope', code: 'CANDIDATE_SCOPE_CHANGED' });
       return;
     }
-    const stamp = readsStamp(options.readKeys);
+    const lifetime = options.lifetime ?? 0;
+    const stamp = readsStamp(options.readKeys, lifetime);
     if (stamp === this.reads || this.terminal) return;
     this.paused = true;
     this.generation += 1;
@@ -160,9 +161,12 @@ class CandidateAccessScope {
     const next = new Set(options.readKeys.map(hashKey));
     this.purge(
       true,
-      this.readKeys.filter((key) => !next.has(hashKey(key))),
+      lifetime === this.lifetime
+        ? this.readKeys.filter((key) => !next.has(hashKey(key)))
+        : this.readKeys,
     );
     this.readKeys = options.readKeys;
+    this.lifetime = lifetime;
     this.reads = stamp;
     this.paused = false;
     this.scan();
@@ -261,7 +265,8 @@ export function useCandidatesAccess(options: Options) {
     scope.snapshot,
   );
   const changed = scope.grants !== null && grants !== scope.grants;
-  const sameReads = readsStamp(options.readKeys) === scope.reads;
+  const sameReads =
+    readsStamp(options.readKeys, options.lifetime ?? 0) === scope.reads;
   useLayoutEffect(() => {
     scope.configure(options, grants);
   });

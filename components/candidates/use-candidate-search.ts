@@ -8,10 +8,10 @@ import {
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-/** The text lives only in this component's memory: no URL, storage or cache key holds it (ADR-021 B-6). */
 export function useCandidateSearch(): {
   text: string;
   input: CandidateSearchInput;
+  lifetime: number;
   setText: (value: string) => void;
   clear: () => void;
 } {
@@ -22,9 +22,13 @@ export function useCandidateSearch(): {
     return () => clearTimeout(timer);
   }, [text]);
   const input = useMemo(() => classifyCandidateSearchInput(settled), [settled]);
+  const effective = input.kind === 'READY' ? input.q : null;
+  const [seen, setSeen] = useState({ q: effective, lifetime: 0 });
+  if (seen.q !== effective)
+    setSeen({ q: effective, lifetime: seen.lifetime + 1 });
   const clear = () => {
     setText('');
     setSettled('');
   };
-  return { text, input, setText, clear };
+  return { text, input, lifetime: seen.lifetime, setText, clear };
 }
