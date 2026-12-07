@@ -288,17 +288,22 @@ describe('hidden-match cap under a burst [CAND-02, D140, SEC-TC-21]', () => {
         ),
       ).toMatchObject({ details: { match: 'VISIBLE' } });
     }
+    const later = new Date(BASE.getTime() + 120_000);
     for (let i = 0; i < 20; i++)
       expect(
         await outcome(() =>
-          createCandidate(context(HEAD), newBody(hidden(0)), randomUUID()),
+          createCandidate(
+            context(HEAD, later),
+            newBody(hidden(0)),
+            randomUUID(),
+          ),
         ),
         String(i),
       ).toMatchObject({ details: { match: 'HIDDEN' } });
-    const later = new Date(BASE.getTime() + 120_000);
+    const next = new Date(BASE.getTime() + 240_000);
     expect(
       await outcome(() =>
-        createCandidate(context(HEAD, later), newBody(hidden(0)), randomUUID()),
+        createCandidate(context(HEAD, next), newBody(hidden(0)), randomUUID()),
       ),
     ).toBeInstanceOf(RateLimitedError);
   });
