@@ -1,0 +1,159 @@
+'use client';
+
+import {
+  useInfiniteQuery,
+  useQuery,
+  type QueryKey,
+} from '@tanstack/react-query';
+import { useTranslations } from 'next-intl';
+import { useMemo, useState } from 'react';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import {
+  MAX_SELECTABLE_APPLICATIONS,
+  selectApplication,
+} from '@/lib/candidate-card-view';
+import type { HistoryFilter } from '@/lib/candidate-history';
+import {
+  candidateCardQuery,
+  candidateHistoryQuery,
+} from '@/lib/queries/candidate-card';
+import type { Me } from '@/lib/schemas/me';
+import { cn } from '@/lib/utils';
+import { CandidateApplicationSelector } from './candidate-application-selector';
+import { CandidateCardHeader } from './candidate-card-header';
+import { CandidateCardInfo } from './candidate-card-info';
+import { CandidateCardProfile } from './candidate-card-profile';
+import { CandidateCardSkeleton } from './candidate-card-skeleton';
+import {
+  CandidateCardLoadError,
+  CandidateCardUnavailable,
+} from './candidate-card-states';
+import { CandidateHistoryFeed } from './candidate-history-feed';
+import { CandidateReadonlyStepper } from './candidate-readonly-stepper';
+import { useCandidateCardAccess } from './use-candidate-card-access';
+
+type CardTab = 'info' | 'history';
+const TABS = ['info', 'history'] as const;
+
+function paneClass(active: boolean) {
+  return active ? undefined : 'hidden lg:block';
+}
+
+function CandidateCardBody({
+  candidateId,
+  grants,
+  requestedApplication,
+  onApplicationChange,
+  refresh,
+}: CandidateCardViewProps) {
+  const t = useTranslations('candidates.card');
+  const [filter, setFilter] = useState<HistoryFilter>('all');
+  const [tab, setTab] = useState<CardTab>('info');
+  const [chosen, setChosen] = useState<string | null>(null);
+  const cardOptions = candidateCardQuery(candidateId);
+  const historyOptions = candidateHistoryQuery(candidateId, filter);
+  const readKeys: QueryKey[] = [cardOptions.queryKey, historyOptions.queryKey];
+  const access = useCandidateCardAccess({
+    candidateId,
+    grants,
+    readKeys,
+    clearLocal: () => {
+      setFilter('all');
+      setTab('info');
+      setChosen(null);
+    },
+    refresh,
+  });
+  const closed = access.state.kind === 'unavailable' ? access.state : null;
+  const subscribed = !closed;
+  const cardRead = useQuery({
+    ...cardOptions,
+    enabled: access.enabled,
+    subscribed,
+  });
+  useInfiniteQuery({
+    ...historyOptions,
+    enabled: access.enabled,
+    subscribed,
+  });
+  const data = access.state.kind === 'readable' ? cardRead.data : undefined;
+  const visible = useMemo(
+    () => data?.applications.slice(0, MAX_SELECTABLE_APPLICATIONS) ?? [],
+    [data],
+  );
+  const requested = chosen ?? requestedApplication;
+  const selected = selectApplication(visible, requested);
+
+  if (closed) return <CandidateCardUnavailable reason={closed.reason} />;
+  if (!data) {
+    return access.state.kind === 'checking' && access.state.card === 'error' ? (
+      <CandidateCardLoadError
+        retrying={cardRead.isFetching}
+        onRetry={() => {
+          if (access.enabled()) void cardRead.refetch();
+        }}
+      />
+    ) : (
+      <CandidateCardSkeleton />
+    );
+  }
+
+  const capped = { ...data, applications: visible };
+  const select = (id: string) => {
+    if (!access.enabled()) return;
+    setChosen(id);
+    onApplicationChange?.(id);
+  };
+  const changeTab = (value: string) => {
+    const next = TABS.find((item) => item === value);
+    if (next && access.enabled()) setTab(next);
+  };
+
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      <CandidateCardHeader card={capped} />
+      <SegmentedControl
+        aria-label={t('title')}
+        className="lg:hidden"
+        value={tab}
+        onValueChange={changeTab}
+        options={TABS.map((item) => ({
+          value: item,
+          label: t(`tabs.${item}`),
+        }))}
+      />
+      <div className={cn('flex flex-col gap-4', paneClass(tab === 'info'))}>
+        <CandidateCardInfo card={capped} selectedApplicationId={selected?.id} />
+        <CandidateApplicationSelector
+          applications={visible}
+          requested={selected?.id}
+          onSelect={select}
+        />
+        {selected && <CandidateReadonlyStepper application={selected} />}
+      </div>
+      <div className={cn('lg:order-last', paneClass(tab === 'info'))}>
+        <CandidateCardProfile card={capped} />
+      </div>
+      <div className={paneClass(tab === 'history')}>
+        <CandidateHistoryFeed
+          candidateId={candidateId}
+          filter={filter}
+          onFilterChange={setFilter}
+          access={access}
+        />
+      </div>
+    </div>
+  );
+}
+
+export interface CandidateCardViewProps {
+  candidateId: string;
+  grants: Me['grants'];
+  requestedApplication?: string | readonly string[] | null;
+  onApplicationChange?: (applicationId: string) => void;
+  refresh: () => void | Promise<void>;
+}
+
+export function CandidateCardView(props: CandidateCardViewProps) {
+  return <CandidateCardBody key={props.candidateId.toLowerCase()} {...props} />;
+}
