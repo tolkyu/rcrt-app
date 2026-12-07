@@ -7,6 +7,7 @@
 - 2026-12-07: B1b-1 `95fe07a` (persistent virtualizer, review fixes, harness anchor/overflow-anchor PASS), CARD-T0/01 `8ed8cb4` and card plan `61de506` integrated into recovery. Owner rule: no comments in code (CLAUDE.md §4 updated in PR36). C2a create API: PR36, branch `tolkyu/c2a-create` (history rewritten once for a gitleaks false positive). Codex: CARD-02 then CARD-03, one worker at a time.
 - 2026-12-07: B2b list loading skeleton `7275412` integrated (shared geometry module `candidates-list-geometry.ts`, harness skeleton→list swap ≤ 0.5 px at 390/1320/1440). Tests 393/393.
 - 2026-12-07: PR36 C2a create API merged to main `91853c6`. CARD-02 history text and CARD-03 card queries (Codex, `d25aad8`) integrated; candidate tests 489/489. Next: B3 consumer (list worker), C2a-2 dedupe, CARD-04 (Codex).
+- 2026-12-07: CARD-04 card access lifetime (Codex `8d61187`, independent review APPROVED) integrated; candidate tests 520/520. B3 consumer `2718136` on `tolkyu/c1-list-consumer`: CHANGES REQUESTED (retry after retained data, generation key/scroll reset, jsdom pragmas); fixes B3-R1 in progress. Queued: C1-R2-C1 return-path callers.
 
 ### Earlier in this checkpoint (2026-12-06)
 
