@@ -453,7 +453,7 @@ describe('POST /api/v1/candidates over HTTP [STORY-CAND-01-1, CAND-01, D140, D51
       const capRows = audits.filter(
         (row) => row.action === 'candidate.duplicate_capped',
       );
-      expect(capRows).toHaveLength(2);
+      expect(capRows).toHaveLength(1);
       for (const row of capRows)
         expect(row).toMatchObject({
           result: 'DENIED',
@@ -465,6 +465,62 @@ describe('POST /api/v1/candidates over HTTP [STORY-CAND-01-1, CAND-01, D140, D51
       args.at(nextDay);
       await args.ctx.db.update(schema.userSession).set({ lastSeenAt: nextDay });
       expect((await probe({ phone: '067 123 45 67' })).status).toBe(409);
+    });
+  });
+
+  it('spends a slot of the hidden-match cap only on a HIDDEN answer, not on a VISIBLE one or a create without a match [CAND-02, D140]', async () => {
+    await fixture.run(async (args) => {
+      const vertical = args.user.verticalId;
+      const crypto = await otherVertical(args);
+      const outsider = await addUser(args, 'RECRUITER', crypto);
+      await route(args, outsider.identity).create({
+        verticalId: crypto,
+        fullName: 'Прихована Особа',
+        email: 'hidden.person@example.com',
+      });
+      const first = (await (
+        await route(args, args.identity).create(story(vertical))
+      ).json()) as Created;
+      const head = await addUser(args, 'HEAD_RECRUITER', vertical);
+      const mine = route(args, head.identity);
+      for (let i = 0; i < 12; i++) {
+        const visible = await mine.create({
+          verticalId: vertical,
+          fullName: 'Інша Особа',
+          email: 'olena.shevchuk@example.com',
+        });
+        expect(await visible.json()).toMatchObject({
+          details: { match: 'VISIBLE', candidateId: first.id },
+        });
+        expect(
+          (
+            await mine.create({
+              verticalId: vertical,
+              fullName: `Нова Особа ${i}`,
+              email: `nova.${i}@example.com`,
+            })
+          ).status,
+        ).toBe(201);
+      }
+      const later = new Date('2026-11-16T08:05:00Z');
+      args.at(later);
+      for (let i = 0; i < 20; i++) {
+        const hidden = await mine.create({
+          verticalId: vertical,
+          fullName: 'Інша Особа',
+          email: 'hidden.person@example.com',
+        });
+        expect(hidden.status, String(i)).toBe(409);
+        expect(await hidden.json()).toMatchObject({
+          details: { match: 'HIDDEN' },
+        });
+      }
+      const capped = await mine.create({
+        verticalId: vertical,
+        fullName: 'Інша Особа',
+        email: 'hidden.person@example.com',
+      });
+      expect(capped.status).toBe(429);
     });
   });
 

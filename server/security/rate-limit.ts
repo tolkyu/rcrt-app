@@ -27,6 +27,7 @@ export interface AuthRateLimitConfig {
 const WINDOW_SECONDS = 900;
 export const DUPLICATE_HIDDEN_DAILY_LIMIT = 20;
 const DUPLICATE_HIDDEN_NAMESPACE = 'candidate:duplicate:hidden';
+const DUPLICATE_CAPPED_NAMESPACE = 'candidate:duplicate:capped';
 export const SEARCH_RATE_LIMIT = { perUser: 120, windowSeconds: 60 } as const;
 const defaultAuthConfig: AuthRateLimitConfig = {
   emailLimit: 10,
@@ -130,34 +131,35 @@ export async function assertBelowLimit(
   if (count >= bucket.limit) throw new RateLimitedError(retryAfter);
 }
 
-export async function hiddenMatchRetryAfter(
-  db: DbExecutor,
-  now: Date,
-  secret: string,
-  userId: string,
-): Promise<number | null> {
-  assertConfig(secret, now, [DUPLICATE_HIDDEN_DAILY_LIMIT]);
-  const { start, retryAfter } = kyivDayWindow(now);
-  const used = await readRateLimitBucket(
-    db,
-    bucketKey(DUPLICATE_HIDDEN_NAMESPACE, userId, secret),
-    start,
-  );
-  return used >= DUPLICATE_HIDDEN_DAILY_LIMIT ? retryAfter : null;
+export interface HiddenMatchSlot {
+  readonly release: () => Promise<void>;
 }
 
-export async function countHiddenMatch(
+export type HiddenMatchReservation =
+  | { readonly slot: HiddenMatchSlot }
+  | { readonly retryAfter: number; readonly firstCapped: boolean };
+
+export async function reserveHiddenMatch(
   db: DbExecutor,
   now: Date,
   secret: string,
   userId: string,
-): Promise<void> {
+): Promise<HiddenMatchReservation> {
   assertConfig(secret, now, [DUPLICATE_HIDDEN_DAILY_LIMIT]);
-  await incrementRateLimitBuckets(
+  const { start, retryAfter } = kyivDayWindow(now);
+  const key = bucketKey(DUPLICATE_HIDDEN_NAMESPACE, userId, secret);
+  const [reserved] = await incrementRateLimitBuckets(db, [key], start);
+  if (reserved!.count <= DUPLICATE_HIDDEN_DAILY_LIMIT)
+    return {
+      slot: { release: () => decrementRateLimitBucket(db, key, start) },
+    };
+  await decrementRateLimitBucket(db, key, start);
+  const [capped] = await incrementRateLimitBuckets(
     db,
-    [bucketKey(DUPLICATE_HIDDEN_NAMESPACE, userId, secret)],
-    kyivDayWindow(now).start,
+    [bucketKey(DUPLICATE_CAPPED_NAMESPACE, userId, secret)],
+    start,
   );
+  return { retryAfter, firstCapped: capped!.count === 1 };
 }
 
 export async function consumeSearchRateLimit(

@@ -16,7 +16,7 @@ import {
   seedDemo,
 } from '../../server/db/seed/index';
 import { fixedClock } from '../../server/domain/clock';
-import { ConflictError } from '../../server/http/errors';
+import { ConflictError, RateLimitedError } from '../../server/http/errors';
 import { createCandidate } from '../../server/services/candidate-create';
 import { createTemporaryDatabase } from './temporary-database';
 
@@ -32,6 +32,8 @@ const BASE = new Date(FIXED_CLOCK_ISO);
 const REC1 = 'recruiter1.gambling@demo';
 const REC2 = 'recruiter2.gambling@demo';
 const HEAD = 'head.recruiter.gambling@demo';
+const RECC = 'recruiter.crypto@demo';
+const CRYPTO = DEMO_VERTICALS.crypto;
 const userId = (email: string) => demoId(`user:${email}`);
 
 beforeAll(async () => {
@@ -46,7 +48,7 @@ afterAll(async () => {
   await db.drop();
 });
 
-function context(email: string): RequestContext {
+function context(email: string, at: Date = BASE): RequestContext {
   return {
     requestId: randomUUID(),
     ip: null,
@@ -64,16 +66,51 @@ function context(email: string): RequestContext {
       timezone: 'Europe/Kyiv',
     }),
     db: appDb(),
-    clock: fixedClock(BASE),
+    clock: fixedClock(at),
   };
 }
 
-const newBody = (email: string) =>
+const newBody = (email: string, verticalId: string = GAMBLING) =>
   createCandidateSchema.parse({
-    verticalId: GAMBLING,
+    verticalId,
     fullName: 'Конкурентний Кандидат',
     email,
   });
+
+async function seedTargets(
+  prefix: string,
+  count: number,
+  verticalId: string,
+  owner: string,
+) {
+  await adminDb()
+    .insert(schema.candidate)
+    .values(
+      Array.from({ length: count }, (_, i) => {
+        const address = `${prefix}.${i}@example.com`;
+        return {
+          verticalId,
+          fullName: `Ціль ${prefix} ${i}`,
+          email: address,
+          emailNormalized: address,
+          sourcerId: userId(owner),
+          ownerId: userId(owner),
+          sourcerSince: BASE,
+          lastActivityAt: BASE,
+          createdBy: userId(owner),
+          createdAt: BASE,
+          updatedAt: BASE,
+        };
+      }),
+    );
+  return (i: number) => `${prefix}.${i}@example.com`;
+}
+
+const outcome = (run: () => Promise<unknown>) =>
+  run().then(
+    () => null,
+    (error: unknown) => error,
+  );
 
 async function waitForBlockedInsert() {
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -183,5 +220,86 @@ describe('duplicate that wins the race to the unique index [CAND-02, D49, N-10]'
       .from(schema.candidate)
       .where(eq(schema.candidate.emailNormalized, email));
     expect(rows).toHaveLength(1);
+  });
+});
+
+describe('hidden-match cap under a burst [CAND-02, D140, SEC-TC-21]', () => {
+  it('lets one of 30 parallel creates take the last slot at count 19 and refuses the other 29', async () => {
+    const email = await seedTargets(
+      `burst${randomUUID().slice(0, 8)}`,
+      49,
+      GAMBLING,
+      REC1,
+    );
+    for (let i = 0; i < 19; i++)
+      expect(
+        await outcome(() =>
+          createCandidate(
+            context(RECC),
+            newBody(email(i), CRYPTO),
+            randomUUID(),
+          ),
+        ),
+      ).toMatchObject({
+        code: 'DUPLICATE_CANDIDATE',
+        details: { match: 'HIDDEN' },
+      });
+    const later = new Date(BASE.getTime() + 120_000);
+    const results = await Promise.allSettled(
+      Array.from({ length: 30 }, (_, i) =>
+        createCandidate(
+          context(RECC, later),
+          newBody(email(19 + i), CRYPTO),
+          randomUUID(),
+        ),
+      ),
+    );
+    const reasons = results.map((result) =>
+      result.status === 'rejected' ? (result.reason as unknown) : null,
+    );
+    expect(reasons.filter((r) => r instanceof ConflictError)).toHaveLength(1);
+    expect(reasons.filter((r) => r instanceof RateLimitedError)).toHaveLength(
+      29,
+    );
+  });
+
+  it('keeps the count for VISIBLE answers and creates without a match, so 20 HIDDEN answers still fit', async () => {
+    const own = await seedTargets(
+      `own${randomUUID().slice(0, 8)}`,
+      1,
+      GAMBLING,
+      REC1,
+    );
+    const hidden = await seedTargets(
+      `far${randomUUID().slice(0, 8)}`,
+      1,
+      CRYPTO,
+      RECC,
+    );
+    for (let i = 0; i < 5; i++) {
+      await createCandidate(
+        context(HEAD),
+        newBody(`fresh.${randomUUID()}@example.com`),
+        randomUUID(),
+      );
+      expect(
+        await outcome(() =>
+          createCandidate(context(HEAD), newBody(own(0)), randomUUID()),
+        ),
+      ).toMatchObject({ details: { match: 'VISIBLE' } });
+    }
+    for (let i = 0; i < 20; i++)
+      expect(
+        await outcome(() =>
+          createCandidate(context(HEAD), newBody(hidden(0)), randomUUID()),
+        ),
+        String(i),
+      ).toMatchObject({ details: { match: 'HIDDEN' } });
+    const later = new Date(BASE.getTime() + 120_000);
+    expect(
+      await outcome(() =>
+        createCandidate(context(HEAD, later), newBody(hidden(0)), randomUUID()),
+      ),
+    ).toBeInstanceOf(RateLimitedError);
   });
 });

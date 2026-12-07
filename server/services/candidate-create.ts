@@ -36,6 +36,7 @@ import {
   DuplicateFound,
   findDuplicate,
   refuseFailedCreate,
+  reserveDuplicateSlot,
 } from './candidate-duplicate';
 import { lockAuthors } from './shared/lock-authors';
 
@@ -83,6 +84,7 @@ export async function createCandidate(
     telegramNormalized: telegram?.key ?? null,
     linkedinNormalized: linkedinUrl?.key ?? null,
   };
+  const slot = await reserveDuplicateSlot(ctx, keys);
   return ctx.db
     .transaction(async (tx) => {
       const claim = await claimIdempotencyKey(tx, {
@@ -191,5 +193,11 @@ export async function createCandidate(
       });
       return readCandidateCard(ctx, tx, candidateId);
     })
-    .catch((error: unknown) => refuseFailedCreate(ctx, keys, error));
+    .then(
+      async (card) => {
+        await slot?.release();
+        return card;
+      },
+      (error: unknown) => refuseFailedCreate(ctx, keys, slot, error),
+    );
 }

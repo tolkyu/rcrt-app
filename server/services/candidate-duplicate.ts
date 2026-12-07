@@ -10,9 +10,9 @@ import {
   type CandidateKeys,
 } from '../repositories/candidate';
 import {
-  countHiddenMatch,
   DUPLICATE_HIDDEN_DAILY_LIMIT,
-  hiddenMatchRetryAfter,
+  reserveHiddenMatch,
+  type HiddenMatchSlot,
 } from '../security/rate-limit';
 
 export type DuplicateMatch =
@@ -26,8 +26,6 @@ export class DuplicateFound extends Error {
     super('DUPLICATE_FOUND');
   }
 }
-
-export class DuplicateCapReached extends RateLimitedError {}
 
 export function duplicateConflict(outcome: DuplicateMatch): ConflictError {
   return new ConflictError('DUPLICATE_CANDIDATE', [], { ...outcome });
@@ -51,68 +49,67 @@ async function lookupDuplicate(
     : HIDDEN_MATCH;
 }
 
+export async function reserveDuplicateSlot(
+  ctx: RequestContext,
+  keys: CandidateKeys,
+): Promise<HiddenMatchSlot | null> {
+  if (!hasKey(keys)) return null;
+  const reservation = await reserveHiddenMatch(
+    ctx.db,
+    ctx.clock.now(),
+    rateLimitSecret(),
+    ctx.auth.userId,
+  );
+  if ('slot' in reservation) return reservation.slot;
+  if (reservation.firstCapped)
+    await writeAudit(ctx.db, ctx, {
+      action: 'candidate.duplicate_capped',
+      result: 'DENIED',
+      details: { limit: DUPLICATE_HIDDEN_DAILY_LIMIT },
+    });
+  throw new RateLimitedError(reservation.retryAfter);
+}
+
 export async function findDuplicate(
   ctx: RequestContext,
   db: DbExecutor,
   keys: CandidateKeys,
 ): Promise<DuplicateMatch | null> {
   if (!hasKey(keys)) return null;
-  const retryAfter = await hiddenMatchRetryAfter(
-    db,
-    ctx.clock.now(),
-    rateLimitSecret(),
-    ctx.auth.userId,
-  );
-  if (retryAfter !== null) throw new DuplicateCapReached(retryAfter);
   return lookupDuplicate(ctx, db, keys);
 }
 
 async function refuseDuplicate(
   ctx: RequestContext,
+  slot: HiddenMatchSlot | null,
   outcome: DuplicateMatch,
 ): Promise<never> {
-  await ctx.db.transaction(async (tx) => {
-    if (outcome.match === 'HIDDEN')
-      await countHiddenMatch(
-        tx,
-        ctx.clock.now(),
-        rateLimitSecret(),
-        ctx.auth.userId,
-      );
-    await writeAudit(tx, ctx, {
-      action: 'candidate.duplicate_blocked',
-      result: 'DENIED',
-      details: { match: outcome.match },
-    });
+  if (outcome.match === 'VISIBLE') await slot?.release();
+  await writeAudit(ctx.db, ctx, {
+    action: 'candidate.duplicate_blocked',
+    result: 'DENIED',
+    details: { match: outcome.match },
   });
   throw duplicateConflict(outcome);
-}
-
-async function refuseDuplicateCap(
-  ctx: RequestContext,
-  error: DuplicateCapReached,
-): Promise<never> {
-  await writeAudit(ctx.db, ctx, {
-    action: 'candidate.duplicate_capped',
-    result: 'DENIED',
-    details: { limit: DUPLICATE_HIDDEN_DAILY_LIMIT },
-  });
-  throw error;
 }
 
 export async function refuseFailedCreate(
   ctx: RequestContext,
   keys: CandidateKeys,
+  slot: HiddenMatchSlot | null,
   error: unknown,
 ): Promise<never> {
   if (error instanceof DuplicateFound)
-    return refuseDuplicate(ctx, error.outcome);
-  if (error instanceof CandidateKeyTakenError)
-    return refuseDuplicate(
-      ctx,
-      (await lookupDuplicate(ctx, ctx.db, keys)) ?? HIDDEN_MATCH,
+    return refuseDuplicate(ctx, slot, error.outcome);
+  if (error instanceof CandidateKeyTakenError) {
+    const outcome = await lookupDuplicate(ctx, ctx.db, keys).catch(
+      async (lookupError: unknown) => {
+        await slot?.release();
+        throw lookupError;
+      },
     );
-  if (error instanceof DuplicateCapReached)
-    return refuseDuplicateCap(ctx, error);
+    return refuseDuplicate(ctx, slot, outcome ?? HIDDEN_MATCH);
+  }
+  await slot?.release();
   throw error;
 }

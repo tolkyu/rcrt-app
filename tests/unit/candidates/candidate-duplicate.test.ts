@@ -12,6 +12,7 @@ import { mapError } from '@/server/http/map-error';
 import {
   duplicateConflict,
   findDuplicate,
+  reserveDuplicateSlot,
 } from '@/server/services/candidate-duplicate';
 
 async function body(error: ReturnType<typeof duplicateConflict>) {
@@ -122,23 +123,29 @@ describe('spellings that hit the same dedupe key [CAND-02, STORY-CAND-02-1]', ()
 });
 
 describe('candidate without any contact key [CAND-02]', () => {
-  it('is not checked: no query and no cap read', async () => {
-    const untouched = new Proxy(
-      {},
-      {
-        get: () => {
-          throw new Error('the database must not be used');
-        },
+  const none = {
+    emailNormalized: null,
+    phoneE164: null,
+    telegramNormalized: null,
+    linkedinNormalized: null,
+  };
+  const untouched = new Proxy(
+    {},
+    {
+      get: () => {
+        throw new Error('the database must not be used');
       },
-    );
-    const ctx = {} as RequestContext;
+    },
+  );
+  const ctx = { db: untouched } as unknown as RequestContext;
+
+  it('is not checked: no query', async () => {
     await expect(
-      findDuplicate(ctx, untouched as RequestContext['db'], {
-        emailNormalized: null,
-        phoneE164: null,
-        telegramNormalized: null,
-        linkedinNormalized: null,
-      }),
+      findDuplicate(ctx, untouched as RequestContext['db'], none),
     ).resolves.toBeNull();
+  });
+
+  it('reserves no slot of the daily cap', async () => {
+    await expect(reserveDuplicateSlot(ctx, none)).resolves.toBeNull();
   });
 });
