@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages } from 'next-intl/server';
 import type { ReactNode } from 'react';
+import { candidateCardReturnPath } from '@/lib/candidate-card-location';
 import { candidatesClientMessages } from '@/lib/i18n/candidates-messages';
 import { safeReturnPath } from '@/server/auth/safe-redirect';
 import { hasAnyGrant } from '@/server/authz/can';
@@ -16,7 +17,8 @@ export default async function CandidatesLayout({
   const ctx = await requireSession();
   if (!hasAnyGrant(ctx.auth, 'candidate.read')) {
     if (!ctx.auth.mfaWithheld.has('candidate.read')) notFound();
-    const next = safeReturnPath((await headers()).get('x-pathname'), '');
+    const target = safeReturnPath((await headers()).get('x-pathname'), '');
+    const next = candidateCardReturnPath(target) ?? target;
     redirect(
       next ? `/mfa/verify?next=${encodeURIComponent(next)}` : '/mfa/verify',
     );
