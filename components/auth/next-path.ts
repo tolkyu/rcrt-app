@@ -1,14 +1,21 @@
+import { canonicalCandidateReturnPath } from '@/lib/candidate-return-path';
+
 const KEY = 'hris.auth.next';
 const MAX_AGE_MS = 15 * 60 * 1000;
 
-/** Return path survives the trip through the mailbox on the same device; the server re-validates it (DG-15). */
 export function rememberNextPath(path: string | null) {
   try {
     if (path)
-      localStorage.setItem(KEY, JSON.stringify({ path, at: Date.now() }));
+      localStorage.setItem(
+        KEY,
+        JSON.stringify({
+          path: canonicalCandidateReturnPath(path) ?? path,
+          at: Date.now(),
+        }),
+      );
     else localStorage.removeItem(KEY);
   } catch {
-    // Storage can be unavailable (private mode); the user then lands on the home page.
+    return;
   }
 }
 

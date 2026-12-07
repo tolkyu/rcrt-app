@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { MfaVerifyForm } from '@/components/auth/mfa-verify-form';
 import { requirePageSession } from '@/server/auth/page-guard';
-import { safeNextPath } from '@/server/auth/safe-redirect';
+import { safeReturnPath } from '@/server/auth/safe-redirect';
 import { authDependencies } from '@/server/services/auth/app';
 import { mfaStatus } from '@/server/services/auth/mfa';
 
@@ -17,7 +17,7 @@ export default async function MfaVerifyPage({
 }: {
   searchParams: Promise<{ next?: string }>;
 }) {
-  const next = safeNextPath((await searchParams).next, '');
+  const next = safeReturnPath((await searchParams).next, '');
   const ctx = await requirePageSession({ allowMfaPending: true });
   if (ctx.identity.aal === 'aal2') redirect(next || '/');
   const status = await mfaStatus(authDependencies, ctx);

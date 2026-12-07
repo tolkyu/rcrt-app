@@ -2,7 +2,7 @@ import { writeAudit } from '@/server/audit';
 import { requirePermission } from '@/server/authz/can';
 import type { AuthCookieStore } from '@/server/auth/cookies';
 import type { AuthClient } from '@/server/auth/client';
-import { safeNextPath } from '@/server/auth/safe-redirect';
+import { safeReturnPath } from '@/server/auth/safe-redirect';
 import { SESSION_ABSOLUTE_MS } from '@/server/auth/session-policy';
 import type { RequestContext } from '@/server/context/request-context';
 import { appendEvent, USER_SUBJECT } from '@/server/events';
@@ -30,9 +30,7 @@ import {
 import type { AuthDependencies } from './deps';
 import { revokeMfaResetSessions } from './session';
 
-/** D22: up to two verified TOTP devices (main + backup); no recovery codes. */
 export const MAX_VERIFIED_FACTORS = 2;
-/** A Bearer principal cannot authorize MFA changes through another cookie session. */
 async function boundMfaClient(
   deps: AuthDependencies,
   ctx: RequestContext,
@@ -75,10 +73,6 @@ export async function mfaStatus(deps: AuthDependencies, ctx: RequestContext) {
   };
 }
 
-/**
- * Starts TOTP enrolment. With a verified factor already present this needs an aal2 session, so an
- * email-only account takeover cannot add its own device (T4-F03). Stale unverified factors are removed.
- */
 export async function enrollTotp(
   deps: AuthDependencies,
   ctx: RequestContext,
@@ -112,11 +106,6 @@ export async function enrollTotp(
   return enrolled;
 }
 
-/**
- * Verifies a TOTP code through our API so failures are counted: five in 15 minutes lock the user,
- * and while locked even a correct code does not raise the session to aal2 (T4-F04). Only this path
- * records `mfa_verified_at`, so a direct GoTrue verify never unlocks Admin/Finance (SEC-AUTH-R02).
- */
 export async function verifyTotp(
   deps: AuthDependencies,
   ctx: RequestContext,
@@ -236,13 +225,9 @@ export async function verifyTotp(
       (started.getTime() + SESSION_ABSOLUTE_MS - now.getTime()) / 1000,
     );
   cookies.commit();
-  return { redirectTo: safeNextPath(input.next, '/') };
+  return { redirectTo: safeReturnPath(input.next, '/') };
 }
 
-/**
- * «Скинути 2FA» (T4-F05): aal2 Admin only, never on themselves, reason required. All factors are
- * deleted, every session ends, the user is told by email and must re-enrol at next sign-in.
- */
 export async function resetUserMfa(
   deps: AuthDependencies,
   ctx: RequestContext,
