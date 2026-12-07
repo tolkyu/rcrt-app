@@ -1,7 +1,5 @@
-import { z } from 'zod';
 import { ACTIVE_APPLICATION_STAGES } from './candidate-options';
 import type { CandidateCard } from './schemas/candidate-card';
-import { uuid } from './schemas/uuid';
 
 type Application = CandidateCard['applications'][number];
 export const STEPPER_STAGES = [
@@ -18,11 +16,10 @@ export function selectApplication<T extends Pick<Application, 'id'>>(
   requested: string | readonly string[] | null | undefined,
 ): T | undefined {
   const values = typeof requested === 'string' ? [requested] : requested;
-  const parsed = uuid.safeParse(values?.length === 1 ? values[0] : undefined);
-  if (!parsed.success) return applications[0];
-  const matches = applications.filter(
-    (app) => app.id.toLowerCase() === parsed.data,
-  );
+  const value = values?.length === 1 ? values[0] : undefined;
+  if (value === undefined || !UUID.test(value)) return applications[0];
+  const wanted = value.toLowerCase();
+  const matches = applications.filter((app) => app.id.toLowerCase() === wanted);
   return matches.length === 1 ? matches[0] : applications[0];
 }
 
@@ -58,7 +55,10 @@ export function probationProgress(
 }
 
 const unsafeContact = /\p{Cc}|%[01][\da-f]|%7f/iu;
-const emailSchema = z.email({ pattern: z.regexes.html5Email });
+const UUID =
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/i;
+const EMAIL =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 
 export function safeWebUrl(raw: string): string | null {
   if (unsafeContact.test(raw)) return null;
@@ -76,8 +76,8 @@ export function safeWebUrl(raw: string): string | null {
 
 export function mailtoHref(raw: string): string | null {
   if (unsafeContact.test(raw)) return null;
-  const email = emailSchema.safeParse(raw.trim());
-  return email.success ? `mailto:${encodeURIComponent(email.data)}` : null;
+  const email = raw.trim();
+  return EMAIL.test(email) ? `mailto:${encodeURIComponent(email)}` : null;
 }
 
 export function telHref(raw: string): string | null {
