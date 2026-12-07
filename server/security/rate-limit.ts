@@ -154,6 +154,9 @@ export async function reserveHiddenMatch(
       slot: { release: () => decrementRateLimitBucket(db, key, start) },
     };
   await decrementRateLimitBucket(db, key, start);
+  const kept = await readRateLimitBucket(db, key, start);
+  if (kept < DUPLICATE_HIDDEN_DAILY_LIMIT)
+    return { retryAfter, firstCapped: false };
   const [capped] = await incrementRateLimitBuckets(
     db,
     [bucketKey(DUPLICATE_CAPPED_NAMESPACE, userId, secret)],

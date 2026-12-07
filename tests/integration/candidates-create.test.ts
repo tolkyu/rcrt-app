@@ -43,10 +43,29 @@ interface Created {
   tags: string[];
 }
 
-function route(args: Args, identity: Identity) {
+function failingRefund(db: Args['ctx']['db']): Args['ctx']['db'] {
+  return new Proxy(db, {
+    get(target, prop) {
+      const value: unknown = Reflect.get(target, prop, target);
+      if (prop === 'update')
+        return (table: unknown) => {
+          if (table === schema.rateLimitBucket)
+            throw new Error('refund failed');
+          return target.update(table as typeof schema.rateLimitBucket);
+        };
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
+function route(
+  args: Args,
+  identity: Identity,
+  db: Args['ctx']['db'] = args.ctx.db,
+) {
   const logs: string[] = [];
   const defineRoute = createRouteFactory({
-    db: () => args.ctx.db,
+    db: () => db,
     clock: args.ctx.clock,
     appUrl: () => TEST_APP_URL,
     registry: createApiRegistry(),
@@ -521,6 +540,108 @@ describe('POST /api/v1/candidates over HTTP [STORY-CAND-01-1, CAND-01, D140, D51
         email: 'hidden.person@example.com',
       });
       expect(capped.status).toBe(429);
+    });
+  });
+
+  it('replays a completed create at the cap without a slot and without a cap audit [CAND-02-1, D140]', async () => {
+    await fixture.run(async (args) => {
+      const vertical = args.user.verticalId;
+      await route(args, args.identity).create(story(vertical));
+      const rival = await addUser(args, 'RECRUITER', vertical);
+      const mine = route(args, rival.identity);
+      const body = {
+        verticalId: vertical,
+        fullName: 'Нова Особа',
+        email: 'nova.person@example.com',
+      };
+      const key = randomUUID();
+      const first = await mine.create(body, key);
+      expect(first.status).toBe(201);
+      const created = (await first.json()) as Created;
+      for (let i = 0; i < 20; i++)
+        expect(
+          (
+            await mine.create({
+              verticalId: vertical,
+              fullName: 'Інша Особа',
+              phone: '067 123 45 67',
+            })
+          ).status,
+          String(i),
+        ).toBe(409);
+
+      const replay = await mine.create(body, key);
+      expect(replay.status).toBe(201);
+      expect(((await replay.json()) as Created).id).toBe(created.id);
+      const reused = await mine.create(
+        { ...body, fullName: 'Інша Особа' },
+        key,
+      );
+      expect(reused.status).toBe(409);
+      expect(await reused.json()).toMatchObject({
+        code: 'IDEMPOTENCY_KEY_REUSED',
+      });
+
+      const capRows = () =>
+        args.ctx.db
+          .select({ id: schema.auditLog.id })
+          .from(schema.auditLog)
+          .where(
+            and(
+              eq(schema.auditLog.actorId, rival.id),
+              eq(schema.auditLog.action, 'candidate.duplicate_capped'),
+            ),
+          );
+      expect(await capRows()).toHaveLength(0);
+      const capped = await mine.create({
+        ...body,
+        email: 'someone.else@example.com',
+      });
+      expect(capped.status).toBe(429);
+      expect(await capRows()).toHaveLength(1);
+      const stored = await args.ctx.db
+        .select({ id: schema.candidate.id })
+        .from(schema.candidate)
+        .where(eq(schema.candidate.createdBy, rival.id));
+      expect(stored).toHaveLength(1);
+    });
+  });
+
+  it('keeps the committed create and the duplicate answer with its audit when the slot refund fails [CAND-02-1]', async () => {
+    await fixture.run(async (args) => {
+      const vertical = args.user.verticalId;
+      const mine = route(args, args.identity, failingRefund(args.ctx.db));
+      const created = await mine.create(story(vertical));
+      expect(created.status).toBe(201);
+      const card = (await created.json()) as Created;
+
+      const refused = await mine.create({
+        verticalId: vertical,
+        fullName: 'Інша Особа',
+        phone: '067 123 45 67',
+      });
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toMatchObject({
+        code: 'DUPLICATE_CANDIDATE',
+        details: { match: 'VISIBLE', candidateId: card.id },
+      });
+
+      const audits = await args.ctx.db
+        .select({ action: schema.auditLog.action })
+        .from(schema.auditLog)
+        .where(
+          and(
+            eq(schema.auditLog.actorId, args.user.id),
+            inArray(schema.auditLog.action, [
+              'candidate.created',
+              'candidate.duplicate_blocked',
+            ]),
+          ),
+        );
+      expect(audits.map((row) => row.action).sort()).toEqual([
+        'candidate.created',
+        'candidate.duplicate_blocked',
+      ]);
     });
   });
 

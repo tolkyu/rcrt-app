@@ -27,7 +27,10 @@ import {
   ValidationError,
 } from '../http/errors';
 import { insertCandidate, type CandidateKeys } from '../repositories/candidate';
-import { claimIdempotencyKey } from '../repositories/idempotency';
+import {
+  claimIdempotencyKey,
+  findIdempotencyKey,
+} from '../repositories/idempotency';
 import { verticalExists } from '../repositories/vertical';
 import { requestHash } from '../security/idempotency';
 import { consumeRateLimit } from '../security/rate-limit';
@@ -36,6 +39,7 @@ import {
   DuplicateFound,
   findDuplicate,
   refuseFailedCreate,
+  releaseSlot,
   reserveDuplicateSlot,
 } from './candidate-duplicate';
 import { lockAuthors } from './shared/lock-authors';
@@ -84,6 +88,17 @@ export async function createCandidate(
     telegramNormalized: telegram?.key ?? null,
     linkedinNormalized: linkedinUrl?.key ?? null,
   };
+  const replay = await findIdempotencyKey(ctx.db, {
+    userId: ctx.auth.userId,
+    operation: CREATE_OPERATION,
+    key,
+    liveAfter: new Date(now.getTime() - IDEMPOTENCY_TTL_MS),
+  });
+  if (replay) {
+    if (replay.requestHash !== hash)
+      throw new ConflictError('IDEMPOTENCY_KEY_REUSED');
+    return readCandidateCard(ctx, ctx.db, replay.resourceId);
+  }
   const slot = await reserveDuplicateSlot(ctx, keys);
   return ctx.db
     .transaction(async (tx) => {
@@ -195,7 +210,7 @@ export async function createCandidate(
     })
     .then(
       async (card) => {
-        await slot?.release();
+        await releaseSlot(slot);
         return card;
       },
       (error: unknown) => refuseFailedCreate(ctx, keys, slot, error),

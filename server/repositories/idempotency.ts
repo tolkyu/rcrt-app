@@ -1,4 +1,4 @@
-import { and, eq, lt } from 'drizzle-orm';
+import { and, eq, gte, lt } from 'drizzle-orm';
 import type { DbExecutor } from '../db';
 import { idempotencyKey } from '../db/schema';
 
@@ -10,11 +10,6 @@ export type IdempotencyClaim =
       readonly resourceId: string;
     };
 
-/**
- * One upsert claims the key: it inserts, or replaces an expired row of the same key. A concurrent holder blocks the
- * statement on the unique index until it commits or rolls back, so a duplicate then sees the committed row and gets no
- * returned row back, which means replay or conflict.
- */
 export async function claimIdempotencyKey(
   db: DbExecutor,
   claim: {
@@ -68,4 +63,31 @@ export async function claimIdempotencyKey(
     .limit(1);
   if (!existing) throw new Error('Idempotency key vanished during the claim');
   return { replayed: true, ...existing };
+}
+
+export async function findIdempotencyKey(
+  db: DbExecutor,
+  lookup: {
+    readonly userId: string;
+    readonly operation: string;
+    readonly key: string;
+    readonly liveAfter: Date;
+  },
+) {
+  const [row] = await db
+    .select({
+      requestHash: idempotencyKey.requestHash,
+      resourceId: idempotencyKey.resourceId,
+    })
+    .from(idempotencyKey)
+    .where(
+      and(
+        eq(idempotencyKey.userId, lookup.userId),
+        eq(idempotencyKey.operation, lookup.operation),
+        eq(idempotencyKey.key, lookup.key),
+        gte(idempotencyKey.createdAt, lookup.liveAfter),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
 }
