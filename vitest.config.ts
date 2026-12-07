@@ -22,6 +22,7 @@ const candidateDomTests = [
   'search-input',
   'view',
   'view-generation',
+  'page-tree',
 ].map((name) => `tests/unit/candidates/${name}.test.ts`);
 
 export default defineConfig({
