@@ -78,8 +78,8 @@ const newBody = (email: string) =>
 async function waitForBlockedInsert() {
   for (let attempt = 0; attempt < 100; attempt++) {
     const waiting = await adminPool`select 1 from pg_locks l
-      join pg_database d on d.oid = l.database
-      where d.datname = current_database() and not l.granted`;
+      join pg_stat_activity a on a.pid = l.pid
+      where a.datname = current_database() and not l.granted`;
     if (waiting.length > 0) return;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
