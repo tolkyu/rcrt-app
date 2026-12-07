@@ -51,6 +51,5 @@ const load = cache(async (candidateId: string): Promise<CandidateCardLoad> => {
   };
 });
 
-/** Request-local: layout, page and metadata share one scoped read, so denial is decided once and never leaves a partial result. */
 export const loadCandidateCard = (candidateId: string) =>
   load(candidateId.toLowerCase());

@@ -107,7 +107,9 @@ function CandidateCardBody({
         onRetry={() => {
           if (!access.enabled()) return;
           refocus.current = true;
-          void cardRead.refetch();
+          void cardRead.refetch().then((result) => {
+            if (result.isError) refocus.current = false;
+          });
         }}
       />
     ) : (
