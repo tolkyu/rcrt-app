@@ -414,5 +414,138 @@
     },
     "code": "NOT_FOUND",
     "status": 404
+  },
+  {
+    "operation": "createCandidate",
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0001"
+    },
+    "body": {
+      "verticalId": "00000000-0000-4000-8000-000000000001",
+      "fullName": "Тест API — кандидат не створюється"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "Finance has no candidate access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0003"
+    },
+    "body": {
+      "verticalId": "00000000-0000-4000-8000-000000000001",
+      "fullName": "Тест API — кандидат не створюється"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "HR cannot create candidates",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0004"
+    },
+    "body": {
+      "verticalId": "00000000-0000-4000-8000-000000000001",
+      "fullName": "Тест API — кандидат не створюється"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "Team Lead cannot create candidates",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0005"
+    },
+    "body": {
+      "verticalId": "00000000-0000-4000-8000-000000000001",
+      "fullName": "Тест API — кандидат не створюється"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "Recruiter cannot name an owner or flag the candidate",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0006"
+    },
+    "body": {
+      "verticalId": "00000000-0000-4000-8000-000000000001",
+      "fullName": "Тест API — кандидат не створюється",
+      "ownerId": "00000000-0000-4000-8000-000000000001",
+      "formerEmployee": true
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "createCandidate",
+    "name": "bad name, phone and LinkedIn are field errors",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0007"
+    },
+    "body": {
+      "verticalId": "00000000-0000-4000-8000-000000000001",
+      "fullName": "О",
+      "phone": "123",
+      "linkedinUrl": "http://linkedin.com/in/olena"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.fullName",
+        "code": "too_small"
+      },
+      {
+        "path": "body.phone",
+        "code": "custom"
+      },
+      {
+        "path": "body.linkedinUrl",
+        "code": "custom"
+      }
+    ]
+  },
+  {
+    "operation": "createCandidate",
+    "name": "a vertical outside the Recruiter's scope is 404",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0008"
+    },
+    "body": {
+      "verticalId": "00000000-0000-4000-8000-000000000001",
+      "fullName": "Тест API — кандидат не створюється"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
   }
 ]

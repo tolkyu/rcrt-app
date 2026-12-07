@@ -707,7 +707,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
     expect(publicGrants).toHaveLength(0);
   });
 
-  it('grants each role exactly the designed privileges on app objects [DG-17, DG-22, VIS-01]', async () => {
+  it('grants each role exactly the designed privileges on app objects, candidate insert from 0018 [DG-17, DG-22, VIS-01, CAND-01]', async () => {
     const readWrite = ['DELETE', 'INSERT', 'SELECT', 'UPDATE'];
     const appendOnly = ['INSERT', 'SELECT'];
     const noDelete = ['INSERT', 'SELECT', 'UPDATE'];
@@ -716,7 +716,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       app_user: noDelete,
       application: ['SELECT'],
       audit_log: appendOnly,
-      candidate: ['SELECT'],
+      candidate: ['INSERT', 'SELECT'],
       candidate_vertical_transfer: ['SELECT'],
       change_feed: readWrite,
       entity_event: appendOnly,

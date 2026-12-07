@@ -16,6 +16,7 @@ import type {
   CandidateListScopes,
 } from '../authz/candidate-scope';
 import type { DbExecutor } from '../db';
+import { pgErrorInfo } from '../db/errors';
 import { appUser, application, candidate, vacancy } from '../db/schema';
 
 const participantSchema = z.object({
@@ -301,4 +302,37 @@ export function candidateCardApplicationsQuery(
       desc(application.id),
     )
     .limit(CARD_APPLICATIONS_MAX);
+}
+
+export type NewCandidate = typeof candidate.$inferInsert;
+export type CandidateKeyKind = 'EMAIL' | 'PHONE' | 'TELEGRAM' | 'LINKEDIN';
+
+export class CandidateKeyTakenError extends Error {
+  constructor(readonly kind: CandidateKeyKind) {
+    super('CANDIDATE_KEY_TAKEN');
+  }
+}
+
+const KEY_INDEXES: Readonly<Record<string, CandidateKeyKind>> = {
+  candidate_email_uq: 'EMAIL',
+  candidate_phone_uq: 'PHONE',
+  candidate_telegram_uq: 'TELEGRAM',
+  candidate_linkedin_uq: 'LINKEDIN',
+};
+
+export async function insertCandidate(db: DbExecutor, values: NewCandidate) {
+  try {
+    const [row] = await db
+      .insert(candidate)
+      .values(values)
+      .returning({ id: candidate.id });
+    return row!;
+  } catch (error) {
+    const info = pgErrorInfo(error);
+    const kind =
+      info?.sqlState === '23505' && info.constraint
+        ? KEY_INDEXES[info.constraint]
+        : undefined;
+    throw kind ? new CandidateKeyTakenError(kind) : error;
+  }
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CANDIDATE_SOURCE_CHANNELS } from '../../lib/candidate-options';
 import { USER_PROFILE_FIELDS } from '../../lib/user-constants';
 import {
   VACANCY_PRIORITIES,
@@ -118,6 +119,13 @@ export const EVENT_PAYLOADS = {
     .object({ from: vacancyPriority, to: vacancyPriority })
     .strict()
     .refine((value) => value.from !== value.to),
+  'candidate.created': z
+    .object({
+      verticalId: id,
+      sourceChannel: z.enum(CANDIDATE_SOURCE_CHANNELS).nullable(),
+      sourcerId: id,
+    })
+    .strict(),
   'vacancy.deleted': empty,
   'position.created': empty,
   'position.renamed': empty,
