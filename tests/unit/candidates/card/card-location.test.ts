@@ -14,6 +14,26 @@ const compose = (original: string) => {
 };
 
 describe('card location syntax reduction', () => {
+  it('literal-query regression: a second question mark keeps the key unknown', () => {
+    const original = `${base}??app=${app}`;
+    expect(
+      new URL(original, 'https://example.org').searchParams.getAll('app'),
+    ).toEqual([]);
+    expect(safeNextPath(original, '')).toBe(original);
+    expect.soft(canonicalCandidateCardLocation(original, visible)).toBe(base);
+    expect.soft(compose(original)).toBe(base);
+  });
+  it('literal-query regression: an unknown question-mark key does not duplicate app', () => {
+    const original = `${base}??app=${app}&app=${app}`;
+    expect(
+      new URL(original, 'https://example.org').searchParams.getAll('app'),
+    ).toEqual([app]);
+    expect(safeNextPath(original, '')).toBe(original);
+    expect
+      .soft(canonicalCandidateCardLocation(original, visible))
+      .toBe(`${base}?app=${app}`);
+    expect.soft(compose(original)).toBe(`${base}?app=${app}`);
+  });
   it('normalizes UUID case and the single trailing slash only', () => {
     expect(
       canonicalCandidateCardLocation(

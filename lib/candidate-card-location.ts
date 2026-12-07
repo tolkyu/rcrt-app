@@ -17,7 +17,7 @@ export function canonicalCandidateCardLocation(
   if (!candidate.success) return null;
   const base = `/candidates/${candidate.data.candidateId}`;
   const values = new URLSearchParams(
-    question < 0 ? '' : target.slice(question + 1),
+    question < 0 ? '' : target.slice(question),
   ).getAll('app');
   const app = uuid.safeParse(values.length === 1 ? values[0] : undefined);
   if (!app.success) return base;
