@@ -86,8 +86,6 @@ const tree = (children: ReactNode) =>
 const list = (items: readonly CandidateListItem[] = ITEMS) =>
   tree(createElement(CandidatesList, { items }));
 
-// --- viewport, frames and layout simulation -------------------------------------------------
-
 let viewport = 1440;
 let scroll = 0;
 let visibility: DocumentVisibilityState = 'visible';
@@ -119,16 +117,29 @@ class FakeResizeObserver {
   disconnect() {
     this.observed.clear();
   }
-  fire() {
-    this.callback([], this as unknown as ResizeObserver);
+  fire(...entries: { target: Element; width?: number }[]) {
+    this.callback(
+      entries.map(({ target, width = 0 }) => ({
+        target,
+        contentRect: { width },
+      })) as unknown as ResizeObserverEntry[],
+      this as unknown as ResizeObserver,
+    );
   }
 }
 const liveResizeObservers = () =>
   FakeResizeObserver.instances.filter((observer) => observer.observed.size > 0);
-const fireResizeObservers = () =>
+const trackerObservers = () =>
+  liveResizeObservers().filter((observer) =>
+    [...observer.observed].some((element) =>
+      element.hasAttribute('data-list-origin'),
+    ),
+  );
+const fireTracker = (...entries: { target: Element; width?: number }[]) =>
   act(() => {
-    for (const observer of liveResizeObservers()) observer.fire();
+    for (const observer of trackerObservers()) observer.fire(...entries);
   });
+const listRoot = () => document.body.querySelector('[data-list-origin]')!;
 const fonts = new EventTarget();
 
 const remWidth = (query: string) =>
@@ -171,7 +182,6 @@ function parseRules(css: string): Rule[] {
   return parsed;
 }
 
-/** Evaluates the real compiled Tailwind utilities (project breakpoints) for a class string at a width. */
 function cssDisplay(classes: string, width: number): string | undefined {
   const tokens = classes
     .split(/\s+/)
@@ -290,9 +300,9 @@ beforeEach(() => {
   rectCalls.length = 0;
   FakeResizeObserver.instances = [];
   installBrowser();
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 
-/** Elements the tests put next to the rendered list; removed after every test. */
 const extra = (tag = 'div') => {
   const element = document.createElement(tag);
   element.setAttribute('data-test-extra', '');
@@ -349,8 +359,6 @@ const visibleColumns = (row: Element, width: number) =>
   [...row.children].filter(
     (cell) => cssDisplay(cell.getAttribute('class') ?? '', width) !== 'none',
   ).length;
-
-// --- tests ---------------------------------------------------------------------------------
 
 describe('candidate list bootstrap: SSR markup [CAND-04, PERF-02/03/05]', () => {
   const html = renderToString(list());
@@ -539,39 +547,41 @@ describe('candidate list hydration and pruning [CAND-04, PERF-02/03/05]', () => 
     ] as const) {
       await setViewport(width);
       expect(presentations(document.body), `${width}`).toEqual([expected]);
-      // Re-measured in the same commit, before any animation frame.
       expect(origin(document.body)).toBe(String(top));
     }
   });
 
-  it('renders the same structure with no spacers for a short and a long list', () => {
+  it('server-renders every row with no spacers for a short and a long list', () => {
     const many = Array.from({ length: 120 }, (_, index) =>
       makeItem(index + 10, { applications: [], tags: [] }),
     );
     const shape = (items: readonly CandidateListItem[]) => {
-      const { container, unmount } = render(list(items));
-      const result = {
+      const container = parseHtml(renderToString(list(items)));
+      return {
         rows: container.querySelectorAll('tbody > tr').length,
-        spacers: container.querySelectorAll(
-          '[aria-hidden="true"] td, [style*="height"]',
-        ).length,
-        keys: [...container.querySelectorAll('tbody > tr')].map((row) =>
-          row.getAttribute('data-index'),
-        ),
+        cards: container.querySelectorAll('ul[data-list-presentation] > li')
+          .length,
+        spacers: container.querySelectorAll('[style*="height"]').length,
+        last: [...container.querySelectorAll('tbody > tr')]
+          .at(-1)
+          ?.getAttribute('data-index'),
       };
-      unmount();
-      return result;
     };
-    const short = shape(ITEMS);
-    const long = shape(many);
-    expect(short.rows).toBe(ITEMS.length);
-    expect(long.rows).toBe(120);
-    expect(long.keys.at(-1)).toBe('119');
-    expect(short.spacers + long.spacers).toBe(0);
+    expect(shape(ITEMS)).toEqual({
+      rows: ITEMS.length,
+      cards: ITEMS.length,
+      spacers: 0,
+      last: String(ITEMS.length - 1),
+    });
+    expect(shape(many)).toEqual({
+      rows: 120,
+      cards: 120,
+      spacers: 0,
+      last: '119',
+    });
   });
 });
 
-/** Flushes frames until none is pending (bounded), returning how many ran. */
 async function settle(limit = 100) {
   let ran = 0;
   while (frames.size > 0 && ran < limit) {
@@ -645,7 +655,7 @@ describe('candidate list origin tracking [PERF-02/03]', () => {
   it('leaves exactly one burst and one observer set after a StrictMode double mount', () => {
     const { unmount } = render(createElement(StrictMode, null, list()));
     expect(frames.size).toBe(1);
-    expect(liveResizeObservers()).toHaveLength(1);
+    expect(trackerObservers()).toHaveLength(1);
     unmount();
     expect(frames.size).toBe(0);
     expect(liveResizeObservers()).toHaveLength(0);
@@ -654,7 +664,17 @@ describe('candidate list origin tracking [PERF-02/03]', () => {
 
 describe('candidate list event-driven bursts [PERF-02/03/05]', () => {
   const triggers: [string, () => Promise<void> | void][] = [
-    ['an observed size change', () => fireResizeObservers()],
+    [
+      'an upstream size change',
+      async () => {
+        const above = await insertAbove();
+        await fireTracker({ target: above, width: 500 });
+      },
+    ],
+    [
+      'a root width change',
+      () => fireTracker({ target: listRoot(), width: 900 }),
+    ],
     [
       'a window resize',
       () =>
@@ -753,8 +773,8 @@ describe('candidate list event-driven bursts [PERF-02/03/05]', () => {
       container: wrapper.appendChild(document.createElement('section')),
     });
     const listRoot = container.querySelector('[data-list-origin]')!;
-    const [observer] = liveResizeObservers();
-    expect(liveResizeObservers()).toHaveLength(1);
+    const [observer] = trackerObservers();
+    expect(trackerObservers()).toHaveLength(1);
     const observed = [...observer!.observed];
     expect(observed).toContain(listRoot);
     expect(observed).toContain(aboveParent);
@@ -767,16 +787,28 @@ describe('candidate list event-driven bursts [PERF-02/03/05]', () => {
   it('observes an element inserted above after mount and starts a burst when it resizes', async () => {
     render(list());
     await settle();
-    const [observer] = liveResizeObservers();
+    const [observer] = trackerObservers();
     const before = observer!.observeCalls.length;
     const inserted = await insertAbove();
     expect(observer!.observed.has(inserted)).toBe(true);
     expect(observer!.observeCalls.slice(before)).toEqual([inserted]);
     await settle();
     layout.tableTop = 300;
-    await fireResizeObservers();
+    await fireTracker({ target: inserted, width: 500 });
     expect(origin(document.body)).toBe('300');
     expect(frames.size).toBe(1);
+  });
+
+  it('ignores a root resize that keeps its width (spacer and row height changes)', async () => {
+    render(list());
+    await fireTracker({ target: listRoot(), width: 1000 });
+    await settle();
+    await fireTracker({ target: listRoot(), width: 1000 });
+    expect(frames.size).toBe(0);
+    layout.tableWidth = 900;
+    await fireTracker({ target: listRoot(), width: 900 });
+    expect(frames.size).toBe(1);
+    expect(width()).toBe('900');
   });
 
   it('does not sample synchronously for an inserted element: the first burst frame does', async () => {
@@ -825,7 +857,7 @@ describe('candidate list event-driven bursts [PERF-02/03/05]', () => {
     );
     const { unmount } = render(list());
     await settle();
-    expect(liveResizeObservers()).toHaveLength(1);
+    expect(trackerObservers()).toHaveLength(1);
     unmount();
     expect(liveResizeObservers()).toHaveLength(0);
     expect(mutationDisconnect).toHaveBeenCalled();

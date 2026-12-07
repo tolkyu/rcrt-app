@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { memo, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type { CandidateListItem } from '@/lib/schemas/candidate';
 import {
@@ -13,10 +13,10 @@ import {
 import { CandidatesTableHead } from './candidates-table-head';
 import {
   useCandidatesListLayout,
+  useCandidatesVirtualRows,
   useListPresentation,
 } from './use-candidates-list-layout';
 
-/** Fixed layout takes widths from the first header row; below `xl` the hidden source/tags cells drop out. */
 const TABLE_CLASS = [
   'w-full min-w-[48rem] table-fixed text-sm xl:min-w-[64rem]',
   '[&_thead_th:nth-child(1)]:w-[14rem]',
@@ -36,9 +36,35 @@ function LastActivity({ at, line }: { at: string; line?: boolean }) {
   );
 }
 
-function TableRow({ item, index }: { item: CandidateListItem; index: number }) {
+type RowRef = (element: HTMLElement | null) => void;
+
+function Spacer({ height, cards }: { height: number; cards: boolean }) {
+  return cards ? (
+    <li aria-hidden="true" className="border-0 p-0" style={{ height }} />
+  ) : (
+    <tr aria-hidden="true">
+      <td colSpan={4} className="border-0 p-0 xl:hidden" style={{ height }} />
+      <td
+        colSpan={6}
+        className="hidden border-0 p-0 xl:table-cell"
+        style={{ height }}
+      />
+    </tr>
+  );
+}
+
+const TableRow = memo(function TableRow({
+  item,
+  index,
+  rowRef,
+}: {
+  item: CandidateListItem;
+  index: number;
+  rowRef?: RowRef;
+}) {
   return (
     <tr
+      ref={rowRef}
       data-index={index}
       aria-rowindex={index + 2}
       className="border-border border-b align-top"
@@ -63,20 +89,23 @@ function TableRow({ item, index }: { item: CandidateListItem; index: number }) {
       </td>
     </tr>
   );
-}
+});
 
-function CardItem({
+const CardItem = memo(function CardItem({
   item,
   index,
   count,
+  rowRef,
 }: {
   item: CandidateListItem;
   index: number;
   count: number;
+  rowRef?: RowRef;
 }) {
   const t = useTranslations('candidates.list');
   return (
     <li
+      ref={rowRef}
       data-index={index}
       aria-posinset={index + 1}
       aria-setsize={count}
@@ -98,26 +127,80 @@ function CardItem({
       <TagList tags={item.tags} />
     </li>
   );
-}
+});
 
-/**
- * Server and first hydration pass render both CSS-gated presentations with the real page data;
- * afterwards only the visible one stays mounted, keeping its keyed DOM nodes.
- */
 export function CandidatesList({
   items,
+  generation = '',
 }: {
   items: readonly CandidateListItem[];
+  generation?: string;
+}) {
+  const [lifetime, setLifetime] = useState({ generation, count: 0 });
+  if (lifetime.generation !== generation)
+    setLifetime({ generation, count: lifetime.count + 1 });
+  return (
+    <CandidatesListLifetime
+      key={lifetime.count}
+      items={items}
+      resetToTop={lifetime.count > 0}
+    />
+  );
+}
+
+function CandidatesListLifetime({
+  items,
+  resetToTop,
+}: {
+  items: readonly CandidateListItem[];
+  resetToTop: boolean;
 }) {
   const t = useTranslations('candidates.list');
   const root = useRef<HTMLDivElement>(null);
   const presentation = useListPresentation();
   const geometry = useCandidatesListLayout(root, presentation);
+  const ids = useMemo(() => items.map((item) => item.id), [items]);
+  const virtual = useCandidatesVirtualRows(
+    root,
+    ids,
+    presentation,
+    geometry,
+    resetToTop,
+  );
+  const render = (cards: boolean): ReactNode[] => {
+    const rowRef = virtual?.measureRef;
+    const parts =
+      virtual?.parts ??
+      items.map((_, index) => ({ kind: 'row' as const, index }));
+    return parts.map((part) => {
+      if (part.kind === 'space')
+        return <Spacer key={part.key} height={part.height} cards={cards} />;
+      const item = items[part.index];
+      if (!item) return null;
+      return cards ? (
+        <CardItem
+          key={item.id}
+          item={item}
+          index={part.index}
+          count={items.length}
+          rowRef={rowRef}
+        />
+      ) : (
+        <TableRow
+          key={item.id}
+          item={item}
+          index={part.index}
+          rowRef={rowRef}
+        />
+      );
+    });
+  };
   return (
     <div
       ref={root}
       data-list-origin={geometry?.origin}
       data-list-width={geometry?.width}
+      className="[overflow-anchor:none]"
     >
       {presentation !== 'cards' && (
         <div
@@ -127,11 +210,7 @@ export function CandidatesList({
           <table className={TABLE_CLASS} aria-rowcount={items.length + 1}>
             <caption className="sr-only">{t('caption')}</caption>
             <CandidatesTableHead />
-            <tbody>
-              {items.map((item, index) => (
-                <TableRow key={item.id} item={item} index={index} />
-              ))}
-            </tbody>
+            <tbody>{render(false)}</tbody>
           </table>
         </div>
       )}
@@ -141,14 +220,7 @@ export function CandidatesList({
           aria-label={t('caption')}
           className="divide-border divide-y md:hidden"
         >
-          {items.map((item, index) => (
-            <CardItem
-              key={item.id}
-              item={item}
-              index={index}
-              count={items.length}
-            />
-          ))}
+          {render(true)}
         </ul>
       )}
     </div>
