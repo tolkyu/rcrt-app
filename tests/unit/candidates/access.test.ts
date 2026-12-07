@@ -138,18 +138,28 @@ function Probe({
   q,
   effective = grants,
   initial = false,
+  lifetime,
+  collide = false,
 }: {
   q?: string;
   effective?: Me['grants'];
   initial?: boolean;
+  lifetime?: number;
+  collide?: boolean;
 }) {
   const client = useQueryClient();
   const [text, setText] = useState(Q);
-  const listOptions = candidatesQuery({}, q);
+  const listOptions = collide
+    ? {
+        ...candidatesQuery({}, q),
+        queryKey: queryKeys.candidateSearch({}, 'forced-collision'),
+      }
+    : candidatesQuery({}, q);
   const filterOptions = candidateFilterOptionsQuery();
   const access = useCandidatesAccess({
     grants: effective,
     readKeys: [listOptions.queryKey, filterOptions.queryKey],
+    lifetime,
     clearLocal: () => {
       clearLocal();
       setText('');
@@ -266,6 +276,13 @@ beforeEach(() => {
     if (denied?.read === read)
       return Promise.resolve(
         Response.json({ code: denied.code }, { status: denied.status }),
+      );
+    if (read === 'search' && String(init?.body).includes('second-query'))
+      return Promise.resolve(
+        Response.json({
+          ...page,
+          items: [{ ...page.items[0], fullName: 'Second candidate' }],
+        }),
       );
     if (hold === read)
       return new Promise<Response>((resolve) =>
@@ -639,6 +656,68 @@ describe('candidate-local mounted read gate [C1-UI-R2-A]', () => {
       expect(screen.getByTestId('gate').textContent).toBe('unavailable');
     },
   );
+
+  it('a forced key-hash collision across raw-query lifetimes never reuses the old data or closure', async () => {
+    const view = render(
+      await layout({ q: 'first-query', collide: true, lifetime: 1 }),
+    );
+    await ready();
+    expect(screen.getByText('Private candidate Private option')).toBeDefined();
+    const token = current().access.capture();
+    view.rerender(
+      await layout({ q: 'second-query', collide: true, lifetime: 2 }),
+    );
+    expect(token.isCurrent()).toBe(false);
+    expect(screen.queryByText(/Private candidate/)).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByText('Second candidate Private option')).toBeDefined(),
+    );
+    const bodies = fetchMock.mock.calls
+      .filter(([url]) => String(url).endsWith('/search'))
+      .map(([, init]) => String(init?.body));
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]).toContain('second-query');
+  });
+
+  it('aborts the old raw-query closure on a hash collision and ignores its late result', async () => {
+    hold = 'search';
+    const view = render(
+      await layout({ q: 'first-query', collide: true, lifetime: 1 }),
+    );
+    await waitFor(() => expect(held).toHaveLength(1));
+    hold = null;
+    view.rerender(
+      await layout({ q: 'second-query', collide: true, lifetime: 2 }),
+    );
+    await waitFor(() =>
+      expect(screen.getByText('Second candidate Private option')).toBeDefined(),
+    );
+    expect(held[0]?.signal?.aborted).toBe(true);
+    await settleHeld();
+    expect(screen.queryByText(/Private candidate/)).toBeNull();
+    expect(screen.getByText('Second candidate Private option')).toBeDefined();
+  });
+
+  it('a new lifetime with an equal key hash cannot reset the terminal latch', async () => {
+    const view = render(
+      await layout({ q: 'first-query', collide: true, lifetime: 1 }),
+    );
+    await ready();
+    await denyRead('options');
+    expect(screen.getByTestId('gate').textContent).toBe('unavailable');
+    const searches = fetchMock.mock.calls.filter(([url]) =>
+      String(url).endsWith('/search'),
+    ).length;
+    view.rerender(
+      await layout({ q: 'second-query', collide: true, lifetime: 2 }),
+    );
+    expect(screen.getByTestId('gate').textContent).toBe('unavailable');
+    expect(current().access.enabled()).toBe(false);
+    expect(screen.queryByText(/candidate/)).toBeNull();
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/search')),
+    ).toHaveLength(searches);
+  });
 
   it('StrictMode effect replay preserves a valid gate, but cannot revive terminal denial', async () => {
     const view = render(await layout({}, true));

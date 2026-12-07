@@ -1,0 +1,222 @@
+'use client';
+
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { SearchX, Users } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, type ReactNode } from 'react';
+import { PageHeader } from '@/components/shell/page-header';
+import { EmptyState } from '@/components/states/empty-state';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { FilterBarResults } from '@/components/ui/filter-bar';
+import {
+  candidateApiFilters,
+  hasCandidateFilters,
+  parseCandidatePageFilters,
+  withCandidateFilters,
+  withoutHiddenPoolFilter,
+} from '@/lib/candidate-filters';
+import { navigateCandidates } from '@/lib/candidate-navigation';
+import {
+  candidateFilterOptionsQuery,
+  candidatesQuery,
+} from '@/lib/queries/candidates';
+import type { Me } from '@/lib/schemas/me';
+import { CandidatesError } from './candidates-error';
+import { CandidatesFilters } from './candidates-filters';
+import { CandidatesList } from './candidates-list';
+import { CandidatesListSkeleton } from './candidates-list-skeleton';
+import { CandidatesPager } from './candidates-pager';
+import { useCandidateSearch } from './use-candidate-search';
+import { useCandidatesAccess } from './use-candidates-access';
+
+function ClosedView({ reason }: { reason: 'session' | 'read' | 'scope' }) {
+  const t = useTranslations('errors');
+  return reason === 'session' ? (
+    <CandidatesListSkeleton />
+  ) : (
+    <Card>
+      <EmptyState
+        icon={SearchX}
+        title={t('notFoundTitle')}
+        description={t('notFoundDescription')}
+      />
+    </Card>
+  );
+}
+
+export function CandidatesView({
+  grants,
+  canSearchContacts,
+  canFilterPool,
+}: {
+  grants: Me['grants'];
+  canSearchContacts: boolean;
+  canFilterPool: boolean;
+}) {
+  const t = useTranslations('candidates.list');
+  const router = useRouter();
+  const params = useSearchParams();
+  const searchKey = params.toString();
+  const urlFilters = useMemo(
+    () => parseCandidatePageFilters(new URLSearchParams(searchKey)),
+    [searchKey],
+  );
+  const filters = useMemo(
+    () => withoutHiddenPoolFilter(urlFilters, canFilterPool),
+    [urlFilters, canFilterPool],
+  );
+  const hiddenPool = Boolean(urlFilters.poolOnly) && !filters.poolOnly;
+  useEffect(() => {
+    if (hiddenPool)
+      navigateCandidates(
+        (current) => withCandidateFilters(current, { poolOnly: undefined }),
+        'replaceState',
+      );
+  }, [hiddenPool]);
+
+  const apiFilters = useMemo(() => candidateApiFilters(filters), [filters]);
+  const search = useCandidateSearch();
+  const q = search.input.kind === 'READY' ? search.input.q : undefined;
+  const searchBlocked =
+    search.input.kind === 'TOO_SHORT' || search.input.kind === 'TOO_LONG';
+  const listOptions = candidatesQuery(apiFilters, q);
+  const filterOptions = candidateFilterOptionsQuery();
+  const access = useCandidatesAccess({
+    grants,
+    readKeys: [listOptions.queryKey, filterOptions.queryKey],
+    lifetime: search.lifetime,
+    clearLocal: search.clear,
+    refresh: () => router.refresh(),
+  });
+  const closed = access.state.kind === 'unavailable' ? access.state : null;
+  const subscribed = !closed;
+  const list = useInfiniteQuery({
+    ...listOptions,
+    enabled: () => access.enabled() && !searchBlocked,
+    subscribed,
+  });
+  const options = useQuery({
+    ...filterOptions,
+    enabled: access.enabled,
+    subscribed,
+  });
+
+  const readable = access.state.kind === 'readable' && !searchBlocked;
+  const data = readable ? list.data : undefined;
+  const optionData =
+    access.state.kind === 'readable' ? options.data : undefined;
+  const items = useMemo(
+    () => data?.pages.flatMap((page) => page.items) ?? [],
+    [data],
+  );
+  const filtered = hasCandidateFilters(filters) || q !== undefined;
+  const emptyResult = Boolean(data) && items.length === 0;
+  const failed = list.isError ? list : options.isError ? options : null;
+  const retry = () => {
+    if (!access.enabled()) return;
+    if (list.isError)
+      void (list.isFetchNextPageError ? list.fetchNextPage() : list.refetch());
+    if (options.isError) void options.refetch();
+  };
+  const reset = () => {
+    search.clear();
+    navigateCandidates(() => ({}), 'replaceState');
+  };
+  const refreshing =
+    Boolean(data) && list.isRefetching && !list.isFetchingNextPage;
+
+  let body: ReactNode = null;
+  if (searchBlocked) body = null;
+  else if (!data) {
+    body =
+      failed && !failed.data ? (
+        <CandidatesError
+          error={failed.error}
+          onRetry={retry}
+          retrying={failed.isFetching}
+        />
+      ) : (
+        <CandidatesListSkeleton />
+      );
+  } else if (items.length === 0) {
+    body = (
+      <EmptyState
+        icon={filtered ? SearchX : Users}
+        title={filtered ? t('filteredEmpty.title') : t('empty.title')}
+        description={
+          filtered ? t('filteredEmpty.description') : t('empty.description')
+        }
+        action={
+          filtered ? (
+            <Button variant="outline" className="h-11" onClick={reset}>
+              {t('resetFilters')}
+            </Button>
+          ) : undefined
+        }
+      />
+    );
+  } else
+    body = (
+      <CandidatesList items={items} generation={listOptions.queryKey.join()} />
+    );
+
+  if (closed) return <ClosedView reason={closed.reason} />;
+  return (
+    <>
+      <PageHeader title={t('title')} subtitle={t('subtitle')} />
+      <CandidatesFilters
+        filters={filters}
+        options={optionData}
+        canFilterPool={canFilterPool}
+        canSearchContacts={canSearchContacts}
+        searchText={search.text}
+        searchTooShort={search.input.kind === 'TOO_SHORT'}
+        onSearchText={search.setText}
+        onChange={(patch) =>
+          navigateCandidates(
+            (current) => withCandidateFilters(current, patch),
+            'replaceState',
+          )
+        }
+        reset={
+          filtered &&
+          !emptyResult && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              onClick={reset}
+            >
+              {t('resetFilters')}
+            </Button>
+          )
+        }
+      />
+      {!searchBlocked && (
+        <FilterBarResults aria-label={t('resultsLabel')} busy={refreshing}>
+          <Card className="overflow-hidden p-0">{body}</Card>
+        </FilterBarResults>
+      )}
+      {data && list.isError && (
+        <CandidatesError
+          error={list.error}
+          onRetry={retry}
+          retrying={list.isFetching}
+        />
+      )}
+      {data && (
+        <CandidatesPager
+          count={items.length}
+          refreshing={refreshing}
+          hasNext={list.hasNextPage}
+          loadingMore={list.isFetchingNextPage}
+          onLoadMore={() => {
+            if (access.enabled()) void list.fetchNextPage();
+          }}
+        />
+      )}
+    </>
+  );
+}
