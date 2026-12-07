@@ -1732,6 +1732,7 @@
       "actorUnavailable": "Автор недоступний",
       "actorName": "{name}",
       "actorWithStatus": "{name} {status}",
+      "time": "{at, date, ::HH:mm}",
       "fields": {
         "fullName": "Імʼя та прізвище",
         "email": "Електронна пошта",
