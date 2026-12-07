@@ -547,5 +547,42 @@
     },
     "status": 404,
     "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "a candidate the Head Recruiter may read is answered VISIBLE with its id, whatever the key spelling",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0009"
+    },
+    "body": {
+      "verticalId": "642fca3c-ce33-4a80-a5e4-159390faf912",
+      "fullName": "Тест API — дублікат не створюється",
+      "email": " DEMO.Candidate.0001@Example.com"
+    },
+    "status": 409,
+    "code": "DUPLICATE_CANDIDATE",
+    "details": {
+      "match": "VISIBLE",
+      "candidateId": "c15b0c9f-ab3a-4d12-a9f6-9b438e06d8ab"
+    }
+  },
+  {
+    "operation": "createCandidate",
+    "name": "a candidate of another vertical is answered HIDDEN with no id and no field",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0010"
+    },
+    "body": {
+      "verticalId": "80f8259e-9952-4cc8-a673-aab0d0f77919",
+      "fullName": "Тест API — дублікат не створюється",
+      "linkedinUrl": "https://www.linkedin.com/in/Demo-Candidate-0001/?utm_source=x"
+    },
+    "status": 409,
+    "code": "DUPLICATE_CANDIDATE",
+    "details": {
+      "match": "HIDDEN"
+    }
   }
 ]

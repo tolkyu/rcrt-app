@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { candidateCardSchema } from '../../lib/schemas/candidate-card';
 import { createCandidateSchema } from '../../lib/schemas/candidate-create';
@@ -164,6 +164,13 @@ const story = (verticalId: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
+const DUPLICATE_KEYS = [
+  { email: ' OLENA.SHEVCHUK@example.com' },
+  { phone: '+38 (067) 123-45-67' },
+  { telegram: '@olena_sh' },
+  { linkedinUrl: 'https://ua.linkedin.com/in/Olena-Shevchuk?x=1' },
+];
+
 const rowOf = async (args: Args, id: string) =>
   (
     await args.ctx.db
@@ -283,28 +290,23 @@ describe('POST /api/v1/candidates over HTTP [STORY-CAND-01-1, CAND-01, D140, D51
     });
   });
 
-  it('refuses an exact duplicate on any key with a neutral 409 and creates nothing [D49]', async () => {
+  it('answers an exact duplicate of the own candidate on any key with VISIBLE and creates nothing [D49, CAND-02]', async () => {
     await fixture.run(async (args) => {
       const mine = route(args, args.identity);
       const first = (await (
         await mine.create(story(args.user.verticalId))
       ).json()) as Created;
-      for (const dup of [
-        { email: ' OLENA.SHEVCHUK@example.com' },
-        { phone: '+38 (067) 123-45-67' },
-        { telegram: '@olena_sh' },
-        { linkedinUrl: 'https://ua.linkedin.com/in/Olena-Shevchuk?x=1' },
-      ]) {
+      for (const dup of DUPLICATE_KEYS) {
         const refused = await mine.create({
           verticalId: args.user.verticalId,
           fullName: 'Інша Особа',
           ...dup,
         });
         expect(refused.status, JSON.stringify(dup)).toBe(409);
-        const text = JSON.stringify(await refused.json());
-        expect(text).toContain('DUPLICATE_CANDIDATE');
-        expect(text).not.toContain(first.id);
-        expect(text).not.toMatch(/email|phone|telegram|linkedin|Олена/i);
+        expect(await refused.json()).toMatchObject({
+          code: 'DUPLICATE_CANDIDATE',
+          details: { match: 'VISIBLE', candidateId: first.id },
+        });
       }
       const rows = await args.ctx.db
         .select({ id: schema.candidate.id })
@@ -316,6 +318,153 @@ describe('POST /api/v1/candidates over HTTP [STORY-CAND-01-1, CAND-01, D140, D51
         .from(schema.entityEvent)
         .where(eq(schema.entityEvent.verticalId, args.user.verticalId));
       expect(events).toHaveLength(1);
+    });
+  });
+
+  it('answers HIDDEN to a caller who cannot read the match and VISIBLE to one who can, the same on every key and in every vertical [CAND-02, D32, DG-11, SEC-TC-21]', async () => {
+    await fixture.run(async (args) => {
+      const vertical = args.user.verticalId;
+      const first = (await (
+        await route(args, args.identity).create(story(vertical))
+      ).json()) as Created;
+      const rival = await addUser(args, 'RECRUITER', vertical);
+      const head = await addUser(args, 'HEAD_RECRUITER', vertical);
+      const admin = await addUser(args, 'ADMIN', null, { aal: 'aal2' });
+      const crypto = await otherVertical(args);
+      const outsider = await addUser(args, 'RECRUITER', crypto);
+      const outsiderHead = await addUser(args, 'HEAD_RECRUITER', crypto);
+      const attempt = async (
+        who: { identity: Identity },
+        verticalId: string,
+        dup: Record<string, unknown>,
+      ) => {
+        const response = await route(args, who.identity).create({
+          verticalId,
+          fullName: 'Інша Особа',
+          ...dup,
+        });
+        expect(response.status, JSON.stringify(dup)).toBe(409);
+        const { requestId, ...problem } = (await response.json()) as Record<
+          string,
+          unknown
+        >;
+        expect(requestId).toEqual(expect.any(String));
+        return problem;
+      };
+      const hidden = {
+        type: 'urn:hris:problem:duplicate-candidate',
+        status: 409,
+        code: 'DUPLICATE_CANDIDATE',
+        details: { match: 'HIDDEN' },
+      };
+      for (const dup of DUPLICATE_KEYS) {
+        expect(await attempt(rival, vertical, dup)).toEqual(hidden);
+        expect(await attempt(outsider, crypto, dup)).toEqual(hidden);
+        expect(await attempt(outsiderHead, crypto, dup)).toEqual(hidden);
+        expect(await attempt(head, vertical, dup)).toEqual({
+          ...hidden,
+          details: { match: 'VISIBLE', candidateId: first.id },
+        });
+      }
+      expect(
+        await attempt(admin, vertical, {
+          sourcerId: rival.id,
+          email: 'olena.shevchuk@example.com',
+        }),
+      ).toEqual({
+        ...hidden,
+        details: { match: 'VISIBLE', candidateId: first.id },
+      });
+
+      const audits = await args.ctx.db
+        .select()
+        .from(schema.auditLog)
+        .where(eq(schema.auditLog.action, 'candidate.duplicate_blocked'));
+      const kinds = (actorId: string) =>
+        audits
+          .filter((row) => row.actorId === actorId)
+          .map((row) => (row.details as { match: string }).match);
+      expect(audits).toHaveLength(17);
+      expect(kinds(rival.id)).toEqual(Array(4).fill('HIDDEN'));
+      expect(kinds(outsider.id)).toEqual(Array(4).fill('HIDDEN'));
+      expect(kinds(outsiderHead.id)).toEqual(Array(4).fill('HIDDEN'));
+      expect(kinds(head.id)).toEqual(Array(4).fill('VISIBLE'));
+      expect(kinds(admin.id)).toEqual(['VISIBLE']);
+      for (const row of audits) {
+        expect(row).toMatchObject({
+          result: 'DENIED',
+          entityType: null,
+          entityId: null,
+          candidateId: null,
+          before: null,
+          after: null,
+        });
+        expect(Object.keys(row.details as object)).toEqual(['match']);
+      }
+      const candidates = await args.ctx.db
+        .select({ id: schema.candidate.id })
+        .from(schema.candidate)
+        .where(inArray(schema.candidate.verticalId, [vertical, crypto]));
+      expect(candidates).toHaveLength(1);
+      const events = await args.ctx.db
+        .select({ id: schema.entityEvent.id })
+        .from(schema.entityEvent)
+        .where(inArray(schema.entityEvent.verticalId, [vertical, crypto]));
+      expect(events).toHaveLength(1);
+    });
+  });
+
+  it('refuses the 21st hidden check with 429 before any lookup, audits the cap and starts over on the next Kyiv day [CAND-02, D140, SEC-TC-21]', async () => {
+    await fixture.run(async (args) => {
+      const vertical = args.user.verticalId;
+      await route(args, args.identity).create(story(vertical));
+      const rival = await addUser(args, 'RECRUITER', vertical);
+      const mine = route(args, rival.identity);
+      const probe = (extra: Record<string, unknown>) =>
+        mine.create({ verticalId: vertical, fullName: 'Інша Особа', ...extra });
+      for (let i = 0; i < 20; i++)
+        expect(
+          (await probe({ phone: '067 123 45 67' })).status,
+          String(i),
+        ).toBe(409);
+
+      const capped = await probe({ email: 'nobody@example.com' });
+      expect(capped.status).toBe(429);
+      expect(capped.headers.get('retry-after')).toBe('50400');
+      expect(await capped.json()).toMatchObject({ code: 'RATE_LIMITED' });
+      expect((await probe({ phone: '067 123 45 67' })).status).toBe(429);
+      expect((await probe({})).status).toBe(201);
+
+      const audits = await args.ctx.db
+        .select()
+        .from(schema.auditLog)
+        .where(
+          and(
+            eq(schema.auditLog.actorId, rival.id),
+            inArray(schema.auditLog.action, [
+              'candidate.duplicate_blocked',
+              'candidate.duplicate_capped',
+            ]),
+          ),
+        );
+      expect(
+        audits.filter((row) => row.action === 'candidate.duplicate_blocked'),
+      ).toHaveLength(20);
+      const capRows = audits.filter(
+        (row) => row.action === 'candidate.duplicate_capped',
+      );
+      expect(capRows).toHaveLength(2);
+      for (const row of capRows)
+        expect(row).toMatchObject({
+          result: 'DENIED',
+          candidateId: null,
+          details: { limit: 20 },
+        });
+
+      const nextDay = new Date('2026-11-16T22:30:00Z');
+      args.at(nextDay);
+      await args.ctx.db.update(schema.userSession).set({ lastSeenAt: nextDay });
+      expect((await probe({ phone: '067 123 45 67' })).status).toBe(409);
     });
   });
 

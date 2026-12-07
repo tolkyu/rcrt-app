@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { auditPeriodRange } from '@/lib/audit-period';
-import { kyivDateBounds, periodDays } from '@/server/audit/period';
+import {
+  kyivDateBounds,
+  kyivDayWindow,
+  periodDays,
+} from '@/server/audit/period';
 
 describe('Audit Kyiv calendar periods [STORY-AUD-2]', () => {
   it.each([
@@ -14,6 +18,22 @@ describe('Audit Kyiv calendar periods [STORY-AUD-2]', () => {
     expect(bounds.to?.toISOString()).toBe(to);
     expect(periodDays(day, day)).toBe(1);
   });
+
+  it.each([
+    ['2026-11-16T08:00:00Z', '2026-11-15T22:00:00.000Z', 50_400],
+    ['2026-11-16T21:59:59Z', '2026-11-15T22:00:00.000Z', 1],
+    ['2026-11-16T22:00:00Z', '2026-11-16T22:00:00.000Z', 86_400],
+    ['2026-07-10T12:00:00Z', '2026-07-09T21:00:00.000Z', 32_400],
+    ['2026-10-24T21:00:00Z', '2026-10-24T21:00:00.000Z', 90_000],
+    ['2026-03-29T12:00:00Z', '2026-03-28T22:00:00.000Z', 32_400],
+  ])(
+    'windows %s to its Kyiv day with the seconds left [D140]',
+    (at, start, left) => {
+      const window = kyivDayWindow(new Date(at));
+      expect(window.start.toISOString()).toBe(start);
+      expect(window.retryAfter).toBe(left);
+    },
+  );
 
   it('keeps absent period boundaries open', () => {
     expect(kyivDateBounds()).toEqual({ from: undefined, to: undefined });
