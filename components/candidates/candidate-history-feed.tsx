@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -20,13 +20,15 @@ type Access = Pick<
   'state' | 'enabled'
 >;
 
-function FeedSkeleton() {
-  const t = useTranslations('candidates.history');
+export function FeedSkeleton({ announce = true }: { announce?: boolean }) {
+  const t = useTranslations('states');
   return (
-    <div aria-busy="true" className="space-y-3">
-      <p role="status" className="sr-only">
-        {t('loading')}
-      </p>
+    <div className="space-y-3">
+      {announce && (
+        <p role="status" className="sr-only">
+          {t('loading')}
+        </p>
+      )}
       {Array.from({ length: SKELETON_ROWS }, (_, index) => (
         <div key={index} className="flex items-start gap-3 py-3">
           <Skeleton className="size-8 shrink-0 rounded-full" />
@@ -95,20 +97,43 @@ export function CandidateHistoryFeed({
     () => groupHistoryEvents(data?.pages.flatMap((page) => page.items) ?? []),
     [data],
   );
+  const ids = useMemo(
+    () =>
+      groups.flatMap((month) =>
+        month.days.flatMap((day) => day.events.map((event) => event.id)),
+      ),
+    [groups],
+  );
+  const root = useRef<HTMLDivElement>(null);
+  const known = useRef<ReadonlySet<string> | null>(null);
+  const fetching = history.isFetching;
+  useEffect(() => {
+    const before = known.current;
+    if (!before || fetching) return;
+    known.current = null;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    const first = ids.find((id) => !before.has(id));
+    if (first)
+      root.current
+        ?.querySelector<HTMLElement>(`[data-event-id="${first}"]`)
+        ?.focus();
+  }, [ids, fetching]);
   if (closed) return null;
 
-  const shown = groups.reduce(
-    (total, month) =>
-      total + month.days.reduce((sum, day) => sum + day.events.length, 0),
-    0,
-  );
+  const shown = ids.length;
   const pageFailed = Boolean(data) && history.isFetchNextPageError;
+  const refetchFailed =
+    Boolean(data) && history.isError && !history.isFetchNextPageError;
   const invalidCursor =
     pageFailed &&
     history.error instanceof ApiError &&
-    history.error.status === 400;
-  const guarded = (action: () => unknown) => () => {
-    if (access.enabled()) void action();
+    history.error.status === 400 &&
+    history.error.fieldErrors.some((error) => error.path === 'query.cursor');
+  const run = (action: () => unknown, fromStart = false) => {
+    if (!access.enabled()) return;
+    known.current = new Set(fromStart ? [] : ids);
+    void action();
   };
   const changeFilter = (value: string) => {
     const next = HISTORY_FILTERS.find((item) => item === value);
@@ -122,7 +147,7 @@ export function CandidateHistoryFeed({
         message={t('error')}
         action={t('retry')}
         busy={history.isFetching}
-        onAction={guarded(() => history.refetch())}
+        onAction={() => run(() => history.refetch(), true)}
       />
     ) : (
       <FeedSkeleton />
@@ -136,6 +161,14 @@ export function CandidateHistoryFeed({
   } else {
     body = (
       <>
+        {refetchFailed && (
+          <FeedNotice
+            message={t('error')}
+            action={t('retry')}
+            busy={history.isFetching}
+            onAction={() => run(() => history.refetch())}
+          />
+        )}
         <div className="space-y-6">
           {groups.map((month) => (
             <section key={month.key} className="space-y-2">
@@ -165,14 +198,18 @@ export function CandidateHistoryFeed({
             message={t('pageError')}
             action={invalidCursor ? t('reset') : t('retry')}
             busy={history.isFetching}
-            onAction={guarded(() =>
-              invalidCursor
-                ? queryClient.resetQueries({
-                    queryKey: options.queryKey,
-                    exact: true,
-                  })
-                : history.fetchNextPage(),
-            )}
+            onAction={() =>
+              run(
+                () =>
+                  invalidCursor
+                    ? queryClient.resetQueries({
+                        queryKey: options.queryKey,
+                        exact: true,
+                      })
+                    : history.fetchNextPage(),
+                invalidCursor,
+              )
+            }
           />
         )}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -184,7 +221,7 @@ export function CandidateHistoryFeed({
               variant="outline"
               className="h-11"
               disabled={history.isFetching}
-              onClick={guarded(() => history.fetchNextPage())}
+              onClick={() => run(() => history.fetchNextPage())}
             >
               {history.isFetchingNextPage ? t('loadingMore') : t('loadMore')}
             </Button>
@@ -195,7 +232,8 @@ export function CandidateHistoryFeed({
   }
 
   return (
-    <div className="min-w-0 space-y-4">
+    <div ref={root} className="min-w-0 space-y-4">
+      <h2 className="text-foreground text-lg font-semibold">{t('title')}</h2>
       <SegmentedControl
         aria-label={t('filtersLabel')}
         value={filter}

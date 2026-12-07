@@ -101,7 +101,8 @@ type Reply = (filter: string, cursor: string | null) => Response | 'hold';
 const requests: { filter: string; cursor: string | null }[] = [];
 const held: ((response: Response) => void)[] = [];
 let reply: Reply;
-let cardReply: () => Response;
+const cardHeld: ((response: Response) => void)[] = [];
+let cardReply: () => Response | 'hold';
 const fetchMock = vi.fn<typeof fetch>();
 const clients: QueryClient[] = [];
 let latest: QueryClient | undefined;
@@ -144,7 +145,11 @@ function mount(initial?: HistoryFilter) {
       children: createElement(NextIntlClientProvider, {
         locale: 'uk',
         timeZone: 'Europe/Kyiv',
-        messages: { candidates: copy, common: messages.common },
+        messages: {
+          candidates: copy,
+          common: messages.common,
+          states: messages.states,
+        },
         children: createElement(Host, { initial }),
       }),
     }),
@@ -162,12 +167,18 @@ const json = (body: unknown, status = 200) => Response.json(body, { status });
 beforeEach(() => {
   requests.length = 0;
   held.length = 0;
+  cardHeld.length = 0;
   cardReply = () => json(card);
   reply = (filter, cursor) =>
     filter === 'stages' ? json(STAGES) : json(cursor === 'c1' ? SECOND : FIRST);
   fetchMock.mockImplementation(async (input) => {
     const url = new URL(String(input), 'https://example.org');
-    if (!url.pathname.endsWith('/history')) return cardReply();
+    if (!url.pathname.endsWith('/history')) {
+      const answer = cardReply();
+      return answer === 'hold'
+        ? new Promise<Response>((resolve) => cardHeld.push(resolve))
+        : answer;
+    }
     const filter = url.searchParams.get('filter') ?? '';
     const cursor = url.searchParams.get('cursor');
     requests.push({ filter, cursor });
@@ -183,6 +194,7 @@ afterEach(async () => {
   cleanup();
   await act(async () => {
     for (const resolve of held.splice(0)) resolve(json(FIRST));
+    for (const resolve of cardHeld.splice(0)) resolve(json(card));
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   for (const client of clients.splice(0)) client.clear();
@@ -207,6 +219,7 @@ describe('candidate history feed [CAND-04-2]', () => {
       .getAllByRole('heading')
       .map((node) => [node.tagName, node.textContent]);
     expect(headings).toEqual([
+      ['H2', copy.history.title],
       ['H3', 'січень 2027 р.'],
       ['H4', '1 січня'],
       ['H3', 'грудень 2026 р.'],
@@ -286,7 +299,9 @@ describe('candidate history feed [CAND-04-2]', () => {
   it('shows a skeleton while loading and no rows', async () => {
     reply = () => 'hold';
     mount();
-    await screen.findByText(copy.history.loading);
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toBe(messages.states.loading);
+    expect(screen.getAllByRole('status')).toHaveLength(1);
     expect(ids()).toHaveLength(0);
     expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBe(24);
   });
@@ -336,11 +351,19 @@ describe('candidate history feed [CAND-04-2]', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('offers a first-page reset after an invalid cursor', async () => {
+  it('offers a first-page reset only for an invalid cursor', async () => {
     mount();
     await rowsReady(3);
     reply = (_filter, cursor) =>
-      cursor ? json({ code: 'INVALID_CURSOR' }, 400) : json(FIRST);
+      cursor
+        ? json(
+            {
+              code: 'VALIDATION_FAILED',
+              errors: [{ path: 'query.cursor', code: 'custom' }],
+            },
+            400,
+          )
+        : json(FIRST);
     fireEvent.click(
       screen.getByRole('button', { name: copy.history.loadMore }),
     );
@@ -352,47 +375,181 @@ describe('candidate history feed [CAND-04-2]', () => {
     ).toBeNull();
     const before = requests.length;
     fireEvent.click(reset);
+    await waitFor(() => expect(requests.length).toBeGreaterThan(before));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(requests.slice(before).every((item) => item.cursor === null)).toBe(
       true,
     );
+    await rowsReady(3);
     expect(ids()).toEqual(['5', '4', '3']);
   });
 
-  it('paints nothing once the gate closes and never paints a held late result', async () => {
-    reply = () => 'hold';
+  it('offers a plain retry for a 400 that is not about the cursor', async () => {
     mount();
-    await screen.findByText(copy.history.loading);
-    const client = latest;
-    cardReply = () => json({ code: 'NOT_FOUND' }, 404);
+    await rowsReady(3);
+    reply = (_filter, cursor) =>
+      cursor
+        ? json(
+            {
+              code: 'VALIDATION_FAILED',
+              errors: [{ path: 'query.filter', code: 'custom' }],
+            },
+            400,
+          )
+        : json(FIRST);
+    fireEvent.click(
+      screen.getByRole('button', { name: copy.history.loadMore }),
+    );
+    await screen.findByRole('button', { name: copy.history.retry });
+    expect(
+      screen.queryByRole('button', { name: copy.history.reset }),
+    ).toBeNull();
+  });
+
+  it('keeps rows and shows a compact retry when a background refetch fails', async () => {
+    mount();
+    await rowsReady(3);
+    reply = () => json({ code: 'INTERNAL' }, 500);
     await act(async () => {
-      await client
+      await latest?.refetchQueries({
+        queryKey: candidateHistoryQuery(ID, 'all').queryKey,
+        exact: true,
+      });
+    });
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(copy.history.error);
+    expect(ids()).toEqual(['5', '4', '3']);
+    reply = () => json(FIRST);
+    fireEvent.click(
+      within(alert).getByRole('button', { name: copy.history.retry }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(ids()).toEqual(['5', '4', '3']);
+  });
+
+  it('moves focus to the first new row when the load-more button goes away', async () => {
+    mount();
+    await rowsReady(3);
+    const button = screen.getByRole('button', { name: copy.history.loadMore });
+    button.focus();
+    fireEvent.click(button);
+    await rowsReady(5);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-event-id')).toBe('2'),
+    );
+  });
+
+  it('moves focus to the first new row after a successful next-page retry', async () => {
+    mount();
+    await rowsReady(3);
+    reply = (_filter, cursor) =>
+      cursor ? json({ code: 'INTERNAL' }, 500) : json(FIRST);
+    fireEvent.click(
+      screen.getByRole('button', { name: copy.history.loadMore }),
+    );
+    const retry = await screen.findByRole('button', {
+      name: copy.history.retry,
+    });
+    retry.focus();
+    reply = () => json(SECOND);
+    fireEvent.click(retry);
+    await rowsReady(5);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-event-id')).toBe('2'),
+    );
+  });
+
+  it('does not steal focus the user already moved elsewhere', async () => {
+    mount();
+    await rowsReady(3);
+    const radio = screen.getByRole('radio', { name: copy.history.filters.all });
+    const button = screen.getByRole('button', { name: copy.history.loadMore });
+    button.focus();
+    fireEvent.click(button);
+    radio.focus();
+    await rowsReady(5);
+    expect(document.activeElement).toBe(radio);
+  });
+
+  async function denyCard(status = 404, code = 'NOT_FOUND') {
+    cardReply = () => json({ code }, status);
+    await act(async () => {
+      await latest
         ?.fetchQuery({ ...candidateCardQuery(ID), retry: false })
         .catch((error: unknown) => expect(error).toBeInstanceOf(ApiError));
     });
-    await waitFor(() =>
-      expect(screen.queryByText(copy.history.loading)).toBeNull(),
-    );
-    expect(document.body.textContent).toBe('');
+  }
+  async function releaseHeld(page = FIRST) {
     await act(async () => {
-      for (const resolve of held.splice(0)) resolve(json(FIRST));
+      for (const resolve of held.splice(0)) resolve(json(page));
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
+  }
+
+  it('paints nothing once the gate closes and never paints a held late first page', async () => {
+    reply = () => 'hold';
+    mount();
+    await screen.findByRole('status');
+    await denyCard();
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(document.body.textContent).toBe('');
+    await releaseHeld();
     expect(ids()).toHaveLength(0);
     expect(document.body.textContent).toBe('');
     expect(screen.queryByRole('radio')).toBeNull();
   });
 
+  it('never paints a held next page that resolves after denial', async () => {
+    mount();
+    await rowsReady(3);
+    reply = (_filter, cursor) => (cursor ? 'hold' : json(FIRST));
+    fireEvent.click(
+      screen.getByRole('button', { name: copy.history.loadMore }),
+    );
+    await waitFor(() => expect(held).toHaveLength(1));
+    await denyCard(403, 'FORBIDDEN');
+    await waitFor(() => expect(ids()).toHaveLength(0));
+    await releaseHeld(SECOND);
+    expect(ids()).toHaveLength(0);
+    expect(document.body.textContent).toBe('');
+  });
+
+  it('never paints a held filter-change result that resolves after denial', async () => {
+    mount();
+    await rowsReady(3);
+    reply = (filter) => (filter === 'stages' ? 'hold' : json(FIRST));
+    fireEvent.click(
+      screen.getByRole('radio', { name: copy.history.filters.stages }),
+    );
+    await waitFor(() => expect(held).toHaveLength(1));
+    await denyCard();
+    await waitFor(() => expect(ids()).toHaveLength(0));
+    await releaseHeld(STAGES);
+    expect(ids()).toHaveLength(0);
+    expect(document.body.textContent).toBe('');
+  });
+
+  it('paints no row from a history result that arrives while the card read is still pending', async () => {
+    cardReply = () => 'hold';
+    mount();
+    await waitFor(() => expect(held).toHaveLength(0));
+    await waitFor(() => expect(cardHeld).toHaveLength(1));
+    await screen.findByRole('status');
+    await act(async () => {
+      await latest?.prefetchInfiniteQuery(candidateHistoryQuery(ID, 'all'));
+    });
+    expect(ids()).toHaveLength(0);
+    await act(async () => {
+      for (const resolve of cardHeld.splice(0)) resolve(json(card));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await rowsReady(3);
+  });
+
   it('removes rows already painted when a later read is denied', async () => {
     mount();
     await rowsReady(3);
-    const client = latest;
-    cardReply = () => json({ code: 'FORBIDDEN' }, 403);
-    await act(async () => {
-      await client
-        ?.fetchQuery({ ...candidateCardQuery(ID), retry: false })
-        .catch((error: unknown) => expect(error).toBeInstanceOf(ApiError));
-    });
+    await denyCard(403, 'FORBIDDEN');
     await waitFor(() => expect(ids()).toHaveLength(0));
     expect(document.body.textContent).toBe('');
   });
