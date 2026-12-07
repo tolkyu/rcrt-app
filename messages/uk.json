@@ -1741,6 +1741,8 @@
       "actorName": "{name}",
       "actorWithStatus": "{name} {status}",
       "time": "{at, date, ::HH:mm}",
+      "month": "{at, date, ::LLLL yyyy}",
+      "day": "{at, date, ::d MMMM}",
       "fields": {
         "fullName": "Імʼя та прізвище",
         "email": "Електронна пошта",
