@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
 import { createCandidateSchema } from '../../lib/schemas/candidate-create';
@@ -20,8 +21,12 @@ import { createCandidate } from '../../server/services/candidate-create';
 import { createTemporaryDatabase } from './temporary-database';
 
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
-const appDb = () => drizzle(db.runtime, { schema });
-const adminDb = () => drizzle(db.admin, { schema });
+let runtimePool: postgres.Sql;
+let adminPool: postgres.Sql;
+const appDb = () => drizzle(runtimePool, { schema });
+const adminDb = () => drizzle(adminPool, { schema });
+const openPool = (url: string) =>
+  postgres(url, { max: 4, prepare: false, onnotice: () => {} });
 const GAMBLING = DEMO_VERTICALS.gambling;
 const BASE = new Date(FIXED_CLOCK_ISO);
 const REC1 = 'recruiter1.gambling@demo';
@@ -32,8 +37,13 @@ const userId = (email: string) => demoId(`user:${email}`);
 beforeAll(async () => {
   db = await createTemporaryDatabase();
   await seedDemo(db.source);
+  runtimePool = openPool(db.source.DATABASE_URL);
+  adminPool = openPool(db.source.DATABASE_MIGRATION_URL);
 }, 120_000);
-afterAll(() => db.drop());
+afterAll(async () => {
+  await Promise.all([runtimePool?.end(), adminPool?.end()]);
+  await db.drop();
+});
 
 function context(email: string): RequestContext {
   return {
@@ -66,7 +76,7 @@ const newBody = (email: string) =>
 
 async function waitForBlockedInsert() {
   for (let attempt = 0; attempt < 100; attempt++) {
-    const waiting = await db.admin`select 1 from pg_locks l
+    const waiting = await adminPool`select 1 from pg_locks l
       join pg_database d on d.oid = l.database
       where d.datname = current_database() and not l.granted`;
     if (waiting.length > 0) return;
@@ -106,14 +116,17 @@ describe('duplicate that wins the race to the unique index [CAND-02, D49, N-10]'
         inserted();
         await gate;
       });
-      await ready;
+      await Promise.race([ready, winner]);
       const key = randomUUID();
       const loser = createCandidate(context(email), newBody(address), key).then(
         () => null,
         (error: unknown) => error,
       );
-      await waitForBlockedInsert();
-      commit();
+      try {
+        await waitForBlockedInsert();
+      } finally {
+        commit();
+      }
       await winner;
 
       const error = await loser;
