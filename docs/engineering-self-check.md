@@ -65,7 +65,7 @@ Run this list before you hand work to QA or review. Every item comes from a revi
 ## Rules check
 
 - [ ] lint, typecheck, unit and the touched integration and E2E files all pass. Report the commands and pass counts.
-- [ ] Comments: one line, _why_ only. No stacked JSDoc.
+- [ ] Zero comments and zero JSDoc in changed files (production code, tests, SQL); `grep -n '//\|/\*'` over the diff finds only URLs.
 - [ ] `tsconfig.json` and `screenshots/` are not changed by accident. There are no leftover temp folders such as `.next-*`.
 - [ ] Only one Playwright, build or integration run at a time on this machine.
 - [ ] A Low or deferred security finding goes into the PROGRESS gap list in the same change. A shared-rule gap (e.g. `FORBIDDEN_CHARS`) is fixed once for every field that uses the rule.

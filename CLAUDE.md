@@ -78,7 +78,7 @@ At the start of every session read `docs/CLAUDE_HANDOFF.md` (short, current stat
 ## 4. Code rules — real code only, no filler
 
 - **Production-ready code only.** No pseudo-code, no `// TODO: implement`, no stub functions, no mock data or lorem ipsum in app code, no "example" placeholders. If something can't be built yet, it doesn't ship — it goes to `docs/PROGRESS.md` as a gap.
-- **Comments minimal:** only on important/non-obvious logic (domain rules, routing, bonus maths, authz scoping, tricky SQL) — one short JSDoc line explaining _why_. No comments restating code, no banner comments, no commented-out code.
+- **No comments in code** (owner 2026-12-07): no inline comments and no JSDoc in production code, tests or SQL; names and structure carry the meaning; reasoning goes to ADRs/plans.
 - No `any`; no unused code; no duplicate logic (shared Zod schemas, shared services).
 - Docs are concise: tables and bullets, no essays.
 - **Performance by default** (details in `performance-engineer`): RSC prefetch + Query hydration for every page; parallel data loading (`Promise.all`), never sequential awaits for independent data; one SQL query per list; select only needed columns; cursor pagination; indexes for every filter; memoize only where profiling shows a gain; lazy-load heavy components; `next/font`, no layout shift.
@@ -123,7 +123,7 @@ At the start of every session read `docs/CLAUDE_HANDOFF.md` (short, current stat
 - Timeline events emitted for every state change.
 - UI tasks: built and reviewed with the design skills (§11); `docs/ux/design-system.md` motion rules followed.
 - Tests green at the level of §6 step 7 (D129); screenshots and perf budgets checked at V-block end (PRD §13 PERF); a slice that grows a route bundle measures it.
-- No stubs, TODOs, mock data or redundant comments.
+- No stubs, TODOs, mock data or comments.
 - PROGRESS (and ADR/OpenAPI if relevant) updated.
 
 ## 7. UI screenshots (PRD SHOT-01..03)
