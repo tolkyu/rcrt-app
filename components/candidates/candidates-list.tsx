@@ -1,6 +1,13 @@
 'use client';
 
-import { memo, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useTranslations } from 'next-intl';
 import type { CandidateListItem } from '@/lib/schemas/candidate';
 import {
@@ -127,18 +134,24 @@ const CardItem = memo(function CardItem({
 export function CandidatesList({
   items,
   generation = '',
+  resumed = false,
+  onShown,
 }: {
   items: readonly CandidateListItem[];
   generation?: string;
+  resumed?: boolean;
+  onShown?: (generation: string) => void;
 }) {
+  const [resetOnMount] = useState(resumed);
   const [lifetime, setLifetime] = useState({ generation, count: 0 });
   if (lifetime.generation !== generation)
     setLifetime({ generation, count: lifetime.count + 1 });
+  useEffect(() => onShown?.(generation), [generation, onShown]);
   return (
     <CandidatesListLifetime
       key={lifetime.count}
       items={items}
-      resetToTop={lifetime.count > 0}
+      resetToTop={lifetime.count > 0 || resetOnMount}
     />
   );
 }

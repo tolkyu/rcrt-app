@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -321,6 +320,55 @@ describe('candidate list consumer [C1-R2-B3]', () => {
         .forEach((request) => request.resolve(response('search', 'другий')));
     });
     await screen.findByText('Другий пошук');
+  });
+
+  it('a next-page failure after success offers retry that recovers on the same cursor', async () => {
+    cursor = 'sealed_next';
+    view();
+    await screen.findByText('Базовий кандидат');
+    failing = { read: 'next', status: 422, code: 'VALIDATION_ERROR' };
+    fireEvent.click(
+      screen.getByRole('button', { name: new RegExp(copy.loadMore) }),
+    );
+    const retry = await screen.findByRole('button', {
+      name: messages.common.retry,
+    });
+    expect(screen.queryByText('Базовий кандидат')).toBeNull();
+    const listBefore = bodies.filter((entry) => entry.read === 'list').length;
+    failing = null;
+    fireEvent.click(retry);
+    await screen.findByText('Другий кандидат');
+    const nextReads = bodies.filter((entry) => entry.read === 'next');
+    expect(nextReads).toHaveLength(2);
+    for (const entry of nextReads) expect(entry.body).toContain('sealed_next');
+    expect(bodies.filter((entry) => entry.read === 'list')).toHaveLength(
+      listBefore,
+    );
+  });
+
+  it('an options refetch failure after success offers retry that recovers', async () => {
+    view();
+    await screen.findByText('Базовий кандидат');
+    failing = { read: 'options', status: 422, code: 'VALIDATION_ERROR' };
+    await act(async () => {
+      await client
+        .fetchQuery({
+          ...candidateFilterOptionsQuery(),
+          staleTime: 0,
+          retry: false,
+        })
+        .catch(() => undefined);
+    });
+    const retry = await screen.findByRole('button', {
+      name: messages.common.retry,
+    });
+    expect(screen.queryByText('Базовий кандидат')).toBeNull();
+    failing = null;
+    fireEvent.click(retry);
+    await screen.findByText('Базовий кандидат');
+    expect(
+      screen.queryByRole('button', { name: messages.common.retry }),
+    ).toBeNull();
   });
 
   it('retry of a failed list uses the live generation', async () => {

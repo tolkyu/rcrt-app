@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement, type ReactNode } from 'react';
 import { renderToString } from 'react-dom/server.browser';

@@ -1,10 +1,10 @@
 'use client';
 
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { hashKey, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { SearchX, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PageHeader } from '@/components/shell/page-header';
 import { EmptyState } from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
@@ -103,6 +103,9 @@ export function CandidatesView({
     subscribed,
   });
 
+  const generation = `${hashKey(listOptions.queryKey)}:${search.lifetime}`;
+  const [shown, setShown] = useState<string | null>(null);
+
   const readable = access.state.kind === 'readable' && !searchBlocked;
   const data = readable ? list.data : undefined;
   const optionData =
@@ -130,16 +133,15 @@ export function CandidatesView({
   let body: ReactNode = null;
   if (searchBlocked) body = null;
   else if (!data) {
-    body =
-      failed && !failed.data ? (
-        <CandidatesError
-          error={failed.error}
-          onRetry={retry}
-          retrying={failed.isFetching}
-        />
-      ) : (
-        <CandidatesListSkeleton />
-      );
+    body = failed ? (
+      <CandidatesError
+        error={failed.error}
+        onRetry={retry}
+        retrying={failed.isFetching}
+      />
+    ) : (
+      <CandidatesListSkeleton />
+    );
   } else if (items.length === 0) {
     body = (
       <EmptyState
@@ -159,7 +161,12 @@ export function CandidatesView({
     );
   } else
     body = (
-      <CandidatesList items={items} generation={listOptions.queryKey.join()} />
+      <CandidatesList
+        items={items}
+        generation={generation}
+        resumed={shown !== null && shown !== generation}
+        onShown={setShown}
+      />
     );
 
   if (closed) return <ClosedView reason={closed.reason} />;
