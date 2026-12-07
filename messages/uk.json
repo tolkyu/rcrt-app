@@ -1689,6 +1689,7 @@
       },
       "application": "Кандидатура",
       "applicationOption": "{number} · {title}",
+      "applicationWithStage": "{number} · {title} · {stage}",
       "noApplications": "Немає доступних кандидатур",
       "pool": { "empty": "Кандидат у кадровому резерві" },
       "vacancy": "Вакансія",
@@ -1701,6 +1702,13 @@
       "portfolio": "Портфоліо",
       "emptyValue": "Не вказано",
       "stepper": "Етапи кандидатури",
+      "step": {
+        "done": "Пройдено",
+        "current": "Поточний етап",
+        "upcoming": "Попереду",
+        "closed": "Кандидатуру закрито на цьому етапі",
+        "skipped": "Не досягнуто"
+      },
       "probation": "День {day} з {length}",
       "loading": "Завантажуємо картку…",
       "checking": "Перевіряємо доступ…",
