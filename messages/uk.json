@@ -1728,7 +1728,6 @@
       },
       "empty": "Подій ще немає.",
       "filteredEmpty": "Подій за цим фільтром немає.",
-      "loading": "Завантажуємо історію…",
       "error": "Не вдалося завантажити історію.",
       "pageError": "Не вдалося завантажити наступні події.",
       "retry": "Спробувати ще раз",
@@ -1741,6 +1740,8 @@
       "actorName": "{name}",
       "actorWithStatus": "{name} {status}",
       "time": "{at, date, ::HH:mm}",
+      "month": "{at, date, ::LLLL yyyy}",
+      "day": "{at, date, ::d MMMM}",
       "fields": {
         "fullName": "Імʼя та прізвище",
         "email": "Електронна пошта",

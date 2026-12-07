@@ -17,7 +17,8 @@ export function CandidateHistoryRow({
     <li
       data-event-id={event.id}
       data-event-type={event.type}
-      className="flex min-w-0 items-start gap-3 py-3"
+      tabIndex={-1}
+      className="focus-visible:ring-ring flex min-w-0 items-start gap-3 py-3 outline-none focus-visible:ring-2"
     >
       <Avatar name={actorName} className="size-8 text-xs" />
       <div className="min-w-0 flex-1 space-y-0.5">
