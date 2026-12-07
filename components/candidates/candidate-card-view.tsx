@@ -6,7 +6,7 @@ import {
   type QueryKey,
 } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import {
   MAX_SELECTABLE_APPLICATIONS,
@@ -17,6 +17,7 @@ import {
   candidateCardQuery,
   candidateHistoryQuery,
 } from '@/lib/queries/candidate-card';
+import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import type { Me } from '@/lib/schemas/me';
 import { cn } from '@/lib/utils';
 import { CandidateApplicationSelector } from './candidate-application-selector';
@@ -50,6 +51,9 @@ function CandidateCardBody({
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [tab, setTab] = useState<CardTab>('info');
   const [chosen, setChosen] = useState<string | null>(null);
+  const [kept, setKept] = useState<CandidateCard | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const refocus = useRef(false);
   const cardOptions = candidateCardQuery(candidateId);
   const historyOptions = candidateHistoryQuery(candidateId, filter);
   const readKeys: QueryKey[] = [cardOptions.queryKey, historyOptions.queryKey];
@@ -61,6 +65,7 @@ function CandidateCardBody({
       setFilter('all');
       setTab('info');
       setChosen(null);
+      setKept(null);
     },
     refresh,
   });
@@ -76,13 +81,23 @@ function CandidateCardBody({
     enabled: access.enabled,
     subscribed,
   });
-  const data = access.state.kind === 'readable' ? cardRead.data : undefined;
+  const live = access.state.kind === 'readable' ? cardRead.data : undefined;
+  if (live && live !== kept) setKept(live);
+  if (closed && kept) setKept(null);
+  const holding =
+    access.state.kind === 'checking' && access.state.card === 'pending';
+  const data = live ?? (holding ? (kept ?? undefined) : undefined);
   const visible = useMemo(
     () => data?.applications.slice(0, MAX_SELECTABLE_APPLICATIONS) ?? [],
     [data],
   );
   const requested = chosen ?? requestedApplication;
   const selected = selectApplication(visible, requested);
+  useEffect(() => {
+    if (!data || !refocus.current) return;
+    refocus.current = false;
+    root.current?.querySelector<HTMLElement>('h1')?.focus();
+  }, [data]);
 
   if (closed) return <CandidateCardUnavailable reason={closed.reason} />;
   if (!data) {
@@ -90,7 +105,9 @@ function CandidateCardBody({
       <CandidateCardLoadError
         retrying={cardRead.isFetching}
         onRetry={() => {
-          if (access.enabled()) void cardRead.refetch();
+          if (!access.enabled()) return;
+          refocus.current = true;
+          void cardRead.refetch();
         }}
       />
     ) : (
@@ -110,7 +127,7 @@ function CandidateCardBody({
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div ref={root} className="flex min-w-0 flex-col gap-6">
       <CandidateCardHeader card={capped} />
       <SegmentedControl
         aria-label={t('title')}

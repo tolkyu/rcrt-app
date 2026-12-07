@@ -14,7 +14,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CandidateCardView } from '@/components/candidates/candidate-card-view';
 import type * as access from '@/components/candidates/use-candidate-card-access';
 import { ApiError } from '@/lib/api-client';
-import { candidateCardQuery } from '@/lib/queries/candidate-card';
+import {
+  candidateCardQuery,
+  candidateHistoryQuery,
+} from '@/lib/queries/candidate-card';
 import { makeQueryClient } from '@/lib/query-client';
 import {
   candidateCardSchema,
@@ -109,6 +112,7 @@ type CardReply = Response | 'hold';
 const cards = new Map<string, () => CardReply>();
 const heldCards: { id: string; resolve: (response: Response) => void }[] = [];
 const requests: string[] = [];
+let historyStatus = 200;
 const fetchMock = vi.fn<typeof fetch>();
 const clients: QueryClient[] = [];
 let client: QueryClient;
@@ -174,13 +178,17 @@ beforeEach(() => {
   cards.clear();
   heldCards.length = 0;
   requests.length = 0;
+  historyStatus = 200;
   captured.options = undefined;
   cards.set(ID, ok(buildCard(ID, NAME, twoApps)));
   cards.set(OTHER, ok(buildCard(OTHER, 'Інший Кандидат', twoApps)));
   fetchMock.mockImplementation(async (input) => {
     const url = new URL(String(input), 'https://example.org');
     requests.push(url.pathname);
-    if (url.pathname.endsWith('/history')) return json(history);
+    if (url.pathname.endsWith('/history'))
+      return historyStatus === 200
+        ? json(history)
+        : json({ code: 'INTERNAL' }, historyStatus);
     const id = url.pathname.split('/').at(-1) ?? '';
     const answer = cards.get(id)?.() ?? json({ code: 'NOT_FOUND' }, 404);
     return answer === 'hold'
@@ -431,5 +439,86 @@ describe('candidate card view [CAND-04-2]', () => {
         .getByRole('radio', { name: copy.card.tabs.info })
         .getAttribute('aria-checked'),
     ).toBe('true');
+  });
+
+  it('keeps the same nodes and focus when the history filter changes', async () => {
+    mount();
+    const heading = await ready(NAME);
+    await waitFor(() => expect(ids()).toHaveLength(2));
+    const stages = screen.getByRole('radio', {
+      name: copy.history.filters.stages,
+    });
+    stages.focus();
+    fireEvent.click(stages);
+    expect(screen.queryByText(copy.card.loading)).toBeNull();
+    expect(document.activeElement).toBe(stages);
+    expect(screen.getByRole('heading', { level: 1 })).toBe(heading);
+    await waitFor(() =>
+      expect(stages.getAttribute('aria-checked')).toBe('true'),
+    );
+    expect(document.activeElement).toBe(stages);
+    expect(screen.getByRole('heading', { level: 1 })).toBe(heading);
+    expect(document.body.textContent?.includes(copy.card.loading)).toBe(false);
+  });
+
+  it('moves focus to the card heading after a successful card retry', async () => {
+    cards.set(ID, () => json({ code: 'INTERNAL' }, 500));
+    mount();
+    const alert = await screen.findByRole('alert');
+    cards.set(ID, ok(buildCard(ID, NAME, twoApps)));
+    fireEvent.click(
+      within(alert).getByRole('button', { name: messages.common.retry }),
+    );
+    const heading = await ready(NAME);
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+  });
+
+  it('shows the skeleton with one status when the session is lost', async () => {
+    cards.set(ID, () => json({ code: 'SESSION_EXPIRED' }, 401));
+    mount();
+    await waitFor(() => expect(screen.getAllByRole('status')).toHaveLength(1));
+    expect(screen.getByRole('status').textContent).toBe(copy.card.loading);
+    expect(document.body.textContent).not.toContain(
+      messages.errors.notFoundTitle,
+    );
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+  });
+
+  it('keeps the card and shows a compact history retry when only the history refetch fails', async () => {
+    mount();
+    await ready(NAME);
+    await waitFor(() => expect(ids()).toHaveLength(2));
+    historyStatus = 500;
+    await act(async () => {
+      await client.refetchQueries({
+        queryKey: candidateHistoryQuery(ID, 'all').queryKey,
+        exact: true,
+      });
+    });
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(copy.history.error);
+    expect(screen.getByRole('heading', { level: 1, name: NAME })).toBeTruthy();
+    expect(ids()).toHaveLength(2);
+    historyStatus = 200;
+    fireEvent.click(
+      within(alert).getByRole('button', { name: copy.history.retry }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('keeps the painted card when a background card refetch fails', async () => {
+    mount();
+    await ready(NAME);
+    cards.set(ID, () => json({ code: 'INTERNAL' }, 500));
+    await act(async () => {
+      await client.refetchQueries({
+        queryKey: candidateCardQuery(ID).queryKey,
+        exact: true,
+      });
+    });
+    expect(screen.getByRole('heading', { level: 1, name: NAME })).toBeTruthy();
+    expect(screen.queryByText(copy.card.loading)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(messages.errors.notFoundTitle)).toBeNull();
   });
 });
