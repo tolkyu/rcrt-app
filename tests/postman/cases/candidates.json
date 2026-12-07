@@ -584,5 +584,196 @@
     "details": {
       "match": "HIDDEN"
     }
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "no token",
+    "as": null,
+    "body": {
+      "expectedVersion": 1,
+      "location": "Львів"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "body": {
+      "expectedVersion": 1,
+      "location": "Львів"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "HR may read but not edit",
+    "as": "hr",
+    "body": {
+      "expectedVersion": 1,
+      "location": "Львів"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "Team Lead may read but not edit",
+    "as": "tl_vasyl",
+    "body": {
+      "expectedVersion": 1,
+      "location": "Львів"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "a candidate of another vertical is 404 for a Recruiter",
+    "as": "recruiter_crypto",
+    "body": {
+      "expectedVersion": 1,
+      "location": "Львів"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "vertical and sourcer cannot be edited here",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 1,
+      "verticalId": "00000000-0000-4000-8000-000000000001",
+      "sourcerId": "00000000-0000-4000-8000-000000000001"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "a patch without a field is a 400",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 1
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "a bad phone is a field error",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 1,
+      "phone": "123"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.phone",
+        "code": "custom"
+      }
+    ]
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "a stale version saves nothing",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 999,
+      "location": "Львів"
+    },
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "Head Recruiter edits the location",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 1,
+      "location": "Львів"
+    },
+    "status": 200,
+    "script": "candidates-edit-saved"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "the same values again are a no-op without a version bump",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 2,
+      "location": "Львів"
+    },
+    "status": 200,
+    "script": "candidates-edit-saved"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "the version read before the edit is now stale",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 1,
+      "location": "Одеса"
+    },
+    "status": 409,
+    "code": "STALE_STATE"
   }
 ]
