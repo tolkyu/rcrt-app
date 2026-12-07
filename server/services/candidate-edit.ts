@@ -27,6 +27,7 @@ import {
   DuplicateFound,
   findDuplicate,
   refuseFailedWrite,
+  releaseSlot,
   reserveDuplicateSlot,
 } from './candidate-duplicate';
 import {
@@ -235,7 +236,7 @@ export async function updateCandidate(
     })
     .then(
       async (card) => {
-        await slot?.release();
+        await releaseSlot(slot);
         return card;
       },
       (error: unknown) => refuseFailedWrite(ctx, checked, slot, error),

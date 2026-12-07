@@ -4,6 +4,7 @@ import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
 import { ConflictError, RateLimitedError } from '../http/errors';
+import { describeError, logger } from '../observability/logger';
 import {
   CandidateKeyTakenError,
   findCandidateByKeys,
@@ -24,6 +25,15 @@ const HIDDEN_MATCH: DuplicateMatch = { match: 'HIDDEN' };
 export class DuplicateFound extends Error {
   constructor(readonly outcome: DuplicateMatch) {
     super('DUPLICATE_FOUND');
+  }
+}
+
+export async function releaseSlot(slot: HiddenMatchSlot | null) {
+  if (!slot) return;
+  try {
+    await slot.release();
+  } catch (error) {
+    logger.error({ err: describeError(error) }, 'Duplicate slot refund failed');
   }
 }
 
@@ -84,7 +94,7 @@ async function refuseDuplicate(
   slot: HiddenMatchSlot | null,
   outcome: DuplicateMatch,
 ): Promise<never> {
-  if (outcome.match === 'VISIBLE') await slot?.release();
+  if (outcome.match === 'VISIBLE') await releaseSlot(slot);
   await writeAudit(ctx.db, ctx, {
     action: 'candidate.duplicate_blocked',
     result: 'DENIED',
@@ -104,12 +114,12 @@ export async function refuseFailedWrite(
   if (error instanceof CandidateKeyTakenError) {
     const outcome = await lookupDuplicate(ctx, ctx.db, keys).catch(
       async (lookupError: unknown) => {
-        await slot?.release();
+        await releaseSlot(slot);
         throw lookupError;
       },
     );
     return refuseDuplicate(ctx, slot, outcome ?? HIDDEN_MATCH);
   }
-  await slot?.release();
+  await releaseSlot(slot);
   throw error;
 }
