@@ -39,6 +39,7 @@ beforeAll(async () => {
   await seedDemo(db.source);
   runtimePool = openPool(db.source.DATABASE_URL);
   adminPool = openPool(db.source.DATABASE_MIGRATION_URL);
+  await adminPool`update app.app_user set activated_at = ${BASE} where activated_at is null and is_active`;
 }, 120_000);
 afterAll(async () => {
   await Promise.all([runtimePool?.end(), adminPool?.end()]);
