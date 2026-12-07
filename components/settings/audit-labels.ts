@@ -35,7 +35,8 @@ export function useAuditLabels() {
     return type === 'user' ||
       type === 'vertical' ||
       type === 'position' ||
-      type === 'vacancy'
+      type === 'vacancy' ||
+      type === 'candidate'
       ? t(`entityTypes.${type}`)
       : type;
   };

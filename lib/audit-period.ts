@@ -10,7 +10,7 @@ const kyivDayFormat = new Intl.DateTimeFormat('en-US', {
 });
 const DAY_MS = 86_400_000;
 
-function kyivDate(at: Date) {
+export function kyivDate(at: Date) {
   const parts = Object.fromEntries(
     kyivDayFormat.formatToParts(at).map((part) => [part.type, part.value]),
   );

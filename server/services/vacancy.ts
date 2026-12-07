@@ -56,6 +56,7 @@ import {
 import { uuidOf } from '../http/params';
 import { claimIdempotencyKey } from '../repositories/idempotency';
 import { isEligibleRecruiterRow } from '../repositories/recruiter-eligibility';
+import { isEligibleSourcerRow } from '../repositories/sourcer-eligibility';
 import { isEligibleTeamLeadRow } from '../repositories/team-lead-eligibility';
 import { listRoleAssignments, lockUsersShared } from '../repositories/user';
 import { verticalExists } from '../repositories/vertical';
@@ -293,6 +294,7 @@ export async function lockAuthors(
     }),
     isEligibleTeamLead: eligibleIn(isEligibleTeamLeadRow),
     isEligibleRecruiter: eligibleIn(isEligibleRecruiterRow),
+    isEligibleSourcer: eligibleIn(isEligibleSourcerRow),
   };
 }
 

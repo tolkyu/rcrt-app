@@ -22,6 +22,7 @@ import {
 import { STAGES } from '../authz/types';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
+import type { DbExecutor } from '../db';
 import { probationProgress } from '../domain/probation';
 import { NotFoundError, ValidationError } from '../http/errors';
 import { uuidOf } from '../http/params';
@@ -130,6 +131,21 @@ function presentCard(
   };
 }
 
+/** The card as the caller may read it, on the pool or inside the writer's transaction. */
+export async function readCandidateCard(
+  ctx: RequestContext,
+  db: DbExecutor,
+  id: string,
+): Promise<CandidateCard> {
+  const scopes = candidateCardScopes(ctx.auth);
+  const [row, applications] = await Promise.all([
+    findCandidateCardRow(db, id, scopes),
+    candidateCardApplicationsQuery(db, id, scopes.application),
+  ]);
+  if (!row || row.fullName === null) throw new NotFoundError();
+  return presentCard(ctx, { ...row, fullName: row.fullName }, applications);
+}
+
 export async function getCandidateCard(
   ctx: RequestContext,
   candidateId: string,
@@ -137,13 +153,7 @@ export async function getCandidateCard(
   requirePermission(ctx.auth, 'candidate.read');
   const id = uuidOf(candidateId);
   if (!id) throw new NotFoundError();
-  const scopes = candidateCardScopes(ctx.auth);
-  const [row, applications] = await Promise.all([
-    findCandidateCardRow(ctx.db, id, scopes),
-    candidateCardApplicationsQuery(ctx.db, id, scopes.application),
-  ]);
-  if (!row || row.fullName === null) throw new NotFoundError();
-  return presentCard(ctx, { ...row, fullName: row.fullName }, applications);
+  return readCandidateCard(ctx, ctx.db, id);
 }
 
 const sourceType = z.object({
