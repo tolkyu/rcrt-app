@@ -1,7 +1,6 @@
 export const AUDIT_PERIODS = ['today', '7d', '30d', '365d'] as const;
 export type AuditPeriod = (typeof AUDIT_PERIODS)[number];
 
-/** Built-in Intl keeps date-fns out of the client bundle (PERF-04); parts avoid relying on a locale's date pattern. */
 const kyivDayFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Europe/Kyiv',
   year: 'numeric',
@@ -24,7 +23,6 @@ const PERIOD_DAYS: Record<AuditPeriod, number> = {
   '365d': 364,
 };
 
-/** Preset → inclusive Kyiv calendar dates; «Останні 7 днів» = today and the six days before. */
 export function auditPeriodRange(period: AuditPeriod, now: Date) {
   const to = kyivDate(now);
   const from = new Date(
