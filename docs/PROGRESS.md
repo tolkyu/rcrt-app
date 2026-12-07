@@ -1,5 +1,11 @@
 # PROGRESS
 
+## C1-R2-B1b-1 virtualizer and CARD-T0/01 integrated — 2026-12-07
+
+- B1b-1 `95fe07a`: one persistent window virtualizer (all rows ≤100, overscan 8 above), keyed measured rows, generation reset, spacers colSpan 4/6, root-width-only observer. Review requested 2 anchor fixes (stale scrollOffset; anchor above the list); fixed with mutation-proven tests. Harness: 150/300 rows keep 12–26 DOM rows, End reaches the last row, breakpoint anchor ≤0.5 px with variable heights, overflow-anchor none, 0 shift, idle 0 rAF. 278 candidate unit tests.
+- Codex CARD-T0 (declarative jsdom unit-card project, collection unchanged plus 109) and CARD-01 (safe card links/selection helpers) `8ed8cb4`, independent review APPROVED after one repair. Card plan `61de506` (CARD-T0..11) merged as docs.
+- Owner rule 2026-12-07: no comments in code. C2a create API is in PR36 (CI rerun after gitleaks false positive and expected 0018 test updates).
+
 ## C1-R2-B1b-0 runtime-proven, C0 helper integrated; Claude coordinates — 2026-12-06
 
 - Phase 2 backlog readiness 2026-12-06: 26 stories audited, Q-200..Q-208 and listed defaults decided by owner (D151–D158); all remaining Phase 2 stories ready except BONUS-05-1 (Phase 4). PR35 merged `4e6de97`.

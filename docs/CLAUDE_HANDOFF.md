@@ -2,7 +2,11 @@
 
 > Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub before continuing.
 
-## Checkpoint - 2026-12-06 (Claude coordinates again; B1b-0 runtime-proven, C0 helper integrated)
+## Checkpoint - 2026-12-07 (B1b-1 virtualizer and CARD-T0/01 integrated; C2a in PR36)
+
+- 2026-12-07: B1b-1 `95fe07a` (persistent virtualizer, review fixes, harness anchor/overflow-anchor PASS), CARD-T0/01 `8ed8cb4` and card plan `61de506` integrated into recovery. Owner rule: no comments in code (CLAUDE.md §4 updated in PR36). C2a create API: PR36, branch `tolkyu/c2a-create` (history rewritten once for a gitleaks false positive). Codex: CARD-02 then CARD-03, one worker at a time.
+
+### Earlier in this checkpoint (2026-12-06)
 
 The owner made Claude the main coordinator again on 2026-12-06 («ти головний»). Codex works on lanes that Claude assigns. Codex is currently stopped at its usage limit; its coordinator mail waits for a person to continue the chat. Existing rules stay: at most two active specialists, max two open PRs, merges only on green CI with true merge commits, shared lock `D:/recruiting-wt/.integration.lock`, no Phase 3, M9, VAC-01-2 B or deployment, no shared-DB reset.
 
@@ -26,7 +30,7 @@ The owner made Claude the main coordinator again on 2026-12-06 («ти голо�
 
 ## Next
 
-1. B1b-1: the virtualizer on the bootstrap parent (one instance, keyed, measured rows, generation reset, append anchor, End/pager reachability). Rule first: the ResizeObserver watches the root width plus the upstream elements, not the root height ([plan](architecture/c1-ui-r2b-list-plan.md)).
+1. Done: B1b-1. Next list work: skeleton and renderer states, then the B3 consumer. Card: CARD-02..11 per [card plan](architecture/c1-ui-r2d-card-plan.md). C2a-2: duplicate HIDDEN/VISIBLE and the 20/day probe cap before any UI uses POST /candidates.
 2. Skeleton and remaining renderer states, then the B3 consumer (raw-query lifetime, access latch) and the C0 callers. Then the route/navigation exposure with full critical/security/QA/perf/browser/build gates, and the candidate E2E specs.
 3. Then the build order from `docs/stories/phase-2-readiness.md` (C8 share, C2a create plus dedupe, C2b edit, C4a add to vacancy, …).
 4. Draft PR28 (hydration dead press) keeps its original CLS failure; it is the only other open PR.
