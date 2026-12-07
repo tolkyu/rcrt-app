@@ -43,7 +43,7 @@ export function CandidateIdentity({ item }: { item: CandidateListItem }) {
   );
 }
 
-function EmptyValue({ hidden }: { hidden: string }) {
+export function EmptyValue({ hidden }: { hidden: string }) {
   const t = useTranslations('candidates.list');
   return (
     <>

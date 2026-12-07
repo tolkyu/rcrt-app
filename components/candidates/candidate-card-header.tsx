@@ -51,7 +51,7 @@ export function CandidateCardHeader({ card }: { card: CandidateCard }) {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={t('card.linkedin')}
-          className="border-input text-link hover:bg-accent focus-visible:ring-ring inline-flex size-11 min-h-11 min-w-11 shrink-0 touch-manipulation items-center justify-center rounded-lg border focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+          className="border-input text-link hover:bg-accent focus-visible:ring-ring inline-flex size-11 shrink-0 touch-manipulation items-center justify-center rounded-lg border focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
         >
           <ExternalLink aria-hidden="true" className="size-5" />
         </a>

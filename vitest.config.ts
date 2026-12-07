@@ -55,6 +55,7 @@ export default defineConfig({
           name: 'unit-card',
           environment: 'jsdom',
           include: ['tests/unit/candidates/card/*.test.ts'],
+          setupFiles: ['tests/unit/dom-setup.ts'],
         },
       },
       {
@@ -63,6 +64,7 @@ export default defineConfig({
           name: 'unit-candidates-dom',
           environment: 'jsdom',
           include: candidateDomTests,
+          setupFiles: ['tests/unit/dom-setup.ts'],
         },
       },
       {

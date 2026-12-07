@@ -305,9 +305,11 @@ describe('candidate card profile [CAND-04-2, D139]', () => {
     const { container } = render(
       tree(createElement(CandidateCardProfile, { card: build() })),
     );
-    const tagSection = within(
-      screen.getByRole('heading', { name: copy.card.tags }).parentElement!,
-    );
+    const section = screen
+      .getByRole('heading', { name: copy.card.tags })
+      .closest('section');
+    if (!section) throw new Error('tags section missing');
+    const tagSection = within(section);
     expect(tagSection.getAllByRole('listitem')).toHaveLength(5);
     expect(screen.getByText('Київ')).toBeTruthy();
     expect(screen.getByText('Медіабаєр')).toBeTruthy();

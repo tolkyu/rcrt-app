@@ -2,7 +2,7 @@ import { useTranslations } from 'next-intl';
 import { formatVacancyMoney } from '@/components/vacancies/money';
 import { selectApplication } from '@/lib/candidate-card-view';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
-import { OwnerName, SourceName, TagList } from './candidate-cells';
+import { EmptyValue, OwnerName, SourceName, TagList } from './candidate-cells';
 
 export function CandidateCardInfo({
   card,
@@ -54,12 +54,14 @@ export function CandidateCardInfo({
           {t('salary')}
         </dt>
         <dd className="text-foreground text-sm [overflow-wrap:anywhere] tabular-nums">
-          {card.expectedSalary
-            ? formatVacancyMoney(
-                card.expectedSalary.amountMinor,
-                card.expectedSalary.currency,
-              )
-            : t('emptyValue')}
+          {card.expectedSalary ? (
+            formatVacancyMoney(
+              card.expectedSalary.amountMinor,
+              card.expectedSalary.currency,
+            )
+          ) : (
+            <EmptyValue hidden={t('emptyValue')} />
+          )}
         </dd>
       </div>
       <div className="min-w-0 space-y-1">
