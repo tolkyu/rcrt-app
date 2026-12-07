@@ -134,19 +134,21 @@ const CardItem = memo(function CardItem({
 export function CandidatesList({
   items,
   generation = '',
+  epoch = 0,
   resumed = false,
   onShown,
 }: {
   items: readonly CandidateListItem[];
   generation?: string;
+  epoch?: number;
   resumed?: boolean;
-  onShown?: (generation: string) => void;
+  onShown?: (epoch: number) => void;
 }) {
   const [resetOnMount] = useState(resumed);
   const [lifetime, setLifetime] = useState({ generation, count: 0 });
   if (lifetime.generation !== generation)
     setLifetime({ generation, count: lifetime.count + 1 });
-  useEffect(() => onShown?.(generation), [generation, onShown]);
+  useEffect(() => onShown?.(epoch), [epoch, onShown]);
   return (
     <CandidatesListLifetime
       key={lifetime.count}

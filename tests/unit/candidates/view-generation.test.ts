@@ -52,6 +52,7 @@ vi.mock('next/navigation', () => {
 
 const ID = '00000000-0000-4000-8000-000000000001';
 const OTHER = '00000000-0000-4000-8000-000000000002';
+const EMPTY = '00000000-0000-4000-8000-000000000003';
 const ORIGIN = 100;
 const grants: Me['grants'] = [
   'candidate.read',
@@ -80,6 +81,7 @@ const item = (name: string) => ({
 const options = { verticals: [], owners: [], vacancies: [] };
 let client: QueryClient;
 let scroll = 500;
+const nextPage = { enabled: false, fail: false };
 const scrollTo = vi.fn((_x: unknown, y?: number) => {
   if (typeof y === 'number') scroll = y;
 });
@@ -96,6 +98,8 @@ const rowName = (url: string, body: string) =>
 beforeEach(() => {
   vi.clearAllMocks();
   collide.on = false;
+  nextPage.enabled = false;
+  nextPage.fail = false;
   scroll = 500;
   window.history.replaceState(null, '', '/');
   client = new QueryClient({
@@ -111,14 +115,23 @@ beforeEach(() => {
   );
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: RequestInfo | URL, init?: RequestInit) =>
-      String(url).endsWith('filter-options')
-        ? Response.json(options)
-        : Response.json({
-            items: [item(rowName(String(url), String(init?.body ?? '')))],
-            nextCursor: null,
-          }),
-    ),
+    vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const target = String(url);
+      if (target.endsWith('filter-options')) return Response.json(options);
+      if (target.includes('cursor='))
+        return nextPage.fail
+          ? Response.json({ code: 'VALIDATION_ERROR' }, { status: 422 })
+          : Response.json({
+              items: [{ ...item('Друга сторінка'), id: OTHER }],
+              nextCursor: null,
+            });
+      return Response.json({
+        items: target.includes(EMPTY)
+          ? []
+          : [item(rowName(target, String(init?.body ?? '')))],
+        nextCursor: nextPage.enabled ? 'sealed_next' : null,
+      });
+    }),
   );
   Object.defineProperty(window, 'scrollY', {
     configurable: true,
@@ -195,6 +208,49 @@ describe('candidate list generation reset [C1-R2-B3-R1]', () => {
     await listReady();
     expect(screen.queryByText('Базовий кандидат')).toBeNull();
     expect(scrollTo).toHaveBeenCalledWith(0, ORIGIN);
+  });
+
+  it('returning to a result set through an empty generation starts it at the list top', async () => {
+    mount();
+    await screen.findByText('Базовий кандидат');
+    await listReady();
+    await act(async () => {
+      window.history.replaceState(null, '', `?owner=${EMPTY}`);
+    });
+    await screen.findByText(messages.candidates.list.filteredEmpty.title);
+    expect(screen.queryByText('Базовий кандидат')).toBeNull();
+    scroll = 500;
+    scrollTo.mockClear();
+    await act(async () => {
+      window.history.replaceState(null, '', '/');
+    });
+    await screen.findByText('Базовий кандидат');
+    await listReady();
+    expect(scrollTo).toHaveBeenCalledWith(0, ORIGIN);
+  });
+
+  it('a retry that remounts the same generation does not reset the scroll', async () => {
+    nextPage.enabled = true;
+    mount();
+    await screen.findByText('Базовий кандидат');
+    await listReady();
+    nextPage.fail = true;
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: new RegExp(messages.candidates.list.loadMore),
+      }),
+    );
+    const retry = await screen.findByRole('button', {
+      name: messages.common.retry,
+    });
+    expect(screen.queryByText('Базовий кандидат')).toBeNull();
+    nextPage.fail = false;
+    scroll = 500;
+    scrollTo.mockClear();
+    fireEvent.click(retry);
+    await screen.findByText('Друга сторінка');
+    await listReady();
+    expect(scrollTo).not.toHaveBeenCalledWith(0, ORIGIN);
   });
 
   it('a search change with an equal key hash still starts a new generation at the top', async () => {

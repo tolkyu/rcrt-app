@@ -104,7 +104,10 @@ export function CandidatesView({
   });
 
   const generation = `${hashKey(listOptions.queryKey)}:${search.lifetime}`;
-  const [shown, setShown] = useState<string | null>(null);
+  const [shown, setShown] = useState<number | null>(null);
+  const [transition, setTransition] = useState({ generation, revision: 0 });
+  if (transition.generation !== generation)
+    setTransition({ generation, revision: transition.revision + 1 });
 
   const readable = access.state.kind === 'readable' && !searchBlocked;
   const data = readable ? list.data : undefined;
@@ -164,7 +167,8 @@ export function CandidatesView({
       <CandidatesList
         items={items}
         generation={generation}
-        resumed={shown !== null && shown !== generation}
+        epoch={transition.revision}
+        resumed={shown !== null && transition.revision > shown}
         onShown={setShown}
       />
     );
