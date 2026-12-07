@@ -26,3 +26,13 @@ export function canonicalCandidateCardLocation(
   );
   return matches.length === 1 ? `${base}?app=${app.data}` : base;
 }
+
+export function candidateCardReturnPath(value: string): string | null {
+  const end = value.search(/[?#]/);
+  const pathname = end < 0 ? value : value.slice(0, end);
+  const match = /^\/candidates\/([^/]+)\/?$/.exec(pathname);
+  const candidate = candidateIdParamsSchema.safeParse({
+    candidateId: match?.[1],
+  });
+  return candidate.success ? `/candidates/${candidate.data.candidateId}` : null;
+}

@@ -20,7 +20,10 @@ export function CandidateCardHeader({ card }: { card: CandidateCard }) {
       <Avatar name={card.fullName} className="size-16 text-xl sm:size-20" />
       <div className="min-w-0 flex-1 space-y-3">
         <div className="space-y-1">
-          <h1 className="text-foreground text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">
+          <h1
+            tabIndex={-1}
+            className="text-foreground text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] outline-none sm:text-3xl"
+          >
             {card.fullName}
           </h1>
           {role && (

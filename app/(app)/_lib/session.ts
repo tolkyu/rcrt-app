@@ -1,10 +1,12 @@
 import 'server-only';
 import { headers } from 'next/headers';
 import { cache } from 'react';
+import { candidateCardReturnPath } from '@/lib/candidate-card-location';
 import { requirePageSession } from '@/server/auth/page-guard';
 
 async function currentPath() {
-  return (await headers()).get('x-pathname') ?? undefined;
+  const path = (await headers()).get('x-pathname') ?? undefined;
+  return path && (candidateCardReturnPath(path) ?? path);
 }
 
 /**
