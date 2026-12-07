@@ -668,6 +668,97 @@ const groups2 = [
     ],
   },
   {
+    screen: 'Кандидати — список',
+    role: 'Адміністратор, Керівник рекрутингу, Рекрутер, Тімлід, Керівник HR, HR-менеджер',
+    roles: [
+      'Адміністратор',
+      'Керівник рекрутингу',
+      'Рекрутер',
+      'Тімлід',
+      'Керівник HR',
+      'HR-менеджер',
+    ],
+    states: [
+      {
+        file: '60-admin-candidates-list',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+        heading:
+          'Кандидати — Адміністратор бачить усіх кандидатів: пошук, фільтри з «Лише резерв» і таблиця з шістьма колонками (на телефоні — картки)',
+      },
+      {
+        file: '60-team-lead-candidates-list',
+        label: 'тімлід',
+        dir: VAC,
+        variants: BOTH,
+        heading:
+          'Кандидати — Тімлід бачить лише кандидатів своїх вакансій від етапу «Передано тімліду»: без фільтра «Лише резерв», пошук лише за імʼям',
+      },
+      {
+        file: '60-hr-candidates-list',
+        label: 'HR-менеджер',
+        dir: VAC,
+        variants: BOTH,
+        heading:
+          'Кандидати — HR-менеджер бачить кандидатів, що дійшли до поліграфа, у двох вертикалях (так само Керівник HR)',
+      },
+      {
+        file: '61-admin-candidates-filtered-empty',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+        heading:
+          'Кандидати — «Нічого не знайдено за фільтрами» і кнопка «Скинути фільтри»',
+      },
+      {
+        file: '61-admin-candidates-rate-limited',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: BOTH,
+        heading:
+          'Кандидати — забагато пошуків за хвилину: зачекати й повторити',
+      },
+      {
+        file: '61-admin-candidates-error',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: BOTH,
+        heading: 'Кандидати — помилка завантаження з повтором',
+      },
+      {
+        file: '62-admin-candidates-search-too-short',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: BOTH,
+        heading:
+          'Кандидати — замало символів для пошуку: запит не надсилається, список не показується',
+      },
+      {
+        file: '62-admin-candidates-pager',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: BOTH,
+        heading: 'Кандидати — лічильник і кнопка «Показати ще»',
+      },
+      {
+        file: '63-admin-candidates-closed',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: BOTH,
+        heading:
+          'Кандидати — сервер відповів 404 на читання: перегляд закрито, рядків немає',
+      },
+      {
+        file: '63-finance-candidates-not-found',
+        label: 'фінансист',
+        dir: VAC,
+        variants: BOTH,
+        heading: 'Кандидати — Фінансист отримує справжню сторінку 404',
+      },
+    ],
+  },
+  {
     screen: 'Вакансії — поділитися посиланням',
     role: 'Адміністратор',
     roles: ['Адміністратор'],
