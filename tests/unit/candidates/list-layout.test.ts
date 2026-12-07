@@ -300,6 +300,7 @@ beforeEach(() => {
   rectCalls.length = 0;
   FakeResizeObserver.instances = [];
   installBrowser();
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 
 const extra = (tag = 'div') => {

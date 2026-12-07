@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { createElement, type ReactNode } from 'react';
+import { createElement, StrictMode, type ReactNode } from 'react';
 import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server.browser';
 import {
@@ -54,10 +54,10 @@ let nextFrame = 1;
 let scrollTo: MockInstance;
 
 const itemNumber = (id: string) => Number(id.slice(-12));
-let uniform = false;
+let zeroed = new Set<string>();
 const tableSize = (id: string) =>
-  (uniform ? 100 : 60 + (itemNumber(id) % 5) * 20) + (sizeBump.get(id) ?? 0);
-const cardSize = (id: string) => tableSize(id) + 120;
+  zeroed.has(id) ? 0 : 60 + (itemNumber(id) % 5) * 20 + (sizeBump.get(id) ?? 0);
+const cardSize = (id: string) => (zeroed.has(id) ? 0 : tableSize(id) + 120);
 const sizeOf = (id: string) => (viewport >= 768 ? tableSize(id) : cardSize(id));
 const remWidth = (query: string) =>
   Number(/min-width:\s*([\d.]+)rem/.exec(query)?.[1]) * 16;
@@ -201,7 +201,7 @@ beforeEach(() => {
   originTop = ORIGIN_TOP;
   currentIds = [];
   sizeBump = new Map();
-  uniform = false;
+  zeroed = new Set();
   mediaListeners.clear();
   frames.clear();
   installBrowser();
@@ -316,6 +316,37 @@ describe('candidate list virtualization: bootstrap [CAND-04, PERF-02/03/05]', ()
 });
 
 describe('candidate list virtualization: window [CAND-04, PERF-02/03/05]', () => {
+  it('never caches a hidden or zero-size row and keeps its known size', async () => {
+    const hidden = range(1, 150)
+      .slice(3, 6)
+      .map((item) => item.id);
+    zeroed = new Set(hidden);
+    render(view(range(1, 150)));
+    await tick();
+    await scrollTop(4000);
+    await settle();
+    const first = rows()[0]!.index!;
+    const spacerTop = placed()[0]!;
+    expect(spacerTop.index).toBeNull();
+    const shown = currentIds.filter((id) => !zeroed.has(id));
+    const mean = Math.round(sumOfSizes(shown) / shown.length);
+    const expected = currentIds
+      .slice(0, first)
+      .reduce((total, id) => total + (zeroed.has(id) ? mean : sizeOf(id)), 0);
+    expect(spacerTop.height).toBe(expected);
+  });
+
+  it('keeps the windowing exact under StrictMode', async () => {
+    render(createElement(StrictMode, null, view(range(1, 150))));
+    await tick();
+    expect(rows().length).toBeGreaterThan(0);
+    expect(rows().length).toBeLessThan(60);
+    expect(documentHeight()).toBe(originTop + sumOfSizes(currentIds));
+    await scrollThrough();
+    expect(documentHeight()).toBe(originTop + sumOfSizes(currentIds));
+    expect(coversViewport()).toBe(true);
+  });
+
   it('renders every row up to 100 records and a bounded window above, with one instance across the threshold', async () => {
     const { rerender } = render(view(range(1, 100)));
     await tick();
@@ -407,32 +438,80 @@ describe('candidate list virtualization: window [CAND-04, PERF-02/03/05]', () =>
 });
 
 describe('candidate list virtualization: reconciliation [CAND-04, PERF-02/03/05]', () => {
-  it('keeps the first visible row and its offset across a breakpoint change and drops incompatible sizes', async () => {
-    uniform = true;
-    const { rerender } = render(view(range(1, 50)));
+  async function windowedList(count = 150) {
+    const result = render(view(range(1, 50)));
     await tick();
-    rerender(view(range(1, 150)));
+    result.rerender(view(range(1, count)));
     await tick();
     await scrollThrough();
-    await scrollTop(3050);
+    return result;
+  }
+
+  it.each([3050, 5110, 7230])(
+    'keeps the first visible row and its offset across a breakpoint change with variable heights at %i',
+    async (top) => {
+      await windowedList();
+      await scrollTop(top);
+      const before = firstVisible();
+      scrollTo.mockClear();
+      await setViewport(390);
+      await settle();
+      expect(listBody().tagName).toBe('UL');
+      expect(coversViewport()).toBe(true);
+      const after = firstVisible();
+      expect(after.index).toBe(before.index);
+      expect(
+        Math.abs(after.viewportTop - before.viewportTop),
+      ).toBeLessThanOrEqual(1);
+      expect(
+        rows().every(
+          (entry) => entry.height === cardSize(currentIds[entry.index!]!),
+        ),
+      ).toBe(true);
+      await scrollThrough();
+      expect(documentHeight()).toBe(originTop + sumOfSizes(currentIds));
+    },
+  );
+
+  it('keeps the anchor at the end of the list across a breakpoint change and back', async () => {
+    await windowedList();
+    await scrollTop(documentHeight() - VIEWPORT_HEIGHT);
     const before = firstVisible();
-    scrollTo.mockClear();
+    expect(before.index).toBeGreaterThan(130);
     await setViewport(390);
     await settle();
-    expect(listBody().tagName).toBe('UL');
-    expect(coversViewport()).toBe(true);
-    const after = firstVisible();
-    expect(after.index).toBe(before.index);
+    const narrow = firstVisible();
+    expect(narrow.index).toBe(before.index);
     expect(
-      Math.abs(after.viewportTop - before.viewportTop),
+      Math.abs(narrow.viewportTop - before.viewportTop),
     ).toBeLessThanOrEqual(1);
-    expect(
-      rows().every(
-        (entry) => entry.height === cardSize(currentIds[entry.index!]!),
-      ),
-    ).toBe(true);
-    await scrollThrough();
-    expect(documentHeight()).toBe(originTop + sumOfSizes(currentIds));
+    await setViewport(1440);
+    await settle();
+    const back = firstVisible();
+    expect(back.index).toBe(before.index);
+    expect(Math.abs(back.viewportTop - before.viewportTop)).toBeLessThanOrEqual(
+      1,
+    );
+  });
+
+  it('does not scroll the page when the list is below the viewport top and the origin moves with the width', async () => {
+    await windowedList();
+    await scrollTop(0);
+    scrollTo.mockClear();
+    originTop = 180;
+    await setViewport(390);
+    await settle();
+    expect(scroll).toBe(0);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('suppresses the library scroll compensation during the breakpoint commit', async () => {
+    await windowedList();
+    await scrollTop(5110);
+    await settle();
+    scrollTo.mockClear();
+    await setViewport(390);
+    expect(scrollTo.mock.calls.length).toBeLessThanOrEqual(1);
   });
 
   it('starts a new lifetime at the list top when the generation changes, not on the first mount or on append', async () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type { CandidateListItem } from '@/lib/schemas/candidate';
 import {
@@ -53,7 +53,7 @@ function Spacer({ height, cards }: { height: number; cards: boolean }) {
   );
 }
 
-function TableRow({
+const TableRow = memo(function TableRow({
   item,
   index,
   rowRef,
@@ -89,9 +89,9 @@ function TableRow({
       </td>
     </tr>
   );
-}
+});
 
-function CardItem({
+const CardItem = memo(function CardItem({
   item,
   index,
   count,
@@ -127,7 +127,7 @@ function CardItem({
       <TagList tags={item.tags} />
     </li>
   );
-}
+});
 
 export function CandidatesList({
   items,
@@ -175,7 +175,8 @@ function CandidatesListLifetime({
     return parts.map((part) => {
       if (part.kind === 'space')
         return <Spacer key={part.key} height={part.height} cards={cards} />;
-      const item = items[part.index]!;
+      const item = items[part.index];
+      if (!item) return null;
       return cards ? (
         <CardItem
           key={item.id}
@@ -199,6 +200,7 @@ function CandidatesListLifetime({
       ref={root}
       data-list-origin={geometry?.origin}
       data-list-width={geometry?.width}
+      className="[overflow-anchor:none]"
     >
       {presentation !== 'cards' && (
         <div

@@ -212,10 +212,32 @@ const rowsOf = (element: HTMLElement | null) =>
   element?.querySelectorAll<HTMLElement>('[data-index]') ?? [];
 
 function meanRowHeight(element: HTMLElement | null) {
-  const rows = rowsOf(element);
   let total = 0;
-  for (const row of rows) total += row.offsetHeight;
-  return rows.length ? Math.round(total / rows.length) : 0;
+  let shown = 0;
+  for (const row of rowsOf(element))
+    if (row.offsetHeight > 0) {
+      total += row.offsetHeight;
+      shown += 1;
+    }
+  return shown ? Math.round(total / shown) : 0;
+}
+
+function withoutScrollAdjustment<T>(
+  virtual: Virtualizer<Window, HTMLElement>,
+  action: () => T,
+): T {
+  const previous = virtual.shouldAdjustScrollPositionOnItemSizeChange;
+  virtual.shouldAdjustScrollPositionOnItemSizeChange = () => false;
+  try {
+    return action();
+  } finally {
+    virtual.shouldAdjustScrollPositionOnItemSizeChange = previous;
+  }
+}
+
+function scrollListTo(virtual: Virtualizer<Window, HTMLElement>, top: number) {
+  window.scrollTo(0, top);
+  virtual.scrollOffset = top;
 }
 
 function measureRows(
@@ -223,11 +245,11 @@ function measureRows(
   element: HTMLElement | null,
 ) {
   virtual.getVirtualItems();
-  virtual.shouldAdjustScrollPositionOnItemSizeChange = () => false;
-  for (const row of rowsOf(element))
-    if (row.offsetHeight > 0)
-      virtual.resizeItem(Number(row.dataset.index), row.offsetHeight);
-  virtual.shouldAdjustScrollPositionOnItemSizeChange = undefined;
+  withoutScrollAdjustment(virtual, () => {
+    for (const row of rowsOf(element))
+      if (row.offsetHeight > 0)
+        virtual.resizeItem(Number(row.dataset.index), row.offsetHeight);
+  });
 }
 
 export function useCandidatesVirtualRows(
@@ -252,7 +274,10 @@ export function useCandidatesVirtualRows(
   const estimate = useRef(ESTIMATE[presentation]);
   const margin = geometry?.origin ?? 0;
   const count = ids.length;
-  const getItemKey = useCallback((index: number) => ids[index]!, [ids]);
+  const getItemKey = useCallback(
+    (index: number) => ids[index] ?? String(index),
+    [ids],
+  );
   const estimateSize = useCallback(() => estimate.current, []);
   const rangeExtractor = useCallback(
     (range: Range) =>
@@ -289,7 +314,7 @@ export function useCandidatesVirtualRows(
   useLayoutEffect(() => {
     if (virtualized || !geometry || presentation === 'both') return;
     if (resetToTop && window.scrollY > geometry.origin)
-      window.scrollTo(0, geometry.origin);
+      scrollListTo(virtual, geometry.origin);
     estimate.current = meanRowHeight(root.current) || estimate.current;
     virtual.measure();
     measureRows(virtual, root.current);
@@ -314,16 +339,27 @@ export function useCandidatesVirtualRows(
       virtual.measurementsCache[before ? ids.indexOf(before.key) : -1];
     if (before && item) {
       const top = Math.max(0, item.start - before.offset);
-      if (Math.abs(top - window.scrollY) > 0.5) window.scrollTo(0, top);
+      if (Math.abs(top - (virtual.scrollOffset ?? window.scrollY)) > 0.5)
+        scrollListTo(virtual, top);
     }
   }, [virtualized, layoutKey, virtual, ids, root]);
   useLayoutEffect(() => {
     if (!virtualized) return;
-    const item = virtual.getVirtualItemForOffset(window.scrollY);
+    const offset = virtual.scrollOffset ?? 0;
+    const item =
+      offset >= margin ? virtual.getVirtualItemForOffset(offset) : undefined;
     anchor.current = item
-      ? { key: item.key as string, offset: item.start - window.scrollY }
+      ? { key: String(item.key), offset: item.start - offset }
       : null;
   });
+  const measureRef = useCallback(
+    (element: HTMLElement | null) => {
+      if (settled.current !== null && settled.current !== layoutKey)
+        withoutScrollAdjustment(virtual, () => virtual.measureElement(element));
+      else virtual.measureElement(element);
+    },
+    [virtual, layoutKey],
+  );
 
   useLayoutEffect(() => {
     const present = new Set<unknown>(ids);
@@ -343,5 +379,5 @@ export function useCandidatesVirtualRows(
   }
   const tail = Math.max(0, virtual.getTotalSize() + margin - offset);
   if (tail) parts.push({ kind: 'space', key: 'tail', height: tail });
-  return { parts, measureRef: virtual.measureElement };
+  return { parts, measureRef };
 }
