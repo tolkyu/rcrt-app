@@ -19,6 +19,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
 import { isPrivateDraft, ownDraftActions } from '@/lib/vacancy-draft-actions';
 import { toast } from '@/lib/toast';
+import { CloneHeaderAction } from './clone-header-action';
 import { DraftHeaderActions } from './draft-header-actions';
 import { formatVacancyMoney } from './money';
 import { isUrgentHighlighted } from '@/lib/vacancy-urgency';
@@ -225,6 +226,9 @@ function VacancyOverviewContent({
                   {t('share')}
                 </Button>
               ))}
+            {!privateDraft && !preview && canAuthorDrafts && (
+              <CloneHeaderAction vacancy={vacancy} />
+            )}
             {!privateDraft && (
               <StatusHeaderActions
                 key={vacancy.id}

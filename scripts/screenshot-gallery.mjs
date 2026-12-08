@@ -1042,6 +1042,33 @@ groups2.push({
   ],
 });
 
+groups2.push({
+  screen: 'Вакансії — картка',
+  role: 'Рекрутер',
+  roles: ['Рекрутер', 'Керівник рекрутингу', 'Адміністратор'],
+  states: [
+    {
+      file: '96-recruiter-vacancy-card-clone-action',
+      dir: VAC,
+      heading:
+        'Картка вакансії — дія «Клонувати» у шапці поруч із «Поділитися» (бачать усі, хто створює вакансії)',
+      variants: [
+        'desktop-light',
+        'desktop-dark',
+        'mobile-light',
+        'mobile-dark',
+      ],
+    },
+    {
+      file: '96-recruiter-vacancy-card-clone-pending',
+      dir: VAC,
+      heading:
+        'Картка вакансії — «Клонуємо…» під час запиту, повторне натискання не діє',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+  ],
+});
+
 /** «Довідник посад» (V2a T3, D76): Admin and Head Recruiter; data is a fixed Ukrainian catalog served to the page, not the shared database. */
 groups2.push(
   {
