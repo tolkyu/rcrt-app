@@ -146,6 +146,14 @@ export function candidateFlagSetWhere(ctx: AuthContext): SQL {
   return scopeWhere(ctx, 'candidate.bonus_flags.set', candidateEditScope);
 }
 
+export function candidateFileScopes(ctx: AuthContext) {
+  return {
+    read: candidateReadWhere(ctx),
+    fileRead: scopeWhere(ctx, 'candidate.file.read', candidateScope),
+    upload: scopeWhere(ctx, 'candidate.file.upload', candidateEditScope),
+  };
+}
+
 export function candidateContactsWhere(ctx: AuthContext): SQL | null {
   return hasAnyGrant(ctx, 'candidate.contacts.read')
     ? scopeWhere(ctx, 'candidate.contacts.read', candidateScope)
