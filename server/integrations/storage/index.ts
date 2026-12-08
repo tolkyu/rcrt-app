@@ -78,7 +78,7 @@ export function createSupabaseFileStorage(): FileStorage {
         ? {
             size: data.size,
             etag: data.etag,
-            contentType: data.content_type ?? null,
+            contentType: data.contentType ?? null,
           }
         : unavailable();
     },

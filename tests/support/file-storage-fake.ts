@@ -52,7 +52,12 @@ export class FakeFileStorage implements FileStorage {
     );
   }
 
-  readRange(bucket: string, key: string, start: number, end: number) {
+  readRange(
+    bucket: string,
+    key: string,
+    start: number,
+    end: number,
+  ): Promise<Uint8Array | null> {
     const bytes = this.objects.get(`${bucket}/${key}`);
     if (this.failReads) return Promise.reject(new StorageUnavailableError());
     if (!bytes) return Promise.resolve(null);
