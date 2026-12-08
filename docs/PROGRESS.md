@@ -1,5 +1,13 @@
 # PROGRESS
 
+## C1-R2-F candidate list polish — 2026-12-08
+
+- Design review fixes on `tolkyu/c1-list-polish`: one-row desktop toolbar (search, five filters, «Лише резерв»), phone «Фільтри (n)» sheet (lazy, own Suspense), compact phone card meta, fixed «Резерв» badge, one tag plus «+N», one-line truncated vacancy, tabular dates, ICU plural counter, search-minimum hint with reserved space, rate-limit title and wait hint, «Не вдалося завантажити кандидатів», one NotFound panel with the way home.
+- Root causes: opening the lazy sheet suspended the page-level boundary, which hid the view and ran the access cleanup, so the list and the options were purged and re-read (own `Suspense` per lazy part fixes it); the review's «3 filters» shots were owner/vertical selects vanishing while the purged options re-read (layout is now latched).
+- «Лише резерв» shows only for roles with `candidate.read` scope GLOBAL, VERTICAL or OWN (`canSeeCandidatePool`); StageChip keeps dot plus icon (design-system chip contract, shared with the stepper).
+- `/candidates` initial JS 184.1 → 179.49 kB gzip (limit 180, headroom 0.5 kB); `/candidates/[candidateId]` 177.4 kB unchanged by this slice.
+- 66 candidate PNGs (6 roles list, loading, empty scope, filtered empty, rate limit, error, options error, too short, pager, sheet, closed, finance 404; light and dark, desktop and phone; theme pinned). B1b hydration harness not rerun: it needs a coordinator GO pinned to the old source hashes.
+
 ## C1-R2-B1b-1 virtualizer and CARD-T0/01 integrated — 2026-12-07
 
 - B1b-1 `95fe07a`: one persistent window virtualizer (all rows ≤100, overscan 8 above), keyed measured rows, generation reset, spacers colSpan 4/6, root-width-only observer. Review requested 2 anchor fixes (stale scrollOffset; anchor above the list); fixed with mutation-proven tests. Harness: 150/300 rows keep 12–26 DOM rows, End reaches the last row, breakpoint anchor ≤0.5 px with variable heights, overflow-anchor none, 0 shift, idle 0 rAF. 278 candidate unit tests.

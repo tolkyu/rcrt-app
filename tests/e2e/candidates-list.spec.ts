@@ -6,12 +6,18 @@ import {
   apiFilterOptions,
   candidateListRequests,
   candidateRows,
+  chooseFilter,
+  expectFilter,
+  filterBox,
+  filterSheet,
+  filtersButton,
+  loadFailedAlert,
   problem,
   resultsRegion,
   searchBox,
   shownNames,
-  stageFilter,
   text,
+  TOO_SHORT_HINT,
 } from '../support/candidate-list';
 import {
   E2E_ORIGIN,
@@ -20,7 +26,7 @@ import {
   type E2EUser,
 } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
-import { chooseOption, optionsOf } from '../support/select';
+import { optionsOf } from '../support/select';
 import { forEachTheme } from './screens';
 
 test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
@@ -223,23 +229,33 @@ test.describe('admin@demo', () => {
     expect(await shownNames(page, isMobile)).toEqual(
       expected.map((item) => item.fullName),
     );
-    await expect(stageFilter(page)).toHaveText(
+    await expectFilter(
+      page,
+      isMobile,
+      text.filterStage,
       messages.candidates.stages.POLYGRAPH,
     );
-    await chooseOption(
+    await chooseFilter(
       page,
-      stageFilter(page),
+      isMobile,
+      text.filterStage,
       messages.candidates.stages.OFFER,
     );
     await expect(page).toHaveURL(/\/candidates\?stage=OFFER$/);
     await page.reload();
-    await expect(stageFilter(page)).toHaveText(
+    await expectFilter(
+      page,
+      isMobile,
+      text.filterStage,
       messages.candidates.stages.OFFER,
     );
     await page.goto('/vacancies');
     await page.goBack();
     await expect(page).toHaveURL(/\/candidates\?stage=OFFER$/);
-    await expect(stageFilter(page)).toHaveText(
+    await expectFilter(
+      page,
+      isMobile,
+      text.filterStage,
       messages.candidates.stages.OFFER,
     );
   });
@@ -294,10 +310,13 @@ test.describe('admin@demo', () => {
     await openHydrated(page, '/candidates');
     await shownNames(page, isMobile);
     await searchBox(page).fill('Ме');
-    await expect(page.getByText(text.searchTooShort)).toBeVisible();
+    await expect(page.getByText(TOO_SHORT_HINT)).toBeVisible();
+    await expect(page.getByText(text.searchBlocked.title)).toBeVisible();
+    await expect(page.getByText(text.searchBlocked.tooShort)).toBeVisible();
     await page.waitForTimeout(600);
     expect(searches).toBe(0);
     await expect(candidateRows(page, isMobile)).toHaveCount(0);
+    await expect(page.getByText(/^Показано/)).toHaveCount(0);
   });
 
   test('shows the filtered empty state and «Скинути фільтри» restores the list from the first page', async ({
@@ -324,7 +343,8 @@ test.describe('admin@demo', () => {
       }),
     );
     await searchBox(page).fill('Мельник');
-    await expect(page.getByText(text.rateLimited)).toBeVisible();
+    await expect(page.getByText(text.rateLimited.title)).toBeVisible();
+    await expect(page.getByText(text.rateLimited.description)).toBeVisible();
     await expect(
       page.getByRole('button', { name: messages.common.retry }),
     ).toBeVisible();
@@ -341,17 +361,59 @@ test.describe('admin@demo', () => {
         ? route.fulfill(problem(422, 'VALIDATION_ERROR'))
         : route.fallback(),
     );
-    await chooseOption(page, stageFilter(page), messages.candidates.stages.NEW);
+    await chooseFilter(
+      page,
+      isMobile,
+      text.filterStage,
+      messages.candidates.stages.NEW,
+    );
     const retry = page.getByRole('button', { name: messages.common.retry });
+    await expect(loadFailedAlert(page)).toBeVisible();
     await expect(retry).toBeVisible();
+    if (!isMobile)
+      await expect(filterBox(page, text.filterVertical)).toHaveCount(1);
+    await expect(searchBox(page)).toBeVisible();
     failing = false;
     await retry.click();
     await expect(page).toHaveURL(/stage=NEW/);
     await expect(candidateRows(page, isMobile).first()).toBeVisible();
   });
 
+  test('shows a retry when the filter options cannot be loaded and keeps the toolbar steady [options failure]', async ({
+    page,
+    isMobile,
+  }) => {
+    await openHydrated(page, '/candidates');
+    await shownNames(page, isMobile);
+    let failing = true;
+    await page.route('**/api/v1/candidates/filter-options', (route) =>
+      failing
+        ? route.fulfill(problem(422, 'VALIDATION_ERROR'))
+        : route.fallback(),
+    );
+    await searchBox(page).fill('Мельник');
+    const retry = page.getByRole('button', { name: messages.common.retry });
+    await expect(loadFailedAlert(page)).toBeVisible();
+    await expect(retry).toBeVisible();
+    if (!isMobile) {
+      for (const label of [
+        text.filterStage,
+        text.filterVacancy,
+        text.filterOwner,
+        text.filterVertical,
+        text.filterSource,
+      ])
+        await expect(filterBox(page, label)).toHaveCount(1);
+    }
+    failing = false;
+    await retry.click();
+    await expect(loadFailedAlert(page)).toHaveCount(0);
+    await expect(candidateRows(page, isMobile).first()).toBeVisible();
+  });
+
   test('closes the view for a client read answered with 404 and asks the server once, without painting rows [denial]', async ({
     page,
+    isMobile,
   }) => {
     await openHydrated(page, '/candidates');
     let denied = false;
@@ -360,21 +422,40 @@ test.describe('admin@demo', () => {
       denied = true;
       return route.fulfill(problem(404, 'NOT_FOUND'));
     });
-    await chooseOption(page, stageFilter(page), messages.candidates.stages.NEW);
-    await expect(page.getByText(messages.errors.notFoundTitle)).toBeVisible();
+    await chooseFilter(
+      page,
+      isMobile,
+      text.filterStage,
+      messages.candidates.stages.NEW,
+    );
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: messages.errors.notFoundTitle,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: messages.states.toStart, exact: true }),
+    ).toHaveAttribute('href', '/');
     await expect(searchBox(page)).toHaveCount(0);
     await expect(page.getByRole('table')).toHaveCount(0);
   });
 
   test('a session that ended while the page was open reloads [401]', async ({
     page,
+    isMobile,
   }) => {
     await openHydrated(page, '/candidates');
     await page.route('**/api/v1/candidates?*', (route) =>
       route.fulfill(problem(401, 'SESSION_EXPIRED')),
     );
     const reloaded = page.waitForEvent('load');
-    await chooseOption(page, stageFilter(page), messages.candidates.stages.NEW);
+    await chooseFilter(
+      page,
+      isMobile,
+      text.filterStage,
+      messages.candidates.stages.NEW,
+    );
     await reloaded;
   });
 
@@ -397,7 +478,12 @@ test.describe('admin@demo', () => {
           : { items: first, nextCursor: 'sealed-test-cursor' },
       });
     });
-    await chooseOption(page, stageFilter(page), messages.candidates.stages.NEW);
+    await chooseFilter(
+      page,
+      isMobile,
+      text.filterStage,
+      messages.candidates.stages.NEW,
+    );
     await expect(candidateRows(page, isMobile)).toHaveCount(1);
     await page.getByRole('button', { name: text.loadMore }).click();
     await expect(candidateRows(page, isMobile)).toHaveCount(all.length);
@@ -405,9 +491,10 @@ test.describe('admin@demo', () => {
       0,
     );
     expect(cursors).toEqual([null, 'sealed-test-cursor']);
-    await chooseOption(
+    await chooseFilter(
       page,
-      stageFilter(page),
+      isMobile,
+      text.filterStage,
       messages.candidates.stages.OFFER,
     );
     await expect(page).toHaveURL(/stage=OFFER/);
@@ -426,11 +513,7 @@ test.describe('admin@demo', () => {
       /Крипто/.test(vertical.name),
     );
     expect(crypto).toBeDefined();
-    await chooseOption(
-      page,
-      page.getByLabel(text.filterVertical, { exact: true }),
-      crypto?.name ?? '',
-    );
+    await chooseFilter(page, isMobile, text.filterVertical, crypto?.name ?? '');
     await expect(page).toHaveURL(new RegExp(`vertical=${crypto?.id}`));
     const expected = await apiCandidates(page, `verticalId=${crypto?.id}`);
     await expect
@@ -452,7 +535,7 @@ test.describe('admin@demo', () => {
     await openHydrated(page, '/candidates');
     await searchBox(page).focus();
     await page.keyboard.press('Tab');
-    await expect(stageFilter(page)).toBeFocused();
+    await expect(filterBox(page, text.filterStage)).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(optionsOf(page).first()).toBeFocused();
     await page.keyboard.press('ArrowDown');
@@ -464,6 +547,60 @@ test.describe('admin@demo', () => {
     await page.keyboard.press('Space');
     await expect(page).toHaveURL(/pool=1/);
     await expect(poolBox).toBeChecked();
+  });
+
+  test('lays the search and every filter out in one toolbar on a desktop, with the same controls in a sheet on a phone [toolbar, sheet]', async ({
+    page,
+    isMobile,
+  }) => {
+    await openHydrated(page, '/candidates');
+    await shownNames(page, isMobile);
+    const labels = [
+      text.filterStage,
+      text.filterVacancy,
+      text.filterOwner,
+      text.filterVertical,
+      text.filterSource,
+    ];
+    if (!isMobile) {
+      await expect(filtersButton(page)).toBeHidden();
+      const tops = await Promise.all(
+        [searchBox(page), ...labels.map((label) => filterBox(page, label))].map(
+          async (field) => (await field.boundingBox())?.y ?? -1,
+        ),
+      );
+      expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
+      return;
+    }
+    for (const label of labels)
+      await expect(filterBox(page, label)).toBeHidden();
+    const button = filtersButton(page);
+    await button.click();
+    const sheet = filterSheet(page);
+    await expect(sheet).toBeVisible();
+    for (const label of labels)
+      await expect(filterBox(sheet, label)).toBeVisible();
+    for (let step = 0; step < 14; step += 1) {
+      await page.keyboard.press('Tab');
+      expect(
+        await sheet.evaluate((element) =>
+          element.contains(document.activeElement),
+        ),
+      ).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(button).toBeFocused();
+    await chooseFilter(
+      page,
+      isMobile,
+      text.filterStage,
+      messages.candidates.stages.OFFER,
+    );
+    await expect(page).toHaveURL(/stage=OFFER/);
+    await expect(
+      page.getByRole('button', { name: `${text.filtersButton} (1)` }),
+    ).toBeVisible();
   });
 
   test('meets WCAG 2.1 AA in both themes: list and filtered empty [UI-05]', async ({
@@ -512,11 +649,7 @@ test.describe('hr@demo with two verticals', () => {
     await openHydrated(page, '/candidates');
     expect(options.verticals.length).toBeGreaterThan(1);
     const chosen = options.verticals[0];
-    await chooseOption(
-      page,
-      page.getByLabel(text.filterVertical, { exact: true }),
-      chosen?.name ?? '',
-    );
+    await chooseFilter(page, isMobile, text.filterVertical, chosen?.name ?? '');
     const expected = await apiCandidates(page, `verticalId=${chosen?.id}`);
     await expect
       .poll(async () =>
