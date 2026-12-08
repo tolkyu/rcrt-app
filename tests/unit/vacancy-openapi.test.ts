@@ -203,6 +203,22 @@ describe('draft lifecycle contract [STORY-VAC-01-3, D92]', () => {
     },
   );
 
+  it('cloneVacancy is post /vacancies/{vacancyId}/clone, answers 201 and requires the Idempotency-Key', () => {
+    const found = byId('cloneVacancy');
+    expect(found).toMatchObject({
+      method: 'post',
+      path: '/vacancies/{vacancyId}/clone',
+    });
+    for (const status of ['201', '400', '401', '403', '404', '409', '429'])
+      expect(found.operation.responses, status).toHaveProperty(status);
+    expect(
+      found.operation.parameters
+        ?.filter((p) => p.in === 'header')
+        .map((p) => p.name),
+    ).toEqual(['X-CSRF-Protection', 'Idempotency-Key']);
+    expect(found.operation.requestBody).toBeUndefined();
+  });
+
   it('binds publish to the version the author last saw', () => {
     const ref = byId('publishVacancyDraft').operation.requestBody?.content[
       'application/json'
