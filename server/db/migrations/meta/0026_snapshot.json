@@ -1,6 +1,6 @@
 {
-  "id": "4204c3ec-3b31-4830-aa85-dbdeff0068f9",
-  "prevId": "286dae40-13be-445a-b8f7-481b72b76687",
+  "id": "db2c3cc9-413f-4317-bf08-5b7da18fe363",
+  "prevId": "4513d4a6-82db-47cf-ae78-12da279fac7f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1813,6 +1813,165 @@
         "candidate_soft_delete_chk": {
           "name": "candidate_soft_delete_chk",
           "value": "(\"app\".\"candidate\".\"deleted_at\" IS NULL) = (\"app\".\"candidate\".\"deleted_by\" IS NULL) AND (\"app\".\"candidate\".\"deleted_at\" IS NULL OR \"app\".\"candidate\".\"delete_reason\" IS NOT NULL OR \"app\".\"candidate\".\"purged_at\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "app.candidate_file": {
+      "name": "candidate_file",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "candidate_id": {
+          "name": "candidate_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_object_id": {
+          "name": "file_object_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deleted_by": {
+          "name": "deleted_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "delete_reason": {
+          "name": "delete_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "candidate_file_candidate_idx": {
+          "name": "candidate_file_candidate_idx",
+          "columns": [
+            {
+              "expression": "candidate_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"app\".\"candidate_file\".\"deleted_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "candidate_file_candidate_id_candidate_id_fk": {
+          "name": "candidate_file_candidate_id_candidate_id_fk",
+          "tableFrom": "candidate_file",
+          "tableTo": "candidate",
+          "schemaTo": "app",
+          "columnsFrom": ["candidate_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "candidate_file_file_object_id_file_object_id_fk": {
+          "name": "candidate_file_file_object_id_file_object_id_fk",
+          "tableFrom": "candidate_file",
+          "tableTo": "file_object",
+          "schemaTo": "app",
+          "columnsFrom": ["file_object_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "candidate_file_created_by_app_user_id_fk": {
+          "name": "candidate_file_created_by_app_user_id_fk",
+          "tableFrom": "candidate_file",
+          "tableTo": "app_user",
+          "schemaTo": "app",
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "candidate_file_deleted_by_app_user_id_fk": {
+          "name": "candidate_file_deleted_by_app_user_id_fk",
+          "tableFrom": "candidate_file",
+          "tableTo": "app_user",
+          "schemaTo": "app",
+          "columnsFrom": ["deleted_by"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "candidate_file_object_uq": {
+          "name": "candidate_file_object_uq",
+          "nullsNotDistinct": false,
+          "columns": ["file_object_id"]
+        },
+        "candidate_file_version_uq": {
+          "name": "candidate_file_version_uq",
+          "nullsNotDistinct": false,
+          "columns": ["candidate_id", "kind", "version"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "candidate_file_version_chk": {
+          "name": "candidate_file_version_chk",
+          "value": "\"app\".\"candidate_file\".\"version\" > 0"
+        },
+        "candidate_file_soft_delete_chk": {
+          "name": "candidate_file_soft_delete_chk",
+          "value": "(\"app\".\"candidate_file\".\"deleted_at\" IS NULL) = (\"app\".\"candidate_file\".\"deleted_by\" IS NULL) AND (\"app\".\"candidate_file\".\"deleted_at\" IS NULL OR length(trim(coalesce(\"app\".\"candidate_file\".\"delete_reason\", ''))) > 0) AND (\"app\".\"candidate_file\".\"kind\" <> 'CV' OR \"app\".\"candidate_file\".\"deleted_at\" IS NULL)"
         }
       },
       "isRLSEnabled": true
