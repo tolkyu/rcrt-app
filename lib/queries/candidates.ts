@@ -9,7 +9,6 @@ import { queryKeys } from '@/lib/query-keys';
 import type { CandidatePage } from '@/lib/schemas/candidate';
 import { retryServerErrors } from './vacancy-detail';
 
-/** First page param is `null` (JSON-safe), so a server-seeded page hydrates as page one. */
 export const candidatesQuery = (filters: CandidateListFilters, q?: string) =>
   infiniteQueryOptions({
     queryKey: q

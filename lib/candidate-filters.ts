@@ -7,7 +7,6 @@ import type { CandidateFilters } from './schemas/candidate';
 type ApplicationStage = (typeof APPLICATION_STAGES)[number];
 type SourceChannel = (typeof CANDIDATE_SOURCE_CHANNELS)[number];
 
-/** The page offers one value per select; the API accepts lists, so `candidateApiFilters` widens them. */
 export interface CandidatePageFilters {
   readonly stage?: ApplicationStage;
   readonly vacancyId?: string;
@@ -45,7 +44,6 @@ const id = (source: SearchSource, key: string): string | undefined => {
   return value && UUID.test(value) ? value.toLowerCase() : undefined;
 };
 
-/** Page URLs drop malformed values; the public API independently rejects them. */
 export function parseCandidatePageFilters(
   source: SearchSource,
 ): CandidatePageFilters {
@@ -98,7 +96,6 @@ export function withCandidateFilters(
 export const hasCandidateFilters = (filters: CandidatePageFilters): boolean =>
   Object.keys(filters).length > 0;
 
-/** ADR-021 B-2: partial-scope readers cannot filter by a hidden pool status. */
 export const withoutHiddenPoolFilter = (
   filters: CandidatePageFilters,
   canFilterPool: boolean,
@@ -118,7 +115,6 @@ export function candidateApiFilters(
   };
 }
 
-/** Query string of `GET /candidates`; the search text never reaches it. */
 export function candidateListQuery(
   filters: CandidateListFilters,
   cursor: string | null,

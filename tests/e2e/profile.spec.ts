@@ -113,7 +113,6 @@ for (const role of NON_ADMIN_ROLES) {
   });
 }
 
-/** Sessions and sign-in history come from the fixture, the rest (name, roles, 2FA) is the live seed. */
 async function captureProfiles(
   page: Page,
   testInfo: TestInfo,

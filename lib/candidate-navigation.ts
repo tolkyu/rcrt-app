@@ -4,7 +4,6 @@ import {
   type CandidatePageFilters,
 } from './candidate-filters';
 
-/** Reads the live URL so two quick filter changes never overwrite each other. */
 export function navigateCandidates(
   update: (current: CandidatePageFilters) => CandidatePageFilters,
   mode: 'pushState' | 'replaceState' = 'replaceState',

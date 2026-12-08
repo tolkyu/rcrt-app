@@ -20,7 +20,6 @@ const demoEmail = (project: string) =>
     ? 'recruiter2.gambling@demo'
     : 'recruiter1.gambling@demo';
 
-/** Desktop and mobile use different seeded users, so name edits never collide. */
 const test = base.extend({
   storageState: async ({ isMobile }, provide) =>
     provide(

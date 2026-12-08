@@ -3,7 +3,6 @@ import {
   parseCandidatePageFilters,
 } from './candidate-filters';
 
-/** Callers run safeNextPath on the full original first; this only reduces an accepted target. */
 export function canonicalCandidateReturnPath(value: string): string | null {
   const fragment = value.indexOf('#');
   const target = fragment === -1 ? value : value.slice(0, fragment);

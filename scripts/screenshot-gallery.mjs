@@ -22,7 +22,6 @@ const STYLE =
   'body{margin:32px;background:#f8fafc;color:#0f172a;font:16px/1.5 system-ui}section{margin:40px 0}.screen{margin:0;font-size:14px;font-weight:600;color:#475569}h2{margin:16px 0 8px;font-size:20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}figure{margin:0}img{width:100%;border:1px solid #94a3b8;border-radius:12px}figcaption{padding:8px 0}nav ul{columns:2 320px;padding-left:20px}a{color:#4338ca}';
 
 const capitalize = (text) => text[0].toLocaleUpperCase('uk') + text.slice(1);
-/** «Історія · телефон · темна»; a screen with one state is captioned by viewport and theme only (SHOT-GAL-01). */
 const caption = (label, variant) => {
   const [viewport, theme] = variant.split('-');
   return capitalize(
@@ -36,7 +35,6 @@ const html = (title, body) => `<!doctype html>
 <h1>${title}</h1>
 ${body}</html>\n`;
 
-/** Screen → states; `file` is the name stem without `-<viewport>-<theme>.png`. */
 const groups = [
   {
     screen: 'Вхід і публічні сторінки',
@@ -432,7 +430,6 @@ const groups = [
 const VAC = 'phase-2';
 const LIGHT = ['desktop-light'];
 const BOTH = ['desktop-light', 'mobile-light'];
-/** Phase-2 «Вакансії» (V1): the shots are taken by tests/e2e/vacancies-screens.spec.ts. */
 const groups2 = [
   ...[
     ['admin', 'Адміністратор'],
@@ -1207,7 +1204,6 @@ const POSITION_ROLES = {
   admin: 'Адміністратор',
   'head-recruiter': 'Керівник рекрутингу',
 };
-/** `33-<role>-positions-<state>`: the shots are taken by tests/e2e/positions-screens.spec.ts. */
 const positionState = (role, state, heading) => ({
   file: `33-${role}-positions-${state}`,
   label: POSITION_ROLES[role],
@@ -1234,7 +1230,6 @@ groups2.push({
   ],
 });
 
-/** «Довідник посад» (V2a T3, D76): Admin and Head Recruiter; data is a fixed Ukrainian catalog served to the page, not the shared database. */
 groups2.push(
   {
     screen: 'Довідник посад — список',
@@ -1402,7 +1397,6 @@ const dialogState = (state, heading, variants) => ({
   ...(variants ? { variants } : {}),
 });
 
-/** Dev gallery `/dev/ui` (UI foundation F8): the shots are taken by tests/dev-ui/dialog-screens.spec.ts. */
 groups2.push(
   {
     screen: 'Каркас інтерфейсу — діалоги',
@@ -1863,7 +1857,6 @@ const listed = {
   foundation: new Set(),
 };
 const anchor = (file) => `s-${file}`;
-/** Phase-1 shots are copied to latest/; shots of another folder are linked with `../<dir>/` when `linkOut`. */
 const figures = (
   { file, label, heading, dir = 'phase-1', variants = STANDARD },
   linkOut,
@@ -1913,7 +1906,6 @@ ${tableOfContents(groups2)}
 </ul></nav>`;
 const sections = sectionsOf(groups);
 const sections2 = sectionsOf(groups2);
-/** SHOT-GAL-01: every PNG on disk is in the gallery, and every gallery entry is on disk. */
 for (const [dir, names] of Object.entries(listed)) {
   const unlisted = readdirSync(`screenshots/${dir}`).filter(
     (name) => name.endsWith('.png') && !names.has(name),
