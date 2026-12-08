@@ -770,7 +770,7 @@ const groups2 = [
         dir: VAC,
         variants: STANDARD,
         heading:
-          'Кандидати — не вдалося завантажити значення фільтрів: помилка з повтором, панель фільтрів на місці',
+          'Кандидати — «Не вдалося завантажити фільтри»: власне повідомлення з поясненням і повтором, панель фільтрів на місці',
       },
       {
         file: '64-admin-candidates-search-too-short',
@@ -786,6 +786,29 @@ const groups2 = [
         dir: VAC,
         variants: STANDARD,
         heading: 'Кандидати — лічильник і кнопка «Показати ще»',
+      },
+      {
+        file: '65-admin-candidates-pager-21',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Кандидати — 21 рядок завантажено: «Показано 21 кандидата» і кнопка «Показати ще»',
+      },
+      {
+        file: '66-admin-candidates-filters-applied',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: ['mobile-light', 'mobile-dark'],
+        heading:
+          'Кандидати — на телефоні кнопка показує кількість застосованих фільтрів «Фільтри (2)»; «Скинути фільтри» стоїть у рядку підказки',
+      },
+      {
+        file: '66-admin-candidates-filter-sheet-active',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: ['mobile-light', 'mobile-dark'],
+        heading: 'Кандидати — нижня панель фільтрів із вибраними значеннями',
       },
       {
         file: '66-admin-candidates-filter-sheet',
