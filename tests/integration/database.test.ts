@@ -717,6 +717,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       application: ['INSERT', 'SELECT'],
       audit_log: appendOnly,
       candidate: ['INSERT', 'SELECT'],
+      candidate_file: ['INSERT', 'SELECT'],
       candidate_vertical_transfer: ['SELECT'],
       change_feed: readWrite,
       entity_event: appendOnly,

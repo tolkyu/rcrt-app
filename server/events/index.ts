@@ -119,6 +119,9 @@ export const EVENT_PAYLOADS = {
       sourcerId: id,
     })
     .strict(),
+  'candidate.file_uploaded': z
+    .object({ kind: z.enum(['CV', 'ATTACHMENT']), version: z.int().positive() })
+    .strict(),
   'application.created': z
     .object({
       vacancyId: id,

@@ -102,3 +102,10 @@ export class UserActivationIncompleteError extends DomainError {
     super(code);
   }
 }
+
+export class StorageUnavailableError extends DomainError {
+  readonly status = 503;
+  constructor() {
+    super('STORAGE_UNAVAILABLE');
+  }
+}
