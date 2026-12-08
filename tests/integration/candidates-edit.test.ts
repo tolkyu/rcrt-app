@@ -660,7 +660,7 @@ describe('PATCH /api/v1/candidates/{candidateId} over HTTP [STORY-CAND-01-2, CAN
   });
 });
 
-const APPLICATION_ONLY_RECRUITER_MAY_EDIT = true;
+const APPLICATION_ONLY_RECRUITER_MAY_EDIT = false;
 
 describe('Recruiter edit scope through an application only [authz-matrix candidate.update, OWN]', () => {
   it('a Recruiter who owns an application on a colleague candidate, and is neither its sourcer nor its owner, is answered per APPLICATION_ONLY_RECRUITER_MAY_EDIT', async () => {

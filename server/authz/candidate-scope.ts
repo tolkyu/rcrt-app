@@ -128,8 +128,18 @@ export function candidateReadWhere(ctx: AuthContext): SQL {
   )!;
 }
 
+const candidateEditScope = {
+  resource: 'candidate',
+  VERTICAL: candidateScope.VERTICAL,
+  OWN: (args) =>
+    and(
+      inArray(candidate.verticalId, verticalsOf(args)),
+      or(eq(candidate.sourcerId, args.me), eq(candidate.ownerId, args.me)),
+    )!,
+} satisfies ScopeAdapter<'candidate'>;
+
 export function candidateUpdateWhere(ctx: AuthContext): SQL {
-  return scopeWhere(ctx, 'candidate.update', candidateScope);
+  return scopeWhere(ctx, 'candidate.update', candidateEditScope);
 }
 
 export function candidateContactsWhere(ctx: AuthContext): SQL | null {
