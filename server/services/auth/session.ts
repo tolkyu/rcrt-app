@@ -3,7 +3,7 @@ import type { AuthContext } from '@/server/authz/context';
 import { writeAudit } from '@/server/audit';
 import type { AuthClient } from '@/server/auth/client';
 import type { AuthCookieStore } from '@/server/auth/cookies';
-import { safeNextPath } from '@/server/auth/safe-redirect';
+import { safeReturnPath } from '@/server/auth/safe-redirect';
 import {
   SESSION_ABSOLUTE_MS,
   SESSION_IDLE_MS,
@@ -38,7 +38,6 @@ import type { AuthDependencies } from './deps';
 
 export type { SessionMethod };
 
-/** Audit row for a refused sign-in: reason codes only, never the email, token or IP in details (T4-K02). */
 export async function auditLoginFailure(
   ctx: SystemContext,
   method: SessionMethod,
@@ -54,7 +53,6 @@ export async function auditLoginFailure(
   });
 }
 
-/** Rate-limited sign-in attempts are audited as DENIED before the neutral 429 goes out (T4-I01). */
 export async function withRateLimitAudit<T>(
   ctx: SystemContext,
   method: SessionMethod,
@@ -78,20 +76,14 @@ function failureReason(error: unknown): string {
   return 'TOKEN_REJECTED';
 }
 
-/** First page after sign-in: MFA when Admin/Finance grants are withheld, otherwise a safe `next` (DG-15). */
 export function postSignInPath(
   auth: AuthContext,
   next?: string | null,
 ): string {
   if (auth.mfaRequired) return '/mfa/verify';
-  return safeNextPath(next, '/');
+  return safeReturnPath(next, '/');
 }
 
-/**
- * Turns a fresh Supabase session into an app session: the token is re-verified, the principal checked
- * against the DB, `user_session` and login history written, and only then are cookies committed.
- * On any failure the Supabase session is deleted and no cookie is set (T4-C08).
- */
 export async function establishSession(
   deps: AuthDependencies,
   ctx: SystemContext,
@@ -100,7 +92,6 @@ export async function establishSession(
     readonly method: SessionMethod;
     readonly cookies: AuthCookieStore;
     readonly client: AuthClient;
-    /** Dev login only: the server itself completed the TOTP step on this aal2 session. */
     readonly mfaVerified?: boolean;
   },
 ): Promise<{ auth: AuthContext; identity: VerifiedIdentity }> {
@@ -164,7 +155,6 @@ export async function establishSession(
   }
 }
 
-/** Ends the current session server-side (the Supabase row is deleted) and always clears cookies (T4-B08, SEC-T4-06). */
 export async function logout(
   deps: AuthDependencies,
   ctx: SystemContext,
@@ -208,7 +198,6 @@ export async function logout(
   return { redirectTo: '/login' };
 }
 
-/** «Завершити всі інші»: other sessions die on their next request, this one stays (T4-B07). */
 export async function endOtherSessions(
   ctx: RequestContext,
 ): Promise<{ count: number }> {
@@ -238,7 +227,6 @@ export async function endOtherSessions(
   });
 }
 
-/** MFA reset only (SEC-ACT-02): deactivation must go through the user-lock-serialized user-activation service. */
 export async function revokeMfaResetSessions(
   ctx: WriteContext,
   userId: string,
@@ -252,10 +240,6 @@ export async function revokeMfaResetSessions(
   return { count };
 }
 
-/**
- * Local revocation stays in the caller's transaction; lifecycle callers contact GoTrue before deleting Auth rows.
- * No audit row when nothing was open (reactivation, deactivation retry), so the log records real revocations only.
- */
 export async function revokeUserSessions(
   ctx: WriteContext,
   user: { id: string; authUserId: string | null },
@@ -305,7 +289,6 @@ type HistoryAction =
 const historyAction = (action: string) =>
   action.slice('auth.'.length) as HistoryAction;
 
-/** Own login history, newest first; the cursor is the last row's `(occurred_at, id)` (AUD-3). */
 export async function listMyLoginHistory(
   ctx: RequestContext,
   input: { cursor?: string | undefined; limit: number },

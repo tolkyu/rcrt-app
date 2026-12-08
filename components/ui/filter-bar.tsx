@@ -8,16 +8,33 @@ import {
 } from 'react';
 import { cn } from '@/lib/utils';
 
-/** Grid contract: one column on mobile; at md+ search 2fr | select 1fr, full-width children (chips) add `md:col-span-2`. */
 export function FilterBar({
   label,
   children,
   reset,
+  toolbar = false,
+  footer,
 }: {
   label: string;
   children: ReactNode;
   reset?: ReactNode;
+  toolbar?: boolean;
+  footer?: ReactNode;
 }) {
+  if (toolbar)
+    return (
+      <section
+        aria-label={label}
+        data-slot="filter-bar"
+        className="mb-4 min-w-0"
+      >
+        <div className="flex min-w-0 flex-wrap items-end gap-3">
+          {children}
+          {reset}
+        </div>
+        {footer}
+      </section>
+    );
   return (
     <section aria-label={label} data-slot="filter-bar" className="mb-4 min-w-0">
       <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -28,7 +45,6 @@ export function FilterBar({
   );
 }
 
-/** Keep controls and preview outside this region so a slow filter dims only its results. */
 export function FilterBarResults({
   busy = false,
   className,
