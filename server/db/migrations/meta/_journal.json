@@ -143,10 +143,17 @@
       "breakpoints": true
     },
     {
-      "idx": 20,
+      "idx": 22,
       "version": "7",
-      "when": 1796738721596,
-      "tag": "0021_cv_file_upload",
+      "when": 1796724425875,
+      "tag": "0022_candidate_former_employee",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796739872260,
+      "tag": "0024_cv_file_upload",
       "breakpoints": true
     }
   ]

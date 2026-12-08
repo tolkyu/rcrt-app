@@ -707,7 +707,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
     expect(publicGrants).toHaveLength(0);
   });
 
-  it('grants each role exactly the designed privileges on app objects, candidate insert from 0018 and edit columns from 0019 [DG-17, DG-22, VIS-01, CAND-01]', async () => {
+  it('grants each role exactly the designed privileges on app objects, candidate insert from 0018, edit columns from 0019 and flag columns from 0022 [DG-17, DG-22, VIS-01, CAND-01]', async () => {
     const readWrite = ['DELETE', 'INSERT', 'SELECT', 'UPDATE'];
     const appendOnly = ['INSERT', 'SELECT'];
     const noDelete = ['INSERT', 'SELECT', 'UPDATE'];
@@ -782,6 +782,8 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       'candidate.email|app_rw|UPDATE',
       'candidate.expected_salary_currency|app_rw|UPDATE',
       'candidate.expected_salary_minor|app_rw|UPDATE',
+      'candidate.former_employee_left_on|app_rw|UPDATE',
+      'candidate.former_employee|app_rw|UPDATE',
       'candidate.full_name|app_rw|UPDATE',
       'candidate.linkedin_normalized|app_rw|UPDATE',
       'candidate.linkedin_url|app_rw|UPDATE',

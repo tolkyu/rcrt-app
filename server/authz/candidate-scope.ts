@@ -142,6 +142,10 @@ export function candidateUpdateWhere(ctx: AuthContext): SQL {
   return scopeWhere(ctx, 'candidate.update', candidateEditScope);
 }
 
+export function candidateFlagSetWhere(ctx: AuthContext): SQL {
+  return scopeWhere(ctx, 'candidate.bonus_flags.set', candidateEditScope);
+}
+
 export function candidateFileScopes(ctx: AuthContext) {
   return {
     read: candidateReadWhere(ctx),

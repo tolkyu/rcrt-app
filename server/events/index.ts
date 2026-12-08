@@ -123,6 +123,12 @@ export const EVENT_PAYLOADS = {
   'candidate.updated': z
     .object({ fields: z.array(z.enum(CANDIDATE_EDIT_FIELDS)).min(1) })
     .strict(),
+  'candidate.flag_set': z
+    .object({ flag: z.literal('FORMER_EMPLOYEE') })
+    .strict(),
+  'candidate.flag_cleared': z
+    .object({ flag: z.literal('FORMER_EMPLOYEE') })
+    .strict(),
   'vacancy.deleted': empty,
   'position.created': empty,
   'position.renamed': empty,
