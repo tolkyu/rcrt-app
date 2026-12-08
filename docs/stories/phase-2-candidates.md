@@ -521,6 +521,8 @@ As a **Head Recruiter, Admin or Recruiter who may create vacancies**, I want to 
 - Given the clone, Then `vacancy.cloned` (ADR-003; payload ids only) on the original and the copy, `vacancy.created` on the copy, one audit row, one transaction.
 - (negative) Clone = `vacancy.read` on the source and `vacancy.create` in the vertical (authz matrix, no separate code): Team Lead, HR, Head HR → 403; Finance 404; a source the actor cannot read, or someone else's `DRAFT` → 404; Head Recruiter of another vertical → 404; Admin at `aal1` → 401 `MFA_REQUIRED`.
 
+**Implemented (API, VAC-05-1):** `POST /api/v1/vacancies/{vacancyId}/clone` (Idempotency-Key, 30 writes/min and the daily creation cap, draft cap 409). Copied: title, position (an inactive one too, replaced in the form before publishing), headcount, level, work format, employment type, location, salary range and currency, description and requirements; probation days only for a caller with `vacancy.probation_length.set` in the vertical (D77/D115), else 90. Not copied: status, urgency (normal), Team Lead, recruiters (a Recruiter is auto-assigned like on creation), dates, applications, counters, history. Draft rules of D92 win over «one audit row»: no audit row, `vacancy.created` and `vacancy.cloned {sourceVacancyId}` on the draft only (no vertical), nothing is written on the original so the private draft stays invisible. No `cloned_from_vacancy_id` column yet: the reference lives in the event.
+
 **Copy (proposed):** `vacancies.actions.clone` «Клонувати». **Edges:** source soft-deleted → 404; numbers never reused; clone of a `CANCELLED` vacancy is allowed (ARCH-02 lists closed vacancies as cloneable).
 
 ### STORY-ARCH-03-1: Delete a vacancy with active applications (ARCH-03, D13)
