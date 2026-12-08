@@ -1496,6 +1496,7 @@
         "position": "Посада",
         "vacancy": "Вакансія",
         "candidate": "Кандидат",
+        "application": "Кандидатура",
         "settings": "Налаштування"
       },
       "actionGroups": {
@@ -1540,6 +1541,9 @@
           "renamed": "Перейменовано посаду",
           "deactivated": "Деактивовано посаду",
           "reactivated": "Відновлено посаду"
+        },
+        "application": {
+          "created": "Кандидата додано до вакансії"
         },
         "candidate": {
           "created": "Створено кандидата",

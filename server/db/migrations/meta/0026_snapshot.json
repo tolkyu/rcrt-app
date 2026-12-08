@@ -1,6 +1,6 @@
 {
-  "id": "8d0505c2-018d-484d-92ec-9f2117eb9980",
-  "prevId": "30aaa257-103d-4131-8ec4-d8e7b50feaeb",
+  "id": "4204c3ec-3b31-4830-aa85-dbdeff0068f9",
+  "prevId": "286dae40-13be-445a-b8f7-481b72b76687",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4737,6 +4737,70 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "app.vacancy_stage_count": {
+      "name": "vacancy_stage_count",
+      "schema": "app",
+      "columns": {
+        "vacancy_id": {
+          "name": "vacancy_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stage": {
+          "name": "stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "vacancy_stage_count_vacancy_id_vacancy_id_fk": {
+          "name": "vacancy_stage_count_vacancy_id_vacancy_id_fk",
+          "tableFrom": "vacancy_stage_count",
+          "tableTo": "vacancy",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "vacancy_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "vacancy_stage_count_vacancy_id_stage_pk": {
+          "name": "vacancy_stage_count_vacancy_id_stage_pk",
+          "columns": [
+            "vacancy_id",
+            "stage"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "vacancy_stage_count_stage_chk": {
+          "name": "vacancy_stage_count_stage_chk",
+          "value": "\"app\".\"vacancy_stage_count\".\"stage\" IN ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION','PROBATION_PASSED','REJECTED','WITHDRAWN','PROBATION_FAILED')"
+        },
+        "vacancy_stage_count_count_chk": {
+          "name": "vacancy_stage_count_count_chk",
+          "value": "\"app\".\"vacancy_stage_count\".\"count\" >= 0"
+        }
+      },
       "isRLSEnabled": true
     },
     "app.vertical": {

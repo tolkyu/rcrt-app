@@ -1,0 +1,174 @@
+[
+  {
+    "operation": "createApplication",
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-create-application-0001"
+    },
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "createApplication",
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-create-application-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createApplication",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-create-application-0003"
+    },
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "createApplication",
+    "name": "HR cannot add a candidate to a vacancy",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-create-application-0004"
+    },
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "createApplication",
+    "name": "Team Lead cannot add a candidate to a vacancy",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-create-application-0005"
+    },
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "createApplication",
+    "name": "a client-set stage or source is refused",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-create-application-0006"
+    },
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781",
+      "stage": "POLYGRAPH",
+      "sourceType": "ROUTED"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "createApplication",
+    "name": "malformed ids are field errors",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-create-application-0007"
+    },
+    "body": {
+      "candidateId": "x",
+      "vacancyId": "y"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.candidateId",
+        "code": "invalid_format"
+      },
+      {
+        "path": "body.vacancyId",
+        "code": "invalid_format"
+      }
+    ]
+  },
+  {
+    "operation": "createApplication",
+    "name": "a candidate of another vertical is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-create-application-0008"
+    },
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "vacancyId": "655f15a1-fdc6-4639-aeab-495eb9b6b08e"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createApplication",
+    "name": "a vacancy of another vertical is 404 for the Head Recruiter of Гемблінг",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-create-application-0009"
+    },
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "vacancyId": "655f15a1-fdc6-4639-aeab-495eb9b6b08e"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createApplication",
+    "name": "a vacancy on hold is 409",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-create-application-0010"
+    },
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "vacancyId": "5790561b-a80f-4a69-ad8f-a818438102bf"
+    },
+    "status": 409,
+    "code": "VACANCY_NOT_OPEN"
+  },
+  {
+    "operation": "createApplication",
+    "name": "a candidate with an active application in the position group is 409 and names the readable vacancy",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-create-application-0011"
+    },
+    "body": {
+      "candidateId": "1986616a-76b8-4cfc-ad85-8b1fcdc8f158",
+      "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781"
+    },
+    "status": 409,
+    "code": "ACTIVE_APPLICATION_IN_GROUP",
+    "details": {
+      "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781"
+    }
+  }
+]
