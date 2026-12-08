@@ -146,4 +146,49 @@ describe('candidates list skeleton [CAND-04, PERF-02/03/05]', () => {
       expect(holder?.className).toContain(token);
     }
   });
+  it('shows one «Резерв» on a card: the badge is left out when a visible tag says the same, and the tag stays', () => {
+    const badges = (host: Element, selector: string) =>
+      [...host.querySelectorAll(`${selector} [data-slot="badge"]`)].map(
+        (badge) => badge.textContent,
+      );
+    const same = html(
+      createElement(CandidatesList, {
+        items: [{ ...item, tags: ['Facebook', ' резерв '] }],
+      }),
+    );
+    expect(badges(same, 'ul[data-list-presentation="cards"]')).toEqual([
+      'Facebook',
+      ' резерв ',
+    ]);
+    const other = html(
+      createElement(CandidatesList, {
+        items: [{ ...item, tags: ['Facebook'] }],
+      }),
+    );
+    expect(badges(other, 'ul[data-list-presentation="cards"]')).toEqual([
+      messages.candidates.list.badge.pool,
+      'Facebook',
+    ]);
+    expect(badges(same, 'table tbody')).toContain(
+      messages.candidates.list.badge.pool,
+    );
+  });
+
+  it('truncates the role line of a candidate on one line and keeps the full text in a title', () => {
+    const host = html(
+      createElement(CandidatesList, {
+        items: [
+          {
+            ...item,
+            currentTitle: 'Performance-/маркетологія',
+            currentCompany: 'BetMedia',
+          },
+        ],
+      }),
+    );
+    const role = host.querySelector('table tbody th p');
+    expect(role?.classList.contains('truncate')).toBe(true);
+    expect(role?.getAttribute('title')).toBe(role?.textContent);
+    expect(role?.textContent).toContain('Performance-/маркетологія');
+  });
 });

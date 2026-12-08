@@ -1,6 +1,5 @@
 import { CANDIDATE_SEARCH_MAX, parseCandidateSearch } from './candidate-search';
-import { trimmedTextLength } from './text-length';
-import { hasNoNul } from './vacancy-filters';
+import { hasNoNul } from './no-nul';
 
 export type CandidateSearchInput =
   | { readonly kind: 'NONE' }
@@ -8,19 +7,17 @@ export type CandidateSearchInput =
   | { readonly kind: 'TOO_LONG' }
   | { readonly kind: 'READY'; readonly q: string };
 
-/** D143: use the server parser so UI search minimums stay in sync. */
 export function classifyCandidateSearchInput(
   text: string,
 ): CandidateSearchInput {
   const q = text.trim();
   if (!q) return { kind: 'NONE' };
-  if (trimmedTextLength(q) > CANDIDATE_SEARCH_MAX) return { kind: 'TOO_LONG' };
+  if (Array.from(q).length > CANDIDATE_SEARCH_MAX) return { kind: 'TOO_LONG' };
   if (!hasNoNul(q) || parseCandidateSearch(q).kind === 'TOO_SHORT')
     return { kind: 'TOO_SHORT' };
   return { kind: 'READY', q };
 }
 
-/** ADR-021 B-6: cyrb53 is an in-memory discriminator, not encryption or a collision guarantee. */
 export function candidateSearchKey(q: string): string {
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;

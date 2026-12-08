@@ -8,7 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { createElement, useSyncExternalStore } from 'react';
+import { createElement, Suspense, useSyncExternalStore } from 'react';
 import {
   afterEach,
   beforeAll,
@@ -84,6 +84,11 @@ const options = {
   owners: [],
   vacancies: [],
 };
+const twoVerticals = {
+  ...options,
+  verticals: [...options.verticals, { id: OTHER, name: 'Інша вертикаль' }],
+};
+let optionsBody: typeof options = options;
 type Read = 'list' | 'search' | 'options' | 'next';
 const readOf = (url: string, init?: RequestInit): Read =>
   url.endsWith('filter-options')
@@ -97,6 +102,7 @@ const held: { read: Read; resolve: (response: Response) => void }[] = [];
 let hold: Read | null = null;
 let failing: { read: Read; status: number; code: string } | null = null;
 let cursor: string | null = null;
+let emptyList = false;
 const bodies: { read: Read; url: string; body: string }[] = [];
 const fetchMock = vi.fn<typeof fetch>();
 let client: QueryClient;
@@ -104,7 +110,7 @@ let client: QueryClient;
 const response = (read: Read, body: string) =>
   Response.json(
     read === 'options'
-      ? options
+      ? optionsBody
       : read === 'next'
         ? { items: [item(OTHER, 'Другий кандидат')], nextCursor: null }
         : read === 'search'
@@ -119,9 +125,11 @@ const response = (read: Read, body: string) =>
             }
           : {
               ...base(cursor),
-              items: body.includes('ownerId')
-                ? [item(OTHER, 'Фільтрований кандидат')]
-                : base(cursor).items,
+              items: emptyList
+                ? []
+                : body.includes('ownerId')
+                  ? [item(OTHER, 'Фільтрований кандидат')]
+                  : base(cursor).items,
             },
   );
 
@@ -144,6 +152,8 @@ beforeEach(() => {
   hold = null;
   failing = null;
   cursor = null;
+  emptyList = false;
+  optionsBody = options;
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   fetchMock.mockImplementation((url, init) => {
     const read = readOf(String(url), init);
@@ -183,11 +193,15 @@ const view = (patch: { canFilterPool?: boolean } = {}) =>
           states: messages.states,
           candidates: messages.candidates,
         },
-        children: createElement(CandidatesView, {
-          grants,
-          canSearchContacts: true,
-          canFilterPool: patch.canFilterPool ?? true,
-        }),
+        children: createElement(
+          Suspense,
+          { fallback: 'page fallback' },
+          createElement(CandidatesView, {
+            grants,
+            canSearchContacts: true,
+            canFilterPool: patch.canFilterPool ?? true,
+          }),
+        ),
       }),
     }),
   );
@@ -363,6 +377,11 @@ describe('candidate list consumer [C1-R2-B3]', () => {
       name: messages.common.retry,
     });
     expect(screen.queryByText('Базовий кандидат')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain(
+      copy.optionsFailed.title,
+    );
+    expect(screen.getByRole('searchbox')).toBeTruthy();
+    expect(screen.getAllByRole('combobox').length).toBeGreaterThanOrEqual(3);
     failing = null;
     fireEvent.click(retry);
     await screen.findByText('Базовий кандидат');
@@ -417,5 +436,123 @@ describe('candidate list consumer [C1-R2-B3]', () => {
     expect(bodies).toHaveLength(before);
     expect(screen.queryByText('Базовий кандидат')).toBeNull();
     expect(screen.queryByText(copy.empty.title)).toBeNull();
+  });
+
+  it('explains a blocked search in the results area, reserves the hint line and resets the input', async () => {
+    view();
+    await screen.findByText('Базовий кандидат');
+    search('а');
+    await settle();
+    expect(screen.getByText(copy.searchBlocked.title)).toBeTruthy();
+    expect(screen.getByText(copy.searchBlocked.tooShort)).toBeTruthy();
+    const hint = document.getElementById('candidates-search-hint');
+    expect(hint?.textContent).toBe(
+      'Введіть щонайменше 3 символи, для телефону — 5 цифр.',
+    );
+    expect(hint?.classList.contains('min-h-5')).toBe(true);
+    expect(screen.queryByText(/^Показано/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: copy.resetFilters }));
+    await settle();
+    await screen.findByText('Базовий кандидат');
+    expect(screen.getByRole('searchbox').getAttribute('value')).toBe('');
+    expect(screen.queryByText(copy.searchBlocked.title)).toBeNull();
+    expect(
+      document.getElementById('candidates-search-hint')?.classList,
+    ).toBeTruthy();
+  });
+
+  it('shows one reset in the toolbar for a filtered empty result and no count under it', async () => {
+    emptyList = true;
+    await navigate(`owner=${OTHER}`);
+    view();
+    await screen.findByText(copy.filteredEmpty.title);
+    const resets = screen.getAllByRole('button', { name: copy.resetFilters });
+    expect(resets).toHaveLength(1);
+    expect(resets[0]?.closest('[data-slot="filter-bar"]')).not.toBeNull();
+    expect(resets[0]?.closest('[data-slot="filter-bar-results"]')).toBeNull();
+    expect(screen.queryByText(/^Показано/)).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('closes a denied view with one not-found heading and the way back to the start', async () => {
+    failing = { read: 'list', status: 404, code: 'NOT_FOUND' };
+    view();
+    const heading = await screen.findByRole('heading', {
+      level: 1,
+      name: messages.errors.notFoundTitle,
+    });
+    expect(heading).toBeTruthy();
+    const link = screen.getByRole('link', { name: messages.states.toStart });
+    expect(link.getAttribute('href')).toBe('/');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+
+  it('keeps the vertical filter while the list of a new generation loads or fails', async () => {
+    optionsBody = twoVerticals;
+    view();
+    await screen.findByText('Базовий кандидат');
+    expect(
+      screen.getByRole('combobox', { name: copy.filterVertical }),
+    ).toBeTruthy();
+    hold = 'list';
+    await navigate(`owner=${OTHER}`);
+    await waitFor(() => expect(held).toHaveLength(1));
+    expect(screen.queryByText('Базовий кандидат')).toBeNull();
+    expect(
+      screen.getByRole('combobox', { name: copy.filterVertical }),
+    ).toBeTruthy();
+    await act(async () => {
+      held
+        .splice(0)
+        .forEach((request) => request.resolve(response('list', 'ownerId')));
+    });
+    await screen.findByText('Фільтрований кандидат');
+    hold = null;
+    failing = { read: 'list', status: 422, code: 'VALIDATION_ERROR' };
+    await navigate(`owner=${OTHER}&source=LINKEDIN`);
+    await screen.findByRole('button', { name: messages.common.retry });
+    expect(
+      screen.getByRole('combobox', { name: copy.filterVertical }),
+    ).toBeTruthy();
+  });
+  it('keeps the vertical filter while a new search generation re-reads the options, then shows a retry if they fail', async () => {
+    optionsBody = twoVerticals;
+    view();
+    await screen.findByText('Базовий кандидат');
+    hold = 'options';
+    search('Мельник');
+    await settle();
+    await waitFor(() => expect(held).toHaveLength(1));
+    expect(
+      screen.getByRole('combobox', { name: copy.filterVertical }),
+    ).toBeTruthy();
+    await act(async () => {
+      held
+        .splice(0)
+        .forEach((request) => request.resolve(response('options', '')));
+    });
+    await screen.findByText('Перший пошук');
+    hold = null;
+    failing = { read: 'options', status: 422, code: 'VALIDATION_ERROR' };
+    search('Мельник Іван');
+    await settle();
+    await screen.findByRole('button', { name: messages.common.retry });
+    expect(screen.getByRole('alert').textContent).toContain(
+      copy.optionsFailed.title,
+    );
+    expect(
+      screen.getByRole('combobox', { name: copy.filterVertical }),
+    ).toBeTruthy();
+  });
+  it('opens the phone filter sheet and leaves the list and the options reads untouched', async () => {
+    view();
+    await screen.findByText('Базовий кандидат');
+    const reads = bodies.length;
+    fireEvent.click(screen.getByRole('button', { name: copy.filtersButton }));
+    await screen.findByRole('dialog', { name: copy.filtersSheet.title });
+    await settle();
+    expect(screen.queryByText('page fallback')).toBeNull();
+    expect(screen.getByText('Базовий кандидат')).toBeTruthy();
+    expect(bodies).toHaveLength(reads);
   });
 });

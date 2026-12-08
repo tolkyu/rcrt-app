@@ -56,9 +56,9 @@ describe('CandidatesError', () => {
       errorTree({ error, onRetry, retrying: false }),
     );
 
-    expect(screen.getByRole('alert').textContent).toContain(
-      messages.candidates.list.rateLimited,
-    );
+    const text = screen.getByRole('alert').textContent;
+    expect(text).toContain(messages.candidates.list.rateLimited.title);
+    expect(text).toContain(messages.candidates.list.rateLimited.description);
     expect(container.innerHTML).not.toContain('private-');
     expect(screen.queryByText(messages.states.errorTitle)).toBeNull();
     expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe(
@@ -88,10 +88,10 @@ describe('CandidatesError', () => {
       errorTree({ error, onRetry: vi.fn(), retrying: false }),
     );
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain(messages.states.errorTitle);
+    expect(alert.textContent).toContain(messages.candidates.list.loadFailed);
     expect(alert.textContent).toContain(messages.states.errorDescription);
     expect(alert.textContent).not.toContain(
-      messages.candidates.list.rateLimited,
+      messages.candidates.list.rateLimited.title,
     );
     expect(container.innerHTML).not.toMatch(/private-|MFA_REQUIRED/);
     expect(
@@ -131,7 +131,10 @@ describe('CandidatesPager', () => {
   it.each([
     [0, 'Показано 0 кандидатів'],
     [1, 'Показано 1 кандидата'],
-    [2, 'Показано 2 кандидатів'],
+    [2, 'Показано 2 кандидати'],
+    [4, 'Показано 4 кандидати'],
+    [11, 'Показано 11 кандидатів'],
+    [22, 'Показано 22 кандидати'],
     [5, 'Показано 5 кандидатів'],
     [21, 'Показано 21 кандидата'],
   ])(

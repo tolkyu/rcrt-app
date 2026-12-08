@@ -8,17 +8,30 @@ import { ApiError } from '@/lib/api-client';
 
 export function CandidatesError({
   error,
+  source = 'list',
   onRetry,
   retrying,
 }: {
   error: unknown;
+  source?: 'list' | 'options';
   onRetry: () => void;
   retrying: boolean;
 }) {
   const t = useTranslations('candidates.list');
   const tCommon = useTranslations('common');
   if (!(error instanceof ApiError && error.status === 429))
-    return <SectionError onRetry={onRetry} retrying={retrying} />;
+    return (
+      <SectionError
+        title={
+          source === 'options' ? t('optionsFailed.title') : t('loadFailed')
+        }
+        description={
+          source === 'options' ? t('optionsFailed.description') : undefined
+        }
+        onRetry={onRetry}
+        retrying={retrying}
+      />
+    );
   return (
     <div
       role="alert"
@@ -27,8 +40,11 @@ export function CandidatesError({
       <span className="bg-warning-subtle flex size-12 items-center justify-center rounded-full">
         <Clock className="text-warning-text size-6" aria-hidden="true" />
       </span>
+      <p className="text-foreground text-sm font-semibold">
+        {t('rateLimited.title')}
+      </p>
       <p className="text-muted-foreground max-w-sm text-sm">
-        {t('rateLimited')}
+        {t('rateLimited.description')}
       </p>
       <Button
         variant="secondary"

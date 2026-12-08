@@ -1796,7 +1796,26 @@
       "searchPlaceholder": "Пошук за імʼям, email, телефоном…",
       "searchPlaceholderName": "Пошук за імʼям…",
       "searchHint": "Щонайменше {nameMin} символи, для телефону — {phoneMin} цифр",
-      "searchTooShort": "Замало символів для пошуку.",
+      "searchTooShort": "Введіть щонайменше {nameMin, plural, one {# символ} few {# символи} many {# символів} other {# символа}}, для телефону — {phoneMin, plural, one {# цифру} few {# цифри} many {# цифр} other {# цифри}}.",
+      "searchTooLong": "Запит задовгий: не більше {max, plural, one {# символу} few {# символів} many {# символів} other {# символа}}.",
+      "searchBlocked": {
+        "title": "Пошук не виконано",
+        "tooShort": "Запит замалий, тому список прихований. Додайте символи або очистіть пошук.",
+        "tooLong": "Запит задовгий, тому список прихований. Скоротіть його або очистіть пошук."
+      },
+      "filtersButton": "Фільтри",
+      "filtersButtonCount": "Фільтри ({count})",
+      "filtersSheet": {
+        "title": "Фільтри кандидатів",
+        "description": "Виберіть значення фільтрів і натисніть «Застосувати».",
+        "apply": "Застосувати",
+        "reset": "Скинути"
+      },
+      "loadFailed": "Не вдалося завантажити кандидатів",
+      "optionsFailed": {
+        "title": "Не вдалося завантажити фільтри",
+        "description": "Без значень фільтрів список кандидатів не показується. Спробуйте ще раз."
+      },
       "filterStage": "Етап",
       "filterVacancy": "Вакансія",
       "filterVertical": "Вертикаль",
@@ -1823,12 +1842,12 @@
       "inactive": "(неактивний)",
       "moreTags": "+{count}",
       "emptyValue": "—",
-      "noApplications": "Немає активних кандидатур",
+      "noApplications": "Немає доступних кандидатур",
       "noTags": "Тегів немає",
       "noSource": "Джерело не вказано",
       "ownerLine": "Відповідальний:",
       "sourceLine": "Джерело:",
-      "lastActivityOn": "Остання активність: {at, date, ::dd.MM.yyyy}",
+      "lastActivityLabel": "Остання активність:",
       "date": "{at, date, ::dd.MM.yyyy}",
       "empty": {
         "title": "Ще немає кандидатів",
@@ -1839,12 +1858,15 @@
         "description": "Змініть пошук або фільтри, або скиньте їх."
       },
       "resetFilters": "Скинути фільтри",
-      "shown": "{count, plural, one {Показано # кандидата} few {Показано # кандидатів} many {Показано # кандидатів} other {Показано # кандидата}}",
+      "shown": "{count, plural, one {Показано # кандидата} few {Показано # кандидати} many {Показано # кандидатів} other {Показано # кандидата}}",
       "refreshing": "Оновлюємо список…",
       "loadMore": "Показати ще",
       "loadingMore": "Завантажуємо…",
       "paging": "Сторінки списку кандидатів",
-      "rateLimited": "Забагато пошуків за хвилину. Зачекайте трохи й спробуйте ще раз.",
+      "rateLimited": {
+        "title": "Забагато запитів",
+        "description": "Ви надто часто шукаєте кандидатів. Зачекайте хвилину й спробуйте ще раз."
+      },
       "searchHintName": "Щонайменше {nameMin} символи"
     },
     "stages": {

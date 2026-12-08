@@ -4,11 +4,13 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement, type ComponentProps } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { candidateFilterLayout } from '@/components/candidates/candidate-filter-fields';
 import { CandidatesFilters } from '@/components/candidates/candidates-filters';
 import {
   APPLICATION_STAGES,
@@ -55,6 +57,7 @@ afterEach(() => {
 });
 
 function tree(patch: Partial<Props> = {}) {
+  const supplied = 'options' in patch ? patch.options : options;
   return createElement(NextIntlClientProvider, {
     locale: 'uk',
     timeZone: 'Europe/Kyiv',
@@ -62,12 +65,16 @@ function tree(patch: Partial<Props> = {}) {
     children: createElement(CandidatesFilters, {
       filters: {},
       options,
+      layout: supplied
+        ? candidateFilterLayout(supplied)
+        : { owner: false, vertical: false },
       canFilterPool: true,
       canSearchContacts: true,
       searchText: '',
-      searchTooShort: false,
+      searchKind: 'NONE',
       onSearchText: vi.fn(),
       onChange: vi.fn(),
+      onApply: vi.fn(),
       reset: createElement('button', { type: 'button' }, 'Скинути'),
       ...patch,
     }),
@@ -259,13 +266,15 @@ describe('CandidatesFilters scoped rendering [CAND-04, VIS-01/02, D143]', () => 
       document.getElementById(input.getAttribute('aria-describedby') ?? '')
         ?.textContent,
     ).toBe('Щонайменше 3 символи');
-    view.rerender(tree({ searchTooShort: true, searchText: 'Те' }));
+    view.rerender(tree({ searchKind: 'TOO_SHORT', searchText: 'Те' }));
     const hint = document.getElementById(
       input.getAttribute('aria-describedby') ?? '',
     );
-    expect(hint?.textContent).toBe(copy.searchTooShort);
-    expect(hint?.classList.contains('sr-only')).toBe(false);
-    expect(hint?.textContent).not.toContain('список без пошуку');
+    expect(hint?.textContent).toBe(
+      'Введіть щонайменше 3 символи, для телефону — 5 цифр.',
+    );
+    expect(hint?.querySelector('.sr-only')).toBeNull();
+    expect(hint?.classList.contains('min-h-5')).toBe(true);
   });
 
   it('only calls parent callbacks on text, choices, clearing and pool changes', async () => {
@@ -327,5 +336,132 @@ describe('CandidatesFilters scoped rendering [CAND-04, VIS-01/02, D143]', () => 
     expect(window.location.href).toBe(href);
     for (const spy of [push, replace, storageGet, storageSet, storageRemove])
       expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('CandidatesFilters toolbar and phone sheet [C1-R2-F]', () => {
+  it('lays the search and the filters out as one wrapping toolbar and the reset on the hint line', () => {
+    render(tree());
+    const bar = screen.getByRole('region', { name: copy.filtersLabel });
+    const row = bar.firstElementChild;
+    expect(row?.classList.contains('flex')).toBe(true);
+    expect(row?.classList.contains('flex-wrap')).toBe(true);
+    const reset = screen.getByRole('button', { name: 'Скинути' });
+    expect(row?.contains(reset)).toBe(false);
+    expect(
+      reset.parentElement?.contains(
+        document.getElementById('candidates-search-hint'),
+      ),
+    ).toBe(true);
+    expect(
+      row?.contains(screen.getByRole('checkbox', { name: copy.filterPool })),
+    ).toBe(true);
+    const wrapper = screen
+      .getByRole('combobox', { name: copy.filterStage })
+      .closest('div.hidden');
+    expect(wrapper?.classList.contains('md:contents')).toBe(true);
+  });
+
+  it.each([
+    [{}, copy.filtersButton],
+    [{ stage: 'OFFER' as const }, 'Фільтри (1)'],
+    [
+      {
+        stage: 'OFFER' as const,
+        source: 'LINKEDIN' as const,
+        poolOnly: true as const,
+      },
+      'Фільтри (3)',
+    ],
+  ])(
+    'names the phone filter button with the applied count for %j',
+    (filters, name) => {
+      render(tree({ filters }));
+      const button = screen.getByRole('button', { name });
+      expect(button.classList.contains('md:hidden')).toBe(true);
+      expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+    },
+  );
+
+  it('opens a sheet with the same controls and applies the whole draft', async () => {
+    const onApply = vi.fn();
+    const onChange = vi.fn();
+    render(tree({ onApply, onChange, filters: { stage: 'OFFER' } }));
+    await userEvent.click(screen.getByRole('button', { name: 'Фільтри (1)' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: copy.filtersSheet.title,
+    });
+    expect(
+      within(dialog)
+        .getAllByRole('combobox')
+        .map((box) => box.id),
+    ).toEqual([
+      'candidates-sheet-stage',
+      'candidates-sheet-vacancy',
+      'candidates-sheet-owner',
+      'candidates-sheet-vertical',
+      'candidates-sheet-source',
+    ]);
+    expect(
+      within(dialog).getByRole('combobox', { name: copy.filterStage })
+        .textContent,
+    ).toContain(messages.candidates.stages.OFFER);
+    await userEvent.click(
+      within(dialog).getByRole('checkbox', { name: copy.filterPool }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole('combobox', { name: copy.filterSource }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', {
+        name: messages.candidates.sources.LINKEDIN,
+      }),
+    );
+    expect(onApply).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: copy.filtersSheet.apply }),
+    );
+    expect(onApply).toHaveBeenCalledWith({
+      stage: 'OFFER',
+      source: 'LINKEDIN',
+      poolOnly: true,
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('clears the draft with reset and closes without applying on dismiss', async () => {
+    const onApply = vi.fn();
+    render(tree({ onApply, filters: { stage: 'OFFER' } }));
+    await userEvent.click(screen.getByRole('button', { name: 'Фільтри (1)' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: copy.filtersSheet.reset }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: copy.filtersSheet.apply }),
+    );
+    expect(onApply).toHaveBeenLastCalledWith({});
+    await userEvent.click(screen.getByRole('button', { name: 'Фільтри (1)' }));
+    await screen.findByRole('dialog');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(
+      document.activeElement ===
+        screen.getByRole('button', { name: 'Фільтри (1)' }),
+    ).toBe(true);
+  });
+
+  it('shows the too-long and ready hints in the reserved line', () => {
+    const view = render(tree({ searchKind: 'TOO_LONG' }));
+    const hint = document.getElementById('candidates-search-hint');
+    expect(hint?.textContent).toContain('не більше 100 символів');
+    view.rerender(tree({ searchKind: 'READY' }));
+    expect(
+      document
+        .getElementById('candidates-search-hint')
+        ?.querySelector('.sr-only'),
+    ).not.toBeNull();
   });
 });

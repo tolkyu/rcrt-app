@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   ApplicationChips,
   CandidateIdentity,
+  CandidateMeta,
   OwnerName,
   SourceName,
   TagList,
@@ -67,7 +68,7 @@ function cells(value: CandidateListItem) {
     createElement(ApplicationChips, { item: value }),
     createElement(OwnerName, { owner: value.owner }),
     createElement(SourceName, { item: value }),
-    createElement(TagList, { tags: value.tags }),
+    createElement(TagList, { tags: value.tags, max: 3 }),
   );
 }
 
@@ -83,6 +84,41 @@ describe('candidate display cells [CAND-04, VIS-01/02]', () => {
     expect(container.textContent).not.toContain(copy.list.badge.pool);
   });
 
+  it('keeps the pool badge out of the identity so a long name never changes the row height', () => {
+    const { container } = mount(
+      createElement(CandidateIdentity, { item: { ...item, status: 'POOL' } }),
+    );
+    expect(container.textContent).not.toContain(copy.list.badge.pool);
+  });
+
+  it('shows the pool badge above the chips of a pooled candidate that still has an application', () => {
+    mount(
+      createElement(ApplicationChips, { item: { ...item, status: 'POOL' } }),
+    );
+    expect(screen.getByText(copy.list.badge.pool)).toBeTruthy();
+    expect(
+      screen.getByText(copy.stages[item.applications[0]!.stage]),
+    ).toBeTruthy();
+  });
+
+  it('says in words that no candidature is available instead of a lone dash, unless the candidate is pooled', () => {
+    const empty = { ...item, status: 'ACTIVE' as const, applications: [] };
+    const { container } = mount(
+      createElement(ApplicationChips, { item: empty, cards: true }),
+    );
+    expect(container.textContent).toBe(copy.list.noApplications);
+    expect(container.textContent).not.toContain('—');
+    cleanup();
+    mount(
+      createElement(ApplicationChips, {
+        item: { ...empty, status: 'POOL' },
+        cards: true,
+      }),
+    );
+    expect(screen.getByText(copy.list.badge.pool)).toBeTruthy();
+    expect(screen.queryByText(copy.list.noApplications)).toBeNull();
+  });
+
   it.each([
     { status: 'POOL', expected: true },
     { status: 'ACTIVE', expected: false },
@@ -90,7 +126,11 @@ describe('candidate display cells [CAND-04, VIS-01/02]', () => {
   ] satisfies { status: CandidateListItem['status']; expected: boolean }[])(
     'renders pool only for explicitly supplied status $status',
     ({ status, expected }) => {
-      mount(createElement(CandidateIdentity, { item: { ...item, status } }));
+      mount(
+        createElement(ApplicationChips, {
+          item: { ...item, status, applications: [] },
+        }),
+      );
       expect(Boolean(screen.queryByText(copy.list.badge.pool))).toBe(expected);
     },
   );
@@ -208,11 +248,8 @@ describe('candidate display cells [CAND-04, VIS-01/02]', () => {
 
   it('provides accessible empty states for source, tags and applications', () => {
     mount(cells({ ...item, sourceChannel: null, tags: [], applications: [] }));
-    for (const label of [
-      copy.list.noSource,
-      copy.list.noTags,
-      copy.list.noApplications,
-    ]) {
+    expect(screen.getByText(copy.list.noApplications)).toBeTruthy();
+    for (const label of [copy.list.noSource, copy.list.noTags]) {
       const explanation = screen.getByText(label);
       expect(explanation.classList.contains('sr-only')).toBe(true);
       expect(
@@ -232,17 +269,74 @@ describe('candidate display cells [CAND-04, VIS-01/02]', () => {
     ).toBe(true);
   });
 
-  it('lets each tag shrink inside a narrow column and keeps the 12rem ceiling', () => {
+  it('lets each tag shrink on one line inside a narrow column', () => {
     const { container } = mount(createElement(TagList, { tags: item.tags }));
+    expect(
+      container.querySelector('ul')?.classList.contains('flex-nowrap'),
+    ).toBe(true);
     for (const tag of container.querySelectorAll(
       'li:has([data-slot="badge"])',
     )) {
       expect(tag.classList.contains('min-w-0')).toBe(true);
-      expect(tag.classList.contains('max-w-full')).toBe(true);
+      expect(tag.classList.contains('shrink')).toBe(true);
       const badge = tag.querySelector('[data-slot="badge"]')!;
-      expect(badge.classList.contains('max-w-[min(100%,12rem)]')).toBe(true);
-      expect(badge.classList.contains('max-w-48')).toBe(false);
+      expect(badge.classList.contains('max-w-full')).toBe(true);
     }
+  });
+
+  it('shows one tag and an exact remainder chip with the full list for the table column', () => {
+    const { container } = mount(
+      createElement(TagList, { tags: item.tags, max: 1 }),
+    );
+    expect(container.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
+    expect(screen.getByText('Перший')).toBeTruthy();
+    expect(screen.getByText('+4').getAttribute('title')).toBe(
+      'Другий, Третій, Четвертий, Пʼятий',
+    );
+    expect(
+      screen
+        .getByText('Другий, Третій, Четвертий, Пʼятий')
+        .classList.contains('sr-only'),
+    ).toBe(true);
+  });
+
+  it('merges owner, source and activity into one line with screen-reader labels', () => {
+    const { container } = mount(createElement(CandidateMeta, { item }));
+    expect(container.querySelectorAll('p')).toHaveLength(1);
+    expect(container.textContent).toContain(
+      `${copy.list.ownerLine} ${item.owner.fullName}`,
+    );
+    expect(container.textContent).toContain(
+      `${copy.list.sourceLine} ${copy.sources.REFERRAL}`,
+    );
+    expect(container.textContent).toContain(
+      `${copy.list.lastActivityLabel} 06.12.2026`,
+    );
+    expect(
+      [...container.querySelectorAll('.sr-only')].map((node) =>
+        node.textContent?.trim(),
+      ),
+    ).toEqual([
+      copy.list.ownerLine,
+      copy.list.sourceLine,
+      copy.list.lastActivityLabel,
+    ]);
+    expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(2);
+  });
+
+  it('leaves the source out of the meta line when there is none', () => {
+    const { container } = mount(
+      createElement(CandidateMeta, { item: { ...item, sourceChannel: null } }),
+    );
+    expect(container.textContent).not.toContain(copy.list.sourceLine);
+    expect(container.textContent).not.toContain(copy.list.emptyValue);
+    expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(1);
+  });
+
+  it('cuts the vacancy line to one row and keeps the full text in the title', () => {
+    const { container } = mount(createElement(ApplicationChips, { item }));
+    const line = container.querySelector('[title="V-0001 · Тестова вакансія"]');
+    expect(line?.classList.contains('truncate')).toBe(true);
   });
 
   it('escapes hostile text in identity, vacancy, owner and visible/overflow tags', () => {
