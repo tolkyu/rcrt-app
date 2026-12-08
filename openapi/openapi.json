@@ -22,6 +22,33 @@
       }
     },
     "schemas": {
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string" },
+          "status": { "type": "integer" },
+          "code": { "type": "string" },
+          "requestId": { "type": "string", "format": "uuid" },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": { "type": "string" },
+                "code": { "type": "string" }
+              },
+              "required": ["path", "code"]
+            }
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "Ids the caller may act on next, e.g. `userId` of the deactivated holder of an invited address, or `match` (`VISIBLE`/`HIDDEN`) and `candidateId` of a duplicate candidate the caller may read."
+          }
+        },
+        "required": ["type", "status", "code", "requestId"],
+        "description": "RFC 9457 problem details; `code` is a stable error code."
+      },
       "AuditRecord": {
         "type": "object",
         "properties": {
@@ -85,33 +112,6 @@
           "requestId",
           "detailLabels"
         ]
-      },
-      "Problem": {
-        "type": "object",
-        "properties": {
-          "type": { "type": "string" },
-          "status": { "type": "integer" },
-          "code": { "type": "string" },
-          "requestId": { "type": "string", "format": "uuid" },
-          "errors": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "path": { "type": "string" },
-                "code": { "type": "string" }
-              },
-              "required": ["path", "code"]
-            }
-          },
-          "details": {
-            "type": "object",
-            "additionalProperties": { "type": "string" },
-            "description": "Ids the caller may act on next, e.g. `userId` of the deactivated holder of an invited address, or `match` (`VISIBLE`/`HIDDEN`) and `candidateId` of a duplicate candidate the caller may read."
-          }
-        },
-        "required": ["type", "status", "code", "requestId"],
-        "description": "RFC 9457 problem details; `code` is a stable error code."
       },
       "AuditActorPage": {
         "type": "object",
@@ -3206,6 +3206,174 @@
     "parameters": {}
   },
   "paths": {
+    "/applications": {
+      "post": {
+        "operationId": "createApplication",
+        "summary": "Add a candidate to a vacancy (CAND-03, transition T01): a new application at `NEW` with source `DIRECT`; Admin, Head Recruiter and Recruiter. The owner is the candidate sourcer when still an active Recruiter or Head Recruiter of the candidate vertical, else the candidate owner under the same rule; only when neither qualifies the caller names an eligible `ownerId` (400 `OWNER_NOT_ELIGIBLE` otherwise), and `ownerId` sent while a default exists is a 400 (D142, D148). 201 also for an idempotent replay; 404 for a candidate or vacancy the caller cannot read; 403 without a create grant; 409 `VACANCY_NOT_OPEN`, `CANDIDATE_VERTICAL_MISMATCH`, `ACTIVE_APPLICATION_IN_GROUP` (`details.vacancyId` only when the caller can read that vacancy), `IDEMPOTENCY_KEY_REUSED`, `STALE_STATE` when the candidate sourcer or owner changed while the request ran",
+        "tags": ["Applications"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "candidateId": { "type": "string", "format": "uuid" },
+                  "vacancyId": { "type": "string", "format": "uuid" },
+                  "ownerId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Responsible recruiter. Allowed only when the candidate has no eligible default owner (the sourcer, else the candidate owner); then it must be an active, activated Recruiter or Head Recruiter of the candidate vertical"
+                  }
+                },
+                "required": ["candidateId", "vacancyId"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/audit/{recordId}": {
       "get": {
         "operationId": "getAuditRecord",

@@ -121,6 +121,13 @@ export const EVENT_PAYLOADS = {
   'candidate.file_uploaded': z
     .object({ kind: z.enum(['CV', 'ATTACHMENT']), version: z.int().positive() })
     .strict(),
+  'application.created': z
+    .object({
+      vacancyId: id,
+      sourceType: z.enum(['DIRECT', 'POSITION', 'ROUTED']),
+      ownerId: id,
+    })
+    .strict(),
   'candidate.updated': z
     .object({ fields: z.array(z.enum(CANDIDATE_EDIT_FIELDS)).min(1) })
     .strict(),
