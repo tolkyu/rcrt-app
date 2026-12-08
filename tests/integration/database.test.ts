@@ -707,14 +707,14 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
     expect(publicGrants).toHaveLength(0);
   });
 
-  it('grants each role exactly the designed privileges on app objects, candidate insert from 0018 [DG-17, DG-22, VIS-01, CAND-01]', async () => {
+  it('grants each role exactly the designed privileges on app objects, application insert and candidate activity from 0020 [DG-17, DG-22, VIS-01, CAND-03]', async () => {
     const readWrite = ['DELETE', 'INSERT', 'SELECT', 'UPDATE'];
     const appendOnly = ['INSERT', 'SELECT'];
     const noDelete = ['INSERT', 'SELECT', 'UPDATE'];
     const runtimeTable: Record<(typeof phaseOneTables)[number], string[]> = {
       app_setting: noDelete,
       app_user: noDelete,
-      application: ['SELECT'],
+      application: ['INSERT', 'SELECT'],
       audit_log: appendOnly,
       candidate: ['INSERT', 'SELECT'],
       candidate_vertical_transfer: ['SELECT'],
@@ -734,6 +734,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       user_session: noDelete,
       vacancy: ['INSERT', 'SELECT'],
       vacancy_recruiter: ['DELETE', 'INSERT', 'SELECT'],
+      vacancy_stage_count: noDelete,
       vertical: noDelete,
     };
     const purgeTable: Partial<
@@ -774,6 +775,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
     expect(columnAcl.map((row) => row.entry).sort()).toEqual([
       'audit_log.after|app_purge|UPDATE',
       'audit_log.before|app_purge|UPDATE',
+      'candidate.last_activity_at|app_rw|UPDATE',
       'idempotency_key.created_at|app_rw|UPDATE',
       'idempotency_key.request_hash|app_rw|UPDATE',
       'idempotency_key.resource_id|app_rw|UPDATE',
@@ -850,7 +852,6 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
       left join pg_roles r on r.oid = acl.grantee
       where n.nspname = 'app'`;
-    // end_auth_sessions belongs to the migration executor, which alone may delete Supabase sessions (T4-B04).
     expect(routineAcl.map((row) => row.entry).sort()).toEqual([
       'application_candidate_vertical|app_migrator|EXECUTE',
       'candidate_vertical_guard|app_migrator|EXECUTE',
@@ -860,6 +861,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       'guard_vacancy_lifecycle|app_migrator|EXECUTE',
       'guard_vacancy_public_no|app_migrator|EXECUTE',
       'stage_rank|app_migrator|EXECUTE',
+      'stage_rank|app_rw|EXECUTE',
     ]);
 
     const schemaAcl = await admin`
@@ -962,7 +964,6 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       await admin`select count(*)::int as count from app.audit_log`;
     try {
       await admin.begin(async (tx) => {
-        // Make entity type common and the target entity rare so the composite-index assertion is selective.
         await tx`insert into app.audit_log (occurred_at, actor_kind, action, entity_type, entity_id)
         select '2020-01-01T00:00:00Z'::timestamptz + n * interval '1 second',
           'SYSTEM', 'qa.plan_event', 'app_user', md5(${id} || n::text)::uuid::text
@@ -1185,7 +1186,6 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       prioritiesAfterAcceptance: true,
       deactivatedAfterAcceptance: true,
     });
-    // Every seed event: verticals, invites, deactivations, TL priorities, saved filters (all SYSTEM, demo subjects).
     const seededEvents =
       Object.keys(DEMO_VERTICALS).length +
       DEMO_USERS.length +
@@ -1205,7 +1205,6 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
     expect(history?.lastEvent.getTime()).toBeLessThanOrEqual(
       seeded?.lastEvent.getTime(),
     );
-    // Owner: demo history is never dated after the day it was approved, and always before the fixed clock.
     const cutOff = Date.parse('2026-11-03T23:59:59+02:00');
     for (const last of [seeded?.lastEvent, seeded?.lastAudit]) {
       expect(last.getTime()).toBeLessThanOrEqual(cutOff);
