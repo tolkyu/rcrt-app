@@ -8,6 +8,7 @@ import {
   parseLocalDatabaseTargets,
 } from '../../../lib/env';
 import { fixedClockNow } from '../../../lib/fixed-clock';
+import { recountStageCounts } from '../../repositories/vacancy-stage-count';
 import * as schema from '../schema';
 import { toolErrorSummary } from '../tool-error';
 import { DEMO_USERS, DEMO_VERTICALS, demoId, kyiv } from './index';
@@ -16,7 +17,6 @@ import { demoVacancyId } from './vacancies';
 export type Stage = (typeof schema.applicationStages)[number];
 type Progress = Exclude<Stage, 'REJECTED' | 'WITHDRAWN' | 'PROBATION_FAILED'>;
 
-/** Ordinal order of `app.stage_rank`. */
 export const PROGRESSION = [
   'NEW',
   'IN_WORK',
@@ -31,7 +31,6 @@ export const PROGRESSION = [
 const DAY = 86_400_000;
 const HIRED_RANK = 7;
 
-/** Every step from NEW to the final stage, spread evenly between the two instants (ms precision). */
 export function stagePath(
   reached: Progress,
   end: Stage,
@@ -55,7 +54,6 @@ export function stagePath(
   }));
 }
 
-/** Example-domain emails, fictional handles and a undialable phone block: no real person can be reached (N-7). */
 export function syntheticContacts(n: number) {
   const no = String(n).padStart(4, '0');
   const email = `demo.candidate.${no}@example.com`;
@@ -99,11 +97,9 @@ interface SeedApplication {
   reached: Progress;
   from: Date;
   to: Date;
-  /** Terminal stage when the application ended before or after `reached`. */
   end?: 'REJECTED' | 'WITHDRAWN' | 'PROBATION_FAILED';
   reason?: string;
   comment?: string;
-  /** Start of probation; only the steps before it are spread evenly. */
   probationFrom?: Date;
   routed?: true;
   routedFrom?: number;
@@ -139,10 +135,8 @@ const app = (
   rest: Partial<SeedApplication> = {},
 ): SeedApplication => ({ vacancy, reached, from, to, ...rest });
 
-/** Probation day 35 at the fixed clock: the start day counts as day 1. */
 export const PROBATION_STARTED = new Date(fixedClockNow().getTime() - 34 * DAY);
 
-/** Long histories (probation) predate the demo accounts, so their steps carry the SYSTEM actor. */
 export const DEMO_CANDIDATES: readonly SeedCandidate[] = [
   {
     key: 'ihor-bondarenko',
@@ -728,7 +722,6 @@ export const demoApplicationId = (key: string, index: number) =>
 
 const SEED_LOCK = 742918607;
 
-/** Needs `db:seed` and `db:seed:vacancies`; a candidate that already exists is skipped with its whole history. */
 export async function seedDemoCandidates(
   source: Record<string, string | undefined>,
 ): Promise<void> {
@@ -799,7 +792,6 @@ export async function seedDemoCandidates(
         return event.id;
       };
 
-      // These hires need seats the vacancy seed does not know about; an OPEN or ON_HOLD vacancy keeps one free (VAC-02).
       const hires = new Map<string, number>();
       for (const c of DEMO_CANDIDATES)
         for (const a of c.applications ?? [])
@@ -869,7 +861,6 @@ export async function seedDemoCandidates(
             : stagePath(a.reached, end, a.from, a.to);
           const sourceType =
             a.routedFrom === undefined ? (a.sourceType ?? 'DIRECT') : 'ROUTED';
-          // A routed application is created at SUBMITTED_TO_TL (RT-02).
           const path = a.routedFrom === undefined ? full : full.slice(2);
           const rank = PROGRESSION.indexOf(a.reached) + 1;
           const closed =
@@ -1015,13 +1006,13 @@ export async function seedDemoCandidates(
             .where(eq(schema.candidate.id, id));
         }
       }
+      await recountStageCounts(tx);
     });
   } finally {
     await client.end();
   }
 }
 
-/** Who performs each step in the PRD §6.1 table; `null` = the system. */
 function stageActor(
   stage: Stage,
   owner: string,

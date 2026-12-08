@@ -28,7 +28,6 @@ beforeAll(async () => {
 });
 afterAll(() => db.drop());
 
-/** Every case runs in a rolled-back transaction, so cases share no rows. */
 async function isolated(run: (tx: TransactionSql) => Promise<void>) {
   await db.admin
     .begin(async (tx) => {
@@ -145,7 +144,7 @@ describe('migration 0017 reference data and metadata [ADR-021, DG-20, VIS-01]', 
     );
   });
 
-  it.each(['application', 'candidate_vertical_transfer', 'rejection_reason'])(
+  it.each(['candidate_vertical_transfer', 'rejection_reason'])(
     'lets the runtime read but not write %s until its slice [C1]',
     async (table) => {
       await db.runtime.unsafe(`select * from app.${table} limit 1`);
@@ -160,17 +159,32 @@ describe('migration 0017 reference data and metadata [ADR-021, DG-20, VIS-01]', 
     },
   );
 
-  it('lets the runtime read, insert and update the edited columns of candidate but never other columns, delete or truncate [C1, CAND-01, CAND-05, 0018, 0019, 0022]', async () => {
+  it('lets the runtime read and insert application but never update, delete or truncate it [C4, CAND-03-1, 0023]', async () => {
+    await db.runtime`select * from app.application limit 1`;
+    await expect(
+      db.runtime`insert into app.application default values`,
+    ).rejects.toMatchObject({ code: '23502' });
+    for (const statement of [
+      `update app.application set version = version`,
+      `delete from app.application`,
+      `truncate app.application`,
+    ])
+      await expect(db.runtime.unsafe(statement)).rejects.toMatchObject({
+        code: '42501',
+      });
+  });
+
+  it('lets the runtime read, insert and update the edited columns of candidate and its activity time but never other columns, delete or truncate [C1, CAND-01, CAND-03, CAND-05, 0018, 0019, 0022, 0023]', async () => {
     await db.runtime`select * from app.candidate limit 1`;
     await expect(
       db.runtime`insert into app.candidate default values`,
     ).rejects.toMatchObject({ code: '23502' });
     await db.runtime`update app.candidate set full_name = full_name, version = version, updated_at = updated_at, former_employee = former_employee, former_employee_left_on = former_employee_left_on`;
+    await db.runtime`update app.candidate set last_activity_at = last_activity_at`;
     for (const statement of [
       `update app.candidate set vertical_id = vertical_id`,
       `update app.candidate set sourcer_id = sourcer_id`,
       `update app.candidate set owner_id = owner_id`,
-      `update app.candidate set last_activity_at = last_activity_at`,
       `update app.candidate set deleted_at = deleted_at`,
       `update app.candidate set full_name = full_name, vertical_id = vertical_id`,
       `delete from app.candidate`,
@@ -517,7 +531,6 @@ describe('vertical consistency triggers [CAND-06, D50]', () => {
             )
             .toBeGreaterThan(0);
         });
-        // D65: a delete never touches applications, so only the late insert loses.
         expect(await outcome).toBe(
           winner === 'insert' ? 'done' : 'CANDIDATE_NOT_AVAILABLE',
         );
