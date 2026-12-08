@@ -8,12 +8,16 @@ import {
   candidateContactsWhere,
   candidatePoolVisibleWhere,
   candidateReadWhere,
+  candidateUpdateWhere,
   candidateSearchWhere,
   canSeeCandidatePool,
   candidateVerticalOptionsWhere,
 } from '@/server/authz/candidate-scope';
+import { can } from '@/server/authz/can';
 import type { BuiltinRole } from '@/server/authz/types';
 import {
+  appFacts,
+  candidate,
   contextFor,
   CRYPTO,
   GAMBLING,
@@ -360,5 +364,52 @@ describe('card scopes and the event reader [B-1, B-2, N-13, ADR-021 §Scope buil
     expect(render(candidateCardScopes(hr).application).sql).toBe(
       render(applicationReadWhere(hr)).sql,
     );
+  });
+});
+
+describe('candidate.update scope [D159, authz-matrix ¹¹]', () => {
+  const update = (role: BuiltinRole) =>
+    render(candidateUpdateWhere(roleContext(role)));
+
+  it('Recruiter edits through sourcer or owner only, never through an application', () => {
+    const { sql, params } = update('RECRUITER');
+    expect(sql).toContain('"sourcer_id"');
+    expect(sql).toContain('"owner_id"');
+    expect(sql).not.toContain('application');
+    expect(params).toContain(ME);
+  });
+
+  it('Head Recruiter edits the whole vertical and Admin everything', () => {
+    expect(update('HEAD_RECRUITER').sql).toContain('"vertical_id" in');
+    expect(update('HEAD_RECRUITER').sql).not.toContain('"sourcer_id"');
+    expect(update('ADMIN').sql).toBe('true');
+  });
+
+  it.each(['HEAD_HR', 'HR', 'TEAM_LEAD'] as const)(
+    '%s has no edit scope',
+    (role) => {
+      expect(update(role).sql).toBe('false');
+    },
+  );
+
+  it('the in-memory twin refuses an application-only Recruiter and allows the sourcer and the owner', () => {
+    const auth = roleContext('RECRUITER');
+    const viaApplication = candidate({
+      sourcerId: OTHER,
+      ownerId: OTHER,
+      applications: [appFacts({ ownerId: ME })],
+    });
+    expect(can(auth, 'candidate.read', viaApplication)).toBe(true);
+    expect(can(auth, 'candidate.update', viaApplication)).toBe(false);
+    expect(can(auth, 'candidate.update', candidate({ sourcerId: ME }))).toBe(
+      true,
+    );
+    expect(
+      can(
+        auth,
+        'candidate.update',
+        candidate({ sourcerId: OTHER, ownerId: ME }),
+      ),
+    ).toBe(true);
   });
 });

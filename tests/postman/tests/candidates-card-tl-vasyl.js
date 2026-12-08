@@ -17,6 +17,7 @@ pm.test(
       'publicNo',
       'sourceChannel',
       'tags',
+      'version',
     ]);
     pm.expect(pm.response.text()).to.not.match(
       /example\.com|\+38000|demo_cand_|"contacts"|"email"|"phone"|"telegram"|"status"|"formerEmployee"/,

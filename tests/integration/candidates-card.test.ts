@@ -239,6 +239,7 @@ const BASE_KEYS = [
   'publicNo',
   'sourceChannel',
   'tags',
+  'version',
 ];
 const WITH = (...extra: string[]) => [...BASE_KEYS, ...extra].sort();
 const IHOR = cid('ihor-bondarenko');
@@ -812,7 +813,6 @@ describe('candidate history: paging, cursor and ties [SEC-ADR-021 A]', () => {
   let expectedOrder: string[];
   beforeAll(async () => {
     id = await newCandidate();
-    // 40 events share one instant, 35 more are spread out: ties need the id as the tie-breaker.
     const tie = new Date('2026-11-10T10:00:00.000Z');
     for (let n = 0; n < 40; n += 1)
       await newEvent(id, 'candidate.updated', tie, {

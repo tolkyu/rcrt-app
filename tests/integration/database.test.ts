@@ -707,7 +707,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
     expect(publicGrants).toHaveLength(0);
   });
 
-  it('grants each role exactly the designed privileges on app objects, application insert and candidate activity from 0020 [DG-17, DG-22, VIS-01, CAND-03]', async () => {
+  it('grants each role exactly the designed privileges on app objects, application insert, candidate edit columns and activity from 0018, 0019 and 0020 [DG-17, DG-22, VIS-01, CAND-01, CAND-03]', async () => {
     const readWrite = ['DELETE', 'INSERT', 'SELECT', 'UPDATE'];
     const appendOnly = ['INSERT', 'SELECT'];
     const noDelete = ['INSERT', 'SELECT', 'UPDATE'];
@@ -775,7 +775,30 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
     expect(columnAcl.map((row) => row.entry).sort()).toEqual([
       'audit_log.after|app_purge|UPDATE',
       'audit_log.before|app_purge|UPDATE',
+      'candidate.consent_given_on|app_rw|UPDATE',
+      'candidate.current_company|app_rw|UPDATE',
+      'candidate.current_title|app_rw|UPDATE',
+      'candidate.email_normalized|app_rw|UPDATE',
+      'candidate.email|app_rw|UPDATE',
+      'candidate.expected_salary_currency|app_rw|UPDATE',
+      'candidate.expected_salary_minor|app_rw|UPDATE',
+      'candidate.full_name|app_rw|UPDATE',
       'candidate.last_activity_at|app_rw|UPDATE',
+      'candidate.linkedin_normalized|app_rw|UPDATE',
+      'candidate.linkedin_url|app_rw|UPDATE',
+      'candidate.location|app_rw|UPDATE',
+      'candidate.phone_e164|app_rw|UPDATE',
+      'candidate.phone|app_rw|UPDATE',
+      'candidate.portfolio_urls|app_rw|UPDATE',
+      'candidate.search_contacts|app_rw|UPDATE',
+      'candidate.search_name|app_rw|UPDATE',
+      'candidate.source_channel|app_rw|UPDATE',
+      'candidate.summary_doc|app_rw|UPDATE',
+      'candidate.tags|app_rw|UPDATE',
+      'candidate.telegram_normalized|app_rw|UPDATE',
+      'candidate.telegram|app_rw|UPDATE',
+      'candidate.updated_at|app_rw|UPDATE',
+      'candidate.version|app_rw|UPDATE',
       'idempotency_key.created_at|app_rw|UPDATE',
       'idempotency_key.request_hash|app_rw|UPDATE',
       'idempotency_key.resource_id|app_rw|UPDATE',

@@ -43,7 +43,6 @@ const AT = new Date('2026-11-14T09:00:00.000Z');
 const SECRET_NAME = 'Незвичайнийпошукрядок';
 const PHONE = '+380991112233';
 
-/** The same specs as `app/api/v1/candidates/{candidateId}/**`, built on the fixture's transaction so CSRF, auth, Zod, service and response schema all run. */
 function routes(args: Args, identity: Identity) {
   const logs: string[] = [];
   const defineRoute = createRouteFactory({
@@ -331,6 +330,7 @@ describe('candidate card routes over HTTP: output rules [SEC-ADR-021 F]', () => 
           'sourceChannel',
           'status',
           'tags',
+          'version',
         ].sort(),
       );
       expect(body.contacts?.phone).toBe(PHONE);

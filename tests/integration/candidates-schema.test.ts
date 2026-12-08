@@ -174,13 +174,19 @@ describe('migration 0017 reference data and metadata [ADR-021, DG-20, VIS-01]', 
       });
   });
 
-  it('lets the runtime read and insert candidate but never update, delete or truncate it [C1, CAND-01, 0018]', async () => {
+  it('lets the runtime read, insert and update the edited columns of candidate and its activity time but never other columns, delete or truncate [C1, CAND-01, CAND-03, 0018, 0019, 0020]', async () => {
     await db.runtime`select * from app.candidate limit 1`;
     await expect(
       db.runtime`insert into app.candidate default values`,
     ).rejects.toMatchObject({ code: '23502' });
+    await db.runtime`update app.candidate set full_name = full_name, version = version, updated_at = updated_at`;
+    await db.runtime`update app.candidate set last_activity_at = last_activity_at`;
     for (const statement of [
-      `update app.candidate set full_name = full_name`,
+      `update app.candidate set vertical_id = vertical_id`,
+      `update app.candidate set sourcer_id = sourcer_id`,
+      `update app.candidate set owner_id = owner_id`,
+      `update app.candidate set deleted_at = deleted_at`,
+      `update app.candidate set full_name = full_name, vertical_id = vertical_id`,
       `delete from app.candidate`,
       `truncate app.candidate`,
     ])

@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { CANDIDATE_SOURCE_CHANNELS } from '../../lib/candidate-options';
+import {
+  CANDIDATE_EDIT_FIELDS,
+  CANDIDATE_SOURCE_CHANNELS,
+} from '../../lib/candidate-options';
 import { USER_PROFILE_FIELDS } from '../../lib/user-constants';
 import {
   VACANCY_PRIORITIES,
@@ -120,6 +123,9 @@ export const EVENT_PAYLOADS = {
       sourceType: z.enum(['DIRECT', 'POSITION', 'ROUTED']),
       ownerId: id,
     })
+    .strict(),
+  'candidate.updated': z
+    .object({ fields: z.array(z.enum(CANDIDATE_EDIT_FIELDS)).min(1) })
     .strict(),
   'vacancy.deleted': empty,
   'position.created': empty,

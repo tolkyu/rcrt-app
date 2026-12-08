@@ -216,6 +216,7 @@ export function candidateCardRowQuery(
       salaryMinor: candidate.expectedSalaryMinor,
       salaryCurrency: candidate.expectedSalaryCurrency,
       lastActivityAt: candidate.lastActivityAt,
+      version: candidate.version,
       owner: {
         id: appUser.id,
         fullName: appUser.fullName,
@@ -311,6 +312,15 @@ const KEY_INDEXES: Readonly<Record<string, CandidateKeyKind>> = {
   candidate_linkedin_uq: 'LINKEDIN',
 };
 
+export function mapCandidateKeyViolation(error: unknown): unknown {
+  const info = pgErrorInfo(error);
+  const kind =
+    info?.sqlState === '23505' && info.constraint
+      ? KEY_INDEXES[info.constraint]
+      : undefined;
+  return kind ? new CandidateKeyTakenError(kind) : error;
+}
+
 export async function insertCandidate(db: DbExecutor, values: NewCandidate) {
   try {
     const [row] = await db
@@ -319,12 +329,7 @@ export async function insertCandidate(db: DbExecutor, values: NewCandidate) {
       .returning({ id: candidate.id });
     return row!;
   } catch (error) {
-    const info = pgErrorInfo(error);
-    const kind =
-      info?.sqlState === '23505' && info.constraint
-        ? KEY_INDEXES[info.constraint]
-        : undefined;
-    throw kind ? new CandidateKeyTakenError(kind) : error;
+    throw mapCandidateKeyViolation(error);
   }
 }
 
