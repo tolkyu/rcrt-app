@@ -9,11 +9,12 @@ import {
   candidatePoolVisibleWhere,
   candidateReadWhere,
   candidateUpdateWhere,
+  candidateFlagSetWhere,
   candidateSearchWhere,
   canSeeCandidatePool,
   candidateVerticalOptionsWhere,
 } from '@/server/authz/candidate-scope';
-import { can } from '@/server/authz/can';
+import { assertCanActOn, can, canActOn } from '@/server/authz/can';
 import type { BuiltinRole } from '@/server/authz/types';
 import {
   appFacts,
@@ -411,5 +412,73 @@ describe('candidate.update scope [D159, authz-matrix ¹¹]', () => {
         candidate({ sourcerId: OTHER, ownerId: ME }),
       ),
     ).toBe(true);
+  });
+});
+
+describe('candidate.bonus_flags.set scope [D66, D159, CAND-05]', () => {
+  const flagSet = (role: BuiltinRole) =>
+    render(candidateFlagSetWhere(roleContext(role)));
+
+  it('follows the edit scope: sourcer or owner for a Recruiter, the vertical for a Head Recruiter, everything for Admin', () => {
+    const { sql, params } = flagSet('RECRUITER');
+    expect(sql).toContain('"sourcer_id"');
+    expect(sql).toContain('"owner_id"');
+    expect(sql).not.toContain('application');
+    expect(params).toContain(ME);
+    expect(flagSet('HEAD_RECRUITER').sql).not.toContain('"sourcer_id"');
+    expect(flagSet('ADMIN').sql).toBe('true');
+  });
+
+  it.each(['HEAD_HR', 'HR', 'TEAM_LEAD', 'FINANCE'] as const)(
+    '%s has no flag scope',
+    (role) => {
+      expect(flagSet(role).sql).toBe('false');
+    },
+  );
+
+  it('the in-memory twin refuses an application-only Recruiter and allows the sourcer and the owner', () => {
+    const auth = roleContext('RECRUITER');
+    const viaApplication = candidate({
+      sourcerId: OTHER,
+      ownerId: OTHER,
+      applications: [appFacts({ ownerId: ME })],
+    });
+    expect(can(auth, 'candidate.bonus_flags.set', viaApplication)).toBe(false);
+    expect(
+      can(auth, 'candidate.bonus_flags.set', candidate({ sourcerId: ME })),
+    ).toBe(true);
+    expect(
+      can(
+        auth,
+        'candidate.bonus_flags.set',
+        candidate({ sourcerId: OTHER, ownerId: ME }),
+      ),
+    ).toBe(true);
+  });
+
+  it('clearing refuses an Admin who benefits through the candidate or any of its applications', () => {
+    const admin = roleContext('ADMIN');
+    const clear = (target: ReturnType<typeof candidate>) =>
+      canActOn(admin, 'candidate.bonus_flags.clear', target, []);
+    expect(clear(candidate({ sourcerId: OTHER, ownerId: OTHER }))).toBe(true);
+    expect(clear(candidate({ sourcerId: ME }))).toBe(false);
+    expect(clear(candidate({ sourcerId: OTHER, ownerId: ME }))).toBe(false);
+    expect(
+      clear(
+        candidate({
+          sourcerId: OTHER,
+          ownerId: OTHER,
+          applications: [appFacts({ sourcerId: ME })],
+        }),
+      ),
+    ).toBe(false);
+    expect(() =>
+      assertCanActOn(
+        admin,
+        'candidate.bonus_flags.clear',
+        candidate({ sourcerId: ME }),
+        [],
+      ),
+    ).toThrow('SELF_BENEFIT_FORBIDDEN');
   });
 });

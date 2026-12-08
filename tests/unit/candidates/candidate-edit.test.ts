@@ -15,6 +15,10 @@ const issues = (input: unknown) => {
 const row: CandidateEditRow = {
   id: '2f6c1e0a-5d8b-4c7e-9a31-0b7d4e8f1a22',
   verticalId: '8b1f5a0e-0c2d-4f6e-9d7a-2b3c4d5e6f70',
+  sourcerId: '7a2e9c11-3b4d-4e5f-8a6b-1c2d3e4f5a60',
+  ownerId: '7a2e9c11-3b4d-4e5f-8a6b-1c2d3e4f5a60',
+  formerEmployee: false,
+  formerEmployeeLeftOn: null,
   version: 3,
   fullName: 'Олена Шевчук',
   email: 'Olena@Example.com',
