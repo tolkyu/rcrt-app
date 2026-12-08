@@ -91,6 +91,7 @@ export const EVENT_PAYLOADS = {
       recipientUserIds: z.array(id).max(500).optional(),
     })
     .strict(),
+  'vacancy.cloned': z.object({ sourceVacancyId: id }).strict(),
   'vacancy.recruiter_assigned': z
     .object({
       userId: id,
@@ -119,6 +120,12 @@ export const EVENT_PAYLOADS = {
     .strict(),
   'candidate.updated': z
     .object({ fields: z.array(z.enum(CANDIDATE_EDIT_FIELDS)).min(1) })
+    .strict(),
+  'candidate.flag_set': z
+    .object({ flag: z.literal('FORMER_EMPLOYEE') })
+    .strict(),
+  'candidate.flag_cleared': z
+    .object({ flag: z.literal('FORMER_EMPLOYEE') })
     .strict(),
   'vacancy.deleted': empty,
   'position.created': empty,

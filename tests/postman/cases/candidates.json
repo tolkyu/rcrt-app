@@ -776,5 +776,276 @@
     },
     "status": 409,
     "code": "STALE_STATE"
+  },
+  {
+    "operation": "setCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "no token",
+    "as": null,
+    "body": {
+      "expectedVersion": 1,
+      "leftOn": "2026-10-01"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "setCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "body": {
+      "expectedVersion": 1,
+      "leftOn": "2026-10-01"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "setCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "body": {
+      "expectedVersion": 1,
+      "leftOn": "2026-10-01"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "setCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "HR may read but not flag",
+    "as": "hr",
+    "body": {
+      "expectedVersion": 1,
+      "leftOn": "2026-10-01"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "setCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "Team Lead may read but not flag",
+    "as": "tl_vasyl",
+    "body": {
+      "expectedVersion": 1,
+      "leftOn": "2026-10-01"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "setCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "a candidate of another vertical is 404 for a Recruiter",
+    "as": "recruiter_crypto",
+    "body": {
+      "expectedVersion": 1,
+      "leftOn": "2026-10-01"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "setCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "a future leave date is a field error",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 1,
+      "leftOn": "2999-01-01"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.leftOn",
+        "code": "future_date"
+      }
+    ]
+  },
+  {
+    "operation": "setCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "a stale version saves nothing",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 999,
+      "leftOn": "2026-10-01"
+    },
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "setCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "Head Recruiter sets the flag with the leave date",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 1,
+      "leftOn": "2026-10-01"
+    },
+    "status": 200,
+    "script": "candidates-flag-set"
+  },
+  {
+    "operation": "setCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "the same date again is a no-op without a version bump",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 2,
+      "leftOn": "2026-10-01"
+    },
+    "status": 200,
+    "script": "candidates-flag-set"
+  },
+  {
+    "operation": "setCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "another date on a set flag is refused",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 2,
+      "leftOn": "2026-09-01"
+    },
+    "status": 409,
+    "code": "FORMER_EMPLOYEE_ALREADY_SET"
+  },
+  {
+    "operation": "clearCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "no token",
+    "as": null,
+    "body": {
+      "expectedVersion": 2,
+      "reason": "Повторне працевлаштування\nпідтверджено HR"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "clearCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "body": {
+      "expectedVersion": 2,
+      "reason": "Повторне працевлаштування\nпідтверджено HR"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "clearCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "Head Recruiter cannot clear",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 2,
+      "reason": "Повторне працевлаштування\nпідтверджено HR"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "clearCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "HR cannot clear",
+    "as": "hr",
+    "body": {
+      "expectedVersion": 2,
+      "reason": "Повторне працевлаштування\nпідтверджено HR"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "clearCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "body": {
+      "expectedVersion": 2,
+      "reason": "Повторне працевлаштування\nпідтверджено HR"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "clearCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "a clear without a reason is a field error",
+    "as": "admin",
+    "body": {
+      "expectedVersion": 2
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "clearCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "a stale version clears nothing",
+    "as": "admin",
+    "body": {
+      "expectedVersion": 1,
+      "reason": "Причина"
+    },
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "clearCandidateFormerEmployee",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "Admin at aal2 clears the flag with a reason",
+    "as": "admin",
+    "body": {
+      "expectedVersion": 2,
+      "reason": "Повторне працевлаштування\nпідтверджено HR"
+    },
+    "status": 200,
+    "script": "candidates-flag-cleared"
   }
 ]
