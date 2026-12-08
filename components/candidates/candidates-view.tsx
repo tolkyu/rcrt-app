@@ -29,6 +29,7 @@ import {
   candidateFilterLayout,
   type CandidateFilterLayout,
 } from './candidate-filter-fields';
+import { CandidatesClosed } from './candidates-closed';
 import { CandidatesFilters } from './candidates-filters';
 import { CandidatesList } from './candidates-list';
 import { CandidatesListSkeleton } from './candidates-list-skeleton';
@@ -41,19 +42,12 @@ const CandidatesError = dynamic(() =>
     (module) => module.CandidatesError,
   ),
 );
-const CandidatesClosed = dynamic(() =>
-  loadOrReload(() => import('./candidates-closed')).then(
-    (module) => module.CandidatesClosed,
-  ),
-);
 
 function ClosedView({ reason }: { reason: 'session' | 'read' | 'scope' }) {
   return reason === 'session' ? (
     <CandidatesListSkeleton />
   ) : (
-    <Suspense fallback={<CandidatesListSkeleton />}>
-      <CandidatesClosed />
-    </Suspense>
+    <CandidatesClosed />
   );
 }
 
