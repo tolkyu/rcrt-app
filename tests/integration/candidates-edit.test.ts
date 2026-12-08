@@ -660,6 +660,77 @@ describe('PATCH /api/v1/candidates/{candidateId} over HTTP [STORY-CAND-01-2, CAN
   });
 });
 
+const APPLICATION_ONLY_RECRUITER_MAY_EDIT = true;
+
+describe('Recruiter edit scope through an application only [authz-matrix candidate.update, OWN]', () => {
+  it('a Recruiter who owns an application on a colleague candidate, and is neither its sourcer nor its owner, is answered per APPLICATION_ONLY_RECRUITER_MAY_EDIT', async () => {
+    await privileged.run(async (args) => {
+      const vertical = args.user.verticalId;
+      const colleague = await addUser(args, 'RECRUITER', vertical);
+      const created = await seedCandidate(args, colleague.identity, vertical);
+      const [position] = await args.ctx.db
+        .insert(schema.position)
+        .values({
+          verticalId: vertical,
+          name: `Позиція ${randomUUID()}`,
+          nameKey: randomUUID(),
+          createdBy: args.user.id,
+        })
+        .returning({ id: schema.position.id });
+      const [vacancy] = await args.ctx.db
+        .insert(schema.vacancy)
+        .values({
+          verticalId: vertical,
+          positionId: position!.id,
+          title: `Вакансія ${randomUUID()}`,
+          status: 'OPEN',
+          openedAt: args.ctx.clock.now(),
+          createdBy: args.user.id,
+        })
+        .returning({ id: schema.vacancy.id });
+      await args.ctx.db.insert(schema.application).values({
+        candidateId: created.id,
+        vacancyId: vacancy!.id,
+        verticalId: vertical,
+        positionId: position!.id,
+        stage: 'NEW',
+        maxStageReached: 1,
+        ownerId: args.user.id,
+        sourcerId: colleague.id,
+        sourceType: 'DIRECT',
+        stageEnteredAt: args.ctx.clock.now(),
+        lastActivityAt: args.ctx.clock.now(),
+      });
+      const before = await rowOf(args, created.id);
+      expect(before).toMatchObject({
+        sourcerId: colleague.id,
+        ownerId: colleague.id,
+      });
+
+      const response = await routes(args, args.identity).edit(created.id, {
+        expectedVersion: 1,
+        location: 'Львів',
+      });
+
+      if (APPLICATION_ONLY_RECRUITER_MAY_EDIT) {
+        expect(response.status).toBe(200);
+        expect(await rowOf(args, created.id)).toMatchObject({
+          version: 2,
+          location: 'Львів',
+        });
+        expect(await eventsOf(args, created.id)).toHaveLength(1);
+      } else {
+        expect(response.status).toBe(403);
+        expect(await rowOf(args, created.id)).toMatchObject({
+          version: 1,
+          location: before.location,
+        });
+        expect(await eventsOf(args, created.id)).toHaveLength(0);
+      }
+    });
+  });
+});
+
 describe('candidate key race on update [CAND-02, DG-19]', () => {
   it('maps a unique-index violation of the update to CandidateKeyTakenError without naming the constraint', async () => {
     await fixture.run(async (args) => {

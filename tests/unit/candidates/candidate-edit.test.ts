@@ -244,3 +244,39 @@ describe('candidate.updated event payload [D139, SEC-CORE-07]', () => {
     );
   });
 });
+
+describe('planCandidateEdit with a stored summary that fails the editor schema [CAND-01-2]', () => {
+  const legacy = { legacy: true, html: '<p>Досвід</p>' };
+
+  it.each([
+    [
+      'a replacement document',
+      {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'Новий опис' }],
+          },
+        ],
+      },
+    ],
+    ['a clear', null],
+  ])('treats %s as a change instead of throwing', (_name, summaryDoc) => {
+    const plan = planCandidateEdit(
+      { ...row, summaryDoc: legacy },
+      parse({ expectedVersion: 3, summaryDoc }),
+    );
+    expect(plan.fields).toEqual(['summaryDoc']);
+    expect(plan.before).toEqual({ summaryDoc: legacy });
+    expect(plan.changes).toEqual({ summaryDoc });
+  });
+
+  it('keeps a legacy summary untouched when the patch does not carry it', () => {
+    const plan = planCandidateEdit(
+      { ...row, summaryDoc: legacy },
+      parse({ expectedVersion: 3, location: 'Львів' }),
+    );
+    expect(plan.fields).toEqual(['location']);
+  });
+});

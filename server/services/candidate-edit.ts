@@ -150,9 +150,10 @@ export function planCandidateEdit(
       : null,
     expectedSalaryCurrency: body.expectedSalary?.currency ?? null,
   });
+  const storedDoc = richTextDocSchema.nullable().safeParse(row.summaryDoc);
   apply(
     'summaryDoc',
-    richTextDocSchema.nullable().parse(row.summaryDoc),
+    storedDoc.success ? storedDoc.data : (row.summaryDoc as JsonValue),
     body.summaryDoc,
     { summaryDoc: body.summaryDoc },
   );
