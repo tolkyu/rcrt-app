@@ -129,14 +129,14 @@ describe('CandidatesError', () => {
 
 describe('CandidatesPager', () => {
   it.each([
-    [0, 'Показано 0 кандидатів'],
-    [1, 'Показано 1 кандидата'],
-    [2, 'Показано 2 кандидати'],
-    [4, 'Показано 4 кандидати'],
-    [11, 'Показано 11 кандидатів'],
-    [22, 'Показано 22 кандидати'],
-    [5, 'Показано 5 кандидатів'],
-    [21, 'Показано 21 кандидата'],
+    [0, 'Показано: 0 кандидатів'],
+    [1, 'Показано: 1 кандидат'],
+    [2, 'Показано: 2 кандидати'],
+    [4, 'Показано: 4 кандидати'],
+    [11, 'Показано: 11 кандидатів'],
+    [22, 'Показано: 22 кандидати'],
+    [5, 'Показано: 5 кандидатів'],
+    [21, 'Показано: 21 кандидат'],
   ])(
     'reports only the supplied loaded count %i with ICU copy',
     (count, expected) => {
@@ -168,7 +168,7 @@ describe('CandidatesPager', () => {
       expect(screen.getByRole('status').textContent).toBe(
         refreshing
           ? messages.candidates.list.refreshing
-          : 'Показано 1 кандидата',
+          : 'Показано: 1 кандидат',
       );
       expect(onLoadMore).not.toHaveBeenCalled();
       await userEvent.click(button);
@@ -190,7 +190,7 @@ describe('CandidatesPager', () => {
     rerender(pagerTree({ count: 5, hasNext: false, onLoadMore: currentLoad }));
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe(
-      'Показано 5 кандидатів',
+      'Показано: 5 кандидатів',
     );
     await user.keyboard('{Enter}');
     expect(currentLoad).toHaveBeenCalledTimes(1);

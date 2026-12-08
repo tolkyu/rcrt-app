@@ -26,7 +26,7 @@ import {
   sessionFile,
   type E2EUser,
 } from '../support/e2e-session';
-import { openHydrated } from '../support/hydration';
+import { openHydrated, waitForHydration } from '../support/hydration';
 import { optionsOf } from '../support/select';
 import { forEachTheme } from './screens';
 
@@ -572,16 +572,38 @@ test.describe('admin@demo', () => {
       );
       expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
       const resultsTop = (await resultsRegion(page).boundingBox())?.y ?? -1;
+      const toolbar = page.getByRole('region', {
+        name: text.filtersLabel,
+        exact: true,
+      });
+      const toolbarHeight = (await toolbar.boundingBox())?.height ?? -1;
       await chooseFilter(
         page,
         isMobile,
         text.filterStage,
         messages.candidates.stages.OFFER,
       );
+      await chooseFilter(
+        page,
+        isMobile,
+        text.filterSource,
+        messages.candidates.sources.LINKEDIN,
+      );
+      await page.getByLabel(text.filterPool).check();
       const reset = page.getByRole('button', { name: text.resetFilters });
       await expect(reset).toBeVisible();
+      const resetBox = (await reset.boundingBox())!;
+      const stageBox = (await filterBox(page, text.filterStage).boundingBox())!;
       expect((await searchBox(page).boundingBox())?.y).toBeCloseTo(tops[0]!, 0);
-      expect((await reset.boundingBox())!.y).toBeGreaterThan(tops[0]! + 40);
+      expect(resetBox.y).toBeGreaterThanOrEqual(tops[0]! - 1);
+      expect(resetBox.y + resetBox.height).toBeLessThanOrEqual(
+        stageBox.y + stageBox.height + 1,
+      );
+      expect(resetBox.x).toBeGreaterThan(stageBox.x);
+      expect((await toolbar.boundingBox())?.height).toBeCloseTo(
+        toolbarHeight,
+        0,
+      );
       expect((await resultsRegion(page).boundingBox())?.y).toBeCloseTo(
         resultsTop,
         0,
@@ -617,6 +639,87 @@ test.describe('admin@demo', () => {
     await expect(
       page.getByRole('button', { name: `${text.filtersButton} (1)` }),
     ).toBeVisible();
+  });
+
+  test('opens the card from a row or a card through the name link and Back keeps the filters [CAND-04-1, CAND-04-2, D141]', async ({
+    page,
+    isMobile,
+  }) => {
+    await openHydrated(page, '/candidates');
+    await chooseFilter(
+      page,
+      isMobile,
+      text.filterStage,
+      messages.candidates.stages.OFFER,
+    );
+    await expect(page).toHaveURL(/stage=OFFER/);
+    const rows = candidateRows(page, isMobile);
+    await expect(rows.first()).toBeVisible();
+    const link = rows.first().getByRole('link');
+    await expect(link).toHaveCount(1);
+    const name = ((await link.textContent()) ?? '').trim();
+    const href = (await link.getAttribute('href')) ?? '';
+    expect(href).toMatch(/^\/candidates\/[0-9a-f-]{36}\?stage=OFFER$/);
+    expect(await link.getAttribute('target')).toBeNull();
+    const opened = (url: URL) => `${url.pathname}${url.search}` === href;
+
+    await link.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForURL(opened);
+    await expect(
+      page.getByRole('heading', { level: 1, name, exact: true }),
+    ).toBeVisible();
+    const back = page.getByRole('link', {
+      name: messages.candidates.card.back,
+      exact: true,
+    });
+    await expect(back).toHaveAttribute('href', '/candidates?stage=OFFER');
+    await back.click();
+    await expect(page).toHaveURL(/\/candidates\?stage=OFFER$/);
+    await waitForHydration(page);
+    await expectFilter(
+      page,
+      isMobile,
+      text.filterStage,
+      messages.candidates.stages.OFFER,
+    );
+
+    await rows.first().click({ position: { x: 8, y: 8 } });
+    await page.waitForURL(opened);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/candidates\?stage=OFFER$/);
+    await waitForHydration(page);
+    await expect(candidateRows(page, isMobile).first()).toBeVisible();
+    await expectFilter(
+      page,
+      isMobile,
+      text.filterStage,
+      messages.candidates.stages.OFFER,
+    );
+    expect(await page.getByRole('link', { name }).count()).toBe(1);
+  });
+
+  test('opens the card in a new tab with a modified click on a desktop row [CAND-04-2]', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'a modified click needs a pointer');
+    await openHydrated(page, '/candidates');
+    const link = candidateRows(page, false).first().getByRole('link');
+    const href = (await link.getAttribute('href')) ?? '';
+    const [popup] = await Promise.all([
+      page.context().waitForEvent('page'),
+      link.click({ modifiers: ['ControlOrMeta'] }),
+    ]);
+    await popup.waitForLoadState('domcontentloaded');
+    expect(new URL(popup.url()).pathname).toBe(href);
+    await expect(
+      popup.getByRole('link', {
+        name: messages.candidates.card.back,
+        exact: true,
+      }),
+    ).toHaveAttribute('href', '/candidates');
+    await popup.close();
   });
 
   test('meets WCAG 2.1 AA in both themes: list and filtered empty [UI-05]', async ({

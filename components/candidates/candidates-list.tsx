@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'next-intl';
+import { candidateCardHref } from '@/lib/candidate-card-link';
+import type { CandidatePageFilters } from '@/lib/candidate-filters';
 import type { CandidateListItem } from '@/lib/schemas/candidate';
 import {
   ApplicationChips,
@@ -33,6 +35,7 @@ import {
 } from './use-candidates-list-layout';
 
 const CARD_TAGS = 3;
+const NO_FILTERS: CandidatePageFilters = {};
 
 function LastActivity({ at }: { at: string }) {
   const t = useTranslations('candidates.list');
@@ -56,13 +59,18 @@ function Spacer({ height, cards }: { height: number; cards: boolean }) {
   );
 }
 
+const ROW_ENTRY_CLASS =
+  'relative hover:bg-surface-muted active:bg-surface-muted';
+
 const TableRow = memo(function TableRow({
   item,
   index,
+  filters,
   rowRef,
 }: {
   item: CandidateListItem;
   index: number;
+  filters: CandidatePageFilters;
   rowRef?: RowRef;
 }) {
   return (
@@ -70,10 +78,13 @@ const TableRow = memo(function TableRow({
       ref={rowRef}
       data-index={index}
       aria-rowindex={index + 2}
-      className="border-border border-b align-top"
+      className={`border-border border-b align-top ${ROW_ENTRY_CLASS}`}
     >
       <th scope="row" className="px-4 py-3 text-left font-normal">
-        <CandidateIdentity item={item} />
+        <CandidateIdentity
+          item={item}
+          href={candidateCardHref(item.id, filters)}
+        />
       </th>
       <td className="px-4 py-3">
         <ApplicationChips item={item} />
@@ -98,11 +109,13 @@ const CardItem = memo(function CardItem({
   item,
   index,
   count,
+  filters,
   rowRef,
 }: {
   item: CandidateListItem;
   index: number;
   count: number;
+  filters: CandidatePageFilters;
   rowRef?: RowRef;
 }) {
   const t = useTranslations('candidates.list');
@@ -114,9 +127,13 @@ const CardItem = memo(function CardItem({
       data-index={index}
       aria-posinset={index + 1}
       aria-setsize={count}
-      className="flex flex-col gap-2 px-4 py-3"
+      className={`flex flex-col gap-2 px-4 py-3 ${ROW_ENTRY_CLASS}`}
     >
-      <CandidateIdentity item={item} />
+      <CandidateIdentity
+        item={item}
+        href={candidateCardHref(item.id, filters)}
+        chevron
+      />
       <ApplicationChips item={item} cards hidePoolBadge={poolTagShown} />
       <CandidateMeta item={item} />
       {item.tags.length > 0 && <TagList tags={item.tags} max={CARD_TAGS} />}
@@ -126,12 +143,14 @@ const CardItem = memo(function CardItem({
 
 export function CandidatesList({
   items,
+  filters = NO_FILTERS,
   generation = '',
   epoch = 0,
   resumed = false,
   onShown,
 }: {
   items: readonly CandidateListItem[];
+  filters?: CandidatePageFilters;
   generation?: string;
   epoch?: number;
   resumed?: boolean;
@@ -146,6 +165,7 @@ export function CandidatesList({
     <CandidatesListLifetime
       key={lifetime.count}
       items={items}
+      filters={filters}
       resetToTop={lifetime.count > 0 || resetOnMount}
     />
   );
@@ -153,9 +173,11 @@ export function CandidatesList({
 
 function CandidatesListLifetime({
   items,
+  filters,
   resetToTop,
 }: {
   items: readonly CandidateListItem[];
+  filters: CandidatePageFilters;
   resetToTop: boolean;
 }) {
   const t = useTranslations('candidates.list');
@@ -186,6 +208,7 @@ function CandidatesListLifetime({
           item={item}
           index={part.index}
           count={items.length}
+          filters={filters}
           rowRef={rowRef}
         />
       ) : (
@@ -193,6 +216,7 @@ function CandidatesListLifetime({
           key={item.id}
           item={item}
           index={part.index}
+          filters={filters}
           rowRef={rowRef}
         />
       );

@@ -194,6 +194,7 @@ export function CandidatesView({
     body = (
       <CandidatesList
         items={items}
+        filters={filters}
         generation={generation}
         epoch={transition.revision}
         resumed={shown !== null && transition.revision > shown}
@@ -239,7 +240,7 @@ export function CandidatesView({
           canReset && (
             <Button
               variant="outline"
-              className="ml-auto h-11 md:h-8"
+              className="h-11 md:h-10 md:px-2"
               onClick={reset}
             >
               {t('resetFilters')}

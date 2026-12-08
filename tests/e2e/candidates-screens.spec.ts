@@ -294,7 +294,7 @@ test.describe('admin@demo states', () => {
       await expect(candidateRows(page, isMobile)).toHaveCount(21);
       await expect(
         page.getByRole('status').filter({ hasText: /21/ }),
-      ).toHaveText('Показано 21 кандидата');
+      ).toHaveText('Показано: 21 кандидат');
       await captureScreen(
         page,
         testInfo,

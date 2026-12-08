@@ -383,11 +383,12 @@ describe('candidate list bootstrap: SSR markup [CAND-04, PERF-02/03/05]', () => 
       ])
         expect(text, `${name}: ${part}`).toContain(part);
     }
-    expect(html).not.toContain(ITEMS[0]!.id);
+    const withoutLinks = html.replace(/href="[^"]*"/g, '');
+    expect(withoutLinks).not.toContain(ITEMS[0]!.id);
     expect(html).not.toContain(ITEMS[0]!.applications[0]!.id);
   });
 
-  it('adds no ids, live regions, links, controls or tab stops to either presentation', () => {
+  it('adds no ids, live regions, controls or tab stops and exactly one card link per row and card', () => {
     const dom = parseHtml(html);
     expect(dom.querySelectorAll('[id]')).toHaveLength(0);
     expect(
@@ -397,9 +398,19 @@ describe('candidate list bootstrap: SSR markup [CAND-04, PERF-02/03/05]', () => 
     ).toHaveLength(0);
     expect(
       dom.querySelectorAll(
-        'a, button, input, select, textarea, [tabindex], [contenteditable], [onclick]',
+        'button, input, select, textarea, [tabindex], [contenteditable], [onclick]',
       ),
     ).toHaveLength(0);
+    const links = [...dom.querySelectorAll('a')];
+    expect(links).toHaveLength(ITEMS.length * 2);
+    for (const link of links)
+      expect(link.getAttribute('href')).toBe(
+        `/candidates/${ITEMS.find((item) => link.textContent === item.fullName)!.id}`,
+      );
+    for (const row of dom.querySelectorAll(
+      'tbody > tr, [data-list-presentation="cards"] > li',
+    ))
+      expect(row.querySelectorAll('a')).toHaveLength(1);
   });
 
   it('uses native table semantics and a labelled list with positions', () => {

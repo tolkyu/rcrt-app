@@ -576,6 +576,18 @@ describe('candidate list virtualization: semantics [CAND-04]', () => {
   const noActions =
     'a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="link"]';
 
+  function onlyRowLinks() {
+    const actions = [...document.body.querySelectorAll(noActions)];
+    expect(actions.length).toBe(rows().length);
+    for (const action of actions) {
+      expect(action.tagName).toBe('A');
+      expect(action.closest('[data-index]')).not.toBeNull();
+      expect(action.getAttribute('href')).toMatch(
+        new RegExp(String.raw`^/candidates/[0-9a-f-]+$`),
+      );
+    }
+  }
+
   it('uses aria-hidden spacers without padding or border and CSS-gated colSpan 4 and 6 in the table', async () => {
     await windowed();
     const spacers = [...listBody().children].filter(isSpacer);
@@ -604,7 +616,7 @@ describe('candidate list virtualization: semantics [CAND-04]', () => {
     expect(
       document.body.querySelector('table')?.getAttribute('aria-rowcount'),
     ).toBe('151');
-    expect(document.body.querySelector(noActions)).toBeNull();
+    onlyRowLinks();
   });
 
   it('keeps mobile spacer items out of posinset and setsize and adds no controls', async () => {
@@ -627,6 +639,6 @@ describe('candidate list virtualization: semantics [CAND-04]', () => {
         String(Number(item.getAttribute('data-index')) + 1),
       );
     }
-    expect(document.body.querySelector(noActions)).toBeNull();
+    onlyRowLinks();
   });
 });

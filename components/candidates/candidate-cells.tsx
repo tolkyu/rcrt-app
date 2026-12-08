@@ -1,3 +1,5 @@
+import { ChevronRight } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -5,7 +7,22 @@ import { StageChip } from '@/components/ui/stage-chip';
 import type { CandidateListItem } from '@/lib/schemas/candidate';
 import { cn } from '@/lib/utils';
 
-export function CandidateIdentity({ item }: { item: CandidateListItem }) {
+const NAME_CLASS =
+  'text-foreground block font-semibold [overflow-wrap:anywhere]';
+const NAME_LINK_CLASS = cn(
+  NAME_CLASS,
+  'outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring',
+);
+
+export function CandidateIdentity({
+  item,
+  href,
+  chevron = false,
+}: {
+  item: CandidateListItem;
+  href?: string;
+  chevron?: boolean;
+}) {
   const t = useTranslations('candidates.list');
   const role =
     item.currentTitle && item.currentCompany
@@ -18,18 +35,32 @@ export function CandidateIdentity({ item }: { item: CandidateListItem }) {
     <div className="flex min-w-0 items-start gap-3">
       <Avatar name={item.fullName} className="size-10" />
       <div className="min-w-0">
-        <span
-          data-slot="candidate-name"
-          className="text-foreground block font-semibold [overflow-wrap:anywhere]"
-        >
-          {item.fullName}
-        </span>
+        {href ? (
+          <Link
+            href={href}
+            prefetch={false}
+            data-slot="candidate-name"
+            className={NAME_LINK_CLASS}
+          >
+            {item.fullName}
+          </Link>
+        ) : (
+          <span data-slot="candidate-name" className={NAME_CLASS}>
+            {item.fullName}
+          </span>
+        )}
         {role && (
           <p title={role} className="text-muted-foreground truncate text-xs">
             {role}
           </p>
         )}
       </div>
+      {chevron && (
+        <ChevronRight
+          aria-hidden="true"
+          className="text-muted-foreground ml-auto size-5 shrink-0 self-center"
+        />
+      )}
     </div>
   );
 }

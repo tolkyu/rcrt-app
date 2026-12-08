@@ -6,25 +6,31 @@ const development = process.env.NODE_ENV === 'development';
 
 const posix = (path: string) => path.replaceAll('\\', '/');
 
-/** The message formatter is a few kB once messages are precompiled, below webpack's 20 kB split threshold: without this group every nested provider's entry chunk gets its own copy, and PERF-04 gzips each file on its own. */
 const INTL_MODULES =
   /node_modules\/(?:use-intl|next-intl|@formatjs|icu-minify)\//;
 
-/** Button, ApiError and `cn` are under webpack's 20 kB split threshold, so the `(app)` layout chunk and the page or shared chunk each kept a copy; sign-in pages use all three too (ADR-015). Add a module only after `perf:size` shows it duplicated on a route near the budget. */
+const APP_CORE_PACKAGES =
+  /node_modules\/@tanstack\/(?:query-core\/build\/modern\/hydration|react-query\/build\/modern\/HydrationBoundary)\.js$/;
+
 const APP_CORE_MODULES = new Set(
-  ['components/ui/button.tsx', 'lib/api-client.ts', 'lib/utils.ts'].map(
-    (file) => posix(resolve(process.cwd(), file)),
-  ),
+  [
+    'components/ui/button.tsx',
+    'lib/api-client.ts',
+    'lib/utils.ts',
+    'lib/query-keys.ts',
+    'lib/denial-log.ts',
+    'components/ui/avatar.tsx',
+    'components/ui/skeleton.tsx',
+    'components/ui/load-boundary.tsx',
+  ].map((file) => posix(resolve(process.cwd(), file))),
 );
 
 const config: NextConfig = {
   poweredByHeader: false,
-  // Dev-only routes (`*.dev.tsx`) are not even compiled outside `next dev` (DG-12b, T4-H01).
   pageExtensions: development
     ? ['dev.tsx', 'dev.ts', 'tsx', 'ts']
     : ['tsx', 'ts'],
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
-  // DG-01: baked at build time; instrumentation refuses to boot a perf build on hosted environments.
   env: { PERF_BUILD: process.env.PERF_BUILD === '1' ? '1' : '' },
   reactStrictMode: true,
   experimental: {
@@ -48,7 +54,8 @@ const config: NextConfig = {
         priority: 30,
         enforce: true,
         test: (module: { nameForCondition?: () => string | null }) =>
-          APP_CORE_MODULES.has(posix(module.nameForCondition?.() ?? '')),
+          APP_CORE_MODULES.has(posix(module.nameForCondition?.() ?? '')) ||
+          APP_CORE_PACKAGES.test(posix(module.nameForCondition?.() ?? '')),
       };
     return webpackConfig;
   },
@@ -78,7 +85,6 @@ const config: NextConfig = {
 
 export default createNextIntlPlugin({
   requestConfig: './lib/i18n/request.ts',
-  // Catalog precompilation needs the webpack loader (the Turbopack one requires Next 16); `next dev --turbopack` keeps the runtime parser.
   experimental: development
     ? {}
     : {
