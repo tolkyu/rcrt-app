@@ -5,7 +5,7 @@ Phase 2 backlog readiness 2026-12-06: 26 stories audited, Q-200..Q-208 and liste
 ## C4a add candidate to vacancy API — 2026-12-08
 
 - `POST /api/v1/applications` [CAND-03-1, D142, D148]: pipeline T01 (`server/domain/pipeline/`, one table) creates a `DIRECT` application at `NEW`; scoped candidate and vacancy reads under row locks (404), `can(application.create)` (403), owner rule and body (400), guards `VACANCY_NOT_OPEN` / `CANDIDATE_VERTICAL_MISMATCH` / `ACTIVE_APPLICATION_IN_GROUP` (409), idempotency key, event `application.created`, audit, candidate `last_activity_at`.
-- Migration `0020`: `vacancy_stage_count` + backfill from live applications, grants (`application` INSERT, `stage_rank` EXECUTE, `candidate.last_activity_at` UPDATE). Counter `NEW` +1 in the same transaction; seeds recount. Journal idx 19 stays free for PR39 (`0019`); `0020` snapshot chains to its id.
+- Migration `0023`: `vacancy_stage_count` + backfill from live applications, grants (`application` INSERT, `stage_rank` EXECUTE, `candidate.last_activity_at` UPDATE). Counter `NEW` +1 in the same transaction; seeds recount. `0023` snapshot chains to the `0022` snapshot id.
 - Tests: unit 24, integration 13 (new) plus `database` and `candidates-schema` updates, 11 Newman refusal cases. No UI. Gaps: no success case in Newman (would change seeded counts); T23/T24 and counter decrement are C4b.
 
 ## M8-C merged / C1 renderer recovery pushed — 2026-12-06

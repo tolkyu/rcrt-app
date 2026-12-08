@@ -431,7 +431,7 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
       expect(await counts(args, w.vacancyId)).toEqual({});
 
       const backfill = readFileSync(
-        'server/db/migrations/0020_application_create.sql',
+        'server/db/migrations/0023_application_create.sql',
         'utf8',
       )
         .split('--> statement-breakpoint')

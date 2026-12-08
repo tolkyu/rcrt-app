@@ -27,6 +27,8 @@ export type CandidateEditChanges = Partial<
     | 'consentGivenOn'
     | 'searchName'
     | 'searchContacts'
+    | 'formerEmployee'
+    | 'formerEmployeeLeftOn'
   >
 >;
 
@@ -39,6 +41,10 @@ export async function lockCandidateForEdit(
     .select({
       id: candidate.id,
       verticalId: candidate.verticalId,
+      sourcerId: candidate.sourcerId,
+      ownerId: candidate.ownerId,
+      formerEmployee: candidate.formerEmployee,
+      formerEmployeeLeftOn: candidate.formerEmployeeLeftOn,
       version: candidate.version,
       fullName: candidate.fullName,
       email: candidate.email,

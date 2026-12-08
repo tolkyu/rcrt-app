@@ -354,6 +354,218 @@
         "required": ["items"],
         "additionalProperties": false
       },
+      "CandidateCard": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "publicNo": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+          "fullName": { "type": "string" },
+          "currentTitle": { "type": ["string", "null"] },
+          "currentCompany": { "type": ["string", "null"] },
+          "location": { "type": ["string", "null"] },
+          "linkedinUrl": { "type": ["string", "null"] },
+          "portfolioUrls": { "type": "array", "items": { "type": "string" } },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "sourceChannel": {
+            "type": ["string", "null"],
+            "enum": [
+              "LINKEDIN",
+              "DJINNI",
+              "TELEGRAM",
+              "REFERRAL",
+              "OTHER",
+              null
+            ]
+          },
+          "expectedSalary": {
+            "type": ["object", "null"],
+            "properties": {
+              "amountMinor": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9]\\d{0,18})$"
+              },
+              "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
+            },
+            "required": ["amountMinor", "currency"]
+          },
+          "owner": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "fullName": { "type": "string" },
+              "isActive": { "type": "boolean" }
+            },
+            "required": ["id", "fullName", "isActive"]
+          },
+          "lastActivityAt": { "type": "string", "format": "date-time" },
+          "version": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Send it back as `expectedVersion` when editing the profile."
+          },
+          "contacts": {
+            "type": "object",
+            "properties": {
+              "email": { "type": ["string", "null"] },
+              "phone": { "type": ["string", "null"] },
+              "telegram": { "type": ["string", "null"] }
+            },
+            "required": ["email", "phone", "telegram"],
+            "description": "Omitted entirely for callers without the contacts grant on this candidate (Team Lead, a Recruiter through an application only)."
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "POOL"],
+            "description": "Omitted unless the caller sees the whole candidate (Admin, Head Recruiter, own Recruiter)."
+          },
+          "formerEmployee": {
+            "type": "boolean",
+            "description": "Same visibility as `status`."
+          },
+          "applications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CandidateCardApplication"
+            },
+            "description": "Only the applications the caller may open: open ones first, then newest stage change; at most 100."
+          }
+        },
+        "required": [
+          "id",
+          "publicNo",
+          "fullName",
+          "currentTitle",
+          "currentCompany",
+          "location",
+          "linkedinUrl",
+          "portfolioUrls",
+          "tags",
+          "sourceChannel",
+          "expectedSalary",
+          "owner",
+          "lastActivityAt",
+          "version",
+          "applications"
+        ]
+      },
+      "CandidateCardApplication": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "IN_WORK",
+              "SUBMITTED_TO_TL",
+              "TL_INTERVIEW",
+              "POLYGRAPH",
+              "OFFER",
+              "PROBATION",
+              "PROBATION_PASSED",
+              "REJECTED",
+              "WITHDRAWN",
+              "PROBATION_FAILED"
+            ]
+          },
+          "reachedStage": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "IN_WORK",
+              "SUBMITTED_TO_TL",
+              "TL_INTERVIEW",
+              "POLYGRAPH",
+              "OFFER",
+              "PROBATION",
+              "PROBATION_PASSED",
+              "REJECTED",
+              "WITHDRAWN",
+              "PROBATION_FAILED"
+            ],
+            "description": "Furthest stage of the pipeline the application reached; drives the read-only stepper."
+          },
+          "stageEnteredAt": { "type": "string", "format": "date-time" },
+          "closedAt": { "type": ["string", "null"], "format": "date-time" },
+          "vacancy": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "number": { "type": "string", "pattern": "^V-\\d{4,19}$" },
+              "title": { "type": "string" }
+            },
+            "required": ["id", "number", "title"]
+          },
+          "owner": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "fullName": { "type": "string" },
+              "isActive": { "type": "boolean" }
+            },
+            "required": ["id", "fullName", "isActive"]
+          },
+          "routedFromApplicationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only when the earlier application of a routed chain is one the caller may open."
+          },
+          "probation": {
+            "type": "object",
+            "properties": {
+              "day": { "type": "integer", "exclusiveMinimum": 0 },
+              "length": { "type": "integer", "exclusiveMinimum": 0 },
+              "daysLeft": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["day", "length", "daysLeft"],
+            "description": "Only at PROBATION."
+          }
+        },
+        "required": [
+          "id",
+          "stage",
+          "reachedStage",
+          "stageEnteredAt",
+          "closedAt",
+          "vacancy",
+          "owner"
+        ]
+      },
+      "SetFormerEmployee": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          },
+          "leftOn": {
+            "type": "string",
+            "format": "date",
+            "description": "Kyiv calendar date the person left the company (D158); earlier dates are allowed, a future one is a 400."
+          }
+        },
+        "required": ["expectedVersion", "leftOn"],
+        "additionalProperties": false
+      },
+      "ClearFormerEmployee": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Mandatory multi-line reason (D113); kept only in the purgeable side row of the event and in the audit row."
+          }
+        },
+        "required": ["expectedVersion", "reason"],
+        "additionalProperties": false
+      },
       "CandidateHistoryPage": {
         "type": "object",
         "properties": {
@@ -586,183 +798,6 @@
             },
             "required": ["id", "occurredAt", "actor", "applicationId", "type"]
           }
-        ]
-      },
-      "CandidateCard": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "publicNo": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
-          "fullName": { "type": "string" },
-          "currentTitle": { "type": ["string", "null"] },
-          "currentCompany": { "type": ["string", "null"] },
-          "location": { "type": ["string", "null"] },
-          "linkedinUrl": { "type": ["string", "null"] },
-          "portfolioUrls": { "type": "array", "items": { "type": "string" } },
-          "tags": { "type": "array", "items": { "type": "string" } },
-          "sourceChannel": {
-            "type": ["string", "null"],
-            "enum": [
-              "LINKEDIN",
-              "DJINNI",
-              "TELEGRAM",
-              "REFERRAL",
-              "OTHER",
-              null
-            ]
-          },
-          "expectedSalary": {
-            "type": ["object", "null"],
-            "properties": {
-              "amountMinor": {
-                "type": "string",
-                "pattern": "^(?:0|[1-9]\\d{0,18})$"
-              },
-              "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
-            },
-            "required": ["amountMinor", "currency"]
-          },
-          "owner": {
-            "type": "object",
-            "properties": {
-              "id": { "type": "string", "format": "uuid" },
-              "fullName": { "type": "string" },
-              "isActive": { "type": "boolean" }
-            },
-            "required": ["id", "fullName", "isActive"]
-          },
-          "lastActivityAt": { "type": "string", "format": "date-time" },
-          "version": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "description": "Send it back as `expectedVersion` when editing the profile."
-          },
-          "contacts": {
-            "type": "object",
-            "properties": {
-              "email": { "type": ["string", "null"] },
-              "phone": { "type": ["string", "null"] },
-              "telegram": { "type": ["string", "null"] }
-            },
-            "required": ["email", "phone", "telegram"],
-            "description": "Omitted entirely for callers without the contacts grant on this candidate (Team Lead, a Recruiter through an application only)."
-          },
-          "status": {
-            "type": "string",
-            "enum": ["ACTIVE", "POOL"],
-            "description": "Omitted unless the caller sees the whole candidate (Admin, Head Recruiter, own Recruiter)."
-          },
-          "formerEmployee": {
-            "type": "boolean",
-            "description": "Same visibility as `status`."
-          },
-          "applications": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CandidateCardApplication"
-            },
-            "description": "Only the applications the caller may open: open ones first, then newest stage change; at most 100."
-          }
-        },
-        "required": [
-          "id",
-          "publicNo",
-          "fullName",
-          "currentTitle",
-          "currentCompany",
-          "location",
-          "linkedinUrl",
-          "portfolioUrls",
-          "tags",
-          "sourceChannel",
-          "expectedSalary",
-          "owner",
-          "lastActivityAt",
-          "version",
-          "applications"
-        ]
-      },
-      "CandidateCardApplication": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "stage": {
-            "type": "string",
-            "enum": [
-              "NEW",
-              "IN_WORK",
-              "SUBMITTED_TO_TL",
-              "TL_INTERVIEW",
-              "POLYGRAPH",
-              "OFFER",
-              "PROBATION",
-              "PROBATION_PASSED",
-              "REJECTED",
-              "WITHDRAWN",
-              "PROBATION_FAILED"
-            ]
-          },
-          "reachedStage": {
-            "type": "string",
-            "enum": [
-              "NEW",
-              "IN_WORK",
-              "SUBMITTED_TO_TL",
-              "TL_INTERVIEW",
-              "POLYGRAPH",
-              "OFFER",
-              "PROBATION",
-              "PROBATION_PASSED",
-              "REJECTED",
-              "WITHDRAWN",
-              "PROBATION_FAILED"
-            ],
-            "description": "Furthest stage of the pipeline the application reached; drives the read-only stepper."
-          },
-          "stageEnteredAt": { "type": "string", "format": "date-time" },
-          "closedAt": { "type": ["string", "null"], "format": "date-time" },
-          "vacancy": {
-            "type": "object",
-            "properties": {
-              "id": { "type": "string", "format": "uuid" },
-              "number": { "type": "string", "pattern": "^V-\\d{4,19}$" },
-              "title": { "type": "string" }
-            },
-            "required": ["id", "number", "title"]
-          },
-          "owner": {
-            "type": "object",
-            "properties": {
-              "id": { "type": "string", "format": "uuid" },
-              "fullName": { "type": "string" },
-              "isActive": { "type": "boolean" }
-            },
-            "required": ["id", "fullName", "isActive"]
-          },
-          "routedFromApplicationId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Only when the earlier application of a routed chain is one the caller may open."
-          },
-          "probation": {
-            "type": "object",
-            "properties": {
-              "day": { "type": "integer", "exclusiveMinimum": 0 },
-              "length": { "type": "integer", "exclusiveMinimum": 0 },
-              "daysLeft": { "type": "integer", "minimum": 0 }
-            },
-            "required": ["day", "length", "daysLeft"],
-            "description": "Only at PROBATION."
-          }
-        },
-        "required": [
-          "id",
-          "stage",
-          "reachedStage",
-          "stageEnteredAt",
-          "closedAt",
-          "vacancy",
-          "owner"
         ]
       },
       "UpdateCandidate": {
@@ -4604,6 +4639,210 @@
           },
           "401": {
             "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{candidateId}/former-employee": {
+      "put": {
+        "operationId": "setCandidateFormerEmployee",
+        "summary": "Mark the candidate as a former employee with the mandatory leave date (CAND-05, D66, D158): Admin, Head Recruiter of the vertical and the Recruiter who sourced or owns the candidate; 403 for a caller without that grant, 404 for a candidate the caller may not open. `leftOn` is a Kyiv calendar date, a future one answers 400 `future_date`. `expectedVersion` is the card `version`: a different current version answers 409 `STALE_STATE`. The same flag with the same date writes nothing and answers 200; another date on a set flag answers 409 `FORMER_EMPLOYEE_ALREADY_SET` (only an Admin can clear it first). A change bumps the version by 1, writes `candidate.flag_set` with no values and an audit row; 429 `RATE_LIMITED` after 30 candidate writes per user per minute",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "candidateId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SetFormerEmployee" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CandidateCard" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "clearCandidateFormerEmployee",
+        "summary": "Clear the former-employee flag (CAND-05, D66): Admin at aal2 only, with a mandatory multi-line `reason`. Admin at aal1 answers 401 `MFA_REQUIRED`; Head Recruiter, Recruiter and every other role answer 403, an Admin who is the candidate sourcer or owner, or sourcer or owner of any of its applications, answers 403 `SELF_BENEFIT_FORBIDDEN` (DG-19). `expectedVersion` must match (409 `STALE_STATE`). A flag that is not set writes nothing and answers 200. A clear bumps the version by 1, writes `candidate.flag_cleared` with the reason only in the purgeable side row, and an audit row",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "candidateId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ClearFormerEmployee" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CandidateCard" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

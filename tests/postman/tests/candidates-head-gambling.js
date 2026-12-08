@@ -36,3 +36,4 @@ pm.test('a row carries no contact data', () => {
 const named = (name) => items.find((c) => c.fullName === name);
 pm.collectionVariables.set('candidate_ihor_id', named('Ігор Бондаренко').id);
 pm.collectionVariables.set('candidate_routed_id', named('Роман Сидоренко').id);
+pm.collectionVariables.set('candidate_flag_id', named('Владислав Гончар').id);
