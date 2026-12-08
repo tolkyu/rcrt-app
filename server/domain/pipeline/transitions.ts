@@ -33,6 +33,3 @@ export function transitionFor(
   const transition = PIPELINE_TRANSITIONS[action];
   return transition.from.includes(from) ? transition : null;
 }
-
-export const availableActions = (from: Stage | null): PipelineAction[] =>
-  PIPELINE_ACTIONS.filter((action) => transitionFor(action, from) !== null);

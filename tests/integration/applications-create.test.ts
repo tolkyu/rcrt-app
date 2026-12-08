@@ -453,6 +453,16 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
         ...expected,
         NEW: 3,
       });
+
+      await args.ctx.db
+        .insert(schema.vacancyStageCount)
+        .values({ vacancyId: w.vacancyId, stage: 'OFFER', count: 4 });
+      await recountStageCounts(args.ctx.db);
+      expect(await counts(args, w.vacancyId)).toEqual({
+        ...expected,
+        NEW: 3,
+        OFFER: 0,
+      });
     });
   });
 
@@ -603,6 +613,80 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
       expect(await args.ctx.db.select().from(schema.application)).toHaveLength(
         0,
       );
+    });
+  });
+
+  it('hides a candidate whose only link to the caller is a closed application he owns, and lets the candidate owner add it [story matrix own (owner or sourcer), VIS-02]', async () => {
+    await fixture.run(async (args) => {
+      const w = await world(args);
+      const colleague = await addUser(args, 'RECRUITER', w.verticalId);
+      const colleagueCandidate = await addCandidate(args, {
+        verticalId: w.verticalId,
+        sourcerId: colleague.id,
+      });
+      const now = args.ctx.clock.now();
+      await args.ctx.db.insert(schema.application).values({
+        candidateId: colleagueCandidate,
+        vacancyId: w.vacancyId,
+        verticalId: w.verticalId,
+        positionId: w.positionId,
+        stage: 'WITHDRAWN',
+        maxStageReached: 2,
+        ownerId: args.user.id,
+        sourcerId: colleague.id,
+        sourceType: 'DIRECT',
+        stageEnteredAt: now,
+        lastActivityAt: now,
+        closedAt: now,
+      });
+      const second = await addVacancy(args, {
+        verticalId: w.verticalId,
+        positionId: await addPosition(args, w.verticalId, w.head.id),
+        createdBy: w.head.id,
+      });
+      const mine = route(args, args.identity);
+
+      const hidden = await mine({
+        candidateId: colleagueCandidate,
+        vacancyId: second,
+      });
+      const unknown = await mine({
+        candidateId: randomUUID(),
+        vacancyId: second,
+      });
+      expect(hidden.status).toBe(404);
+      expect(unknown.status).toBe(404);
+      const { requestId: hiddenId, ...hiddenBody } = await problem(hidden);
+      const { requestId: unknownId, ...unknownBody } = await problem(unknown);
+      expect(hiddenId).toEqual(expect.any(String));
+      expect(unknownId).toEqual(expect.any(String));
+      expect(hiddenBody).toEqual(unknownBody);
+      expect(
+        await args.ctx.db
+          .select({ id: schema.application.id })
+          .from(schema.application)
+          .where(
+            and(
+              eq(schema.application.candidateId, colleagueCandidate),
+              eq(schema.application.vacancyId, second),
+            ),
+          ),
+      ).toHaveLength(0);
+
+      const ownedCandidate = await addCandidate(args, {
+        verticalId: w.verticalId,
+        sourcerId: colleague.id,
+        ownerId: args.user.id,
+      });
+      const owned = await mine({
+        candidateId: ownedCandidate,
+        vacancyId: second,
+      });
+      expect(owned.status).toBe(201);
+      expect(await owned.json()).toMatchObject({
+        sourcerId: colleague.id,
+        ownerId: colleague.id,
+      });
     });
   });
 

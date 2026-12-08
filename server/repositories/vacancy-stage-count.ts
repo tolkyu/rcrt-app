@@ -24,4 +24,13 @@ export async function recountStageCounts(db: DbExecutor) {
     where deleted_at is null group by vacancy_id, stage
     on conflict (vacancy_id, stage) do update set count = excluded.count
   `);
+  await db.execute(sql`
+    update ${vacancyStageCount} set count = 0
+    where count <> 0 and not exists (
+      select 1 from app.application a
+      where a.vacancy_id = ${vacancyStageCount.vacancyId}
+        and a.stage = ${vacancyStageCount.stage}
+        and a.deleted_at is null
+    )
+  `);
 }

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { and } from 'drizzle-orm';
 import {
   IDEMPOTENCY_TTL_MS,
   idempotencyKeySchema,
@@ -9,7 +10,10 @@ import type {
 } from '../../lib/schemas/application';
 import { writeAudit } from '../audit';
 import { can, hasAnyGrant, requirePermission } from '../authz/can';
-import { candidateReadWhere } from '../authz/candidate-scope';
+import {
+  candidatePoolVisibleWhere,
+  candidateReadWhere,
+} from '../authz/candidate-scope';
 import {
   stageOrdinal,
   type UserId,
@@ -117,7 +121,10 @@ export async function createApplication(
     ]);
     const candidateRow = await lockReadableCandidate(
       tx,
-      candidateReadWhere(authors.auth),
+      and(
+        candidateReadWhere(authors.auth),
+        candidatePoolVisibleWhere(authors.auth),
+      )!,
       body.candidateId,
     );
     if (!candidateRow) throw new NotFoundError();
