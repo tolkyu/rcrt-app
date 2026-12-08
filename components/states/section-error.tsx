@@ -9,11 +9,13 @@ export function SectionError({
   onRetry,
   retrying = false,
   title,
+  description,
   className,
 }: {
   onRetry: () => void;
   retrying?: boolean;
   title?: string;
+  description?: string;
   className?: string;
 }) {
   const t = useTranslations('states');
@@ -33,7 +35,7 @@ export function SectionError({
         {title ?? t('errorTitle')}
       </p>
       <p className="text-muted-foreground max-w-sm text-sm">
-        {t('errorDescription')}
+        {description ?? t('errorDescription')}
       </p>
       <Button
         variant="secondary"

@@ -17,6 +17,7 @@ import {
   OwnerName,
   SourceName,
   TagList,
+  sameLabel,
 } from './candidate-cells';
 import {
   CARDS_CLASS,
@@ -30,6 +31,8 @@ import {
   useCandidatesVirtualRows,
   useListPresentation,
 } from './use-candidates-list-layout';
+
+const CARD_TAGS = 3;
 
 function LastActivity({ at }: { at: string }) {
   const t = useTranslations('candidates.list');
@@ -102,6 +105,9 @@ const CardItem = memo(function CardItem({
   count: number;
   rowRef?: RowRef;
 }) {
+  const t = useTranslations('candidates.list');
+  const tags = item.tags.slice(0, CARD_TAGS);
+  const poolTagShown = tags.some((tag) => sameLabel(tag, t('badge.pool')));
   return (
     <li
       ref={rowRef}
@@ -111,9 +117,9 @@ const CardItem = memo(function CardItem({
       className="flex flex-col gap-2 px-4 py-3"
     >
       <CandidateIdentity item={item} />
-      <ApplicationChips item={item} cards />
+      <ApplicationChips item={item} cards hidePoolBadge={poolTagShown} />
       <CandidateMeta item={item} />
-      {item.tags.length > 0 && <TagList tags={item.tags} max={3} />}
+      {item.tags.length > 0 && <TagList tags={item.tags} max={CARD_TAGS} />}
     </li>
   );
 });

@@ -172,6 +172,7 @@ export function CandidatesView({
       <Suspense fallback={null}>
         <CandidatesError
           error={failed.error}
+          source={failed === options ? 'options' : 'list'}
           onRetry={retry}
           retrying={failed.isFetching}
         />
@@ -236,7 +237,11 @@ export function CandidatesView({
         }
         reset={
           canReset && (
-            <Button variant="outline" className="h-11 md:h-10" onClick={reset}>
+            <Button
+              variant="outline"
+              className="ml-auto h-11 md:h-8"
+              onClick={reset}
+            >
               {t('resetFilters')}
             </Button>
           )

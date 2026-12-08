@@ -14,8 +14,8 @@ export const WIDE_CELL = 'hidden xl:table-cell';
 
 export const CARDS_CLASS = 'divide-border divide-y md:hidden';
 
-export const TABLE_ROW_PLACEHOLDER = 'h-[99px]';
+export const TABLE_ROW_PLACEHOLDER = 'h-[67px]';
 
-export const CARD_PLACEHOLDER = 'h-[201px]';
+export const CARD_PLACEHOLDER = 'h-[170px]';
 
 export const PAGER_SLOT_CLASS = 'mt-4 h-11';

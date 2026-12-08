@@ -3,6 +3,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { StageChip } from '@/components/ui/stage-chip';
 import type { CandidateListItem } from '@/lib/schemas/candidate';
+import { cn } from '@/lib/utils';
 
 export function CandidateIdentity({ item }: { item: CandidateListItem }) {
   const t = useTranslations('candidates.list');
@@ -24,7 +25,7 @@ export function CandidateIdentity({ item }: { item: CandidateListItem }) {
           {item.fullName}
         </span>
         {role && (
-          <p className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
+          <p title={role} className="text-muted-foreground truncate text-xs">
             {role}
           </p>
         )}
@@ -43,32 +44,43 @@ export function EmptyValue({ hidden }: { hidden: string }) {
   );
 }
 
+function PoolBadge({ label }: { label: string }) {
+  return (
+    <Badge size="sm" tone="neutral" outline dashed className="self-start">
+      {label}
+    </Badge>
+  );
+}
+
+export function sameLabel(tag: string, label: string): boolean {
+  return tag.trim().toLowerCase() === label.trim().toLowerCase();
+}
+
 export function ApplicationChips({
   item,
   cards = false,
+  hidePoolBadge = false,
 }: {
   item: CandidateListItem;
   cards?: boolean;
+  hidePoolBadge?: boolean;
 }) {
   const t = useTranslations('candidates');
   const pool = item.status === 'POOL';
-  if (item.applications.length === 0)
-    return pool ? (
-      <Badge size="sm" tone="neutral" outline dashed className="self-start">
-        {t('list.badge.pool')}
-      </Badge>
-    ) : cards ? null : (
-      <span className="text-muted-foreground text-sm">
-        <EmptyValue hidden={t('list.noApplications')} />
+  if (item.applications.length === 0) {
+    if (pool)
+      return hidePoolBadge ? null : <PoolBadge label={t('list.badge.pool')} />;
+    return (
+      <span
+        className={cn('text-muted-foreground', cards ? 'text-xs' : 'text-sm')}
+      >
+        {t('list.noApplications')}
       </span>
     );
+  }
   return (
     <div className="flex flex-col gap-2">
-      {pool && (
-        <Badge size="sm" tone="neutral" outline dashed className="self-start">
-          {t('list.badge.pool')}
-        </Badge>
-      )}
+      {pool && !hidePoolBadge && <PoolBadge label={t('list.badge.pool')} />}
       <ul className="flex flex-col gap-2">
         {item.applications.map((application) => {
           const vacancy = t('list.applicationLine', {

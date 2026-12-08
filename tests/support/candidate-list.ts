@@ -57,6 +57,8 @@ export const filtersButton = (page: Page) =>
   });
 export const loadFailedAlert = (page: Page) =>
   page.getByRole('alert').filter({ hasText: text.loadFailed });
+export const optionsFailedAlert = (page: Page) =>
+  page.getByRole('alert').filter({ hasText: text.optionsFailed.title });
 export const filterSheet = (page: Page) =>
   page.getByRole('dialog', { name: text.filtersSheet.title, exact: true });
 

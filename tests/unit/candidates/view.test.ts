@@ -377,7 +377,9 @@ describe('candidate list consumer [C1-R2-B3]', () => {
       name: messages.common.retry,
     });
     expect(screen.queryByText('Базовий кандидат')).toBeNull();
-    expect(screen.getByRole('alert').textContent).toContain(copy.loadFailed);
+    expect(screen.getByRole('alert').textContent).toContain(
+      copy.optionsFailed.title,
+    );
     expect(screen.getByRole('searchbox')).toBeTruthy();
     expect(screen.getAllByRole('combobox').length).toBeGreaterThanOrEqual(3);
     failing = null;
@@ -535,7 +537,9 @@ describe('candidate list consumer [C1-R2-B3]', () => {
     search('Мельник Іван');
     await settle();
     await screen.findByRole('button', { name: messages.common.retry });
-    expect(screen.getByRole('alert').textContent).toContain(copy.loadFailed);
+    expect(screen.getByRole('alert').textContent).toContain(
+      copy.optionsFailed.title,
+    );
     expect(
       screen.getByRole('combobox', { name: copy.filterVertical }),
     ).toBeTruthy();

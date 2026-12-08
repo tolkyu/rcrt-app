@@ -8,10 +8,12 @@ import { ApiError } from '@/lib/api-client';
 
 export function CandidatesError({
   error,
+  source = 'list',
   onRetry,
   retrying,
 }: {
   error: unknown;
+  source?: 'list' | 'options';
   onRetry: () => void;
   retrying: boolean;
 }) {
@@ -20,7 +22,12 @@ export function CandidatesError({
   if (!(error instanceof ApiError && error.status === 429))
     return (
       <SectionError
-        title={t('loadFailed')}
+        title={
+          source === 'options' ? t('optionsFailed.title') : t('loadFailed')
+        }
+        description={
+          source === 'options' ? t('optionsFailed.description') : undefined
+        }
         onRetry={onRetry}
         retrying={retrying}
       />

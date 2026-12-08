@@ -12,6 +12,7 @@ import {
   filterSheet,
   filtersButton,
   loadFailedAlert,
+  optionsFailedAlert,
   problem,
   resultsRegion,
   searchBox,
@@ -393,7 +394,7 @@ test.describe('admin@demo', () => {
     );
     await searchBox(page).fill('Мельник');
     const retry = page.getByRole('button', { name: messages.common.retry });
-    await expect(loadFailedAlert(page)).toBeVisible();
+    await expect(optionsFailedAlert(page)).toBeVisible();
     await expect(retry).toBeVisible();
     if (!isMobile) {
       for (const label of [
@@ -407,7 +408,7 @@ test.describe('admin@demo', () => {
     }
     failing = false;
     await retry.click();
-    await expect(loadFailedAlert(page)).toHaveCount(0);
+    await expect(optionsFailedAlert(page)).toHaveCount(0);
     await expect(candidateRows(page, isMobile).first()).toBeVisible();
   });
 
@@ -570,6 +571,21 @@ test.describe('admin@demo', () => {
         ),
       );
       expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
+      const resultsTop = (await resultsRegion(page).boundingBox())?.y ?? -1;
+      await chooseFilter(
+        page,
+        isMobile,
+        text.filterStage,
+        messages.candidates.stages.OFFER,
+      );
+      const reset = page.getByRole('button', { name: text.resetFilters });
+      await expect(reset).toBeVisible();
+      expect((await searchBox(page).boundingBox())?.y).toBeCloseTo(tops[0]!, 0);
+      expect((await reset.boundingBox())!.y).toBeGreaterThan(tops[0]! + 40);
+      expect((await resultsRegion(page).boundingBox())?.y).toBeCloseTo(
+        resultsTop,
+        0,
+      );
       return;
     }
     for (const label of labels)

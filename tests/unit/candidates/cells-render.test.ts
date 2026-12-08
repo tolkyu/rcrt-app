@@ -101,12 +101,13 @@ describe('candidate display cells [CAND-04, VIS-01/02]', () => {
     ).toBeTruthy();
   });
 
-  it('hides the lone dash of a card without applications unless the candidate is pooled', () => {
+  it('says in words that no candidature is available instead of a lone dash, unless the candidate is pooled', () => {
     const empty = { ...item, status: 'ACTIVE' as const, applications: [] };
     const { container } = mount(
       createElement(ApplicationChips, { item: empty, cards: true }),
     );
-    expect(container.textContent).toBe('');
+    expect(container.textContent).toBe(copy.list.noApplications);
+    expect(container.textContent).not.toContain('—');
     cleanup();
     mount(
       createElement(ApplicationChips, {
@@ -247,11 +248,8 @@ describe('candidate display cells [CAND-04, VIS-01/02]', () => {
 
   it('provides accessible empty states for source, tags and applications', () => {
     mount(cells({ ...item, sourceChannel: null, tags: [], applications: [] }));
-    for (const label of [
-      copy.list.noSource,
-      copy.list.noTags,
-      copy.list.noApplications,
-    ]) {
+    expect(screen.getByText(copy.list.noApplications)).toBeTruthy();
+    for (const label of [copy.list.noSource, copy.list.noTags]) {
       const explanation = screen.getByText(label);
       expect(explanation.classList.contains('sr-only')).toBe(true);
       expect(

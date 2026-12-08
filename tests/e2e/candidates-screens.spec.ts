@@ -9,6 +9,7 @@ import {
   filterSheet,
   filtersButton,
   loadFailedAlert,
+  optionsFailedAlert,
   problem,
   searchBox,
   text,
@@ -208,7 +209,7 @@ test.describe('admin@demo states', () => {
         route.fulfill(problem(422, 'VALIDATION_ERROR')),
       );
       await searchBox(page).fill('Мельник');
-      await expect(loadFailedAlert(page)).toBeVisible();
+      await expect(optionsFailedAlert(page)).toBeVisible();
       await captureScreen(
         page,
         testInfo,
@@ -267,6 +268,70 @@ test.describe('admin@demo states', () => {
         'phase-2',
       );
       await page.unrouteAll({ behavior: 'ignoreErrors' });
+    });
+  });
+
+  test('captures the pager with 21 rows loaded [SHOT-01..03]', async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    await freezeClock(page);
+    await forEachTheme(page, async (theme) => {
+      await openList(page, isMobile);
+      const all = await apiCandidates(page);
+      expect(all.length).toBeGreaterThan(21);
+      await page.route('**/api/v1/candidates?*', (route) =>
+        route.fulfill({
+          json: { items: all.slice(0, 21), nextCursor: 'sealed-shot-cursor' },
+        }),
+      );
+      await chooseFilter(
+        page,
+        isMobile,
+        text.filterSource,
+        messages.candidates.sources.LINKEDIN,
+      );
+      await expect(candidateRows(page, isMobile)).toHaveCount(21);
+      await expect(
+        page.getByRole('status').filter({ hasText: /21/ }),
+      ).toHaveText('Показано 21 кандидата');
+      await captureScreen(
+        page,
+        testInfo,
+        shotName(testInfo, '65-admin-candidates-pager-21', theme),
+        'phase-2',
+      );
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+    });
+  });
+
+  test('captures the phone filter sheet and the button with active filters [SHOT-01..03]', async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    test.skip(!isMobile, 'The sheet exists on phones only');
+    await freezeClock(page);
+    await forEachTheme(page, async (theme) => {
+      await openList(page, isMobile, '/candidates?stage=OFFER&source=LINKEDIN');
+      await expect(
+        page.getByRole('button', { name: `${text.filtersButton} (2)` }),
+      ).toBeVisible();
+      await captureScreen(
+        page,
+        testInfo,
+        shotName(testInfo, '66-admin-candidates-filters-applied', theme),
+        'phase-2',
+      );
+      await filtersButton(page).click();
+      await expect(filterSheet(page)).toBeVisible();
+      await captureScreen(
+        page,
+        testInfo,
+        shotName(testInfo, '66-admin-candidates-filter-sheet-active', theme),
+        'phase-2',
+      );
+      await page.keyboard.press('Escape');
+      await expect(filterSheet(page)).toBeHidden();
     });
   });
 

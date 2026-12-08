@@ -82,14 +82,16 @@ export function CandidatesFilters({
       <FilterBar
         toolbar
         label={t('filtersLabel')}
-        reset={reset}
         footer={
-          <p
-            id="candidates-search-hint"
-            className="text-muted-foreground mt-1 min-h-5 text-sm"
-          >
-            <span className={blocked ? undefined : 'sr-only'}>{hint}</span>
-          </p>
+          <div className="mt-1 flex min-h-5 flex-wrap items-center justify-between gap-x-3 gap-y-1 md:min-h-8">
+            <p
+              id="candidates-search-hint"
+              className="text-muted-foreground min-h-5 min-w-0 flex-[1_1_12rem] text-sm"
+            >
+              <span className={blocked ? undefined : 'sr-only'}>{hint}</span>
+            </p>
+            {reset}
+          </div>
         }
       >
         <div className="flex min-w-0 grow basis-full flex-col gap-1 md:[flex-grow:2] md:basis-48">

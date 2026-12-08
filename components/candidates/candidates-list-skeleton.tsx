@@ -38,25 +38,28 @@ function ChipBar() {
 
 function ApplicationBars() {
   return (
-    <div className="flex flex-col gap-2">
-      {['w-32', 'w-24'].map((width) => (
-        <div key={width} className="flex items-center gap-2">
-          <ChipBar />
-          <Skeleton className={cn('h-3 max-w-full', width)} />
-        </div>
-      ))}
+    <div className="flex flex-col gap-1">
+      <ChipBar />
+      <div className="flex h-4 items-center">
+        <Skeleton className="h-3 w-32 max-w-full" />
+      </div>
     </div>
   );
 }
 
-function MetaLines() {
+function MetaLine() {
   return (
-    <div className="flex flex-col gap-1">
-      {['w-3/5', 'w-2/5', 'w-1/2'].map((width) => (
-        <div key={width} className="flex h-4 items-center">
-          <Skeleton className={cn('h-3 max-w-full', width)} />
-        </div>
-      ))}
+    <div className="flex h-4 items-center">
+      <Skeleton className="h-3 w-3/5 max-w-full" />
+    </div>
+  );
+}
+
+function TagBars() {
+  return (
+    <div className="flex gap-1">
+      <ChipBar />
+      <ChipBar />
     </div>
   );
 }
@@ -113,11 +116,12 @@ export function CandidatesListSkeleton({ count = 8 }: { count?: number }) {
           {placeholders.map((placeholder) => (
             <li
               key={placeholder}
-              className={cn('flex flex-col gap-3 px-4 py-3', CARD_PLACEHOLDER)}
+              className={cn('flex flex-col gap-2 px-4 py-3', CARD_PLACEHOLDER)}
             >
               <IdentityBar />
               <ApplicationBars />
-              <MetaLines />
+              <MetaLine />
+              <TagBars />
             </li>
           ))}
         </ul>
