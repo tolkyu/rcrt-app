@@ -632,6 +632,11 @@
             "required": ["id", "fullName", "isActive"]
           },
           "lastActivityAt": { "type": "string", "format": "date-time" },
+          "version": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Send it back as `expectedVersion` when editing the profile."
+          },
           "contacts": {
             "type": "object",
             "properties": {
@@ -673,6 +678,7 @@
           "expectedSalary",
           "owner",
           "lastActivityAt",
+          "version",
           "applications"
         ]
       },
@@ -759,167 +765,9 @@
           "owner"
         ]
       },
-      "CandidateFilterOptions": {
+      "UpdateCandidate": {
         "type": "object",
         "properties": {
-          "verticals": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": { "type": "string", "format": "uuid" },
-                "name": { "type": "string" }
-              },
-              "required": ["id", "name"]
-            }
-          },
-          "owners": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": { "type": "string", "format": "uuid" },
-                "fullName": { "type": "string" },
-                "isActive": { "type": "boolean" }
-              },
-              "required": ["id", "fullName", "isActive"]
-            },
-            "maxItems": 500
-          },
-          "vacancies": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": { "type": "string", "format": "uuid" },
-                "number": { "type": "string", "pattern": "^V-\\d{4,19}$" },
-                "title": { "type": "string" }
-              },
-              "required": ["id", "number", "title"]
-            },
-            "maxItems": 500
-          }
-        },
-        "required": ["verticals", "owners", "vacancies"]
-      },
-      "CandidatePage": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/CandidateListItem" }
-          },
-          "nextCursor": { "type": ["string", "null"] }
-        },
-        "required": ["items", "nextCursor"]
-      },
-      "CandidateListItem": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "publicNo": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
-          "fullName": { "type": "string" },
-          "currentTitle": { "type": ["string", "null"] },
-          "currentCompany": { "type": ["string", "null"] },
-          "owner": {
-            "type": "object",
-            "properties": {
-              "id": { "type": "string", "format": "uuid" },
-              "fullName": { "type": "string" },
-              "isActive": { "type": "boolean" }
-            },
-            "required": ["id", "fullName", "isActive"]
-          },
-          "sourceChannel": {
-            "type": ["string", "null"],
-            "enum": [
-              "LINKEDIN",
-              "DJINNI",
-              "TELEGRAM",
-              "REFERRAL",
-              "OTHER",
-              null
-            ]
-          },
-          "tags": { "type": "array", "items": { "type": "string" } },
-          "applications": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CandidateApplicationChip"
-            },
-            "description": "Active applications the caller may open, newest stage first, at most 5."
-          },
-          "lastActivityAt": { "type": "string", "format": "date-time" },
-          "status": {
-            "type": "string",
-            "enum": ["ACTIVE", "POOL"],
-            "description": "Omitted for callers who read the candidate only through an application (Team Lead, HR, Head HR, a Recruiter of an application only)."
-          }
-        },
-        "required": [
-          "id",
-          "publicNo",
-          "fullName",
-          "currentTitle",
-          "currentCompany",
-          "owner",
-          "sourceChannel",
-          "tags",
-          "applications",
-          "lastActivityAt"
-        ]
-      },
-      "CandidateApplicationChip": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "stage": {
-            "type": "string",
-            "enum": [
-              "NEW",
-              "IN_WORK",
-              "SUBMITTED_TO_TL",
-              "TL_INTERVIEW",
-              "POLYGRAPH",
-              "OFFER",
-              "PROBATION",
-              "PROBATION_PASSED",
-              "REJECTED",
-              "WITHDRAWN",
-              "PROBATION_FAILED"
-            ]
-          },
-          "vacancy": {
-            "type": "object",
-            "properties": {
-              "id": { "type": "string", "format": "uuid" },
-              "number": { "type": "string", "pattern": "^V-\\d{4,19}$" },
-              "title": { "type": "string" }
-            },
-            "required": ["id", "number", "title"]
-          },
-          "probation": {
-            "type": "object",
-            "properties": {
-              "day": { "type": "integer", "exclusiveMinimum": 0 },
-              "length": { "type": "integer", "exclusiveMinimum": 0 },
-              "daysLeft": { "type": "integer", "minimum": 0 }
-            },
-            "required": ["day", "length", "daysLeft"],
-            "description": "Only for an application at PROBATION that the caller may open."
-          }
-        },
-        "required": ["id", "stage", "vacancy"]
-      },
-      "CreateCandidate": {
-        "type": "object",
-        "properties": {
-          "verticalId": { "type": "string", "format": "uuid" },
-          "sourcerId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Admin only, and required for an Admin (D140, D51): an active Recruiter or Head Recruiter of the vertical. Any other caller is the sourcer and a value is a 400."
-          },
           "fullName": { "type": "string", "minLength": 2, "maxLength": 200 },
           "email": { "type": ["string", "null"], "maxLength": 254 },
           "phone": {
@@ -982,10 +830,16 @@
             "type": ["string", "null"],
             "format": "date",
             "description": "Kyiv calendar date of the consent; earlier dates are allowed, a future one is a 400 (D140)."
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
           }
         },
-        "required": ["verticalId", "fullName"],
-        "additionalProperties": false
+        "required": ["expectedVersion"],
+        "additionalProperties": false,
+        "description": "Omission keeps a field, null clears an optional one, a value replaces it. `verticalId`, `sourcerId`, `ownerId`, `createdBy`, `publicNo` and any unknown key answer 400 (a transfer is a separate action). `expectedVersion` must match even for a no-op."
       },
       "RichTextDoc": {
         "type": ["object", "null"],
@@ -1454,6 +1308,234 @@
           }
         },
         "required": ["type", "content"],
+        "additionalProperties": false
+      },
+      "CandidateFilterOptions": {
+        "type": "object",
+        "properties": {
+          "verticals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "name": { "type": "string" }
+              },
+              "required": ["id", "name"]
+            }
+          },
+          "owners": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "fullName": { "type": "string" },
+                "isActive": { "type": "boolean" }
+              },
+              "required": ["id", "fullName", "isActive"]
+            },
+            "maxItems": 500
+          },
+          "vacancies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "number": { "type": "string", "pattern": "^V-\\d{4,19}$" },
+                "title": { "type": "string" }
+              },
+              "required": ["id", "number", "title"]
+            },
+            "maxItems": 500
+          }
+        },
+        "required": ["verticals", "owners", "vacancies"]
+      },
+      "CandidatePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CandidateListItem" }
+          },
+          "nextCursor": { "type": ["string", "null"] }
+        },
+        "required": ["items", "nextCursor"]
+      },
+      "CandidateListItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "publicNo": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+          "fullName": { "type": "string" },
+          "currentTitle": { "type": ["string", "null"] },
+          "currentCompany": { "type": ["string", "null"] },
+          "owner": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "fullName": { "type": "string" },
+              "isActive": { "type": "boolean" }
+            },
+            "required": ["id", "fullName", "isActive"]
+          },
+          "sourceChannel": {
+            "type": ["string", "null"],
+            "enum": [
+              "LINKEDIN",
+              "DJINNI",
+              "TELEGRAM",
+              "REFERRAL",
+              "OTHER",
+              null
+            ]
+          },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "applications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CandidateApplicationChip"
+            },
+            "description": "Active applications the caller may open, newest stage first, at most 5."
+          },
+          "lastActivityAt": { "type": "string", "format": "date-time" },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "POOL"],
+            "description": "Omitted for callers who read the candidate only through an application (Team Lead, HR, Head HR, a Recruiter of an application only)."
+          }
+        },
+        "required": [
+          "id",
+          "publicNo",
+          "fullName",
+          "currentTitle",
+          "currentCompany",
+          "owner",
+          "sourceChannel",
+          "tags",
+          "applications",
+          "lastActivityAt"
+        ]
+      },
+      "CandidateApplicationChip": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "IN_WORK",
+              "SUBMITTED_TO_TL",
+              "TL_INTERVIEW",
+              "POLYGRAPH",
+              "OFFER",
+              "PROBATION",
+              "PROBATION_PASSED",
+              "REJECTED",
+              "WITHDRAWN",
+              "PROBATION_FAILED"
+            ]
+          },
+          "vacancy": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "number": { "type": "string", "pattern": "^V-\\d{4,19}$" },
+              "title": { "type": "string" }
+            },
+            "required": ["id", "number", "title"]
+          },
+          "probation": {
+            "type": "object",
+            "properties": {
+              "day": { "type": "integer", "exclusiveMinimum": 0 },
+              "length": { "type": "integer", "exclusiveMinimum": 0 },
+              "daysLeft": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["day", "length", "daysLeft"],
+            "description": "Only for an application at PROBATION that the caller may open."
+          }
+        },
+        "required": ["id", "stage", "vacancy"]
+      },
+      "CreateCandidate": {
+        "type": "object",
+        "properties": {
+          "verticalId": { "type": "string", "format": "uuid" },
+          "sourcerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Admin only, and required for an Admin (D140, D51): an active Recruiter or Head Recruiter of the vertical. Any other caller is the sourcer and a value is a 400."
+          },
+          "fullName": { "type": "string", "minLength": 2, "maxLength": 200 },
+          "email": { "type": ["string", "null"], "maxLength": 254 },
+          "phone": {
+            "type": ["string", "null"],
+            "maxLength": 40,
+            "description": "A number without a country code is Ukrainian (+380, D140); stored as E.164."
+          },
+          "telegram": { "type": ["string", "null"], "maxLength": 100 },
+          "linkedinUrl": { "type": ["string", "null"], "maxLength": 2048 },
+          "portfolioUrls": {
+            "type": "array",
+            "items": { "type": "string" },
+            "maxItems": 5
+          },
+          "location": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "currentCompany": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "currentTitle": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "expectedSalary": {
+            "type": ["object", "null"],
+            "properties": {
+              "amountMinor": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,14}$"
+              },
+              "currency": { "type": "string", "enum": ["USD", "EUR", "UAH"] }
+            },
+            "required": ["amountMinor", "currency"],
+            "additionalProperties": false
+          },
+          "summaryDoc": { "$ref": "#/components/schemas/RichTextDoc" },
+          "tags": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 30 },
+            "maxItems": 20
+          },
+          "sourceChannel": {
+            "type": ["string", "null"],
+            "enum": [
+              "LINKEDIN",
+              "DJINNI",
+              "TELEGRAM",
+              "REFERRAL",
+              "OTHER",
+              null
+            ]
+          },
+          "consentGivenOn": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "Kyiv calendar date of the consent; earlier dates are allowed, a future one is a 400 (D140)."
+          }
+        },
+        "required": ["verticalId", "fullName"],
         "additionalProperties": false
       },
       "CandidateSearchBody": {
@@ -4543,6 +4625,107 @@
           },
           "404": {
             "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateCandidate",
+        "summary": "Edit the profile (CAND-01): Admin, Head Recruiter of the vertical and the Recruiter who sourced or owns the candidate; 403 for a caller without an edit grant, 404 for a candidate the caller may not open. `expectedVersion` is the card `version`: a different current version answers 409 `STALE_STATE` and saves nothing. A body equal to the stored values answers 200 with no version bump, history or audit row; a change bumps the version by 1, writes `candidate.updated` with the changed field names only and an audit row with the before/after values, and leaves `lastActivityAt` alone. A changed email, phone, Telegram or LinkedIn held by another live candidate answers 409 `DUPLICATE_CANDIDATE` exactly as on create (`details.match` `VISIBLE` with `candidateId`, or `HIDDEN`, never naming a field) and counts toward the 20 hidden answers per Kyiv day; 429 `RATE_LIMITED` after 30 candidate writes per user per minute",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "candidateId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateCandidate" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CandidateCard" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

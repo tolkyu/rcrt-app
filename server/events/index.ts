@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { CANDIDATE_SOURCE_CHANNELS } from '../../lib/candidate-options';
+import {
+  CANDIDATE_EDIT_FIELDS,
+  CANDIDATE_SOURCE_CHANNELS,
+} from '../../lib/candidate-options';
 import { USER_PROFILE_FIELDS } from '../../lib/user-constants';
 import {
   VACANCY_PRIORITIES,
@@ -27,7 +30,6 @@ const settingField = z.enum([
 const empty = z.object({}).strict();
 const vacancyStatus = z.enum(VACANCY_STATUSES);
 const vacancyPriority = z.enum(VACANCY_PRIORITIES);
-/** Field names of a vacancy edit; values never enter an event (SEC-CORE-07). */
 export const VACANCY_EDIT_FIELDS = [
   'title',
   'positionId',
@@ -44,14 +46,8 @@ export const VACANCY_EDIT_FIELDS = [
   'requirementsDoc',
 ] as const;
 
-/** Subject type of every user event; the user timeline is keyed on it (HIST-03). */
 export const USER_SUBJECT = 'app_user';
 
-/**
- * Allowlisted payload per event type (ADR-003, SEC-CORE-07): ids, enums, numbers only, unknown keys
- * rejected. Names, emails and free text go to `pii` (entity_event_pii, purgeable). An event type is
- * writable only once its schema is defined here; later phases add theirs with their first writer.
- */
 export const EVENT_PAYLOADS = {
   'user.invited': z
     .object({ inviteId: id, roles: z.array(roleRef).min(1) })
@@ -61,7 +57,6 @@ export const EVENT_PAYLOADS = {
   'user.reinvited': z
     .object({ inviteId: id, roles: z.array(roleRef).min(1) })
     .strict(),
-  /** Old/new address only in the PII side row (D18); `revokedInviteId` is null when the user was «Відкликано». */
   'user.email_changed': z
     .object({
       inviteId: id,
@@ -87,7 +82,6 @@ export const EVENT_PAYLOADS = {
   'vertical.tl_priority_changed': z
     .object({ userId: id, old: priority, new: priority })
     .strict(),
-  /** `number` is the public number as decimal digits; the title lives only in the audit row (SEC-CORE-07). */
   'vacancy.created': z
     .object({
       number: z.string().regex(/^[1-9]\d{0,18}$/),
@@ -97,7 +91,6 @@ export const EVENT_PAYLOADS = {
       recipientUserIds: z.array(id).max(500).optional(),
     })
     .strict(),
-  /** `by` and `method` are optional only because the creation event and rows written before V3 carry `{userId}` alone; every V3 write sets both. */
   'vacancy.recruiter_assigned': z
     .object({
       userId: id,
@@ -110,11 +103,9 @@ export const EVENT_PAYLOADS = {
   'vacancy.updated': z
     .object({ fields: z.array(z.enum(VACANCY_EDIT_FIELDS)).min(1) })
     .strict(),
-  /** The cancellation reason is free text and travels only in the PII side row. */
   'vacancy.status_changed': z
     .object({ from: vacancyStatus, to: vacancyStatus })
     .strict(),
-  /** Enum values only; the timeline shows «Звичайна → Термінова» (the flag, not the Team Lead priority). */
   'vacancy.urgency_changed': z
     .object({ from: vacancyPriority, to: vacancyPriority })
     .strict()
@@ -128,6 +119,9 @@ export const EVENT_PAYLOADS = {
     .strict(),
   'candidate.file_uploaded': z
     .object({ kind: z.enum(['CV', 'ATTACHMENT']), version: z.int().positive() })
+    .strict(),
+  'candidate.updated': z
+    .object({ fields: z.array(z.enum(CANDIDATE_EDIT_FIELDS)).min(1) })
     .strict(),
   'vacancy.deleted': empty,
   'position.created': empty,
@@ -181,7 +175,6 @@ export type EventDraft<T extends EventType = EventType> = Omit<
   readonly payload: z.input<(typeof EVENT_PAYLOADS)[T]>;
 };
 
-/** Appends a timeline event (and its purgeable PII side row) in the caller's transaction (HIST-01/03). */
 export async function appendEvent<T extends EventType>(
   tx: DbExecutor,
   ctx: WriteContext,
@@ -233,7 +226,6 @@ const changeSchema = z
   .strict();
 export type ChangeDraft = z.input<typeof changeSchema>;
 
-/** Realtime invalidation row: opaque ids and the client mutation id only, never the actor (DG-11). */
 export async function emitChange(
   tx: DbExecutor,
   ctx: WriteContext,

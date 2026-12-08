@@ -103,7 +103,7 @@ async function refuseDuplicate(
   throw duplicateConflict(outcome);
 }
 
-export async function refuseFailedCreate(
+export async function refuseFailedWrite(
   ctx: RequestContext,
   keys: CandidateKeys,
   slot: HiddenMatchSlot | null,

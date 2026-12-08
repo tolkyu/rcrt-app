@@ -29,6 +29,7 @@ describe('audit viewer labels for candidate actions [AUD, STORY-CAND-01-1]', () 
       'candidate.file_rejected',
       'candidate.file_uploaded',
       'candidate.file_url_issued',
+      'candidate.updated',
     ]);
   });
 

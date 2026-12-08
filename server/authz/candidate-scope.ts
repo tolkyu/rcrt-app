@@ -22,11 +22,9 @@ import { scopeWhere, type ScopeAdapter, type ScopeArgs } from './scopes';
 import { stageOrdinal, type Stage } from './types';
 import { vacancyReadWhere } from './vacancy-scope';
 
-/** `application.max_stage_reached` of a stage; written as a literal so partial indexes on it stay provable. */
 const rank = (stage: Stage) => sql.raw(String(stageOrdinal(stage) + 1));
 const verticalsOf = ({ verticalIds }: ScopeArgs) => [...verticalIds];
 
-/** Grant rule of an application without its vertical bound; the vertical is added by the caller (ADR-021). */
 const applicationRule = {
   VERTICAL: () => sql`true`,
   OWN: (args: ScopeArgs) =>
@@ -40,10 +38,8 @@ const applicationRule = {
     )!,
 };
 
-/** An application is readable only in the vertical its candidate holds now: after a transfer only Admin reads the old ones (D144, D146). */
 const inCandidateVertical = sql`${application.verticalId} = (select cv.vertical_id from ${candidate} cv where cv.id = ${application.candidateId})`;
 
-/** ADR-021: one predicate per grant kind for the application list shown on candidate rows and cards. */
 const applicationScope = {
   resource: 'application',
   VERTICAL: (args) =>
@@ -71,7 +67,6 @@ const applicationScope = {
     )!,
 } satisfies ScopeAdapter<'application'>;
 
-/** One arm per vertical keeps both verticals as constants, so each arm stays a plain semi-join on `application_candidate_*` indexes. */
 const throughApplication = (
   args: ScopeArgs,
   rule: SQL,
@@ -89,7 +84,6 @@ const throughApplication = (
     ),
   ) ?? sql`false`;
 
-/** Every arm is bound to the candidate's current vertical on both sides, so a transferred candidate vanishes from the old vertical (D144) and an old-vertical application grants nothing; applications of that vertical still count after they ended (D52). */
 const candidateScope = {
   resource: 'candidate',
   VERTICAL: (args) => inArray(candidate.verticalId, verticalsOf(args)),
@@ -105,7 +99,6 @@ const candidateScope = {
     throughApplication(args, applicationRule.SUBMITTED_TO_ME(args)),
 } satisfies ScopeAdapter<'candidate'>;
 
-/** Pool status is computed over all applications, so only full-scope readers get it; the other kinds are false (decision 10, B-2). */
 const poolScope = {
   resource: 'candidate',
   VERTICAL: candidateScope.VERTICAL,
@@ -126,7 +119,6 @@ const verticalOptionScope = {
   SUBMITTED_TO_ME: (args) => inArray(vertical.id, verticalsOf(args)),
 } satisfies ScopeAdapter<'candidate'>;
 
-/** The only candidate read predicate: list, search, filter options and counts; deleted, merged-away and purged rows never match. */
 export function candidateReadWhere(ctx: AuthContext): SQL {
   return and(
     isNull(candidate.deletedAt),
@@ -136,11 +128,25 @@ export function candidateReadWhere(ctx: AuthContext): SQL {
   )!;
 }
 
+const candidateEditScope = {
+  resource: 'candidate',
+  VERTICAL: candidateScope.VERTICAL,
+  OWN: (args) =>
+    and(
+      inArray(candidate.verticalId, verticalsOf(args)),
+      or(eq(candidate.sourcerId, args.me), eq(candidate.ownerId, args.me)),
+    )!,
+} satisfies ScopeAdapter<'candidate'>;
+
+export function candidateUpdateWhere(ctx: AuthContext): SQL {
+  return scopeWhere(ctx, 'candidate.update', candidateEditScope);
+}
+
 export function candidateFileScopes(ctx: AuthContext) {
   return {
     read: candidateReadWhere(ctx),
     fileRead: scopeWhere(ctx, 'candidate.file.read', candidateScope),
-    upload: scopeWhere(ctx, 'candidate.file.upload', candidateScope),
+    upload: scopeWhere(ctx, 'candidate.file.upload', candidateEditScope),
   };
 }
 
@@ -151,7 +157,6 @@ export function candidateContactsWhere(ctx: AuthContext): SQL | null {
     : null;
 }
 
-/** The only application read predicate: the applications of a candidate the caller may open (D52). */
 export function applicationReadWhere(ctx: AuthContext): SQL {
   return and(
     isNull(application.deletedAt),
@@ -159,12 +164,10 @@ export function applicationReadWhere(ctx: AuthContext): SQL {
   )!;
 }
 
-/** SQL twin of `seesCandidatePool`: Admin, Head Recruiter and a Recruiter on a candidate they sourced or own. */
 export function candidatePoolVisibleWhere(ctx: AuthContext): SQL {
   return scopeWhere(ctx, 'candidate.read', poolScope);
 }
 
-/** Whether any grant can ever show pool status; the filter «Лише резерв» is refused otherwise. */
 export function canSeeCandidatePool(ctx: AuthContext): boolean {
   return (ctx.grants.get('candidate.read') ?? []).some(({ scope }) =>
     ['GLOBAL', 'VERTICAL', 'OWN'].includes(scope.kind),
@@ -175,7 +178,6 @@ export function candidateVerticalOptionsWhere(ctx: AuthContext): SQL {
   return scopeWhere(ctx, 'candidate.read', verticalOptionScope);
 }
 
-/** Name arm for everyone, contacts arm only inside the contacts scope; `null` = nothing can match (a phone query without a contacts grant). */
 export function candidateSearchWhere(
   ctx: AuthContext,
   search: Exclude<ParsedCandidateSearch, { kind: 'TOO_SHORT' }>,
@@ -224,7 +226,6 @@ export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
 }
 
 declare const visibleCandidate: unique symbol;
-/** Produced only by `findVisibleCandidateOrThrow`; `timelineIds` are built on the server from `merged_into_id`, never from input (B-1). */
 export interface VisibleCandidate {
   readonly id: string;
   readonly verticalId: string;
@@ -235,7 +236,6 @@ export interface VisibleCandidate {
   readonly [visibleCandidate]: true;
 }
 
-/** Row twin of `candidatePoolVisibleWhere`: GLOBAL, VERTICAL in the candidate vertical, or OWN as its sourcer or owner (R-5). */
 export function seesCandidatePool(
   ctx: AuthContext,
   row: Pick<VisibleCandidate, 'verticalId' | 'sourcerId' | 'ownerId'>,
@@ -266,7 +266,6 @@ const visibleRowSchema = z.object({
   merged: z.array(z.uuid()),
 });
 
-/** Scoped single fetch for the timeline: no row means the same 404 as an unknown id, for every filter and cursor. */
 export async function findVisibleCandidateOrThrow(
   ctx: AuthContext,
   db: DbExecutor,
@@ -292,12 +291,6 @@ const seesAllVerticals = (ctx: AuthContext) =>
     ({ scope }) => scope.kind === 'GLOBAL',
   );
 
-/**
- * Events a card may show: its own candidate ids (merged losers included), a type allowlist, GENERAL sensitivity only,
- * and an application event only when the caller may open that application (B-1, D52, ADR-003). Flag events need pool visibility (N-13).
- * An `application.*` event without an application id is hidden from everyone (L-1). After a transfer, candidate-level events
- * of the old vertical stay with Admin only (D146): others read events stamped with the candidate's current vertical.
- */
 export function candidateEventReadWhere(
   ctx: AuthContext,
   visible: VisibleCandidate,

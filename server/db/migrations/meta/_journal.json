@@ -138,7 +138,14 @@
     {
       "idx": 19,
       "version": "7",
-      "when": 1796724510422,
+      "when": 1796670121849,
+      "tag": "0019_candidate_edit",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796738721596,
       "tag": "0021_cv_file_upload",
       "breakpoints": true
     }

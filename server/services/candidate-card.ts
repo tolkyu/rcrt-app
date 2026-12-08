@@ -85,7 +85,6 @@ function presentCard(
   if (row.status === null && applications.length === 0)
     throw new NotFoundError();
   const visibleIds = new Set(applications.map((app) => app.id));
-  // A partial-scope reader sees the newest visible application activity, never the candidate's own (B-2).
   const activity =
     row.status !== null
       ? row.lastActivityAt
@@ -112,6 +111,7 @@ function presentCard(
         : null,
     owner: row.owner,
     lastActivityAt: activity.toISOString(),
+    version: row.version,
     ...(row.seesContacts
       ? {
           contacts: {
@@ -171,7 +171,6 @@ const fileKind = z.object({ kind: z.string().regex(/^[A-Z_]{1,30}$/) });
 
 type EventRow = Awaited<ReturnType<typeof candidateEventsQuery>>[number];
 
-/** One malformed stored payload must not fail the whole history: the event stays, without data (L-3). */
 function payloadData<T>(
   schema: z.ZodType<T>,
   row: EventRow,
@@ -185,7 +184,6 @@ function payloadData<T>(
   return {};
 }
 
-/** Payload keys are projected per type through a Zod pick, so ids of other applications and any future key never reach the client (N-6). */
 function presentEvent(
   row: EventRow,
   type: HistoryEventType,
