@@ -134,6 +134,13 @@
       "when": 1796583014880,
       "tag": "0018_candidate_create",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796724510422,
+      "tag": "0021_cv_file_upload",
+      "breakpoints": true
     }
   ]
 }

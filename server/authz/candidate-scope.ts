@@ -136,6 +136,14 @@ export function candidateReadWhere(ctx: AuthContext): SQL {
   )!;
 }
 
+export function candidateFileScopes(ctx: AuthContext) {
+  return {
+    read: candidateReadWhere(ctx),
+    fileRead: scopeWhere(ctx, 'candidate.file.read', candidateScope),
+    upload: scopeWhere(ctx, 'candidate.file.upload', candidateScope),
+  };
+}
+
 /** Rows whose email, phone and Telegram the caller may match or see; `null` without a contacts grant, so no contacts arm exists (D20, D48). */
 export function candidateContactsWhere(ctx: AuthContext): SQL | null {
   return hasAnyGrant(ctx, 'candidate.contacts.read')

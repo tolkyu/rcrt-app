@@ -1,0 +1,843 @@
+import { randomUUID } from 'node:crypto';
+import { and, asc, eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
+import { CV_MAX_BYTES, CV_TYPES } from '../../lib/file-content';
+import type { UploadIntentInput } from '../../lib/schemas/candidate-file';
+import { buildAuthContext } from '../../server/authz/context';
+import type { UserId } from '../../server/authz/types';
+import type { RequestContext } from '../../server/context/request-context';
+import * as schema from '../../server/db/schema';
+import { fixedClock } from '../../server/domain/clock';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  RateLimitedError,
+  ValidationError,
+} from '../../server/http/errors';
+import {
+  demoCandidateId,
+  seedDemoCandidates,
+} from '../../server/db/seed/candidates';
+import {
+  DEMO_USERS,
+  DEMO_VERTICALS,
+  demoId,
+  seedDemo,
+} from '../../server/db/seed/index';
+import { seedDemoVacancies } from '../../server/db/seed/vacancies';
+import {
+  completeUpload,
+  createUploadIntent,
+  issueFileUrl,
+} from '../../server/services/candidate-file';
+import { buildZip, DOCX_ENTRIES } from '../support/zip-fixture';
+import { FakeFileStorage } from '../support/file-storage-fake';
+import { createTemporaryDatabase } from './temporary-database';
+
+let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
+const appDb = () => drizzle(db.runtime, { schema });
+const adminDb = () => drizzle(db.admin, { schema });
+const G = DEMO_VERTICALS.gambling;
+const BASE = new Date(FIXED_CLOCK_ISO);
+const userId = (email: string) => demoId(`user:${email}`);
+
+const ADMIN = 'admin@demo';
+const HEAD = 'head.recruiter.gambling@demo';
+const REC1 = 'recruiter1.gambling@demo';
+const REC2 = 'recruiter2.gambling@demo';
+const RECC = 'recruiter.crypto@demo';
+const HEAD_HR = 'head.hr@demo';
+const HR = 'hr@demo';
+const VASYL = 'vasyl.tl@demo';
+const TARAS = 'taras.tl@demo';
+const TL_CRYPTO = 'tl.crypto@demo';
+const FINANCE = 'finance@demo';
+
+function context(email: string, now: Date = BASE): RequestContext {
+  const roles = DEMO_USERS.find((u) => u.email === email)!.roles;
+  return {
+    requestId: randomUUID(),
+    ip: null,
+    userAgent: null,
+    mutationId: null,
+    identity: {
+      authUserId: randomUUID(),
+      sessionId: randomUUID(),
+      aal: 'aal2',
+    },
+    auth: buildAuthContext({
+      userId: userId(email) as UserId,
+      roles,
+      aal: 'aal2',
+      timezone: 'Europe/Kyiv',
+    }),
+    db: appDb(),
+    clock: fixedClock(now),
+  };
+}
+
+const PDF = new TextEncoder().encode('%PDF-1.7\n1 0 obj<<>>endobj\n%%EOF');
+const DOC = Uint8Array.from([
+  0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 1, 2, 3, 4,
+]);
+const DOCX = buildZip(DOCX_ENTRIES);
+const MACRO_DOCX = buildZip([...DOCX_ENTRIES, { name: 'word/vbaProject.bin' }]);
+const SECRET_NAME = 'Шевчук_Олена_CV.pdf';
+const ATTACHMENT = { disposition: 'attachment' } as const;
+
+const intentBody = (
+  candidateId: string,
+  over: Partial<UploadIntentInput> = {},
+): UploadIntentInput => ({
+  purpose: 'cv',
+  entityType: 'candidate',
+  entityId: candidateId,
+  filename: SECRET_NAME,
+  size: PDF.length,
+  mime: CV_TYPES.pdf.mime,
+  ...over,
+});
+
+let storage: FakeFileStorage;
+let intentWindow = 0;
+const text = (value: unknown) =>
+  JSON.stringify(value, (_key, v: unknown) =>
+    typeof v === 'bigint' ? v.toString() : v,
+  );
+const keyOf = (fileId: string) => `${G}/${fileId}`;
+const objectOf = (fileId: string) => `cv/${keyOf(fileId)}`;
+
+async function newCandidate(
+  over: Partial<typeof schema.candidate.$inferInsert> = {},
+) {
+  const name = `Фікстура ${randomUUID()}`;
+  const [row] = await adminDb()
+    .insert(schema.candidate)
+    .values({
+      verticalId: G,
+      fullName: name,
+      searchName: name.toLowerCase(),
+      sourcerId: userId(REC1),
+      ownerId: userId(REC1),
+      sourcerSince: BASE,
+      lastActivityAt: BASE,
+      sourceChannel: 'OTHER',
+      ...over,
+    })
+    .returning({ id: schema.candidate.id });
+  return row!.id;
+}
+
+const deletedFields = () => ({
+  deletedAt: BASE,
+  deletedBy: userId(ADMIN),
+  deleteReason: 'Дублікат',
+});
+
+async function uploaded(
+  email: string,
+  candidateId: string,
+  bytes: Uint8Array = PDF,
+  over: Partial<UploadIntentInput> = {},
+) {
+  intentWindow += 1;
+  const intent = await createUploadIntent(
+    context(
+      email,
+      new Date(BASE.getTime() + 86_400_000 + intentWindow * 60_000),
+    ),
+    intentBody(candidateId, { size: bytes.length, ...over }),
+    storage,
+  );
+  storage.put('cv', keyOf(intent.fileId), bytes);
+  return intent.fileId;
+}
+
+const fileRow = async (fileId: string) =>
+  (
+    await adminDb()
+      .select()
+      .from(schema.fileObject)
+      .where(eq(schema.fileObject.id, fileId))
+  )[0];
+const fileCount = async () =>
+  (await adminDb().select().from(schema.fileObject)).length;
+const linksOf = (candidateId: string) =>
+  adminDb()
+    .select()
+    .from(schema.candidateFile)
+    .where(eq(schema.candidateFile.candidateId, candidateId))
+    .orderBy(asc(schema.candidateFile.version));
+
+async function readyCv(candidateId: string, bytes: Uint8Array = PDF) {
+  const fileId = randomUUID();
+  storage.put('cv', keyOf(fileId), bytes);
+  await adminDb()
+    .insert(schema.fileObject)
+    .values({
+      id: fileId,
+      bucket: 'cv',
+      storageKey: keyOf(fileId),
+      verticalId: G,
+      ownerType: 'candidate',
+      ownerId: candidateId,
+      status: 'READY',
+      originalFilename: 'Резюме.pdf',
+      mimeType: CV_TYPES.pdf.mime,
+      sizeBytes: BigInt(bytes.length),
+      etag: storage.etagOf('cv', keyOf(fileId)),
+      uploadedBy: userId(REC1),
+      completedAt: BASE,
+    });
+  await adminDb()
+    .insert(schema.candidateFile)
+    .values({
+      candidateId,
+      fileObjectId: fileId,
+      kind: 'CV',
+      version: ((await linksOf(candidateId)).at(-1)?.version ?? 0) + 1,
+      createdBy: userId(REC1),
+    });
+  return fileId;
+}
+
+beforeAll(async () => {
+  db = await createTemporaryDatabase();
+  await seedDemo(db.source);
+  await seedDemoVacancies(db.source);
+  await seedDemoCandidates(db.source);
+}, 120_000);
+afterAll(() => db.drop());
+
+const IHOR = demoCandidateId('ihor-bondarenko');
+
+describe('upload intent [STORY-CAND-01-3, CAND-01, D141, T-F04, T-F06]', () => {
+  it('stores a pending row with a random key and no name, and returns the signed upload URL', async () => {
+    storage = new FakeFileStorage();
+    const candidateId = await newCandidate();
+    const result = await createUploadIntent(
+      context(REC1),
+      intentBody(candidateId),
+      storage,
+    );
+    expect(result).toEqual({
+      fileId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      uploadUrl: `https://storage.test/upload/cv/${G}/${result.fileId}?token=upload-secret`,
+      contentType: CV_TYPES.pdf.mime,
+    });
+    const row = await fileRow(result.fileId);
+    expect(row).toMatchObject({
+      bucket: 'cv',
+      storageKey: keyOf(result.fileId),
+      verticalId: G,
+      ownerType: 'candidate',
+      ownerId: candidateId,
+      status: 'PENDING',
+      originalFilename: SECRET_NAME,
+      mimeType: CV_TYPES.pdf.mime,
+      sizeBytes: BigInt(PDF.length),
+      uploadedBy: userId(REC1),
+      scanStatus: 'NOT_SCANNED',
+    });
+    expect(row!.storageKey).not.toMatch(/Шевчук|CV|pdf/i);
+    const events = await adminDb()
+      .select()
+      .from(schema.entityEvent)
+      .where(eq(schema.entityEvent.candidateId, candidateId));
+    expect(events).toHaveLength(0);
+  });
+
+  it.each([ADMIN, HEAD, REC1])('lets %s ask for an intent', async (email) => {
+    const candidateId = await newCandidate();
+    const result = await createUploadIntent(
+      context(email),
+      intentBody(candidateId),
+      storage,
+    );
+    expect((await fileRow(result.fileId))?.uploadedBy).toBe(userId(email));
+  });
+
+  it.each([HEAD_HR, HR, VASYL, TARAS, TL_CRYPTO, FINANCE])(
+    'refuses %s with 403 and writes nothing',
+    async (email) => {
+      const candidateId = await newCandidate();
+      const before = await fileCount();
+      await expect(
+        createUploadIntent(context(email), intentBody(candidateId), storage),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      expect(await fileCount()).toBe(before);
+    },
+  );
+
+  it.each([
+    ['another recruiter of the same vertical', REC2],
+    ['a recruiter of another vertical', RECC],
+  ])('answers 404 to %s', async (_name, email) => {
+    const candidateId = await newCandidate();
+    const before = await fileCount();
+    await expect(
+      createUploadIntent(context(email), intentBody(candidateId), storage),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(await fileCount()).toBe(before);
+  });
+
+  it('answers 404 for an unknown and a deleted candidate', async () => {
+    const deleted = await newCandidate(deletedFields());
+    for (const id of [randomUUID(), deleted])
+      await expect(
+        createUploadIntent(context(ADMIN), intentBody(id), storage),
+      ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it.each([
+    [
+      '.docm',
+      { filename: 'cv.docm', mime: CV_TYPES.docx.mime },
+      'body.filename',
+    ],
+    [
+      '.exe',
+      { filename: 'cv.exe', mime: 'application/x-msdownload' },
+      'body.filename',
+    ],
+    [
+      'a type that does not match the extension',
+      { mime: CV_TYPES.docx.mime },
+      'body.mime',
+    ],
+    ['a file over 10 MiB', { size: CV_MAX_BYTES + 1 }, 'body.size'],
+  ])('refuses %s with a field error', async (_name, over, path) => {
+    const candidateId = await newCandidate();
+    const before = await fileCount();
+    const error = await createUploadIntent(
+      context(REC1),
+      intentBody(candidateId, over),
+      storage,
+    ).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ValidationError);
+    expect((error as ValidationError).errors.map((e) => e.path)).toContain(
+      path,
+    );
+    expect(await fileCount()).toBe(before);
+  });
+
+  it('accepts exactly 10 MiB, DOC and DOCX', async () => {
+    const candidateId = await newCandidate();
+    for (const over of [
+      { size: CV_MAX_BYTES },
+      { filename: 'a.doc', mime: CV_TYPES.doc.mime },
+      { filename: 'a.docx', mime: CV_TYPES.docx.mime },
+    ])
+      await expect(
+        createUploadIntent(
+          context(REC1),
+          intentBody(candidateId, over),
+          storage,
+        ),
+      ).resolves.toMatchObject({ fileId: expect.any(String) });
+  });
+
+  it('refuses the 21st intent of one user inside a minute with 429 and a retry time', async () => {
+    const candidateId = await newCandidate();
+    const later = new Date(BASE.getTime() + 3_600_000);
+    for (let n = 0; n < 20; n += 1)
+      await createUploadIntent(
+        context(HEAD, later),
+        intentBody(candidateId),
+        storage,
+      );
+    const error = await createUploadIntent(
+      context(HEAD, later),
+      intentBody(candidateId),
+      storage,
+    ).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(RateLimitedError);
+    expect((error as RateLimitedError).retryAfterSeconds).toBeGreaterThan(0);
+  });
+});
+
+describe('complete [STORY-CAND-01-3, CAND-01, DG-12, T-F05]', () => {
+  it('turns a checked PDF into «Версія 1» with event, PII side row and audit', async () => {
+    const candidateId = await newCandidate();
+    const fileId = await uploaded(REC1, candidateId);
+    const result = await completeUpload(context(REC1), fileId, storage);
+    expect(result).toEqual({
+      fileId,
+      kind: 'CV',
+      version: 1,
+      previewable: true,
+    });
+    expect(await fileRow(fileId)).toMatchObject({
+      status: 'READY',
+      sizeBytes: BigInt(PDF.length),
+      etag: storage.etagOf('cv', keyOf(fileId)),
+      completedAt: BASE,
+    });
+    expect(await linksOf(candidateId)).toMatchObject([
+      { fileObjectId: fileId, kind: 'CV', version: 1, createdBy: userId(REC1) },
+    ]);
+    const [event] = await adminDb()
+      .select()
+      .from(schema.entityEvent)
+      .where(eq(schema.entityEvent.candidateId, candidateId));
+    expect(event).toMatchObject({
+      type: 'candidate.file_uploaded',
+      actorId: userId(REC1),
+      verticalId: G,
+      subjectType: 'file_object',
+      subjectId: fileId,
+      payload: { v: 1, kind: 'CV', version: 1 },
+    });
+    expect(JSON.stringify(event!.payload)).not.toContain('Шевчук');
+    const [pii] = await adminDb()
+      .select()
+      .from(schema.entityEventPii)
+      .where(eq(schema.entityEventPii.eventId, event!.id));
+    expect(pii!.data).toEqual({ filename: SECRET_NAME });
+    const [audit] = await adminDb()
+      .select()
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.candidateId, candidateId),
+          eq(schema.auditLog.action, 'candidate.file_uploaded'),
+        ),
+      );
+    expect(audit).toMatchObject({
+      actorId: userId(REC1),
+      entityType: 'file_object',
+      entityId: fileId,
+      details: {
+        kind: 'CV',
+        version: 1,
+        extension: 'pdf',
+        sizeBytes: PDF.length,
+      },
+    });
+    expect(text(audit)).not.toContain('Шевчук');
+  });
+
+  it('makes a second CV «Версія 2» and keeps version 1', async () => {
+    const candidateId = await newCandidate();
+    const first = await uploaded(REC1, candidateId);
+    await completeUpload(context(REC1), first, storage);
+    const second = await uploaded(HEAD, candidateId, DOC, {
+      filename: 'cv.doc',
+      mime: CV_TYPES.doc.mime,
+    });
+    expect(await completeUpload(context(HEAD), second, storage)).toEqual({
+      fileId: second,
+      kind: 'CV',
+      version: 2,
+      previewable: false,
+    });
+    const links = await linksOf(candidateId);
+    expect(links.map((l) => [l.version, l.fileObjectId, l.deletedAt])).toEqual([
+      [1, first, null],
+      [2, second, null],
+    ]);
+    expect((await fileRow(first))?.status).toBe('READY');
+  });
+
+  it('gives two uploads that finish together different versions', async () => {
+    const candidateId = await newCandidate();
+    const a = await uploaded(REC1, candidateId);
+    const b = await uploaded(HEAD, candidateId);
+    const results = await Promise.all([
+      completeUpload(context(REC1), a, storage),
+      completeUpload(context(HEAD), b, storage),
+    ]);
+    expect(results.map((r) => r.version).sort()).toEqual([1, 2]);
+  });
+
+  it('accepts a DOCX with its document parts as a download-only version', async () => {
+    const candidateId = await newCandidate();
+    const fileId = await uploaded(REC1, candidateId, DOCX, {
+      filename: 'cv.docx',
+      mime: CV_TYPES.docx.mime,
+    });
+    expect(await completeUpload(context(REC1), fileId, storage)).toMatchObject({
+      version: 1,
+      previewable: false,
+    });
+  });
+
+  it.each([
+    [
+      'a macro DOCX',
+      MACRO_DOCX,
+      'cv.docx',
+      CV_TYPES.docx.mime,
+      'macro_enabled',
+    ],
+    [
+      'a zip that is not a document',
+      buildZip([{ name: 'a.txt' }]),
+      'cv.docx',
+      CV_TYPES.docx.mime,
+      'content_mismatch',
+    ],
+    [
+      'an executable named .pdf',
+      Uint8Array.from([0x4d, 0x5a, 0x90, 0, 3, 0, 0, 0, 4]),
+      'cv.pdf',
+      CV_TYPES.pdf.mime,
+      'content_mismatch',
+    ],
+    [
+      'HTML named .pdf',
+      new TextEncoder().encode('<html><script>alert(1)</script>'),
+      'cv.pdf',
+      CV_TYPES.pdf.mime,
+      'content_mismatch',
+    ],
+    ['a PDF named .doc', PDF, 'cv.doc', CV_TYPES.doc.mime, 'content_mismatch'],
+    [
+      'a DOC named .docx',
+      DOC,
+      'cv.docx',
+      CV_TYPES.docx.mime,
+      'content_mismatch',
+    ],
+  ])(
+    'rejects %s, removes the object and records the refusal',
+    async (_name, bytes, filename, mime, code) => {
+      const candidateId = await newCandidate();
+      const fileId = await uploaded(REC1, candidateId, bytes, {
+        filename,
+        mime,
+      });
+      const error = await completeUpload(context(REC1), fileId, storage).catch(
+        (caught: unknown) => caught,
+      );
+      expect(error).toBeInstanceOf(ValidationError);
+      expect(error).toMatchObject({
+        code: 'FILE_CONTENT_MISMATCH',
+        errors: [{ path: 'file', code }],
+      });
+      expect((await fileRow(fileId))?.status).toBe('REJECTED');
+      expect(storage.objects.has(objectOf(fileId))).toBe(false);
+      expect(await linksOf(candidateId)).toHaveLength(0);
+      const audits = await adminDb()
+        .select()
+        .from(schema.auditLog)
+        .where(eq(schema.auditLog.candidateId, candidateId));
+      expect(audits.map((a) => [a.action, a.details])).toEqual([
+        ['candidate.file_rejected', { reason: code }],
+      ]);
+      await expect(
+        completeUpload(context(REC1), fileId, storage),
+      ).rejects.toBeInstanceOf(ConflictError);
+    },
+  );
+
+  it('rejects an object whose real size differs from the declared size', async () => {
+    const candidateId = await newCandidate();
+    const fileId = await uploaded(REC1, candidateId);
+    storage.put('cv', keyOf(fileId), new Uint8Array([...PDF, 0, 0, 0]));
+    await expect(
+      completeUpload(context(REC1), fileId, storage),
+    ).rejects.toMatchObject({ code: 'FILE_CONTENT_MISMATCH' });
+    expect((await fileRow(fileId))?.status).toBe('REJECTED');
+  });
+
+  it('answers 409 and keeps the row pending while no object has arrived', async () => {
+    const candidateId = await newCandidate();
+    const intent = await createUploadIntent(
+      context(REC1),
+      intentBody(candidateId),
+      storage,
+    );
+    await expect(
+      completeUpload(context(REC1), intent.fileId, storage),
+    ).rejects.toMatchObject({ status: 409, code: 'UPLOAD_MISSING' });
+    expect((await fileRow(intent.fileId))?.status).toBe('PENDING');
+    storage.put('cv', keyOf(intent.fileId), PDF);
+    await expect(
+      completeUpload(context(REC1), intent.fileId, storage),
+    ).resolves.toMatchObject({ version: 1 });
+  });
+
+  it('answers 409 to a replay of a finished upload and creates no second version', async () => {
+    const candidateId = await newCandidate();
+    const fileId = await uploaded(REC1, candidateId);
+    await completeUpload(context(REC1), fileId, storage);
+    await expect(
+      completeUpload(context(REC1), fileId, storage),
+    ).rejects.toMatchObject({ status: 409, code: 'FILE_NOT_PENDING' });
+    expect(await linksOf(candidateId)).toHaveLength(1);
+  });
+
+  it('lets only one of two simultaneous completes win', async () => {
+    const candidateId = await newCandidate();
+    const fileId = await uploaded(REC1, candidateId);
+    const results = await Promise.allSettled([
+      completeUpload(context(REC1), fileId, storage),
+      completeUpload(context(REC1), fileId, storage),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+    expect(await linksOf(candidateId)).toHaveLength(1);
+  });
+
+  it('answers 404 to another user, even one who may upload to the candidate', async () => {
+    const candidateId = await newCandidate();
+    const fileId = await uploaded(REC1, candidateId);
+    for (const email of [HEAD, ADMIN, REC2])
+      await expect(
+        completeUpload(context(email), fileId, storage),
+      ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(
+      completeUpload(context(REC1), randomUUID(), storage),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect((await fileRow(fileId))?.status).toBe('PENDING');
+  });
+
+  it('refuses users without an upload grant, even for a row they own', async () => {
+    const candidateId = await newCandidate();
+    const fileId = await uploaded(REC1, candidateId);
+    await adminDb()
+      .update(schema.fileObject)
+      .set({ uploadedBy: userId(HR) })
+      .where(eq(schema.fileObject.id, fileId));
+    await expect(
+      completeUpload(context(HR), fileId, storage),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it('answers 404 once the candidate is no longer open to the uploader', async () => {
+    const candidateId = await newCandidate();
+    const fileId = await uploaded(REC1, candidateId);
+    await adminDb()
+      .update(schema.candidate)
+      .set(deletedFields())
+      .where(eq(schema.candidate.id, candidateId));
+    await expect(
+      completeUpload(context(REC1), fileId, storage),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect((await fileRow(fileId))?.status).toBe('PENDING');
+  });
+
+  it('treats a file of another bucket as unknown', async () => {
+    const candidateId = await newCandidate();
+    const fileId = randomUUID();
+    await adminDb()
+      .insert(schema.fileObject)
+      .values({
+        id: fileId,
+        bucket: 'polygraph',
+        storageKey: keyOf(fileId),
+        verticalId: G,
+        ownerType: 'polygraph',
+        ownerId: candidateId,
+        originalFilename: 'p.pdf',
+        mimeType: CV_TYPES.pdf.mime,
+        sizeBytes: 10n,
+        uploadedBy: userId(REC1),
+      });
+    await expect(
+      completeUpload(context(REC1), fileId, storage),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe('signed read URL [STORY-CAND-01-3, CAND-04, D48, T-F03, T-D14]', () => {
+  let ihorFile: string;
+  let ownFile: string;
+  beforeAll(async () => {
+    storage = new FakeFileStorage();
+    ihorFile = await readyCv(IHOR);
+    ownFile = await readyCv(await newCandidate());
+  });
+
+  it('mints a 60 s attachment URL with the sanitised name and audits it', async () => {
+    storage.issued.length = 0;
+    const result = await issueFileUrl(
+      context(REC1),
+      ihorFile,
+      ATTACHMENT,
+      storage,
+    );
+    expect(result).toEqual({
+      url: `https://storage.test/read/cv/${keyOf(ihorFile)}?token=read-secret`,
+      expiresAt: new Date(BASE.getTime() + 60_000).toISOString(),
+      disposition: 'attachment',
+      scanned: false,
+    });
+    expect(storage.issued).toEqual([
+      { key: objectOf(ihorFile), ttlSeconds: 60, download: 'Резюме.pdf' },
+    ]);
+    const audits = await adminDb()
+      .select()
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.action, 'candidate.file_url_issued'),
+          eq(schema.auditLog.entityId, ihorFile),
+        ),
+      );
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({
+      actorId: userId(REC1),
+      candidateId: IHOR,
+      result: 'SUCCESS',
+      details: { kind: 'CV', version: 1, disposition: 'attachment' },
+    });
+    expect(text(audits[0])).not.toMatch(/read-secret|storage\.test/);
+  });
+
+  it('serves a PDF inline without a download name', async () => {
+    storage.issued.length = 0;
+    const result = await issueFileUrl(
+      context(REC1),
+      ihorFile,
+      { disposition: 'inline' },
+      storage,
+    );
+    expect(result.disposition).toBe('inline');
+    expect(storage.issued[0]?.download).toBeUndefined();
+  });
+
+  it('forces DOC to download even when inline is asked for', async () => {
+    const docFile = await readyCv(IHOR, DOC);
+    await adminDb()
+      .update(schema.fileObject)
+      .set({ originalFilename: 'cv.doc', mimeType: CV_TYPES.doc.mime })
+      .where(eq(schema.fileObject.id, docFile));
+    storage.issued.length = 0;
+    await expect(
+      issueFileUrl(context(REC1), docFile, { disposition: 'inline' }, storage),
+    ).resolves.toMatchObject({ disposition: 'attachment', scanned: false });
+    expect(storage.issued[0]?.download).toBe('cv.doc');
+  });
+
+  it.each([ADMIN, HEAD, REC1, HEAD_HR, HR, VASYL])(
+    'lets %s read the CV of a candidate they may open (TL as is, D48)',
+    async (email) => {
+      await expect(
+        issueFileUrl(context(email), ihorFile, ATTACHMENT, storage),
+      ).resolves.toMatchObject({ scanned: false });
+    },
+  );
+
+  it.each([
+    ['a Team Lead of another vertical', TL_CRYPTO],
+    ['a Team Lead the candidate was not submitted to', TARAS],
+    ['a recruiter of another vertical', RECC],
+    ['Finance', FINANCE],
+    ['another recruiter of the vertical', REC2],
+    ['HR before the candidate reaches their stage', HR],
+    ['Head HR before the candidate reaches their stage', HEAD_HR],
+    ['a Team Lead before the candidate is submitted', VASYL],
+  ])('answers 404 to %s', async (_name, email) => {
+    await expect(
+      issueFileUrl(context(email), ownFile, ATTACHMENT, storage),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('answers 404 for an unknown id, a pending file and a file of a deleted candidate', async () => {
+    const pending = await uploaded(REC1, await newCandidate());
+    const gone = await newCandidate();
+    const goneFile = await readyCv(gone);
+    await adminDb()
+      .update(schema.candidate)
+      .set(deletedFields())
+      .where(eq(schema.candidate.id, gone));
+    for (const id of [randomUUID(), pending, goneFile])
+      await expect(
+        issueFileUrl(context(ADMIN), id, ATTACHMENT, storage),
+      ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('answers 409 and mints nothing when the stored object changed or vanished', async () => {
+    const changed = await readyCv(await newCandidate());
+    storage.put('cv', keyOf(changed), new Uint8Array([...PDF, 1]));
+    const removed = await readyCv(await newCandidate());
+    storage.objects.delete(objectOf(removed));
+    storage.issued.length = 0;
+    for (const id of [changed, removed])
+      await expect(
+        issueFileUrl(context(ADMIN), id, ATTACHMENT, storage),
+      ).rejects.toMatchObject({ status: 409, code: 'FILE_CHANGED' });
+    expect(storage.issued).toHaveLength(0);
+  });
+
+  it('refuses the 61st URL of one user inside a minute with 429', async () => {
+    const later = new Date(BASE.getTime() + 7_200_000);
+    for (let n = 0; n < 60; n += 1)
+      await issueFileUrl(context(ADMIN, later), ihorFile, ATTACHMENT, storage);
+    await expect(
+      issueFileUrl(context(ADMIN, later), ihorFile, ATTACHMENT, storage),
+    ).rejects.toBeInstanceOf(RateLimitedError);
+  });
+});
+
+describe('the database guards file rows [DG-12]', () => {
+  it('keeps the key shaped as vertical/id and one row per CV version', async () => {
+    const candidateId = await newCandidate();
+    const fileId = await readyCv(candidateId);
+    await expect(
+      adminDb()
+        .insert(schema.fileObject)
+        .values({
+          bucket: 'cv',
+          storageKey: 'Резюме.pdf',
+          verticalId: G,
+          ownerType: 'candidate',
+          ownerId: candidateId,
+          mimeType: CV_TYPES.pdf.mime,
+          sizeBytes: 1n,
+          uploadedBy: userId(REC1),
+        }),
+    ).rejects.toThrow();
+    await expect(
+      adminDb()
+        .insert(schema.candidateFile)
+        .values({
+          candidateId,
+          fileObjectId: fileId,
+          kind: 'CV',
+          version: 5,
+          createdBy: userId(REC1),
+        }),
+    ).rejects.toThrow();
+    await expect(
+      adminDb()
+        .insert(schema.candidateFile)
+        .values({
+          candidateId,
+          fileObjectId: randomUUID(),
+          kind: 'CV',
+          version: 1,
+          createdBy: userId(REC1),
+        }),
+    ).rejects.toThrow();
+  });
+
+  it('never lets a CV version be hidden or deleted', async () => {
+    const candidateId = await newCandidate();
+    const fileId = await readyCv(candidateId);
+    await expect(
+      appDb()
+        .update(schema.candidateFile)
+        .set({ deletedAt: BASE })
+        .where(eq(schema.candidateFile.fileObjectId, fileId)),
+    ).rejects.toThrow();
+    await expect(
+      appDb()
+        .delete(schema.candidateFile)
+        .where(eq(schema.candidateFile.fileObjectId, fileId)),
+    ).rejects.toThrow();
+    await expect(
+      adminDb()
+        .update(schema.candidateFile)
+        .set({ deletedAt: BASE, deletedBy: userId(ADMIN), deleteReason: 'x' })
+        .where(eq(schema.candidateFile.fileObjectId, fileId)),
+    ).rejects.toThrow();
+  });
+});

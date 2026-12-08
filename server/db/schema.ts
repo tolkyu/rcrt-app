@@ -1111,6 +1111,40 @@ export const candidateVerticalTransfer = app
   )
   .enableRLS();
 
+export const candidateFile = app
+  .table(
+    'candidate_file',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      candidateId: uuid('candidate_id')
+        .notNull()
+        .references(() => candidate.id, { onDelete: 'restrict' }),
+      fileObjectId: uuid('file_object_id')
+        .notNull()
+        .unique('candidate_file_object_uq')
+        .references(() => fileObject.id, { onDelete: 'restrict' }),
+      kind: text('kind', { enum: ['CV', 'ATTACHMENT'] }).notNull(),
+      version: smallint('version').notNull(),
+      createdAt: instant('created_at').notNull().defaultNow(),
+      createdBy: userRef('created_by').notNull(),
+      deletedAt: instant('deleted_at'),
+      deletedBy: userRef('deleted_by'),
+      deleteReason: text('delete_reason'),
+    },
+    (t) => [
+      unique('candidate_file_version_uq').on(t.candidateId, t.kind, t.version),
+      check('candidate_file_version_chk', sql`${t.version} > 0`),
+      check(
+        'candidate_file_soft_delete_chk',
+        sql`(${t.deletedAt} IS NULL) = (${t.deletedBy} IS NULL) AND (${t.deletedAt} IS NULL OR length(trim(coalesce(${t.deleteReason}, ''))) > 0) AND (${t.kind} <> 'CV' OR ${t.deletedAt} IS NULL)`,
+      ),
+      index('candidate_file_candidate_idx')
+        .on(t.candidateId, t.createdAt.desc().nullsFirst())
+        .where(sql`${t.deletedAt} IS NULL`),
+    ],
+  )
+  .enableRLS();
+
 export const application = app
   .table(
     'application',
