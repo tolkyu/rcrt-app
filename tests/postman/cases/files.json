@@ -1,0 +1,203 @@
+[
+  {
+    "operation": "createFileUploadIntent",
+    "name": "no token",
+    "as": null,
+    "body": {
+      "purpose": "cv",
+      "entityType": "candidate",
+      "entityId": "00000000-0000-4000-8000-000000000001",
+      "filename": "cv.pdf",
+      "size": 1000,
+      "mime": "application/pdf"
+    },
+    "code": "UNAUTHENTICATED",
+    "status": 401
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "body": {
+      "purpose": "cv",
+      "entityType": "candidate",
+      "entityId": "00000000-0000-4000-8000-000000000001",
+      "filename": "cv.pdf",
+      "size": 1000,
+      "mime": "application/pdf"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "HR may open candidates but not upload",
+    "as": "hr",
+    "body": {
+      "purpose": "cv",
+      "entityType": "candidate",
+      "entityId": "00000000-0000-4000-8000-000000000001",
+      "filename": "cv.pdf",
+      "size": 1000,
+      "mime": "application/pdf"
+    },
+    "code": "FORBIDDEN",
+    "status": 403
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "Team Lead may not upload",
+    "as": "tl_vasyl",
+    "body": {
+      "purpose": "cv",
+      "entityType": "candidate",
+      "entityId": "00000000-0000-4000-8000-000000000001",
+      "filename": "cv.pdf",
+      "size": 1000,
+      "mime": "application/pdf"
+    },
+    "code": "FORBIDDEN",
+    "status": 403
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "a macro-enabled extension is refused with a field error",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "purpose": "cv",
+      "entityType": "candidate",
+      "entityId": "00000000-0000-4000-8000-000000000001",
+      "filename": "cv.docm",
+      "size": 1000,
+      "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    },
+    "errors": [
+      {
+        "path": "body.filename",
+        "code": "type_not_allowed"
+      }
+    ],
+    "code": "VALIDATION_FAILED",
+    "status": 400
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "a file over 10 MiB is refused with a field error",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "purpose": "cv",
+      "entityType": "candidate",
+      "entityId": "00000000-0000-4000-8000-000000000001",
+      "filename": "cv.pdf",
+      "size": 10485761,
+      "mime": "application/pdf"
+    },
+    "errors": [
+      {
+        "path": "body.size",
+        "code": "too_large"
+      }
+    ],
+    "code": "VALIDATION_FAILED",
+    "status": 400
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "an unknown candidate",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "purpose": "cv",
+      "entityType": "candidate",
+      "entityId": "00000000-0000-4000-8000-000000000001",
+      "filename": "cv.pdf",
+      "size": 1000,
+      "mime": "application/pdf"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "completeFileUpload",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "fileId": "00000000-0000-4000-8000-000000000001"
+    },
+    "code": "UNAUTHENTICATED",
+    "status": 401,
+    "body": {}
+  },
+  {
+    "operation": "completeFileUpload",
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "params": {
+      "fileId": "00000000-0000-4000-8000-000000000001"
+    },
+    "code": "NOT_FOUND",
+    "status": 404,
+    "body": {}
+  },
+  {
+    "operation": "completeFileUpload",
+    "name": "HR may not upload",
+    "as": "hr",
+    "params": {
+      "fileId": "00000000-0000-4000-8000-000000000001"
+    },
+    "code": "FORBIDDEN",
+    "status": 403,
+    "body": {}
+  },
+  {
+    "operation": "completeFileUpload",
+    "name": "an unknown file id",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "fileId": "00000000-0000-4000-8000-000000000001"
+    },
+    "code": "NOT_FOUND",
+    "status": 404,
+    "body": {}
+  },
+  {
+    "operation": "getFileUrl",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "fileId": "00000000-0000-4000-8000-000000000001"
+    },
+    "code": "UNAUTHENTICATED",
+    "status": 401
+  },
+  {
+    "operation": "getFileUrl",
+    "name": "Finance has no file access",
+    "as": "finance",
+    "params": {
+      "fileId": "00000000-0000-4000-8000-000000000001"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getFileUrl",
+    "name": "an unknown file id",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "fileId": "00000000-0000-4000-8000-000000000001"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getFileUrl",
+    "name": "HR gets the same 404 for an unknown file",
+    "as": "hr",
+    "params": {
+      "fileId": "00000000-0000-4000-8000-000000000001"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  }
+]

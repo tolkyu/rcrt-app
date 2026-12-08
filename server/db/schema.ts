@@ -84,7 +84,6 @@ export const appUser = app.table(
     ),
     timezone: text('timezone').notNull().default('Europe/Kyiv'),
     lastLoginAt: instant('last_login_at'),
-    /** Set after 5 failed TOTP checks; until then the session counts as aal1 (SEC-AUTH-3, T4-F04). */
     mfaLockedUntil: instant('mfa_locked_until'),
     createdBy: uuid('created_by').references((): AnyPgColumn => appUser.id, {
       onDelete: 'restrict',
@@ -107,7 +106,6 @@ export const appUser = app.table(
     ),
     check('app_user_name_chk', sql`length(trim(${t.fullName})) > 0`),
     check('app_user_version_chk', sql`${t.version} > 0`),
-    /** «Користувачі та ролі» order and keyset: active first, then ПІБ in Ukrainian collation (ROLE-05-4). */
     index('app_user_list_idx').on(
       sql`(NOT ${t.isActive})`,
       sql`${t.fullName} COLLATE "uk-UA-x-icu"`,
@@ -341,7 +339,6 @@ export const entityEvent = app.table(
       'entity_event_sensitivity_chk',
       sql`${t.sensitivity} IN ('GENERAL','SALARY','POLYGRAPH','BONUS')`,
     ),
-    /** Plain DESC (NULLS FIRST) so `ORDER BY occurred_at DESC, id DESC` reads the index without a sort. */
     index('entity_event_candidate_idx')
       .on(
         t.candidateId,
@@ -392,7 +389,6 @@ export const auditLog = app.table(
     id: bigint('id', { mode: 'bigint' })
       .primaryKey()
       .generatedAlwaysAsIdentity(),
-    /** Millisecond precision only (writers pass JS Dates, never SQL `now()`): keyset cursors round-trip it as ISO strings. */
     occurredAt: instant('occurred_at').notNull(),
     actorId: uuid('actor_id').references(() => appUser.id, {
       onDelete: 'restrict',
@@ -607,7 +603,6 @@ export const rateLimitBucket = app.table(
   ],
 );
 
-/** App-side session state keyed by the Supabase session id: idle/absolute limits and revocation (SEC-AUTH-4, DG-05). */
 export const userSession = app.table(
   'user_session',
   {
@@ -624,7 +619,6 @@ export const userSession = app.table(
     endReason: text('end_reason', {
       enum: ['LOGOUT', 'IDLE', 'ABSOLUTE', 'DEACTIVATED', 'USER', 'MFA_RESET'],
     }),
-    /** Set only by our lockout-guarded TOTP verify; a GoTrue aal2 claim alone is not trusted (SEC-AUTH-R02). */
     mfaVerifiedAt: instant('mfa_verified_at'),
     ip: inet('ip'),
     userAgent: text('user_agent'),
@@ -837,7 +831,6 @@ export const vacancyRecruiter = app
   )
   .enableRLS();
 
-/** Replay record of one idempotent write per user, operation and client key; the resource id is allocated before the write so one INSERT claims the key (ADR-012 addendum). */
 export const idempotencyKey = app
   .table(
     'idempotency_key',
@@ -1051,7 +1044,6 @@ export const candidate = app
   )
   .enableRLS();
 
-/** DG-20: what the purge must null or empty; mirrored by the `pii` column comments in the database. */
 export const candidatePiiColumns = [
   'fullName',
   'email',
@@ -1107,6 +1099,40 @@ export const candidateVerticalTransfer = app
         t.candidateId,
         t.transferredAt.desc().nullsFirst(),
       ),
+    ],
+  )
+  .enableRLS();
+
+export const candidateFile = app
+  .table(
+    'candidate_file',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      candidateId: uuid('candidate_id')
+        .notNull()
+        .references(() => candidate.id, { onDelete: 'restrict' }),
+      fileObjectId: uuid('file_object_id')
+        .notNull()
+        .unique('candidate_file_object_uq')
+        .references(() => fileObject.id, { onDelete: 'restrict' }),
+      kind: text('kind', { enum: ['CV', 'ATTACHMENT'] }).notNull(),
+      version: smallint('version').notNull(),
+      createdAt: instant('created_at').notNull().defaultNow(),
+      createdBy: userRef('created_by').notNull(),
+      deletedAt: instant('deleted_at'),
+      deletedBy: userRef('deleted_by'),
+      deleteReason: text('delete_reason'),
+    },
+    (t) => [
+      unique('candidate_file_version_uq').on(t.candidateId, t.kind, t.version),
+      check('candidate_file_version_chk', sql`${t.version} > 0`),
+      check(
+        'candidate_file_soft_delete_chk',
+        sql`(${t.deletedAt} IS NULL) = (${t.deletedBy} IS NULL) AND (${t.deletedAt} IS NULL OR length(trim(coalesce(${t.deleteReason}, ''))) > 0) AND (${t.kind} <> 'CV' OR ${t.deletedAt} IS NULL)`,
+      ),
+      index('candidate_file_candidate_idx')
+        .on(t.candidateId, t.createdAt.desc().nullsFirst())
+        .where(sql`${t.deletedAt} IS NULL`),
     ],
   )
   .enableRLS();
@@ -1223,13 +1249,11 @@ export const application = app
       index('application_vertical_stage_idx')
         .on(t.verticalId, t.maxStageReached, t.candidateId)
         .where(sql`${t.deletedAt} IS NULL`),
-      /** ROUTE-06: one active application per candidate and routing group. */
       uniqueIndex('application_active_in_group_uq')
         .on(t.candidateId, t.positionId)
         .where(
           sql`${t.deletedAt} IS NULL AND ${t.stage} IN ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION')`,
         ),
-      /** IDX-12: `candidate_id` is a trailing key because Drizzle cannot declare INCLUDE columns. */
       index('application_sourcer_idx')
         .on(
           t.sourcerId,
@@ -1238,6 +1262,27 @@ export const application = app
           t.candidateId,
         )
         .where(sql`${t.deletedAt} IS NULL`),
+    ],
+  )
+  .enableRLS();
+
+export const vacancyStageCount = app
+  .table(
+    'vacancy_stage_count',
+    {
+      vacancyId: uuid('vacancy_id')
+        .notNull()
+        .references(() => vacancy.id, { onDelete: 'restrict' }),
+      stage: text('stage', { enum: applicationStages }).notNull(),
+      count: integer('count').notNull().default(0),
+    },
+    (t) => [
+      primaryKey({ columns: [t.vacancyId, t.stage] }),
+      check(
+        'vacancy_stage_count_stage_chk',
+        sql`${t.stage} IN ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION','PROBATION_PASSED','REJECTED','WITHDRAWN','PROBATION_FAILED')`,
+      ),
+      check('vacancy_stage_count_count_chk', sql`${t.count} >= 0`),
     ],
   )
   .enableRLS();
@@ -1251,7 +1296,6 @@ export const authSessionStatus = app
   })
   .existing();
 
-/** Verified TOTP factors only; app_rw has no access to `auth.mfa_factors` itself (secrets live there). */
 export const authMfaTotp = app
   .view('auth_mfa_totp', {
     id: uuid('id').notNull(),

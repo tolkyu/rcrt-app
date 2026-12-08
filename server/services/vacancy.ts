@@ -46,7 +46,7 @@ import {
 import { appEnv, rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
-import { appendEvent } from '../events';
+import { appendEvent, type EventDraft } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -116,7 +116,6 @@ export async function listVacancyPage(
   };
 }
 
-/** D110: the caller's own live drafts, counted through the DRAFT arm of the read predicate so they match the «Чернетки» list; one without an authoring role learns nothing and gets 0 without a query. */
 export async function countOwnDrafts(
   ctx: RequestContext,
 ): Promise<VacancyDraftCount> {
@@ -127,7 +126,6 @@ export async function countOwnDrafts(
   };
 }
 
-/** A detail whose vertical id is already the branded id the authz helpers take. */
 export type VacancyView = Omit<VacancyDetail, 'vertical'> & {
   readonly vertical: { readonly id: VerticalId; readonly name: string };
 };
@@ -187,7 +185,6 @@ export async function getVacancyDetail(
   const view = await readVacancy(ctx, ctx.db, id);
   if (view.status !== 'CANCELLED') return view;
   const visible = vacancyEventReadWhere(ctx.auth);
-  // D123 keeps a never-opened draft's reason author-only (keyed on the caller); a published vacancy's reason follows the vacancy read scope (D130-4).
   const cancelReason = isNeverOpenedCancelled(
     view.status,
     view.openedAt === null,
@@ -199,7 +196,6 @@ export async function getVacancyDetail(
 
 const CREATE_OPERATION = 'vacancy.create';
 
-/** Throttle shared by every vacancy write (create, edit, publish, cancel, delete); consumed once the route's permission gates passed. */
 export async function consumeVacancyWriteLimit(ctx: RequestContext) {
   await consumeRateLimit(
     ctx.db,
@@ -233,13 +229,11 @@ export async function consumeVacancyCreateLimits(ctx: RequestContext) {
   );
 }
 
-/** Fields whose setting needs a permission of its own beyond the right to author (D77, D78). */
 export interface AuthoringGates {
   readonly setsTeamLead: boolean;
   readonly setsProbation: boolean;
 }
 
-/** Who may author a vacancy with these fields; run before the transaction for a fast refusal and again on fresh role rows inside it (ADR-012). */
 export function authorizeAuthoring(
   auth: AuthContext,
   verticalId: VerticalId,
@@ -259,12 +253,37 @@ export function authorizeAuthoring(
   return kind;
 }
 
-/**
- * D89/D92: Admin, Head Recruiter and Recruiter publish (OPEN, opening date = now) or save a private DRAFT. The key row,
- * users, position and vacancy are written in one transaction with locks in the order users (stable id) → position →
- * vacancy. A DRAFT writes no audit row so the Admin audit viewer cannot reveal it (D92); its entity events are
- * author-only for the future timeline reader.
- */
+type EventSubject = Pick<
+  EventDraft,
+  'subjectType' | 'subjectId' | 'verticalId' | 'vacancyId'
+>;
+
+export async function assignAuthor(
+  ctx: RequestContext,
+  tx: DbExecutor,
+  vacancyId: string,
+  now: Date,
+) {
+  await insertVacancyRecruiter(tx, {
+    vacancyId,
+    userId: ctx.auth.userId,
+    assignedBy: ctx.auth.userId,
+    assignedAt: now,
+  });
+}
+
+export async function appendAuthorAssigned(
+  tx: DbExecutor,
+  ctx: RequestContext,
+  subject: EventSubject,
+) {
+  await appendEvent(tx, ctx, {
+    ...subject,
+    type: 'vacancy.recruiter_assigned',
+    payload: { userId: ctx.auth.userId },
+  });
+}
+
 export async function createVacancy(
   ctx: RequestContext,
   input: CreateVacancyInput,
@@ -346,14 +365,7 @@ export async function createVacancy(
       createdAt: now,
     });
     const assigned = kind === 'SELF_ASSIGNER';
-    if (assigned)
-      await insertVacancyRecruiter(tx, {
-        vacancyId,
-        userId: ctx.auth.userId,
-        assignedBy: ctx.auth.userId,
-        assignedAt: now,
-      });
-    // Events of a vacancy that never opened carry no vertical, so no vertical-scoped feed can pick up a private draft (D92).
+    if (assigned) await assignAuthor(ctx, tx, vacancyId, now);
     const subject = {
       subjectType: 'vacancy',
       subjectId: vacancyId,
@@ -370,12 +382,7 @@ export async function createVacancy(
         recruiterInitiated,
       },
     });
-    if (assigned)
-      await appendEvent(tx, ctx, {
-        ...subject,
-        type: 'vacancy.recruiter_assigned',
-        payload: { userId: ctx.auth.userId },
-      });
+    if (assigned) await appendAuthorAssigned(tx, ctx, subject);
     if (published)
       await writeAudit(tx, ctx, {
         action: 'vacancy.created',

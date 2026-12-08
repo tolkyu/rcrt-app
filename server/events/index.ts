@@ -91,6 +91,7 @@ export const EVENT_PAYLOADS = {
       recipientUserIds: z.array(id).max(500).optional(),
     })
     .strict(),
+  'vacancy.cloned': z.object({ sourceVacancyId: id }).strict(),
   'vacancy.recruiter_assigned': z
     .object({
       userId: id,
@@ -115,6 +116,16 @@ export const EVENT_PAYLOADS = {
       verticalId: id,
       sourceChannel: z.enum(CANDIDATE_SOURCE_CHANNELS).nullable(),
       sourcerId: id,
+    })
+    .strict(),
+  'candidate.file_uploaded': z
+    .object({ kind: z.enum(['CV', 'ATTACHMENT']), version: z.int().positive() })
+    .strict(),
+  'application.created': z
+    .object({
+      vacancyId: id,
+      sourceType: z.enum(['DIRECT', 'POSITION', 'ROUTED']),
+      ownerId: id,
     })
     .strict(),
   'candidate.updated': z

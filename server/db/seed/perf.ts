@@ -9,6 +9,7 @@ import {
 } from '../../../lib/env';
 import { fixedClockNow } from '../../../lib/fixed-clock';
 import { positionNameKey } from '../../../lib/position-name';
+import { recountStageCounts } from '../../repositories/vacancy-stage-count';
 import * as schema from '../schema';
 import { toolErrorSummary } from '../tool-error';
 import {
@@ -22,14 +23,12 @@ import { demoId } from './index';
 type Insert<T extends { $inferInsert: unknown }> = T['$inferInsert'];
 
 export const PERF = { candidates: 50_000, vacancies: 2_000, verticals: 10 };
-/** Two large verticals with 30 % each, eight with 5 % each. */
 const VERTICAL_SLOTS = [
   0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9,
 ];
 const RECRUITERS = 6;
 const LEADS = 3;
 const POSITIONS = 10;
-/** Keeps perf contacts clear of the demo candidates' numbers. */
 const CONTACT_OFFSET = 10_000;
 const DAY = 86_400_000;
 const SEED_LOCK = 742918608;
@@ -53,7 +52,6 @@ const TAGS = [
   'Мідл',
 ];
 
-/** Mulberry32: deterministic, so every perf run measures the same data. */
 function random(seed: number): () => number {
   let state = seed;
   return () => {
@@ -192,7 +190,6 @@ function organisation() {
 
 type Organisation = ReturnType<typeof organisation>;
 
-/** ARCH-04 purge result for the stub rows. */
 const PURGED: Partial<Insert<typeof schema.candidate>> = {
   fullName: null,
   email: null,
@@ -209,7 +206,6 @@ const PURGED: Partial<Insert<typeof schema.candidate>> = {
   searchContacts: '',
 };
 
-/** i mod 10: 0 = no application, 1–5 = one, 6–9 = two; 1, 2, 6 and 7 hold the active one, 7 is a routed chain. */
 function candidateBundle(i: number, org: Organisation, next: () => number) {
   const now = fixedClockNow().getTime();
   const id = perfId(`candidate:${i}`);
@@ -324,7 +320,6 @@ function candidateBundle(i: number, org: Organisation, next: () => number) {
   }
 
   const fullName = `${pick(FIRST, Math.floor(next() * FIRST.length))} ${pick(LAST, Math.floor(next() * LAST.length))}`;
-  // +38000 is unassigned, so no number can be dialled (SEC B-1); the offset keeps clear of the demo block.
   const phone = `+38000${String(CONTACT_OFFSET + i).padStart(7, '0')}`;
   const contacts = {
     ...syntheticContacts(CONTACT_OFFSET + i),
@@ -353,7 +348,6 @@ function candidateBundle(i: number, org: Organisation, next: () => number) {
       ...(i % 1_000 === 1 ? ['Рідкісний'] : []),
     ],
   };
-  /** Applied after the applications, which a gone candidate refuses. */
   const removal: Partial<Insert<typeof schema.candidate>> | null = deleted
     ? {
         deletedAt: changedAt,
@@ -373,7 +367,6 @@ function candidateBundle(i: number, org: Organisation, next: () => number) {
   };
 }
 
-/** PERF-01 volumes of the C1 tables only; runs once, then refreshes planner statistics. */
 export async function seedPerf(
   source: Record<string, string | undefined>,
 ): Promise<void> {
@@ -431,8 +424,8 @@ export async function seedPerf(
           if (at) await transfer(tx, index, candidate, at);
         }
       }
+      await recountStageCounts(tx);
     });
-    // A bulk load leaves the GIN entries in the pending list, and the planner then avoids the search indexes until a vacuum merges it.
     await client`vacuum (analyze) app.vertical, app.app_user, app.user_role, app.position, app.vacancy,
       app.vacancy_recruiter, app.candidate, app.application, app.candidate_vertical_transfer, app.entity_event`;
   } finally {

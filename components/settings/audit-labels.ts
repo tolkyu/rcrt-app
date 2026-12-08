@@ -14,7 +14,6 @@ type ActionCode = {
 
 const shortId = (id: string) => `#${id.slice(0, 8)}`;
 
-/** Localized audit labels; unknown codes stay readable instead of breaking (wireframe §3.1, §3.4). */
 export function useAuditLabels() {
   const t = useTranslations('settings.audit');
   const action = (code: string) => {
@@ -36,7 +35,8 @@ export function useAuditLabels() {
       type === 'vertical' ||
       type === 'position' ||
       type === 'vacancy' ||
-      type === 'candidate'
+      type === 'candidate' ||
+      type === 'application'
       ? t(`entityTypes.${type}`)
       : type;
   };

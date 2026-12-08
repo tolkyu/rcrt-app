@@ -6,6 +6,7 @@ export const phaseOneTables = [
   'application',
   'audit_log',
   'candidate',
+  'candidate_file',
   'candidate_vertical_transfer',
   'change_feed',
   'entity_event',
@@ -23,10 +24,10 @@ export const phaseOneTables = [
   'user_session',
   'vacancy',
   'vacancy_recruiter',
+  'vacancy_stage_count',
   'vertical',
 ] as const;
 
-/** Reset permissions apply only to the dedicated disposable test database. */
 export function testDatabaseUrls(
   source: Record<string, string | undefined> = process.env,
 ) {

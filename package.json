@@ -42,6 +42,7 @@
     "api:postman": "pnpm api:openapi && tsx scripts/postman.ts",
     "test:api": "tsx scripts/api-test.ts",
     "test:storage": "tsx --env-file-if-exists=.env scripts/check-storage.ts",
+    "storage:ensure": "tsx --env-file-if-exists=.env scripts/ensure-storage-buckets.ts",
     "audit:check": "tsx scripts/check-audit.ts",
     "security:check": "tsx scripts/check-secrets.ts",
     "auth:drift": "tsx scripts/auth-drift-check.ts --hosted",
