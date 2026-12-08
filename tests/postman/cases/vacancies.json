@@ -4381,5 +4381,127 @@
     "body": "{\"expectedVersion\":{{vacancy_fields_version}}}",
     "status": 400,
     "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "cloneVacancy",
+    "name": "clone: no token",
+    "as": null,
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-clone-{{vacancy_run}}"
+    },
+    "body": "{}",
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "cloneVacancy",
+    "name": "clone: Finance has no vacancy access",
+    "as": "finance",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-clone-{{vacancy_run}}"
+    },
+    "body": "{}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "cloneVacancy",
+    "name": "clone: Admin without TOTP",
+    "as": "admin_aal1",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-clone-{{vacancy_run}}"
+    },
+    "body": "{}",
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "cloneVacancy",
+    "name": "clone: HR may not create vacancies",
+    "as": "hr",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-clone-{{vacancy_run}}"
+    },
+    "body": "{}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "cloneVacancy",
+    "name": "clone: a Recruiter of another vertical sees unknown",
+    "as": "recruiter_crypto",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-clone-{{vacancy_run}}"
+    },
+    "body": "{}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "cloneVacancy",
+    "name": "clone: a malformed id is 404",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "not-a-uuid"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-clone-{{vacancy_run}}"
+    },
+    "body": "{}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "cloneVacancy",
+    "name": "clone: Head Recruiter clones an open vacancy into a private draft",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-clone-{{vacancy_run}}"
+    },
+    "body": "{}",
+    "status": 201,
+    "script": "vacancy-clone-created"
+  },
+  {
+    "operation": "cloneVacancy",
+    "name": "clone: the same key replays the same draft",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-clone-{{vacancy_run}}"
+    },
+    "body": "{}",
+    "status": 201,
+    "script": "vacancy-clone-replayed"
+  },
+  {
+    "operation": "deleteVacancyDraft",
+    "name": "clone: Head Recruiter soft-deletes the throwaway clone",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_clone_id}}"
+    },
+    "body": "{}",
+    "status": 200
   }
 ]

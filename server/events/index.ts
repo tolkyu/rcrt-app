@@ -91,6 +91,7 @@ export const EVENT_PAYLOADS = {
       recipientUserIds: z.array(id).max(500).optional(),
     })
     .strict(),
+  'vacancy.cloned': z.object({ sourceVacancyId: id }).strict(),
   'vacancy.recruiter_assigned': z
     .object({
       userId: id,
