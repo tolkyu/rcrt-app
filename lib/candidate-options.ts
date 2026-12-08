@@ -21,5 +21,21 @@ export const CANDIDATE_SOURCE_CHANNELS = [
   'REFERRAL',
   'OTHER',
 ] as const;
-/** Longest owner or vacancy list the filter-options endpoint returns; the newest vacancies and the first names by Ukrainian collation win. */
 export const CANDIDATE_OPTIONS_MAX = 500;
+export const CANDIDATE_EDIT_FIELDS = [
+  'fullName',
+  'email',
+  'phone',
+  'telegram',
+  'linkedinUrl',
+  'portfolioUrls',
+  'location',
+  'currentCompany',
+  'currentTitle',
+  'expectedSalary',
+  'summaryDoc',
+  'tags',
+  'sourceChannel',
+  'consentGivenOn',
+] as const;
+export type CandidateEditField = (typeof CANDIDATE_EDIT_FIELDS)[number];

@@ -1,14 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { kyivDate } from '../../lib/kyiv-date';
 import { candidateSearchKeys } from '../../lib/candidate-search';
 import {
   IDEMPOTENCY_TTL_MS,
   idempotencyKeySchema,
 } from '../../lib/idempotency';
-import {
-  CANDIDATE_WRITE_RATE_LIMIT,
-  type CreateCandidateInput,
-} from '../../lib/schemas/candidate-create';
+import type { CreateCandidateInput } from '../../lib/schemas/candidate-create';
 import type { CandidateCard } from '../../lib/schemas/candidate-card';
 import { writeAudit } from '../audit';
 import { hasAnyGrant, requirePermission } from '../authz/can';
@@ -17,7 +13,6 @@ import {
   resolveSourcer,
 } from '../authz/candidate-create';
 import type { VerticalId } from '../authz/types';
-import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import { appendEvent } from '../events';
 import {
@@ -33,15 +28,18 @@ import {
 } from '../repositories/idempotency';
 import { verticalExists } from '../repositories/vertical';
 import { requestHash } from '../security/idempotency';
-import { consumeRateLimit } from '../security/rate-limit';
 import { readCandidateCard } from './candidate-card';
 import {
   DuplicateFound,
   findDuplicate,
-  refuseFailedCreate,
+  refuseFailedWrite,
   releaseSlot,
   reserveDuplicateSlot,
 } from './candidate-duplicate';
+import {
+  assertConsentNotFuture,
+  consumeCandidateWriteLimit,
+} from './shared/candidate-write';
 import { lockAuthors } from './shared/lock-authors';
 
 const CREATE_OPERATION = 'candidate.create';
@@ -61,23 +59,8 @@ export async function createCandidate(
     ctx.auth.userId,
     body.sourcerId,
   );
-  if (body.consentGivenOn && body.consentGivenOn > kyivDate(now))
-    throw new ValidationError([
-      { path: 'body.consentGivenOn', code: 'future_date' },
-    ]);
-  await consumeRateLimit(
-    ctx.db,
-    now,
-    rateLimitSecret(),
-    [
-      {
-        namespace: 'candidate:write:user',
-        value: ctx.auth.userId,
-        limit: CANDIDATE_WRITE_RATE_LIMIT.perUser,
-      },
-    ],
-    CANDIDATE_WRITE_RATE_LIMIT.windowSeconds,
-  );
+  assertConsentNotFuture(now, body.consentGivenOn);
+  await consumeCandidateWriteLimit(ctx, now);
 
   const candidateId = randomUUID();
   const hash = requestHash(body);
@@ -213,6 +196,6 @@ export async function createCandidate(
         await releaseSlot(slot);
         return card;
       },
-      (error: unknown) => refuseFailedCreate(ctx, keys, slot, error),
+      (error: unknown) => refuseFailedWrite(ctx, keys, slot, error),
     );
 }
