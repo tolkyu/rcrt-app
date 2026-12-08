@@ -4,9 +4,6 @@ import { Badge } from '@/components/ui/badge';
 import { StageChip } from '@/components/ui/stage-chip';
 import type { CandidateListItem } from '@/lib/schemas/candidate';
 
-const MAX_TAGS_SHOWN = 3;
-
-/** ADR-021 B-2: omitted status must not reveal pool membership. */
 export function CandidateIdentity({ item }: { item: CandidateListItem }) {
   const t = useTranslations('candidates.list');
   const role =
@@ -20,19 +17,12 @@ export function CandidateIdentity({ item }: { item: CandidateListItem }) {
     <div className="flex min-w-0 items-start gap-3">
       <Avatar name={item.fullName} className="size-10" />
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span
-            data-slot="candidate-name"
-            className="text-foreground font-semibold [overflow-wrap:anywhere]"
-          >
-            {item.fullName}
-          </span>
-          {item.status === 'POOL' && (
-            <Badge size="sm" tone="neutral" outline dashed>
-              {t('badge.pool')}
-            </Badge>
-          )}
-        </div>
+        <span
+          data-slot="candidate-name"
+          className="text-foreground block font-semibold [overflow-wrap:anywhere]"
+        >
+          {item.fullName}
+        </span>
         {role && (
           <p className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
             {role}
@@ -53,43 +43,97 @@ export function EmptyValue({ hidden }: { hidden: string }) {
   );
 }
 
-export function ApplicationChips({ item }: { item: CandidateListItem }) {
+export function ApplicationChips({
+  item,
+  cards = false,
+}: {
+  item: CandidateListItem;
+  cards?: boolean;
+}) {
   const t = useTranslations('candidates');
+  const pool = item.status === 'POOL';
   if (item.applications.length === 0)
-    return (
+    return pool ? (
+      <Badge size="sm" tone="neutral" outline dashed className="self-start">
+        {t('list.badge.pool')}
+      </Badge>
+    ) : cards ? null : (
       <span className="text-muted-foreground text-sm">
         <EmptyValue hidden={t('list.noApplications')} />
       </span>
     );
   return (
-    <ul className="flex flex-col gap-2">
-      {item.applications.map((application) => (
-        <li key={application.id} className="flex flex-col gap-0.5">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <StageChip
-              stage={application.stage}
-              label={t(`stages.${application.stage}`)}
-              title={
-                application.stage === 'PROBATION_FAILED'
-                  ? t('stageTitles.PROBATION_FAILED')
-                  : undefined
-              }
-            />
-            <span className="text-foreground text-xs [overflow-wrap:anywhere]">
-              {t('list.applicationLine', {
-                number: application.vacancy.number,
-                title: application.vacancy.title,
-              })}
-            </span>
-          </div>
-          {application.probation && (
-            <span className="text-muted-foreground text-xs">
-              {t('list.probation', { count: application.probation.daysLeft })}
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-2">
+      {pool && (
+        <Badge size="sm" tone="neutral" outline dashed className="self-start">
+          {t('list.badge.pool')}
+        </Badge>
+      )}
+      <ul className="flex flex-col gap-2">
+        {item.applications.map((application) => {
+          const vacancy = t('list.applicationLine', {
+            number: application.vacancy.number,
+            title: application.vacancy.title,
+          });
+          return (
+            <li key={application.id} className="flex min-w-0 flex-col gap-1">
+              <StageChip
+                stage={application.stage}
+                label={t(`stages.${application.stage}`)}
+                className="self-start"
+                title={
+                  application.stage === 'PROBATION_FAILED'
+                    ? t('stageTitles.PROBATION_FAILED')
+                    : undefined
+                }
+              />
+              <span
+                title={vacancy}
+                className="text-foreground block truncate text-xs"
+              >
+                {vacancy}
+              </span>
+              {application.probation && (
+                <span className="text-muted-foreground text-xs">
+                  {t('list.probation', {
+                    count: application.probation.daysLeft,
+                  })}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+const META_SEPARATOR = '·';
+
+export function CandidateMeta({ item }: { item: CandidateListItem }) {
+  const t = useTranslations('candidates.list');
+  const date = new Date(item.lastActivityAt);
+  return (
+    <p className="text-muted-foreground flex flex-wrap items-baseline gap-x-1.5 text-xs">
+      <span>
+        <span className="sr-only">{t('ownerLine')} </span>
+        <OwnerName owner={item.owner} />
+      </span>
+      {item.sourceChannel && (
+        <>
+          <span aria-hidden="true">{META_SEPARATOR}</span>
+          <span>
+            <span className="sr-only">{t('sourceLine')} </span>
+            <SourceName item={item} />
+          </span>
+        </>
+      )}
+      <span aria-hidden="true">{META_SEPARATOR}</span>
+      <span className="tabular-nums">
+        <span className="sr-only">{t('lastActivityLabel')} </span>
+        {t('date', { at: date })}
+      </span>
+    </p>
   );
 }
 
@@ -114,21 +158,27 @@ export function SourceName({ item }: { item: CandidateListItem }) {
   );
 }
 
-export function TagList({ tags }: { tags: readonly string[] }) {
+export function TagList({
+  tags,
+  max = 3,
+}: {
+  tags: readonly string[];
+  max?: number;
+}) {
   const t = useTranslations('candidates.list');
   if (tags.length === 0) return <EmptyValue hidden={t('noTags')} />;
-  const rest = tags.slice(MAX_TAGS_SHOWN);
+  const rest = tags.slice(max);
   return (
-    <ul className="flex flex-wrap items-center gap-1">
-      {tags.slice(0, MAX_TAGS_SHOWN).map((tag, index) => (
-        <li key={`${index}:${tag}`} className="max-w-full min-w-0">
-          <Badge size="sm" truncate className="max-w-[min(100%,12rem)]">
+    <ul className="flex flex-nowrap items-center gap-1">
+      {tags.slice(0, max).map((tag, index) => (
+        <li key={`${index}:${tag}`} className="min-w-0 shrink">
+          <Badge size="sm" truncate className="max-w-full">
             {tag}
           </Badge>
         </li>
       ))}
       {rest.length > 0 && (
-        <li className="text-muted-foreground text-xs">
+        <li className="text-muted-foreground shrink-0 text-xs tabular-nums">
           <span aria-hidden="true" title={rest.join(', ')}>
             {t('moreTags', { count: rest.length })}
           </span>

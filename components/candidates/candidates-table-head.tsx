@@ -6,7 +6,7 @@ export function CandidatesTableHead() {
     <thead>
       <tr
         aria-rowindex={1}
-        className="border-border text-muted-foreground border-b text-left text-xs"
+        className="border-border bg-surface-subtle text-muted-foreground border-b text-left text-xs"
       >
         <th scope="col" className="min-w-64 px-4 py-3 font-medium">
           {t('candidate')}

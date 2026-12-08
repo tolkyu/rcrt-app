@@ -1,10 +1,11 @@
 'use client';
 
 import { hashKey, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { SearchX, Users } from 'lucide-react';
+import { Search, SearchX, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PageHeader } from '@/components/shell/page-header';
 import { EmptyState } from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
@@ -22,8 +23,12 @@ import {
   candidateFilterOptionsQuery,
   candidatesQuery,
 } from '@/lib/queries/candidates';
+import { loadOrReload } from '@/lib/load-or-reload';
 import type { Me } from '@/lib/schemas/me';
-import { CandidatesError } from './candidates-error';
+import {
+  candidateFilterLayout,
+  type CandidateFilterLayout,
+} from './candidate-filter-fields';
 import { CandidatesFilters } from './candidates-filters';
 import { CandidatesList } from './candidates-list';
 import { CandidatesListSkeleton } from './candidates-list-skeleton';
@@ -31,18 +36,24 @@ import { CandidatesPager } from './candidates-pager';
 import { useCandidateSearch } from './use-candidate-search';
 import { useCandidatesAccess } from './use-candidates-access';
 
+const CandidatesError = dynamic(() =>
+  loadOrReload(() => import('./candidates-error')).then(
+    (module) => module.CandidatesError,
+  ),
+);
+const CandidatesClosed = dynamic(() =>
+  loadOrReload(() => import('./candidates-closed')).then(
+    (module) => module.CandidatesClosed,
+  ),
+);
+
 function ClosedView({ reason }: { reason: 'session' | 'read' | 'scope' }) {
-  const t = useTranslations('errors');
   return reason === 'session' ? (
     <CandidatesListSkeleton />
   ) : (
-    <Card>
-      <EmptyState
-        icon={SearchX}
-        title={t('notFoundTitle')}
-        description={t('notFoundDescription')}
-      />
-    </Card>
+    <Suspense fallback={<CandidatesListSkeleton />}>
+      <CandidatesClosed />
+    </Suspense>
   );
 }
 
@@ -111,14 +122,23 @@ export function CandidatesView({
 
   const readable = access.state.kind === 'readable' && !searchBlocked;
   const data = readable ? list.data : undefined;
-  const optionData =
-    access.state.kind === 'readable' ? options.data : undefined;
+  const optionData = closed ? undefined : options.data;
+  const [layout, setLayout] = useState<CandidateFilterLayout>({
+    owner: false,
+    vertical: false,
+  });
+  const nextLayout = optionData ? candidateFilterLayout(optionData) : null;
+  if (
+    nextLayout &&
+    (nextLayout.owner !== layout.owner ||
+      nextLayout.vertical !== layout.vertical)
+  )
+    setLayout(nextLayout);
   const items = useMemo(
     () => data?.pages.flatMap((page) => page.items) ?? [],
     [data],
   );
   const filtered = hasCandidateFilters(filters) || q !== undefined;
-  const emptyResult = Boolean(data) && items.length === 0;
   const failed = list.isError ? list : options.isError ? options : null;
   const retry = () => {
     if (!access.enabled()) return;
@@ -133,15 +153,29 @@ export function CandidatesView({
   const refreshing =
     Boolean(data) && list.isRefetching && !list.isFetchingNextPage;
 
+  const canReset = hasCandidateFilters(filters) || search.text !== '';
   let body: ReactNode = null;
-  if (searchBlocked) body = null;
+  if (searchBlocked)
+    body = (
+      <EmptyState
+        icon={Search}
+        title={t('searchBlocked.title')}
+        description={
+          search.input.kind === 'TOO_LONG'
+            ? t('searchBlocked.tooLong')
+            : t('searchBlocked.tooShort')
+        }
+      />
+    );
   else if (!data) {
     body = failed ? (
-      <CandidatesError
-        error={failed.error}
-        onRetry={retry}
-        retrying={failed.isFetching}
-      />
+      <Suspense fallback={null}>
+        <CandidatesError
+          error={failed.error}
+          onRetry={retry}
+          retrying={failed.isFetching}
+        />
+      </Suspense>
     ) : (
       <CandidatesListSkeleton />
     );
@@ -152,13 +186,6 @@ export function CandidatesView({
         title={filtered ? t('filteredEmpty.title') : t('empty.title')}
         description={
           filtered ? t('filteredEmpty.description') : t('empty.description')
-        }
-        action={
-          filtered ? (
-            <Button variant="outline" className="h-11" onClick={reset}>
-              {t('resetFilters')}
-            </Button>
-          ) : undefined
         }
       />
     );
@@ -180,11 +207,27 @@ export function CandidatesView({
       <CandidatesFilters
         filters={filters}
         options={optionData}
+        layout={layout}
         canFilterPool={canFilterPool}
         canSearchContacts={canSearchContacts}
         searchText={search.text}
-        searchTooShort={search.input.kind === 'TOO_SHORT'}
+        searchKind={search.input.kind}
         onSearchText={search.setText}
+        onApply={(next) =>
+          navigateCandidates(
+            (current) =>
+              withCandidateFilters(current, {
+                stage: undefined,
+                vacancyId: undefined,
+                ownerId: undefined,
+                verticalId: undefined,
+                source: undefined,
+                poolOnly: undefined,
+                ...next,
+              }),
+            'replaceState',
+          )
+        }
         onChange={(patch) =>
           navigateCandidates(
             (current) => withCandidateFilters(current, patch),
@@ -192,32 +235,26 @@ export function CandidatesView({
           )
         }
         reset={
-          filtered &&
-          !emptyResult && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="min-h-11"
-              onClick={reset}
-            >
+          canReset && (
+            <Button variant="outline" className="h-11 md:h-10" onClick={reset}>
               {t('resetFilters')}
             </Button>
           )
         }
       />
-      {!searchBlocked && (
-        <FilterBarResults aria-label={t('resultsLabel')} busy={refreshing}>
-          <Card className="overflow-hidden p-0">{body}</Card>
-        </FilterBarResults>
-      )}
+      <FilterBarResults aria-label={t('resultsLabel')} busy={refreshing}>
+        <Card className="overflow-hidden p-0">{body}</Card>
+      </FilterBarResults>
       {data && list.isError && (
-        <CandidatesError
-          error={list.error}
-          onRetry={retry}
-          retrying={list.isFetching}
-        />
+        <Suspense fallback={null}>
+          <CandidatesError
+            error={list.error}
+            onRetry={retry}
+            retrying={list.isFetching}
+          />
+        </Suspense>
       )}
-      {data && (
+      {data && items.length > 0 && (
         <CandidatesPager
           count={items.length}
           refreshing={refreshing}

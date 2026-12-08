@@ -13,6 +13,7 @@ import type { CandidateListItem } from '@/lib/schemas/candidate';
 import {
   ApplicationChips,
   CandidateIdentity,
+  CandidateMeta,
   OwnerName,
   SourceName,
   TagList,
@@ -30,12 +31,9 @@ import {
   useListPresentation,
 } from './use-candidates-list-layout';
 
-function LastActivity({ at, line }: { at: string; line?: boolean }) {
+function LastActivity({ at }: { at: string }) {
   const t = useTranslations('candidates.list');
-  const date = new Date(at);
-  return (
-    <>{line ? t('lastActivityOn', { at: date }) : t('date', { at: date })}</>
-  );
+  return <>{t('date', { at: new Date(at) })}</>;
 }
 
 type RowRef = (element: HTMLElement | null) => void;
@@ -84,9 +82,9 @@ const TableRow = memo(function TableRow({
         <SourceName item={item} />
       </td>
       <td className={`px-4 py-3 ${WIDE_CELL}`}>
-        <TagList tags={item.tags} />
+        <TagList tags={item.tags} max={1} />
       </td>
-      <td className="px-4 py-3 text-xs whitespace-nowrap">
+      <td className="px-4 py-3 whitespace-nowrap tabular-nums">
         <LastActivity at={item.lastActivityAt} />
       </td>
     </tr>
@@ -104,29 +102,18 @@ const CardItem = memo(function CardItem({
   count: number;
   rowRef?: RowRef;
 }) {
-  const t = useTranslations('candidates.list');
   return (
     <li
       ref={rowRef}
       data-index={index}
       aria-posinset={index + 1}
       aria-setsize={count}
-      className="flex flex-col gap-3 px-4 py-3"
+      className="flex flex-col gap-2 px-4 py-3"
     >
       <CandidateIdentity item={item} />
-      <ApplicationChips item={item} />
-      <div className="text-muted-foreground flex flex-col gap-1 text-xs">
-        <p>
-          {t('ownerLine')} <OwnerName owner={item.owner} />
-        </p>
-        <p>
-          {t('sourceLine')} <SourceName item={item} />
-        </p>
-        <p>
-          <LastActivity at={item.lastActivityAt} line />
-        </p>
-      </div>
-      <TagList tags={item.tags} />
+      <ApplicationChips item={item} cards />
+      <CandidateMeta item={item} />
+      {item.tags.length > 0 && <TagList tags={item.tags} max={3} />}
     </li>
   );
 });

@@ -18,7 +18,13 @@ export function CandidatesError({
   const t = useTranslations('candidates.list');
   const tCommon = useTranslations('common');
   if (!(error instanceof ApiError && error.status === 429))
-    return <SectionError onRetry={onRetry} retrying={retrying} />;
+    return (
+      <SectionError
+        title={t('loadFailed')}
+        onRetry={onRetry}
+        retrying={retrying}
+      />
+    );
   return (
     <div
       role="alert"
@@ -27,8 +33,11 @@ export function CandidatesError({
       <span className="bg-warning-subtle flex size-12 items-center justify-center rounded-full">
         <Clock className="text-warning-text size-6" aria-hidden="true" />
       </span>
+      <p className="text-foreground text-sm font-semibold">
+        {t('rateLimited.title')}
+      </p>
       <p className="text-muted-foreground max-w-sm text-sm">
-        {t('rateLimited')}
+        {t('rateLimited.description')}
       </p>
       <Button
         variant="secondary"

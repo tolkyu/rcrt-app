@@ -5,6 +5,7 @@ import type {
   CandidatePage,
 } from '../../lib/schemas/candidate';
 import messages from '../../messages/uk.json' with { type: 'json' };
+import { chooseOption } from './select';
 
 export const text = messages.candidates.list;
 
@@ -48,8 +49,55 @@ export const searchBox = (page: Page) =>
   page.getByRole('searchbox', { name: text.searchLabel, exact: true });
 export const resultsRegion = (page: Page) =>
   page.getByRole('region', { name: text.resultsLabel, exact: true });
-export const stageFilter = (page: Page) =>
-  page.getByLabel(text.filterStage, { exact: true });
+export const filterBox = (scope: Page | Locator, label: string) =>
+  scope.getByLabel(label, { exact: true });
+export const filtersButton = (page: Page) =>
+  page.getByRole('button', {
+    name: new RegExp(String.raw`^${text.filtersButton}( \(\d+\))?$`),
+  });
+export const loadFailedAlert = (page: Page) =>
+  page.getByRole('alert').filter({ hasText: text.loadFailed });
+export const filterSheet = (page: Page) =>
+  page.getByRole('dialog', { name: text.filtersSheet.title, exact: true });
+
+export async function chooseFilter(
+  page: Page,
+  isMobile: boolean,
+  label: string,
+  option: string,
+) {
+  if (!isMobile) {
+    await chooseOption(page, filterBox(page, label), option);
+    return;
+  }
+  await filtersButton(page).click();
+  const sheet = filterSheet(page);
+  await chooseOption(page, filterBox(sheet, label), option);
+  await sheet
+    .getByRole('button', { name: text.filtersSheet.apply, exact: true })
+    .click();
+  await expect(sheet).toBeHidden();
+}
+
+export async function expectFilter(
+  page: Page,
+  isMobile: boolean,
+  label: string,
+  option: string,
+) {
+  if (!isMobile) {
+    await expect(filterBox(page, label)).toHaveText(option);
+    return;
+  }
+  await filtersButton(page).click();
+  const sheet = filterSheet(page);
+  await expect(filterBox(sheet, label)).toHaveText(option);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+}
+
+export const TOO_SHORT_HINT =
+  'Введіть щонайменше 3 символи, для телефону — 5 цифр.';
 
 export async function shownNames(page: Page, isMobile: boolean) {
   const rows = candidateRows(page, isMobile);

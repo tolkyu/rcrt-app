@@ -1,18 +1,13 @@
 'use client';
 
-import { Search } from 'lucide-react';
+import { Search, SlidersHorizontal } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
-import { Checkbox } from '@/components/ui/checkbox';
+import dynamic from 'next/dynamic';
+import { Suspense, useState, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import { FilterBar } from '@/components/ui/filter-bar';
-import { FilterSelectField } from '@/components/ui/filter-select-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { SelectOption } from '@/components/ui/select';
-import {
-  APPLICATION_STAGES,
-  CANDIDATE_SOURCE_CHANNELS,
-} from '@/lib/candidate-options';
 import type {
   CandidateFilterPatch,
   CandidatePageFilters,
@@ -22,206 +17,149 @@ import {
   CANDIDATE_PHONE_MIN,
   CANDIDATE_SEARCH_MAX,
 } from '@/lib/candidate-search';
+import type { CandidateSearchInput } from '@/lib/candidate-search-input';
+import { loadOrReload } from '@/lib/load-or-reload';
 import type { CandidateFilterOptions } from '@/lib/schemas/candidate';
+import {
+  CandidateFilterFields,
+  type CandidateFilterLayout,
+} from './candidate-filter-fields';
 
-/** Shared or stale scoped values must never display a misleading option label. */
-function withCurrent(
-  options: readonly SelectOption[],
-  current: string | undefined,
-  unknownLabel: string,
-): SelectOption[] {
-  return current && !options.some((option) => option.value === current)
-    ? [...options, { value: current, label: unknownLabel }]
-    : [...options];
-}
+const loadFilterSheet = () => import('./candidates-filter-sheet');
+const preloadFilterSheet = () => {
+  loadFilterSheet().catch(() => undefined);
+};
+const CandidatesFilterSheet = dynamic(() =>
+  loadOrReload(loadFilterSheet).then((module) => module.CandidatesFilterSheet),
+);
 
 export function CandidatesFilters({
   filters,
   options,
+  layout,
   canFilterPool,
   canSearchContacts,
   searchText,
-  searchTooShort,
+  searchKind,
   onSearchText,
   onChange,
+  onApply,
   reset,
 }: {
   filters: CandidatePageFilters;
   options: CandidateFilterOptions | undefined;
+  layout: CandidateFilterLayout;
   canFilterPool: boolean;
   canSearchContacts: boolean;
   searchText: string;
-  searchTooShort: boolean;
+  searchKind: CandidateSearchInput['kind'];
   onSearchText: (value: string) => void;
   onChange: (patch: CandidateFilterPatch) => void;
+  onApply: (filters: CandidatePageFilters) => void;
   reset: ReactNode;
 }) {
-  const t = useTranslations('candidates');
-  const all = { value: '', label: t('list.all') };
-  const unknown = t('list.unknownOption');
-
-  const stageOptions = [
-    all,
-    ...APPLICATION_STAGES.map((stage) => ({
-      value: stage,
-      label: t(`stages.${stage}`),
-    })),
-  ];
-  const sourceOptions = [
-    all,
-    ...CANDIDATE_SOURCE_CHANNELS.map((channel) => ({
-      value: channel,
-      label: t(`sources.${channel}`),
-    })),
-  ];
-  const vacancyOptions = withCurrent(
-    [
-      all,
-      ...(options?.vacancies ?? []).map((vacancy) => ({
-        value: vacancy.id,
-        label: t('list.vacancyOption', {
-          number: vacancy.number,
-          title: vacancy.title,
-        }),
-      })),
-    ],
-    filters.vacancyId,
-    unknown,
-  );
-  const ownerOptions = withCurrent(
-    [
-      all,
-      ...(options?.owners ?? []).map((owner) => ({
-        value: owner.id,
-        label: owner.isActive
-          ? owner.fullName
-          : `${owner.fullName} ${t('list.inactive')}`,
-      })),
-    ],
-    filters.ownerId,
-    unknown,
-  );
-  const verticalOptions = withCurrent(
-    [
-      all,
-      ...(options?.verticals ?? []).map((vertical) => ({
-        value: vertical.id,
-        label: vertical.name,
-      })),
-    ],
-    filters.verticalId,
-    unknown,
-  );
-  const showOwner =
-    (options?.owners.length ?? 0) > 1 || Boolean(filters.ownerId);
-  const showVertical =
-    (options?.verticals.length ?? 0) > 1 || Boolean(filters.verticalId);
+  const t = useTranslations('candidates.list');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const applied = Object.keys(filters).length;
+  const blocked = searchKind === 'TOO_SHORT' || searchKind === 'TOO_LONG';
+  const hint =
+    searchKind === 'TOO_SHORT'
+      ? t('searchTooShort', {
+          nameMin: CANDIDATE_NAME_MIN,
+          phoneMin: CANDIDATE_PHONE_MIN,
+        })
+      : searchKind === 'TOO_LONG'
+        ? t('searchTooLong', { max: CANDIDATE_SEARCH_MAX })
+        : canSearchContacts
+          ? t('searchHint', {
+              nameMin: CANDIDATE_NAME_MIN,
+              phoneMin: CANDIDATE_PHONE_MIN,
+            })
+          : t('searchHintName', { nameMin: CANDIDATE_NAME_MIN });
 
   return (
-    <FilterBar label={t('list.filtersLabel')} reset={reset}>
-      <div className="flex min-w-0 flex-col gap-1">
-        <Label htmlFor="candidates-search" className="text-xs">
-          {t('list.searchLabel')}
-        </Label>
-        <div className="relative">
-          <Search
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-            aria-hidden="true"
-          />
-          <Input
-            id="candidates-search"
-            type="search"
-            value={searchText}
-            maxLength={CANDIDATE_SEARCH_MAX}
-            autoComplete="off"
-            spellCheck={false}
-            placeholder={t(
-              canSearchContacts
-                ? 'list.searchPlaceholder'
-                : 'list.searchPlaceholderName',
-            )}
-            aria-describedby="candidates-search-hint"
-            onChange={(event) => onSearchText(event.target.value)}
-            className="pl-9"
+    <>
+      <FilterBar
+        toolbar
+        label={t('filtersLabel')}
+        reset={reset}
+        footer={
+          <p
+            id="candidates-search-hint"
+            className="text-muted-foreground mt-1 min-h-5 text-sm"
+          >
+            <span className={blocked ? undefined : 'sr-only'}>{hint}</span>
+          </p>
+        }
+      >
+        <div className="flex min-w-0 grow basis-full flex-col gap-1 md:[flex-grow:2] md:basis-48">
+          <Label htmlFor="candidates-search" className="text-xs">
+            {t('searchLabel')}
+          </Label>
+          <div className="relative">
+            <Search
+              className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <Input
+              id="candidates-search"
+              type="search"
+              value={searchText}
+              maxLength={CANDIDATE_SEARCH_MAX}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={t(
+                canSearchContacts
+                  ? 'searchPlaceholder'
+                  : 'searchPlaceholderName',
+              )}
+              aria-describedby="candidates-search-hint"
+              onChange={(event) => onSearchText(event.target.value)}
+              className="pl-9"
+            />
+          </div>
+        </div>
+        <div className="hidden md:contents">
+          <CandidateFilterFields
+            idPrefix="candidates-filter"
+            filters={filters}
+            options={options}
+            layout={layout}
+            canFilterPool={canFilterPool}
+            onChange={onChange}
+            fieldClassName="w-36"
+            poolClassName="min-h-10"
           />
         </div>
-        <span
-          id="candidates-search-hint"
-          className={
-            searchTooShort ? 'text-muted-foreground text-xs' : 'sr-only'
-          }
+        <Button
+          variant="outline"
+          className="h-11 md:hidden"
+          aria-haspopup="dialog"
+          onClick={() => setSheetOpen(true)}
+          onPointerEnter={preloadFilterSheet}
+          onFocus={preloadFilterSheet}
         >
-          {searchTooShort
-            ? t('list.searchTooShort')
-            : canSearchContacts
-              ? t('list.searchHint', {
-                  nameMin: CANDIDATE_NAME_MIN,
-                  phoneMin: CANDIDATE_PHONE_MIN,
-                })
-              : t('list.searchHintName', { nameMin: CANDIDATE_NAME_MIN })}
-        </span>
-      </div>
-      <FilterSelectField
-        id="candidates-filter-stage"
-        label={t('list.filterStage')}
-        value={filters.stage ?? ''}
-        onChange={(value) =>
-          onChange({
-            stage: APPLICATION_STAGES.find((stage) => stage === value),
-          })
-        }
-        options={stageOptions}
-      />
-      <FilterSelectField
-        id="candidates-filter-vacancy"
-        label={t('list.filterVacancy')}
-        value={filters.vacancyId ?? ''}
-        onChange={(value) => onChange({ vacancyId: value || undefined })}
-        options={vacancyOptions}
-      />
-      {showOwner && (
-        <FilterSelectField
-          id="candidates-filter-owner"
-          label={t('list.filterOwner')}
-          value={filters.ownerId ?? ''}
-          onChange={(value) => onChange({ ownerId: value || undefined })}
-          options={ownerOptions}
-        />
-      )}
-      {showVertical && (
-        <FilterSelectField
-          id="candidates-filter-vertical"
-          label={t('list.filterVertical')}
-          value={filters.verticalId ?? ''}
-          onChange={(value) => onChange({ verticalId: value || undefined })}
-          options={verticalOptions}
-        />
-      )}
-      <FilterSelectField
-        id="candidates-filter-source"
-        label={t('list.filterSource')}
-        value={filters.source ?? ''}
-        onChange={(value) =>
-          onChange({
-            source: CANDIDATE_SOURCE_CHANNELS.find(
-              (channel) => channel === value,
-            ),
-          })
-        }
-        options={sourceOptions}
-      />
-      {canFilterPool && (
-        <div className="flex min-h-11 items-center gap-3 md:col-span-2">
-          <Checkbox
-            id="candidates-filter-pool"
-            checked={Boolean(filters.poolOnly)}
-            onCheckedChange={(checked) =>
-              onChange({ poolOnly: checked ? true : undefined })
-            }
+          <SlidersHorizontal className="size-4" aria-hidden="true" />
+          {applied > 0
+            ? t('filtersButtonCount', { count: applied })
+            : t('filtersButton')}
+        </Button>
+      </FilterBar>
+      {sheetOpen && (
+        <Suspense fallback={null}>
+          <CandidatesFilterSheet
+            filters={filters}
+            options={options}
+            layout={layout}
+            canFilterPool={canFilterPool}
+            onClose={() => setSheetOpen(false)}
+            onApply={(next) => {
+              onApply(next);
+              setSheetOpen(false);
+            }}
           />
-          <Label htmlFor="candidates-filter-pool">{t('list.filterPool')}</Label>
-        </div>
+        </Suspense>
       )}
-    </FilterBar>
+    </>
   );
 }
