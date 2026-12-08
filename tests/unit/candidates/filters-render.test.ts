@@ -340,19 +340,22 @@ describe('CandidatesFilters scoped rendering [CAND-04, VIS-01/02, D143]', () => 
 });
 
 describe('CandidatesFilters toolbar and phone sheet [C1-R2-F]', () => {
-  it('lays the search and the filters out as one wrapping toolbar and the reset on the hint line', () => {
+  it('lays the search, the filters and the reset out as one wrapping toolbar row with a reserved reset slot', () => {
     render(tree());
     const bar = screen.getByRole('region', { name: copy.filtersLabel });
     const row = bar.firstElementChild;
     expect(row?.classList.contains('flex')).toBe(true);
     expect(row?.classList.contains('flex-wrap')).toBe(true);
     const reset = screen.getByRole('button', { name: 'Скинути' });
-    expect(row?.contains(reset)).toBe(false);
+    expect(row?.contains(reset)).toBe(true);
+    expect(reset.parentElement?.classList.contains('md:w-34')).toBe(true);
+    expect(reset.parentElement?.classList.contains('md:shrink-0')).toBe(true);
     expect(
-      reset.parentElement?.contains(
+      bar.lastElementChild?.contains(
         document.getElementById('candidates-search-hint'),
       ),
     ).toBe(true);
+    expect(bar.lastElementChild?.contains(reset)).toBe(false);
     expect(
       row?.contains(screen.getByRole('checkbox', { name: copy.filterPool })),
     ).toBe(true);

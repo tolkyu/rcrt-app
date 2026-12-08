@@ -83,18 +83,15 @@ export function CandidatesFilters({
         toolbar
         label={t('filtersLabel')}
         footer={
-          <div className="mt-1 flex min-h-5 flex-wrap items-center justify-between gap-x-3 gap-y-1 md:min-h-8">
-            <p
-              id="candidates-search-hint"
-              className="text-muted-foreground min-h-5 min-w-0 flex-[1_1_12rem] text-sm"
-            >
-              <span className={blocked ? undefined : 'sr-only'}>{hint}</span>
-            </p>
-            {reset}
-          </div>
+          <p
+            id="candidates-search-hint"
+            className="text-muted-foreground mt-1 min-h-5 min-w-0 text-sm"
+          >
+            <span className={blocked ? undefined : 'sr-only'}>{hint}</span>
+          </p>
         }
       >
-        <div className="flex min-w-0 grow basis-full flex-col gap-1 md:[flex-grow:2] md:basis-48">
+        <div className="flex min-w-0 grow basis-full flex-col gap-1 md:[flex-grow:2] md:basis-32">
           <Label htmlFor="candidates-search" className="text-xs">
             {t('searchLabel')}
           </Label>
@@ -129,7 +126,7 @@ export function CandidatesFilters({
             layout={layout}
             canFilterPool={canFilterPool}
             onChange={onChange}
-            fieldClassName="w-36"
+            fieldClassName="w-32"
             poolClassName="min-h-10"
           />
         </div>
@@ -146,6 +143,9 @@ export function CandidatesFilters({
             ? t('filtersButtonCount', { count: applied })
             : t('filtersButton')}
         </Button>
+        <div className="ml-auto flex md:ml-0 md:w-34 md:shrink-0 md:justify-end">
+          {reset}
+        </div>
       </FilterBar>
       {sheetOpen && (
         <Suspense fallback={null}>

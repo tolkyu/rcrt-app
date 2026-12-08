@@ -1,5 +1,12 @@
 # PROGRESS
 
+## CARD-11 card entry and PERF-TRIM — 2026-12-08
+
+- List rows and phone cards open `/candidates/<id>` through the name link (stretched link, one interactive element per row, no prefetch, Enter and new-tab work); the URL carries the page filters only (no `q`, no cursor). The card has «Назад до кандидатів» to `/candidates` with those filters; the card loading state renders the same frame. Phone cards got a chevron. Initials only (D141).
+- Link helpers live in `lib/candidate-card-link.ts`, not `candidate-card-location.ts`: that file imports the card zod schemas and pulled about 30 kB gzip into the list.
+- Toolbar: «Скинути фільтри» is a reserved slot in the toolbar row (search basis 8rem, selects 8rem, slot 8.5rem), so 1440 keeps one row with every filter active; E2E asserts the toolbar height does not change. Count copy: «Показано: N кандидат/кандидати/кандидатів».
+- Bundle: `next.config.ts` app-core group now also holds the TanStack hydration modules and five small shared modules that were duplicated across chunks (about 20 kB source). `/candidates` 179.66 → 178.01 kB gzip, card 177.49 → 176.78. The 8 kB target is not met: the remaining cut is TanStack virtual-core (10.2 kB) and the shell layout (8.5 kB). Lazy-loading the virtualizer would replace the natural server rows when windowing starts, which breaks the B1b-1 contract (same nodes); it needs an owner decision. Comments stripped from `next.config.ts` (owner rule); the reasons are here.
+
 ## C1-R2-F candidate list polish — 2026-12-08
 
 - Design review fixes on `tolkyu/c1-list-polish`: one-row desktop toolbar (search, five filters, «Лише резерв»), phone «Фільтри (n)» sheet (lazy, own Suspense), compact phone card meta, fixed «Резерв» badge, one tag plus «+N», one-line truncated vacancy, tabular dates, ICU plural counter, search-minimum hint with reserved space, rate-limit title and wait hint, «Не вдалося завантажити кандидатів», one NotFound panel with the way home.
