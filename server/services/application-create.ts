@@ -50,19 +50,10 @@ import { claimIdempotencyKey } from '../repositories/idempotency';
 import { findVacancy } from '../repositories/vacancy';
 import { incrementStageCount } from '../repositories/vacancy-stage-count';
 import { requestHash } from '../security/idempotency';
+import { toApplicationDto } from './shared/application-dto';
 import { lockAuthors } from './shared/lock-authors';
 
 const CREATE_OPERATION = 'application.create';
-
-type StoredApplication = NonNullable<
-  Awaited<ReturnType<typeof findApplicationCreatedBy>>
->;
-
-const toDto = (row: StoredApplication): ApplicationDto => ({
-  ...row,
-  stageEnteredAt: row.stageEnteredAt.toISOString(),
-  createdAt: row.createdAt.toISOString(),
-});
 
 const vacancyRef = (
   row: NonNullable<Awaited<ReturnType<typeof lockReadableVacancy>>>,
@@ -109,7 +100,7 @@ export async function createApplication(
         ctx.auth.userId,
       );
       if (!stored) throw new NotFoundError();
-      return toDto(stored);
+      return toApplicationDto(stored);
     }
 
     const parties = await findCandidateParties(tx, body.candidateId);
@@ -225,7 +216,7 @@ export async function createApplication(
         sourceType: created.sourceType,
       },
     });
-    return toDto(created);
+    return toApplicationDto(created);
   });
 }
 
