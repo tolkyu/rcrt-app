@@ -1178,6 +1178,29 @@ const groups2 = [
       },
     ],
   },
+  {
+    screen: 'Кандидати — картка',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      {
+        file: '64-admin-candidate-card',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Картка кандидата — шапка, інформація, профіль із контактами, етапи кандидатури й історія (на телефоні — вкладка «Інфо»)',
+      },
+      {
+        file: '65-admin-candidate-history',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: ['mobile-light', 'mobile-dark'],
+        heading:
+          'Телефон: вкладка «Історія» картки кандидата — події за місяцями й фільтри',
+      },
+    ],
+  },
 ];
 
 const POSITION_ROLES = {
