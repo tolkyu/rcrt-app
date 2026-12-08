@@ -63,7 +63,7 @@ export async function lockCandidateForEdit(
     })
     .from(candidate)
     .where(and(eq(candidate.id, candidateId), scopes.read))
-    .for('update', { of: candidate });
+    .for('update');
   return row ?? null;
 }
 

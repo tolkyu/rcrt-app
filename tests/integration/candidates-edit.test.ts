@@ -686,6 +686,7 @@ describe('Recruiter edit scope through an application only [authz-matrix candida
           status: 'OPEN',
           openedAt: args.ctx.clock.now(),
           createdBy: args.user.id,
+          recruiterInitiated: true,
         })
         .returning({ id: schema.vacancy.id });
       await args.ctx.db.insert(schema.application).values({

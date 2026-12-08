@@ -48075,6 +48075,7 @@
                   "      'publicNo',",
                   "      'sourceChannel',",
                   "      'tags',",
+                  "      'version',",
                   "    ]);",
                   "    pm.expect(pm.response.text()).to.not.match(",
                   "      /example\\.com|\\+38000|demo_cand_|\"contacts\"|\"email\"|\"phone\"|\"telegram\"|\"status\"|\"formerEmployee\"/,",
@@ -50433,7 +50434,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"expectedVersion\":1,\"verticalId\":\"00000000-0000-4000-8000-000000000001\",\"sourcerId\":\"00000000-0000-4000-8000-000000000001\"}",
+              "raw": "{\"expectedVersion\":1,\"location\":\"Львів\",\"verticalId\":\"00000000-0000-4000-8000-000000000001\",\"sourcerId\":\"00000000-0000-4000-8000-000000000001\"}",
               "options": { "raw": { "language": "json" } }
             }
           },

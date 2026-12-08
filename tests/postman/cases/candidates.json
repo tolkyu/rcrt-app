@@ -675,6 +675,7 @@
     "as": "head_recruiter_gambling",
     "body": {
       "expectedVersion": 1,
+      "location": "Львів",
       "verticalId": "00000000-0000-4000-8000-000000000001",
       "sourcerId": "00000000-0000-4000-8000-000000000001"
     },
