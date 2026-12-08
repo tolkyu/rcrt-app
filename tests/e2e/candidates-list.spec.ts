@@ -711,8 +711,7 @@ test.describe('admin@demo', () => {
       page.context().waitForEvent('page'),
       link.click({ modifiers: ['ControlOrMeta'] }),
     ]);
-    await popup.waitForLoadState('domcontentloaded');
-    expect(new URL(popup.url()).pathname).toBe(href);
+    await popup.waitForURL((url) => url.pathname === href);
     await expect(
       popup.getByRole('link', {
         name: messages.candidates.card.back,

@@ -6,6 +6,7 @@ import {
   sessionFile,
   signIn,
 } from '../support/e2e-session';
+import { openHydrated } from '../support/hydration';
 
 const t = {
   shell: messages.shell,
@@ -347,7 +348,7 @@ test('navigation follows the viewport: sidebar rail on desktop, bottom nav on mo
 test('deferred shell menus open from the keyboard, take focus, and return it on Escape [UI-04, PERF-04]', async ({
   page,
 }) => {
-  await page.goto('/profile');
+  await openHydrated(page, '/profile');
   const themeTrigger = page.getByRole('button', {
     name: new RegExp(`^${t.theme.label}:`),
   });
@@ -380,7 +381,7 @@ test('deferred shell menus open from the keyboard, take focus, and return it on 
 test('deferred theme menu works by pointer and applies the choice [UI-05, PERF-04]', async ({
   page,
 }) => {
-  await page.goto('/profile');
+  await openHydrated(page, '/profile');
   await page
     .getByRole('button', { name: new RegExp(`^${t.theme.label}:`) })
     .click();
