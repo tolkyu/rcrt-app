@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import {
@@ -16,6 +16,7 @@ import type {
   CandidateListScopes,
 } from '../authz/candidate-scope';
 import type { DbExecutor } from '../db';
+import { pgErrorInfo } from '../db/errors';
 import { appUser, application, candidate, vacancy } from '../db/schema';
 
 const participantSchema = z.object({
@@ -64,7 +65,6 @@ function filtersWhere(
     filters.stage && inArray(application.stage, filters.stage),
     filters.vacancyId && eq(application.vacancyId, filters.vacancyId),
   ].filter((clause): clause is SQL => !!clause);
-  // One EXISTS: stage and vacancy must hold on the same application, not on two different ones.
   if (onOneApplication.length)
     clauses.push(onApplication(sql.join(onOneApplication, sql` and `)));
   if (filters.vacancyId)
@@ -96,11 +96,6 @@ export interface CandidateListInput {
   readonly limit: number;
 }
 
-/**
- * One scoped statement: the inner page picks 51 ids by `(last_activity_at, id)` with every filter, then only those rows get
- * their visible applications and status. The displayed activity of a partial-scope reader is the newest visible application
- * activity, never `candidate.last_activity_at` (B-2).
- */
 export function candidateListQuery(input: CandidateListInput): SQL {
   const { scopes, filters, search, cursor, limit } = input;
   const where = and(
@@ -162,7 +157,6 @@ const optionVacancySchema = z.object({
   title: z.string(),
 });
 
-/** Owners of candidates the caller may open; each user is probed through the owner index instead of scanning the candidates. */
 export const candidateOwnersQuery = (scopes: CandidateListScopes) => sql`
     select ${appUser.id} as id, ${appUser.fullName} as "fullName", ${appUser.isActive} as "isActive"
     from ${appUser}
@@ -179,7 +173,6 @@ export async function listCandidateOwners(
   return z.array(optionOwnerSchema).parse([...rows]);
 }
 
-/** Vacancies the caller may read that have an application the caller may open on a candidate the caller may open. */
 export const candidateVacanciesQuery = (scopes: CandidateListScopes) => sql`
     select ${vacancy.id} as id, ${vacancy.publicNo}::text as "publicNo", ${vacancy.title} as title
     from ${vacancy}
@@ -202,7 +195,6 @@ export async function listCandidateVacancies(
 
 export const CARD_APPLICATIONS_MAX = 100;
 
-/** Contact values are selected under the contacts predicate, so they never leave the database for a caller without that scope (D20, D48). */
 export function candidateCardRowQuery(
   db: DbExecutor,
   candidateId: string,
@@ -224,6 +216,7 @@ export function candidateCardRowQuery(
       salaryMinor: candidate.expectedSalaryMinor,
       salaryCurrency: candidate.expectedSalaryCurrency,
       lastActivityAt: candidate.lastActivityAt,
+      version: candidate.version,
       owner: {
         id: appUser.id,
         fullName: appUser.fullName,
@@ -301,4 +294,78 @@ export function candidateCardApplicationsQuery(
       desc(application.id),
     )
     .limit(CARD_APPLICATIONS_MAX);
+}
+
+export type NewCandidate = typeof candidate.$inferInsert;
+export type CandidateKeyKind = 'EMAIL' | 'PHONE' | 'TELEGRAM' | 'LINKEDIN';
+
+export class CandidateKeyTakenError extends Error {
+  constructor(readonly kind: CandidateKeyKind) {
+    super('CANDIDATE_KEY_TAKEN');
+  }
+}
+
+const KEY_INDEXES: Readonly<Record<string, CandidateKeyKind>> = {
+  candidate_email_uq: 'EMAIL',
+  candidate_phone_uq: 'PHONE',
+  candidate_telegram_uq: 'TELEGRAM',
+  candidate_linkedin_uq: 'LINKEDIN',
+};
+
+export function mapCandidateKeyViolation(error: unknown): unknown {
+  const info = pgErrorInfo(error);
+  const kind =
+    info?.sqlState === '23505' && info.constraint
+      ? KEY_INDEXES[info.constraint]
+      : undefined;
+  return kind ? new CandidateKeyTakenError(kind) : error;
+}
+
+export async function insertCandidate(db: DbExecutor, values: NewCandidate) {
+  try {
+    const [row] = await db
+      .insert(candidate)
+      .values(values)
+      .returning({ id: candidate.id });
+    return row!;
+  } catch (error) {
+    throw mapCandidateKeyViolation(error);
+  }
+}
+
+export interface CandidateKeys {
+  readonly emailNormalized: string | null;
+  readonly phoneE164: string | null;
+  readonly telegramNormalized: string | null;
+  readonly linkedinNormalized: string | null;
+}
+
+export async function findCandidateByKeys(
+  db: DbExecutor,
+  keys: CandidateKeys,
+  readable: SQL,
+): Promise<{ id: string; readable: boolean } | null> {
+  const matches: SQL[] = [];
+  if (keys.emailNormalized)
+    matches.push(eq(candidate.emailNormalized, keys.emailNormalized));
+  if (keys.phoneE164) matches.push(eq(candidate.phoneE164, keys.phoneE164));
+  if (keys.telegramNormalized)
+    matches.push(eq(candidate.telegramNormalized, keys.telegramNormalized));
+  if (keys.linkedinNormalized)
+    matches.push(eq(candidate.linkedinNormalized, keys.linkedinNormalized));
+  if (matches.length === 0) return null;
+  const isReadable = sql<boolean>`coalesce(${readable}, false)`;
+  const [row] = await db
+    .select({ id: candidate.id, readable: isReadable })
+    .from(candidate)
+    .where(
+      and(
+        isNull(candidate.deletedAt),
+        isNull(candidate.purgedAt),
+        or(...matches),
+      ),
+    )
+    .orderBy(desc(isReadable), candidate.createdAt, candidate.id)
+    .limit(1);
+  return row ?? null;
 }

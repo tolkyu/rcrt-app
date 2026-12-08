@@ -90,6 +90,10 @@ export const candidateCardSchema = z
       .nullable(),
     owner: participant,
     lastActivityAt: z.iso.datetime(),
+    version: z.number().int().positive().meta({
+      description:
+        'Send it back as `expectedVersion` when editing the profile.',
+    }),
     contacts: z
       .object({
         email: z.string().nullable(),

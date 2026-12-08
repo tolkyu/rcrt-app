@@ -55,7 +55,6 @@ const caseSchema = z
     name: z.string().min(1),
     as: z.enum(API_TOKENS as [string, ...string[]]).nullable(),
     params: z.record(z.string(), z.string()).optional(),
-    /** An array repeats the key (`?status=A&status=B`), as multi-value filters expect. */
     query: z
       .record(z.string(), z.union([z.string(), z.array(z.string()).min(1)]))
       .optional(),
@@ -69,15 +68,13 @@ const caseSchema = z
     errors: z
       .array(z.object({ path: z.string(), code: z.string() }))
       .optional(),
+    details: z.record(z.string(), z.string()).optional(),
     script: z
       .string()
       .regex(/^[a-z0-9-]+$/)
       .optional(),
-    /** Stores the whole response body under this variable for a later `sameAs`. */
     snapshot: z.string().regex(/^\w+$/).optional(),
-    /** The response body must deep-equal the snapshot taken earlier (proof a refused mutation wrote nothing). */
     sameAs: z.string().regex(/^\w+$/).optional(),
-    /** Starts the request in the next minute: the fixed one-minute write limit (30 per user) then counts only this block, not the cases before it. */
     freshRateWindow: z.literal(true).optional(),
   })
   .strict()
@@ -86,18 +83,19 @@ const caseSchema = z
   })
   .refine((c) => c.errors === undefined || c.status === 400, {
     message: 'errors are only asserted for 400',
+  })
+  .refine((c) => c.details === undefined || c.status === 409, {
+    message: 'details are only asserted for 409',
   });
 type ApiCase = z.infer<typeof caseSchema>;
 
 const PROBLEM_KEYS = ['code', 'requestId', 'status', 'type'];
-/** The Auth folder ends these sessions (end-others, logout), so no other folder may use them. */
 const AUTH_ONLY_FOLDER = 'Auth';
 const COOKIE_USERS = new Set(
   Object.entries(API_USERS).flatMap(([key, user]) =>
     user.cookie ? [key] : [],
   ),
 );
-/** Variables the runner injects; everything else in `{{…}}` must be captured by an earlier case. */
 const RUNNER_VARIABLES = new Set([
   'origin',
   'baseUrl',
@@ -107,10 +105,8 @@ const RUNNER_VARIABLES = new Set([
   ),
 ]);
 const CAPTURE = /pm\.collectionVariables\.set\(\s*'(\w+)'/g;
-/** Rate windows are aligned to the wall-clock minute (server/security/rate-limit.ts); the margin covers clock rounding. */
 const NEXT_MINUTE = 'setTimeout(() => {}, 60250 - (Date.now() % 60000));';
 
-/** Inline `$ref`s (no cycles in our spec) and drop prose so the schema fits a Postman test line. */
 function inlineSchema(
   node: unknown,
   schemas: OpenApi['components']['schemas'],
@@ -150,7 +146,6 @@ function responseSchema(
   return inlineSchema(media.schema, spec.components.schemas);
 }
 
-/** Same derivation as `problemResponse` in server/http/problem.ts. */
 const problemType = (code: string) =>
   `urn:hris:problem:${code.toLowerCase().replaceAll('_', '-')}`;
 
@@ -162,8 +157,11 @@ function assertions(c: ApiCase, schema: unknown): string[] {
   ];
   if (c.code === undefined) return lines;
   const problem = { type: problemType(c.code), status: c.status, code: c.code };
-  const keys =
-    c.status === 400 ? [...PROBLEM_KEYS, 'errors'].sort() : PROBLEM_KEYS;
+  const keys = [
+    ...PROBLEM_KEYS,
+    ...(c.status === 400 ? ['errors'] : []),
+    ...(c.details ? ['details'] : []),
+  ].sort();
   lines.push(
     `pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));`,
     `pm.test(${JSON.stringify(`problem ${c.code}`)}, () => pm.expect(pm.response.json()).to.include(${JSON.stringify(problem)}));`,
@@ -171,6 +169,11 @@ function assertions(c: ApiCase, schema: unknown): string[] {
     ...(c.errors
       ? [
           `pm.test('field errors', () => pm.expect(pm.response.json().errors).to.deep.equal(${JSON.stringify(c.errors)}));`,
+        ]
+      : []),
+    ...(c.details
+      ? [
+          `pm.test('duplicate answer', () => pm.expect(pm.response.json().details).to.deep.equal(${JSON.stringify(c.details)}));`,
         ]
       : []),
   );
@@ -183,7 +186,6 @@ function scriptLines(dir: string, name: string): string[] {
   return readFileSync(file, 'utf8').trimEnd().split(/\r?\n/);
 }
 
-/** Values captured by earlier cases; if one is missing the request is skipped and the runner fails the run. */
 function chainedVariables(c: ApiCase): string[] {
   const text = JSON.stringify([c.params, c.query, c.headers, c.body]);
   const names = [...text.matchAll(/{{(\w+)}}/g)].map((m) => m[1]!);
@@ -273,7 +275,6 @@ function caseItem(
   return {
     name,
     request,
-    /** Only explicit `Cookie` headers reach the app; Newman's jar never carries a session between requests. */
     protocolProfileBehavior: { disableCookies: true },
     event: [
       ...(chained.length || c.freshRateWindow
@@ -305,17 +306,12 @@ const operationKey = (method: string, path: string[]) =>
 const caseFile = (dir: string, folder: string) =>
   resolve(dir, 'cases', `${folder.toLowerCase()}.json`);
 
-/** Folders whose requests carry generated tests; the runner executes exactly these. */
 export function testedFolders(collection: PmCollection): string[] {
   return collection.item
     .filter((folder) => folder.item?.some((item) => item.event?.length))
     .map((folder) => folder.name);
 }
 
-/**
- * Replaces every operation of a folder that has `cases/<folder>.json` with its ordered case clones
- * (ADR-006 §Generation); a tested folder must cover all of its operations.
- */
 export function mergeCases(
   collection: PmCollection,
   spec: OpenApi,

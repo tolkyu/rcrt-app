@@ -1,4 +1,4 @@
-import { kyivDate } from '@/lib/audit-period';
+import { kyivDate } from '@/lib/kyiv-date';
 import type { CandidateHistoryEvent } from '@/lib/schemas/candidate-card';
 
 export type HistoryDayGroup = {

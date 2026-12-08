@@ -107,7 +107,7 @@
           "details": {
             "type": "object",
             "additionalProperties": { "type": "string" },
-            "description": "Ids the caller may act on next, e.g. `userId` of the deactivated holder of an invited address."
+            "description": "Ids the caller may act on next, e.g. `userId` of the deactivated holder of an invited address, or `match` (`VISIBLE`/`HIDDEN`) and `candidateId` of a duplicate candidate the caller may read."
           }
         },
         "required": ["type", "status", "code", "requestId"],
@@ -632,6 +632,11 @@
             "required": ["id", "fullName", "isActive"]
           },
           "lastActivityAt": { "type": "string", "format": "date-time" },
+          "version": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Send it back as `expectedVersion` when editing the profile."
+          },
           "contacts": {
             "type": "object",
             "properties": {
@@ -673,6 +678,7 @@
           "expectedSalary",
           "owner",
           "lastActivityAt",
+          "version",
           "applications"
         ]
       },
@@ -758,6 +764,551 @@
           "vacancy",
           "owner"
         ]
+      },
+      "UpdateCandidate": {
+        "type": "object",
+        "properties": {
+          "fullName": { "type": "string", "minLength": 2, "maxLength": 200 },
+          "email": { "type": ["string", "null"], "maxLength": 254 },
+          "phone": {
+            "type": ["string", "null"],
+            "maxLength": 40,
+            "description": "A number without a country code is Ukrainian (+380, D140); stored as E.164."
+          },
+          "telegram": { "type": ["string", "null"], "maxLength": 100 },
+          "linkedinUrl": { "type": ["string", "null"], "maxLength": 2048 },
+          "portfolioUrls": {
+            "type": "array",
+            "items": { "type": "string" },
+            "maxItems": 5
+          },
+          "location": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "currentCompany": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "currentTitle": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "expectedSalary": {
+            "type": ["object", "null"],
+            "properties": {
+              "amountMinor": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,14}$"
+              },
+              "currency": { "type": "string", "enum": ["USD", "EUR", "UAH"] }
+            },
+            "required": ["amountMinor", "currency"],
+            "additionalProperties": false
+          },
+          "summaryDoc": { "$ref": "#/components/schemas/RichTextDoc" },
+          "tags": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 30 },
+            "maxItems": 20
+          },
+          "sourceChannel": {
+            "type": ["string", "null"],
+            "enum": [
+              "LINKEDIN",
+              "DJINNI",
+              "TELEGRAM",
+              "REFERRAL",
+              "OTHER",
+              null
+            ]
+          },
+          "consentGivenOn": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "Kyiv calendar date of the consent; earlier dates are allowed, a future one is a 400 (D140)."
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          }
+        },
+        "required": ["expectedVersion"],
+        "additionalProperties": false,
+        "description": "Omission keeps a field, null clears an optional one, a value replaces it. `verticalId`, `sourcerId`, `ownerId`, `createdBy`, `publicNo` and any unknown key answer 400 (a transfer is a separate action). `expectedVersion` must match even for a no-op."
+      },
+      "RichTextDoc": {
+        "type": ["object", "null"],
+        "properties": {
+          "type": { "type": "string", "enum": ["doc"] },
+          "content": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "enum": ["paragraph"] },
+                    "content": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": { "type": "string", "enum": ["text"] },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 5000
+                              },
+                              "marks": {
+                                "type": "array",
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "type": {
+                                          "type": "string",
+                                          "enum": ["bold"]
+                                        }
+                                      },
+                                      "required": ["type"],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "type": {
+                                          "type": "string",
+                                          "enum": ["italic"]
+                                        }
+                                      },
+                                      "required": ["type"],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "type": {
+                                          "type": "string",
+                                          "enum": ["link"]
+                                        },
+                                        "attrs": {
+                                          "type": "object",
+                                          "properties": {
+                                            "href": {
+                                              "type": "string",
+                                              "maxLength": 2048
+                                            }
+                                          },
+                                          "required": ["href"]
+                                        }
+                                      },
+                                      "required": ["type", "attrs"],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                },
+                                "maxItems": 3
+                              }
+                            },
+                            "required": ["type", "text"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": ["hardBreak"]
+                              }
+                            },
+                            "required": ["type"],
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "maxItems": 500
+                    }
+                  },
+                  "required": ["type"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "enum": ["heading"] },
+                    "attrs": {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 3
+                        }
+                      },
+                      "required": ["level"],
+                      "additionalProperties": false
+                    },
+                    "content": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": { "type": "string", "enum": ["text"] },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 5000
+                              },
+                              "marks": {
+                                "type": "array",
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "type": {
+                                          "type": "string",
+                                          "enum": ["bold"]
+                                        }
+                                      },
+                                      "required": ["type"],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "type": {
+                                          "type": "string",
+                                          "enum": ["italic"]
+                                        }
+                                      },
+                                      "required": ["type"],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "type": {
+                                          "type": "string",
+                                          "enum": ["link"]
+                                        },
+                                        "attrs": {
+                                          "type": "object",
+                                          "properties": {
+                                            "href": {
+                                              "type": "string",
+                                              "maxLength": 2048
+                                            }
+                                          },
+                                          "required": ["href"]
+                                        }
+                                      },
+                                      "required": ["type", "attrs"],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                },
+                                "maxItems": 3
+                              }
+                            },
+                            "required": ["type", "text"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": ["hardBreak"]
+                              }
+                            },
+                            "required": ["type"],
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "maxItems": 500
+                    }
+                  },
+                  "required": ["type", "attrs"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "enum": ["bulletList"] },
+                    "content": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": { "type": "string", "enum": ["listItem"] },
+                          "content": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "enum": ["paragraph"]
+                                },
+                                "content": {
+                                  "type": "array",
+                                  "items": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "type": {
+                                            "type": "string",
+                                            "enum": ["text"]
+                                          },
+                                          "text": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 5000
+                                          },
+                                          "marks": {
+                                            "type": "array",
+                                            "items": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "type": {
+                                                      "type": "string",
+                                                      "enum": ["bold"]
+                                                    }
+                                                  },
+                                                  "required": ["type"],
+                                                  "additionalProperties": false
+                                                },
+                                                {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "type": {
+                                                      "type": "string",
+                                                      "enum": ["italic"]
+                                                    }
+                                                  },
+                                                  "required": ["type"],
+                                                  "additionalProperties": false
+                                                },
+                                                {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "type": {
+                                                      "type": "string",
+                                                      "enum": ["link"]
+                                                    },
+                                                    "attrs": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "href": {
+                                                          "type": "string",
+                                                          "maxLength": 2048
+                                                        }
+                                                      },
+                                                      "required": ["href"]
+                                                    }
+                                                  },
+                                                  "required": ["type", "attrs"],
+                                                  "additionalProperties": false
+                                                }
+                                              ]
+                                            },
+                                            "maxItems": 3
+                                          }
+                                        },
+                                        "required": ["type", "text"],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "type": {
+                                            "type": "string",
+                                            "enum": ["hardBreak"]
+                                          }
+                                        },
+                                        "required": ["type"],
+                                        "additionalProperties": false
+                                      }
+                                    ]
+                                  },
+                                  "maxItems": 500
+                                }
+                              },
+                              "required": ["type"],
+                              "additionalProperties": false
+                            },
+                            "minItems": 1,
+                            "maxItems": 20
+                          }
+                        },
+                        "required": ["type", "content"],
+                        "additionalProperties": false
+                      },
+                      "minItems": 1,
+                      "maxItems": 100
+                    }
+                  },
+                  "required": ["type", "content"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "enum": ["orderedList"] },
+                    "attrs": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9999
+                        }
+                      },
+                      "required": ["start"],
+                      "additionalProperties": false
+                    },
+                    "content": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": { "type": "string", "enum": ["listItem"] },
+                          "content": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "enum": ["paragraph"]
+                                },
+                                "content": {
+                                  "type": "array",
+                                  "items": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "type": {
+                                            "type": "string",
+                                            "enum": ["text"]
+                                          },
+                                          "text": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 5000
+                                          },
+                                          "marks": {
+                                            "type": "array",
+                                            "items": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "type": {
+                                                      "type": "string",
+                                                      "enum": ["bold"]
+                                                    }
+                                                  },
+                                                  "required": ["type"],
+                                                  "additionalProperties": false
+                                                },
+                                                {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "type": {
+                                                      "type": "string",
+                                                      "enum": ["italic"]
+                                                    }
+                                                  },
+                                                  "required": ["type"],
+                                                  "additionalProperties": false
+                                                },
+                                                {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "type": {
+                                                      "type": "string",
+                                                      "enum": ["link"]
+                                                    },
+                                                    "attrs": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "href": {
+                                                          "type": "string",
+                                                          "maxLength": 2048
+                                                        }
+                                                      },
+                                                      "required": ["href"]
+                                                    }
+                                                  },
+                                                  "required": ["type", "attrs"],
+                                                  "additionalProperties": false
+                                                }
+                                              ]
+                                            },
+                                            "maxItems": 3
+                                          }
+                                        },
+                                        "required": ["type", "text"],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "type": {
+                                            "type": "string",
+                                            "enum": ["hardBreak"]
+                                          }
+                                        },
+                                        "required": ["type"],
+                                        "additionalProperties": false
+                                      }
+                                    ]
+                                  },
+                                  "maxItems": 500
+                                }
+                              },
+                              "required": ["type"],
+                              "additionalProperties": false
+                            },
+                            "minItems": 1,
+                            "maxItems": 20
+                          }
+                        },
+                        "required": ["type", "content"],
+                        "additionalProperties": false
+                      },
+                      "minItems": 1,
+                      "maxItems": 100
+                    }
+                  },
+                  "required": ["type", "content"],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 200
+          }
+        },
+        "required": ["type", "content"],
+        "additionalProperties": false
       },
       "CandidateFilterOptions": {
         "type": "object",
@@ -910,6 +1461,82 @@
           }
         },
         "required": ["id", "stage", "vacancy"]
+      },
+      "CreateCandidate": {
+        "type": "object",
+        "properties": {
+          "verticalId": { "type": "string", "format": "uuid" },
+          "sourcerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Admin only, and required for an Admin (D140, D51): an active Recruiter or Head Recruiter of the vertical. Any other caller is the sourcer and a value is a 400."
+          },
+          "fullName": { "type": "string", "minLength": 2, "maxLength": 200 },
+          "email": { "type": ["string", "null"], "maxLength": 254 },
+          "phone": {
+            "type": ["string", "null"],
+            "maxLength": 40,
+            "description": "A number without a country code is Ukrainian (+380, D140); stored as E.164."
+          },
+          "telegram": { "type": ["string", "null"], "maxLength": 100 },
+          "linkedinUrl": { "type": ["string", "null"], "maxLength": 2048 },
+          "portfolioUrls": {
+            "type": "array",
+            "items": { "type": "string" },
+            "maxItems": 5
+          },
+          "location": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "currentCompany": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "currentTitle": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "expectedSalary": {
+            "type": ["object", "null"],
+            "properties": {
+              "amountMinor": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,14}$"
+              },
+              "currency": { "type": "string", "enum": ["USD", "EUR", "UAH"] }
+            },
+            "required": ["amountMinor", "currency"],
+            "additionalProperties": false
+          },
+          "summaryDoc": { "$ref": "#/components/schemas/RichTextDoc" },
+          "tags": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 30 },
+            "maxItems": 20
+          },
+          "sourceChannel": {
+            "type": ["string", "null"],
+            "enum": [
+              "LINKEDIN",
+              "DJINNI",
+              "TELEGRAM",
+              "REFERRAL",
+              "OTHER",
+              null
+            ]
+          },
+          "consentGivenOn": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "Kyiv calendar date of the consent; earlier dates are allowed, a future one is a 400 (D140)."
+          }
+        },
+        "required": ["verticalId", "fullName"],
+        "additionalProperties": false
       },
       "CandidateSearchBody": {
         "type": "object",
@@ -1841,475 +2468,6 @@
           "status",
           "canEditContent"
         ],
-        "additionalProperties": false
-      },
-      "RichTextDoc": {
-        "type": ["object", "null"],
-        "properties": {
-          "type": { "type": "string", "enum": ["doc"] },
-          "content": {
-            "type": "array",
-            "items": {
-              "anyOf": [
-                {
-                  "type": "object",
-                  "properties": {
-                    "type": { "type": "string", "enum": ["paragraph"] },
-                    "content": {
-                      "type": "array",
-                      "items": {
-                        "anyOf": [
-                          {
-                            "type": "object",
-                            "properties": {
-                              "type": { "type": "string", "enum": ["text"] },
-                              "text": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 5000
-                              },
-                              "marks": {
-                                "type": "array",
-                                "items": {
-                                  "anyOf": [
-                                    {
-                                      "type": "object",
-                                      "properties": {
-                                        "type": {
-                                          "type": "string",
-                                          "enum": ["bold"]
-                                        }
-                                      },
-                                      "required": ["type"],
-                                      "additionalProperties": false
-                                    },
-                                    {
-                                      "type": "object",
-                                      "properties": {
-                                        "type": {
-                                          "type": "string",
-                                          "enum": ["italic"]
-                                        }
-                                      },
-                                      "required": ["type"],
-                                      "additionalProperties": false
-                                    },
-                                    {
-                                      "type": "object",
-                                      "properties": {
-                                        "type": {
-                                          "type": "string",
-                                          "enum": ["link"]
-                                        },
-                                        "attrs": {
-                                          "type": "object",
-                                          "properties": {
-                                            "href": {
-                                              "type": "string",
-                                              "maxLength": 2048
-                                            }
-                                          },
-                                          "required": ["href"]
-                                        }
-                                      },
-                                      "required": ["type", "attrs"],
-                                      "additionalProperties": false
-                                    }
-                                  ]
-                                },
-                                "maxItems": 3
-                              }
-                            },
-                            "required": ["type", "text"],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "type": {
-                                "type": "string",
-                                "enum": ["hardBreak"]
-                              }
-                            },
-                            "required": ["type"],
-                            "additionalProperties": false
-                          }
-                        ]
-                      },
-                      "maxItems": 500
-                    }
-                  },
-                  "required": ["type"],
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "type": { "type": "string", "enum": ["heading"] },
-                    "attrs": {
-                      "type": "object",
-                      "properties": {
-                        "level": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 3
-                        }
-                      },
-                      "required": ["level"],
-                      "additionalProperties": false
-                    },
-                    "content": {
-                      "type": "array",
-                      "items": {
-                        "anyOf": [
-                          {
-                            "type": "object",
-                            "properties": {
-                              "type": { "type": "string", "enum": ["text"] },
-                              "text": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 5000
-                              },
-                              "marks": {
-                                "type": "array",
-                                "items": {
-                                  "anyOf": [
-                                    {
-                                      "type": "object",
-                                      "properties": {
-                                        "type": {
-                                          "type": "string",
-                                          "enum": ["bold"]
-                                        }
-                                      },
-                                      "required": ["type"],
-                                      "additionalProperties": false
-                                    },
-                                    {
-                                      "type": "object",
-                                      "properties": {
-                                        "type": {
-                                          "type": "string",
-                                          "enum": ["italic"]
-                                        }
-                                      },
-                                      "required": ["type"],
-                                      "additionalProperties": false
-                                    },
-                                    {
-                                      "type": "object",
-                                      "properties": {
-                                        "type": {
-                                          "type": "string",
-                                          "enum": ["link"]
-                                        },
-                                        "attrs": {
-                                          "type": "object",
-                                          "properties": {
-                                            "href": {
-                                              "type": "string",
-                                              "maxLength": 2048
-                                            }
-                                          },
-                                          "required": ["href"]
-                                        }
-                                      },
-                                      "required": ["type", "attrs"],
-                                      "additionalProperties": false
-                                    }
-                                  ]
-                                },
-                                "maxItems": 3
-                              }
-                            },
-                            "required": ["type", "text"],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "type": {
-                                "type": "string",
-                                "enum": ["hardBreak"]
-                              }
-                            },
-                            "required": ["type"],
-                            "additionalProperties": false
-                          }
-                        ]
-                      },
-                      "maxItems": 500
-                    }
-                  },
-                  "required": ["type", "attrs"],
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "type": { "type": "string", "enum": ["bulletList"] },
-                    "content": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "type": { "type": "string", "enum": ["listItem"] },
-                          "content": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "type": {
-                                  "type": "string",
-                                  "enum": ["paragraph"]
-                                },
-                                "content": {
-                                  "type": "array",
-                                  "items": {
-                                    "anyOf": [
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "type": {
-                                            "type": "string",
-                                            "enum": ["text"]
-                                          },
-                                          "text": {
-                                            "type": "string",
-                                            "minLength": 1,
-                                            "maxLength": 5000
-                                          },
-                                          "marks": {
-                                            "type": "array",
-                                            "items": {
-                                              "anyOf": [
-                                                {
-                                                  "type": "object",
-                                                  "properties": {
-                                                    "type": {
-                                                      "type": "string",
-                                                      "enum": ["bold"]
-                                                    }
-                                                  },
-                                                  "required": ["type"],
-                                                  "additionalProperties": false
-                                                },
-                                                {
-                                                  "type": "object",
-                                                  "properties": {
-                                                    "type": {
-                                                      "type": "string",
-                                                      "enum": ["italic"]
-                                                    }
-                                                  },
-                                                  "required": ["type"],
-                                                  "additionalProperties": false
-                                                },
-                                                {
-                                                  "type": "object",
-                                                  "properties": {
-                                                    "type": {
-                                                      "type": "string",
-                                                      "enum": ["link"]
-                                                    },
-                                                    "attrs": {
-                                                      "type": "object",
-                                                      "properties": {
-                                                        "href": {
-                                                          "type": "string",
-                                                          "maxLength": 2048
-                                                        }
-                                                      },
-                                                      "required": ["href"]
-                                                    }
-                                                  },
-                                                  "required": ["type", "attrs"],
-                                                  "additionalProperties": false
-                                                }
-                                              ]
-                                            },
-                                            "maxItems": 3
-                                          }
-                                        },
-                                        "required": ["type", "text"],
-                                        "additionalProperties": false
-                                      },
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "type": {
-                                            "type": "string",
-                                            "enum": ["hardBreak"]
-                                          }
-                                        },
-                                        "required": ["type"],
-                                        "additionalProperties": false
-                                      }
-                                    ]
-                                  },
-                                  "maxItems": 500
-                                }
-                              },
-                              "required": ["type"],
-                              "additionalProperties": false
-                            },
-                            "minItems": 1,
-                            "maxItems": 20
-                          }
-                        },
-                        "required": ["type", "content"],
-                        "additionalProperties": false
-                      },
-                      "minItems": 1,
-                      "maxItems": 100
-                    }
-                  },
-                  "required": ["type", "content"],
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "type": { "type": "string", "enum": ["orderedList"] },
-                    "attrs": {
-                      "type": "object",
-                      "properties": {
-                        "start": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 9999
-                        }
-                      },
-                      "required": ["start"],
-                      "additionalProperties": false
-                    },
-                    "content": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "type": { "type": "string", "enum": ["listItem"] },
-                          "content": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "type": {
-                                  "type": "string",
-                                  "enum": ["paragraph"]
-                                },
-                                "content": {
-                                  "type": "array",
-                                  "items": {
-                                    "anyOf": [
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "type": {
-                                            "type": "string",
-                                            "enum": ["text"]
-                                          },
-                                          "text": {
-                                            "type": "string",
-                                            "minLength": 1,
-                                            "maxLength": 5000
-                                          },
-                                          "marks": {
-                                            "type": "array",
-                                            "items": {
-                                              "anyOf": [
-                                                {
-                                                  "type": "object",
-                                                  "properties": {
-                                                    "type": {
-                                                      "type": "string",
-                                                      "enum": ["bold"]
-                                                    }
-                                                  },
-                                                  "required": ["type"],
-                                                  "additionalProperties": false
-                                                },
-                                                {
-                                                  "type": "object",
-                                                  "properties": {
-                                                    "type": {
-                                                      "type": "string",
-                                                      "enum": ["italic"]
-                                                    }
-                                                  },
-                                                  "required": ["type"],
-                                                  "additionalProperties": false
-                                                },
-                                                {
-                                                  "type": "object",
-                                                  "properties": {
-                                                    "type": {
-                                                      "type": "string",
-                                                      "enum": ["link"]
-                                                    },
-                                                    "attrs": {
-                                                      "type": "object",
-                                                      "properties": {
-                                                        "href": {
-                                                          "type": "string",
-                                                          "maxLength": 2048
-                                                        }
-                                                      },
-                                                      "required": ["href"]
-                                                    }
-                                                  },
-                                                  "required": ["type", "attrs"],
-                                                  "additionalProperties": false
-                                                }
-                                              ]
-                                            },
-                                            "maxItems": 3
-                                          }
-                                        },
-                                        "required": ["type", "text"],
-                                        "additionalProperties": false
-                                      },
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "type": {
-                                            "type": "string",
-                                            "enum": ["hardBreak"]
-                                          }
-                                        },
-                                        "required": ["type"],
-                                        "additionalProperties": false
-                                      }
-                                    ]
-                                  },
-                                  "maxItems": 500
-                                }
-                              },
-                              "required": ["type"],
-                              "additionalProperties": false
-                            },
-                            "minItems": 1,
-                            "maxItems": 20
-                          }
-                        },
-                        "required": ["type", "content"],
-                        "additionalProperties": false
-                      },
-                      "minItems": 1,
-                      "maxItems": 100
-                    }
-                  },
-                  "required": ["type", "content"],
-                  "additionalProperties": false
-                }
-              ]
-            },
-            "minItems": 1,
-            "maxItems": 200
-          }
-        },
-        "required": ["type", "content"],
         "additionalProperties": false
       },
       "VacancyContent": {
@@ -4430,6 +4588,107 @@
             }
           }
         }
+      },
+      "patch": {
+        "operationId": "updateCandidate",
+        "summary": "Edit the profile (CAND-01): Admin, Head Recruiter of the vertical and the Recruiter who sourced or owns the candidate; 403 for a caller without an edit grant, 404 for a candidate the caller may not open. `expectedVersion` is the card `version`: a different current version answers 409 `STALE_STATE` and saves nothing. A body equal to the stored values answers 200 with no version bump, history or audit row; a change bumps the version by 1, writes `candidate.updated` with the changed field names only and an audit row with the before/after values, and leaves `lastActivityAt` alone. A changed email, phone, Telegram or LinkedIn held by another live candidate answers 409 `DUPLICATE_CANDIDATE` exactly as on create (`details.match` `VISIBLE` with `candidateId`, or `HIDDEN`, never naming a field) and counts toward the 20 hidden answers per Kyiv day; 429 `RATE_LIMITED` after 30 candidate writes per user per minute",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "candidateId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateCandidate" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CandidateCard" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
       }
     },
     "/candidates/filter-options": {
@@ -4660,6 +4919,112 @@
           },
           "404": {
             "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCandidate",
+        "summary": "Create a candidate in one vertical (CAND-01); Admin, Head Recruiter and Recruiter of the vertical. The caller is the sourcer and owner; an Admin names an active Recruiter or Head Recruiter of the vertical in `sourcerId` (D140), anyone else sending it gets a 400. 201 also for an idempotent replay; 404 for a vertical the caller cannot see; 403 without a create grant there; 409 `DUPLICATE_CANDIDATE` when a live candidate already holds the email, phone, Telegram or LinkedIn key: `details.match` is `VISIBLE` with `details.candidateId` when the caller may read that candidate, otherwise `HIDDEN` with nothing else, never naming a field (CAND-02); `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` after 30 writes per user per minute, and after 20 `HIDDEN` answers per user per Kyiv day (D140), when every create carrying a contact is refused until the next Kyiv day",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateCandidate" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CandidateCard" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

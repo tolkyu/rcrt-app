@@ -22,6 +22,7 @@ import {
 import { STAGES } from '../authz/types';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
+import type { DbExecutor } from '../db';
 import { probationProgress } from '../domain/probation';
 import { NotFoundError, ValidationError } from '../http/errors';
 import { uuidOf } from '../http/params';
@@ -84,7 +85,6 @@ function presentCard(
   if (row.status === null && applications.length === 0)
     throw new NotFoundError();
   const visibleIds = new Set(applications.map((app) => app.id));
-  // A partial-scope reader sees the newest visible application activity, never the candidate's own (B-2).
   const activity =
     row.status !== null
       ? row.lastActivityAt
@@ -111,6 +111,7 @@ function presentCard(
         : null,
     owner: row.owner,
     lastActivityAt: activity.toISOString(),
+    version: row.version,
     ...(row.seesContacts
       ? {
           contacts: {
@@ -130,6 +131,20 @@ function presentCard(
   };
 }
 
+export async function readCandidateCard(
+  ctx: RequestContext,
+  db: DbExecutor,
+  id: string,
+): Promise<CandidateCard> {
+  const scopes = candidateCardScopes(ctx.auth);
+  const [row, applications] = await Promise.all([
+    findCandidateCardRow(db, id, scopes),
+    candidateCardApplicationsQuery(db, id, scopes.application),
+  ]);
+  if (!row || row.fullName === null) throw new NotFoundError();
+  return presentCard(ctx, { ...row, fullName: row.fullName }, applications);
+}
+
 export async function getCandidateCard(
   ctx: RequestContext,
   candidateId: string,
@@ -137,13 +152,7 @@ export async function getCandidateCard(
   requirePermission(ctx.auth, 'candidate.read');
   const id = uuidOf(candidateId);
   if (!id) throw new NotFoundError();
-  const scopes = candidateCardScopes(ctx.auth);
-  const [row, applications] = await Promise.all([
-    findCandidateCardRow(ctx.db, id, scopes),
-    candidateCardApplicationsQuery(ctx.db, id, scopes.application),
-  ]);
-  if (!row || row.fullName === null) throw new NotFoundError();
-  return presentCard(ctx, { ...row, fullName: row.fullName }, applications);
+  return readCandidateCard(ctx, ctx.db, id);
 }
 
 const sourceType = z.object({
@@ -162,7 +171,6 @@ const fileKind = z.object({ kind: z.string().regex(/^[A-Z_]{1,30}$/) });
 
 type EventRow = Awaited<ReturnType<typeof candidateEventsQuery>>[number];
 
-/** One malformed stored payload must not fail the whole history: the event stays, without data (L-3). */
 function payloadData<T>(
   schema: z.ZodType<T>,
   row: EventRow,
@@ -176,7 +184,6 @@ function payloadData<T>(
   return {};
 }
 
-/** Payload keys are projected per type through a Zod pick, so ids of other applications and any future key never reach the client (N-6). */
 function presentEvent(
   row: EventRow,
   type: HistoryEventType,

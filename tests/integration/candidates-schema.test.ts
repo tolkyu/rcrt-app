@@ -145,17 +145,36 @@ describe('migration 0017 reference data and metadata [ADR-021, DG-20, VIS-01]', 
     );
   });
 
-  it.each([
-    'candidate',
-    'application',
-    'candidate_vertical_transfer',
-    'rejection_reason',
-  ])('lets the runtime read but not write %s in C1', async (table) => {
-    await db.runtime.unsafe(`select * from app.${table} limit 1`);
+  it.each(['application', 'candidate_vertical_transfer', 'rejection_reason'])(
+    'lets the runtime read but not write %s until its slice [C1]',
+    async (table) => {
+      await db.runtime.unsafe(`select * from app.${table} limit 1`);
+      for (const statement of [
+        `insert into app.${table} default values`,
+        `delete from app.${table}`,
+        `truncate app.${table}`,
+      ])
+        await expect(db.runtime.unsafe(statement)).rejects.toMatchObject({
+          code: '42501',
+        });
+    },
+  );
+
+  it('lets the runtime read, insert and update the edited columns of candidate but never other columns, delete or truncate [C1, CAND-01, 0018, 0019]', async () => {
+    await db.runtime`select * from app.candidate limit 1`;
+    await expect(
+      db.runtime`insert into app.candidate default values`,
+    ).rejects.toMatchObject({ code: '23502' });
+    await db.runtime`update app.candidate set full_name = full_name, version = version, updated_at = updated_at`;
     for (const statement of [
-      `insert into app.${table} default values`,
-      `delete from app.${table}`,
-      `truncate app.${table}`,
+      `update app.candidate set vertical_id = vertical_id`,
+      `update app.candidate set sourcer_id = sourcer_id`,
+      `update app.candidate set owner_id = owner_id`,
+      `update app.candidate set last_activity_at = last_activity_at`,
+      `update app.candidate set deleted_at = deleted_at`,
+      `update app.candidate set full_name = full_name, vertical_id = vertical_id`,
+      `delete from app.candidate`,
+      `truncate app.candidate`,
     ])
       await expect(db.runtime.unsafe(statement)).rejects.toMatchObject({
         code: '42501',

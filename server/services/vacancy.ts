@@ -19,9 +19,9 @@ import {
   type VacancyPage,
 } from '../../lib/schemas/vacancy';
 import { writeAudit } from '../audit';
-import { buildAuthContext, type AuthContext } from '../authz/context';
+import type { AuthContext } from '../authz/context';
 import { can, hasAnyGrant, requirePermission } from '../authz/can';
-import type { UserId, VerticalId } from '../authz/types';
+import type { VerticalId } from '../authz/types';
 import {
   authorsAnywhere,
   grantCovers,
@@ -55,9 +55,6 @@ import {
 } from '../http/errors';
 import { uuidOf } from '../http/params';
 import { claimIdempotencyKey } from '../repositories/idempotency';
-import { isEligibleRecruiterRow } from '../repositories/recruiter-eligibility';
-import { isEligibleTeamLeadRow } from '../repositories/team-lead-eligibility';
-import { listRoleAssignments, lockUsersShared } from '../repositories/user';
 import { verticalExists } from '../repositories/vertical';
 import {
   countLiveDrafts,
@@ -78,6 +75,9 @@ import {
   consumeSearchRateLimit,
 } from '../security/rate-limit';
 import { assertPositionUsable } from './position';
+import { lockAuthors } from './shared/lock-authors';
+
+export { lockAuthors };
 
 function present<T extends VacancySummaryRow>({
   publicNo,
@@ -257,43 +257,6 @@ export function authorizeAuthoring(
   )
     throw new ForbiddenError();
   return kind;
-}
-
-/** Locks the caller and `others` `FOR SHARE` in id order, then reads their roles in a later statement so a role removal that waited on the lock is seen (SEC-VC-03). */
-export async function lockAuthors(
-  ctx: RequestContext,
-  tx: DbExecutor,
-  others: readonly string[],
-) {
-  const involved = [...new Set([ctx.auth.userId, ...others])].sort();
-  const locked = await lockUsersShared(tx, involved);
-  const roles = await listRoleAssignments(tx, involved);
-  if (!locked.some((user) => user.id === ctx.auth.userId && user.isActive))
-    throw new ForbiddenError();
-  const eligibleIn =
-    (isEligibleRow: typeof isEligibleTeamLeadRow) =>
-    (userId: string, verticalId: VerticalId) => {
-      const user = locked.find((row) => row.id === userId);
-      return (
-        user !== undefined &&
-        roles.some(
-          (role) =>
-            role.userId === userId &&
-            role.verticalId === verticalId &&
-            isEligibleRow(user, role),
-        )
-      );
-    };
-  return {
-    auth: buildAuthContext({
-      userId: ctx.auth.userId as UserId,
-      roles: roles.filter((role) => role.userId === ctx.auth.userId),
-      aal: ctx.auth.aal,
-      timezone: ctx.auth.timezone,
-    }),
-    isEligibleTeamLead: eligibleIn(isEligibleTeamLeadRow),
-    isEligibleRecruiter: eligibleIn(isEligibleRecruiterRow),
-  };
 }
 
 /**

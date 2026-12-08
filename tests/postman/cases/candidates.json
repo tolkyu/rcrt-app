@@ -414,5 +414,367 @@
     },
     "code": "NOT_FOUND",
     "status": 404
+  },
+  {
+    "operation": "createCandidate",
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0001"
+    },
+    "body": {
+      "verticalId": "00000000-0000-4000-8000-000000000001",
+      "fullName": "Тест API — кандидат не створюється"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "Finance has no candidate access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0003"
+    },
+    "body": {
+      "verticalId": "00000000-0000-4000-8000-000000000001",
+      "fullName": "Тест API — кандидат не створюється"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "HR cannot create candidates",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0004"
+    },
+    "body": {
+      "verticalId": "00000000-0000-4000-8000-000000000001",
+      "fullName": "Тест API — кандидат не створюється"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "Team Lead cannot create candidates",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0005"
+    },
+    "body": {
+      "verticalId": "00000000-0000-4000-8000-000000000001",
+      "fullName": "Тест API — кандидат не створюється"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "Recruiter cannot name an owner or flag the candidate",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0006"
+    },
+    "body": {
+      "verticalId": "00000000-0000-4000-8000-000000000001",
+      "fullName": "Тест API — кандидат не створюється",
+      "ownerId": "00000000-0000-4000-8000-000000000001",
+      "formerEmployee": true
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "createCandidate",
+    "name": "bad name, phone and LinkedIn are field errors",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0007"
+    },
+    "body": {
+      "verticalId": "00000000-0000-4000-8000-000000000001",
+      "fullName": "О",
+      "phone": "123",
+      "linkedinUrl": "http://linkedin.com/in/olena"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.fullName",
+        "code": "too_small"
+      },
+      {
+        "path": "body.phone",
+        "code": "custom"
+      },
+      {
+        "path": "body.linkedinUrl",
+        "code": "custom"
+      }
+    ]
+  },
+  {
+    "operation": "createCandidate",
+    "name": "a vertical outside the Recruiter's scope is 404",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0008"
+    },
+    "body": {
+      "verticalId": "00000000-0000-4000-8000-000000000001",
+      "fullName": "Тест API — кандидат не створюється"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "a candidate the Head Recruiter may read is answered VISIBLE with its id, whatever the key spelling",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0009"
+    },
+    "body": {
+      "verticalId": "642fca3c-ce33-4a80-a5e4-159390faf912",
+      "fullName": "Тест API — дублікат не створюється",
+      "email": " DEMO.Candidate.0001@Example.com"
+    },
+    "status": 409,
+    "code": "DUPLICATE_CANDIDATE",
+    "details": {
+      "match": "VISIBLE",
+      "candidateId": "c15b0c9f-ab3a-4d12-a9f6-9b438e06d8ab"
+    }
+  },
+  {
+    "operation": "createCandidate",
+    "name": "a candidate of another vertical is answered HIDDEN with no id and no field",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-0010"
+    },
+    "body": {
+      "verticalId": "80f8259e-9952-4cc8-a673-aab0d0f77919",
+      "fullName": "Тест API — дублікат не створюється",
+      "linkedinUrl": "https://www.linkedin.com/in/Demo-Candidate-0001/?utm_source=x"
+    },
+    "status": 409,
+    "code": "DUPLICATE_CANDIDATE",
+    "details": {
+      "match": "HIDDEN"
+    }
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "no token",
+    "as": null,
+    "body": {
+      "expectedVersion": 1,
+      "location": "Львів"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "body": {
+      "expectedVersion": 1,
+      "location": "Львів"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "HR may read but not edit",
+    "as": "hr",
+    "body": {
+      "expectedVersion": 1,
+      "location": "Львів"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "Team Lead may read but not edit",
+    "as": "tl_vasyl",
+    "body": {
+      "expectedVersion": 1,
+      "location": "Львів"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "a candidate of another vertical is 404 for a Recruiter",
+    "as": "recruiter_crypto",
+    "body": {
+      "expectedVersion": 1,
+      "location": "Львів"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "vertical and sourcer cannot be edited here",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 1,
+      "location": "Львів",
+      "verticalId": "00000000-0000-4000-8000-000000000001",
+      "sourcerId": "00000000-0000-4000-8000-000000000001"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "a patch without a field is a 400",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 1
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "a bad phone is a field error",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 1,
+      "phone": "123"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.phone",
+        "code": "custom"
+      }
+    ]
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "a stale version saves nothing",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 999,
+      "location": "Львів"
+    },
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "Head Recruiter edits the location",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 1,
+      "location": "Львів"
+    },
+    "status": 200,
+    "script": "candidates-edit-saved"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "the same values again are a no-op without a version bump",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 2,
+      "location": "Львів"
+    },
+    "status": 200,
+    "script": "candidates-edit-saved"
+  },
+  {
+    "operation": "updateCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "the version read before the edit is now stale",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "expectedVersion": 1,
+      "location": "Одеса"
+    },
+    "status": 409,
+    "code": "STALE_STATE"
   }
 ]

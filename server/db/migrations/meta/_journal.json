@@ -127,6 +127,20 @@
       "when": 1796045746100,
       "tag": "0017_candidates_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796583014880,
+      "tag": "0018_candidate_create",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796670121849,
+      "tag": "0019_candidate_edit",
+      "breakpoints": true
     }
   ]
 }

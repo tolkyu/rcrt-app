@@ -45,7 +45,6 @@ function applicationMatches(scope: Scope, me: UserId, app: AppFacts): boolean {
   }
 }
 
-/** In-memory twin of the SQL predicates in scopes.ts; contract tests keep both in agreement. */
 function scopeMatches(
   scope: Scope,
   me: UserId,
@@ -71,10 +70,8 @@ function scopeMatches(
       switch (scope.kind) {
         case 'VERTICAL':
           return true;
-        // D67: a Team Lead's vacancy is the one they currently lead; the creator keeps nothing after reassignment.
         case 'OWN':
           return resource.teamLeadId === me;
-        // D13/D65: a recruiter deletes only their own recruiter-initiated vacancy while no application got past NEW.
         case 'OWN_INITIATED_NEW':
           return (
             resource.createdBy === me &&
@@ -93,7 +90,6 @@ function scopeMatches(
           return false;
       }
     case 'candidate': {
-      // Closed applications keep their historical vertical after a transfer (CAND-06), so each is re-scoped.
       const apps = resource.applications.filter((app) =>
         allowed.includes(app.verticalId),
       );
@@ -153,7 +149,6 @@ function evaluate(
 ): boolean {
   const resources: readonly string[] = PERMISSIONS[permission].resources;
   if (!resources.includes(resource.type)) return false;
-  // D92, D98: a draft, also a cancelled one, is its author's alone while they author in its vertical (as `vacancyReadWhere`); not even GLOBAL reaches it.
   if (
     resource.type === 'vacancy' &&
     (resource.status === 'DRAFT' ||
@@ -162,12 +157,15 @@ function evaluate(
       vacancyAuthorKind(ctx, resource.verticalId) === null)
   )
     return false;
+  const subject =
+    permission === 'candidate.update' && resource.type === 'candidate'
+      ? { ...resource, applications: [] }
+      : resource;
   return (ctx.grants.get(permission) ?? []).some((grant) =>
-    grantMatches(grant, ctx, resource),
+    grantMatches(grant, ctx, subject),
   );
 }
 
-/** Current beneficiaries of a bonus-relevant object (DG-19, SEC-CORE-01). */
 export function beneficiariesOf(resource: ResourceRef): readonly UserId[] {
   const ofApplication = (app: AppFacts) => [
     app.ownerId,
@@ -196,7 +194,6 @@ function assertPlain(permission: PermissionCode) {
   }
 }
 
-/** In-memory check on an already-loaded (visible) resource. Self-benefit permissions use canActOn. */
 export function can<P extends PlainPermission>(
   ctx: AuthContext,
   permission: P,
@@ -206,7 +203,6 @@ export function can<P extends PlainPermission>(
   return evaluate(ctx, permission, resource);
 }
 
-/** Call only after a scoped fetch: the object is visible, so a refusal is 403. */
 export function assertCan<P extends PlainPermission>(
   ctx: AuthContext,
   permission: P,
@@ -224,10 +220,6 @@ function selfBenefits(
   return [...beneficiariesOf(resource), ...incoming].includes(ctx.userId);
 }
 
-/**
- * The only check for self-benefit permissions: the actor may be neither a current beneficiary
- * of the object nor one of `incoming` (new owner / split recipients; pass [] when none change).
- */
 export function canActOn<P extends GuardedPermission>(
   ctx: AuthContext,
   permission: P,
@@ -259,7 +251,6 @@ export function hasAnyGrant(
   return (ctx.grants.get(permission)?.length ?? 0) > 0;
 }
 
-/** Route gating (ADR-002 §5): no grant ⇒ 404 for the whole route; grant withheld for MFA ⇒ 401 MFA_REQUIRED. */
 export function requirePermission(
   ctx: AuthContext,
   permission: PermissionCode,
@@ -270,7 +261,6 @@ export function requirePermission(
   throw new NotFoundError();
 }
 
-/** Effective permissions on one resource — input for pipeline.availableActions(); self-benefit ones exclude the actor's own objects. */
 export function permissionsFor(
   ctx: AuthContext,
   resource: ResourceRef,
