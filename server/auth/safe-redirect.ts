@@ -1,7 +1,8 @@
+import { canonicalCandidateReturnPath } from '@/lib/candidate-return-path';
+
 const AUTH_PATHS =
   /^\/(api|auth|login|invite|mfa|session-expired|dev-login)(\/|$)/;
 
-/** Only same-origin relative paths outside the auth screens survive a sign-in redirect (DG-15, P1-17). */
 export function safeNextPath(
   value: string | null | undefined,
   fallback = '/',
@@ -16,7 +17,6 @@ export function safeNextPath(
   } catch {
     return fallback;
   }
-  // Dot segments can normalise `/a/..//evil.tld` into the protocol-relative `//evil.tld` (SEC-AUTH-R01).
   if (
     url.origin !== 'http://app.invalid' ||
     url.pathname.startsWith('//') ||
@@ -24,4 +24,13 @@ export function safeNextPath(
   )
     return fallback;
   return `${url.pathname}${url.search}`;
+}
+
+export function safeReturnPath(
+  value: string | null | undefined,
+  fallback = '/',
+): string {
+  const accepted = safeNextPath(value, '');
+  if (!accepted) return fallback;
+  return canonicalCandidateReturnPath(accepted) ?? accepted;
 }

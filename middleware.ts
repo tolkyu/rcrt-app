@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { refreshSessionCookies } from './server/auth/refresh';
+import { canonicalCandidateReturnPath } from './lib/candidate-return-path';
+import { safeNextPath } from './server/auth/safe-redirect';
 import { problemResponse } from './server/http/problem';
 import {
   contentSecurityPolicy,
@@ -16,10 +18,10 @@ export async function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('Content-Security-Policy', csp);
-  // Always overwritten so a client-sent value never reaches the post-sign-in redirect.
+  const target = request.nextUrl.pathname + request.nextUrl.search;
   requestHeaders.set(
     'x-pathname',
-    request.nextUrl.pathname + request.nextUrl.search,
+    canonicalCandidateReturnPath(safeNextPath(target, '')) ?? target,
   );
 
   const path = request.nextUrl.pathname;
@@ -34,7 +36,6 @@ export async function middleware(request: NextRequest) {
     return response;
   }
 
-  // Only keeps the Supabase session cookie fresh; every authorization check happens server-side (ADR-002 §10a).
   const refreshed =
     request.headers.has('authorization') || !process.env.SUPABASE_URL
       ? null

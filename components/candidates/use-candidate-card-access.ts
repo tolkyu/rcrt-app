@@ -1,0 +1,319 @@
+'use client';
+
+import {
+  hashKey,
+  useQueryClient,
+  type QueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
+import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
+import { ApiError, isSessionLoss } from '@/lib/api-client';
+import { denialReloadStarted } from '@/lib/denial-log';
+import { queryKeys } from '@/lib/query-keys';
+import type { Me } from '@/lib/schemas/me';
+
+type Closed = {
+  reason: 'read' | 'scope' | 'session';
+  clearFailed: boolean;
+  refreshFailed: boolean;
+  refreshRequested: boolean;
+};
+export type CandidateCardAccessState =
+  | { kind: 'checking'; card: 'pending' | 'error' }
+  | { kind: 'readable' }
+  | ({ kind: 'unavailable' } & Pick<
+      Closed,
+      'reason' | 'clearFailed' | 'refreshFailed'
+    >);
+interface Options {
+  candidateId: string;
+  grants: Me['grants'];
+  readKeys: readonly QueryKey[];
+  readIdentity?: string;
+  clearLocal: () => void | Promise<void>;
+  refresh: () => void | Promise<void>;
+}
+const closedClients = new WeakMap<QueryClient, Map<string, Closed>>();
+const grantStamp = (grants: Me['grants']) =>
+  JSON.stringify(
+    grants
+      .map((grant) =>
+        JSON.stringify({
+          permission: grant.permission,
+          scope: grant.scope,
+          stage: grant.stage,
+          verticalIds:
+            grant.verticalIds === null ? null : [...grant.verticalIds].sort(),
+        }),
+      )
+      .sort(),
+  );
+const readStamp = (options: Options) =>
+  JSON.stringify([
+    options.readKeys.map(hashKey).sort(),
+    options.readIdentity ?? '',
+  ]);
+const denialOf = (error: unknown): Closed['reason'] | null =>
+  error instanceof ApiError &&
+  (isSessionLoss(error) ||
+    error.status === 403 ||
+    error.status === 404 ||
+    error.code === 'MFA_REQUIRED')
+    ? isSessionLoss(error)
+      ? 'session'
+      : 'read'
+    : null;
+
+class CardScope {
+  private active = false;
+  private generation = 0;
+  private desired = '';
+  private committed = '';
+  private grants: string | null = null;
+  private options: Options | null = null;
+  private closed: Closed | undefined;
+  private cleared = false;
+  private purging = false;
+  private stop: (() => void) | undefined;
+  private listeners = new Set<() => void>();
+  private state: CandidateCardAccessState = {
+    kind: 'checking',
+    card: 'pending',
+  };
+  private keys: readonly QueryKey[] = [];
+  constructor(
+    readonly client: QueryClient,
+    readonly id: string,
+  ) {
+    this.closed = closedClients.get(client)?.get(id);
+    if (this.closed) this.state = { kind: 'unavailable', ...this.closed };
+  }
+  readonly snapshot = () => this.state;
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+  prepare(stamp: string) {
+    if (stamp !== this.desired) {
+      this.desired = stamp;
+      this.generation += 1;
+    }
+  }
+  readonly enabled = () =>
+    this.active && !this.closed && this.desired === this.committed;
+  capture(stamp: string) {
+    const generation = this.generation;
+    return {
+      isCurrent: () =>
+        this.enabled() &&
+        this.generation === generation &&
+        stamp === this.committed,
+    };
+  }
+  private update(state: CandidateCardAccessState, force = false) {
+    if (!force && JSON.stringify(state) === JSON.stringify(this.state)) return;
+    this.state = state;
+    for (const listener of this.listeners) listener();
+  }
+  private owned(key: QueryKey) {
+    return key[0] === 'candidate' && key[1] === this.id;
+  }
+  private purge(keys?: readonly QueryKey[]) {
+    if (this.purging) return;
+    this.purging = true;
+    try {
+      const cache = this.client.getQueryCache();
+      const hashes = keys && new Set(keys.map(hashKey));
+      for (const query of cache.findAll({
+        queryKey: queryKeys.candidate(this.id),
+      })) {
+        if (hashes && !hashes.has(query.queryHash)) continue;
+        query.destroy();
+        query.setState({
+          data: undefined,
+          dataUpdatedAt: 0,
+          error: this.closed
+            ? new ApiError(403, 'CANDIDATE_READ_CLOSED')
+            : null,
+          status: this.closed ? 'error' : 'pending',
+          fetchStatus: 'idle',
+          isInvalidated: true,
+        });
+        cache.remove(query);
+      }
+    } finally {
+      this.purging = false;
+    }
+  }
+  private publishClosed() {
+    if (this.closed)
+      this.update({
+        kind: 'unavailable',
+        reason: this.closed.reason,
+        clearFailed: this.closed.clearFailed,
+        refreshFailed: this.closed.refreshFailed,
+      });
+  }
+  private deny(reason: Closed['reason']) {
+    if (this.closed) return;
+    const records = closedClients.get(this.client) ?? new Map<string, Closed>();
+    closedClients.set(this.client, records);
+    this.closed = records.get(this.id) ?? {
+      reason,
+      clearFailed: false,
+      refreshFailed: false,
+      refreshRequested: false,
+    };
+    records.set(this.id, this.closed);
+    this.generation += 1;
+    this.publishClosed();
+    this.purge();
+    this.clear();
+    const closed = this.closed;
+    if (closed.refreshRequested) return;
+    closed.refreshRequested = true;
+    queueMicrotask(() => {
+      if (denialReloadStarted(this.client)) return;
+      Promise.resolve()
+        .then(() => {
+          if (this.active && !denialReloadStarted(this.client))
+            return this.options?.refresh();
+        })
+        .catch(() => {
+          closed.refreshFailed = true;
+          this.publishClosed();
+        });
+    });
+  }
+  private clear() {
+    if (this.cleared) return;
+    this.cleared = true;
+    const failed = () => {
+      if (this.closed) this.closed.clearFailed = true;
+      this.publishClosed();
+    };
+    try {
+      Promise.resolve(this.options?.clearLocal()).catch(failed);
+    } catch {
+      failed();
+    }
+  }
+  private scan() {
+    if (!this.active || this.purging) return;
+    if (this.closed) {
+      this.purge();
+      this.publishClosed();
+      return;
+    }
+    for (const query of this.client
+      .getQueryCache()
+      .findAll({ queryKey: queryKeys.candidate(this.id) })) {
+      const reason =
+        query.state.status === 'error' && denialOf(query.state.error);
+      if (reason) {
+        this.deny(reason);
+        return;
+      }
+    }
+    if (!this.enabled()) return;
+    const card = this.client.getQueryState(queryKeys.candidate(this.id));
+    this.update(
+      card?.data !== undefined
+        ? { kind: 'readable' }
+        : {
+            kind: 'checking',
+            card: card?.status === 'error' ? 'error' : 'pending',
+          },
+    );
+  }
+  configure(options: Options, grants: string, stamp: string) {
+    const previous = this.options;
+    this.options = options;
+    if (this.grants === null) this.grants = grants;
+    if (this.grants !== grants) {
+      this.deny('scope');
+      return;
+    }
+    if (this.closed) {
+      this.clear();
+      this.purge();
+      return;
+    }
+    if (this.committed !== stamp) {
+      const next = new Set(options.readKeys.map(hashKey));
+      this.purge(
+        previous?.readIdentity !== options.readIdentity
+          ? this.keys
+          : this.keys.filter((key) => !next.has(hashKey(key))),
+      );
+      this.keys = options.readKeys.filter((key) => this.owned(key));
+      this.committed = stamp;
+      this.update({ kind: 'checking', card: 'pending' }, true);
+    }
+    this.scan();
+  }
+  activate() {
+    this.active = true;
+    this.stop = this.client.getQueryCache().subscribe((event) => {
+      if (!this.owned(event.query.queryKey) || this.purging) return;
+      if (
+        event.type === 'updated' &&
+        event.query !== this.client.getQueryCache().get(event.query.queryHash)
+      )
+        return;
+      this.scan();
+    });
+    this.scan();
+  }
+  close() {
+    this.active = false;
+    this.generation += 1;
+    this.stop?.();
+    this.purge();
+  }
+  grantsChanged(grants: string) {
+    return this.grants !== null && this.grants !== grants;
+  }
+  matches(stamp: string) {
+    return this.committed === stamp;
+  }
+}
+
+export function useCandidateCardAccess(options: Options) {
+  const client = useQueryClient();
+  const id = options.candidateId.toLowerCase();
+  const scope = useMemo(() => new CardScope(client, id), [client, id]);
+  const grants = grantStamp(options.grants);
+  const reads = readStamp(options);
+  const stamp = JSON.stringify([grants, reads]);
+  scope.prepare(stamp);
+  const snapshot = useSyncExternalStore(
+    scope.subscribe,
+    scope.snapshot,
+    scope.snapshot,
+  );
+  const changed = scope.grantsChanged(grants);
+  useLayoutEffect(() => {
+    scope.configure(options, grants, stamp);
+  });
+  useLayoutEffect(() => {
+    scope.activate();
+    return () => scope.close();
+  }, [scope]);
+  const state: CandidateCardAccessState =
+    snapshot.kind === 'unavailable'
+      ? snapshot
+      : changed
+        ? {
+            kind: 'unavailable',
+            reason: 'scope',
+            clearFailed: false,
+            refreshFailed: false,
+          }
+        : !scope.matches(stamp)
+          ? { kind: 'checking', card: 'pending' }
+          : snapshot;
+  return { state, enabled: scope.enabled, capture: () => scope.capture(stamp) };
+}

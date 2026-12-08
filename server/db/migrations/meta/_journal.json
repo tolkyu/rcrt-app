@@ -164,9 +164,16 @@
       "breakpoints": true
     },
     {
+      "idx": 25,
+      "version": "7",
+      "when": 1796740039259,
+      "tag": "0025_candidate_possible_duplicates",
+      "breakpoints": true
+    },
+    {
       "idx": 26,
       "version": "7",
-      "when": 1796757985127,
+      "when": 1796759624324,
       "tag": "0026_vacancy_cloned_from",
       "breakpoints": true
     }

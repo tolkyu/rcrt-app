@@ -151,7 +151,7 @@ describe('visibleNavItems: sections follow permission codes, never role names [U
     expect(only('audit.read')).toEqual(['/']);
   });
 
-  it('defaults to NAV_ITEMS: Profile for everyone, Vacancies with vacancy.read, Settings only with a built section permission [D28]', () => {
+  it('defaults to NAV_ITEMS: Profile for everyone, Vacancies with vacancy.read, Candidates with candidate.read, Settings only with a built section permission [D28]', () => {
     const ids = (ctx: ReturnType<typeof contextFor>) =>
       visibleNavItems(permissionsOf(ctx)).map((entry) => entry.id);
     expect(visibleNavItems(new Set()).map((entry) => entry.id)).toEqual([
@@ -159,6 +159,7 @@ describe('visibleNavItems: sections follow permission codes, never role names [U
     ]);
     expect(ids(roleContext('ADMIN', 'aal2'))).toEqual([
       'vacancies',
+      'candidates',
       'profile',
       'settings',
     ]);
@@ -172,6 +173,7 @@ describe('visibleNavItems: sections follow permission codes, never role names [U
     ] as const)
       expect(ids(roleContext(role, 'aal1')), role).toEqual([
         'vacancies',
+        'candidates',
         'profile',
       ]);
     expect(ids(roleContext('FINANCE', 'aal2'))).toEqual(['profile']);
@@ -314,6 +316,10 @@ describe('isActivePath: exact match or nested route', () => {
     ['/', '/profile', false],
     ['/vacancies/123/candidates', '/vacancies', true],
     ['/vacancies-archive', '/vacancies', false],
+    ['/candidates', '/candidates', true],
+    ['/candidates/0b9c6f0e-1d6a-4b46-8d0c-0f5a3c1b2d4e', '/candidates', true],
+    ['/candidates-archive', '/candidates', false],
+    ['/vacancies/123/candidates', '/candidates', false],
   ])('%s under %s → %s', (pathname, href, expected) => {
     expect(isActivePath(pathname, href)).toBe(expected);
   });

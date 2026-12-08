@@ -6,6 +6,7 @@ import {
   sessionFile,
   signIn,
 } from '../support/e2e-session';
+import { openHydrated } from '../support/hydration';
 
 const t = {
   shell: messages.shell,
@@ -19,7 +20,6 @@ const demoEmail = (project: string) =>
     ? 'recruiter2.gambling@demo'
     : 'recruiter1.gambling@demo';
 
-/** Desktop and mobile use different seeded users, so name edits never collide. */
 const test = base.extend({
   storageState: async ({ isMobile }, provide) =>
     provide(
@@ -326,6 +326,7 @@ test('navigation follows the viewport: sidebar rail on desktop, bottom nav on mo
   if (isMobile) {
     await expect(bottomNav.getByRole('link')).toHaveText([
       t.nav.vacancies,
+      t.nav.candidates,
       t.nav.profile,
     ]);
     await expect(
@@ -346,7 +347,7 @@ test('navigation follows the viewport: sidebar rail on desktop, bottom nav on mo
 test('deferred shell menus open from the keyboard, take focus, and return it on Escape [UI-04, PERF-04]', async ({
   page,
 }) => {
-  await page.goto('/profile');
+  await openHydrated(page, '/profile');
   const themeTrigger = page.getByRole('button', {
     name: new RegExp(`^${t.theme.label}:`),
   });
@@ -379,7 +380,7 @@ test('deferred shell menus open from the keyboard, take focus, and return it on 
 test('deferred theme menu works by pointer and applies the choice [UI-05, PERF-04]', async ({
   page,
 }) => {
-  await page.goto('/profile');
+  await openHydrated(page, '/profile');
   await page
     .getByRole('button', { name: new RegExp(`^${t.theme.label}:`) })
     .click();

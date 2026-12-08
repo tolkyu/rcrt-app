@@ -22,7 +22,6 @@ const STYLE =
   'body{margin:32px;background:#f8fafc;color:#0f172a;font:16px/1.5 system-ui}section{margin:40px 0}.screen{margin:0;font-size:14px;font-weight:600;color:#475569}h2{margin:16px 0 8px;font-size:20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}figure{margin:0}img{width:100%;border:1px solid #94a3b8;border-radius:12px}figcaption{padding:8px 0}nav ul{columns:2 320px;padding-left:20px}a{color:#4338ca}';
 
 const capitalize = (text) => text[0].toLocaleUpperCase('uk') + text.slice(1);
-/** «Історія · телефон · темна»; a screen with one state is captioned by viewport and theme only (SHOT-GAL-01). */
 const caption = (label, variant) => {
   const [viewport, theme] = variant.split('-');
   return capitalize(
@@ -36,7 +35,6 @@ const html = (title, body) => `<!doctype html>
 <h1>${title}</h1>
 ${body}</html>\n`;
 
-/** Screen → states; `file` is the name stem without `-<viewport>-<theme>.png`. */
 const groups = [
   {
     screen: 'Вхід і публічні сторінки',
@@ -432,7 +430,6 @@ const groups = [
 const VAC = 'phase-2';
 const LIGHT = ['desktop-light'];
 const BOTH = ['desktop-light', 'mobile-light'];
-/** Phase-2 «Вакансії» (V1): the shots are taken by tests/e2e/vacancies-screens.spec.ts. */
 const groups2 = [
   ...[
     ['admin', 'Адміністратор'],
@@ -664,6 +661,175 @@ const groups2 = [
         dir: VAC,
         heading:
           'Вакансії — Керівник HR бачить усі вакансії двох вертикалей. Так само бачить HR-менеджер',
+      },
+    ],
+  },
+  {
+    screen: 'Кандидати — список',
+    role: 'Адміністратор, Керівник рекрутингу, Рекрутер, Тімлід, Керівник HR, HR-менеджер, Фінансист',
+    roles: [
+      'Адміністратор',
+      'Керівник рекрутингу',
+      'Рекрутер',
+      'Тімлід',
+      'Керівник HR',
+      'HR-менеджер',
+      'Фінансист',
+    ],
+    states: [
+      {
+        file: '60-admin-candidates-list',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Кандидати — Адміністратор бачить усіх кандидатів: пошук і фільтри в одному рядку, «Лише резерв», таблиця з шістьма колонками (на телефоні — картки з кнопкою «Фільтри»)',
+      },
+      {
+        file: '60-head-recruiter-candidates-list',
+        label: 'керівник рекрутингу',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Кандидати — Керівник рекрутингу бачить кандидатів своєї вертикалі, з «Лише резерв»',
+      },
+      {
+        file: '60-recruiter-candidates-list',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Кандидати — Рекрутер бачить своїх кандидатів і резерв, з «Лише резерв»',
+      },
+      {
+        file: '60-team-lead-candidates-list',
+        label: 'тімлід',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Кандидати — Тімлід бачить кандидатів своїх вакансій від етапу «Передано тімліду»: без «Лише резерв», пошук лише за імʼям',
+      },
+      {
+        file: '60-head-hr-candidates-list',
+        label: 'керівник HR',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Кандидати — Керівник HR бачить кандидатів, що дійшли до поліграфа: без «Лише резерв»',
+      },
+      {
+        file: '60-hr-candidates-list',
+        label: 'HR-менеджер',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Кандидати — HR-менеджер бачить кандидатів, що дійшли до поліграфа, у двох вертикалях',
+      },
+      {
+        file: '61-admin-candidates-loading',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: STANDARD,
+        heading: 'Кандидати — скелет списку під час читання',
+      },
+      {
+        file: '61-admin-candidates-empty-scope',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: STANDARD,
+        heading: 'Кандидати — у доступному колі ще немає кандидатів',
+      },
+      {
+        file: '62-admin-candidates-filtered-empty',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Кандидати — «Нічого не знайдено за фільтрами»; «Скинути фільтри» стоїть у панелі фільтрів',
+      },
+      {
+        file: '63-admin-candidates-rate-limited',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: STANDARD,
+        heading: 'Кандидати — забагато запитів: зачекати хвилину й повторити',
+      },
+      {
+        file: '63-admin-candidates-error',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: STANDARD,
+        heading: 'Кандидати — «Не вдалося завантажити кандидатів» з повтором',
+      },
+      {
+        file: '63-admin-candidates-options-error',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Кандидати — «Не вдалося завантажити фільтри»: власне повідомлення з поясненням і повтором, панель фільтрів на місці',
+      },
+      {
+        file: '64-admin-candidates-search-too-short',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Кандидати — «Введіть щонайменше 3 символи»: запит не надсилається, місце під підказку зарезервоване, у списку пояснення',
+      },
+      {
+        file: '65-admin-candidates-pager',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: STANDARD,
+        heading: 'Кандидати — лічильник і кнопка «Показати ще»',
+      },
+      {
+        file: '65-admin-candidates-pager-21',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Кандидати — 21 рядок завантажено: «Показано 21 кандидата» і кнопка «Показати ще»',
+      },
+      {
+        file: '66-admin-candidates-filters-applied',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: ['mobile-light', 'mobile-dark'],
+        heading:
+          'Кандидати — на телефоні кнопка показує кількість застосованих фільтрів «Фільтри (2)»; «Скинути фільтри» стоїть у рядку підказки',
+      },
+      {
+        file: '66-admin-candidates-filter-sheet-active',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: ['mobile-light', 'mobile-dark'],
+        heading: 'Кандидати — нижня панель фільтрів із вибраними значеннями',
+      },
+      {
+        file: '66-admin-candidates-filter-sheet',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: ['mobile-light', 'mobile-dark'],
+        heading:
+          'Кандидати — на телефоні фільтри відкриваються в нижній панелі',
+      },
+      {
+        file: '67-admin-candidates-closed',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Кандидати — сервер відповів 404 на читання: перегляд закрито, є кнопка «На початкову сторінку»',
+      },
+      {
+        file: '67-finance-candidates-not-found',
+        label: 'фінансист',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Кандидати — Фінансист отримує справжню сторінку 404 з кнопкою «На початкову сторінку»',
       },
     ],
   },
@@ -1009,13 +1175,35 @@ const groups2 = [
       },
     ],
   },
+  {
+    screen: 'Кандидати — картка',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      {
+        file: '64-admin-candidate-card',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Картка кандидата — шапка, інформація, профіль із контактами, етапи кандидатури й історія (на телефоні — вкладка «Інфо»)',
+      },
+      {
+        file: '65-admin-candidate-history',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: ['mobile-light', 'mobile-dark'],
+        heading:
+          'Телефон: вкладка «Історія» картки кандидата — події за місяцями й фільтри',
+      },
+    ],
+  },
 ];
 
 const POSITION_ROLES = {
   admin: 'Адміністратор',
   'head-recruiter': 'Керівник рекрутингу',
 };
-/** `33-<role>-positions-<state>`: the shots are taken by tests/e2e/positions-screens.spec.ts. */
 const positionState = (role, state, heading) => ({
   file: `33-${role}-positions-${state}`,
   label: POSITION_ROLES[role],
@@ -1069,7 +1257,6 @@ groups2.push({
   ],
 });
 
-/** «Довідник посад» (V2a T3, D76): Admin and Head Recruiter; data is a fixed Ukrainian catalog served to the page, not the shared database. */
 groups2.push(
   {
     screen: 'Довідник посад — список',
@@ -1237,7 +1424,6 @@ const dialogState = (state, heading, variants) => ({
   ...(variants ? { variants } : {}),
 });
 
-/** Dev gallery `/dev/ui` (UI foundation F8): the shots are taken by tests/dev-ui/dialog-screens.spec.ts. */
 groups2.push(
   {
     screen: 'Каркас інтерфейсу — діалоги',
@@ -1698,7 +1884,6 @@ const listed = {
   foundation: new Set(),
 };
 const anchor = (file) => `s-${file}`;
-/** Phase-1 shots are copied to latest/; shots of another folder are linked with `../<dir>/` when `linkOut`. */
 const figures = (
   { file, label, heading, dir = 'phase-1', variants = STANDARD },
   linkOut,
@@ -1748,7 +1933,6 @@ ${tableOfContents(groups2)}
 </ul></nav>`;
 const sections = sectionsOf(groups);
 const sections2 = sectionsOf(groups2);
-/** SHOT-GAL-01: every PNG on disk is in the gallery, and every gallery entry is on disk. */
 for (const [dir, names] of Object.entries(listed)) {
   const unlisted = readdirSync(`screenshots/${dir}`).filter(
     (name) => name.endsWith('.png') && !names.has(name),
