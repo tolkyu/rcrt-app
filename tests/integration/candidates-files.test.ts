@@ -15,6 +15,7 @@ import {
   ForbiddenError,
   NotFoundError,
   RateLimitedError,
+  StorageUnavailableError,
   ValidationError,
 } from '../../server/http/errors';
 import {
@@ -103,6 +104,11 @@ const intentBody = (
 
 let storage: FakeFileStorage;
 let intentWindow = 0;
+let completeWindow = 0;
+const nextCompleteWindow = () =>
+  new Date(BASE.getTime() + 172_800_000 + (completeWindow += 1) * 60_000);
+const finishing = (email: string, now = nextCompleteWindow()) =>
+  context(email, now);
 const text = (value: unknown) =>
   JSON.stringify(value, (_key, v: unknown) =>
     typeof v === 'bigint' ? v.toString() : v,
@@ -324,6 +330,21 @@ describe('upload intent [STORY-CAND-01-3, CAND-01, D141, T-F04, T-F06]', () => {
     expect(await fileCount()).toBe(before);
   });
 
+  it('takes the extension from the cleaned name, so a hidden character cannot hide it', async () => {
+    const candidateId = await newCandidate();
+    const before = await fileCount();
+    const error = await createUploadIntent(
+      context(REC1),
+      intentBody(candidateId, { filename: '\u200b.pdf' }),
+      storage,
+    ).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ValidationError);
+    expect((error as ValidationError).errors).toEqual([
+      { path: 'body.filename', code: 'type_not_allowed' },
+    ]);
+    expect(await fileCount()).toBe(before);
+  });
+
   it('accepts exactly 10 MiB, DOC and DOCX', async () => {
     const candidateId = await newCandidate();
     for (const over of [
@@ -363,7 +384,8 @@ describe('complete [STORY-CAND-01-3, CAND-01, DG-12, T-F05]', () => {
   it('turns a checked PDF into «Версія 1» with event, PII side row and audit', async () => {
     const candidateId = await newCandidate();
     const fileId = await uploaded(REC1, candidateId);
-    const result = await completeUpload(context(REC1), fileId, storage);
+    const at = nextCompleteWindow();
+    const result = await completeUpload(finishing(REC1, at), fileId, storage);
     expect(result).toEqual({
       fileId,
       kind: 'CV',
@@ -374,7 +396,7 @@ describe('complete [STORY-CAND-01-3, CAND-01, DG-12, T-F05]', () => {
       status: 'READY',
       sizeBytes: BigInt(PDF.length),
       etag: storage.etagOf('cv', keyOf(fileId)),
-      completedAt: BASE,
+      completedAt: at,
     });
     expect(await linksOf(candidateId)).toMatchObject([
       { fileObjectId: fileId, kind: 'CV', version: 1, createdBy: userId(REC1) },
@@ -423,12 +445,12 @@ describe('complete [STORY-CAND-01-3, CAND-01, DG-12, T-F05]', () => {
   it('makes a second CV «Версія 2» and keeps version 1', async () => {
     const candidateId = await newCandidate();
     const first = await uploaded(REC1, candidateId);
-    await completeUpload(context(REC1), first, storage);
+    await completeUpload(finishing(REC1), first, storage);
     const second = await uploaded(HEAD, candidateId, DOC, {
       filename: 'cv.doc',
       mime: CV_TYPES.doc.mime,
     });
-    expect(await completeUpload(context(HEAD), second, storage)).toEqual({
+    expect(await completeUpload(finishing(HEAD), second, storage)).toEqual({
       fileId: second,
       kind: 'CV',
       version: 2,
@@ -447,8 +469,8 @@ describe('complete [STORY-CAND-01-3, CAND-01, DG-12, T-F05]', () => {
     const a = await uploaded(REC1, candidateId);
     const b = await uploaded(HEAD, candidateId);
     const results = await Promise.all([
-      completeUpload(context(REC1), a, storage),
-      completeUpload(context(HEAD), b, storage),
+      completeUpload(finishing(REC1), a, storage),
+      completeUpload(finishing(HEAD), b, storage),
     ]);
     expect(results.map((r) => r.version).sort()).toEqual([1, 2]);
   });
@@ -459,7 +481,9 @@ describe('complete [STORY-CAND-01-3, CAND-01, DG-12, T-F05]', () => {
       filename: 'cv.docx',
       mime: CV_TYPES.docx.mime,
     });
-    expect(await completeUpload(context(REC1), fileId, storage)).toMatchObject({
+    expect(
+      await completeUpload(finishing(REC1), fileId, storage),
+    ).toMatchObject({
       version: 1,
       previewable: false,
     });
@@ -510,9 +534,11 @@ describe('complete [STORY-CAND-01-3, CAND-01, DG-12, T-F05]', () => {
         filename,
         mime,
       });
-      const error = await completeUpload(context(REC1), fileId, storage).catch(
-        (caught: unknown) => caught,
-      );
+      const error = await completeUpload(
+        finishing(REC1),
+        fileId,
+        storage,
+      ).catch((caught: unknown) => caught);
       expect(error).toBeInstanceOf(ValidationError);
       expect(error).toMatchObject({
         code: 'FILE_CONTENT_MISMATCH',
@@ -529,7 +555,7 @@ describe('complete [STORY-CAND-01-3, CAND-01, DG-12, T-F05]', () => {
         ['candidate.file_rejected', { reason: code }],
       ]);
       await expect(
-        completeUpload(context(REC1), fileId, storage),
+        completeUpload(finishing(REC1), fileId, storage),
       ).rejects.toBeInstanceOf(ConflictError);
     },
   );
@@ -539,9 +565,91 @@ describe('complete [STORY-CAND-01-3, CAND-01, DG-12, T-F05]', () => {
     const fileId = await uploaded(REC1, candidateId);
     storage.put('cv', keyOf(fileId), new Uint8Array([...PDF, 0, 0, 0]));
     await expect(
-      completeUpload(context(REC1), fileId, storage),
+      completeUpload(finishing(REC1), fileId, storage),
     ).rejects.toMatchObject({ code: 'FILE_CONTENT_MISMATCH' });
     expect((await fileRow(fileId))?.status).toBe('REJECTED');
+  });
+
+  it('answers 503, keeps the row pending and the object when storage fails while reading', async () => {
+    const candidateId = await newCandidate();
+    const fileId = await uploaded(REC1, candidateId);
+    storage.failReads = true;
+    try {
+      await expect(
+        completeUpload(finishing(REC1), fileId, storage),
+      ).rejects.toMatchObject({ status: 503, code: 'STORAGE_UNAVAILABLE' });
+    } finally {
+      storage.failReads = false;
+    }
+    expect((await fileRow(fileId))?.status).toBe('PENDING');
+    expect(storage.objects.has(objectOf(fileId))).toBe(true);
+    expect(await linksOf(candidateId)).toHaveLength(0);
+    await expect(
+      completeUpload(finishing(REC1), fileId, storage),
+    ).resolves.toMatchObject({ version: 1 });
+  });
+
+  it('keeps the object of a file that became READY while the other complete failed transiently', async () => {
+    const candidateId = await newCandidate();
+    const fileId = await uploaded(REC1, candidateId);
+    const failing = Object.create(storage) as FakeFileStorage;
+    failing.readRange = () => Promise.reject(new StorageUnavailableError());
+    const results = await Promise.allSettled([
+      completeUpload(finishing(REC1), fileId, storage),
+      completeUpload(finishing(REC1), fileId, failing),
+    ]);
+    expect(results[0]?.status).toBe('fulfilled');
+    expect(results[1]).toMatchObject({
+      status: 'rejected',
+      reason: { status: 503 },
+    });
+    expect((await fileRow(fileId))?.status).toBe('READY');
+    expect(storage.objects.has(objectOf(fileId))).toBe(true);
+  });
+
+  it('never removes the object of a READY file when a slower complete judged the content bad', async () => {
+    const candidateId = await newCandidate();
+    const fileId = await uploaded(REC1, candidateId);
+    const slow = Object.create(storage) as FakeFileStorage;
+    slow.readRange = async () => {
+      await completeUpload(finishing(REC1), fileId, storage);
+      return Uint8Array.of(0, 1, 2, 3, 4, 5, 6, 7);
+    };
+    await expect(
+      completeUpload(finishing(REC1), fileId, slow),
+    ).rejects.toMatchObject({ status: 409, code: 'FILE_NOT_PENDING' });
+    expect((await fileRow(fileId))?.status).toBe('READY');
+    expect(storage.objects.has(objectOf(fileId))).toBe(true);
+    expect(storage.removed).not.toContain(objectOf(fileId));
+  });
+
+  it('keeps the row pending when the object cannot be removed after a failed check', async () => {
+    const candidateId = await newCandidate();
+    const fileId = await uploaded(REC1, candidateId, MACRO_DOCX, {
+      filename: 'cv.docx',
+      mime: CV_TYPES.docx.mime,
+    });
+    const stuck = Object.create(storage) as FakeFileStorage;
+    stuck.remove = () => Promise.reject(new StorageUnavailableError());
+    await expect(
+      completeUpload(finishing(REC1), fileId, stuck),
+    ).rejects.toMatchObject({ status: 503 });
+    expect((await fileRow(fileId))?.status).toBe('PENDING');
+    await expect(
+      completeUpload(finishing(REC1), fileId, storage),
+    ).rejects.toMatchObject({ code: 'FILE_CONTENT_MISMATCH' });
+    expect((await fileRow(fileId))?.status).toBe('REJECTED');
+  });
+
+  it('refuses the 31st complete of one user inside a minute with 429', async () => {
+    const at = nextCompleteWindow();
+    for (let n = 0; n < 30; n += 1)
+      await completeUpload(finishing(HEAD, at), randomUUID(), storage).catch(
+        () => undefined,
+      );
+    await expect(
+      completeUpload(finishing(HEAD, at), randomUUID(), storage),
+    ).rejects.toBeInstanceOf(RateLimitedError);
   });
 
   it('answers 409 and keeps the row pending while no object has arrived', async () => {
@@ -552,21 +660,21 @@ describe('complete [STORY-CAND-01-3, CAND-01, DG-12, T-F05]', () => {
       storage,
     );
     await expect(
-      completeUpload(context(REC1), intent.fileId, storage),
+      completeUpload(finishing(REC1), intent.fileId, storage),
     ).rejects.toMatchObject({ status: 409, code: 'UPLOAD_MISSING' });
     expect((await fileRow(intent.fileId))?.status).toBe('PENDING');
     storage.put('cv', keyOf(intent.fileId), PDF);
     await expect(
-      completeUpload(context(REC1), intent.fileId, storage),
+      completeUpload(finishing(REC1), intent.fileId, storage),
     ).resolves.toMatchObject({ version: 1 });
   });
 
   it('answers 409 to a replay of a finished upload and creates no second version', async () => {
     const candidateId = await newCandidate();
     const fileId = await uploaded(REC1, candidateId);
-    await completeUpload(context(REC1), fileId, storage);
+    await completeUpload(finishing(REC1), fileId, storage);
     await expect(
-      completeUpload(context(REC1), fileId, storage),
+      completeUpload(finishing(REC1), fileId, storage),
     ).rejects.toMatchObject({ status: 409, code: 'FILE_NOT_PENDING' });
     expect(await linksOf(candidateId)).toHaveLength(1);
   });
@@ -575,8 +683,8 @@ describe('complete [STORY-CAND-01-3, CAND-01, DG-12, T-F05]', () => {
     const candidateId = await newCandidate();
     const fileId = await uploaded(REC1, candidateId);
     const results = await Promise.allSettled([
-      completeUpload(context(REC1), fileId, storage),
-      completeUpload(context(REC1), fileId, storage),
+      completeUpload(finishing(REC1), fileId, storage),
+      completeUpload(finishing(REC1), fileId, storage),
     ]);
     expect(results.map((r) => r.status).sort()).toEqual([
       'fulfilled',
@@ -590,10 +698,10 @@ describe('complete [STORY-CAND-01-3, CAND-01, DG-12, T-F05]', () => {
     const fileId = await uploaded(REC1, candidateId);
     for (const email of [HEAD, ADMIN, REC2])
       await expect(
-        completeUpload(context(email), fileId, storage),
+        completeUpload(finishing(email), fileId, storage),
       ).rejects.toBeInstanceOf(NotFoundError);
     await expect(
-      completeUpload(context(REC1), randomUUID(), storage),
+      completeUpload(finishing(REC1), randomUUID(), storage),
     ).rejects.toBeInstanceOf(NotFoundError);
     expect((await fileRow(fileId))?.status).toBe('PENDING');
   });
@@ -606,7 +714,7 @@ describe('complete [STORY-CAND-01-3, CAND-01, DG-12, T-F05]', () => {
       .set({ uploadedBy: userId(HR) })
       .where(eq(schema.fileObject.id, fileId));
     await expect(
-      completeUpload(context(HR), fileId, storage),
+      completeUpload(finishing(HR), fileId, storage),
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
@@ -618,7 +726,7 @@ describe('complete [STORY-CAND-01-3, CAND-01, DG-12, T-F05]', () => {
       .set(deletedFields())
       .where(eq(schema.candidate.id, candidateId));
     await expect(
-      completeUpload(context(REC1), fileId, storage),
+      completeUpload(finishing(REC1), fileId, storage),
     ).rejects.toBeInstanceOf(NotFoundError);
     expect((await fileRow(fileId))?.status).toBe('PENDING');
   });
@@ -641,7 +749,7 @@ describe('complete [STORY-CAND-01-3, CAND-01, DG-12, T-F05]', () => {
         uploadedBy: userId(REC1),
       });
     await expect(
-      completeUpload(context(REC1), fileId, storage),
+      completeUpload(finishing(REC1), fileId, storage),
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 });
@@ -701,6 +809,31 @@ describe('signed read URL [STORY-CAND-01-3, CAND-04, D48, T-F03, T-D14]', () => 
     );
     expect(result.disposition).toBe('inline');
     expect(storage.issued[0]?.download).toBeUndefined();
+  });
+
+  it('forces a download when the stored content type is not exactly application/pdf', async () => {
+    const odd = await readyCv(await newCandidate());
+    storage.put('cv', keyOf(odd), PDF, 'text/html');
+    await adminDb()
+      .update(schema.fileObject)
+      .set({ etag: storage.etagOf('cv', keyOf(odd)) })
+      .where(eq(schema.fileObject.id, odd));
+    storage.issued.length = 0;
+    await expect(
+      issueFileUrl(context(ADMIN), odd, { disposition: 'inline' }, storage),
+    ).resolves.toMatchObject({ disposition: 'attachment' });
+    expect(storage.issued[0]?.download).toBe('Резюме.pdf');
+  });
+
+  it('strips quotes, semicolons and percent signs from the download name', async () => {
+    const file = await readyCv(await newCandidate());
+    await adminDb()
+      .update(schema.fileObject)
+      .set({ originalFilename: 'Іван "Б"; 100%.pdf' })
+      .where(eq(schema.fileObject.id, file));
+    storage.issued.length = 0;
+    await issueFileUrl(context(ADMIN), file, ATTACHMENT, storage);
+    expect(storage.issued[0]?.download).toBe('Іван Б 100.pdf');
   });
 
   it('forces DOC to download even when inline is asked for', async () => {

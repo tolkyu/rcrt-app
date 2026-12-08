@@ -25,6 +25,9 @@ export function cvExtension(filename: string): CvExtension | null {
   return Object.hasOwn(CV_TYPES, extension) ? (extension as CvExtension) : null;
 }
 
+export const downloadFilename = (filename: string) =>
+  safeFilename(filename).replace(/["%;]/g, '');
+
 export const cvStorageKey = (verticalId: string, fileId: string) =>
   `${verticalId}/${fileId}`;
 

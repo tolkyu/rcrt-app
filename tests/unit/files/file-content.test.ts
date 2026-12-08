@@ -4,6 +4,7 @@ import {
   CV_TYPES,
   cvExtension,
   cvStorageKey,
+  downloadFilename,
   judgeDocxDirectory,
   locateZipDirectory,
   safeFilename,
@@ -82,6 +83,11 @@ describe('file names and storage keys [T-F06]', () => {
     const long = safeFilename(`${'а'.repeat(400)}.docx`);
     expect(long).toHaveLength(200);
     expect(long.endsWith('.docx')).toBe(true);
+  });
+
+  it('strips quotes, semicolons and percent signs from a download name', () => {
+    expect(downloadFilename('a";b%22c.pdf')).toBe('ab22c.pdf');
+    expect(downloadFilename('";%')).toBe('');
   });
 
   it('returns nothing for a name made only of removed characters', () => {

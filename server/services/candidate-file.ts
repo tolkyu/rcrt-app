@@ -4,6 +4,7 @@ import {
   CV_TYPES,
   cvExtension,
   cvStorageKey,
+  downloadFilename,
   judgeDocxDirectory,
   locateZipDirectory,
   safeFilename,
@@ -12,6 +13,7 @@ import {
   type CvExtension,
 } from '../../lib/file-content';
 import {
+  FILE_COMPLETE_RATE_LIMIT,
   FILE_INTENT_RATE_LIMIT,
   FILE_URL_RATE_LIMIT,
   type FileUrlQuery,
@@ -67,8 +69,8 @@ export async function createUploadIntent(
 ) {
   if (!hasAnyGrant(ctx.auth, 'candidate.file.upload'))
     throw new ForbiddenError();
-  const extension = cvExtension(body.filename);
   const filename = safeFilename(body.filename);
+  const extension = cvExtension(filename);
   const errors = [
     ...(extension && filename
       ? []
@@ -147,6 +149,19 @@ export async function completeUpload(
 ) {
   if (!hasAnyGrant(ctx.auth, 'candidate.file.upload'))
     throw new ForbiddenError();
+  await consumeRateLimit(
+    ctx.db,
+    ctx.clock.now(),
+    rateLimitSecret(),
+    [
+      {
+        namespace: 'file:complete:user',
+        value: ctx.auth.userId,
+        limit: FILE_COMPLETE_RATE_LIMIT.perUser,
+      },
+    ],
+    FILE_COMPLETE_RATE_LIMIT.windowSeconds,
+  );
   const file = await findOwnCv(ctx.db, fileId, ctx.auth.userId);
   if (!file) throw new NotFoundError();
   if (file.status !== 'PENDING') throw new ConflictError('FILE_NOT_PENDING');
@@ -162,9 +177,10 @@ export async function completeUpload(
       ? 'MISMATCH'
       : await inspectContent(storage, file.storageKey, stored.size, extension);
   if (verdict !== 'OK') {
-    await storage.remove(CV_BUCKET, file.storageKey);
     await ctx.db.transaction(async (tx) => {
-      if (!(await markCvRejected(tx, file.id))) return;
+      if (!(await markCvRejected(tx, file.id)))
+        throw new ConflictError('FILE_NOT_PENDING');
+      await storage.remove(CV_BUCKET, file.storageKey);
       await writeAudit(tx, ctx, {
         action: 'candidate.file_rejected',
         entityType: 'file_object',
@@ -255,7 +271,9 @@ export async function issueFileUrl(
   if (!stored || stored.size !== Number(file.size) || stored.etag !== file.etag)
     throw new ConflictError('FILE_CHANGED');
   const disposition: FileUrlQuery['disposition'] =
-    query.disposition === 'inline' && CV_TYPES[extension].inline
+    query.disposition === 'inline' &&
+    CV_TYPES[extension].inline &&
+    stored.contentType === CV_TYPES.pdf.mime
       ? 'inline'
       : 'attachment';
   const url = await storage.createReadUrl(
@@ -264,7 +282,8 @@ export async function issueFileUrl(
     URL_TTL_SECONDS,
     disposition === 'inline'
       ? undefined
-      : safeFilename(file.filename ?? '') || `cv-${file.version}.${extension}`,
+      : downloadFilename(file.filename ?? '') ||
+          `cv-${file.version}.${extension}`,
   );
   await writeAudit(ctx.db, ctx, {
     action: 'candidate.file_url_issued',

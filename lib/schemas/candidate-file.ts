@@ -5,6 +5,10 @@ export const FILE_INTENT_RATE_LIMIT = {
   perUser: 20,
   windowSeconds: 60,
 } as const;
+export const FILE_COMPLETE_RATE_LIMIT = {
+  perUser: 30,
+  windowSeconds: 60,
+} as const;
 export const FILE_URL_RATE_LIMIT = { perUser: 60, windowSeconds: 60 } as const;
 
 export const uploadIntentSchema = z

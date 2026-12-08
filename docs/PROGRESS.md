@@ -2,6 +2,11 @@
 
 Phase 2 backlog readiness 2026-12-06: 26 stories audited, Q-200..Q-208 and listed defaults decided by owner (D151–D158); all remaining Phase 2 stories ready except BONUS-05-1 (Phase 4).
 
+## C3a CV upload API (PR 41) — 2026-12-08
+
+- Upload intent, complete and signed read URL for candidate CVs (CAND-01-3, ADR-005, D29, D141), no UI. Migration `0024_cv_file_upload` (`candidate_file`), private `cv` bucket in `supabase/config.toml`. Complete refuses on a transient storage error (503) and never removes the object of a READY row.
+- Gaps: `files-cleanup` job for `PENDING` and `REJECTED` rows and their objects; `sha256` is not recorded (ranged reads never see the whole file, the etag is re-checked on every URL); no quarantine state after `FILE_CHANGED`; attachments and photo (C3b); inline preview UI. Hosted: run `pnpm storage:ensure` once per environment before the first upload.
+
 ## M8-C merged / C1 renderer recovery pushed — 2026-12-06
 
 - PR33 merged as `8dca2e1` after exact final head `e940f7c` passed all 13 full hosted jobs in run `47631954168`, with no runtime skips. Post-merge main run `47667135974` also passed all 13 jobs on that exact merge SHA; root independently verified counts and conclusions.

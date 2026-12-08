@@ -10,6 +10,7 @@ const RANGE_URL_SECONDS = 30;
 export interface StoredObject {
   readonly size: number;
   readonly etag: string;
+  readonly contentType: string | null;
 }
 
 export interface FileStorage {
@@ -33,6 +34,14 @@ export interface FileStorage {
 const unavailable = (): never => {
   throw new StorageUnavailableError();
 };
+
+const MISSING_STATUSES = new Set(['404']);
+const isMissing = (error: object) =>
+  ['status', 'statusCode'].some(
+    (key) =>
+      key in error &&
+      MISSING_STATUSES.has(String((error as Record<string, unknown>)[key])),
+  );
 
 export function createSupabaseFileStorage(): FileStorage {
   const client = createClient(supabaseAuthConfig().url, supabaseSecretKey(), {
@@ -64,10 +73,14 @@ export function createSupabaseFileStorage(): FileStorage {
     },
     async stat(bucket, key) {
       const { data, error } = await client.from(bucket).info(key);
-      if (error || !data) return null;
-      return typeof data.size === 'number' && data.etag
-        ? { size: data.size, etag: data.etag }
-        : null;
+      if (error) return isMissing(error) ? null : unavailable();
+      return typeof data?.size === 'number' && data.etag
+        ? {
+            size: data.size,
+            etag: data.etag,
+            contentType: data.content_type ?? null,
+          }
+        : unavailable();
     },
     async readRange(bucket, key, start, end) {
       const url = await readUrl(bucket, key, RANGE_URL_SECONDS);
@@ -75,7 +88,8 @@ export function createSupabaseFileStorage(): FileStorage {
         headers: { Range: `bytes=${start}-${end}` },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       }).catch(unavailable);
-      if (response.status !== 206 && response.status !== 200) return null;
+      if (response.status === 404 || response.status === 416) return null;
+      if (response.status !== 206 && response.status !== 200) unavailable();
       const body = new Uint8Array(await response.arrayBuffer());
       return response.status === 206 ? body : body.slice(start, end + 1);
     },
