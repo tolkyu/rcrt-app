@@ -9,6 +9,7 @@ import { candidate } from '../db/schema';
 
 export const NAME_SIMILARITY_THRESHOLD = 0.6;
 export const PHONE_SUFFIX_LENGTH = 7;
+const DEFAULT_SIMILARITY_THRESHOLD = '0.3';
 
 export interface PartialKeys {
   readonly phoneE164: string | null;
@@ -70,7 +71,7 @@ export function possibleDuplicateQuery(
     ? sql`right(regexp_replace(${candidate.phoneE164}, '\\D', '', 'g'), ${PHONE_SUFFIX_LENGTH}) = ${searchDigits(keys.phoneE164).slice(-PHONE_SUFFIX_LENGTH)}`
     : sql`false`;
   const emailHit = keys.emailNormalized
-    ? sql`split_part(${candidate.emailNormalized}, '@', 1) = ${keys.emailNormalized.split('@')[0]!}`
+    ? sql`split_part(${candidate.emailNormalized}, '@', 1) = ${keys.emailNormalized.split('@', 1)[0] ?? ''}`
     : sql`false`;
   const linkedinHit = keys.linkedinNormalized
     ? sql`${similarity(sql`regexp_replace(${candidate.linkedinNormalized}, '^.*/', '')`, slugOf(keys.linkedinNormalized))} >= ${NAME_SIMILARITY_THRESHOLD}`
@@ -126,23 +127,34 @@ export async function findPossibleDuplicates(
 ): Promise<PossibleDuplicateRow[]> {
   const schemaName = await trigramSchemaOf(db);
   return db.transaction(async (tx) => {
+    const [before] = await tx.execute<{ value: string | null }>(
+      sql`select current_setting('pg_trgm.similarity_threshold', true) as value`,
+    );
     await tx.execute(
       sql`select set_config('pg_trgm.similarity_threshold', ${String(NAME_SIMILARITY_THRESHOLD)}, true)`,
     );
     const rows = await possibleDuplicateQuery(tx, input, schemaName);
-    return rows.map((row) => {
+    await tx.execute(
+      sql`select set_config('pg_trgm.similarity_threshold', ${before?.value || DEFAULT_SIMILARITY_THRESHOLD}, true)`,
+    );
+    return rows.flatMap((row) => {
+      if (row.fullName === null) return [];
       const hits = {
         PHONE: row.phone,
         EMAIL: row.email,
         LINKEDIN: row.linkedin,
       };
-      return {
-        id: row.id,
-        fullName: row.fullName!,
-        currentTitle: row.currentTitle,
-        currentCompany: row.currentCompany,
-        matchedOn: POSSIBLE_DUPLICATE_SIGNALS.filter((signal) => hits[signal]),
-      };
+      return [
+        {
+          id: row.id,
+          fullName: row.fullName,
+          currentTitle: row.currentTitle,
+          currentCompany: row.currentCompany,
+          matchedOn: POSSIBLE_DUPLICATE_SIGNALS.filter(
+            (signal) => hits[signal],
+          ),
+        },
+      ];
     });
   });
 }

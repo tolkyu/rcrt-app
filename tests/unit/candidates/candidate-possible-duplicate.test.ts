@@ -1,5 +1,5 @@
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
   POSSIBLE_DUPLICATE_LIMIT,
@@ -12,6 +12,9 @@ import {
 } from '@/server/repositories/candidate-possible-duplicate';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import { hasAnyGrant } from '@/server/authz/can';
+import { candidateContactsWhere } from '@/server/authz/candidate-scope';
+import { ROLE_COLUMNS, roleContext } from '../authz/fixtures';
 import type { DbExecutor } from '@/server/db';
 import * as schema from '@/server/db/schema';
 
@@ -136,4 +139,36 @@ describe('possible-duplicate query [D143, T-Z07]', () => {
     expect(text).not.toContain('distinct from');
     expect(params).not.toContain('1234567');
   });
+});
+
+describe('roles that may look up possible duplicates [D143, D20]', () => {
+  const text = (where: SQL | null) =>
+    new PgDialect().sqlToQuery(where ?? sql`null`).sql;
+
+  it.each(ROLE_COLUMNS)(
+    '%s holds contacts read whenever it holds a create grant',
+    (role) => {
+      const auth = roleContext(role);
+      if (!hasAnyGrant(auth, 'candidate.create')) return;
+      expect(hasAnyGrant(auth, 'candidate.read')).toBe(true);
+      expect(candidateContactsWhere(auth)).not.toBeNull();
+    },
+  );
+
+  it('gives the key signals the same row scope as the read scope for each creating role', () => {
+    expect(text(candidateContactsWhere(roleContext('ADMIN')))).toBe('true');
+    const head = text(candidateContactsWhere(roleContext('HEAD_RECRUITER')));
+    expect(head).toContain('"vertical_id" in');
+    expect(head).not.toContain('"sourcer_id"');
+    const own = text(candidateContactsWhere(roleContext('RECRUITER')));
+    expect(own).toContain('"sourcer_id"');
+    expect(own).toContain('"owner_id"');
+  });
+
+  it.each(['HEAD_HR', 'HR', 'TEAM_LEAD', 'FINANCE'] as const)(
+    '%s holds no create grant, so the route refuses it before the lookup',
+    (role) => {
+      expect(hasAnyGrant(roleContext(role), 'candidate.create')).toBe(false);
+    },
+  );
 });

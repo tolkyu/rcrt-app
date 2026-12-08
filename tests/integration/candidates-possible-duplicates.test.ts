@@ -441,6 +441,22 @@ describe('POST /api/v1/candidates/possible-duplicates [STORY-CAND-02-2, CAND-02,
     });
   });
 
+  it('leaves the trigram threshold of the surrounding transaction as it found it', async () => {
+    await fixture.run(async (args) => {
+      await args.ctx.db.execute(
+        sql`select set_config('pg_trgm.similarity_threshold', '0.45', true)`,
+      );
+      await lookup(args, args.identity, {
+        fullName: NAME,
+        phone: SAME_SUFFIX_PHONE,
+      });
+      const [row] = await args.ctx.db.execute<{ value: string }>(
+        sql`select current_setting('pg_trgm.similarity_threshold') as value`,
+      );
+      expect(Number(row?.value)).toBe(0.45);
+    });
+  });
+
   it('plans the name filter on the trigram index candidate_search_name_idx once the table is no longer tiny', async () => {
     await privileged.run(async (args) => {
       await args.ctx.db.execute(sql`
@@ -482,12 +498,17 @@ describe('POST /api/v1/candidates/possible-duplicates [STORY-CAND-02-2, CAND-02,
 
   it('lets the runtime role use the schema pg_trgm lives in, so the lookup works where the extension is not in public', async () => {
     await fixture.run(async (args) => {
-      const [row] = await args.ctx.db.execute<{ usable: boolean }>(sql`
-        select has_schema_privilege('app_rw', n.oid, 'USAGE') as usable
+      const [row] = await args.ctx.db.execute<{
+        usable: boolean;
+        creates: boolean;
+      }>(sql`
+        select has_schema_privilege('app_rw', n.oid, 'USAGE') as usable,
+          has_schema_privilege('app_rw', n.oid, 'CREATE') as creates
         from pg_catalog.pg_extension e join pg_catalog.pg_namespace n on n.oid = e.extnamespace
         where e.extname = 'pg_trgm'
       `);
       expect(row?.usable).toBe(true);
+      expect(row?.creates).toBe(false);
     });
   });
 });
