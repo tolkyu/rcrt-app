@@ -70,12 +70,8 @@
           "tableFrom": "app_setting",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -235,12 +231,8 @@
           "tableFrom": "app_user",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "deactivated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["deactivated_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -249,12 +241,8 @@
           "tableFrom": "app_user",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -264,16 +252,12 @@
         "app_user_auth_user_id_uq": {
           "name": "app_user_auth_user_id_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "auth_user_id"
-          ]
+          "columns": ["auth_user_id"]
         },
         "app_user_email_uq": {
           "name": "app_user_email_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -679,12 +663,8 @@
           "tableFrom": "application",
           "tableTo": "candidate",
           "schemaTo": "app",
-          "columnsFrom": [
-            "candidate_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["candidate_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -693,12 +673,8 @@
           "tableFrom": "application",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "team_lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["team_lead_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -707,12 +683,8 @@
           "tableFrom": "application",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -721,12 +693,8 @@
           "tableFrom": "application",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "sourcer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sourcer_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -735,12 +703,8 @@
           "tableFrom": "application",
           "tableTo": "application",
           "schemaTo": "app",
-          "columnsFrom": [
-            "routed_from_application_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["routed_from_application_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -749,12 +713,8 @@
           "tableFrom": "application",
           "tableTo": "application",
           "schemaTo": "app",
-          "columnsFrom": [
-            "reactivated_from_application_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["reactivated_from_application_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -763,12 +723,8 @@
           "tableFrom": "application",
           "tableTo": "rejection_reason",
           "schemaTo": "app",
-          "columnsFrom": [
-            "closed_reason_code"
-          ],
-          "columnsTo": [
-            "code"
-          ],
+          "columnsFrom": ["closed_reason_code"],
+          "columnsTo": ["code"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -777,12 +733,8 @@
           "tableFrom": "application",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "closed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["closed_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -791,12 +743,8 @@
           "tableFrom": "application",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -805,12 +753,8 @@
           "tableFrom": "application",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "deleted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["deleted_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -819,14 +763,8 @@
           "tableFrom": "application",
           "tableTo": "vacancy",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vacancy_id",
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id",
-            "vertical_id"
-          ],
+          "columnsFrom": ["vacancy_id", "vertical_id"],
+          "columnsTo": ["id", "vertical_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -835,14 +773,8 @@
           "tableFrom": "application",
           "tableTo": "position",
           "schemaTo": "app",
-          "columnsFrom": [
-            "position_id",
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id",
-            "vertical_id"
-          ],
+          "columnsFrom": ["position_id", "vertical_id"],
+          "columnsTo": ["id", "vertical_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -852,10 +784,7 @@
         "application_id_vertical_uq": {
           "name": "application_id_vertical_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "vertical_id"
-          ]
+          "columns": ["id", "vertical_id"]
         }
       },
       "policies": {},
@@ -1192,12 +1121,8 @@
           "tableFrom": "audit_log",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1206,12 +1131,8 @@
           "tableFrom": "audit_log",
           "tableTo": "candidate",
           "schemaTo": "app",
-          "columnsFrom": [
-            "candidate_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["candidate_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1754,12 +1675,8 @@
           "tableFrom": "candidate",
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["vertical_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1768,12 +1685,8 @@
           "tableFrom": "candidate",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "sourcer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sourcer_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1782,12 +1695,8 @@
           "tableFrom": "candidate",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1796,12 +1705,8 @@
           "tableFrom": "candidate",
           "tableTo": "candidate",
           "schemaTo": "app",
-          "columnsFrom": [
-            "merged_into_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["merged_into_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1810,12 +1715,8 @@
           "tableFrom": "candidate",
           "tableTo": "file_object",
           "schemaTo": "app",
-          "columnsFrom": [
-            "photo_file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["photo_file_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1824,12 +1725,8 @@
           "tableFrom": "candidate",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "purged_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["purged_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1838,12 +1735,8 @@
           "tableFrom": "candidate",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1852,12 +1745,8 @@
           "tableFrom": "candidate",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "deleted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["deleted_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1867,16 +1756,12 @@
         "candidate_photo_file_uq": {
           "name": "candidate_photo_file_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "photo_file_id"
-          ]
+          "columns": ["photo_file_id"]
         },
         "candidate_public_no_uq": {
           "name": "candidate_public_no_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "public_no"
-          ]
+          "columns": ["public_no"]
         }
       },
       "policies": {},
@@ -2009,12 +1894,8 @@
           "tableFrom": "candidate_vertical_transfer",
           "tableTo": "candidate",
           "schemaTo": "app",
-          "columnsFrom": [
-            "candidate_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["candidate_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2023,12 +1904,8 @@
           "tableFrom": "candidate_vertical_transfer",
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "from_vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["from_vertical_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2037,12 +1914,8 @@
           "tableFrom": "candidate_vertical_transfer",
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "to_vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["to_vertical_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2051,12 +1924,8 @@
           "tableFrom": "candidate_vertical_transfer",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "transferred_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["transferred_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2065,12 +1934,8 @@
           "tableFrom": "candidate_vertical_transfer",
           "tableTo": "entity_event",
           "schemaTo": "app",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["event_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2080,9 +1945,7 @@
         "candidate_vertical_transfer_event_uq": {
           "name": "candidate_vertical_transfer_event_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "event_id"
-          ]
+          "columns": ["event_id"]
         }
       },
       "policies": {},
@@ -2182,12 +2045,8 @@
           "tableFrom": "change_feed",
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["vertical_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2196,12 +2055,8 @@
           "tableFrom": "change_feed",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2464,12 +2319,8 @@
           "tableFrom": "entity_event",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2478,12 +2329,8 @@
           "tableFrom": "entity_event",
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["vertical_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2492,12 +2339,8 @@
           "tableFrom": "entity_event",
           "tableTo": "vacancy",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vacancy_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["vacancy_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2506,12 +2349,8 @@
           "tableFrom": "entity_event",
           "tableTo": "candidate",
           "schemaTo": "app",
-          "columnsFrom": [
-            "candidate_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["candidate_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2520,12 +2359,8 @@
           "tableFrom": "entity_event",
           "tableTo": "application",
           "schemaTo": "app",
-          "columnsFrom": [
-            "application_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["application_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2577,12 +2412,8 @@
           "tableFrom": "entity_event_pii",
           "tableTo": "entity_event",
           "schemaTo": "app",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["event_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2752,12 +2583,8 @@
           "tableFrom": "file_object",
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["vertical_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2766,12 +2593,8 @@
           "tableFrom": "file_object",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "uploaded_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["uploaded_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2781,9 +2604,7 @@
         "file_object_storage_key_uq": {
           "name": "file_object_storage_key_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "storage_key"
-          ]
+          "columns": ["storage_key"]
         }
       },
       "policies": {},
@@ -2926,12 +2747,8 @@
           "tableFrom": "idempotency_key",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3033,10 +2850,7 @@
         "job_run_key_uq": {
           "name": "job_run_key_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "job_name",
-            "run_key"
-          ]
+          "columns": ["job_name", "run_key"]
         }
       },
       "policies": {},
@@ -3149,12 +2963,8 @@
           "tableFrom": "position",
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["vertical_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3163,12 +2973,8 @@
           "tableFrom": "position",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3178,10 +2984,7 @@
         "position_id_vertical_uq": {
           "name": "position_id_vertical_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "vertical_id"
-          ]
+          "columns": ["id", "vertical_id"]
         }
       },
       "policies": {},
@@ -3242,10 +3045,7 @@
       "compositePrimaryKeys": {
         "rate_limit_bucket_key_window_start_pk": {
           "name": "rate_limit_bucket_key_window_start_pk",
-          "columns": [
-            "key",
-            "window_start"
-          ]
+          "columns": ["key", "window_start"]
         }
       },
       "uniqueConstraints": {},
@@ -3427,12 +3227,8 @@
           "tableFrom": "saved_filter",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3510,12 +3306,8 @@
           "tableFrom": "team_lead_priority",
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["vertical_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3524,12 +3316,8 @@
           "tableFrom": "team_lead_priority",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3538,12 +3326,8 @@
           "tableFrom": "team_lead_priority",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["updated_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3551,10 +3335,7 @@
       "compositePrimaryKeys": {
         "team_lead_priority_vertical_id_user_id_pk": {
           "name": "team_lead_priority_vertical_id_user_id_pk",
-          "columns": [
-            "vertical_id",
-            "user_id"
-          ]
+          "columns": ["vertical_id", "user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -3722,12 +3503,8 @@
           "tableFrom": "user_invite",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3736,12 +3513,8 @@
           "tableFrom": "user_invite",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "invited_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invited_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3750,12 +3523,8 @@
           "tableFrom": "user_invite",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "revoked_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["revoked_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3765,9 +3534,7 @@
         "user_invite_token_hash_uq": {
           "name": "user_invite_token_hash_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -3872,12 +3639,8 @@
           "tableFrom": "user_role",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3886,12 +3649,8 @@
           "tableFrom": "user_role",
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["vertical_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3900,12 +3659,8 @@
           "tableFrom": "user_role",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3915,11 +3670,7 @@
         "user_role_uq": {
           "name": "user_role_uq",
           "nullsNotDistinct": true,
-          "columns": [
-            "user_id",
-            "role",
-            "vertical_id"
-          ]
+          "columns": ["user_id", "role", "vertical_id"]
         }
       },
       "policies": {},
@@ -4026,12 +3777,8 @@
           "tableFrom": "user_session",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4455,12 +4202,8 @@
           "tableFrom": "vacancy",
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["vertical_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4469,12 +4212,8 @@
           "tableFrom": "vacancy",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "team_lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["team_lead_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4483,12 +4222,8 @@
           "tableFrom": "vacancy",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4497,12 +4232,8 @@
           "tableFrom": "vacancy",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "deleted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["deleted_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4511,14 +4242,8 @@
           "tableFrom": "vacancy",
           "tableTo": "position",
           "schemaTo": "app",
-          "columnsFrom": [
-            "position_id",
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id",
-            "vertical_id"
-          ],
+          "columnsFrom": ["position_id", "vertical_id"],
+          "columnsTo": ["id", "vertical_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4527,12 +4252,8 @@
           "tableFrom": "vacancy",
           "tableTo": "vacancy",
           "schemaTo": "app",
-          "columnsFrom": [
-            "cloned_from_vacancy_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cloned_from_vacancy_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -4542,17 +4263,12 @@
         "vacancy_public_no_uq": {
           "name": "vacancy_public_no_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "public_no"
-          ]
+          "columns": ["public_no"]
         },
         "vacancy_id_vertical_uq": {
           "name": "vacancy_id_vertical_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "vertical_id"
-          ]
+          "columns": ["id", "vertical_id"]
         }
       },
       "policies": {},
@@ -4687,12 +4403,8 @@
           "tableFrom": "vacancy_recruiter",
           "tableTo": "vacancy",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vacancy_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["vacancy_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4701,12 +4413,8 @@
           "tableFrom": "vacancy_recruiter",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4715,12 +4423,8 @@
           "tableFrom": "vacancy_recruiter",
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "assigned_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["assigned_by"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4728,10 +4432,7 @@
       "compositePrimaryKeys": {
         "vacancy_recruiter_vacancy_id_user_id_pk": {
           "name": "vacancy_recruiter_vacancy_id_user_id_pk",
-          "columns": [
-            "vacancy_id",
-            "user_id"
-          ]
+          "columns": ["vacancy_id", "user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -4770,12 +4471,8 @@
           "tableFrom": "vacancy_stage_count",
           "tableTo": "vacancy",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vacancy_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["vacancy_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4783,10 +4480,7 @@
       "compositePrimaryKeys": {
         "vacancy_stage_count_vacancy_id_stage_pk": {
           "name": "vacancy_stage_count_vacancy_id_stage_pk",
-          "columns": [
-            "vacancy_id",
-            "stage"
-          ]
+          "columns": ["vacancy_id", "stage"]
         }
       },
       "uniqueConstraints": {},
