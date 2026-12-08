@@ -1,3 +1,202 @@
+## Archived 2026-12-06 - C1 return helper contract checkpoint (Codex)
+
+## Checkpoint - 2026-12-06 (C1 return helper contract ready; harness preparation parallel)
+
+Owner authorized continued Phase2 work with the same specialist models and asked Claude to agree a bounded agent split with Codex. Codex retains coordination/merge ownership; Claude may supervise one explicitly assigned specialist on an isolated named worktree. Retain existing role efforts, critical/security High and at most two active specialists total; no further delegation. Existing green-CI merge-commit authorization persists. Max two open PRs; no deployment, Phase3, M9 or VAC-01-2 B advance.
+
+- Recovery branch `tolkyu/c1-ui-recovery`, integrated bootstrap source `f88a5e3` and feedback `f6425f8`. Conflict-free main integration `12557fd` includes M8 A/B through `e02f251`; comparison with current green main `028e067` found no changes to candidate provider/authz/filter contracts. R1/R2-A helpers remain unexposed; do not bulk-copy original WIP.
+- B0 `3ebe162`: callback-only scoped filters plus additive candidate messages; 12 mounted tests and static gates PASS. Independent critical code APPROVED, security four SSR/DOM proofs PASS, QA three mounted transitions PASS, 67-message translation proof PASS. [Evidence](c1-ui-recovery-r2b0.md).
+- B1a `6033b28`: supplied-only candidate cells, native headers and all 11 stage icons; 264 production lines. Initial 35 mounted tests PASS. Review found missing design-required icons; repair1 has 11 FAIL before / 11 PASS after, 24 unchanged cases excluded. Final critical code/design APPROVED; security three SSR/DOM proofs PASS; independent QA three mounted transitions/semantics PASS. Root verified reviewed hashes. [Evidence](c1-ui-recovery-r2b1a.md).
+- B2a `f6425f8`: 80-line error/pager widgets; 22 mounted tests and static gates PASS. Independent code/source UI-QA APPROVED, root verified source/test hashes and integrated conflict-free without repeating suites. [Evidence](c1-ui-recovery-r2b2a.md). Skeleton remains dependent on actual list geometry.
+- No view/route/navigation/API/provider exposure; the recovered list is still test-only. No whole-C1, server authorization, browser geometry, actual assistive technology, route bundle or runtime performance acceptance.
+- M8-C PR33 merged `8dca2e1`, exact head `e940f7c`, all13 pre/post hosted jobs SUCCESS in `47631954168` / `47667135974`. Docs PR34 merged `028e067`; docs-only CI `47668877577` PASS with policy-approved skips. Hydration draft PR28 retains its separate original CLS failure; no waiver.
+- Claude's independent B1b plan review requested four repairs. Focused Sol High architecture validation selected one virtualizer lifetime, visible-data CSS-responsive SSR bootstrap, measured origin and fixed header widths/4-or-6 spacers. [Revised plan](architecture/c1-ui-r2b-list-plan.md). No tests/browser/build/DB run for this plan repair; upstream jump/frame risks remain source inferences, not observed regressions.
+- The first isolated slice is **B1b-0 bootstrap/layout**, before full virtual spacers. Native geometry, hydration no-new-shift and frame-tracker performance remain actual gates; mobile CLS <0.1 is not a substitute for component stability.
+- Bootstrap `374a6da` from `D:/orca/recruiting-app/c1-list-bootstrap` integrated conflict-free as `f88a5e3`, exact source/test hashes unchanged. 267 production lines; engineer17/static PASS, critical code/design APPROVED, security PASS, source-performance no blocker, independent QA two distinct mounted/SSR proofs PASS first attempt. Claude repeated17 once; do not repeat passing suites. [Evidence](c1-ui-recovery-r2b1b0.md). Native/runtime acceptance and full virtualization remain open.
+- C0 return-path contract is ready after Sol High source architecture review: exact root-only pure helper, existing filter parser, no recursive decoding, original-first safeNextPath validation and unchanged fallbacks. [Contract](architecture/c1-ui-r2c-return-plan.md). The implementation task owns only a new helper/test pair, no callers; critical review/security/QA remain required.
+
+## Next
+
+1. Claude may prepare the separately assigned ignored native-SSR/hydration harness in its bootstrap checkout, preserving all tracked source. Root must inspect it before build/browser GO. Exact source/artifact binding, the shared heavy lock and no owner-server/DB changes remain required; no shipping candidate route for convenience.
+2. Prove [B1b-0 bootstrap/layout](architecture/c1-ui-r2b-list-plan.md) native geometry, width fit, hydration stability and tracker cost. Activity proposal is10rem/minima54/71rem, unmeasured. Full B1b-1 virtualization requires root approval of that proof first. Do not copy the users lifecycle or old nonvirtualized list unchanged.
+3. In parallel, a High engineer may implement the bounded R2-C0 helper/tests on its isolated return-path branch. No shared auth/middleware/storage callers yet. Recover remaining renderer states, then B3 consumer with collision-safe raw-query lifetime and the existing terminal access latch. Keep scope/session/denial/late-result tests in the [R2 plan](architecture/c1-ui-r2-integration-plan.md).
+4. Return-path/server consumer and route/nav exposure require separate critical/security/QA/performance/browser/build gates. Candidate whole-screen specs are not yet recovered or passed. Do not open a third PR.
+
+## Resources and preserved work
+
+- Checkout lease `codex-c1-return-contract-20261206` covers this root's contract/checkpoint; release after clean published handoff. Harness/return-path authors acquire their own isolated checkout leases. Read-only reviewers do not acquire write leases; at most two specialists active globally.
+- No shared build/integration/Playwright lock taken for these unexposed slices. Heavy work must acquire `D:/recruiting-wt/.integration.lock` atomically; never steal.
+- Persistent Supabase55322 unchanged; no reset/reseed/rate-limit deletion, server launch or owner-server stop. Disposable55332 unused.
+- Original candidate WIP lease/dirty PNGs, M7 dirty source/captures and unrelated larvacean D137 document preserved. Private caches/auth/env remain ignored.
+- Token/cost unavailable; no savings or comparative speed claim. Actual phone/zoom remain owner checks.
+
+## Archived 2026-12-06 - C1 bootstrap source acceptance checkpoint
+
+# Handoff - current state only
+
+> Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub before continuing.
+
+## Checkpoint - 2026-12-06 (C1 bootstrap source integrated; isolated native proof next)
+
+Owner authorized continued Phase2 work with the same specialist models and asked Claude to agree a bounded agent split with Codex. Codex retains coordination/merge ownership; Claude may supervise one explicitly assigned specialist on an isolated named worktree. Retain existing role efforts, critical/security High and at most two active specialists total; no further delegation. Existing green-CI merge-commit authorization persists. Max two open PRs; no deployment, Phase3, M9 or VAC-01-2 B advance.
+
+- Recovery branch `tolkyu/c1-ui-recovery`, integrated bootstrap source `f88a5e3` and feedback `f6425f8`. Conflict-free main integration `12557fd` includes M8 A/B through `e02f251`; comparison with current green main `028e067` found no changes to candidate provider/authz/filter contracts. R1/R2-A helpers remain unexposed; do not bulk-copy original WIP.
+- B0 `3ebe162`: callback-only scoped filters plus additive candidate messages; 12 mounted tests and static gates PASS. Independent critical code APPROVED, security four SSR/DOM proofs PASS, QA three mounted transitions PASS, 67-message translation proof PASS. [Evidence](c1-ui-recovery-r2b0.md).
+- B1a `6033b28`: supplied-only candidate cells, native headers and all 11 stage icons; 264 production lines. Initial 35 mounted tests PASS. Review found missing design-required icons; repair1 has 11 FAIL before / 11 PASS after, 24 unchanged cases excluded. Final critical code/design APPROVED; security three SSR/DOM proofs PASS; independent QA three mounted transitions/semantics PASS. Root verified reviewed hashes. [Evidence](c1-ui-recovery-r2b1a.md).
+- B2a `f6425f8`: 80-line error/pager widgets; 22 mounted tests and static gates PASS. Independent code/source UI-QA APPROVED, root verified source/test hashes and integrated conflict-free without repeating suites. [Evidence](c1-ui-recovery-r2b2a.md). Skeleton remains dependent on actual list geometry.
+- No view/route/navigation/API/provider exposure; the recovered list is still test-only. No whole-C1, server authorization, browser geometry, actual assistive technology, route bundle or runtime performance acceptance.
+- M8-C PR33 merged `8dca2e1`, exact head `e940f7c`, all13 pre/post hosted jobs SUCCESS in `47631954168` / `47667135974`. Docs PR34 merged `028e067`; docs-only CI `47668877577` PASS with policy-approved skips. Hydration draft PR28 retains its separate original CLS failure; no waiver.
+- Claude's independent B1b plan review requested four repairs. Focused Sol High architecture validation selected one virtualizer lifetime, visible-data CSS-responsive SSR bootstrap, measured origin and fixed header widths/4-or-6 spacers. [Revised plan](architecture/c1-ui-r2b-list-plan.md). No tests/browser/build/DB run for this plan repair; upstream jump/frame risks remain source inferences, not observed regressions.
+- The first isolated slice is **B1b-0 bootstrap/layout**, before full virtual spacers. Native geometry, hydration no-new-shift and frame-tracker performance remain actual gates; mobile CLS <0.1 is not a substitute for component stability.
+- Bootstrap `374a6da` from `D:/orca/recruiting-app/c1-list-bootstrap` integrated conflict-free as `f88a5e3`, exact source/test hashes unchanged. 267 production lines; engineer17/static PASS, critical code/design APPROVED, security PASS, source-performance no blocker, independent QA two distinct mounted/SSR proofs PASS first attempt. Claude repeated17 once; do not repeat passing suites. [Evidence](c1-ui-recovery-r2b1b0.md). Native/runtime acceptance and full virtualization remain open.
+
+## Next
+
+1. Claude may prepare the separately assigned ignored native-SSR/hydration harness in its bootstrap checkout, preserving all tracked source. Root must inspect it before build/browser GO. Exact source/artifact binding, the shared heavy lock and no owner-server/DB changes remain required; no shipping candidate route for convenience.
+2. Prove [B1b-0 bootstrap/layout](architecture/c1-ui-r2b-list-plan.md) native geometry, width fit, hydration stability and tracker cost. Activity proposal is10rem/minima54/71rem, unmeasured. Full B1b-1 virtualization requires root approval of that proof first. Do not copy the users lifecycle or old nonvirtualized list unchanged.
+3. In parallel, root may design the independent R2-C0 pure return-path canonicalizer; no shared auth/middleware/storage callers yet. Recover remaining renderer states, then B3 consumer with collision-safe raw-query lifetime and the existing terminal access latch. Keep scope/session/denial/late-result tests in the [R2 plan](architecture/c1-ui-r2-integration-plan.md).
+4. Return-path/server consumer and route/nav exposure require separate critical/security/QA/performance/browser/build gates. Candidate whole-screen specs are not yet recovered or passed. Do not open a third PR.
+
+## Resources and preserved work
+
+- Checkout lease `codex-c1-bootstrap-integrate-20261206` covers this root's integration/checkpoint; release after clean published handoff. The harness author must acquire its own bootstrap checkout lease even for private files. Read-only reviewers do not acquire write leases; at most two specialists active globally.
+- No shared build/integration/Playwright lock taken for these unexposed slices. Heavy work must acquire `D:/recruiting-wt/.integration.lock` atomically; never steal.
+- Persistent Supabase55322 unchanged; no reset/reseed/rate-limit deletion, server launch or owner-server stop. Disposable55332 unused.
+- Original candidate WIP lease/dirty PNGs, M7 dirty source/captures and unrelated larvacean D137 document preserved. Private caches/auth/env remain ignored.
+- Token/cost unavailable; no savings or comparative speed claim. Actual phone/zoom remain owner checks.
+
+## Archived 2026-12-06 - C1 feedback/source-review checkpoint
+
+# Handoff - current state only
+
+> Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub before continuing.
+
+## Checkpoint - 2026-12-06 (C1 feedback integrated; bootstrap source gates advancing)
+
+Owner authorized continued Phase2 work with the same specialist models and asked Claude to agree a bounded agent split with Codex. Codex retains coordination/merge ownership; Claude may supervise one explicitly assigned specialist on an isolated named worktree. Retain existing role efforts, critical/security High and at most two active specialists total; no further delegation. Existing green-CI merge-commit authorization persists. Max two open PRs; no deployment, Phase3, M9 or VAC-01-2 B advance.
+
+- Recovery branch `tolkyu/c1-ui-recovery`, integrated feedback source `f6425f8`. Conflict-free main integration `12557fd` includes M8 A/B through `e02f251`; comparison with current green main `028e067` found no changes to candidate provider/authz/filter contracts. R1/R2-A helpers remain unexposed; do not bulk-copy original WIP.
+- B0 `3ebe162`: callback-only scoped filters plus additive candidate messages; 12 mounted tests and static gates PASS. Independent critical code APPROVED, security four SSR/DOM proofs PASS, QA three mounted transitions PASS, 67-message translation proof PASS. [Evidence](c1-ui-recovery-r2b0.md).
+- B1a `6033b28`: supplied-only candidate cells, native headers and all 11 stage icons; 264 production lines. Initial 35 mounted tests PASS. Review found missing design-required icons; repair1 has 11 FAIL before / 11 PASS after, 24 unchanged cases excluded. Final critical code/design APPROVED; security three SSR/DOM proofs PASS; independent QA three mounted transitions/semantics PASS. Root verified reviewed hashes. [Evidence](c1-ui-recovery-r2b1a.md).
+- B2a `f6425f8`: 80-line error/pager widgets; 22 mounted tests and static gates PASS. Independent code/source UI-QA APPROVED, root verified source/test hashes and integrated conflict-free without repeating suites. [Evidence](c1-ui-recovery-r2b2a.md). Skeleton remains dependent on actual list geometry.
+- No list/view/route/navigation/API/provider exposure. No whole-C1, server authorization, browser geometry, actual assistive technology, route bundle or runtime performance acceptance. No successful full local suite repeated.
+- M8-C PR33 merged `8dca2e1`, exact head `e940f7c`, all13 pre/post hosted jobs SUCCESS in `47631954168` / `47667135974`. Docs PR34 merged `028e067`; docs-only CI `47668877577` PASS with policy-approved skips. Hydration draft PR28 retains its separate original CLS failure; no waiver.
+- Claude's independent B1b plan review requested four repairs. Focused Sol High architecture validation selected one virtualizer lifetime, visible-data CSS-responsive SSR bootstrap, measured origin and fixed header widths/4-or-6 spacers. [Revised plan](architecture/c1-ui-r2b-list-plan.md). No tests/browser/build/DB run for this plan repair; upstream jump/frame risks remain source inferences, not observed regressions.
+- The first isolated slice is **B1b-0 bootstrap/layout**, before full virtual spacers. Native geometry, hydration no-new-shift and frame-tracker performance remain actual gates; mobile CLS <0.1 is not a substitute for component stability.
+- Bootstrap branch `tolkyu/c1-list-bootstrap`, checkout `D:/orca/recruiting-app/c1-list-bootstrap`, pushed `374a6da`: 267 production lines and 17 mounted cases/static PASS after one test-only wrong-ul repair. Claude repeated the passing suite once; do not repeat it again. Independent critical code/design APPROVED and source-performance review found no blocker; privacy/QA and native/runtime gates remain open. Source is frozen until findings are assigned; no integration or runtime GO yet.
+
+## Next
+
+1. Finish separate bootstrap security/QA source gates; then approve a bounded isolated native-SSR/hydration harness before actual runtime GO. Preserve exact source/artifact binding and the shared heavy lock; do not add a candidate route for convenience or restart the owner server.
+2. Prove [B1b-0 bootstrap/layout](architecture/c1-ui-r2b-list-plan.md) native geometry, width fit, hydration stability and tracker cost. Activity proposal is10rem/minima54/71rem, unmeasured. Full B1b-1 virtualization requires root approval of that proof first. Do not copy the users lifecycle or old nonvirtualized list unchanged.
+3. Recover remaining renderer states, then B3 consumer with collision-safe raw-query lifetime and the existing terminal access latch. Keep scope/session/denial/late-result tests in the [R2 plan](architecture/c1-ui-r2-integration-plan.md).
+4. Return-path/server consumer and route/nav exposure require separate critical/security/QA/performance/browser/build gates. Candidate whole-screen specs are not yet recovered or passed. Do not open a third PR.
+
+## Resources and preserved work
+
+- Checkout lease `codex-c1-b2a-integrate-20261206` covers this root's integration/checkpoint; release after clean published handoff. Feedback and bootstrap engineer leases are released. Read-only reviewers do not acquire write leases; at most two specialists active globally.
+- No shared build/integration/Playwright lock taken for these unexposed slices. Heavy work must acquire `D:/recruiting-wt/.integration.lock` atomically; never steal.
+- Persistent Supabase55322 unchanged; no reset/reseed/rate-limit deletion, server launch or owner-server stop. Disposable55332 unused.
+- Original candidate WIP lease/dirty PNGs, M7 dirty source/captures and unrelated larvacean D137 document preserved. Private caches/auth/env remain ignored.
+- Token/cost unavailable; no savings or comparative speed claim. Actual phone/zoom remain owner checks.
+
+## Archived 2026-12-06 - C1 B1b plan repair checkpoint
+
+# Handoff - current state only
+
+> Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub before continuing.
+
+## Checkpoint - 2026-12-06 (C1 B1b plan repaired; isolated bootstrap next)
+
+Owner authorized continued Phase2 work with the same specialist models and asked Claude to agree a bounded agent split with Codex. Codex retains coordination/merge ownership; Claude may supervise one explicitly assigned specialist on an isolated named worktree. Retain existing role efforts, critical/security High and at most two active specialists total; no further delegation. Existing green-CI merge-commit authorization persists. Max two open PRs; no deployment, Phase3, M9 or VAC-01-2 B advance.
+
+- Recovery branch `tolkyu/c1-ui-recovery`, product head `6033b28`. Conflict-free main integration `12557fd` includes M8 A/B through `e02f251`. R1/R2-A helpers remain unexposed; do not bulk-copy original WIP.
+- B0 `3ebe162`: callback-only scoped filters plus additive candidate messages; 12 mounted tests and static gates PASS. Independent critical code APPROVED, security four SSR/DOM proofs PASS, QA three mounted transitions PASS, 67-message translation proof PASS. [Evidence](c1-ui-recovery-r2b0.md).
+- B1a `6033b28`: supplied-only candidate cells, native headers and all 11 stage icons; 264 production lines. Initial 35 mounted tests PASS. Review found missing design-required icons; repair1 has 11 FAIL before / 11 PASS after, 24 unchanged cases excluded. Final critical code/design APPROVED; security three SSR/DOM proofs PASS; independent QA three mounted transitions/semantics PASS. Root verified reviewed hashes. [Evidence](c1-ui-recovery-r2b1a.md).
+- No list/view/route/navigation/API/provider exposure. No whole-C1, server authorization, browser geometry, actual assistive technology, route bundle or runtime performance acceptance. No successful full local suite repeated.
+- M8-C PR33 merged `8dca2e1`, exact head `e940f7c`, all13 pre/post hosted jobs SUCCESS in `47631954168` / `47667135974`. Docs PR34 merged `028e067`; docs-only CI `47668877577` PASS with policy-approved skips. Hydration draft PR28 retains its separate original CLS failure; no waiver.
+- Claude's independent B1b plan review requested four repairs. Focused Sol High architecture validation selected one virtualizer lifetime, visible-data CSS-responsive SSR bootstrap, measured origin and fixed header widths/4-or-6 spacers. [Revised plan](architecture/c1-ui-r2b-list-plan.md). No tests/browser/build/DB run for this plan repair; upstream jump/frame risks remain source inferences, not observed regressions.
+- The first isolated slice is **B1b-0 bootstrap/layout**, before full virtual spacers. Native geometry, hydration no-new-shift and frame-tracker performance remain actual gates; mobile CLS <0.1 is not a substitute for component stability.
+
+## Next
+
+1. Reconcile current main before integration; preserve reviewed candidate source and all original WIP. Claude receives only the named bootstrap assignment, with its own edit lease and branch; commit/push only there, no PR/merge or shared runtime changes.
+2. Implement/prove [B1b-0 bootstrap/layout](architecture/c1-ui-r2b-list-plan.md) with real scoped cells, CSS-gated SSR data, visible-row identity through hydration and native fixed-column geometry. Full B1b-1 virtualization requires root approval of that proof first. Do not copy the users lifecycle or old nonvirtualized list unchanged.
+3. Recover remaining renderer states, then B3 consumer with collision-safe raw-query lifetime and the existing terminal access latch. Keep scope/session/denial/late-result tests in the [R2 plan](architecture/c1-ui-r2-integration-plan.md).
+4. Return-path/server consumer and route/nav exposure require separate critical/security/QA/performance/browser/build gates. Candidate whole-screen specs are not yet recovered or passed. Do not open a third PR.
+
+## Resources and preserved work
+
+- Checkout lease `codex-c1-b1b-plan-20261206` covers this root's documentation repair; release after clean published handoff. The old B0/B1a and M8 leases are released. Isolated implementation must acquire its own checkout lease.
+- No shared build/integration/Playwright lock taken for these unexposed slices. Heavy work must acquire `D:/recruiting-wt/.integration.lock` atomically; never steal.
+- Persistent Supabase55322 unchanged; no reset/reseed/rate-limit deletion, server launch or owner-server stop. Disposable55332 unused.
+- Original candidate WIP lease/dirty PNGs, M7 dirty source/captures and unrelated larvacean D137 document preserved. Private caches/auth/env remain ignored.
+- Token/cost unavailable; no savings or comparative speed claim. Actual phone/zoom remain owner checks.
+
+## Archived 2026-12-06 - C1 B0/B1a checkpoint
+
+# Handoff - current state only
+
+> Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub before continuing.
+
+## Checkpoint - 2026-12-06 (C1 B0/B1a recovered, unexposed)
+
+Owner authorized continued Phase2 work with the same specialist models: Sol Medium ordinary roles, Sol High critical/security; max two active workers, no nesting. Existing green-CI merge-commit authorization persists. Max two open PRs; no deployment, Phase3, M9 or VAC-01-2 B advance.
+
+- Recovery branch `tolkyu/c1-ui-recovery`, product head `6033b28`. Conflict-free main integration `12557fd` includes M8 A/B through `e02f251`. R1/R2-A helpers remain unexposed; do not bulk-copy original WIP.
+- B0 `3ebe162`: callback-only scoped filters plus additive candidate messages; 12 mounted tests and static gates PASS. Independent critical code APPROVED, security four SSR/DOM proofs PASS, QA three mounted transitions PASS, 67-message translation proof PASS. [Evidence](c1-ui-recovery-r2b0.md).
+- B1a `6033b28`: supplied-only candidate cells, native headers and all 11 stage icons; 264 production lines. Initial 35 mounted tests PASS. Review found missing design-required icons; repair1 has 11 FAIL before / 11 PASS after, 24 unchanged cases excluded. Final critical code/design APPROVED; security three SSR/DOM proofs PASS; independent QA three mounted transitions/semantics PASS. Root verified reviewed hashes. [Evidence](c1-ui-recovery-r2b1a.md).
+- No list/view/route/navigation/API/provider exposure. No whole-C1, server authorization, browser geometry, actual assistive technology, route bundle or runtime performance acceptance. No successful full local suite repeated.
+- M8-C PR33 merged `8dca2e1`, exact head `e940f7c`, after all13 full hosted jobs SUCCESS in run `47631954168`. Post-merge main run `47667135974` pending at this checkpoint. A/B pre/post hosted gates already PASS. Hydration draft PR28 retains its separate original CLS failure; no waiver.
+
+## Next
+
+1. Reconcile current main before integration; preserve reviewed candidate source and all original WIP. Complete M8 post-merge monitoring separately.
+2. Implement [B1b measured list](architecture/c1-ui-r2b-list-plan.md) as a bounded slice: stable measured variable-height rows, natural window scrolling, native semantics and meaningful virtualization tests. Do not copy the old nonvirtualized list as final acceptance.
+3. Recover remaining renderer states, then B3 consumer with collision-safe raw-query lifetime and the existing terminal access latch. Keep scope/session/denial/late-result tests in the [R2 plan](architecture/c1-ui-r2-integration-plan.md).
+4. Return-path/server consumer and route/nav exposure require separate critical/security/QA/performance/browser/build gates. Candidate whole-screen specs are not yet recovered or passed. Do not open a third PR.
+
+## Resources and preserved work
+
+- Checkout lease `codex-c1-r2b0-20261206` covers this root and assigned workers; release after clean published handoff. M8 delivery uses its separate checkout lease.
+- No shared build/integration/Playwright lock taken for these unexposed slices. Heavy work must acquire `D:/recruiting-wt/.integration.lock` atomically; never steal.
+- Persistent Supabase55322 unchanged; no reset/reseed/rate-limit deletion, server launch or owner-server stop. Disposable55332 unused.
+- Original candidate WIP lease/dirty PNGs, M7 dirty source/captures and unrelated larvacean D137 document preserved. Private caches/auth/env remain ignored.
+- Token/cost unavailable; no savings or comparative speed claim. Actual phone/zoom remain owner checks.
+
+## Archived 2026-12-06 - C1 recovery entry checkpoint
+
+# Handoff - current state only
+
+> Earlier checkpoints: [archive](archive/handoff-log.md). Verify current GitHub state before continuing.
+
+## Checkpoint - 2026-12-05 (Codex, B local gates complete / C combined build ready)
+
+Owner resumed M8 and authorized continued Phase2 work, including retrying the same specialist models. Retain Sol Medium ordinary roles / Sol High security, at most two active workers, no nesting. Existing autonomous green-CI Phase2 merge authorization persists; merge commits, at most two open PRs. No deployment, Phase3 or VAC-01-2 B advance.
+
+- **M8-A MERGED:** PR31, merge `284d5d3`, final head `2dcacd2`; all13 full hosted jobs SUCCESS in run `47529451783`. Post-merge main run `47531369354` independently verified all13 SUCCESS on2026-12-05 16:34UTC. A local union1276=1182PASS/94declaredconditionalSKIP, zero missing/duplicate/unresolved failures. Never repeat those passes. Source/code/security,13-image visual review,40keyboard supplement and bounded performance observations PASS within documented limits. [QA](qa-m8-a.md), [UX](ux/review-m8-a.md).
+- **M8-B source complete:** `D:/orca/recruiting-app/m8-positions`, branch `tolkyu/m8-positions`; R1 `1a86530`, R2 `8c9cacf`, geometry regression `2df1a6f`. Mobile one-scrollport plus separate flow footer, coarse44px actions and12px catalog cards. Source/code/security/performance reviews PASS;47 focused units/static gates PASS. Confirmed local group-title overflow repaired and independently verified. No behavior/auth/cache changes.
+- **A integrated into B:** conflict-free merge `5136687`; four B product/test files byte-identical to `2df1a6f`. Fresh combined production build and size exits0; artifact `hdkvuI4jsm-fYpZuz0us2`. Earlier B-only artifact `WnvZD_uSc2cJEFY_J_DpC` is superseded for acceptance. Logs `.cache/m8b-runtime/combined-{build,size}.log`.
+- **Actual B170/170 PASS:** desktop83/mobile83/admin-related4, all seven batch exits0, zero skips/failures/missing/unexpected/duplicates or repeated IDs. Root independently reconciled raw cases. Geometry72 includes initial axe, both44px dimensions, single scroll mode/footer separation, ordinary scroll, Tab both directions, dialog lock/return and canonical maximum names. Only named pending-MFA401 fixture renewed; no reset/reseed. [QA](qa-m8-b.md).
+- **Six B captures + independent visual PASS:** five initial states and one ordinary-scrolled inactive mobile state showing Activate, all matching latest copies; initial inactive image preserved privately. Gallery regenerated. Mocked-SSR capture418 is retained as a fixture limitation, not a real hydration pass. [UX](ux/review-m8-b.md).
+- **Bounded B runtime observations complete:** real SSR and post-hydration300-row GET fixture at390/768/1440 had no page/HTTP errors, no horizontal overflow and correct native scrolling. Original detached-SSR fixture418 causally isolated; original+first visibility-event timeout retained, second harness repair PASS. Two repairs exhausted for diagnostic M8B-PERF-HYDRATION-1. Large synthetic7-to300 desktop cumulative shifts0.605642/0.461592 retained; no controlled baseline, general CLS/capacity/comparative acceptance or speedup claim. Full hosted performance gate remains required; no threshold waived. [Performance](perf/review-m8-b.md).
+- **C combined build ready:** `D:/orca/recruiting-app/m8-request-actions`, branch `tolkyu/m8-request-actions`, source `78e99cb`, B integration `8414b5b`, checkpoint `0dc7e22`. Only PROGRESS conflict resolved by retaining both records; four B source/test files and C request form remain byte-identical to their reviewed versions.59units/typecheck/lint/format PASS. Fresh combined artifact `DFu8T3DkqpeEbrYjP4Zcd`, build/config/size exits0 at19:24UTC; request162.12kB gzip/180kB, positions163.71kB. Old standalone C artifact superseded.
+- **C runtime pending:** exact64 IDs collected in four17/15 desktop/mobile batches; guarded `.cache/m8c-qa-run` prepared, no C cases executed. Owner asked to switch B to C manually, then verify exact C manifest200 before GO. No owner server stopped or agent launch attempted. Automatic launch approval rejected starts (`blocked by policy`); never bypass/retry another launch method.
+- Actual browser zoom / physical phone remain owner checks. Hydration draft PR28 retains original CLS failure; no acceptance claim. C1-R2-B remains separate/unexposed; no M9 or Phase3 advance.
+
+## Next
+
+1. Publish final B evidence, wait latest draft checks green, mark ready and monitor all full hosted gates before authorized merge commit. Previous draft `fd5a817`/run `47532311236` passed static/tests/secrets/quality but skipped runtime jobs. Two open PRs remain28/32; no C PR until a slot is free.
+2. Never repeat completed B170 or A1276 local cases. After owner switch, bind C runner to exact combined artifact and run64 serially, plus48px/40px/footer-focus geometry and three lean changed request captures/UX. Source unchanged through documentation merges does not require repeated passing suites.
+3. Preserve original failures, exact per-case ledgers and repair counts; renew only named401 fixtures. No reset/reseed/rate-limit deletion. C integration/full hosted gates remain before whole-M8 acceptance; no deployment.
+
+## Resources
+
+- B checkout lease `codex-m8-positions-20261205`, C lease `codex-m8c-request-20261205`; A lease released after clean merged checkpoint. Owner last served B/PID17328; C switch requested. Assigned workers share disjoint files. Release only after clean published checkpoint.
+- Shared `D:/recruiting-wt/.integration.lock`: atomic bounded build/browser ownership, never steal. No lock retained after combined build. No parallel heavy work.
+- Persistent Supabase55322, original M7 dirty source/~876PNGs, candidate WIP and unrelated larvacean D137 document preserved. Disposable55332 unused. Private `.env`, `.playwright-auth`, `.cache` remain ignored.
+- Token/cost totals unknown. No speedup claim, thresholds weakened, repeated full local CI or deployment.
+
 ## Archived 2026-12-06 - M8-C local acceptance checkpoint
 
 # Handoff - current state only
@@ -28,7 +227,6 @@ Owner authorized continued Phase2 work and green-CI merge commits, max2 open PRs
 - Shared D:/recruiting-wt/.integration.lock released after finalgeometry/capture; atomic bounded ownership only. Runtime server remains user-owned. Persistent Supabase55322 preserved; disposable55332 unused.
 - Private .cache/m8c-r1-qa-run contains exact reconciliation, geometry02, capture01, originalinterrupt/control. No secrets committed. Original M7dirty/~876PNGs, candidateWIP and unrelated larvaceanD137 document preserved.
 - Actual zoom/physical phone remain owner checks. Token/cost unknown; no comparative speed/CLS claim.
-
 
 # Handoff — current state only
 
@@ -62,7 +260,6 @@ Owner requested Phase 2 continuation at M8 and explicitly authorized necessary w
 - An earlier QA worker hit a usage limit; a new bounded QA worker resumed saved results. No source/product escalation or repeated passing suite. At most two active workers/no nesting; usage/cost unknown.
 - Original M7 dirty source/~876 PNGs, candidate WIP and unrelated larvacean D137 document untouched.
 
-
 ---
 
 # Handoff — current state only
@@ -93,7 +290,6 @@ Owner requested Phase 2 continuation at M8. Existing autonomous Phase 2/green-CI
 - Private `.env` and `.playwright-auth` copied from m7-verify; no secrets published. Persistent Supabase 55322 preserved, no reset/reseed/rate-limit deletion. Disposable integration DB55332 not used; migration0018 remains reserved.
 - Old M7 dirty source/~876 PNGs, candidate WIP and unrelated larvacean D137 file untouched. No screenshot changes.
 - MEDIUM/standard visual risk; at most two active workers, no nested agents. Usage/cost unknown; no savings claim.
-
 
 ---
 
@@ -128,7 +324,6 @@ Owner authorized autonomous Phase 2 continuation and merge after green CI, using
 - Shared heavy lock `D:/recruiting-wt/.integration.lock`: named owner, phase <=10min, serial build/Playwright/integration. Reuse sessions; renew only a named expired fixture. Never delete rate-limit rows.
 - Persistent Supabase55322 preserved; disposable DB55332; migration0018 reserved. Newman/dev-ui CI-only. Preserve original M7 source/~876 dirty PNGs, stopped candidate WIP/captures, and unrelated larvacean D137 document.
 - Scope: M7 docs SIMPLE/small; C1 MEDIUM/critical PII with independent code/security/QA. At most two active workers, no nested agents. Usage/cost unknown; no savings claim.
-
 
 ---
 
@@ -199,7 +394,6 @@ Owner authorized autonomous Phase 2 continuation, recovery of both stopped-sessi
 - Preserve original `D:/recruiting-wt/m7` source and approximately 876 dirty PNGs, older `m7-recovery`, candidate `c1-ui` WIP `a10f027` plus captures and dirty `c1-cardui`. Never bulk-copy or discard.
 - M7/hydration MEDIUM/standard with required code/security/QA/perf gates. Two active workers max, no nested agents. Usage/cost unknown; no savings claim.
 
-
 # Handoff - current state only
 
 > Latest checkpoint only; earlier checkpoints: [archive](archive/handoff-log.md).
@@ -236,7 +430,6 @@ Owner approved continuing the proposed Phase 2 recovery plan. Claude is stopped.
 - Conditions repair moved the hydration gate inside the lazy body; independent code review approved and 32 focused tests passed. Four repaired held-chunk cases pass; 767 older regressions predate this repair. Historical failed gates remain preserved. Local screenshot assertion-only mode keeps all geometry checks, skips PNG writes and is rejected in CI.
 - M7-R1 fresh production build and all size caps pass on `b0f3216`; list 173330 bytes, create 181520/185000, draft edit 182100/185000. The full 28-file/984-case shared-screen matrix is running in serial bounded batches; no runtime acceptance yet. Scoped independent security review: `docs/security/review-m7-r1.md`.
 - PR #27 is open; hosted CI runs in parallel with local work. Initial local menu-preload check falsely matched the global-error translation dictionary. Test-only repair uses the menu's call-form marker, verified present in the real menu chunk and absent from the dictionary; focused runtime recheck is pending. No application source or assertion threshold changed.
-
 
 # Handoff - current state only
 
@@ -817,7 +1010,6 @@ The owner interrupted a load test and asked for a handoff. Nothing runs: no agen
 - Never print `.env` or full `supabase status`. Local DB rate-limit rows: never delete.
 - Codex fallback: on return verify its work, commit, code-review. `AGENTS.md`/`.codex` only point to `CLAUDE.md`.
 
-
 ## Checkpoint — 2026-11-17 evening (Claude)
 
 - Branch `phase-2`, HEAD `b48910d`, pushed. Owner approved pushes; work continues without waiting for the owner.
@@ -1029,7 +1221,6 @@ The owner interrupted a load test and asked for a handoff. Nothing runs: no agen
 - Never print `.env` or full `supabase status`. Seed/test tooling refuses non-local / non-demo databases.
 - Codex is the owner's fallback when Claude is rate-limited: on return, verify its work (tests), commit a checkpoint, send through code-reviewer. `AGENTS.md`/`.codex` only point to `CLAUDE.md`.
 
-
 ## Archived 2026-12-05 ? before M8-A merge / B integration
 
 # Handoff — current state only
@@ -1064,7 +1255,6 @@ Owner requested Phase 2 continuation at M8 and explicitly authorized necessary w
 - An earlier QA worker hit a usage limit; a new bounded QA worker resumed saved results. No source/product escalation or repeated passing suite. At most two active workers/no nesting; usage/cost unknown.
 - Original M7 dirty source/~876 PNGs, candidate WIP and unrelated larvacean D137 document untouched.
 
-
 ## Archived 2026-12-05 - before B actual170 and C combined readiness
 
 # Handoff ? current state only
@@ -1094,7 +1284,6 @@ Owner resumed M8 and authorized continued Phase2 work, including retrying the sa
 - Shared `D:/recruiting-wt/.integration.lock`: atomic bounded build/browser ownership, never steal. No lock retained after combined build. No parallel heavy work.
 - Persistent Supabase55322, original M7 dirty source/~876PNGs, candidate WIP and unrelated larvacean D137 document preserved. Disposable55332 unused. Private `.env`, `.playwright-auth`, `.cache` remain ignored.
 - Token/cost totals unknown. No speedup claim, thresholds weakened, repeated full local CI or deployment.
-
 
 ## Archived 2026-12-05 - B merged and C manual runtime pending
 
@@ -1129,7 +1318,6 @@ Owner resumed M8 and authorized continued Phase2 work, including retrying the sa
 - Persistent Supabase55322, original M7 dirty source/~876PNGs, candidate WIP and unrelated larvacean D137 document preserved. Disposable55332 unused. Private `.env`, `.playwright-auth`, `.cache` remain ignored.
 - Token/cost totals unknown. No speedup claim, thresholds weakened, repeated full local CI or deployment.
 
-
 ## Archived 2026-12-06 - before C-R1 corrected runtime readiness
 
 # Handoff - current state only
@@ -1162,7 +1350,6 @@ Owner resumed M8 and authorized continued Phase2 work, including retrying the sa
 - Shared `D:/recruiting-wt/.integration.lock`: atomic bounded build/browser ownership, never steal. No lock retained after combined build. No parallel heavy work.
 - Persistent Supabase55322, original M7 dirty source/~876PNGs, candidate WIP and unrelated larvacean D137 document preserved. Disposable55332 unused. Private `.env`, `.playwright-auth`, `.cache` remain ignored.
 - Token/cost totals unknown. No speedup claim, thresholds weakened, repeated full local CI or deployment.
-
 
 ## Archived before M8-C local acceptance - 2026-12-06
 

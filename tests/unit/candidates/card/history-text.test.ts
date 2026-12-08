@@ -1,0 +1,245 @@
+import { createTranslator } from 'next-intl';
+import { describe, expect, it } from 'vitest';
+import messages from '@/messages/uk.json';
+import {
+  HISTORY_EVENT_TYPES,
+  type HistoryEventType,
+} from '@/lib/candidate-history';
+import { APPLICATION_STAGES } from '@/lib/candidate-options';
+import {
+  describeHistoryEvent,
+  historyActorText,
+} from '@/lib/candidate-history-text';
+import { candidateHistoryEventSchema } from '@/lib/schemas/candidate-card';
+
+const t = createTranslator({
+  locale: 'uk',
+  namespace: 'candidates',
+  messages,
+  onError(error) {
+    throw error;
+  },
+});
+const base = {
+  id: '9007199254740993',
+  occurredAt: '2026-12-07T10:00:00.000Z',
+  actor: null,
+  applicationId: null,
+};
+const event = (type: HistoryEventType, data?: unknown) =>
+  candidateHistoryEventSchema.parse({ ...base, type, data });
+
+const sentences = [
+  ['application.created', 'Створено кандидатуру'],
+  ['application.stage_changed', 'Змінено етап кандидатури'],
+  ['candidate.updated', 'Оновлено профіль кандидата'],
+  ['candidate.flag_set', 'Додано позначку кандидата'],
+  ['candidate.flag_cleared', 'Знято позначку кандидата'],
+  ['candidate.file_uploaded', 'Додано файл'],
+  ['candidate.file_removed', 'Видалено файл'],
+  ['candidate.created', 'Створено кандидата'],
+  ['candidate.merged', 'Обʼєднано профілі кандидатів'],
+  ['candidate.vertical_transferred', 'Кандидата перенесено до іншої вертикалі'],
+  ['candidate.deleted', 'Видалено кандидата'],
+  ['candidate.photo_set', 'Оновлено фото кандидата'],
+  ['candidate.photo_removed', 'Видалено фото кандидата'],
+  ['application.owner_reassigned', 'Змінено відповідального за кандидатуру'],
+] satisfies readonly (readonly [HistoryEventType, string])[];
+
+describe('projected history sentences with real Ukrainian translations', () => {
+  it('covers every current allowed event variant', () => {
+    expect(sentences.map(([type]) => type).sort()).toEqual(
+      [...HISTORY_EVENT_TYPES].sort(),
+    );
+  });
+  it.each(sentences)(
+    '%s has a safe sentence without optional payload',
+    (type, expected) => {
+      expect(describeHistoryEvent(event(type), t)).toBe(expected);
+    },
+  );
+  it.each([
+    ['DIRECT', 'Кандидатуру створено напряму'],
+    ['POSITION', 'Кандидатуру створено з позиції'],
+    ['ROUTED', 'Кандидатуру створено після перенаправлення'],
+  ])('uses supplied application source %s', (sourceType, expected) => {
+    expect(
+      describeHistoryEvent(event('application.created', { sourceType }), t),
+    ).toBe(expected);
+  });
+  it('uses existing stage labels and never discloses a supplied reason', () => {
+    expect(
+      describeHistoryEvent(
+        event('application.stage_changed', {
+          from: 'POLYGRAPH',
+          to: 'REJECTED',
+          reasonCode: 'private-person@example.org',
+        }),
+        t,
+      ),
+    ).toBe('Змінено етап: Поліграф → Відмова');
+  });
+  it.each(APPLICATION_STAGES)('supports actual supplied stage %s', (stage) => {
+    const text = describeHistoryEvent(
+      event('application.stage_changed', { from: stage, to: stage }),
+      t,
+    );
+    expect(text).toBe(
+      `Змінено етап: ${t(`stages.${stage}`)} → ${t(`stages.${stage}`)}`,
+    );
+  });
+  it.each([
+    ['fullName', 'Імʼя та прізвище'],
+    ['email', 'Електронна пошта'],
+    ['phone', 'Телефон'],
+    ['telegram', 'Telegram'],
+    ['linkedinUrl', 'LinkedIn'],
+    ['portfolioUrls', 'Портфоліо'],
+    ['location', 'Місце перебування'],
+    ['currentCompany', 'Поточна компанія'],
+    ['currentTitle', 'Поточна посада'],
+    ['expectedSalary', 'Зарплатні очікування'],
+    ['tags', 'Теги'],
+    ['sourceChannel', 'Джерело'],
+    ['summary', 'Опис'],
+  ])('names known field %s without a field value', (field, label) => {
+    expect(
+      describeHistoryEvent(event('candidate.updated', { fields: [field] }), t),
+    ).toBe(`Змінено: ${label}`);
+  });
+  it('deduplicates known and unknown labels without echoing any unknown code or values', () => {
+    const parsed = event('candidate.updated', {
+      fields: ['phone', 'PrivateName', 'phone', 'PrivateEmail'],
+      old: 'private-person@example.org',
+      new: '<img src=x onerror=alert(1)>',
+      changes: { phone: '+380671234567' },
+    });
+    expect(parsed).not.toHaveProperty('data.old');
+    expect(parsed).not.toHaveProperty('data.new');
+    expect(describeHistoryEvent(parsed, t)).toBe('Змінено: Телефон, Інше поле');
+  });
+  it('uses a neutral profile update for an empty field list', () => {
+    expect(
+      describeHistoryEvent(event('candidate.updated', { fields: [] }), t),
+    ).toBe('Оновлено профіль кандидата');
+  });
+  it.each(['candidate.flag_set', 'candidate.flag_cleared'] as const)(
+    'names only the supplied known flag for %s',
+    (type) => {
+      expect(
+        describeHistoryEvent(event(type, { flag: 'FORMER_EMPLOYEE' }), t),
+      ).toBe(
+        type === 'candidate.flag_set'
+          ? 'Додано позначку «Колишній працівник»'
+          : 'Знято позначку «Колишній працівник»',
+      );
+    },
+  );
+  it.each([
+    ['candidate.file_uploaded', 'CV', 'Додано файл: Резюме'],
+    ['candidate.file_uploaded', 'OTHER', 'Додано файл: Інший файл'],
+    ['candidate.file_removed', 'CV', 'Видалено файл: Резюме'],
+    ['candidate.file_removed', 'OTHER', 'Видалено файл: Інший файл'],
+    ['candidate.file_uploaded', 'PRIVATE_SECRET', 'Додано файл'],
+    ['candidate.file_removed', 'PRIVATE_SECRET', 'Видалено файл'],
+  ] satisfies [HistoryEventType, string, string][])(
+    'uses only trusted file labels for %s %s',
+    (type, kind, expected) => {
+      expect(
+        describeHistoryEvent(
+          event(type, { kind, filename: 'private-person@example.org' }),
+          t,
+        ),
+      ).toBe(expected);
+    },
+  );
+});
+
+describe('schema and server omission boundary', () => {
+  it.each([
+    ['application.created', { sourceType: '<script>secret</script>' }],
+    ['application.stage_changed', { from: 'NEW', to: 'PRIVATE' }],
+    ['candidate.updated', { fields: ['<img src=x>'] }],
+    ['candidate.updated', { fields: 'private-person@example.org' }],
+    ['candidate.flag_set', { flag: 'PRIVATE_SECRET' }],
+    ['candidate.flag_cleared', { flag: 'PRIVATE_SECRET' }],
+    ['candidate.file_uploaded', { kind: '<script>secret</script>' }],
+    ['candidate.file_removed', { kind: 'private-person@example.org' }],
+  ] satisfies [HistoryEventType, unknown][])(
+    'rejects malformed %s data and renders its omitted-data projection safely',
+    (type, data) => {
+      expect(
+        candidateHistoryEventSchema.safeParse({ ...base, type, data }).success,
+      ).toBe(false);
+      const expected = sentences.find(([known]) => known === type)?.[1];
+      expect(expected).toBeDefined();
+      expect(describeHistoryEvent(event(type), t)).toBe(expected);
+    },
+  );
+  it.each([
+    undefined,
+    null,
+    {
+      ...base,
+      type: 'candidate.futurePrivateEvent',
+      data: { secret: 'private-person@example.org' },
+    },
+  ])('renders rejected or absent DTO input without echoing it', (input) => {
+    const parsed = candidateHistoryEventSchema.safeParse(input);
+    expect(parsed.success).toBe(false);
+    expect(
+      describeHistoryEvent(parsed.success ? parsed.data : undefined, t),
+    ).toBe('Подія кандидата');
+  });
+  it('omits unrelated payload on a bare event without inventing details', () => {
+    const parsed = event('candidate.vertical_transferred', {
+      from: 'SecretVertical',
+      to: 'PrivateVertical',
+    });
+    expect(parsed).not.toHaveProperty('data');
+    expect(describeHistoryEvent(parsed, t)).toBe(
+      'Кандидата перенесено до іншої вертикалі',
+    );
+  });
+});
+
+describe('actor labels and read-only card copy', () => {
+  it('distinguishes null System from an unavailable actor and marks only explicit inactivity', () => {
+    const actor = {
+      id: '12345678-abcd-4abc-8abc-abcdefabcdef',
+      fullName: 'Ірина Коваль',
+      isActive: true,
+    };
+    expect(historyActorText(null, t)).toBe('Система');
+    expect(historyActorText(undefined, t)).toBe('Автор недоступний');
+    expect(historyActorText(actor, t)).toBe('Ірина Коваль');
+    expect(historyActorText({ ...actor, isActive: false }, t)).toBe(
+      'Ірина Коваль (неактивний)',
+    );
+  });
+  it('interpolates supplied probation facts without calculating dates', () => {
+    expect(t('card.probation', { day: 35, length: 90 })).toBe('День 35 з 90');
+    expect(
+      t('card.applicationOption', { number: 'V-0001', title: 'Медіабаєр' }),
+    ).toBe('V-0001 · Медіабаєр');
+  });
+  it.each([
+    [1, 'Показано 1 подію'],
+    [2, 'Показано 2 події'],
+    [5, 'Показано 5 подій'],
+    [21, 'Показано 21 подію'],
+  ])('uses Ukrainian ICU plural for %s loaded events', (count, expected) => {
+    expect(t('history.shown', { count })).toBe(expected);
+  });
+  it('distinguishes pool, no visible applications, fresh-empty, filtered-empty and separate errors', () => {
+    expect(t('card.pool.empty')).toBe('Кандидат у кадровому резерві');
+    expect(t('card.noApplications')).toBe('Немає доступних кандидатур');
+    expect(t('history.empty')).toBe('Подій ще немає.');
+    expect(t('history.filteredEmpty')).toBe('Подій за цим фільтром немає.');
+    expect(
+      new Set([t('card.error'), t('history.error'), t('history.pageError')])
+        .size,
+    ).toBe(3);
+    expect(t('card.unavailable')).toBe('Кандидат недоступний');
+  });
+});

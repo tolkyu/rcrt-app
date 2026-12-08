@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { LoginForm } from '@/components/auth/login-form';
 import { googleSignInEnabled } from '@/server/auth/config';
-import { safeNextPath } from '@/server/auth/safe-redirect';
+import { safeReturnPath } from '@/server/auth/safe-redirect';
 
 const REASONS = [
   'link_invalid',
@@ -29,7 +29,7 @@ export default async function LoginPage({
     <LoginForm
       googleEnabled={googleSignInEnabled()}
       reason={reason satisfies Reason | null}
-      next={safeNextPath(params.next, '') || null}
+      next={safeReturnPath(params.next, '') || null}
     />
   );
 }

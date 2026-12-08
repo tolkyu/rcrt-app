@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { sessionFile } from '../support/e2e-session';
+import { openHydrated } from '../support/hydration';
 import { captureScreen, forEachTheme } from './screens';
 
 const t = messages.shell;
@@ -18,6 +19,7 @@ test('keyboard opening moves focus into navigation, Escape restores its trigger,
     const nav = page.getByRole('navigation', { name: t.mobileNav });
     await expect(nav.getByRole('link')).toHaveText([
       messages.nav.vacancies,
+      messages.nav.candidates,
       messages.nav.profile,
       messages.nav.settings,
     ]);
@@ -76,6 +78,7 @@ test('keyboard opening moves focus into navigation, Escape restores its trigger,
   await expect(dialog.locator(':focus')).toHaveCount(1);
   await expect(dialog.getByRole('link')).toHaveText([
     messages.nav.vacancies,
+    messages.nav.candidates,
     messages.nav.profile,
     messages.nav.settings,
   ]);
@@ -109,4 +112,30 @@ test('keyboard opening moves focus into navigation, Escape restores its trigger,
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();
   });
+});
+
+test('«Кандидати» is a navigation section that opens the list and stays current on a candidate card [CAND-04-1, CAND-04-2, UI-04]', async ({
+  page,
+  isMobile,
+}) => {
+  await openHydrated(page, '/profile');
+  const nav = isMobile
+    ? page.getByRole('navigation', { name: t.mobileNav })
+    : page.getByRole('navigation', { name: t.mainNav });
+  const link = nav.getByRole('link', {
+    name: messages.nav.candidates,
+    exact: true,
+  });
+  await expect(link).toBeVisible();
+  await expect(link).not.toHaveAttribute('aria-current', 'page');
+  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  await link.click();
+  await expect(page).toHaveURL(/\/candidates$/);
+  await expect(link).toHaveAttribute('aria-current', 'page');
+  await page.locator('[data-slot="candidate-name"]:visible').first().click();
+  await expect(page).toHaveURL(/\/candidates\/[0-9a-f-]{36}$/);
+  await expect(link).toHaveAttribute('aria-current', 'page');
+  await expect(
+    nav.getByRole('link', { name: messages.nav.vacancies, exact: true }),
+  ).not.toHaveAttribute('aria-current', 'page');
 });
