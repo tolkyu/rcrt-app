@@ -148,6 +148,13 @@
       "when": 1796724425875,
       "tag": "0022_candidate_former_employee",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796740365917,
+      "tag": "0026_vacancy_cloned_from",
+      "breakpoints": true
     }
   ]
 }
