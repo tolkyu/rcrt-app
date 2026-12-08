@@ -158,7 +158,9 @@ function evaluate(
   )
     return false;
   const subject =
-    permission === 'candidate.update' && resource.type === 'candidate'
+    (permission === 'candidate.update' ||
+      permission === 'candidate.bonus_flags.set') &&
+    resource.type === 'candidate'
       ? { ...resource, applications: [] }
       : resource;
   return (ctx.grants.get(permission) ?? []).some((grant) =>

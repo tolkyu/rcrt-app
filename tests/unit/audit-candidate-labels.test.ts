@@ -26,6 +26,8 @@ describe('audit viewer labels for candidate actions [AUD, STORY-CAND-01-1]', () 
       'candidate.created',
       'candidate.duplicate_blocked',
       'candidate.duplicate_capped',
+      'candidate.flag_cleared',
+      'candidate.flag_set',
       'candidate.updated',
     ]);
   });
