@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { cvStorageKey } from '../../lib/file-content';
 import type { DbExecutor } from '../db';
 import { candidate, candidateFile, fileObject } from '../db/schema';
@@ -6,6 +6,7 @@ import { candidate, candidateFile, fileObject } from '../db/schema';
 export interface UploadTarget {
   readonly id: string;
   readonly verticalId: string;
+  readonly version: number;
   readonly canUpload: boolean;
 }
 
@@ -18,6 +19,7 @@ export async function findUploadTarget(
     .select({
       id: candidate.id,
       verticalId: candidate.verticalId,
+      version: candidate.version,
       canUpload: sql<boolean>`${scopes.upload}`,
     })
     .from(candidate)
@@ -52,15 +54,15 @@ export function insertPendingCv(
   });
 }
 
-const ownCv = (fileId: string, userId: string) =>
+const ownUpload = (fileId: string, userId: string) =>
   and(
     eq(fileObject.id, fileId),
-    eq(fileObject.bucket, 'cv'),
+    inArray(fileObject.bucket, ['cv', 'photo']),
     eq(fileObject.ownerType, 'candidate'),
     eq(fileObject.uploadedBy, userId),
   );
 
-export async function findOwnCv(
+export async function findOwnUpload(
   db: DbExecutor,
   fileId: string,
   userId: string,
@@ -69,7 +71,9 @@ export async function findOwnCv(
   const query = db
     .select({
       id: fileObject.id,
+      bucket: fileObject.bucket,
       status: fileObject.status,
+      expectedVersion: fileObject.expectedVersion,
       candidateId: fileObject.ownerId,
       storageKey: fileObject.storageKey,
       filename: fileObject.originalFilename,
@@ -77,13 +81,13 @@ export async function findOwnCv(
       size: fileObject.sizeBytes,
     })
     .from(fileObject)
-    .where(ownCv(fileId, userId))
+    .where(ownUpload(fileId, userId))
     .limit(1);
   const [row] = await (lock ? query.for('update') : query);
   return row ?? null;
 }
 
-export async function markCvReady(
+export async function markFileReady(
   db: DbExecutor,
   fileId: string,
   stored: { readonly size: number; readonly etag: string },
@@ -102,7 +106,7 @@ export async function markCvReady(
   return rows.length === 1;
 }
 
-export async function markCvRejected(
+export async function markFileRejected(
   db: DbExecutor,
   fileId: string,
 ): Promise<boolean> {

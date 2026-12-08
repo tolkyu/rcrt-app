@@ -13,6 +13,7 @@ const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 /** Local-only secrets are generated per machine, never copied from the example file. */
 const generated = {
   AUTH_RATE_LIMIT_SECRET: () => randomBytes(32).toString('base64url'),
+  CRON_SECRET: () => randomBytes(32).toString('base64url'),
   DEV_DEMO_TOTP_SECRET: () =>
     [...randomBytes(32)].map((byte) => BASE32[byte % 32]).join(''),
 };

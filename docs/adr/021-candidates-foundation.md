@@ -224,6 +224,13 @@ All candidate responses: `Cache-Control: private, no-store`, no ETag; the TanSta
 - **Cache:** upload with `cacheControl: 'private, max-age=60'`.
 - **C3 conditions (security re-check R-3, R-4):** `sharp` with `limitInputPixels` 40 MP and `failOn: 'error'`; `.rotate()` before metadata is dropped; resize to at most 1024 px (longest side, no upscaling). After re-encode the original `file_object` row becomes `PURGED` (object removed by `files-cleanup`). A stale `expectedVersion` at `complete` → 409 `STALE_STATE`, and both the original and the re-encoded file are removed; the candidate row is unchanged.
 - **Audit (security decision):** no audit row on a successful photo URL; limiter key `file_url:photo` 60 issues/min/user; above it 429 + one `audit_log` `DENIED` security event without candidate data. CV and attachment URLs stay audited (ADR-005).
+- **Errata (C3b, 2026-12-08):**
+  - Binding: `expectedVersion` is the nullable column `file_object.expected_version` (photo rows only, CHECK `file_object_expected_version_chk`); the intent also carries the file name only to check its extension against the declared type, and never stores it.
+  - Complete: the clean copy is a new `READY` row (key `vertical/newId`, stored type = sniffed type, no name). The original becomes `PURGED` after a successful link and `REJECTED` after a refusal (`content_mismatch`, `image_invalid`, `too_large`, `stale_version`, audit `candidate.file_rejected`); a stale version is also checked at intent (409 `STALE_STATE`). The previous photo row becomes `PURGED`. `files-cleanup` removes the objects of `PURGED` and `REJECTED` rows.
+  - Cache: supabase-js writes the object header as `max-age=<seconds>`, so the stored header is `max-age=60` and the `private` directive of this section cannot be set; the signed URL stays 60 s and every API response stays `private, no-store`.
+  - Rate limit: the denied audit row is `candidate.photo_url_limited` (`DENIED`, no entity, no candidate), written once per user and minute window through a second one-hit bucket `file:url:photo:denied`.
+  - Authz: set/replace/remove use `candidate.update` and its edit scope (D159), the intent and complete routes also keep the `candidate.file.upload` route grant (same roles). The photo URL route keeps `candidate.file.read`.
+  - Trigger `candidate_photo_guard` and `GRANT UPDATE (photo_file_id)` ship in migration `0028`; the card DTO field `photo: { fileId } | null` is added with the card UI.
 
 ## Pipeline in Phase 2 (`server/domain/pipeline/`, one table)
 

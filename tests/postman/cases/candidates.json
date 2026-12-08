@@ -1047,5 +1047,75 @@
     },
     "status": 200,
     "script": "candidates-flag-cleared"
+  },
+  {
+    "operation": "removeCandidatePhoto",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "candidateId": "00000000-0000-4000-8000-000000000001"
+    },
+    "query": {
+      "expectedVersion": "1"
+    },
+    "code": "UNAUTHENTICATED",
+    "status": 401,
+    "body": {}
+  },
+  {
+    "operation": "removeCandidatePhoto",
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "params": {
+      "candidateId": "00000000-0000-4000-8000-000000000001"
+    },
+    "query": {
+      "expectedVersion": "1"
+    },
+    "code": "NOT_FOUND",
+    "status": 404,
+    "body": {}
+  },
+  {
+    "operation": "removeCandidatePhoto",
+    "name": "HR may not remove a photo",
+    "as": "hr",
+    "params": {
+      "candidateId": "00000000-0000-4000-8000-000000000001"
+    },
+    "query": {
+      "expectedVersion": "1"
+    },
+    "code": "FORBIDDEN",
+    "status": 403,
+    "body": {}
+  },
+  {
+    "operation": "removeCandidatePhoto",
+    "name": "Team Lead may not remove a photo",
+    "as": "tl_vasyl",
+    "params": {
+      "candidateId": "00000000-0000-4000-8000-000000000001"
+    },
+    "query": {
+      "expectedVersion": "1"
+    },
+    "code": "FORBIDDEN",
+    "status": 403,
+    "body": {}
+  },
+  {
+    "operation": "removeCandidatePhoto",
+    "name": "an unknown candidate",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "00000000-0000-4000-8000-000000000001"
+    },
+    "query": {
+      "expectedVersion": "1"
+    },
+    "code": "NOT_FOUND",
+    "status": 404,
+    "body": {}
   }
 ]
