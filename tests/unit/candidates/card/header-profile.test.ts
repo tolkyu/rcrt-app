@@ -21,6 +21,7 @@ function build(overrides: Record<string, unknown> = {}): CandidateCard {
   return candidateCardSchema.parse({
     id: ID,
     publicNo: '7',
+    version: 1,
     fullName: 'Ігор Бондаренко',
     currentTitle: 'Медіабаєр',
     currentCompany: 'Тестова компанія',

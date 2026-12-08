@@ -47,6 +47,7 @@ const GRANTS: Me['grants'] = ['candidate.read'].map((permission) => ({
 const card = candidateCardSchema.parse({
   id: ID,
   publicNo: '1',
+  version: 1,
   fullName: NAME,
   currentTitle: null,
   currentCompany: null,

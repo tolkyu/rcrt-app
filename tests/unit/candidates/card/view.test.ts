@@ -60,6 +60,7 @@ const buildCard = (id: string, fullName: string, applications: unknown[]) =>
   candidateCardSchema.parse({
     id,
     publicNo: '1',
+    version: 1,
     fullName,
     currentTitle: 'Медіабаєр',
     currentCompany: 'Тестова компанія',

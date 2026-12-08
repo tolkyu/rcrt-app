@@ -22,6 +22,7 @@ const OTHER = '12345678-abcd-4abc-8abc-abcdefabcdef';
 const card = candidateCardSchema.parse({
   id: ID,
   publicNo: '9007199254740993',
+  version: 1,
   fullName: 'Ірина Коваль',
   currentTitle: null,
   currentCompany: null,

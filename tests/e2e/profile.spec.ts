@@ -25,7 +25,6 @@ const SETTINGS_PATHS = [
   '/settings/audit',
 ];
 
-/** Built sections are «Вакансії» (roles with vacancy.read), «Профіль» and Admin «Налаштування» (D28); Finance has only «Профіль». */
 const NON_ADMIN_ROLES: readonly {
   email: E2EUser;
   verticalSwitcher: boolean;
@@ -80,7 +79,7 @@ for (const role of NON_ADMIN_ROLES) {
       ).toBeVisible();
       await expect(page.getByText(role.email).first()).toBeVisible();
       const sections = role.vacancies
-        ? [t.nav.vacancies, t.nav.profile]
+        ? [t.nav.vacancies, t.nav.candidates, t.nav.profile]
         : [t.nav.profile];
       if (isMobile) {
         const mobileNav = page.getByRole('navigation', {

@@ -2,11 +2,12 @@ import {
   BriefcaseBusiness,
   Settings,
   UserRound,
+  UsersRound,
   type LucideIcon,
 } from 'lucide-react';
 import type { PermissionCode } from '@/server/authz/permissions';
 
-export type NavItemId = 'vacancies' | 'profile' | 'settings';
+export type NavItemId = 'vacancies' | 'candidates' | 'profile' | 'settings';
 
 export interface NavItem {
   readonly id: NavItemId;
@@ -66,6 +67,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     zone: 'main',
     mobile: 'bar',
     anyOf: ['vacancy.read'],
+  },
+  {
+    id: 'candidates',
+    href: '/candidates',
+    icon: UsersRound,
+    zone: 'main',
+    mobile: 'bar',
+    anyOf: ['candidate.read'],
   },
   {
     id: 'profile',
