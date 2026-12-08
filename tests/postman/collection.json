@@ -48574,6 +48574,221 @@
           ]
         },
         {
+          "name": "listCandidates — HR cannot filter by the pool",
+          "request": {
+            "name": "listCandidates — HR cannot filter by the pool",
+            "description": {},
+            "url": {
+              "path": ["candidates"],
+              "host": ["{{baseUrl}}"],
+              "query": [{ "key": "poolOnly", "value": "true" }],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{token_hr}}", "type": "string" }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem VALIDATION_FAILED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:validation-failed\",\"status\":400,\"code\":\"VALIDATION_FAILED\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"errors\",\"requestId\",\"status\",\"type\"]));",
+                  "pm.test('field errors', () => pm.expect(pm.response.json().errors).to.deep.equal([{\"path\":\"poolOnly\",\"code\":\"not_available\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "listCandidates — Head Recruiter lists the pool of his vertical",
+          "request": {
+            "name": "listCandidates — Head Recruiter lists the pool of his vertical",
+            "description": {},
+            "url": {
+              "path": ["candidates"],
+              "host": ["{{baseUrl}}"],
+              "query": [{ "key": "poolOnly", "value": "true" }],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_head_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"publicNo\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"fullName\":{\"type\":\"string\"},\"currentTitle\":{\"type\":[\"string\",\"null\"]},\"currentCompany\":{\"type\":[\"string\",\"null\"]},\"owner\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"sourceChannel\":{\"type\":[\"string\",\"null\"],\"enum\":[\"LINKEDIN\",\"DJINNI\",\"TELEGRAM\",\"REFERRAL\",\"OTHER\",null]},\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"applications\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"stage\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"vacancy\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"number\":{\"type\":\"string\",\"pattern\":\"^V-\\\\d{4,19}$\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"number\",\"title\"]},\"probation\":{\"type\":\"object\",\"properties\":{\"day\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"length\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"daysLeft\":{\"type\":\"integer\",\"minimum\":0}},\"required\":[\"day\",\"length\",\"daysLeft\"]}},\"required\":[\"id\",\"stage\",\"vacancy\"]}},\"lastActivityAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"status\":{\"type\":\"string\",\"enum\":[\"ACTIVE\",\"POOL\"]}},\"required\":[\"id\",\"publicNo\",\"fullName\",\"currentTitle\",\"currentCompany\",\"owner\",\"sourceChannel\",\"tags\",\"applications\",\"lastActivityAt\"]}},\"nextCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\"]}));",
+                  "const { items } = pm.response.json();",
+                  "const names = items.map((c) => c.fullName);",
+                  "pm.test('every row is a pool candidate of the vertical', () => {",
+                  "  pm.expect(items.length).to.be.above(0);",
+                  "  items.forEach((c) => pm.expect(c.status).to.eql('POOL'));",
+                  "  pm.expect(names).to.include.members([",
+                  "    'Катерина Бойко',",
+                  "    'Владислав Гончар',",
+                  "    'Денис Григоренко',",
+                  "    'Олександр Федоренко',",
+                  "  ]);",
+                  "});",
+                  "pm.test(",
+                  "  'no pool candidate of another vertical and none with an active application',",
+                  "  () => {",
+                  "    pm.expect(names).to.not.include('Микита Журавель');",
+                  "    pm.expect(names).to.not.include('Ігор Бондаренко');",
+                  "    items.forEach((c) => pm.expect(c.applications).to.eql([]));",
+                  "  },",
+                  ");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "listCandidates — Recruiter in Крипто lists only his own vertical pool",
+          "request": {
+            "name": "listCandidates — Recruiter in Крипто lists only his own vertical pool",
+            "description": {},
+            "url": {
+              "path": ["candidates"],
+              "host": ["{{baseUrl}}"],
+              "query": [{ "key": "poolOnly", "value": "true" }],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_recruiter_crypto}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"publicNo\":{\"type\":\"string\",\"pattern\":\"^[1-9]\\\\d{0,18}$\"},\"fullName\":{\"type\":\"string\"},\"currentTitle\":{\"type\":[\"string\",\"null\"]},\"currentCompany\":{\"type\":[\"string\",\"null\"]},\"owner\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"sourceChannel\":{\"type\":[\"string\",\"null\"],\"enum\":[\"LINKEDIN\",\"DJINNI\",\"TELEGRAM\",\"REFERRAL\",\"OTHER\",null]},\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"applications\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"stage\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"vacancy\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"number\":{\"type\":\"string\",\"pattern\":\"^V-\\\\d{4,19}$\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"number\",\"title\"]},\"probation\":{\"type\":\"object\",\"properties\":{\"day\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"length\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"daysLeft\":{\"type\":\"integer\",\"minimum\":0}},\"required\":[\"day\",\"length\",\"daysLeft\"]}},\"required\":[\"id\",\"stage\",\"vacancy\"]}},\"lastActivityAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"status\":{\"type\":\"string\",\"enum\":[\"ACTIVE\",\"POOL\"]}},\"required\":[\"id\",\"publicNo\",\"fullName\",\"currentTitle\",\"currentCompany\",\"owner\",\"sourceChannel\",\"tags\",\"applications\",\"lastActivityAt\"]}},\"nextCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\"]}));",
+                  "const { items } = pm.response.json();",
+                  "const names = items.map((c) => c.fullName);",
+                  "pm.test('only his own vertical pool, never a Гемблінг candidate', () => {",
+                  "  pm.expect(names).to.include('Микита Журавель');",
+                  "  pm.expect(names).to.not.include('Катерина Бойко');",
+                  "  pm.expect(names).to.not.include('Владислав Гончар');",
+                  "  items.forEach((c) => pm.expect(c.status).to.eql('POOL'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "listCandidates — Finance gets 404 with the pool filter",
+          "request": {
+            "name": "listCandidates — Finance gets 404 with the pool filter",
+            "description": {},
+            "url": {
+              "path": ["candidates"],
+              "host": ["{{baseUrl}}"],
+              "query": [{ "key": "poolOnly", "value": "true" }],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_finance}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "listCandidates — HR reads only candidates that reached Polygraph",
           "request": {
             "name": "listCandidates — HR reads only candidates that reached Polygraph",
