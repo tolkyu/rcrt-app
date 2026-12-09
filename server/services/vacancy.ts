@@ -9,7 +9,6 @@ import {
   vacancyListQuerySchema,
   vacancyDailyCreateLimit,
   VACANCY_DAILY_CREATE_LIMIT,
-  VACANCY_DRAFT_LIMIT,
   VACANCY_PROBATION_DEFAULT,
   VACANCY_WRITE_RATE_LIMIT,
   type CreateVacancyInput,
@@ -57,7 +56,6 @@ import { uuidOf } from '../http/params';
 import { claimIdempotencyKey } from '../repositories/idempotency';
 import { verticalExists } from '../repositories/vertical';
 import {
-  countLiveDrafts,
   countVacancies,
   findVacancy,
   insertVacancy,
@@ -75,6 +73,7 @@ import {
   consumeSearchRateLimit,
 } from '../security/rate-limit';
 import { assertPositionUsable } from './position';
+import { assertDraftCapacity } from './shared/draft-capacity';
 import { lockAuthors } from './shared/lock-authors';
 
 export { lockAuthors };
@@ -273,8 +272,8 @@ export async function assignAuthor(
 }
 
 export async function appendAuthorAssigned(
-  tx: DbExecutor,
   ctx: RequestContext,
+  tx: DbExecutor,
   subject: EventSubject,
 ) {
   await appendEvent(tx, ctx, {
@@ -328,11 +327,7 @@ export async function createVacancy(
       throw new ValidationError([
         { path: 'body.teamLeadId', code: 'invalid_team_lead' },
       ]);
-    if (
-      !published &&
-      (await countLiveDrafts(tx, ctx.auth.userId)) >= VACANCY_DRAFT_LIMIT
-    )
-      throw new ConflictError('DRAFT_LIMIT_REACHED');
+    if (!published) await assertDraftCapacity(tx, ctx.auth.userId);
     if (body.positionId)
       await assertPositionUsable(ctx, tx, body.positionId, verticalId);
     const status = published ? 'OPEN' : 'DRAFT';
@@ -382,7 +377,7 @@ export async function createVacancy(
         recruiterInitiated,
       },
     });
-    if (assigned) await appendAuthorAssigned(tx, ctx, subject);
+    if (assigned) await appendAuthorAssigned(ctx, tx, subject);
     if (published)
       await writeAudit(tx, ctx, {
         action: 'vacancy.created',

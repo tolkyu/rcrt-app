@@ -17,8 +17,13 @@ import { DetailHeader } from '@/components/ui/detail-header';
 import { Input } from '@/components/ui/input';
 import { Tooltip } from '@/components/ui/tooltip';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
+import {
+  coversCloneVertical,
+  type CloneVerticals,
+} from '@/lib/vacancy-clone-gate';
 import { isPrivateDraft, ownDraftActions } from '@/lib/vacancy-draft-actions';
 import { toast } from '@/lib/toast';
+import { CloneHeaderAction } from './clone-header-action';
 import { DraftHeaderActions } from './draft-header-actions';
 import { formatVacancyMoney } from './money';
 import { isUrgentHighlighted } from '@/lib/vacancy-urgency';
@@ -51,12 +56,14 @@ function VacancyOverviewContent({
   vacancy,
   preview = false,
   canAuthorDrafts = false,
+  cloneVerticals = [],
   onClaimLost,
   content,
 }: {
   vacancy: VacancyDetail;
   preview?: boolean;
   canAuthorDrafts?: boolean;
+  cloneVerticals?: CloneVerticals;
   onClaimLost?: () => void;
   content?: ReactNode;
 }) {
@@ -76,7 +83,6 @@ function VacancyOverviewContent({
   const actionsRef = useRef<HTMLDivElement>(null);
   const publishRef = useRef<HTMLButtonElement>(null);
   const focusRequest = useRef<'header' | 'publish' | null>(null);
-  // Set on the press and read after the render that flips the status, so focus never lands on a button that is about to unmount.
   const card = useMemo(
     () => ({
       removed: () => {
@@ -90,7 +96,6 @@ function VacancyOverviewContent({
   );
   useEffect(() => {
     const request = focusRequest.current;
-    // Publish flips the status to OPEN, cancel to CANCELLED: either way the pressed action is gone.
     if (request === 'header' && vacancy.status !== 'DRAFT')
       actionsRef.current?.querySelector<HTMLElement>('a, button')?.focus();
     else if (request === 'publish' && vacancy.status === 'DRAFT')
@@ -104,7 +109,6 @@ function VacancyOverviewContent({
     urgencyRemoved.current = true;
   }, []);
   useEffect(() => {
-    // The section left with the focus inside (the vacancy closed under the user): the next heading takes it, never <body>.
     if (vacancy.canChangeUrgency || !urgencyRemoved.current) return;
     urgencyRemoved.current = false;
     teamHeadingRef.current?.focus();
@@ -225,6 +229,11 @@ function VacancyOverviewContent({
                   {t('share')}
                 </Button>
               ))}
+            {!privateDraft &&
+              !preview &&
+              coversCloneVertical(cloneVerticals, vacancy.vertical.id) && (
+                <CloneHeaderAction vacancy={vacancy} />
+              )}
             {!privateDraft && (
               <StatusHeaderActions
                 key={vacancy.id}
