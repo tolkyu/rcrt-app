@@ -254,7 +254,7 @@ All candidate responses: `Cache-Control: private, no-store`, no ETag; the TanSta
 | `application.created`                    | `vacancyId, sourceType, ownerId`                                           | —                                                  | C4 (seed C1) |
 | `application.stage_changed`              | `from, to, reasonCode?`                                                    | `comment`                                          | C4 (seed C1) |
 | `application.owner_reassigned`           | `fromUserId, toUserId`                                                     | `reason`                                           | C4           |
-| `candidate.merged`                       | winner `mergedCandidateId`; loser `intoCandidateId`                        | —                                                  | C6           |
+| `candidate.merged`                       | winner `mergedCandidateId`; loser `intoCandidateId`                        | loser event: `reason` (D113, D156)                 | C6           |
 | `candidate.vertical_transferred`         | `fromVerticalId, toVerticalId, newOwnerId`                                 | `reason`                                           | C7 (seed C1) |
 | `candidate.deleted`                      | —                                                                          | `reason`                                           | C7 (seed C1) |
 | audit only                               | `candidate.duplicate_blocked {matchKind}`, file-URL issue (CV, attachment) | —                                                  | C2, C3       |

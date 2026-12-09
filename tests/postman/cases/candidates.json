@@ -1192,5 +1192,181 @@
     },
     "status": 200,
     "script": "candidates-possible-duplicates-empty"
+  },
+  {
+    "operation": "mergeCandidates",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-merge-candidate-0001"
+    },
+    "body": {
+      "intoCandidateId": "00000000-0000-4000-8000-0000000000aa",
+      "expectedVersion": 1,
+      "intoExpectedVersion": 1,
+      "reason": "Той самий кандидат"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "mergeCandidates",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-merge-candidate-0002"
+    },
+    "body": {
+      "intoCandidateId": "00000000-0000-4000-8000-0000000000aa",
+      "expectedVersion": 1,
+      "intoExpectedVersion": 1,
+      "reason": "Той самий кандидат"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "mergeCandidates",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-merge-candidate-0003"
+    },
+    "body": {
+      "intoCandidateId": "00000000-0000-4000-8000-0000000000aa",
+      "expectedVersion": 1,
+      "intoExpectedVersion": 1,
+      "reason": "Той самий кандидат"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "mergeCandidates",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "HR may read but not merge",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-merge-candidate-0004"
+    },
+    "body": {
+      "intoCandidateId": "00000000-0000-4000-8000-0000000000aa",
+      "expectedVersion": 1,
+      "intoExpectedVersion": 1,
+      "reason": "Той самий кандидат"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "mergeCandidates",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "Team Lead may read but not merge",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-merge-candidate-0005"
+    },
+    "body": {
+      "intoCandidateId": "00000000-0000-4000-8000-0000000000aa",
+      "expectedVersion": 1,
+      "intoExpectedVersion": 1,
+      "reason": "Той самий кандидат"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "mergeCandidates",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "a Recruiter may not merge",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-merge-candidate-0006"
+    },
+    "body": {
+      "intoCandidateId": "00000000-0000-4000-8000-0000000000aa",
+      "expectedVersion": 1,
+      "intoExpectedVersion": 1,
+      "reason": "Той самий кандидат"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "mergeCandidates",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "the same record twice is refused",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-merge-candidate-0007"
+    },
+    "body": {
+      "intoCandidateId": "{{candidate_flag_id}}",
+      "expectedVersion": 1,
+      "intoExpectedVersion": 1,
+      "reason": "Той самий кандидат"
+    },
+    "status": 400,
+    "code": "MERGE_SAME_CANDIDATE"
+  },
+  {
+    "operation": "mergeCandidates",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "the reason is mandatory",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-merge-candidate-0008"
+    },
+    "body": {
+      "intoCandidateId": "00000000-0000-4000-8000-0000000000aa",
+      "expectedVersion": 1,
+      "intoExpectedVersion": 1
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.reason",
+        "code": "invalid_type"
+      }
+    ]
+  },
+  {
+    "operation": "mergeCandidates",
+    "params": {
+      "candidateId": "{{candidate_flag_id}}"
+    },
+    "name": "a target the caller cannot open is 404",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-merge-candidate-0009"
+    },
+    "body": {
+      "intoCandidateId": "00000000-0000-4000-8000-0000000000aa",
+      "expectedVersion": 1,
+      "intoExpectedVersion": 1,
+      "reason": "Той самий кандидат"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
   }
 ]

@@ -137,6 +137,10 @@ export const EVENT_PAYLOADS = {
   'candidate.flag_cleared': z
     .object({ flag: z.literal('FORMER_EMPLOYEE') })
     .strict(),
+  'candidate.merged': z.union([
+    z.object({ mergedCandidateId: id }).strict(),
+    z.object({ intoCandidateId: id }).strict(),
+  ]),
   'vacancy.deleted': empty,
   'position.created': empty,
   'position.renamed': empty,
