@@ -73,6 +73,14 @@
 - Engineer 12 mounted tests/typegen/typecheck/focused lint/format PASS; independent critical code review APPROVED, security four SSR/DOM proofs PASS, QA three distinct mounted transitions PASS, 67-message translation proof PASS. Root verified reviewed hashes. No passing suites repeated; no build/browser/DB run for this unexposed renderer.
 - Conflict-free main sync `12557fd` retains A/B M8 delivery. M8-C PR33 full hosted CI is separate; max two open PRs retained. Next bounded cells/head/stage-chip recovery and later virtualized list/access integration. [Evidence and limits](c1-ui-recovery-r2b0.md).
 
+## C4b close a mistaken application at NEW API — 2026-12-08
+
+- `POST /api/v1/applications/{applicationId}/reject` and `/withdraw` [CAND-03-4, D142, T23, T24]: state machine `NEW → REJECTED | WITHDRAWN` (any other stage 409 `INVALID_TRANSITION`), write order of ADR-021 B-3 (no grant 403 → scoped 404 → owner-only write 403 → body and reason 400 → `expectedVersion` 409 `STALE_STATE` → CAS), candidate then application row locks, `vacancy_stage_count` NEW −1 and target +1 in the same transaction, `application.stage_changed` with the comment only in `entity_event_pii`, audit, idempotency key, 30 candidate writes per user per minute.
+- ADR-021 B-5 implemented: Recruiter write on an application is owner-only in `can()` and in `applicationWriteWhere`.
+- Migration `0027`: column UPDATE grant on `application` for the closing columns; chained after 0026 with a journal `when` above every entry on main.
+- Tests: unit (transitions, close rules, schemas, owner-only scope), integration 13 + 5 concurrency (two closes, close vs stage change, same key, close vs T01 with the SEC N-3 deadlock pin), 14 Newman refusal cases. No UI. Gaps: no success case in Newman (would change seeded counters); the closed-stage counters follow the recount, the vacancy card reads only active stages.
+- Phase 3 items (security review of PR 47): a terminal-stage immutability trigger on `application` (a row at `REJECTED`, `WITHDRAWN` or `HIRED` accepts no stage write); tighten the `application.stage_changed` payload so `from` and `to` accept only pairs the state machine allows; align the ADR-021 write-order wording with the code (the body is parsed before the scoped read). ADR-021 condition C7 (candidate delete and merge vs a closable `NEW` application) is recorded in the errata table.
+
 ## C4a add candidate to vacancy API — 2026-12-08
 
 - `POST /api/v1/applications` [CAND-03-1, D142, D148]: pipeline T01 (`server/domain/pipeline/`, one table) creates a `DIRECT` application at `NEW`; scoped candidate and vacancy reads under row locks (404), `can(application.create)` (403), owner rule and body (400), guards `VACANCY_NOT_OPEN` / `CANDIDATE_VERTICAL_MISMATCH` / `ACTIVE_APPLICATION_IN_GROUP` (409), idempotency key, event `application.created`, audit, candidate `last_activity_at`.

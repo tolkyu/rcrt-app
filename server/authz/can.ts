@@ -28,14 +28,19 @@ type AppFacts = Omit<ApplicationRef, 'type'>;
 const reached = (stage: Stage, floor: Stage) =>
   stageOrdinal(stage) >= stageOrdinal(floor);
 
-function applicationMatches(scope: Scope, me: UserId, app: AppFacts): boolean {
+function applicationMatches(
+  scope: Scope,
+  me: UserId,
+  app: AppFacts,
+  ownerOnly = false,
+): boolean {
   switch (scope.kind) {
     case 'VERTICAL':
       return true;
     case 'VERTICAL_FROM_STAGE':
       return reached(app.maxStageReached, scope.stage);
     case 'OWN':
-      return app.ownerId === me || app.sourcerId === me;
+      return app.ownerId === me || (!ownerOnly && app.sourcerId === me);
     case 'SUBMITTED_TO_ME':
       return (
         app.teamLeadId === me && reached(app.maxStageReached, 'SUBMITTED_TO_TL')
@@ -50,6 +55,7 @@ function scopeMatches(
   me: UserId,
   resource: ResourceRef,
   allowed: readonly VerticalId[],
+  write: boolean,
 ): boolean {
   switch (resource.type) {
     case 'settings':
@@ -65,7 +71,7 @@ function scopeMatches(
       if (scope.kind === 'VERTICAL') return true;
       return scope.kind === 'OWN' && resource.recipientId === me;
     case 'application':
-      return applicationMatches(scope, me, resource);
+      return applicationMatches(scope, me, resource, write);
     case 'vacancy':
       switch (scope.kind) {
         case 'VERTICAL':
@@ -133,13 +139,14 @@ function grantMatches(
   grant: ResolvedGrant,
   ctx: AuthContext,
   resource: ResourceRef,
+  write: boolean,
 ): boolean {
   if (grant.scope.kind === 'GLOBAL') return true;
   const verticals = resourceVerticals(resource);
   if (!verticals || grant.verticalIds === 'ALL') return false;
   const allowed = grant.verticalIds;
   if (!verticals.some((id) => allowed.includes(id))) return false;
-  return scopeMatches(grant.scope, ctx.userId, resource, allowed);
+  return scopeMatches(grant.scope, ctx.userId, resource, allowed, write);
 }
 
 function evaluate(
@@ -163,8 +170,9 @@ function evaluate(
     resource.type === 'candidate'
       ? { ...resource, applications: [] }
       : resource;
+  const { write } = PERMISSIONS[permission];
   return (ctx.grants.get(permission) ?? []).some((grant) =>
-    grantMatches(grant, ctx, subject),
+    grantMatches(grant, ctx, subject, write),
   );
 }
 

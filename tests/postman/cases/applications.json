@@ -170,5 +170,250 @@
     "details": {
       "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781"
     }
+  },
+  {
+    "operation": "rejectApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-reject-application-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "DUPLICATE"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "rejectApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-reject-application-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "rejectApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-reject-application-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "DUPLICATE"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "rejectApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR cannot close an application",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-reject-application-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "DUPLICATE"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "rejectApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Team Lead cannot close an application",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-reject-application-0005"
+    },
+    "body": {},
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "rejectApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for the Head Recruiter",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-reject-application-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "DUPLICATE"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "rejectApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-reject-application-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "DUPLICATE"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "rejectApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-reject-application-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "DUPLICATE",
+      "stage": "NEW"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "rejectApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a lower-case reason code is a field error",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-reject-application-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "duplicate"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.reasonCode",
+        "code": "invalid_format"
+      }
+    ]
+  },
+  {
+    "operation": "withdrawApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-withdraw-application-0010"
+    },
+    "body": {
+      "expectedVersion": 1
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "withdrawApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-withdraw-application-0011"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "withdrawApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR cannot withdraw an application",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-withdraw-application-0012"
+    },
+    "body": {
+      "expectedVersion": 1
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "withdrawApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for the Head Recruiter",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-withdraw-application-0013"
+    },
+    "body": {
+      "expectedVersion": 1
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "withdrawApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a reason code is refused on a withdrawal",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-withdraw-application-0014"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "DUPLICATE"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
   }
 ]
