@@ -81,6 +81,22 @@ export async function chooseFilter(
   await expect(sheet).toBeHidden();
 }
 
+export async function setPoolOnly(page: Page, isMobile: boolean, on: boolean) {
+  if (!isMobile) {
+    const box = page.getByLabel(text.filterPool);
+    await (on ? box.check() : box.uncheck());
+    return;
+  }
+  await filtersButton(page).click();
+  const sheet = filterSheet(page);
+  const box = sheet.getByLabel(text.filterPool);
+  await (on ? box.check() : box.uncheck());
+  await sheet
+    .getByRole('button', { name: text.filtersSheet.apply, exact: true })
+    .click();
+  await expect(sheet).toBeHidden();
+}
+
 export async function expectFilter(
   page: Page,
   isMobile: boolean,
