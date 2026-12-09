@@ -54,9 +54,7 @@ export async function searchEverywhere(
       : [],
   ]);
   return {
-    candidates: candidates.flatMap(({ fullName, ...rest }) =>
-      fullName === null ? [] : [{ ...rest, fullName }],
-    ),
+    candidates,
     vacancies: vacancies.map(({ publicNo, ...vacancy }) => ({
       ...vacancy,
       number: formatVacancyNumber(BigInt(publicNo)),

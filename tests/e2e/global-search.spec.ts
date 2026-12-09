@@ -1,5 +1,6 @@
 import { expect, test, type Request } from '@playwright/test';
 import { checkAccessibility } from '../support/accessibility';
+import { searchBox } from '../support/candidate-list';
 import { sessionFile } from '../support/e2e-session';
 import {
   openPalette,
@@ -113,8 +114,82 @@ test.describe('head.recruiter.gambling@demo', () => {
     await openHydrated(page, '/candidates');
     await openPalette(page, isMobile);
     await searchFor(page, 'цццццццц');
-    await expect(palette(page).getByText(text.empty)).toBeVisible();
+    await expect(
+      palette(page).getByRole('status').getByText(text.empty),
+    ).toBeVisible();
     await expect(palette(page).getByRole('option')).toHaveCount(0);
+  });
+
+  test('the hint and the loading text are announced in the status region [STORY-UI-03-1]', async ({
+    page,
+    isMobile,
+  }) => {
+    await openHydrated(page, '/candidates');
+    await openPalette(page, isMobile);
+    await expect(
+      palette(page).getByRole('status').getByText(text.hint),
+    ).toBeVisible();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/v1/search', async (route) => {
+      await held;
+      await route.fallback().catch(() => undefined);
+    });
+    await searchFor(page, 'бондаренко');
+    await expect(
+      palette(page).getByRole('status').getByText(text.loading),
+    ).toBeVisible();
+    release();
+    await expect(
+      palette(page).getByRole('option', { name: CANDIDATE }),
+    ).toBeVisible();
+  });
+
+  test('a newer query aborts the older request and its late answer never shows [STORY-UI-03-1]', async ({
+    page,
+    isMobile,
+  }) => {
+    const failures: string[] = [];
+    page.on('requestfailed', (request) => {
+      if (request.url().includes('/api/v1/search'))
+        failures.push(request.failure()?.errorText ?? '');
+    });
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/v1/search', async (route) => {
+      if (route.request().postDataJSON()?.q === 'бондаренко') {
+        await held;
+        await route.fallback().catch(() => undefined);
+        return;
+      }
+      await route.fallback();
+    });
+    await openHydrated(page, '/candidates');
+    await openPalette(page, isMobile);
+    const first = page.waitForRequest(
+      (request) =>
+        request.url().includes('/api/v1/search') &&
+        request.postDataJSON()?.q === 'бондаренко',
+    );
+    await searchFor(page, 'бондаренко');
+    await first;
+    await searchFor(page, 'Медіабаєр');
+    await expect(
+      palette(page).getByRole('group', { name: text.vacancies }),
+    ).toBeVisible();
+    await expect.poll(() => failures).toContain('net::ERR_ABORTED');
+    release();
+    await page.waitForTimeout(500);
+    await expect(
+      palette(page).getByRole('group', { name: text.candidates }),
+    ).toHaveCount(0);
+    await expect(
+      palette(page).getByRole('group', { name: text.vacancies }),
+    ).toBeVisible();
   });
 
   test('429 and a network failure give an inline retry and the palette stays usable [STORY-UI-03-1]', async ({
@@ -180,20 +255,63 @@ test.describe('head.recruiter.gambling@demo', () => {
     await expect(palette(page)).toHaveCount(1);
   });
 
-  test('the shortcut is ignored while another dialog is open', async ({
+  test('the shortcut is ignored only while a modal dialog is open [STORY-UI-03-1]', async ({
     page,
     isMobile,
   }) => {
     test.skip(isMobile, 'a hardware keyboard shortcut');
     await openHydrated(page, '/candidates');
-    await page.evaluate(() => {
-      const dialog = document.createElement('div');
-      dialog.setAttribute('role', 'dialog');
-      dialog.id = 'foreign-dialog';
-      document.body.append(dialog);
-    });
+    const addForeign = (attributes: Record<string, string>) =>
+      page.evaluate((attrs) => {
+        const element = document.createElement('div');
+        element.id = 'foreign-layer';
+        for (const [name, value] of Object.entries(attrs))
+          element.setAttribute(name, value);
+        document.body.append(element);
+      }, attributes);
+    const removeForeign = () =>
+      page.evaluate(() => document.getElementById('foreign-layer')?.remove());
+    const modals: Record<string, string>[] = [
+      { role: 'alertdialog' },
+      { role: 'dialog', 'aria-modal': 'true' },
+      { 'data-slot': 'sheet-content' },
+    ];
+    for (const modal of modals) {
+      await addForeign(modal);
+      await page.keyboard.press('Control+KeyK');
+      await expect(palette(page)).toHaveCount(0);
+      await removeForeign();
+    }
+    await addForeign({ role: 'dialog' });
     await page.keyboard.press('Control+KeyK');
-    await expect(palette(page)).toHaveCount(0);
+    await expect(paletteInput(page)).toBeFocused();
+  });
+
+  test('Cmd+K moves focus into the palette, Tab stays inside it and Escape returns focus to the opener [STORY-UI-03-1]', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'a hardware keyboard shortcut');
+    await openHydrated(page, '/candidates');
+    const opener = searchBox(page);
+    await opener.focus();
+    await page.keyboard.press('Meta+KeyK');
+    await expect(paletteInput(page)).toBeFocused();
+    await searchFor(page, 'бондаренко');
+    await expect(
+      palette(page).getByRole('option', { name: CANDIDATE }),
+    ).toBeVisible();
+    const inside = () =>
+      palette(page).evaluate((element) =>
+        element.contains(document.activeElement),
+      );
+    for (let step = 0; step < 6; step += 1) {
+      await page.keyboard.press(step % 2 ? 'Shift+Tab' : 'Tab');
+      expect(await inside()).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(palette(page)).toBeHidden();
+    await expect(opener).toBeFocused();
   });
 });
 

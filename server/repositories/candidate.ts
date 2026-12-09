@@ -1,4 +1,14 @@
-import { and, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import {
@@ -373,7 +383,7 @@ export async function findCandidateByKeys(
 
 export interface PaletteCandidateRow {
   readonly id: string;
-  readonly fullName: string | null;
+  readonly fullName: string;
   readonly currentTitle: string | null;
   readonly currentCompany: string | null;
 }
@@ -401,12 +411,12 @@ export function paletteCandidatesQuery(
   return db
     .select({
       id: candidate.id,
-      fullName: candidate.fullName,
+      fullName: sql<string>`${candidate.fullName}`,
       currentTitle: candidate.currentTitle,
       currentCompany: candidate.currentCompany,
     })
     .from(candidate)
-    .where(and(input.scope, input.search))
+    .where(and(input.scope, input.search, isNotNull(candidate.fullName)))
     .orderBy(...similarity, desc(candidate.lastActivityAt), desc(candidate.id))
     .limit(input.limit);
 }

@@ -168,30 +168,33 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
               <span className="text-sm font-medium">{tCommon('close')}</span>
             </DialogPrimitive.Close>
           </div>
-          <div
-            role="status"
-            aria-live="polite"
-            className="text-muted-foreground px-4 text-sm empty:hidden"
-          >
-            {items.length > 0 && (
-              <span className="sr-only">
-                {t('found', { count: items.length })}
-              </span>
-            )}
-          </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            {hint && (
-              <p className="text-muted-foreground px-4 py-6 text-sm">{hint}</p>
-            )}
-            {loading && (
-              <p className="text-muted-foreground flex items-center gap-2 px-4 py-6 text-sm">
-                <Loader2
-                  className="size-4 animate-spin motion-reduce:animate-none"
-                  aria-hidden="true"
-                />
-                {t('loading')}
-              </p>
-            )}
+            <div role="status" aria-live="polite">
+              {items.length > 0 && (
+                <span className="sr-only">
+                  {t('found', { count: items.length })}
+                </span>
+              )}
+              {hint && (
+                <p className="text-muted-foreground px-4 py-6 text-sm">
+                  {hint}
+                </p>
+              )}
+              {loading && (
+                <p className="text-muted-foreground flex items-center gap-2 px-4 py-6 text-sm">
+                  <Loader2
+                    className="size-4 animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                  {t('loading')}
+                </p>
+              )}
+              {showEmpty && (
+                <p className="text-muted-foreground px-4 py-6 text-sm">
+                  {t('empty')}
+                </p>
+              )}
+            </div>
             {query.isError && ready && !settling && (
               <div className="flex flex-col items-start gap-3 px-4 py-6 text-sm">
                 <p role="alert" className="text-foreground">
@@ -205,11 +208,6 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
                   {t('retry')}
                 </button>
               </div>
-            )}
-            {showEmpty && (
-              <p className="text-muted-foreground px-4 py-6 text-sm">
-                {t('empty')}
-              </p>
             )}
             <div
               id={listId}

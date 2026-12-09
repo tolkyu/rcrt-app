@@ -11,18 +11,28 @@ import {
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { LoadBoundary } from '@/components/ui/load-boundary';
+import { SearchLoadFailed, SearchLoading } from './search-states';
 
 const loadPalette = () => import('./search-palette');
-const SearchPalette = lazy(() =>
-  loadPalette().then((module) => ({ default: module.SearchPalette })),
-);
+const createPalette = () =>
+  lazy(() =>
+    loadPalette().then((module) => ({ default: module.SearchPalette })),
+  );
 
 const preload = () => void loadPalette().catch(() => undefined);
 
+const MODAL_SELECTOR = [
+  '[role="alertdialog"]',
+  '[role="dialog"][aria-modal="true"]',
+  '[data-slot="dialog-content"]',
+  '[data-slot="alert-dialog-content"]',
+  '[data-slot="sheet-content"]',
+].join(',');
+
 const insideOtherModal = () =>
-  Array.from(
-    document.querySelectorAll('[role="dialog"], [role="alertdialog"]'),
-  ).some((dialog) => dialog.getAttribute('data-slot') !== 'search-palette');
+  Array.from(document.querySelectorAll(MODAL_SELECTOR)).some(
+    (dialog) => dialog.getAttribute('data-slot') !== 'search-palette',
+  );
 
 const subscribeNothing = () => () => undefined;
 const isApplePlatform = () => /Mac|iPhone|iPad/.test(navigator.platform);
@@ -30,6 +40,7 @@ const isApplePlatform = () => /Mac|iPhone|iPad/.test(navigator.platform);
 export function GlobalSearch() {
   const t = useTranslations('shell.search');
   const [open, setOpen] = useState(false);
+  const [Palette, setPalette] = useState(createPalette);
   const mac = useSyncExternalStore(
     subscribeNothing,
     isApplePlatform,
@@ -66,6 +77,8 @@ export function GlobalSearch() {
         aria-label={t('open')}
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
+        onPointerDown={preload}
+        onFocus={preload}
         onClick={() => setOpen(true)}
       >
         <Search className="size-5" aria-hidden="true" />
@@ -75,6 +88,7 @@ export function GlobalSearch() {
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
         onPointerEnter={preload}
+        onPointerDown={preload}
         onFocus={preload}
         onClick={() => setOpen(true)}
         className="border-border bg-surface-muted text-muted-foreground hover:bg-surface-muted/70 hidden h-10 w-80 items-center gap-2 rounded-lg border px-3 text-sm xl:flex"
@@ -89,9 +103,17 @@ export function GlobalSearch() {
         </kbd>
       </button>
       {open && (
-        <LoadBoundary fallback={null} onError={() => setOpen(false)}>
-          <Suspense fallback={null}>
-            <SearchPalette onClose={() => setOpen(false)} />
+        <LoadBoundary
+          fallback={
+            <SearchLoadFailed
+              onClose={() => setOpen(false)}
+              onReload={() => window.location.reload()}
+            />
+          }
+          onError={() => setPalette(createPalette)}
+        >
+          <Suspense fallback={<SearchLoading />}>
+            <Palette onClose={() => setOpen(false)} />
           </Suspense>
         </LoadBoundary>
       )}
