@@ -816,6 +816,14 @@ const groups2 = [
           'Кандидати — на телефоні фільтри відкриваються в нижній панелі',
       },
       {
+        file: '68-admin-candidates-pool-only',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Кандидати — «Лише резерв»: лише кандидати без активної кандидатури, у кожному рядку позначка «Резерв»',
+      },
+      {
         file: '67-admin-candidates-closed',
         label: 'адміністратор',
         dir: VAC,

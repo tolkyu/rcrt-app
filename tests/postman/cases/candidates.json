@@ -62,6 +62,52 @@
   },
   {
     "operation": "listCandidates",
+    "name": "HR cannot filter by the pool",
+    "as": "hr",
+    "query": {
+      "poolOnly": "true"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "poolOnly",
+        "code": "not_available"
+      }
+    ]
+  },
+  {
+    "operation": "listCandidates",
+    "name": "Head Recruiter lists the pool of his vertical",
+    "as": "head_recruiter_gambling",
+    "query": {
+      "poolOnly": "true"
+    },
+    "status": 200,
+    "script": "candidates-pool-head"
+  },
+  {
+    "operation": "listCandidates",
+    "name": "Recruiter in Крипто lists only his own vertical pool",
+    "as": "recruiter_crypto",
+    "query": {
+      "poolOnly": "true"
+    },
+    "status": 200,
+    "script": "candidates-pool-recruiter-crypto"
+  },
+  {
+    "operation": "listCandidates",
+    "name": "Finance gets 404 with the pool filter",
+    "as": "finance",
+    "query": {
+      "poolOnly": "true"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listCandidates",
     "name": "HR reads only candidates that reached Polygraph",
     "as": "hr",
     "status": 200,
