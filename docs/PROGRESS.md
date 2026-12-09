@@ -4,7 +4,7 @@
 
 - Owner decision D160 (CAND-03, STORY-CAND-03-2): a candidate whose latest application ended `PROBATION_PASSED` is no longer «Резерв» and is not listed under «Лише резерв». `PROBATION_FAILED`, `REJECTED` and `WITHDRAWN` stay in the pool; a newer ended application returns the candidate to the pool, a soft-deleted one is ignored.
 - One predicate `inTalentPool` in `candidateListQuery` and the card query drives the filter and both status labels: two anti-joins (no active application, latest non-deleted application not passed) instead of an `or`, which the planner could not turn into anti-joins. No migration; the plan test keeps `application_active_in_group_uq` and the 150 ms budget for the pool filter.
-- Tests: pool and list integration suites updated, plan test mirrors the new predicate. OpenAPI description of `poolOnly` updated. The «Резерв» badge of Ольга Ковальчук leaves the `60-*` list screenshots (Admin, Head Recruiter, Recruiter).
+- Tests: pool and list integration suites updated, plan test mirrors the new predicate. OpenAPI description of `poolOnly` updated. The «Резерв» badge of Ольга Ковальчук leaves the `60-*` list screenshots (Admin, Head Recruiter, Recruiter; re-captured on an isolated stack, 12 PNGs in `phase-2` and `latest`): her row now reads «Немає доступних кандидатур» because the list chips show active applications only. Open UX question for the owner: show a passed-probation chip for a hired candidate. The probation day count in the list uses the wall clock, so the Ігор Бондаренко line in these PNGs changes every day (pre-existing).
 
 ## C5a talent pool rule proven — 2026-12-08
 
