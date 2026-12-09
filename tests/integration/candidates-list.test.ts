@@ -1,7 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
 import {
   candidateListQuerySchema,
   candidateSearchBodySchema,
@@ -10,9 +8,7 @@ import {
 import { buildAuthContext } from '../../server/authz/context';
 import type { UserId } from '../../server/authz/types';
 import type { RequestContext } from '../../server/context/request-context';
-import * as schema from '../../server/db/schema';
 import { rateLimitSecret } from '../../server/config/runtime';
-import { fixedClock } from '../../server/domain/clock';
 import { NotFoundError, UnauthenticatedError } from '../../server/http/errors';
 import { sealCandidateCursor } from '../../server/security/candidate-cursor';
 import {
@@ -25,55 +21,22 @@ import {
   demoCandidateId,
   seedDemoCandidates,
 } from '../../server/db/seed/candidates';
-import {
-  DEMO_USERS,
-  DEMO_VERTICALS,
-  demoId,
-  seedDemo,
-} from '../../server/db/seed/index';
+import { DEMO_VERTICALS, demoId, seedDemo } from '../../server/db/seed/index';
 import {
   demoVacancyId,
   seedDemoVacancies,
 } from '../../server/db/seed/vacancies';
+import { candidateContextFactory } from './candidate-context';
 import { createTemporaryDatabase } from './temporary-database';
 
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
-const appDb = () => drizzle(db.runtime, { schema });
 const G = DEMO_VERTICALS.gambling;
 const C = DEMO_VERTICALS.crypto;
 const userId = (email: string) => demoId(`user:${email}`);
 const keyOf = new Map(
   DEMO_CANDIDATES.map((c) => [demoCandidateId(c.key), c.key]),
 );
-const BASE = new Date(FIXED_CLOCK_ISO).getTime();
-let windows = 0;
-
-type Roles = readonly { role: string; verticalId: string | null }[];
-/** Every context gets its own rate-limit minute and the same Kyiv day, so many searches never hit the 120/min cap. */
-function context(
-  email: string,
-  options: { roles?: Roles; aal?: 'aal1' | 'aal2'; as?: string } = {},
-): RequestContext {
-  const aal = options.aal ?? 'aal2';
-  const roles =
-    options.roles ?? DEMO_USERS.find((u) => u.email === email)!.roles;
-  windows += 1;
-  return {
-    requestId: randomUUID(),
-    ip: null,
-    userAgent: null,
-    mutationId: null,
-    identity: { authUserId: randomUUID(), sessionId: randomUUID(), aal },
-    auth: buildAuthContext({
-      userId: (options.as ?? userId(email)) as UserId,
-      roles,
-      aal,
-      timezone: 'Europe/Kyiv',
-    }),
-    db: appDb(),
-    clock: fixedClock(new Date(BASE + windows * 60_000)),
-  };
-}
+const context = candidateContextFactory(() => db.runtime);
 
 const keys = (page: CandidatePage) =>
   page.items.map((item) => keyOf.get(item.id) ?? item.id).sort();
