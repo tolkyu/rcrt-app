@@ -1,0 +1,68 @@
+[
+  {
+    "operation": "searchEverywhere",
+    "name": "no token",
+    "as": null,
+    "body": {
+      "q": "Бондаренко"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "searchEverywhere",
+    "name": "Head Recruiter finds a candidate by phone",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "q": "+38 000 000 0001"
+    },
+    "status": 200,
+    "script": "search-candidate-by-phone"
+  },
+  {
+    "operation": "searchEverywhere",
+    "name": "Team Lead gets nothing by phone",
+    "as": "tl_vasyl",
+    "body": {
+      "q": "380000000001"
+    },
+    "status": 200,
+    "script": "search-empty"
+  },
+  {
+    "operation": "searchEverywhere",
+    "name": "Head Recruiter finds vacancies by title",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "q": "Медіабаєр"
+    },
+    "status": 200,
+    "script": "search-vacancies-by-title"
+  },
+  {
+    "operation": "searchEverywhere",
+    "name": "a query shorter than 3 characters",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "q": "Іг"
+    },
+    "status": 400,
+    "code": "SEARCH_QUERY_TOO_SHORT",
+    "errors": [
+      {
+        "path": "body.q",
+        "code": "too_short"
+      }
+    ]
+  },
+  {
+    "operation": "searchEverywhere",
+    "name": "Finance has no search access",
+    "as": "finance",
+    "body": {
+      "q": "Бондаренко"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  }
+]

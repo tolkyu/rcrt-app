@@ -318,7 +318,7 @@ test('navigation follows the viewport: sidebar rail on desktop, bottom nav on mo
   page,
   isMobile,
 }) => {
-  await page.goto('/profile');
+  await openHydrated(page, '/profile');
   const bottomNav = page.getByRole('navigation', {
     name: t.shell.mobileNav,
     exact: true,

@@ -6,6 +6,7 @@ import {
 } from '../../lib/schemas/candidate-possible-duplicate';
 import type { DbExecutor } from '../db';
 import { candidate } from '../db/schema';
+import { trigramSchemaOf } from './trigram-schema';
 
 export const NAME_SIMILARITY_THRESHOLD = 0.6;
 export const PHONE_SUFFIX_LENGTH = 7;
@@ -23,25 +24,6 @@ export interface PossibleDuplicateRow {
   readonly currentTitle: string | null;
   readonly currentCompany: string | null;
   readonly matchedOn: (typeof POSSIBLE_DUPLICATE_SIGNALS)[number][];
-}
-
-let trigramSchema: Promise<string> | null = null;
-
-function trigramSchemaOf(db: DbExecutor): Promise<string> {
-  trigramSchema ??= db
-    .execute<{ name: string }>(
-      sql`select n.nspname as name from pg_catalog.pg_extension e join pg_catalog.pg_namespace n on n.oid = e.extnamespace where e.extname = 'pg_trgm'`,
-    )
-    .then((rows) => {
-      const name = rows[0]?.name;
-      if (!name) throw new Error('pg_trgm is not installed');
-      return name;
-    })
-    .catch((error: unknown) => {
-      trigramSchema = null;
-      throw error;
-    });
-  return trigramSchema;
 }
 
 const slugOf = (linkedinNormalized: string) =>
