@@ -272,14 +272,27 @@ describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => 
     ]);
   });
 
-  it('works through more than one batch and resumes after the time budget', async () => {
+  it('works through more than one batch', async () => {
     const at = nextDay();
     const files = await Promise.all(
       Array.from({ length: 230 }, () => insertFile({ status: 'REJECTED' })),
     );
-    let calls = 0;
+    await expect(
+      runFilesCleanup(appDb(), clockAt(at), storage),
+    ).resolves.toMatchObject({
+      status: 'SUCCEEDED',
+      stats: { removedObjects: 230 },
+    });
+    expect(files.every((file) => !has(file))).toBe(true);
+  });
+
+  it('stops inside a batch when the time budget is spent and resumes on the retry', async () => {
+    const at = nextDay();
+    const files = await Promise.all(
+      Array.from({ length: 230 }, () => insertFile({ status: 'REJECTED' })),
+    );
     const slow: Clock = {
-      now: () => new Date(at.getTime() + (calls += 1) * 20_000),
+      now: () => new Date(at.getTime() + storage.removed.length * 1000),
     };
     const first = await runFilesCleanup(appDb(), slow, storage);
     expect(first).toMatchObject({ status: 'FAILED' });
@@ -287,8 +300,8 @@ describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => 
       { status: 'FAILED', errorCode: 'TIME_BUDGET' },
     ]);
     const done = files.filter((file) => !has(file)).length;
-    expect(done).toBeGreaterThanOrEqual(100);
-    expect(done).toBeLessThan(230);
+    expect(done).toBeGreaterThan(0);
+    expect(done).toBeLessThan(100);
     await expect(
       runFilesCleanup(appDb(), clockAt(at), storage),
     ).resolves.toMatchObject({ status: 'SUCCEEDED' });
@@ -296,6 +309,31 @@ describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => 
     const open = await db.admin`select count(*)::int as n from app.file_object
       where status = 'REJECTED' and storage_deleted_at is null`;
     expect(open[0]?.n).toBe(0);
+  });
+
+  it('stops the batch at the first storage outage instead of trying every object', async () => {
+    const at = nextDay();
+    const files = await Promise.all(
+      Array.from({ length: 5 }, () => insertFile({ status: 'REJECTED' })),
+    );
+    storage.failRemoves = true;
+    await expect(
+      runFilesCleanup(appDb(), clockAt(at), storage),
+    ).resolves.toEqual({
+      status: 'FAILED',
+      stats: { expiredPending: 0, removedObjects: 0, failedObjects: 1 },
+    });
+    expect(await runsOf()).toMatchObject([
+      { status: 'FAILED', errorCode: 'STORAGE_UNAVAILABLE' },
+    ]);
+    storage.failRemoves = false;
+    await expect(
+      runFilesCleanup(appDb(), clockAt(at), storage),
+    ).resolves.toMatchObject({
+      status: 'SUCCEEDED',
+      stats: { removedObjects: 5 },
+    });
+    expect(files.every((file) => !has(file))).toBe(true);
   });
 
   it('marks the run failed when the job crashes and lets the retry finish it', async () => {

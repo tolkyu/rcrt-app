@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import type { DbExecutor } from '../db';
 import { pgErrorInfo } from '../db/errors';
-import { application, candidate, vacancy } from '../db/schema';
+import { application, candidate, rejectionReason, vacancy } from '../db/schema';
 
 const applicationColumns = {
   id: application.id,
@@ -150,4 +150,103 @@ export async function touchCandidateActivity(
       lastActivityAt: sql`greatest(${candidate.lastActivityAt}, ${at.toISOString()}::timestamptz)`,
     })
     .where(eq(candidate.id, candidateId));
+}
+
+export async function findApplicationCandidateId(
+  db: DbExecutor,
+  scope: SQL,
+  applicationId: string,
+) {
+  const [row] = await db
+    .select({ candidateId: application.candidateId })
+    .from(application)
+    .where(and(eq(application.id, applicationId), scope))
+    .limit(1);
+  return row?.candidateId ?? null;
+}
+
+export async function lockCandidateRow(db: DbExecutor, candidateId: string) {
+  const [row] = await db
+    .select({ id: candidate.id })
+    .from(candidate)
+    .where(eq(candidate.id, candidateId))
+    .for('no key update')
+    .limit(1);
+  return row ?? null;
+}
+
+export async function lockApplicationForClose(
+  db: DbExecutor,
+  applicationId: string,
+  scopes: { readonly read: SQL; readonly write: SQL },
+) {
+  const [row] = await db
+    .select({
+      ...applicationColumns,
+      canWrite: sql<boolean>`coalesce(${scopes.write}, false)`,
+    })
+    .from(application)
+    .where(and(eq(application.id, applicationId), scopes.read))
+    .for('update');
+  return row ?? null;
+}
+
+export async function findRejectionReason(db: DbExecutor, code: string) {
+  const [row] = await db
+    .select({
+      isActive: rejectionReason.isActive,
+      requiresComment: rejectionReason.requiresComment,
+    })
+    .from(rejectionReason)
+    .where(eq(rejectionReason.code, code))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function closeApplicationRow(
+  db: DbExecutor,
+  close: {
+    readonly id: string;
+    readonly expectedVersion: number;
+    readonly stage: 'REJECTED' | 'WITHDRAWN';
+    readonly reasonCode: string | null;
+    readonly closedBy: string;
+    readonly now: Date;
+  },
+) {
+  const [row] = await db
+    .update(application)
+    .set({
+      stage: close.stage,
+      closedReasonCode: close.reasonCode,
+      closedAt: close.now,
+      closedBy: close.closedBy,
+      stageEnteredAt: close.now,
+      lastActivityAt: close.now,
+      updatedAt: close.now,
+      version: sql`${application.version} + 1`,
+    })
+    .where(
+      and(
+        eq(application.id, close.id),
+        eq(application.version, close.expectedVersion),
+        eq(application.stage, 'NEW'),
+        isNull(application.deletedAt),
+      ),
+    )
+    .returning(applicationColumns);
+  return row ?? null;
+}
+
+export async function findReadableApplication(
+  db: DbExecutor,
+  scope: SQL,
+  applicationId: string,
+) {
+  const [row] = await db
+    .select(applicationColumns)
+    .from(application)
+    .where(and(eq(application.id, applicationId), scope))
+    .limit(1);
+  return row ?? null;
 }

@@ -140,6 +140,21 @@ export async function setCandidatePhoto(
   return rows.length === 1;
 }
 
+export async function candidatePhotoIs(
+  db: DbExecutor,
+  candidateId: string,
+  fileId: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: candidate.id })
+    .from(candidate)
+    .where(
+      and(eq(candidate.id, candidateId), eq(candidate.photoFileId, fileId)),
+    )
+    .limit(1);
+  return rows.length === 1;
+}
+
 export async function findReadablePhoto(
   db: DbExecutor,
   read: SQL,

@@ -1,21 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  applicationSchema,
-  createApplicationSchema,
-} from '../../lib/schemas/application';
 import * as schema from '../../server/db/schema';
-import { createRouteFactory } from '../../server/http/define-route';
-import { createApiRegistry } from '../../server/http/openapi';
 import {
   ActiveApplicationInGroupError,
   insertApplication,
 } from '../../server/repositories/application';
 import { recountStageCounts } from '../../server/repositories/vacancy-stage-count';
-import { createApplication } from '../../server/services/application-create';
-import { TEST_APP_URL } from '../support/auth-fakes';
+import {
+  addCandidate,
+  addPosition,
+  addUser,
+  addVacancy,
+  addVertical,
+  applicationsOf,
+  counts,
+  createRoute,
+  problem,
+  world,
+} from '../support/application-world';
 import { createAuthFixture } from '../support/auth-fixture';
 import { startJwksFixture } from '../unit/auth/jwks-fixture';
 
@@ -31,18 +35,6 @@ afterAll(async () => {
   await Promise.all([jwks.stop(), fixture.close(), privileged.close()]);
 });
 
-type Args = Parameters<
-  Parameters<ReturnType<typeof createAuthFixture>['run']>[0]
->[0];
-type Identity = Args['identity'];
-type Role =
-  | 'ADMIN'
-  | 'HEAD_RECRUITER'
-  | 'RECRUITER'
-  | 'HEAD_HR'
-  | 'HR'
-  | 'TEAM_LEAD'
-  | 'FINANCE';
 interface Created {
   id: string;
   candidateId: string;
@@ -55,201 +47,6 @@ interface Created {
   sourceType: string;
   version: number;
 }
-interface Problem {
-  code: string;
-  errors?: { path: string; code: string }[];
-  details?: Record<string, string>;
-}
-
-function route(args: Args, identity: Identity) {
-  const defineRoute = createRouteFactory({
-    db: () => args.ctx.db,
-    clock: args.ctx.clock,
-    appUrl: () => TEST_APP_URL,
-    registry: createApiRegistry(),
-    verifyIdentity: async () => identity,
-  });
-  const post = defineRoute(
-    {
-      method: 'POST',
-      path: '/applications',
-      operationId: 'createApplication',
-      permission: 'application.read',
-      requireGrant: 'application.create',
-      idempotent: true,
-      summary: 'Create',
-      tags: ['Applications'],
-      body: createApplicationSchema,
-      response: applicationSchema,
-      successStatus: 201,
-      errors: [403, 404, 409],
-    },
-    (ctx, { body, idempotencyKey }) =>
-      createApplication(ctx, body, idempotencyKey),
-  );
-  return (body: unknown, key: string | null = randomUUID()) =>
-    post(
-      new Request(`${TEST_APP_URL}/api/v1/applications`, {
-        method: 'POST',
-        headers: {
-          origin: TEST_APP_URL,
-          'content-type': 'application/json',
-          'x-csrf-protection': '1',
-          ...(key === null ? {} : { 'idempotency-key': key }),
-        },
-        body: JSON.stringify(body),
-      }),
-      { params: Promise.resolve({}) },
-    );
-}
-
-async function addUser(
-  args: Args,
-  role: Role,
-  verticalId: string | null,
-  options: {
-    active?: boolean;
-    activated?: boolean;
-    aal?: 'aal1' | 'aal2';
-  } = {},
-) {
-  const id = randomUUID();
-  const authUserId = randomUUID();
-  const session = await args.provider.issueSession(authUserId);
-  const now = args.ctx.clock.now();
-  const active = options.active ?? true;
-  await args.ctx.db.insert(schema.appUser).values({
-    id,
-    authUserId,
-    email: `${id}@fixture.test`,
-    fullName: `Користувач ${role}`,
-    activatedAt: options.activated === false ? null : now,
-    isActive: active,
-    deactivatedAt: active ? null : now,
-  });
-  await args.ctx.db
-    .insert(schema.userRole)
-    .values({ userId: id, role, verticalId });
-  await args.ctx.db.insert(schema.userSession).values({
-    userId: id,
-    sessionId: session.sessionId,
-    method: 'MAGIC_LINK',
-    startedAt: now,
-    lastSeenAt: now,
-    ...(options.aal === 'aal2' ? { mfaVerifiedAt: now } : {}),
-  });
-  return {
-    id,
-    identity: {
-      authUserId,
-      sessionId: session.sessionId,
-      aal: options.aal ?? 'aal1',
-    } as Identity,
-  };
-}
-
-async function addVertical(args: Args) {
-  const id = randomUUID();
-  await args.ctx.db
-    .insert(schema.vertical)
-    .values({ id, name: `Вертикаль ${id}` });
-  return id;
-}
-
-async function addPosition(args: Args, verticalId: string, createdBy: string) {
-  const id = randomUUID();
-  await args.ctx.db.insert(schema.position).values({
-    id,
-    verticalId,
-    name: `Медіабаєр ${id}`,
-    nameKey: `mediabayer-${id}`,
-    createdBy,
-  });
-  return id;
-}
-
-async function addVacancy(
-  args: Args,
-  values: {
-    verticalId: string;
-    positionId: string | null;
-    createdBy: string;
-  } & Partial<typeof schema.vacancy.$inferInsert>,
-) {
-  const id = randomUUID();
-  const now = args.ctx.clock.now();
-  const status = values.status ?? 'OPEN';
-  await args.ctx.db.insert(schema.vacancy).values({
-    id,
-    title: 'Медіабаєр — Facebook',
-    recruiterInitiated: true,
-    status,
-    openedAt: status === 'DRAFT' ? null : now,
-    ...(status === 'FILLED' || status === 'CANCELLED'
-      ? { closedAt: now, cancelledAt: status === 'CANCELLED' ? now : null }
-      : {}),
-    ...values,
-  });
-  return id;
-}
-
-async function addCandidate(
-  args: Args,
-  values: {
-    verticalId: string;
-    sourcerId: string;
-  } & Partial<typeof schema.candidate.$inferInsert>,
-) {
-  const id = randomUUID();
-  await args.ctx.db.insert(schema.candidate).values({
-    id,
-    fullName: 'Катерина Бойко',
-    searchName: 'катерина бойко',
-    ownerId: values.sourcerId,
-    sourcerSince: new Date('2026-11-01T00:00:00Z'),
-    lastActivityAt: new Date('2026-11-01T00:00:00Z'),
-    createdBy: values.sourcerId,
-    ...values,
-  });
-  return id;
-}
-
-async function world(args: Args) {
-  const verticalId = args.user.verticalId;
-  const head = await addUser(args, 'HEAD_RECRUITER', verticalId);
-  const positionId = await addPosition(args, verticalId, head.id);
-  const vacancyId = await addVacancy(args, {
-    verticalId,
-    positionId,
-    createdBy: head.id,
-  });
-  const candidateId = await addCandidate(args, {
-    verticalId,
-    sourcerId: args.user.id,
-  });
-  return { verticalId, head, positionId, vacancyId, candidateId };
-}
-
-const problem = async (response: Response) =>
-  (await response.json()) as Problem & { requestId?: string };
-
-const applicationsOf = (args: Args, candidateId: string) =>
-  args.ctx.db
-    .select()
-    .from(schema.application)
-    .where(eq(schema.application.candidateId, candidateId));
-
-const counts = async (args: Args, vacancyId: string) =>
-  Object.fromEntries(
-    (
-      await args.ctx.db
-        .select()
-        .from(schema.vacancyStageCount)
-        .where(eq(schema.vacancyStageCount.vacancyId, vacancyId))
-        .orderBy(asc(schema.vacancyStageCount.stage))
-    ).map((row) => [row.stage, row.count]),
-  );
-
 describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D148, T01]', () => {
   it('adds the story candidate at NEW: copies the vacancy, takes the sourcer as owner, bumps activity and the NEW counter, writes event and audit', async () => {
     await fixture.run(async (args) => {
@@ -262,7 +59,7 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
         recruiterInitiated: false,
         teamLeadId: lead.id,
       });
-      const mine = route(args, args.identity);
+      const mine = createRoute(args, args.identity);
 
       const response = await mine({
         candidateId: w.candidateId,
@@ -361,7 +158,7 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
         positionId: await addPosition(args, w.verticalId, w.head.id),
         createdBy: w.head.id,
       });
-      const mine = route(args, args.identity);
+      const mine = createRoute(args, args.identity);
       const candidates = [w.candidateId];
       for (let i = 0; i < 2; i++)
         candidates.push(
@@ -382,8 +179,14 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
 
       const recount = await args.ctx.db.execute(sql`
         select a.vacancy_id as "vacancyId", a.stage, count(*)::int as count
-        from app.application a where a.deleted_at is null group by a.vacancy_id, a.stage`);
-      const stored = await args.ctx.db.select().from(schema.vacancyStageCount);
+        from app.application a where a.deleted_at is null and a.vacancy_id in (${w.vacancyId}, ${other})
+        group by a.vacancy_id, a.stage`);
+      const stored = await args.ctx.db
+        .select()
+        .from(schema.vacancyStageCount)
+        .where(
+          inArray(schema.vacancyStageCount.vacancyId, [w.vacancyId, other]),
+        );
       const key = (row: { vacancyId: string; stage: string; count: number }) =>
         `${row.vacancyId}|${row.stage}|${row.count}`;
       expect(stored.map(key).sort()).toEqual(
@@ -441,7 +244,14 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
             .startsWith('INSERT INTO "app"."vacancy_stage_count"'),
         );
       expect(backfill).toBeDefined();
-      await args.ctx.db.execute(sql.raw(backfill!));
+      await args.ctx.db.execute(
+        sql.raw(
+          backfill!.replace(
+            'WHERE "deleted_at" IS NULL',
+            `WHERE "deleted_at" IS NULL AND "vacancy_id" = '${w.vacancyId}'`,
+          ),
+        ),
+      );
       const expected = { IN_WORK: 1, NEW: 2, WITHDRAWN: 1 };
       expect(await counts(args, w.vacancyId)).toEqual(expected);
 
@@ -472,15 +282,15 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
       const body = { candidateId: w.candidateId, vacancyId: w.vacancyId };
       for (const role of ['HR', 'TEAM_LEAD', 'HEAD_HR'] as const) {
         const user = await addUser(args, role, w.verticalId);
-        const response = await route(args, user.identity)(body);
+        const response = await createRoute(args, user.identity)(body);
         expect(response.status, role).toBe(403);
         expect((await problem(response)).code).toBe('FORBIDDEN');
       }
       const finance = await addUser(args, 'FINANCE', null, { aal: 'aal2' });
-      const hidden = await route(args, finance.identity)(body);
+      const hidden = await createRoute(args, finance.identity)(body);
       expect(hidden.status).toBe(404);
       const withoutTotp = await addUser(args, 'ADMIN', null);
-      const withheld = await route(args, withoutTotp.identity)(body);
+      const withheld = await createRoute(args, withoutTotp.identity)(body);
       expect(withheld.status).toBe(401);
       expect((await problem(withheld)).code).toBe('MFA_REQUIRED');
       expect(await applicationsOf(args, w.candidateId)).toHaveLength(0);
@@ -497,13 +307,13 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
         positionId: await addPosition(args, w.verticalId, w.head.id),
         createdBy: w.head.id,
       });
-      const byHead = await route(
+      const byHead = await createRoute(
         args,
         w.head.identity,
       )({ candidateId: w.candidateId, vacancyId: w.vacancyId });
       expect(byHead.status).toBe(201);
       expect(((await byHead.json()) as Created).ownerId).toBe(args.user.id);
-      const byAdmin = await route(
+      const byAdmin = await createRoute(
         args,
         admin.identity,
       )({ candidateId: w.candidateId, vacancyId: second });
@@ -561,18 +371,18 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
         deletedBy: args.user.id,
         deleteReason: 'Тест',
       });
-      const mine = route(args, args.identity);
+      const mine = createRoute(args, args.identity);
       const attempts: [string, Response][] = [
         [
           'not my candidate',
-          await route(
+          await createRoute(
             args,
             stranger.identity,
           )({ candidateId: w.candidateId, vacancyId: w.vacancyId }),
         ],
         [
           'candidate of another vertical',
-          await route(
+          await createRoute(
             args,
             outsider.identity,
           )({ candidateId: w.candidateId, vacancyId: cryptoVacancy }),
@@ -610,9 +420,12 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
         bodies.add(JSON.stringify(rest));
       }
       expect(bodies.size).toBe(1);
-      expect(await args.ctx.db.select().from(schema.application)).toHaveLength(
-        0,
-      );
+      expect(
+        await args.ctx.db
+          .select()
+          .from(schema.application)
+          .where(eq(schema.application.verticalId, w.verticalId)),
+      ).toHaveLength(0);
     });
   });
 
@@ -644,7 +457,7 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
         positionId: await addPosition(args, w.verticalId, w.head.id),
         createdBy: w.head.id,
       });
-      const mine = route(args, args.identity);
+      const mine = createRoute(args, args.identity);
 
       const hidden = await mine({
         candidateId: colleagueCandidate,
@@ -693,7 +506,7 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
   it('refuses a vacancy that is not OPEN with 409 VACANCY_NOT_OPEN, a draft only for its author [D142]', async () => {
     await fixture.run(async (args) => {
       const w = await world(args);
-      const head = route(args, w.head.identity);
+      const head = createRoute(args, w.head.identity);
       const body = (vacancyId: string) => ({
         candidateId: w.candidateId,
         vacancyId,
@@ -715,7 +528,7 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
         createdBy: args.user.id,
         status: 'DRAFT',
       });
-      const draft = await route(args, args.identity)(body(own));
+      const draft = await createRoute(args, args.identity)(body(own));
       expect(draft.status).toBe(409);
       expect((await problem(draft)).code).toBe('VACANCY_NOT_OPEN');
       expect((await head(body(own))).status).toBe(404);
@@ -738,7 +551,7 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
         positionId: await addPosition(args, crypto, w.head.id),
         createdBy: w.head.id,
       });
-      const response = await route(
+      const response = await createRoute(
         args,
         w.head.identity,
       )({ candidateId: w.candidateId, vacancyId });
@@ -753,7 +566,7 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
   it('allows one active application per candidate and position, names the vacancy only when readable, frees the slot when the application ends [ROUTE-06]', async () => {
     await privileged.run(async (args) => {
       const w = await world(args);
-      const mine = route(args, args.identity);
+      const mine = createRoute(args, args.identity);
       const sibling = await addVacancy(args, {
         verticalId: w.verticalId,
         positionId: w.positionId,
@@ -847,7 +660,7 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
     await fixture.run(async (args) => {
       const w = await world(args);
       const verticalId = w.verticalId;
-      const head = route(args, w.head.identity);
+      const head = createRoute(args, w.head.identity);
       const vacancy = async () =>
         addVacancy(args, {
           verticalId,
@@ -938,7 +751,7 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
   it('rejects client-set stage, source, sourcer and malformed ids before any lookup [strict body]', async () => {
     await fixture.run(async (args) => {
       const w = await world(args);
-      const mine = route(args, args.identity);
+      const mine = createRoute(args, args.identity);
       const base = { candidateId: w.candidateId, vacancyId: w.vacancyId };
       for (const extra of [
         { stage: 'POLYGRAPH' },
@@ -963,7 +776,7 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
   it('replays by Idempotency-Key into one application, refuses a reused key with another body and a missing key, and does not keep a key of a refused request', async () => {
     await fixture.run(async (args) => {
       const w = await world(args);
-      const mine = route(args, args.identity);
+      const mine = createRoute(args, args.identity);
       const body = { candidateId: w.candidateId, vacancyId: w.vacancyId };
       const key = randomUUID();
       const first = (await (await mine(body, key)).json()) as Created;
@@ -1004,7 +817,7 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
         sourcerId: args.user.id,
       });
       const retryKey = randomUUID();
-      const head = route(args, w.head.identity);
+      const head = createRoute(args, w.head.identity);
       expect(
         (await head({ candidateId: second, vacancyId: onHold }, retryKey))
           .status,

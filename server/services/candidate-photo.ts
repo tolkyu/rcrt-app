@@ -41,6 +41,7 @@ import {
   markFileRejected,
 } from '../repositories/candidate-file';
 import {
+  candidatePhotoIs,
   findReadablePhoto,
   insertPendingPhoto,
   insertReadyPhoto,
@@ -161,6 +162,9 @@ async function refuseUpload(
 
 class StaleUpload extends Error {}
 
+const mayBeLive = (ctx: RequestContext, candidateId: string, fileId: string) =>
+  candidatePhotoIs(ctx.db, candidateId, fileId).catch(() => true);
+
 export async function completePhoto(
   ctx: RequestContext,
   file: PendingPhoto,
@@ -258,7 +262,7 @@ export async function completePhoto(
     if (error instanceof StaleUpload) return refuse('stale_version');
     throw error;
   } finally {
-    if (!committed && cleanKey)
+    if (!committed && cleanKey && !(await mayBeLive(ctx, target.id, cleanId)))
       await storage.remove(PHOTO_BUCKET, cleanKey).catch(() => undefined);
   }
 }

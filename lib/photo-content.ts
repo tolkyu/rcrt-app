@@ -1,5 +1,5 @@
 export const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
-export const PHOTO_MAX_PIXELS = 40_000_000;
+export const PHOTO_MAX_PIXELS = 25_000_000;
 export const PHOTO_MAX_EDGE = 1024;
 export const PHOTO_SNIFF_BYTES = 12;
 export const PHOTO_CACHE_SECONDS = 60;

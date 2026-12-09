@@ -153,6 +153,27 @@ test.describe('admin@demo states', () => {
     });
   });
 
+  test('captures the list narrowed to the talent pool [SHOT-01..03, STORY-CAND-03-2]', async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    await freezeClock(page);
+    await forEachTheme(page, async (theme) => {
+      await openList(page, isMobile, '/candidates?pool=1');
+      const pool = await apiCandidates(page, 'poolOnly=true');
+      await expect(candidateRows(page, isMobile)).toHaveCount(pool.length);
+      if (isMobile) await expect(filtersButton(page)).toHaveText(/\(1\)/);
+      else await expect(page.getByLabel(text.filterPool)).toBeChecked();
+      await checkAccessibility(page, testInfo);
+      await captureScreen(
+        page,
+        testInfo,
+        shotName(testInfo, '68-admin-candidates-pool-only', theme),
+        'phase-2',
+      );
+    });
+  });
+
   test('captures the rate limit and the load error [SHOT-01..03]', async ({
     page,
     isMobile,

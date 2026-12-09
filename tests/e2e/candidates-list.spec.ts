@@ -16,6 +16,7 @@ import {
   problem,
   resultsRegion,
   searchBox,
+  setPoolOnly,
   shownNames,
   text,
   TOO_SHORT_HINT,
@@ -101,6 +102,93 @@ for (const { user, pool, contactsSearch } of READERS) {
     });
   });
 }
+
+const POOL_READERS = READERS.filter(({ pool }) => pool);
+
+for (const { user } of POOL_READERS) {
+  test.describe(`${user} talent pool`, () => {
+    test.use({ storageState: sessionFile(user) });
+
+    test('«Лише резерв» shows exactly the pool rows of the API rule, keeps them in the URL and restores the list when cleared [STORY-CAND-03-2]', async ({
+      page,
+      isMobile,
+    }) => {
+      await openHydrated(page, '/candidates');
+      const everyone = await shownNames(page, isMobile);
+      const pool = await apiCandidates(page, 'poolOnly=true');
+      expect(pool.length).toBeGreaterThan(0);
+      expect(pool.every((item) => item.status === 'POOL')).toBe(true);
+      expect(pool.length).toBeLessThan(everyone.length);
+
+      await setPoolOnly(page, isMobile, true);
+      await expect(page).toHaveURL(/[?&]pool=1(&|$)/);
+      await expect
+        .poll(() => candidateRows(page, isMobile).count())
+        .toBe(pool.length);
+      expect(await shownNames(page, isMobile)).toEqual(
+        pool.map((item) => item.fullName),
+      );
+      await expect(
+        candidateRows(page, isMobile).filter({
+          has: page.locator('[data-slot="badge"]', {
+            hasText: text.badge.pool,
+          }),
+        }),
+      ).toHaveCount(pool.length);
+
+      await setPoolOnly(page, isMobile, false);
+      await expect(page).not.toHaveURL(/pool=1/);
+      await expect
+        .poll(() => candidateRows(page, isMobile).count())
+        .toBe(everyone.length);
+    });
+
+    test('a shared link with pool=1 opens the pool and a filter with no match says so [STORY-CAND-03-2]', async ({
+      page,
+      isMobile,
+    }) => {
+      await openHydrated(page, '/candidates?pool=1');
+      const pool = await apiCandidates(page, 'poolOnly=true');
+      expect(await shownNames(page, isMobile)).toEqual(
+        pool.map((item) => item.fullName),
+      );
+      await openHydrated(page, '/candidates?pool=1&stage=OFFER');
+      await expect(page.getByText(text.filteredEmpty.title)).toBeVisible();
+      await expect(candidateRows(page, isMobile)).toHaveCount(0);
+    });
+  });
+}
+
+test.describe('recruiter1.gambling@demo talent pool', () => {
+  test.use({ storageState: sessionFile('recruiter1.gambling@demo') });
+
+  test('lists only his own pool candidates and none of another recruiter [STORY-CAND-03-2, negative]', async ({
+    page,
+    isMobile,
+  }) => {
+    await openHydrated(page, '/candidates?pool=1');
+    const names = await shownNames(page, isMobile);
+    expect(names).toContain('Катерина Бойко');
+    expect(names).not.toContain('Владислав Гончар');
+    expect(names).not.toContain('Микита Журавель');
+  });
+});
+
+test.describe('head.recruiter.gambling@demo talent pool', () => {
+  test.use({ storageState: sessionFile('head.recruiter.gambling@demo') });
+
+  test('lists the pool of his vertical, owned by several recruiters [STORY-CAND-03-2]', async ({
+    page,
+    isMobile,
+  }) => {
+    await openHydrated(page, '/candidates?pool=1');
+    const names = await shownNames(page, isMobile);
+    expect(names).toEqual(
+      expect.arrayContaining(['Катерина Бойко', 'Владислав Гончар']),
+    );
+    expect(names).not.toContain('Микита Журавель');
+  });
+});
 
 test.describe('scope facts from the story', () => {
   test.describe('vasyl.tl@demo', () => {

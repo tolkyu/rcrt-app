@@ -816,6 +816,14 @@ const groups2 = [
           'Кандидати — на телефоні фільтри відкриваються в нижній панелі',
       },
       {
+        file: '68-admin-candidates-pool-only',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Кандидати — «Лише резерв»: лише кандидати без активної кандидатури, у кожному рядку позначка «Резерв»',
+      },
+      {
         file: '67-admin-candidates-closed',
         label: 'адміністратор',
         dir: VAC,
@@ -1226,6 +1234,33 @@ groups2.push({
       dir: VAC,
       heading: 'Заявка на вакансію — форма з діями внизу сторінки (Тімлід)',
       variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+    },
+  ],
+});
+
+groups2.push({
+  screen: 'Вакансії — картка',
+  role: 'Рекрутер',
+  roles: ['Рекрутер', 'Керівник рекрутингу', 'Адміністратор'],
+  states: [
+    {
+      file: '96-recruiter-vacancy-card-clone-action',
+      dir: VAC,
+      heading:
+        'Картка вакансії — дія «Клонувати» у шапці поруч із «Поділитися» (бачать усі, хто створює вакансії)',
+      variants: [
+        'desktop-light',
+        'desktop-dark',
+        'mobile-light',
+        'mobile-dark',
+      ],
+    },
+    {
+      file: '96-recruiter-vacancy-card-clone-pending',
+      dir: VAC,
+      heading:
+        'Картка вакансії — «Клонуємо…» під час запиту, повторне натискання не діє',
+      variants: ['desktop-light', 'mobile-light'],
     },
   ],
 });

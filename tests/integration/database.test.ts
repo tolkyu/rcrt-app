@@ -707,7 +707,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
     expect(publicGrants).toHaveLength(0);
   });
 
-  it('grants each role exactly the designed privileges on app objects, application insert, candidate edit and flag columns and activity from 0018, 0019, 0022 and 0023 [DG-17, DG-22, VIS-01, CAND-01, CAND-03, CAND-05]', async () => {
+  it('grants each role exactly the designed privileges on app objects, application insert and closing columns, candidate edit and flag columns and activity from 0018, 0019, 0022, 0023 and 0027 [DG-17, DG-22, VIS-01, CAND-01, CAND-03, CAND-05]', async () => {
     const readWrite = ['DELETE', 'INSERT', 'SELECT', 'UPDATE'];
     const appendOnly = ['INSERT', 'SELECT'];
     const noDelete = ['INSERT', 'SELECT', 'UPDATE'];
@@ -774,6 +774,14 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       left join pg_roles r on r.oid = acl.grantee
       where n.nspname = 'app' and a.attacl is not null and not a.attisdropped`;
     expect(columnAcl.map((row) => row.entry).sort()).toEqual([
+      'application.closed_at|app_rw|UPDATE',
+      'application.closed_by|app_rw|UPDATE',
+      'application.closed_reason_code|app_rw|UPDATE',
+      'application.last_activity_at|app_rw|UPDATE',
+      'application.stage_entered_at|app_rw|UPDATE',
+      'application.stage|app_rw|UPDATE',
+      'application.updated_at|app_rw|UPDATE',
+      'application.version|app_rw|UPDATE',
       'audit_log.after|app_purge|UPDATE',
       'audit_log.before|app_purge|UPDATE',
       'candidate.consent_given_on|app_rw|UPDATE',

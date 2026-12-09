@@ -67,17 +67,24 @@ describe('photo re-encoding [STORY-CAND-01-4, R-3, R-4]', () => {
     await expect(reencodePhoto(input, 'jpeg')).resolves.toBeNull();
   });
 
-  it('refuses an image over 40 megapixels', async () => {
-    const huge = await bytes(
+  const flat = (width: number, height: number) =>
+    bytes(
       sharp({
-        create: {
-          width: 7000,
-          height: 6000,
-          channels: 3,
-          background: '#000000',
-        },
+        create: { width, height, channels: 3, background: '#000000' },
       }).png({ compressionLevel: 9 }),
     );
-    await expect(reencodePhoto(huge, 'png')).resolves.toBeNull();
+
+  it('refuses an image over 25 megapixels', async () => {
+    await expect(
+      reencodePhoto(await flat(5200, 5000), 'png'),
+    ).resolves.toBeNull();
+    await expect(
+      reencodePhoto(await flat(7000, 6000), 'png'),
+    ).resolves.toBeNull();
+  });
+
+  it('accepts an image just under 25 megapixels', async () => {
+    const clean = await reencodePhoto(await flat(5000, 4900), 'png');
+    expect(clean?.mime).toBe('image/png');
   });
 });

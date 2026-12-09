@@ -1,6 +1,7 @@
 import { kyivDate } from '../../lib/kyiv-date';
 import { getDb, type DbExecutor } from '../db';
 import { systemClock, type Clock } from '../domain/clock';
+import { StorageUnavailableError } from '../http/errors';
 import { describeError, logger } from '../observability/logger';
 import {
   fileStorage,
@@ -44,6 +45,12 @@ async function cleanFiles(
   for (;;) {
     const batch = await listObjectsToRemove(db, afterId, BATCH);
     for (const file of batch) {
+      if (clock.now().getTime() > deadline)
+        return {
+          complete: false,
+          stats: { expiredPending, removedObjects, failedObjects },
+          errorCode: 'TIME_BUDGET',
+        };
       try {
         await storage.remove(file.bucket, file.storageKey);
         if (await markStorageDeleted(db, file.id, clock.now()))
@@ -58,16 +65,16 @@ async function cleanFiles(
           },
           'object removal failed',
         );
+        if (error instanceof StorageUnavailableError)
+          return {
+            complete: false,
+            stats: { expiredPending, removedObjects, failedObjects },
+            errorCode: 'STORAGE_UNAVAILABLE',
+          };
       }
     }
     afterId = batch.at(-1)?.id ?? null;
     if (batch.length < BATCH) break;
-    if (clock.now().getTime() > deadline)
-      return {
-        complete: false,
-        stats: { expiredPending, removedObjects, failedObjects },
-        errorCode: 'TIME_BUDGET',
-      };
   }
   const stats = { expiredPending, removedObjects, failedObjects };
   return failedObjects > 0

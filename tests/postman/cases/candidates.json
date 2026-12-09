@@ -62,6 +62,52 @@
   },
   {
     "operation": "listCandidates",
+    "name": "HR cannot filter by the pool",
+    "as": "hr",
+    "query": {
+      "poolOnly": "true"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "poolOnly",
+        "code": "not_available"
+      }
+    ]
+  },
+  {
+    "operation": "listCandidates",
+    "name": "Head Recruiter lists the pool of his vertical",
+    "as": "head_recruiter_gambling",
+    "query": {
+      "poolOnly": "true"
+    },
+    "status": 200,
+    "script": "candidates-pool-head"
+  },
+  {
+    "operation": "listCandidates",
+    "name": "Recruiter in Крипто lists only his own vertical pool",
+    "as": "recruiter_crypto",
+    "query": {
+      "poolOnly": "true"
+    },
+    "status": 200,
+    "script": "candidates-pool-recruiter-crypto"
+  },
+  {
+    "operation": "listCandidates",
+    "name": "Finance gets 404 with the pool filter",
+    "as": "finance",
+    "query": {
+      "poolOnly": "true"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listCandidates",
     "name": "HR reads only candidates that reached Polygraph",
     "as": "hr",
     "status": 200,
@@ -1117,5 +1163,104 @@
     "code": "NOT_FOUND",
     "status": 404,
     "body": {}
+  },
+  {
+    "operation": "lookupPossibleDuplicates",
+    "name": "no token",
+    "as": null,
+    "body": {
+      "fullName": "Ігор Бондаренко",
+      "email": "demo.candidate.0001@other.org"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "lookupPossibleDuplicates",
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "body": {
+      "fullName": "Ігор Бондаренко",
+      "email": "demo.candidate.0001@other.org"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "lookupPossibleDuplicates",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "body": {
+      "fullName": "Ігор Бондаренко",
+      "email": "demo.candidate.0001@other.org"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "lookupPossibleDuplicates",
+    "name": "HR has no create route",
+    "as": "hr",
+    "body": {
+      "fullName": "Ігор Бондаренко",
+      "email": "demo.candidate.0001@other.org"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "lookupPossibleDuplicates",
+    "name": "Team Lead has no create route",
+    "as": "tl_vasyl",
+    "body": {
+      "fullName": "Ігор Бондаренко",
+      "email": "demo.candidate.0001@other.org"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "lookupPossibleDuplicates",
+    "name": "a one-letter name is a field error",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "fullName": "І"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "lookupPossibleDuplicates",
+    "name": "an unknown key is refused",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "fullName": "Ігор Бондаренко",
+      "email": "demo.candidate.0001@other.org",
+      "verticalId": "00000000-0000-4000-8000-000000000001"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "lookupPossibleDuplicates",
+    "name": "Head Recruiter sees the readable partial match",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "fullName": "Ігор Бондаренко",
+      "email": "demo.candidate.0001@other.org"
+    },
+    "status": 200,
+    "script": "candidates-possible-duplicates-found"
+  },
+  {
+    "operation": "lookupPossibleDuplicates",
+    "name": "a Recruiter of another vertical gets the empty answer",
+    "as": "recruiter_crypto",
+    "body": {
+      "fullName": "Ігор Бондаренко",
+      "email": "demo.candidate.0001@other.org"
+    },
+    "status": 200,
+    "script": "candidates-possible-duplicates-empty"
   }
 ]

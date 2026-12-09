@@ -285,8 +285,8 @@ beforeAll(async () => {
     asBytes(
       sharp({
         create: {
-          width: 7000,
-          height: 6000,
+          width: 5200,
+          height: 5000,
           channels: 3,
           background: '#000000',
         },
@@ -681,7 +681,7 @@ describe('photo complete [STORY-CAND-01-4, D57, ADR-021 §Photo, R-3, R-4]', () 
     ['a GIF declared as JPEG', () => GIF, 'content_mismatch'],
     ['a PNG declared as JPEG', () => PNG, 'content_mismatch'],
     ['a truncated JPEG', () => BROKEN_JPEG, 'image_invalid'],
-    ['an image over 40 megapixels', () => HUGE_PNG, 'image_invalid'],
+    ['an image over 25 megapixels', () => HUGE_PNG, 'image_invalid'],
   ])('refuses %s', (_name, bytes, reason) => {
     it('removes the object and leaves the candidate unchanged', async () => {
       const candidateId = await newCandidate();
@@ -762,6 +762,32 @@ describe('photo complete [STORY-CAND-01-4, D57, ADR-021 §Photo, R-3, R-4]', () 
     expect(await fileCount()).toBe(before);
     const [audit] = await auditOf('candidate.file_rejected', candidateId);
     expect(audit).toMatchObject({ details: { reason: 'stale_version' } });
+  });
+
+  it('keeps the clean object when the commit outcome is unknown and the photo is live', async () => {
+    const candidateId = await newCandidate();
+    const fileId = await uploaded(REC1, candidateId);
+    const ctx = context(REC1, nextCompleteTime());
+    const real = ctx.db;
+    const lostAck: RequestContext = {
+      ...ctx,
+      db: new Proxy(real, {
+        get: (target, property, receiver) =>
+          property === 'transaction'
+            ? async (run: Parameters<typeof target.transaction>[0]) => {
+                await target.transaction(run);
+                throw new Error('connection lost');
+              }
+            : Reflect.get(target, property, receiver),
+      }),
+    };
+    await expect(completeUpload(lostAck, fileId, storage)).rejects.toThrow(
+      'connection lost',
+    );
+    const row = await candidateRow(candidateId);
+    expect(row.photoFileId).not.toBeNull();
+    expect(storage.objects.has(objectOf(row.photoFileId!))).toBe(true);
+    expect(await fileRow(row.photoFileId!)).toMatchObject({ status: 'READY' });
   });
 
   it('removes both files when the version moves while the upload is being checked', async () => {
