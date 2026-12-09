@@ -92,6 +92,14 @@
 - Upload intent, complete and signed read URL for candidate CVs (CAND-01-3, ADR-005, D29, D141), no UI. Migration `0024_cv_file_upload` (`candidate_file`), private `cv` bucket in `supabase/config.toml`. Complete refuses on a transient storage error (503) and never removes the object of a READY row.
 - Gaps: `files-cleanup` job for `PENDING` and `REJECTED` rows and their objects; `sha256` is not recorded (ranged reads never see the whole file, the etag is re-checked on every URL); no quarantine state after `FILE_CHANGED`; attachments and photo (C3b); inline preview UI. Hosted: run `pnpm storage:ensure` once per environment before the first upload.
 
+## VAC-05-2 clone follow-up — 2026-12-08
+
+- Migration `0026_vacancy_cloned_from`: nullable self-FK `vacancy.cloned_from_vacancy_id` (ON DELETE SET NULL, CHECK `<> id`), set by the clone service; renumber if 0024/0025 land first.
+- Draft cap race closed: one per-author advisory lock helper (`server/services/shared/draft-capacity.ts`) used by create and clone; two concurrent requests at cap-1 give one draft and one 409 (3 race tests, fail without the lock).
+- Tests added: 429 write limit, non-assigned Recruiter on ON_HOLD/FILLED/CANCELLED source → 404, draft-cap 409 leaves no vacancy, idempotency or event row.
+- UI: «Клонувати» on the vacancy card for authors (lazy chunk, one request per press, same Idempotency-Key on retry, toast + navigation to the draft); card route 167.78 kB gzip (budget 180).
+- Local E2E on an isolated Supabase stack: all vacancy specs pass; one first-pass batch had parallel-run residue failures that passed on rerun. Full CI run is the gate. Screenshots `96-*` in phase-2.
+
 ## M8-C merged / C1 renderer recovery pushed — 2026-12-06
 
 - PR33 merged as `8dca2e1` after exact final head `e940f7c` passed all 13 full hosted jobs in run `47631954168`, with no runtime skips. Post-merge main run `47667135974` also passed all 13 jobs on that exact merge SHA; root independently verified counts and conclusions.

@@ -3,10 +3,7 @@ import {
   IDEMPOTENCY_TTL_MS,
   idempotencyKeySchema,
 } from '../../lib/idempotency';
-import {
-  VACANCY_DRAFT_LIMIT,
-  type VacancyDetail,
-} from '../../lib/schemas/vacancy';
+import type { VacancyDetail } from '../../lib/schemas/vacancy';
 import { requirePermission, hasAnyGrant } from '../authz/can';
 import { grantCovers } from '../authz/vacancy-author';
 import { vacancyReadWhere } from '../authz/vacancy-scope';
@@ -16,12 +13,9 @@ import { appendEvent } from '../events';
 import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import { claimIdempotencyKey } from '../repositories/idempotency';
-import {
-  countLiveDrafts,
-  findVacancyContent,
-  insertVacancy,
-} from '../repositories/vacancy';
+import { findVacancyContent, insertVacancy } from '../repositories/vacancy';
 import { requestHash } from '../security/idempotency';
+import { assertDraftCapacity } from './shared/draft-capacity';
 import {
   appendAuthorAssigned,
   assignAuthor,
@@ -75,11 +69,11 @@ export async function cloneVacancy(
       setsTeamLead: false,
       setsProbation: false,
     });
-    if ((await countLiveDrafts(tx, ctx.auth.userId)) >= VACANCY_DRAFT_LIMIT)
-      throw new ConflictError('DRAFT_LIMIT_REACHED');
+    await assertDraftCapacity(tx, ctx.auth.userId);
     const created = await insertVacancy(tx, {
       id: vacancyId,
       verticalId,
+      clonedFromVacancyId: sourceId,
       ...cloneFields(
         { ...source, ...content },
         grantCovers(authors.auth, 'vacancy.probation_length.set', verticalId),
@@ -110,7 +104,7 @@ export async function cloneVacancy(
     });
     if (kind === 'SELF_ASSIGNER') {
       await assignAuthor(ctx, tx, vacancyId, now);
-      await appendAuthorAssigned(tx, ctx, subject);
+      await appendAuthorAssigned(ctx, tx, subject);
     }
     return readVacancy(ctx, tx, vacancyId);
   });
