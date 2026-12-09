@@ -79,7 +79,6 @@ function filtersWhere(filters: ResolvedVacancyListQuery): SQL[] {
   if (filters.priority)
     clauses.push(eq(vacancy.priorityFlag, filters.priority));
   if (filters.q) {
-    // ILIKE already escapes with a backslash; an explicit ESCAPE '\' is cooked to '' inside a template literal.
     const escaped = filters.q.replace(/[\\%_]/g, '\\$&');
     const match = /^v-(\d{1,19})$/i.exec(filters.q);
     const publicNo =
@@ -92,11 +91,6 @@ function filtersWhere(filters: ResolvedVacancyListQuery): SQL[] {
   return clauses;
 }
 
-/**
- * Bounded page and page-local participants are resolved in one scoped statement. Fetching one row beyond
- * the limit answers "more in this direction". The cursor is only a position, so a row that left the visible
- * set meanwhile does not break paging, and no existence probe scans the whole set.
- */
 export async function listVacancies(
   db: DbExecutor,
   scope: SQL,
@@ -158,7 +152,6 @@ const contentRowSchema = vacancyContentSchema.omit({ updatedAt: true }).extend({
   assignedRecruiterIds: z.array(storedUserId),
 });
 
-/** ADR-019: revision, documents and relationship facts share the statement snapshot. */
 export async function findVacancyContent(
   db: DbExecutor,
   scope: SQL,
@@ -196,7 +189,6 @@ export type NewVacancy = Omit<
   | 'deleteReason'
 > & { readonly createdAt: Date };
 
-/** `public_no` comes from the identity sequence; the number is returned so the creation event can carry it. */
 export async function insertVacancy(db: DbExecutor, values: NewVacancy) {
   const [row] = await db
     .insert(vacancy)
@@ -217,7 +209,6 @@ export async function insertVacancyRecruiter(
   await db.insert(vacancyRecruiter).values(row);
 }
 
-/** Live DRAFT rows of one author across all verticals (the D112(3) cap, deliberately not vertical-scoped), served by `vacancy_draft_author_idx`. */
 export async function countLiveDrafts(
   db: DbExecutor,
   authorId: string,
@@ -235,7 +226,6 @@ export async function countLiveDrafts(
   return row!.count;
 }
 
-/** Live rows matching `scope`; callers pass the DRAFT read predicate, which pins the author and `vacancy_draft_author_idx`. */
 export async function countVacancies(
   db: DbExecutor,
   scope: SQL,
@@ -249,7 +239,6 @@ export async function countVacancies(
 
 export type VacancyRow = typeof vacancy.$inferSelect;
 type DocColumn = 'descriptionDoc' | 'requirementsDoc';
-/** Scalar columns of a locked vacancy; the two rich-text documents are loaded only for a patch that touches them. */
 export type VacancyLock = Omit<VacancyRow, DocColumn> &
   Partial<Pick<VacancyRow, DocColumn>>;
 export type VacancyChanges = Partial<
@@ -258,6 +247,7 @@ export type VacancyChanges = Partial<
     | 'id'
     | 'publicNo'
     | 'verticalId'
+    | 'clonedFromVacancyId'
     | 'source'
     | 'createdBy'
     | 'createdAt'
@@ -276,7 +266,6 @@ const stateColumns = {
   version: vacancy.version,
 };
 
-/** `NO KEY UPDATE` serialises lifecycle writers but, unlike `UPDATE`, does not stall the FK checks of event and recruiter inserts (KEY SHARE). */
 export async function lockVacancy(
   db: DbExecutor,
   id: string,
@@ -295,7 +284,6 @@ export async function lockVacancy(
   return row ?? null;
 }
 
-/** Unlocked state read that tells why a compare-and-set matched no row. */
 export async function findVacancyState(db: DbExecutor, id: string) {
   const [row] = await db
     .select(stateColumns)
@@ -305,14 +293,12 @@ export async function findVacancyState(db: DbExecutor, id: string) {
   return row ?? null;
 }
 
-/** What the row must still be for a lifecycle write to apply; `deleted_at IS NULL` always holds. */
 export interface VacancyExpectation {
   readonly status: VacancyStatus;
   readonly version?: number;
   readonly authorId?: string;
 }
 
-/** Compare-and-set on the columns `app_rw` may update; false means the row no longer matched (state, author, version or deletion). */
 export async function updateVacancy(
   db: DbExecutor,
   id: string,

@@ -1,5 +1,5 @@
 {
-  "id": "8a889ec0-a49e-4331-acd4-3b5e484fc6e2",
+  "id": "65ab94ca-5352-4a22-aa51-2bab51bdb59b",
   "prevId": "fcfcffcb-9958-4759-8edb-972cee5d4db0",
   "version": "7",
   "dialect": "postgresql",
@@ -4312,6 +4312,22 @@
           ],
           "isUnique": false,
           "where": "\"app\".\"vacancy\".\"deleted_at\" IS NULL AND \"app\".\"vacancy\".\"status\" = 'OPEN'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "vacancy_cloned_from_idx": {
+          "name": "vacancy_cloned_from_idx",
+          "columns": [
+            {
+              "expression": "cloned_from_vacancy_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"app\".\"vacancy\".\"cloned_from_vacancy_id\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}

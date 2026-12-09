@@ -809,6 +809,9 @@ export const vacancy = app
       index('vacancy_position_open_idx')
         .on(t.positionId, t.verticalId)
         .where(sql`${t.deletedAt} IS NULL AND ${t.status} = 'OPEN'`),
+      index('vacancy_cloned_from_idx')
+        .on(t.clonedFromVacancyId)
+        .where(sql`${t.clonedFromVacancyId} IS NOT NULL`),
       index('vacancy_draft_author_idx')
         .on(t.createdBy, t.publicNo.desc())
         .where(sql`${t.deletedAt} IS NULL AND ${t.status} = 'DRAFT'`),

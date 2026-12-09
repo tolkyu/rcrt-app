@@ -523,7 +523,7 @@ As a **Head Recruiter, Admin or Recruiter who may create vacancies**, I want to 
 
 **Implemented (API, VAC-05-1):** `POST /api/v1/vacancies/{vacancyId}/clone` (Idempotency-Key, 30 writes/min and the daily creation cap, draft cap 409). Copied: title, position (an inactive one too, replaced in the form before publishing), headcount, level, work format, employment type, location, salary range and currency, description and requirements; probation days only for a caller with `vacancy.probation_length.set` in the vertical (D77/D115), else 90. Not copied: status, urgency (normal), Team Lead, recruiters (a Recruiter is auto-assigned like on creation), dates, applications, counters, history. Draft rules of D92 win over «one audit row»: no audit row, `vacancy.created` and `vacancy.cloned {sourceVacancyId}` on the draft only (no vertical), nothing is written on the original so the private draft stays invisible. The source id is stored in `vacancy.cloned_from_vacancy_id` (nullable self-FK, ON DELETE SET NULL, migration `0026`) and in the `vacancy.cloned` payload. The draft cap is enforced under a per-author advisory lock shared with vacancy creation, so two parallel requests at cap-1 give one draft and one 409.
 
-**Copy (proposed):** `vacancies.actions.clone` «Клонувати». **Edges:** source soft-deleted → 404; numbers never reused; clone of a `CANCELLED` vacancy is allowed (ARCH-02 lists closed vacancies as cloneable).
+**Copy (proposed):** `vacancies.clone.action` «Клонувати». **Edges:** source soft-deleted → 404; numbers never reused; clone of a `CANCELLED` vacancy is allowed (ARCH-02 lists closed vacancies as cloneable).
 
 ### STORY-ARCH-03-1: Delete a vacancy with active applications (ARCH-03, D13)
 

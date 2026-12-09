@@ -4,15 +4,7 @@ import { E2E_ORIGIN, GOOGLE_E2E_ORIGIN } from './tests/support/origins';
 const baseURL = E2E_ORIGIN;
 const DESKTOP = { width: 1440, height: 900 };
 const MOBILE = { width: 390, height: 844 };
-/** These rename the shared, undeletable demo verticals (D34): they run last, one worker, mobile after desktop. */
 const ADMIN_MUTATION_SPECS = 'e2e/settings-*.spec.ts';
-/**
- * These open or change real vacancies in the seeded lists of the Team Lead and the recruiters (soft-deleted afterwards),
- * and `vacancy-share` completes a real Admin TOTP sign-in, which ends the shared aal1 Admin session that the 2FA-page
- * specs read (a verified code ends the user's other aal1 sessions). They run alone after every other spec.
- * The content specs also write as the shared recruiter, so desktop and mobile must not spend one 30-per-minute limit together.
- * The «Чернетки» count specs assert an exact per-user number, which any parallel draft write by the same seeded user would shift.
- */
 const OPEN_LIST_SPECS = [
   'e2e/vacancies-create-draft-count.spec.ts',
   'e2e/vacancies-draft-actions.spec.ts',
@@ -35,7 +27,6 @@ export default defineConfig({
   use: {
     baseURL,
     trace: process.env.CI ? 'off' : 'retain-on-failure',
-    /** Re-rastering only the invalidated rect leaves 1-level anti-aliasing seams that vary between runs (SHOT-DET-01); a project-level launchOptions would drop this. */
     launchOptions: { args: ['--disable-partial-raster'] },
   },
   webServer: [E2E_ORIGIN, GOOGLE_E2E_ORIGIN].map((origin) => ({

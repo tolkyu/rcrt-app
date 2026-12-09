@@ -1,3 +1,4 @@
 ALTER TABLE "app"."vacancy" ADD COLUMN "cloned_from_vacancy_id" uuid;--> statement-breakpoint
 ALTER TABLE "app"."vacancy" ADD CONSTRAINT "vacancy_cloned_from_fk" FOREIGN KEY ("cloned_from_vacancy_id") REFERENCES "app"."vacancy"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "vacancy_cloned_from_idx" ON "app"."vacancy" USING btree ("cloned_from_vacancy_id") WHERE "app"."vacancy"."cloned_from_vacancy_id" IS NOT NULL;--> statement-breakpoint
 ALTER TABLE "app"."vacancy" ADD CONSTRAINT "vacancy_cloned_from_chk" CHECK ("app"."vacancy"."cloned_from_vacancy_id" IS NULL OR "app"."vacancy"."cloned_from_vacancy_id" <> "app"."vacancy"."id");

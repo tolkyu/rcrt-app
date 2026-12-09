@@ -35,7 +35,11 @@ beforeAll(async () => {
   await admin`insert into app.position (id, vertical_id, name, name_key, created_by)
     values (${positionId}, ${verticalId}, ${name}, ${positionNameKey(name)}, ${owner})`;
 });
+const authors: string[] = [];
 afterAll(async () => {
+  await admin`delete from app.idempotency_key where user_id = any(${authors}::uuid[])`;
+  await admin`update app.vacancy set deleted_at = now(), deleted_by = created_by, delete_reason = 'Прибирання тесту гонки'
+    where vertical_id = ${verticalId} and deleted_at is null`;
   await Promise.all([admin.end(), probe.end(), client.end()]);
 });
 
@@ -43,6 +47,7 @@ async function authorWithDrafts(drafts: number) {
   const id = randomUUID();
   await admin`insert into app.app_user (id, email, full_name, activated_at) values (${id}, ${`${id}@fixture.test`}, 'Автор чернеток', now())`;
   await admin`insert into app.user_role (user_id, role, vertical_id) values (${id}, 'RECRUITER', ${verticalId})`;
+  authors.push(id);
   for (let n = 0; n < drafts; n += 1)
     await admin`insert into app.vacancy (vertical_id, title, recruiter_initiated, status, created_by)
       values (${verticalId}, ${`Чернетка ${n}`}, true, 'DRAFT', ${id})`;
@@ -79,7 +84,10 @@ async function withQueuedWrites<T>(
   const holding = new Promise<void>((resolve) => {
     locked = resolve;
   });
+  let holderPid = 0;
   const session = admin.begin(async (tx) => {
+    const [backend] = await tx`select pg_backend_pid() as pid`;
+    holderPid = backend!.pid as number;
     await tx`select id from app.app_user where id = ${authorId} for no key update`;
     locked();
     await held;
@@ -90,7 +98,8 @@ async function withQueuedWrites<T>(
   for (;;) {
     const [row] = await probe`select count(*)::int as n from pg_stat_activity
       where datname = current_database() and wait_event_type = 'Lock'
-        and state = 'active' and query ilike '%from "app"."app_user"%for share%'`;
+        and state = 'active' and query ilike '%from "app"."app_user"%for share%'
+        and ${holderPid} = any(pg_blocking_pids(pid))`;
     if ((row!.n as number) >= n) break;
     if (Date.now() > deadline) {
       release();
@@ -159,6 +168,11 @@ describe('Draft cap races on committed rows [D112, STORY-VAC-05-1]', () => {
       ]),
     );
     expect(settled.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const loser = settled.find((r) => r.status === 'rejected')!;
+    expect(await problem(Promise.reject(loser.reason))).toMatchObject({
+      status: 409,
+      code: 'DRAFT_LIMIT_REACHED',
+    });
     expect(await draftCount(author)).toBe(VACANCY_DRAFT_LIMIT);
   });
 });
