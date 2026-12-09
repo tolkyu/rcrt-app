@@ -1,13 +1,85 @@
 # PROGRESS
 
-Phase 2 backlog readiness 2026-12-06: 26 stories audited, Q-200..Q-208 and listed defaults decided by owner (D151–D158); all remaining Phase 2 stories ready except BONUS-05-1 (Phase 4).
+## C5a talent pool rule proven — 2026-12-08
+
+- STORY-CAND-03-2: the server rule and the UI were already built in C1 (`candidatePoolVisibleWhere` + `not exists` over active stages in `candidateListQuery`, `poolOnly` 400 for roles without pool status, «Лише резерв» in the toolbar and the phone sheet). No migration: the probe uses the partial unique index `application_active_in_group_uq` (plan-tested at PERF-01 volume in `candidates-plans.test.ts`). This slice adds the missing proof.
+- Integration `candidates-pool.test.ts` (19 tests): the filter equals the rows marked «Резерв» for Admin, Head Recruiter, both Recruiters and the Крипто Recruiter; a Recruiter never gets another recruiter’s pool; Head Recruiter is limited to his vertical; ended (WITHDRAWN) and soft-deleted applications leave the candidate in the pool; adding to a vacancy (`createApplication`) removes her and ending the application returns her; an inactive owner is still listed with `isActive: false` for Head Recruiter and Admin; 120 pool rows page 50/50/20 without gap; HR, Head HR, Team Lead get 400 `poolOnly/not_available`; Finance 404. Mutation check: dropping the `not exists` clause fails 7 tests. The shared `candidate-context.ts` replaces the copy in `candidates-list.test.ts`.
+- Postman: 4 cases (HR refused, Head Recruiter pool, Крипто Recruiter pool, Finance 404); collection regenerated, OpenAPI unchanged.
+- E2E `candidates-list.spec.ts`: for Admin, Head Recruiter and both Recruiters the filter shows exactly the API rows, sets and clears `pool=1`, restores the list; a shared `pool=1` link and a no-match filter; negatives for Recruiter and Head Recruiter. New shot `68-admin-candidates-pool-only` (desktop and phone, light and dark) and gallery entry.
+- Open question (no behaviour change): the pool rule treats `PROBATION_PASSED` and `PROBATION_FAILED` as ended, so a hired candidate with a passed probation is listed as «Резерв». The owner decides whether passed probation should leave the pool.
+
+## CARD-11 card entry and PERF-TRIM — 2026-12-08
+
+- List rows and phone cards open `/candidates/<id>` through the name link (stretched link, one interactive element per row, no prefetch, Enter and new-tab work); the URL carries the page filters only (no `q`, no cursor). The card has «Назад до кандидатів» to `/candidates` with those filters; the card loading state renders the same frame. Phone cards got a chevron. Initials only (D141).
+- Link helpers live in `lib/candidate-card-link.ts`, not `candidate-card-location.ts`: that file imports the card zod schemas and pulled about 30 kB gzip into the list.
+- Toolbar: «Скинути фільтри» is a reserved slot in the toolbar row (search basis 8rem, selects 8rem, slot 8.5rem), so 1440 keeps one row with every filter active; E2E asserts the toolbar height does not change. Count copy: «Показано: N кандидат/кандидати/кандидатів».
+- Bundle: `next.config.ts` app-core group now also holds the TanStack hydration modules and five small shared modules that were duplicated across chunks (about 20 kB source). `/candidates` 179.66 → 178.01 kB gzip, card 177.49 → 176.78. The 8 kB target is not met: the remaining cut is TanStack virtual-core (10.2 kB) and the shell layout (8.5 kB). Lazy-loading the virtualizer would replace the natural server rows when windowing starts, which breaks the B1b-1 contract (same nodes); it needs an owner decision. Comments stripped from `next.config.ts` (owner rule); the reasons are here.
+
+## C1-R2-F candidate list polish — 2026-12-08
+
+- Design review fixes on `tolkyu/c1-list-polish`: one-row desktop toolbar (search, five filters, «Лише резерв»), phone «Фільтри (n)» sheet (lazy, own Suspense), compact phone card meta, fixed «Резерв» badge, one tag plus «+N», one-line truncated vacancy, tabular dates, ICU plural counter, search-minimum hint with reserved space, rate-limit title and wait hint, «Не вдалося завантажити кандидатів», one NotFound panel with the way home.
+- Root causes: opening the lazy sheet suspended the page-level boundary, which hid the view and ran the access cleanup, so the list and the options were purged and re-read (own `Suspense` per lazy part fixes it); the review's «3 filters» shots were owner/vertical selects vanishing while the purged options re-read (layout is now latched).
+- «Лише резерв» shows only for roles with `candidate.read` scope GLOBAL, VERTICAL or OWN (`canSeeCandidatePool`); StageChip keeps dot plus icon (design-system chip contract, shared with the stepper).
+- `/candidates` initial JS 184.1 → 179.49 kB gzip (limit 180, headroom 0.5 kB); `/candidates/[candidateId]` 177.4 kB unchanged by this slice.
+- 66 candidate PNGs (6 roles list, loading, empty scope, filtered empty, rate limit, error, options error, too short, pager, sheet, closed, finance 404; light and dark, desktop and phone; theme pinned). B1b hydration harness not rerun: it needs a coordinator GO pinned to the old source hashes.
+
+## C1-R2-B1b-1 virtualizer and CARD-T0/01 integrated — 2026-12-07
+
+- B1b-1 `95fe07a`: one persistent window virtualizer (all rows ≤100, overscan 8 above), keyed measured rows, generation reset, spacers colSpan 4/6, root-width-only observer. Review requested 2 anchor fixes (stale scrollOffset; anchor above the list); fixed with mutation-proven tests. Harness: 150/300 rows keep 12–26 DOM rows, End reaches the last row, breakpoint anchor ≤0.5 px with variable heights, overflow-anchor none, 0 shift, idle 0 rAF. 278 candidate unit tests.
+- Codex CARD-T0 (declarative jsdom unit-card project, collection unchanged plus 109) and CARD-01 (safe card links/selection helpers) `8ed8cb4`, independent review APPROVED after one repair. Card plan `61de506` (CARD-T0..11) merged as docs.
+- Owner rule 2026-12-07: no comments in code. C2a create API is in PR36 (CI rerun after gitleaks false positive and expected 0018 test updates).
+
+## C1-R2-B1b-0 runtime-proven, C0 helper integrated; Claude coordinates — 2026-12-06
+
+- Phase 2 backlog readiness 2026-12-06: 26 stories audited, Q-200..Q-208 and listed defaults decided by owner (D151–D158); all remaining Phase 2 stories ready except BONUS-05-1 (Phase 4). PR35 merged `4e6de97`.
+- B1b-0 `8c52092` integrated: controlled native SSR→hydrate harness proves 0 px component shift, node identity, pruning, 4/6 columns, D151 widths (all 6 columns from about 1320 px), origin tracking ≤2 frames and idle 0 rAF (event-driven bursts). Harness found and fixed tag overflow and the Джерело width. Independent post-gate review APPROVED; notes fixed. Real-route CLS/LCP/INP and bundle remain later gates.
+- C0 return-path helper `cf38ff4` integrated: pure, open-redirect-safe; independent review APPROVED; 73 tests. No callers yet. Owner made Claude coordinator again; Codex runs assigned lanes.
+
+## C1-R2-C0 — bounded return-path design complete — 2026-12-06
+
+- Sol High architect verified owning parser/redirect/persistence sources and defined a pure `canonicalCandidateReturnPath(string): string | null`, exact list-root matching, reused filter serialization and once-only query decoding. Full original input must reach existing safeNextPath first; caller fallback remains unchanged.
+- Next implementation owns one new helper and test file only (≤400 combined lines); no actual auth/middleware/storage/route wiring. Pool syntax survives pre-auth; verified route/API scope still owns hidden-pool removal. [Contract and gates](architecture/c1-ui-r2c-return-plan.md).
+- Source inspection only; no tests/runtime or privacy-in-live-callers acceptance. Claude's independent controlled-runtime harness preparation continues in parallel; native build/browser GO remains separate.
+
+## C1-R2-B1b-0 — bootstrap source integrated; runtime open — 2026-12-06
+
+- Claude's `374a6da` integrated conflict-free as `f88a5e3`; list/hook/test remain byte-identical. Engineer 17 mounted/static gates PASS, independent critical code/design APPROVED, security PASS, source-performance no blocker and QA two distinct proofs PASS first attempt. No integration suite repetition. [Evidence](c1-ui-recovery-r2b1b0.md).
+- The CSS-responsive real-data bootstrap is complete at source level. Native columns/activity fit, hydration no-new-shift, rAF tracker cost, bundle/route budgets and whole-screen/access acceptance remain open. An isolated exact-source harness must be prepared/reviewed before root runtime GO; no route/server/DB exposure.
+- Parallel feedback widgets remain accepted. Next: controlled native proof for the bootstrap plus independent return-path design; full virtual spacing remains gated.
+- Phase 7 non-UI wording debt (D126): the optional missing-matchMedia comment should describe compatibility policy rather than jsdom when touched. No UI defect or behavior waiver is deferred by this item.
+
+## C1-R2-B2a — error/pager widgets integrated, unexposed — 2026-12-06
+
+- Engineer branch `f6425f8` fast-forwarded into recovery without conflicts: 80 production lines, 22 real-provider mounted cases and focused static gates PASS. Independent code/source UI-QA APPROVED with no findings; root verified reviewed hashes and exact source identity. No passing suites repeated.
+- Typed 429 feedback, safe generic errors, loaded-count ICU/status, conditional pending controls and current callbacks are complete as supplied-only widgets. No list, skeleton, view/route, API/provider or shared primitive change. [Evidence](c1-ui-recovery-r2b2a.md).
+- Claude's separate bootstrap `374a6da` has independent code/design and source-performance approval; security/QA/native geometry/hydration/tracker cost/bundle gates remain open. No runtime GO, candidate exposure, PR or whole-C1 acceptance.
+
+## C1-R2-B1b — plan repaired after independent review — 2026-12-06
+
+- Claude's source-only review found four blocking plan risks: count-threshold remount/cache loss, underspecified scroll origin, auto-layout column instability and desktop-first mobile hydration. No runtime failure was claimed or reproduced.
+- Focused Sol High architecture validation selected persistent virtualization, CSS-responsive real-data SSR bootstrap with hidden-tree pruning, visible-node-only measurement and fixed header widths with synchronized 4/6-column spacers. The first implementation slice proves bootstrap/layout before full virtual spacing; current cells/head/shared hooks stay unchanged.
+- Added append anchoring, upstream layout movement, hydration DOM identity/no new shift, generation/shrink/reorder and End-key pager gates. Existing PERF-03 thresholds retained; mobile CLS <0.1 does not waive component hydration stability. Frame-tracker cost and native table geometry remain unmeasured. [Revised plan](architecture/c1-ui-r2b-list-plan.md).
+- Main `028e067` is green; M8-C's exact code merge `8dca2e1` passed all 13 pre/post hosted checks. C1 remains unexposed; only bounded isolated bootstrap work may follow this plan, with root-owned reviews/runtime GO and merges.
+
+## C1-R2-B1a — scoped cells and stage icons complete, unexposed — 2026-12-06
+
+- Recovered candidate identity/application/owner/source/tag cells, six native column headers and stage chips. Only supplied DTO fields render; no hidden contacts/counts, selection, navigation or route exposure.
+- Engineer 35 mounted tests/static checks PASS. Independent review found missing required stage icons: 11 regression failures before repair1, 11 focused PASS after; 24 unchanged cases not repeated. Final critical code/design review APPROVED, independent security three SSR/DOM proofs PASS and QA three distinct mounted transition/semantic proofs PASS.
+- Root verified final hashes; build/browser/server authorization remain separate. Added the bounded measured-list plan; original nonvirtualized WIP is not accepted as the final list. [Evidence](c1-ui-recovery-r2b1a.md), [next list plan](architecture/c1-ui-r2b-list-plan.md). M8-C merged separately as `8dca2e1` after all 13 hosted checks; post-merge main verification remains pending.
+
+## C1-R2-B0 — scoped filter renderer complete, unexposed — 2026-12-06
+
+- Recovered callback-only candidate filters and additive Ukrainian namespace: 312 production lines. Shared controls/constants retained; hidden pool and permission-specific search hint, scoped options and unavailable values checked. No route/navigation/provider/API exposure.
+- Engineer 12 mounted tests/typegen/typecheck/focused lint/format PASS; independent critical code review APPROVED, security four SSR/DOM proofs PASS, QA three distinct mounted transitions PASS, 67-message translation proof PASS. Root verified reviewed hashes. No passing suites repeated; no build/browser/DB run for this unexposed renderer.
+- Conflict-free main sync `12557fd` retains A/B M8 delivery. M8-C PR33 full hosted CI is separate; max two open PRs retained. Next bounded cells/head/stage-chip recovery and later virtualized list/access integration. [Evidence and limits](c1-ui-recovery-r2b0.md).
 
 ## C4b close a mistaken application at NEW API — 2026-12-08
 
 - `POST /api/v1/applications/{applicationId}/reject` and `/withdraw` [CAND-03-4, D142, T23, T24]: state machine `NEW → REJECTED | WITHDRAWN` (any other stage 409 `INVALID_TRANSITION`), write order of ADR-021 B-3 (no grant 403 → scoped 404 → owner-only write 403 → body and reason 400 → `expectedVersion` 409 `STALE_STATE` → CAS), candidate then application row locks, `vacancy_stage_count` NEW −1 and target +1 in the same transaction, `application.stage_changed` with the comment only in `entity_event_pii`, audit, idempotency key, 30 candidate writes per user per minute.
 - ADR-021 B-5 implemented: Recruiter write on an application is owner-only in `can()` and in `applicationWriteWhere`.
-- Migration `0027`: column UPDATE grant on `application` for the closing columns. Numbers 0024–0026 stay for PRs 41, 44 and VAC-05-2.
+- Migration `0027`: column UPDATE grant on `application` for the closing columns; chained after 0026 with a journal `when` above every entry on main.
 - Tests: unit (transitions, close rules, schemas, owner-only scope), integration 13 + 5 concurrency (two closes, close vs stage change, same key, close vs T01 with the SEC N-3 deadlock pin), 14 Newman refusal cases. No UI. Gaps: no success case in Newman (would change seeded counters); the closed-stage counters follow the recount, the vacancy card reads only active stages.
+- Phase 3 items (security review of PR 47): a terminal-stage immutability trigger on `application` (a row at `REJECTED`, `WITHDRAWN` or `HIRED` accepts no stage write); tighten the `application.stage_changed` payload so `from` and `to` accept only pairs the state machine allows; align the ADR-021 write-order wording with the code (the body is parsed before the scoped read). ADR-021 condition C7 (candidate delete and merge vs a closable `NEW` application) is recorded in the errata table.
 
 ## C4a add candidate to vacancy API — 2026-12-08
 
@@ -19,6 +91,14 @@ Phase 2 backlog readiness 2026-12-06: 26 stories audited, Q-200..Q-208 and liste
 
 - Upload intent, complete and signed read URL for candidate CVs (CAND-01-3, ADR-005, D29, D141), no UI. Migration `0024_cv_file_upload` (`candidate_file`), private `cv` bucket in `supabase/config.toml`. Complete refuses on a transient storage error (503) and never removes the object of a READY row.
 - Gaps: `files-cleanup` job for `PENDING` and `REJECTED` rows and their objects; `sha256` is not recorded (ranged reads never see the whole file, the etag is re-checked on every URL); no quarantine state after `FILE_CHANGED`; attachments and photo (C3b); inline preview UI. Hosted: run `pnpm storage:ensure` once per environment before the first upload.
+
+## VAC-05-2 clone follow-up — 2026-12-08
+
+- Migration `0026_vacancy_cloned_from`: nullable self-FK `vacancy.cloned_from_vacancy_id` (ON DELETE SET NULL, CHECK `<> id`), set by the clone service; renumber if 0024/0025 land first.
+- Draft cap race closed: one per-author advisory lock helper (`server/services/shared/draft-capacity.ts`) used by create and clone; two concurrent requests at cap-1 give one draft and one 409 (3 race tests, fail without the lock).
+- Tests added: 429 write limit, non-assigned Recruiter on ON_HOLD/FILLED/CANCELLED source → 404, draft-cap 409 leaves no vacancy, idempotency or event row.
+- UI: «Клонувати» on the vacancy card for authors (lazy chunk, one request per press, same Idempotency-Key on retry, toast + navigation to the draft); card route 167.78 kB gzip (budget 180).
+- Local E2E on an isolated Supabase stack: all vacancy specs pass; one first-pass batch had parallel-run residue failures that passed on rerun. Full CI run is the gate. Screenshots `96-*` in phase-2.
 
 ## M8-C merged / C1 renderer recovery pushed — 2026-12-06
 

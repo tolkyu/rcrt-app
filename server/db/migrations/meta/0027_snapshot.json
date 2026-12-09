@@ -1,6 +1,6 @@
 {
-  "id": "46b9e6c0-c62f-4f9d-b3d5-b0f3c2a5cebe",
-  "prevId": "4513d4a6-82db-47cf-ae78-12da279fac7f",
+  "id": "d22845e8-3d3a-4d03-8d65-83cdd6137f2a",
+  "prevId": "65ab94ca-5352-4a22-aa51-2bab51bdb59b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4017,6 +4017,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "cloned_from_vacancy_id": {
+          "name": "cloned_from_vacancy_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "recruiter_initiated": {
           "name": "recruiter_initiated",
           "type": "boolean",
@@ -4310,6 +4316,22 @@
           "method": "btree",
           "with": {}
         },
+        "vacancy_cloned_from_idx": {
+          "name": "vacancy_cloned_from_idx",
+          "columns": [
+            {
+              "expression": "cloned_from_vacancy_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"app\".\"vacancy\".\"cloned_from_vacancy_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "vacancy_draft_author_idx": {
           "name": "vacancy_draft_author_idx",
           "columns": [
@@ -4399,6 +4421,16 @@
           "columnsTo": ["id", "vertical_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
+        },
+        "vacancy_cloned_from_fk": {
+          "name": "vacancy_cloned_from_fk",
+          "tableFrom": "vacancy",
+          "tableTo": "vacancy",
+          "schemaTo": "app",
+          "columnsFrom": ["cloned_from_vacancy_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4416,6 +4448,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "vacancy_cloned_from_chk": {
+          "name": "vacancy_cloned_from_chk",
+          "value": "\"app\".\"vacancy\".\"cloned_from_vacancy_id\" IS NULL OR \"app\".\"vacancy\".\"cloned_from_vacancy_id\" <> \"app\".\"vacancy\".\"id\""
+        },
         "vacancy_public_no_chk": {
           "name": "vacancy_public_no_chk",
           "value": "\"app\".\"vacancy\".\"public_no\" > 0"

@@ -685,6 +685,7 @@ export const vacancy = app
       teamLeadId: uuid('team_lead_id').references(() => appUser.id, {
         onDelete: 'restrict',
       }),
+      clonedFromVacancyId: uuid('cloned_from_vacancy_id'),
       recruiterInitiated: boolean('recruiter_initiated')
         .notNull()
         .default(false),
@@ -732,6 +733,15 @@ export const vacancy = app
         foreignColumns: [position.id, position.verticalId],
         name: 'vacancy_position_vertical_fk',
       }).onDelete('restrict'),
+      foreignKey({
+        columns: [t.clonedFromVacancyId],
+        foreignColumns: [t.id],
+        name: 'vacancy_cloned_from_fk',
+      }).onDelete('set null'),
+      check(
+        'vacancy_cloned_from_chk',
+        sql`${t.clonedFromVacancyId} IS NULL OR ${t.clonedFromVacancyId} <> ${t.id}`,
+      ),
       check('vacancy_public_no_chk', sql`${t.publicNo} > 0`),
       check('vacancy_title_chk', sql`length(trim(${t.title})) > 0`),
       check(
@@ -799,6 +809,9 @@ export const vacancy = app
       index('vacancy_position_open_idx')
         .on(t.positionId, t.verticalId)
         .where(sql`${t.deletedAt} IS NULL AND ${t.status} = 'OPEN'`),
+      index('vacancy_cloned_from_idx')
+        .on(t.clonedFromVacancyId)
+        .where(sql`${t.clonedFromVacancyId} IS NOT NULL`),
       index('vacancy_draft_author_idx')
         .on(t.createdBy, t.publicNo.desc())
         .where(sql`${t.deletedAt} IS NULL AND ${t.status} = 'DRAFT'`),

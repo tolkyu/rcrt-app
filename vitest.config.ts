@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
 
@@ -10,13 +10,27 @@ const databaseTestEnv = Object.fromEntries(
   }),
 );
 
+const candidateDomTests = [
+  'access',
+  'card-entry',
+  'cells-render',
+  'feedback-controls',
+  'filters-render',
+  'list-layout',
+  'list-skeleton',
+  'list-virtualization',
+  'navigation',
+  'search-input',
+  'view',
+  'view-generation',
+  'page-tree',
+].map((name) => `tests/unit/candidates/${name}.test.ts`);
+
 export default defineConfig({
-  // tsconfig keeps JSX for Next.js; component tests need it compiled.
   oxc: { jsx: { runtime: 'automatic' } },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('.', import.meta.url)),
-      // Server modules are exercised directly in Node; this is the package's own react-server entry.
       'server-only': fileURLToPath(
         new URL('./node_modules/server-only/empty.js', import.meta.url),
       ),
@@ -30,6 +44,29 @@ export default defineConfig({
           name: 'unit',
           environment: 'node',
           include: ['tests/unit/**/*.test.ts'],
+          exclude: [
+            ...configDefaults.exclude,
+            'tests/unit/candidates/card/**',
+            ...candidateDomTests,
+          ],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'unit-card',
+          environment: 'jsdom',
+          include: ['tests/unit/candidates/card/*.test.ts'],
+          setupFiles: ['tests/unit/dom-setup.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'unit-candidates-dom',
+          environment: 'jsdom',
+          include: candidateDomTests,
+          setupFiles: ['tests/unit/dom-setup.ts'],
         },
       },
       {
@@ -41,7 +78,6 @@ export default defineConfig({
           globalSetup: ['./tests/integration/setup.ts'],
           env: {
             ...databaseTestEnv,
-            // CI exports APP_ENV=test; the daily-create cap test needs the production limit.
             APP_ENV: 'local',
             AUTH_RATE_LIMIT_SECRET:
               'integration-only-rate-limit-secret-0123456789',

@@ -5,14 +5,17 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-/** Inline section error with «Спробувати ще раз»; never shows technical details (UI-06). */
 export function SectionError({
   onRetry,
   retrying = false,
+  title,
+  description,
   className,
 }: {
   onRetry: () => void;
   retrying?: boolean;
+  title?: string;
+  description?: string;
   className?: string;
 }) {
   const t = useTranslations('states');
@@ -28,9 +31,11 @@ export function SectionError({
       <span className="bg-destructive-subtle flex size-12 items-center justify-center rounded-full">
         <CircleX className="text-error size-6" aria-hidden="true" />
       </span>
-      <p className="text-foreground text-sm font-semibold">{t('errorTitle')}</p>
+      <p className="text-foreground text-sm font-semibold">
+        {title ?? t('errorTitle')}
+      </p>
       <p className="text-muted-foreground max-w-sm text-sm">
-        {t('errorDescription')}
+        {description ?? t('errorDescription')}
       </p>
       <Button
         variant="secondary"

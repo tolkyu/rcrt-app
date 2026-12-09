@@ -1,3 +1,4 @@
+import { hasNoNul } from './no-nul';
 import type { VacancyListQuery } from './schemas/vacancy';
 import {
   ALL_VERTICALS,
@@ -12,7 +13,6 @@ export const VACANCY_STATUSES = [
   'FILLED',
   'CANCELLED',
 ] as const;
-/** Chip order on «Вакансії» (G9): the working set first, closed states last. */
 export const VACANCY_FILTER_ORDER = [
   'OPEN',
   'DRAFT',
@@ -21,13 +21,11 @@ export const VACANCY_FILTER_ORDER = [
   'CANCELLED',
 ] as const satisfies readonly (typeof VACANCY_STATUSES)[number][];
 export const VACANCY_PRIORITIES = ['NORMAL', 'URGENT'] as const;
-/** The API names the urgency flag `priority`; the page URL says `urgency` (the Team Lead priority is another concept). */
 type UrgencyParam = 'priority' | 'urgency';
 export const VACANCY_PAGE_SIZES = [25, 50, 100] as const;
 export const VACANCY_SEARCH_MAX = 120;
 export const VACANCY_SEARCH_MIN = 3;
-/** PostgreSQL rejects NUL in text parameters (SQLSTATE 22021), which would surface as a 500. */
-export const hasNoNul = (value: string): boolean => !value.includes('\u0000');
+export { hasNoNul };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BIGINT = '9223372036854775807';
 
@@ -50,7 +48,6 @@ function one(source: SearchSource, key: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-/** Page URLs drop malformed values; the public API independently rejects them. */
 export function parseVacancyPageFilters(
   source: SearchSource,
   urgencyParam: UrgencyParam = 'priority',
@@ -108,11 +105,9 @@ export const vacancyApiFilters = (
   filters: VacancyListQuery,
 ): VacancyListQuery => parseVacancyPageFilters(vacancyPageSearch(filters));
 
-/** The page shows search, vertical, status and urgency; the URL `vacancy` parameter selects the preview row. */
 export interface VacancyPageState {
   readonly filters: VacancyListQuery;
   readonly selected?: string;
-  /** `vertical=all` in the URL: «Усі» chosen explicitly, which a header-vertical preset must not override. */
   readonly allVerticals?: true;
 }
 
@@ -131,14 +126,12 @@ export function parseVacancyPageState(source: SearchSource): VacancyPageState {
     ...(selected && UUID.test(selected)
       ? { selected: selected.toLowerCase() }
       : {}),
-    // A present but unusable `vertical` (garbage, empty, repeated) still counts as explicit, so follow-up URLs carry `vertical=all`.
     ...(hasParam(source, 'vertical') && !filters.vertical
       ? { allVerticals: true as const }
       : {}),
   };
 }
 
-/** Only draft authors have the «Чернетки» filter (D98); for anyone else a shared `status=DRAFT` is dropped before it reaches a query, so no request or empty-state flash precedes the URL cleanup. */
 export const isHiddenDraftFilter = (
   { filters }: VacancyPageState,
   canAuthorDrafts: boolean,
@@ -152,14 +145,12 @@ export function vacancyPageUrlSearch(state: VacancyPageState): string {
   return params.toString();
 }
 
-/** `vertical` is a vertical id, `ALL_VERTICALS` for the explicit «Усі», or undefined for no vertical in the URL. */
 export type VacancyFilterPatch = Partial<
   Pick<VacancyListQuery, 'q' | 'status' | 'priority'>
 > & {
   vertical?: string | undefined;
 };
 
-/** A changed filter invalidates the cursor and the selection, because both belong to the previous result set. */
 export function withVacancyFilters(
   state: VacancyPageState,
   patch: VacancyFilterPatch,
@@ -182,7 +173,6 @@ export function withVacancyFilters(
   };
 }
 
-/** The state the page queries with: what the cleaned-up URL will say once a hidden draft filter is dropped. */
 export const withoutHiddenDraftFilter = (
   state: VacancyPageState,
   canAuthorDrafts: boolean,
@@ -191,7 +181,6 @@ export const withoutHiddenDraftFilter = (
     ? withVacancyFilters(state, { status: undefined })
     : state;
 
-/** Only a bare URL falls back to the header vertical (D83): any `vertical`, even `all`, wins, and a deep-linked vacancy is already specific. */
 const mayPresetVacancyVertical = (
   source: SearchSource,
   stored: string | null | undefined,
@@ -205,11 +194,6 @@ const mayPresetVacancyVertical = (
   );
 };
 
-/**
- * D83: the header vertical seeds the filter for users with several verticals. The page redirects once to an
- * explicit `?vertical=<id>`, so a shared bare link resolves to the recipient's own header vertical a single time
- * and every later reload, Back or copied URL says exactly what is filtered.
- */
 export function vacancyVerticalPreset(
   source: SearchSource,
   stored: string | null | undefined,
@@ -221,7 +205,6 @@ export function vacancyVerticalPreset(
   return id === ALL_VERTICALS ? undefined : id;
 }
 
-/** Redirect target of the preset: keeps search, status and page size, drops cursor and selection, and only ever carries a real vertical id. */
 export function vacancyPresetSearch(
   source: SearchSource,
   preset: string,

@@ -19,7 +19,7 @@ import {
   rejectReasonRefusal,
 } from '../domain/pipeline/close-application';
 import {
-  transitionFor,
+  PIPELINE_TRANSITIONS,
   type CloseAction,
 } from '../domain/pipeline/transitions';
 import { appendEvent } from '../events';
@@ -64,8 +64,7 @@ async function closeApplication(
   body: CloseBody,
   rawKey: string,
 ): Promise<ApplicationDto> {
-  const transition = transitionFor(body.action, 'NEW');
-  if (!transition) throw new InvalidTransitionError('INVALID_TRANSITION');
+  const transition = PIPELINE_TRANSITIONS[body.action];
   requirePermission(ctx.auth, 'application.read');
   if (!hasAnyGrant(ctx.auth, transition.permission)) throw new ForbiddenError();
   const key = idempotencyKeySchema.parse(rawKey);
@@ -105,7 +104,6 @@ async function closeApplication(
       write: applicationWriteWhere(auth, transition.permission),
     });
     if (!row) throw new NotFoundError();
-    if (row.candidateId !== candidateId) throw new ConflictError('STALE_STATE');
     if (!row.canWrite) throw new ForbiddenError();
 
     if (body.action === 'REJECT') {
