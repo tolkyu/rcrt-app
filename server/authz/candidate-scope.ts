@@ -67,6 +67,16 @@ const applicationScope = {
     )!,
 } satisfies ScopeAdapter<'application'>;
 
+const applicationWriteScope = {
+  ...applicationScope,
+  OWN: (args) =>
+    and(
+      inArray(application.verticalId, verticalsOf(args)),
+      inCandidateVertical,
+      eq(application.ownerId, args.me),
+    )!,
+} satisfies ScopeAdapter<'application'>;
+
 const throughApplication = (
   args: ScopeArgs,
   rule: SQL,
@@ -165,6 +175,13 @@ export function applicationReadWhere(ctx: AuthContext): SQL {
     isNull(application.deletedAt),
     scopeWhere(ctx, 'application.read', applicationScope),
   )!;
+}
+
+export function applicationWriteWhere(
+  ctx: AuthContext,
+  permission: 'application.reject.recruiting' | 'application.withdraw',
+): SQL {
+  return scopeWhere(ctx, permission, applicationWriteScope);
 }
 
 export function candidatePoolVisibleWhere(ctx: AuthContext): SQL {
