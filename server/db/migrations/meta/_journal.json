@@ -169,6 +169,13 @@
       "when": 1796740039259,
       "tag": "0025_candidate_possible_duplicates",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796759410240,
+      "tag": "0030_candidate_merge",
+      "breakpoints": true
     }
   ]
 }

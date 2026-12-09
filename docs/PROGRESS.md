@@ -1,5 +1,13 @@
 # PROGRESS
 
+## C6b merge duplicates API — 2026-12-09
+
+- `POST /api/v1/candidates/{candidateId}/merge` (STORY-CAND-02-3, CAND-02, D143, D156): path id is the duplicate B, body `intoCandidateId` the earlier-created A (never swapped; a tie on `created_at` goes to the lower id), `expectedVersion` (B), `intoExpectedVersion` (A), mandatory multi-line `reason` (500), required `Idempotency-Key`. Admin at aal2 and Head Recruiter of the vertical; Admin aal1 401, other roles 403, Finance and out-of-scope 404.
+- Codes (owner answers 2026-12-08): 409 `MERGE_CROSS_VERTICAL` (Admin too), 400 `MERGE_TARGET_NOT_OLDER`, 400 `MERGE_SAME_CANDIDATE`, 409 `MERGE_ACTIVE_SAME_GROUP` (active + active, same position), 409 `STALE_STATE`, B or A merged/deleted 404. Both rows locked `FOR NO KEY UPDATE` in id order; separate-connection tests (A→B vs B→A, two losers into one winner, chain, same key) show no deadlock.
+- One transaction: all applications of B (also closed and deleted) move to A with version +1, vacancy stage counters unchanged; CV and attachment versions of both numbered per kind by upload date; records merged into B are re-pointed to A; B soft-deleted with `merged_into_id`, reason in `delete_reason`; A version +1 and `last_activity_at` = the later of the two; `candidate.merged` on both (reason only in the B side row) and two audit rows. The winner history shows its own merge event once (the event of B is hidden from the winner timeline).
+- Migration 0030: column-level UPDATE grants only (candidate merge columns, application candidate_id/version/updated_at, candidate_file candidate_id/version).
+- Gaps: B former-employee flag and photo are not carried to A (profile fields of A stay, D156); no UI yet; Newman cases cover refusals only (a successful merge needs two seeded records and would change the demo data).
+
 ## CARD-11 card entry and PERF-TRIM — 2026-12-08
 
 - List rows and phone cards open `/candidates/<id>` through the name link (stretched link, one interactive element per row, no prefetch, Enter and new-tab work); the URL carries the page filters only (no `q`, no cursor). The card has «Назад до кандидатів» to `/candidates` with those filters; the card loading state renders the same frame. Phone cards got a chevron. Initials only (D141).

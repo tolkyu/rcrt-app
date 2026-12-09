@@ -800,6 +800,39 @@
           }
         ]
       },
+      "MergeCandidates": {
+        "type": "object",
+        "properties": {
+          "intoCandidateId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The record that stays (the earlier-created one, D156). The path id is the record that is merged into it and disappears."
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Card `version` of the path candidate (the one merged away)."
+          },
+          "intoExpectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Card `version` of the target candidate (`intoCandidateId`)."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Mandatory multi-line reason (D113); kept only in the purgeable side row of the event, the audit row and the merged record."
+          }
+        },
+        "required": [
+          "intoCandidateId",
+          "expectedVersion",
+          "intoExpectedVersion",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
       "UpdateCandidate": {
         "type": "object",
         "properties": {
@@ -5030,6 +5063,120 @@
           },
           "404": {
             "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{candidateId}/merge": {
+      "post": {
+        "operationId": "mergeCandidates",
+        "summary": "Merge the path candidate (B, the duplicate) into `intoCandidateId` (A, the earlier-created record that stays), CAND-02, D143, D156: Admin at aal2 and Head Recruiter of the vertical. Admin at aal1 answers 401 `MFA_REQUIRED`; every other role with candidate access answers 403, a role without it and any record the caller may not open (either one, or one already merged or deleted) answers 404. `expectedVersion` is the version of B and `intoExpectedVersion` the version of A: either one stale answers 409 `STALE_STATE` and nothing changes. The same id twice answers 400 `MERGE_SAME_CANDIDATE`; a target created after B (a tie on `created_at` goes to the lower id) answers 400 `MERGE_TARGET_NOT_OLDER`, the server never swaps the two; records of different verticals answer 409 `MERGE_CROSS_VERTICAL` (transfer first, D143); an active application of B and one of A in the same position group answer 409 `MERGE_ACTIVE_SAME_GROUP`. On success A keeps sourcer, owner and profile fields; B becomes soft-deleted with `merged_into_id = A` (its dedupe keys are freed and its card answers 404); every application and CV or attachment of B moves to A, CV and attachment versions of both are renumbered by upload date, vacancy stage counters do not change. A and B each get a `candidate.merged` event and an audit row; the mandatory multi-line `reason` is kept only in the purgeable side row of the B event, the audit row and the merged record. The response is the card of A. The same `Idempotency-Key` with the same body returns the card of A again and writes nothing; 429 `RATE_LIMITED` after 30 candidate writes per user per minute",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "candidateId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MergeCandidates" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CandidateCard" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
