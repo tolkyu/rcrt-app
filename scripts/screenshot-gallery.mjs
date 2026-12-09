@@ -842,6 +842,52 @@ const groups2 = [
     ],
   },
   {
+    screen: 'Глобальний пошук (Ctrl+K)',
+    role: 'Керівник рекрутингу',
+    roles: ['Керівник рекрутингу'],
+    states: [
+      {
+        file: '69-head-recruiter-search-results',
+        label: 'керівник рекрутингу',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Пошук — кандидат у групі «Кандидати»: ПІБ, посада · компанія, перший результат виділено, підказка клавіш на комп’ютері',
+      },
+      {
+        file: '69-head-recruiter-search-vacancies',
+        label: 'керівник рекрутингу',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Пошук — вакансії в групі «Вакансії»: назва, номер V-NNNN і статус',
+      },
+      {
+        file: '69-head-recruiter-search-hint',
+        label: 'керівник рекрутингу',
+        dir: VAC,
+        variants: ['desktop-light', 'mobile-light'],
+        heading:
+          'Пошук — «Введіть щонайменше 3 символи»: запит не надсилається',
+      },
+      {
+        file: '69-head-recruiter-search-empty',
+        label: 'керівник рекрутингу',
+        dir: VAC,
+        variants: ['desktop-light', 'mobile-light'],
+        heading: 'Пошук — «Нічого не знайдено»',
+      },
+      {
+        file: '69-head-recruiter-search-rate-limited',
+        label: 'керівник рекрутингу',
+        dir: VAC,
+        variants: ['desktop-light', 'mobile-light'],
+        heading:
+          'Пошук — забагато запитів (429): повідомлення на місці результатів і кнопка «Повторити»',
+      },
+    ],
+  },
+  {
     screen: 'Вакансії — поділитися посиланням',
     role: 'Адміністратор',
     roles: ['Адміністратор'],

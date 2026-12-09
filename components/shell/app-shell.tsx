@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePathname } from 'next/navigation';
+import { GlobalSearch } from '@/components/search/global-search';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { mobileNav, navItemsByIds, type NavItemId } from '@/lib/nav';
@@ -43,18 +44,16 @@ export interface AppShellProps {
   readonly verticals: readonly VerticalOption[];
   readonly verticalFilter: string;
   readonly initialCollapsed: boolean;
+  readonly search: boolean;
   readonly children: ReactNode;
 }
 
-/**
- * App frame (UI-04, errata §7): ≥1024 sidebar 248 / rail 64, 768–1023 off-canvas sheet,
- * <768 compact top bar + bottom nav. Search and bell stay hidden until Phases 2 and 5 ship them (Q-42).
- */
 export function AppShell({
   navIds,
   verticals,
   verticalFilter,
   initialCollapsed,
+  search,
   children,
 }: AppShellProps) {
   const t = useTranslations('shell');
@@ -200,6 +199,7 @@ export function AppShell({
             </div>
           )}
           <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-2">
+            {search && <GlobalSearch />}
             <ThemeToggle />
             <UserMenu />
           </div>

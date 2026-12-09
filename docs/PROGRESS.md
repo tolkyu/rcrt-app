@@ -1,5 +1,13 @@
 # PROGRESS
 
+## C10 global search Ctrl+K — 2026-12-09
+
+- STORY-UI-03-1, D143, D20, D41. `POST /api/v1/search` `{ q }` → `{ candidates, vacancies }` (≤ 10 each, no total, `Cache-Control: private, no-store`, 120/min). Candidates by `candidateReadWhere` + `candidateSearchWhere` (contacts only with `candidate.contacts.read`), ordered by name similarity; vacancies by `vacancyListWhere`, title or `V-NNNN`; phone-like input never reads vacancies. Finance (no read grant) gets 404, below 3 characters (phone below 5 digits) 400 `SEARCH_QUERY_TOO_SHORT`. No migration: the existing trigram and unique indexes serve the plans. ADR-021 errata row «Palette C10» records the combined endpoint instead of `mode: PALETTE`.
+- UI: `GlobalSearch` in the shell header (field with «Ctrl K»/«⌘ K» from 1280 px, icon button below), lazy `SearchPalette` (Radix dialog, combobox + listbox + option roles, `aria-activedescendant`, Up/Down/Enter/Esc, grouped «Кандидати»/«Вакансії», hint, loading, empty, error and 429 with «Повторити»). Shortcut by `e.code`, ignored in rich-text editors and while another dialog is open; hidden without candidate or vacancy read. The text goes only in a POST body; the query key is an in-memory hash with `gcTime: 0`. `/candidates` initial JS 178.91 kB gzip (limit 180).
+- Tests: integration `global-search.test.ts` (24: scope, fold, contacts per role, minimums, Finance, MFA, rate limit, bounds, ordering) and 8 plan checks in `candidates-plans.test.ts`; unit server-HTML check; Postman folder «Search» (6 cases); E2E `global-search.spec.ts` (desktop and phone) and `global-search-screens.spec.ts`; shell, candidates, profile and accessibility specs rerun green. Shots `69-head-recruiter-search-*` (results and vacancies in both themes and viewports; hint, empty, 429 in light).
+- `shell.spec.ts` «navigation follows the viewport»: now waits for hydration before pressing the user menu; a press before hydration was dropped in about a third of phone runs once the header grew.
+- Existing screenshots with the header (all list/profile/settings shots) were not re-captured (D125); they show the new field when each screen is next captured.
+
 ## C5a talent pool rule proven — 2026-12-08
 
 - STORY-CAND-03-2: the server rule and the UI were already built in C1 (`candidatePoolVisibleWhere` + `not exists` over active stages in `candidateListQuery`, `poolOnly` 400 for roles without pool status, «Лише резерв» in the toolbar and the phone sheet). No migration: the probe uses the partial unique index `application_active_in_group_uq` (plan-tested at PERF-01 volume in `candidates-plans.test.ts`). This slice adds the missing proof.

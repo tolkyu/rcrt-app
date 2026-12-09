@@ -1957,6 +1957,58 @@
         "required": ["verticalId", "name"],
         "additionalProperties": false
       },
+      "GlobalSearchResult": {
+        "type": "object",
+        "properties": {
+          "candidates": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PaletteCandidate" },
+            "maxItems": 10
+          },
+          "vacancies": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PaletteVacancy" },
+            "maxItems": 10
+          }
+        },
+        "required": ["candidates", "vacancies"],
+        "description": "Up to 10 candidates ordered by name similarity and up to 10 vacancies from the caller’s scope. No total is returned."
+      },
+      "PaletteCandidate": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "fullName": { "type": "string" },
+          "currentTitle": { "type": ["string", "null"] },
+          "currentCompany": { "type": ["string", "null"] }
+        },
+        "required": ["id", "fullName", "currentTitle", "currentCompany"]
+      },
+      "PaletteVacancy": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "number": { "type": "string", "pattern": "^V-\\d{4,19}$" },
+          "title": { "type": "string" },
+          "status": {
+            "type": "string",
+            "enum": ["DRAFT", "OPEN", "ON_HOLD", "FILLED", "CANCELLED"]
+          }
+        },
+        "required": ["id", "number", "title", "status"]
+      },
+      "GlobalSearchBody": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Name text (3+ characters), a phone number (5+ digits) or a vacancy number such as V-0012. Contacts match only for callers who may read them; 400 `SEARCH_QUERY_TOO_SHORT` below the minimum."
+          }
+        },
+        "required": ["q"],
+        "additionalProperties": false
+      },
       "TeamLeadPriorityVerticals": {
         "type": "object",
         "properties": {
@@ -6489,6 +6541,95 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search": {
+      "post": {
+        "operationId": "searchEverywhere",
+        "summary": "Ctrl+K search: up to 10 candidates and 10 vacancies the caller may open, no total. Candidates match by name; email, phone and Telegram match only for callers who may read contacts, and a phone query without that right returns an empty 200. Vacancies match by title or V-number. The text travels in the body, never in a URL; 400 `SEARCH_QUERY_TOO_SHORT` below 3 characters (5 digits for a phone); 404 for a caller who may read neither candidates nor vacancies; 429 after 120 searches per user per minute",
+        "tags": ["Search"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/GlobalSearchBody" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GlobalSearchResult" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

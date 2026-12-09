@@ -13,15 +13,19 @@ import {
   candidateCardScopes,
   candidateEventReadWhere,
   candidateListScopes,
+  candidateReadWhere,
   candidateSearchWhere,
   findVisibleCandidateOrThrow,
   seesCandidatePool,
 } from '../../server/authz/candidate-scope';
 import { buildAuthContext } from '../../server/authz/context';
+import { vacancyListWhere } from '../../server/authz/vacancy-scope';
 import type { UserId } from '../../server/authz/types';
 import * as schema from '../../server/db/schema';
 import { fixedClock } from '../../server/domain/clock';
 import { candidateEventsQuery } from '../../server/repositories/candidate-history';
+import { trigramSchemaOf } from '../../server/repositories/trigram-schema';
+import { paletteVacanciesQuery } from '../../server/repositories/vacancy';
 import { listCandidatePage } from '../../server/services/candidate';
 import {
   getCandidateCard,
@@ -33,6 +37,7 @@ import {
   candidateListQuery,
   candidateOwnersQuery,
   candidateVacanciesQuery,
+  paletteCandidatesQuery,
 } from '../../server/repositories/candidate';
 import { containsPattern, foldSearch } from '../../lib/candidate-search';
 import {
@@ -513,6 +518,74 @@ describe('C1 read API statements at PERF-01 volume [ADR-021 gate, PERF-02]', () 
     expect(text).not.toContain('Seq Scan on candidate');
     expect(ms).toBeLessThan(150);
   });
+
+  const runBuilder = async (query: {
+    toSQL: () => { sql: string; params: unknown[] };
+  }) => {
+    const { sql, params } = query.toSQL();
+    const rows = await db.runtime.unsafe(
+      `explain (analyze, buffers) ${sql}`,
+      params as never[],
+    );
+    const text = rows.map((row) => row['QUERY PLAN'] as string).join('\n');
+    return { text, ms: Number(/Execution Time: ([\d.]+) ms/.exec(text)?.[1]) };
+  };
+  const paletteCandidates = async (role: keyof typeof callers, q: string) => {
+    const ctx = callers[role];
+    const parsed = parseCandidateSearch(q);
+    if (parsed.kind === 'TOO_SHORT') throw new Error('query too short');
+    const search = candidateSearchWhere(ctx, parsed);
+    if (!search) throw new Error('no contacts arm');
+    const orm = drizzle(db.runtime, { schema });
+    return runBuilder(
+      paletteCandidatesQuery(
+        orm,
+        {
+          scope: candidateReadWhere(ctx),
+          search,
+          nameText: parsed.kind === 'TEXT' ? parsed.text : null,
+          limit: 10,
+        },
+        parsed.kind === 'TEXT' ? await trigramSchemaOf(orm) : null,
+      ),
+    );
+  };
+
+  it.each(roles)(
+    '%s: the Ctrl+K candidate block reads IDX-16 and stays under budget',
+    async (role) => {
+      const { ms, text } = await paletteCandidates(role, 'Тарас Ґудзь');
+      expect(text).toContain('candidate_search_name_idx');
+      expect(text).not.toContain('Seq Scan on candidate');
+      expect(ms).toBeLessThan(150);
+    },
+  );
+
+  it.each(['Admin', 'Head Recruiter', 'Recruiter', 'HR'] as const)(
+    '%s: the Ctrl+K phone query reads IDX-16c',
+    async (role) => {
+      const { ms, text } = await paletteCandidates(role, '+38 000 0034567');
+      expect(text).toContain('candidate_search_contacts_idx');
+      expect(ms).toBeLessThan(150);
+    },
+  );
+
+  it.each(roles)(
+    '%s: the Ctrl+K vacancy block stays under budget with a bounded result',
+    async (role) => {
+      const orm = drizzle(db.runtime, { schema });
+      for (const q of ['Медіа', 'V-0012']) {
+        const query = paletteVacanciesQuery(orm, {
+          scope: vacancyListWhere(callers[role]),
+          q,
+          limit: 10,
+        });
+        const { ms, text } = await runBuilder(query);
+        expect(ms, `${role} ${q}`).toBeLessThan(150);
+        expect(text).toContain('Limit');
+      }
+    },
+  );
 
   it.each(['Admin', 'Head Recruiter', 'Recruiter', 'HR'] as const)(
     '%s: a phone search reads IDX-16c',

@@ -43,9 +43,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     ]);
   if (readable)
     queryClient.setQueryData(queryKeys.verticals(), { items: verticals });
-  const navIds = visibleNavItems(new Set(ctx.auth.grants.keys())).map(
-    (item) => item.id,
-  );
+  const grantIds = new Set(ctx.auth.grants.keys());
+  const navIds = visibleNavItems(grantIds).map((item) => item.id);
   const clientMessages = Object.fromEntries(
     CLIENT_NAMESPACES.map((namespace) => [namespace, messages[namespace]]),
   );
@@ -70,6 +69,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             )}
             initialCollapsed={
               cookieStore.get(PREFERENCE_COOKIES.sidebar)?.value === 'collapsed'
+            }
+            search={
+              grantIds.has('candidate.read') || grantIds.has('vacancy.read')
             }
           >
             {children}
