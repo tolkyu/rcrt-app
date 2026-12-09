@@ -20,7 +20,8 @@ export async function lockCandidateForMerge(
       id: candidate.id,
       verticalId: candidate.verticalId,
       version: candidate.version,
-      createdAt: candidate.createdAt,
+      formerEmployee: candidate.formerEmployee,
+      formerEmployeeLeftOn: candidate.formerEmployeeLeftOn,
       lastActivityAt: candidate.lastActivityAt,
       canMerge: sql<boolean>`coalesce(${scopes.merge}, false)`,
     })
@@ -33,6 +34,19 @@ export async function lockCandidateForMerge(
 export type MergeCandidateRow = NonNullable<
   Awaited<ReturnType<typeof lockCandidateForMerge>>
 >;
+
+export async function isEarlierRecord(
+  db: DbExecutor,
+  earlierId: string,
+  laterId: string,
+): Promise<boolean> {
+  const rows = await db.execute(sql`
+    select (a.created_at, a.id) < (b.created_at, b.id) as earlier
+    from app.candidate a, app.candidate b
+    where a.id = ${earlierId}::uuid and b.id = ${laterId}::uuid
+  `);
+  return rows[0]?.earlier === true;
+}
 
 export async function hasActiveApplicationInSameGroup(
   db: DbExecutor,
@@ -70,6 +84,10 @@ export async function moveAndRenumberFiles(
   fromId: string,
   toId: string,
 ): Promise<number> {
+  for (const id of [fromId, toId].sort())
+    await db.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`candidate_file:${id}`}, 0))`,
+    );
   const moving = await db.execute(sql`
     select count(*)::int as count from app.candidate_file where candidate_id = ${fromId}::uuid
   `);
@@ -142,6 +160,7 @@ export async function touchMergeWinner(
     readonly winnerId: string;
     readonly winnerVersion: number;
     readonly lastActivityAt: Date;
+    readonly formerEmployeeLeftOn?: string;
     readonly now: Date;
   },
 ): Promise<boolean> {
@@ -149,6 +168,12 @@ export async function touchMergeWinner(
     .update(candidate)
     .set({
       lastActivityAt: change.lastActivityAt,
+      ...(change.formerEmployeeLeftOn
+        ? {
+            formerEmployee: true,
+            formerEmployeeLeftOn: change.formerEmployeeLeftOn,
+          }
+        : {}),
       version: sql`${candidate.version} + 1`,
       updatedAt: change.now,
     })

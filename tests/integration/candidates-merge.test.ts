@@ -19,12 +19,14 @@ import { startJwksFixture } from '../unit/auth/jwks-fixture';
 
 let jwks: Awaited<ReturnType<typeof startJwksFixture>>;
 let fixture: ReturnType<typeof createAuthFixture>;
+let privileged: ReturnType<typeof createAuthFixture>;
 beforeAll(async () => {
   jwks = await startJwksFixture();
   fixture = createAuthFixture(jwks);
+  privileged = createAuthFixture(jwks, 'migration');
 });
 afterAll(async () => {
-  await Promise.all([jwks.stop(), fixture.close()]);
+  await Promise.all([jwks.stop(), fixture.close(), privileged.close()]);
 });
 
 type Args = Parameters<
@@ -828,6 +830,178 @@ describe('POST /api/v1/candidates/{candidateId}/merge [STORY-CAND-02-3, CAND-02,
         });
       },
     );
+  });
+
+  describe('former-employee flag [D161]', () => {
+    const flagEvents = (args: Args, id: string) =>
+      args.ctx.db
+        .select()
+        .from(schema.entityEvent)
+        .where(
+          and(
+            eq(schema.entityEvent.candidateId, id),
+            eq(schema.entityEvent.type, 'candidate.flag_set'),
+          ),
+        );
+
+    it('sets the flag with the leave date of B on A when only B has it, with the shape of the flag endpoint and the merge as cause', async () => {
+      await fixture.run(async (args) => {
+        const w = await world(args);
+        await args.ctx.db
+          .update(schema.candidate)
+          .set({ formerEmployee: true, formerEmployeeLeftOn: '2026-09-01' })
+          .where(eq(schema.candidate.id, w.newer));
+        const response = await routes(args, w.head.identity).merge(
+          w.newer,
+          body(w.older),
+        );
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({
+          id: w.older,
+          version: 2,
+          formerEmployee: true,
+        });
+        expect(await rowOf(args, w.older)).toMatchObject({
+          formerEmployee: true,
+          formerEmployeeLeftOn: '2026-09-01',
+          version: 2,
+        });
+        const events = await flagEvents(args, w.older);
+        expect(events).toHaveLength(1);
+        expect(events[0]).toMatchObject({
+          actorId: w.head.id,
+          subjectId: w.older,
+          payload: { v: 1, flag: 'FORMER_EMPLOYEE' },
+        });
+        const audits = await args.ctx.db
+          .select()
+          .from(schema.auditLog)
+          .where(
+            and(
+              eq(schema.auditLog.candidateId, w.older),
+              eq(schema.auditLog.action, 'candidate.flag_set'),
+            ),
+          );
+        expect(audits).toHaveLength(1);
+        expect(audits[0]).toMatchObject({
+          before: { formerEmployee: false, formerEmployeeLeftOn: null },
+          after: {
+            formerEmployee: true,
+            formerEmployeeLeftOn: '2026-09-01',
+            version: 2,
+          },
+          details: {
+            flag: 'FORMER_EMPLOYEE',
+            cause: 'MERGE',
+            counterpartId: w.newer,
+          },
+        });
+        expect(await eventsOf(args, w.older)).toHaveLength(1);
+      });
+    });
+
+    it('leaves the flag of A alone when A has it, whatever B holds', async () => {
+      await fixture.run(async (args) => {
+        const w = await world(args);
+        await args.ctx.db
+          .update(schema.candidate)
+          .set({ formerEmployee: true, formerEmployeeLeftOn: '2026-08-01' })
+          .where(eq(schema.candidate.id, w.older));
+        await args.ctx.db
+          .update(schema.candidate)
+          .set({ formerEmployee: true, formerEmployeeLeftOn: '2026-09-01' })
+          .where(eq(schema.candidate.id, w.newer));
+        const response = await routes(args, w.head.identity).merge(
+          w.newer,
+          body(w.older),
+        );
+        expect(response.status).toBe(200);
+        expect(await rowOf(args, w.older)).toMatchObject({
+          formerEmployee: true,
+          formerEmployeeLeftOn: '2026-08-01',
+        });
+        expect(await flagEvents(args, w.older)).toHaveLength(0);
+      });
+    });
+
+    it('writes no flag when B has none', async () => {
+      await fixture.run(async (args) => {
+        const w = await world(args);
+        expect(
+          (await routes(args, w.head.identity).merge(w.newer, body(w.older)))
+            .status,
+        ).toBe(200);
+        expect(await rowOf(args, w.older)).toMatchObject({
+          formerEmployee: false,
+          formerEmployeeLeftOn: null,
+        });
+        expect(await flagEvents(args, w.older)).toHaveLength(0);
+      });
+    });
+  });
+
+  describe('closed applications of another vertical [D143, authz-matrix]', () => {
+    it('moves a closed application that kept the vertical of an earlier transfer, and still refuses an active one', async () => {
+      await privileged.run(async (args) => {
+        const w = await world(args);
+        const other = await addVertical(args);
+        const transferred = await addCandidate(args, {
+          verticalId: other,
+          sourcerId: w.second.id,
+          createdAt: day('2026-11-15'),
+        });
+        const position = await addPosition(args, other, w.head.id);
+        const vacancy = await addVacancy(args, other, position, w.head.id);
+        const closed = await addApplication(args, {
+          candidateId: transferred,
+          verticalId: other,
+          positionId: position,
+          vacancyId: vacancy,
+          ownerId: w.second.id,
+          sourcerId: w.second.id,
+          stage: 'REJECTED',
+        });
+        await args.ctx.db
+          .update(schema.candidate)
+          .set({ verticalId: w.verticalId })
+          .where(eq(schema.candidate.id, transferred));
+        const response = await routes(args, w.head.identity).merge(
+          transferred,
+          body(w.older),
+        );
+        expect(response.status).toBe(200);
+        const [moved] = await applicationsOf(args, w.older);
+        expect(moved).toMatchObject({
+          id: closed,
+          verticalId: other,
+          stage: 'REJECTED',
+          version: 2,
+        });
+
+        const homePosition = await addPosition(args, w.verticalId, w.head.id);
+        const homeVacancy = await addVacancy(
+          args,
+          w.verticalId,
+          homePosition,
+          w.head.id,
+        );
+        const foreign = await addCandidate(args, { verticalId: other });
+        const active = await addApplication(args, {
+          candidateId: w.older,
+          verticalId: w.verticalId,
+          positionId: homePosition,
+          vacancyId: homeVacancy,
+          ownerId: args.user.id,
+          sourcerId: args.user.id,
+        });
+        await expect(
+          args.ctx.db
+            .update(schema.application)
+            .set({ candidateId: foreign })
+            .where(eq(schema.application.id, active)),
+        ).rejects.toThrow();
+      });
+    });
   });
 
   describe('authorization and scope', () => {

@@ -13,8 +13,9 @@ export async function findUploadTarget(
   db: DbExecutor,
   scopes: { readonly read: SQL; readonly upload: SQL },
   candidateId: string,
+  lock = false,
 ): Promise<UploadTarget | null> {
-  const [row] = await db
+  const query = db
     .select({
       id: candidate.id,
       verticalId: candidate.verticalId,
@@ -23,6 +24,7 @@ export async function findUploadTarget(
     .from(candidate)
     .where(and(eq(candidate.id, candidateId), scopes.read))
     .limit(1);
+  const [row] = await (lock ? query.for('share') : query);
   return row ?? null;
 }
 

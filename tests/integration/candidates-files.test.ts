@@ -29,6 +29,7 @@ import {
   seedDemo,
 } from '../../server/db/seed/index';
 import { seedDemoVacancies } from '../../server/db/seed/vacancies';
+import { mergeCandidates } from '../../server/services/candidate-merge';
 import {
   completeUpload,
   createUploadIntent,
@@ -972,5 +973,71 @@ describe('the database guards file rows [DG-12]', () => {
         .set({ deletedAt: BASE, deletedBy: userId(ADMIN), deleteReason: 'x' })
         .where(eq(schema.candidateFile.fileObjectId, fileId)),
     ).rejects.toThrow();
+  });
+});
+
+describe('a CV upload that finishes while its record is merged away [STORY-CAND-02-3, CAND-01-3, D156]', () => {
+  it('either lands on the winner after the merge or answers 404, and never leaves a version on the merged record', async () => {
+    storage = new FakeFileStorage();
+    for (let round = 0; round < 8; round++) {
+      const older = await newCandidate({
+        createdAt: new Date('2026-01-01T08:00:00Z'),
+      });
+      const newer = await newCandidate({
+        createdAt: new Date('2026-02-01T08:00:00Z'),
+      });
+      const fileId = await uploaded(REC1, newer);
+      const merge = () =>
+        mergeCandidates(
+          context(HEAD),
+          newer,
+          {
+            intoCandidateId: older,
+            expectedVersion: 1,
+            intoExpectedVersion: 1,
+            reason: 'Дублікат',
+          },
+          randomUUID(),
+        );
+      const upload = () => completeUpload(finishing(REC1), fileId, storage);
+      const results = await Promise.allSettled(
+        round % 2 === 0 ? [merge(), upload()] : [upload(), merge()],
+      );
+      const mergeResult = results[round % 2 === 0 ? 0 : 1]!;
+      const uploadResult = results[round % 2 === 0 ? 1 : 0]!;
+      expect(mergeResult.status).toBe('fulfilled');
+      expect(await linksOf(newer)).toHaveLength(0);
+      if (uploadResult.status === 'fulfilled') {
+        expect((await linksOf(older)).map((l) => l.fileObjectId)).toEqual([
+          fileId,
+        ]);
+      } else {
+        expect(uploadResult.reason).toBeInstanceOf(NotFoundError);
+        expect(await linksOf(older)).toHaveLength(0);
+      }
+    }
+  });
+
+  it('waits for a merge that holds the record and then answers 404 without writing a version', async () => {
+    storage = new FakeFileStorage();
+    const winner = await newCandidate({
+      createdAt: new Date('2026-01-01T08:00:00Z'),
+    });
+    const loser = await newCandidate({
+      createdAt: new Date('2026-02-01T08:00:00Z'),
+    });
+    const fileId = await uploaded(REC1, loser);
+    let pending: Promise<unknown> = Promise.resolve();
+    await db.admin.begin(async (tx) => {
+      await tx`select id from app.candidate where id = ${loser} for no key update`;
+      pending = completeUpload(finishing(REC1), fileId, storage).catch(
+        (error: unknown) => error,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await tx`update app.candidate set merged_into_id = ${winner}, deleted_at = now(), deleted_by = ${userId(HEAD)}, delete_reason = 'Дублікат' where id = ${loser}`;
+    });
+    expect(await pending).toBeInstanceOf(NotFoundError);
+    expect(await linksOf(loser)).toHaveLength(0);
+    expect(await linksOf(winner)).toHaveLength(0);
   });
 });

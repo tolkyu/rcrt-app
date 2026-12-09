@@ -23,6 +23,7 @@ import {
 import { uuidOf } from '../http/params';
 import {
   hasActiveApplicationInSameGroup,
+  isEarlierRecord,
   lockCandidateForMerge,
   markCandidateMerged,
   moveAndRenumberFiles,
@@ -38,11 +39,6 @@ import { consumeCandidateWriteLimit } from './shared/candidate-write';
 import { lockAuthors } from './shared/lock-authors';
 
 const MERGE_OPERATION = 'candidate.merge';
-
-const isEarlier = (a: MergeCandidateRow, b: MergeCandidateRow) =>
-  a.createdAt.getTime() !== b.createdAt.getTime()
-    ? a.createdAt.getTime() < b.createdAt.getTime()
-    : a.id < b.id;
 
 async function lockBoth(
   tx: DbExecutor,
@@ -111,7 +107,7 @@ export async function mergeCandidates(
     if (!loser.canMerge || !winner.canMerge) throw new ForbiddenError();
     if (loser.verticalId !== winner.verticalId)
       throw new ConflictError('MERGE_CROSS_VERTICAL');
-    if (!isEarlier(winner, loser))
+    if (!(await isEarlierRecord(tx, winnerId, loserId)))
       throw new ValidationError(
         [{ path: 'body.intoCandidateId', code: 'not_older' }],
         'MERGE_TARGET_NOT_OLDER',
@@ -140,6 +136,7 @@ export async function mergeCandidates(
       reason: body.reason,
       now,
     });
+    const inheritedFlag = loser.formerEmployee && !winner.formerEmployee;
     const touched = await touchMergeWinner(tx, {
       winnerId,
       winnerVersion: winner.version,
@@ -147,6 +144,9 @@ export async function mergeCandidates(
         loser.lastActivityAt > winner.lastActivityAt
           ? loser.lastActivityAt
           : winner.lastActivityAt,
+      ...(inheritedFlag && loser.formerEmployeeLeftOn
+        ? { formerEmployeeLeftOn: loser.formerEmployeeLeftOn }
+        : {}),
       now,
     });
     if (!merged || !touched) throw new ConflictError('STALE_STATE');
@@ -168,6 +168,37 @@ export async function mergeCandidates(
       candidateId: winnerId,
       payload: { mergedCandidateId: loserId },
     });
+    if (inheritedFlag && loser.formerEmployeeLeftOn) {
+      await appendEvent(tx, ctx, {
+        type: 'candidate.flag_set',
+        subjectType: 'candidate',
+        subjectId: winnerId,
+        verticalId: winner.verticalId,
+        candidateId: winnerId,
+        payload: { flag: 'FORMER_EMPLOYEE' },
+      });
+      await writeAudit(tx, ctx, {
+        action: 'candidate.flag_set',
+        entityType: 'candidate',
+        entityId: winnerId,
+        candidateId: winnerId,
+        before: {
+          formerEmployee: false,
+          formerEmployeeLeftOn: null,
+          version: winner.version,
+        },
+        after: {
+          formerEmployee: true,
+          formerEmployeeLeftOn: loser.formerEmployeeLeftOn,
+          version: winner.version + 1,
+        },
+        details: {
+          flag: 'FORMER_EMPLOYEE',
+          cause: 'MERGE',
+          counterpartId: loserId,
+        },
+      });
+    }
     const details = {
       movedApplications,
       movedDocuments,

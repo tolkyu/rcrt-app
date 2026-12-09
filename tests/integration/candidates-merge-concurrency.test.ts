@@ -7,6 +7,7 @@ import { buildAuthContext } from '../../server/authz/context';
 import type { UserId } from '../../server/authz/types';
 import type { RequestContext } from '../../server/context/request-context';
 import * as schema from '../../server/db/schema';
+import { updateCandidate } from '../../server/services/candidate-edit';
 import { mergeCandidates } from '../../server/services/candidate-merge';
 import { connectTestDatabase, testDatabaseUrls } from './database';
 
@@ -97,7 +98,12 @@ async function committedWorld() {
       },
       key,
     );
-  return { verticalId, headId, addCandidate, merge };
+  const edit = (candidateId: string, version: number) =>
+    updateCandidate(contextFor(headId, verticalId), candidateId, {
+      expectedVersion: version,
+      location: 'Київ',
+    });
+  return { verticalId, headId, addCandidate, merge, edit };
 }
 
 const stateOf = async (ids: string[]) =>
@@ -192,6 +198,41 @@ describe('POST /api/v1/candidates/{candidateId}/merge on separate connections [S
       expect([404, 409]).toContain(rejection(lost).status);
     }
   });
+
+  it.each([
+    { name: 'the winner', edited: 'winner' },
+    { name: 'the merged-away record', edited: 'loser' },
+  ] as const)(
+    'lets exactly one of a merge and an edit of $name win and never deadlocks',
+    async ({ edited }) => {
+      const world = await committedWorld();
+      for (let round = 0; round < 8; round++) {
+        const winner = await world.addCandidate();
+        const loser = await world.addCandidate();
+        const target = edited === 'winner' ? winner : loser;
+        const calls = [
+          () => world.merge(loser, winner),
+          () => world.edit(target, 1),
+        ];
+        const results = await Promise.allSettled(
+          round % 2 === 0
+            ? calls.map((call) => call())
+            : calls.reverse().map((call) => call()),
+        );
+        expect(
+          results.filter((result) => result.status === 'fulfilled'),
+        ).toHaveLength(1);
+        const lost = results.find((result) => result.status === 'rejected')!;
+        expect([404, 409]).toContain(rejection(lost).status);
+        const state = await stateOf([winner, loser]);
+        expect(
+          [winner, loser].filter((id) => state[id]!.mergedIntoId !== null),
+        ).toHaveLength(
+          results[round % 2 === 0 ? 0 : 1]!.status === 'fulfilled' ? 1 : 0,
+        );
+      }
+    },
+  );
 
   it('returns the stored result to two parallel calls with the same Idempotency-Key and writes one merge', async () => {
     const world = await committedWorld();
