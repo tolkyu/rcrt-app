@@ -316,7 +316,7 @@ describe('candidate list: role-shaped rows [B-2, D52, D64, N-12]', () => {
     }
   });
 
-  it('shows «Резерв» only for candidates with no active application, over all applications', async () => {
+  it('shows «Резерв» only for candidates with no active application and no passed probation, over all applications [D160]', async () => {
     const page = await list(context('admin@demo'));
     const pool = page.items
       .filter((item) => item.status === 'POOL')
@@ -326,7 +326,6 @@ describe('candidate list: role-shaped rows [B-2, D52, D64, N-12]', () => {
         'pool-kateryna',
         'pool-vladyslav',
         'crypto-pool',
-        'olha-kovalchuk',
         'denys-hryhorenko',
         'rejected',
         'transferred',
@@ -471,7 +470,7 @@ describe('candidate list: filters stay inside the scope [CAND-04, D147]', () => 
     ]);
   });
 
-  it('«Лише резерв» lists candidates without an active application for full-scope viewers and is refused for the others', async () => {
+  it('«Лише резерв» lists candidates without an active application or a passed probation for full-scope viewers and is refused for the others', async () => {
     expect(
       keys(await list(context('recruiter2.gambling@demo'), { poolOnly: true })),
     ).toEqual(
@@ -479,7 +478,7 @@ describe('candidate list: filters stay inside the scope [CAND-04, D147]', () => 
     );
     expect(
       keys(await list(context('admin@demo'), { poolOnly: 'true' })),
-    ).toHaveLength(9);
+    ).toHaveLength(8);
     for (const email of ['vasyl.tl@demo', 'hr@demo', 'head.hr@demo']) {
       await expect(
         list(context(email), { poolOnly: true }),

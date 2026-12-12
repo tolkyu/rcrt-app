@@ -1,12 +1,17 @@
 # PROGRESS
 
+## D160 hired candidate is not reserve — 2026-12-09
+
+- Owner decision D160 (CAND-03, STORY-CAND-03-2): a candidate whose latest application ended `PROBATION_PASSED` is no longer «Резерв» and is not listed under «Лише резерв». `PROBATION_FAILED`, `REJECTED` and `WITHDRAWN` stay in the pool; a newer ended application returns the candidate to the pool, a soft-deleted one is ignored.
+- One predicate `inTalentPool` in `candidateListQuery` and the card query drives the filter and both status labels: two anti-joins (no active application, latest non-deleted application not passed) instead of an `or`, which the planner could not turn into anti-joins. No migration; the plan test keeps `application_active_in_group_uq` and the 150 ms budget for the pool filter.
+- Tests: pool and list integration suites updated, plan test mirrors the new predicate. OpenAPI description of `poolOnly` updated. The «Резерв» badge of Ольга Ковальчук leaves the `60-*` list screenshots (Admin, Head Recruiter, Recruiter; re-captured on an isolated stack, 12 PNGs in `phase-2` and `latest`): her row now reads «Немає доступних кандидатур» because the list chips show active applications only. Open UX question for the owner: show a passed-probation chip for a hired candidate. The probation day count in the list uses the wall clock, so the Ігор Бондаренко line in these PNGs changes every day (pre-existing).
+
 ## C5a talent pool rule proven — 2026-12-08
 
 - STORY-CAND-03-2: the server rule and the UI were already built in C1 (`candidatePoolVisibleWhere` + `not exists` over active stages in `candidateListQuery`, `poolOnly` 400 for roles without pool status, «Лише резерв» in the toolbar and the phone sheet). No migration: the probe uses the partial unique index `application_active_in_group_uq` (plan-tested at PERF-01 volume in `candidates-plans.test.ts`). This slice adds the missing proof.
 - Integration `candidates-pool.test.ts` (19 tests): the filter equals the rows marked «Резерв» for Admin, Head Recruiter, both Recruiters and the Крипто Recruiter; a Recruiter never gets another recruiter’s pool; Head Recruiter is limited to his vertical; ended (WITHDRAWN) and soft-deleted applications leave the candidate in the pool; adding to a vacancy (`createApplication`) removes her and ending the application returns her; an inactive owner is still listed with `isActive: false` for Head Recruiter and Admin; 120 pool rows page 50/50/20 without gap; HR, Head HR, Team Lead get 400 `poolOnly/not_available`; Finance 404. Mutation check: dropping the `not exists` clause fails 7 tests. The shared `candidate-context.ts` replaces the copy in `candidates-list.test.ts`.
 - Postman: 4 cases (HR refused, Head Recruiter pool, Крипто Recruiter pool, Finance 404); collection regenerated, OpenAPI unchanged.
 - E2E `candidates-list.spec.ts`: for Admin, Head Recruiter and both Recruiters the filter shows exactly the API rows, sets and clears `pool=1`, restores the list; a shared `pool=1` link and a no-match filter; negatives for Recruiter and Head Recruiter. New shot `68-admin-candidates-pool-only` (desktop and phone, light and dark) and gallery entry.
-- Open question (no behaviour change): the pool rule treats `PROBATION_PASSED` and `PROBATION_FAILED` as ended, so a hired candidate with a passed probation is listed as «Резерв». The owner decides whether passed probation should leave the pool.
 
 ## CARD-11 card entry and PERF-TRIM — 2026-12-08
 

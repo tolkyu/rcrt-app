@@ -52,7 +52,8 @@ const rowSchema = z.object({
 });
 export type CandidateListRow = z.infer<typeof rowSchema>;
 
-const hasActiveApplication = sql`exists (select 1 from ${application} where ${application.candidateId} = ${candidate.id} and ${isNull(application.deletedAt)} and ${inArray(application.stage, [...ACTIVE_APPLICATION_STAGES])})`;
+const newer = sql.raw('newer_application');
+const inTalentPool = sql`(not exists (select 1 from ${application} where ${application.candidateId} = ${candidate.id} and ${isNull(application.deletedAt)} and ${inArray(application.stage, [...ACTIVE_APPLICATION_STAGES])}) and not exists (select 1 from ${application} where ${application.candidateId} = ${candidate.id} and ${isNull(application.deletedAt)} and ${application.stage} = 'PROBATION_PASSED' and not exists (select 1 from ${application} as ${newer} where ${newer}.candidate_id = ${application.candidateId} and ${newer}.deleted_at is null and (${newer}.created_at, ${newer}.id) > (${application.createdAt}, ${application.id}))))`;
 
 function filtersWhere(
   filters: CandidateFilters,
@@ -83,8 +84,7 @@ function filtersWhere(
         sql`, `,
       )}]::text[]`,
     );
-  if (filters.poolOnly)
-    clauses.push(scopes.pool, sql`not ${hasActiveApplication}`);
+  if (filters.poolOnly) clauses.push(scopes.pool, inTalentPool);
   return clauses;
 }
 
@@ -118,7 +118,7 @@ export function candidateListQuery(input: CandidateListInput): SQL {
       ${candidate.sourceChannel} as "sourceChannel",
       to_jsonb(${candidate.lastActivityAt}) as "sortAt",
       to_jsonb(case when ${scopes.pool} then ${candidate.lastActivityAt} else visible.activity end) as "lastActivityAt",
-      case when ${scopes.pool} then case when ${hasActiveApplication} then 'ACTIVE' else 'POOL' end end as status,
+      case when ${scopes.pool} then case when ${inTalentPool} then 'POOL' else 'ACTIVE' end end as status,
       jsonb_build_object('id', ${appUser.id}, 'fullName', ${appUser.fullName}, 'isActive', ${appUser.isActive}) as owner,
       visible.chips as applications
     from page
@@ -224,7 +224,7 @@ export function candidateCardRowQuery(
       },
       status: sql<
         'ACTIVE' | 'POOL' | null
-      >`case when ${scopes.pool} then case when ${hasActiveApplication} then 'ACTIVE' else 'POOL' end end`,
+      >`case when ${scopes.pool} then case when ${inTalentPool} then 'POOL' else 'ACTIVE' end end`,
       formerEmployee: sql<
         boolean | null
       >`case when ${scopes.pool} then ${candidate.formerEmployee} end`,
