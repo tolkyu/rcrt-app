@@ -7,17 +7,19 @@ import {
 } from 'node:crypto';
 import type { CandidateCursor } from '../../lib/schemas/candidate';
 
+import type { VacancyApplicationState } from '../../lib/schemas/vacancy-application';
+import type { AuthContext } from '../authz/context';
+
 const LIST_LABEL = 'hiring:candidate-cursor:v1';
+const APPLICATION_LABEL = 'hiring:vacancy-application-cursor:v1';
 const HISTORY_LABEL = 'hiring:candidate-history-cursor:v1';
 const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 const LIST_BODY_BYTES = 24;
 const HISTORY_BODY_BYTES = 16;
-// PostgreSQL timestamptz bound the API accepts: 0001-01-01 to 9999-12-31 UTC.
 const MIN_TIME = -62_135_596_800_000;
 const MAX_TIME = 253_402_300_799_999;
 
-/** Domain-separated key: the rate-limit secret itself never encrypts anything but cursors, one key per cursor kind. */
 const cursorKey = (secret: string, label: string) =>
   createHmac('sha256', secret).update(label).digest();
 
@@ -73,23 +75,14 @@ const timeOf = (body: Buffer): number | null => {
     : null;
 };
 
-/** The position leaks the real `last_activity_at` of a row the caller may not read, so it is sealed (AES-256-GCM) instead of encoded. */
-export function sealCandidateCursor(
-  cursor: CandidateCursor,
-  secret: string,
-): string {
+const listBody = (cursor: CandidateCursor): Buffer => {
   const body = Buffer.alloc(LIST_BODY_BYTES);
   body.writeBigInt64BE(BigInt(cursor.lastActivityAt.getTime()), 0);
   Buffer.from(cursor.id.replaceAll('-', ''), 'hex').copy(body, 8);
-  return seal(LIST_LABEL, '', body, secret);
-}
+  return body;
+};
 
-/** `null` for anything `sealCandidateCursor` did not produce under this secret, or a time PostgreSQL would refuse. */
-export function openCandidateCursor(
-  token: string,
-  secret: string,
-): CandidateCursor | null {
-  const body = open(LIST_LABEL, '', LIST_BODY_BYTES, token, secret);
+const listCursorOf = (body: Buffer | null): CandidateCursor | null => {
   if (!body) return null;
   const time = timeOf(body);
   if (time === null) return null;
@@ -98,6 +91,79 @@ export function openCandidateCursor(
     lastActivityAt: new Date(time),
     id: `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`,
   };
+};
+
+export function sealCandidateCursor(
+  cursor: CandidateCursor,
+  secret: string,
+): string {
+  return seal(LIST_LABEL, '', listBody(cursor), secret);
+}
+
+export function openCandidateCursor(
+  token: string,
+  secret: string,
+): CandidateCursor | null {
+  return listCursorOf(open(LIST_LABEL, '', LIST_BODY_BYTES, token, secret));
+}
+
+export interface ApplicationCursorContext {
+  readonly vacancyId: string;
+  readonly state: VacancyApplicationState;
+  readonly auth: AuthContext;
+}
+
+const applicationContext = ({
+  vacancyId,
+  state,
+  auth,
+}: ApplicationCursorContext) =>
+  JSON.stringify([
+    vacancyId,
+    state,
+    auth.userId,
+    ['application.read', 'candidate.read', 'vacancy.read'].map((permission) =>
+      [...auth.grants.entries()]
+        .filter(([code]) => code === permission)
+        .flatMap(([, grants]) =>
+          grants.map(({ scope, verticalIds }) => [
+            scope.kind,
+            'stage' in scope ? scope.stage : '',
+            verticalIds === 'ALL' ? 'ALL' : [...verticalIds].sort(),
+          ]),
+        )
+        .map((grant) => JSON.stringify(grant))
+        .sort(),
+    ),
+  ]);
+
+export function sealApplicationCursor(
+  cursor: CandidateCursor,
+  context: ApplicationCursorContext,
+  secret: string,
+): string {
+  return seal(
+    APPLICATION_LABEL,
+    applicationContext(context),
+    listBody(cursor),
+    secret,
+  );
+}
+
+export function openApplicationCursor(
+  token: string,
+  context: ApplicationCursorContext,
+  secret: string,
+): CandidateCursor | null {
+  return listCursorOf(
+    open(
+      APPLICATION_LABEL,
+      applicationContext(context),
+      LIST_BODY_BYTES,
+      token,
+      secret,
+    ),
+  );
 }
 
 export interface HistoryCursor {
@@ -105,7 +171,6 @@ export interface HistoryCursor {
   readonly eventId: bigint;
 }
 
-/** Bound to the candidate and filter it was issued for, so a cursor from another card or filter is refused. */
 export function sealHistoryCursor(
   cursor: HistoryCursor,
   context: string,

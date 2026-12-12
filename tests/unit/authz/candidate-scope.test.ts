@@ -2,6 +2,8 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 import {
   applicationReadWhere,
+  vacancyApplicationReadWhere,
+  readsWholeVacancyApplications,
   candidateCardScopes,
   candidateEventReadWhere,
   seesCandidatePool,
@@ -33,6 +35,72 @@ const render = (where: Parameters<typeof dialect.sqlToQuery>[0]) =>
 const read = (role: BuiltinRole) =>
   render(candidateReadWhere(roleContext(role)));
 const THROUGH_APPLICATION = 'in (select "app"."application"."candidate_id"';
+
+describe('vacancy-only closed application reach [STORY-VAC-04-3]', () => {
+  it.each([
+    'RECRUITER',
+    'HEAD_RECRUITER',
+    'HR',
+    'HEAD_HR',
+    'TEAM_LEAD',
+  ] satisfies BuiltinRole[])(
+    '%s retains canonical grants and candidate vertical checks while adding closed-row reach only here',
+    (role) => {
+      const canonical = render(applicationReadWhere(roleContext(role)));
+      const vacancy = render(vacancyApplicationReadWhere(roleContext(role)));
+      expect(vacancy.params).toEqual(canonical.params);
+      expect(vacancy.sql).toContain('"application"."deleted_at" is null');
+      expect(vacancy.sql).toContain('cv.vertical_id');
+      expect(vacancy.sql).toContain('"application"."closed_at" is not null');
+      expect(canonical.sql).not.toContain('closed_at');
+      if (role === 'RECRUITER') {
+        expect(vacancy.sql).toContain('"application"."owner_id"');
+        expect(vacancy.sql).toContain('"application"."sourcer_id"');
+        expect(vacancy.params).toContain(ME);
+      }
+      if (role === 'HR' || role === 'HEAD_HR')
+        expect(vacancy.sql).toContain('>= 5');
+      if (role === 'TEAM_LEAD') {
+        expect(vacancy.sql).toContain('>= 3');
+        expect(vacancy.sql).toContain('"application"."team_lead_id"');
+      }
+      expect(vacancy.params).toContain(GAMBLING);
+      expect(vacancy.params).not.toContain(CRYPTO);
+    },
+  );
+  it('grants no closed-row reach to Finance, an empty context or withheld Admin', () => {
+    for (const ctx of [
+      roleContext('FINANCE'),
+      contextFor([]),
+      roleContext('ADMIN', 'aal1'),
+    ]) {
+      expect(render(vacancyApplicationReadWhere(ctx)).sql).toContain(
+        'and false',
+      );
+      expect(readsWholeVacancyApplications(ctx, GAMBLING)).toBe(false);
+    }
+  });
+  it('permits counters only for a whole-vacancy application grant in the actual vertical', () => {
+    expect(readsWholeVacancyApplications(roleContext('ADMIN'), CRYPTO)).toBe(
+      true,
+    );
+    expect(
+      readsWholeVacancyApplications(roleContext('HEAD_RECRUITER'), GAMBLING),
+    ).toBe(true);
+    expect(
+      readsWholeVacancyApplications(roleContext('HEAD_RECRUITER'), CRYPTO),
+    ).toBe(false);
+    for (const role of [
+      'RECRUITER',
+      'HR',
+      'HEAD_HR',
+      'TEAM_LEAD',
+    ] satisfies BuiltinRole[])
+      expect(readsWholeVacancyApplications(roleContext(role), GAMBLING)).toBe(
+        false,
+      );
+  });
+});
 
 describe('candidate.read scope predicates [VIS-01, ADR-021 §Scope builders]', () => {
   it.each([
