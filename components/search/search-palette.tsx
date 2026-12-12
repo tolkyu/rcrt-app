@@ -10,6 +10,8 @@ import { useCandidateSearch } from '@/components/candidates/use-candidate-search
 import { useOpenerFocus } from '@/components/ui/use-opener-focus';
 import { ApiError } from '@/lib/api-client';
 import { globalSearchQuery } from '@/lib/queries/global-search';
+import type { Me } from '@/lib/schemas/me';
+import { useGlobalSearchAccess } from './use-global-search-access';
 
 interface PaletteItem {
   readonly key: string;
@@ -20,24 +22,32 @@ interface PaletteItem {
   readonly trailing: string | null;
 }
 
-export function SearchPalette({ onClose }: { onClose: () => void }) {
+export function SearchPalette({
+  onClose,
+  grants,
+}: {
+  onClose: () => void;
+  grants: Me['grants'];
+}) {
   const t = useTranslations('shell.search');
   const tCommon = useTranslations('common');
   const tVacancy = useTranslations('vacancies');
   const router = useRouter();
   const listId = useId();
   const search = useCandidateSearch();
+  const access = useGlobalSearchAccess(grants, onClose, search.lifetime);
+  const generation = access.generation;
   const [active, setActive] = useState(0);
   const openerFocus = useOpenerFocus({});
   const q = search.input.kind === 'READY' ? search.input.q : null;
   const ready = q !== null;
   const query = useQuery({
-    ...globalSearchQuery(q ?? ''),
-    enabled: ready,
+    ...globalSearchQuery(q ?? '', generation, search.lifetime),
+    enabled: ready && access.readable,
   });
   const settling = ready && q !== search.text.trim();
   const items = useMemo<readonly PaletteItem[]>(() => {
-    if (!query.data || settling) return [];
+    if (!query.data || settling || !access.readable) return [];
     return [
       ...query.data.candidates.map((candidate): PaletteItem => ({
         key: `candidate-${candidate.id}`,
@@ -58,7 +68,7 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
         trailing: tVacancy(`status.${vacancy.status}`),
       })),
     ];
-  }, [query.data, settling, tVacancy]);
+  }, [query.data, settling, tVacancy, access.readable]);
   const current = items.length ? Math.min(active, items.length - 1) : -1;
   const optionId = (index: number) => `${listId}-option-${index}`;
 
@@ -70,8 +80,9 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
   }, [current, listId]);
 
   const open = (item: PaletteItem) => {
+    if (!generation.isCurrent()) return;
     router.push(item.href);
-    onClose();
+    access.close();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -102,8 +113,9 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
   const hint =
     search.input.kind === 'TOO_LONG' ? t('tooLong') : ready ? null : t('hint');
 
+  if (!access.readable) return null;
   return (
-    <DialogPrimitive.Root open onOpenChange={(next) => !next && onClose()}>
+    <DialogPrimitive.Root open onOpenChange={(next) => !next && access.close()}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="z-dialog fixed inset-0 bg-black/40 dark:bg-black/60" />
         <DialogPrimitive.Content
@@ -202,7 +214,9 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
                 </p>
                 <button
                   type="button"
-                  onClick={() => void query.refetch()}
+                  onClick={() => {
+                    if (generation.isCurrent()) void query.refetch();
+                  }}
                   className="border-border hover:bg-surface-muted inline-flex min-h-11 items-center rounded-md border px-4 font-medium"
                 >
                   {t('retry')}

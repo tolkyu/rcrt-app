@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { LoadBoundary } from '@/components/ui/load-boundary';
+import type { Me } from '@/lib/schemas/me';
 import { SearchLoadFailed, SearchLoading } from './search-states';
 
 const loadPalette = () => import('./search-palette');
@@ -37,9 +38,18 @@ const insideOtherModal = () =>
 const subscribeNothing = () => () => undefined;
 const isApplePlatform = () => /Mac|iPhone|iPad/.test(navigator.platform);
 
-export function GlobalSearch() {
+const NO_GRANTS: Me['grants'] = [];
+
+export function GlobalSearch({
+  grants = NO_GRANTS,
+}: {
+  grants?: Me['grants'];
+}) {
   const t = useTranslations('shell.search');
-  const [open, setOpen] = useState(false);
+  const scopeKey = JSON.stringify(grants);
+  const [opened, setOpened] = useState<string | null>(null);
+  if (opened !== null && opened !== scopeKey) setOpened(null);
+  const open = opened === scopeKey;
   const [Palette, setPalette] = useState(createPalette);
   const mac = useSyncExternalStore(
     subscribeNothing,
@@ -62,11 +72,11 @@ export function GlobalSearch() {
       if (insideOtherModal()) return;
       event.preventDefault();
       preload();
-      setOpen(true);
+      setOpened(scopeKey);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [scopeKey]);
 
   return (
     <>
@@ -79,7 +89,7 @@ export function GlobalSearch() {
         aria-keyshortcuts="Control+K Meta+K"
         onPointerDown={preload}
         onFocus={preload}
-        onClick={() => setOpen(true)}
+        onClick={() => setOpened(scopeKey)}
       >
         <Search className="size-5" aria-hidden="true" />
       </Button>
@@ -90,7 +100,7 @@ export function GlobalSearch() {
         onPointerEnter={preload}
         onPointerDown={preload}
         onFocus={preload}
-        onClick={() => setOpen(true)}
+        onClick={() => setOpened(scopeKey)}
         className="border-border bg-surface-muted text-muted-foreground hover:bg-surface-muted/70 hidden h-10 w-80 items-center gap-2 rounded-lg border px-3 text-sm xl:flex"
       >
         <Search className="size-4 shrink-0" aria-hidden="true" />
@@ -106,14 +116,18 @@ export function GlobalSearch() {
         <LoadBoundary
           fallback={
             <SearchLoadFailed
-              onClose={() => setOpen(false)}
+              onClose={() => setOpened(null)}
               onReload={() => window.location.reload()}
             />
           }
           onError={() => setPalette(createPalette)}
         >
           <Suspense fallback={<SearchLoading />}>
-            <Palette onClose={() => setOpen(false)} />
+            <Palette
+              key={scopeKey}
+              onClose={() => setOpened(null)}
+              grants={grants}
+            />
           </Suspense>
         </LoadBoundary>
       )}

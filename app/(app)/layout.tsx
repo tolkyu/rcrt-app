@@ -15,7 +15,6 @@ import { getMe } from '@/server/services/me';
 import { requireSession } from './_lib/session';
 import { getVisibleVerticals } from './_lib/verticals';
 
-/** Client components below the shell read only these namespaces (perf plan §7: per-namespace messages). */
 const CLIENT_NAMESPACES = [
   'common',
   'shell',
@@ -31,12 +30,12 @@ const CLIENT_NAMESPACES = [
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const ctx = await requireSession();
   const queryClient = getQueryClient();
-  const [cookieStore, messages, { items: verticals, readable }] =
+  const [cookieStore, messages, { items: verticals, readable }, me] =
     await Promise.all([
       cookies(),
       getMessages(),
       getVisibleVerticals(),
-      queryClient.prefetchQuery({
+      queryClient.fetchQuery({
         queryKey: queryKeys.me(),
         queryFn: () => getMe(ctx),
       }),
@@ -61,6 +60,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       >
         <HydrationBoundary state={dehydrate(queryClient)}>
           <AppShell
+            searchGrants={me.grants}
             navIds={navIds}
             verticals={verticals}
             verticalFilter={resolveVerticalFilter(

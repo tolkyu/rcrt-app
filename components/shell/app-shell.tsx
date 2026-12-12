@@ -22,6 +22,7 @@ import { PREFERENCE_COOKIES, writePreference } from '@/lib/preference-cookie';
 import { cn } from '@/lib/utils';
 import type { VerticalOption } from '@/lib/vertical-filter';
 import { ApiError } from '@/lib/api-client';
+import type { Me } from '@/lib/schemas/me';
 import { BottomNav } from './bottom-nav';
 import { BrandMark } from './brand';
 import { HeaderSwitcher, type SwitcherKind } from './header-switcher';
@@ -45,6 +46,7 @@ export interface AppShellProps {
   readonly verticalFilter: string;
   readonly initialCollapsed: boolean;
   readonly search: boolean;
+  readonly searchGrants?: Me['grants'];
   readonly children: ReactNode;
 }
 
@@ -54,6 +56,7 @@ export function AppShell({
   verticalFilter,
   initialCollapsed,
   search,
+  searchGrants,
   children,
 }: AppShellProps) {
   const t = useTranslations('shell');
@@ -199,7 +202,7 @@ export function AppShell({
             </div>
           )}
           <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-2">
-            {search && <GlobalSearch />}
+            {search && <GlobalSearch grants={searchGrants} />}
             <ThemeToggle />
             <UserMenu />
           </div>
