@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   candidateCardSchema,
@@ -173,7 +173,9 @@ async function addVertical(args: Args) {
 
 async function addCandidate(
   args: Args,
-  values: Partial<typeof schema.candidate.$inferInsert> = {},
+  values: Partial<Omit<typeof schema.candidate.$inferInsert, 'createdAt'>> & {
+    createdAt?: Date | SQL;
+  } = {},
 ) {
   const id = values.id ?? randomUUID();
   const sourcerId = values.sourcerId ?? args.user.id;
@@ -999,6 +1001,56 @@ describe('POST /api/v1/candidates/{candidateId}/merge [STORY-CAND-02-3, CAND-02,
         });
       });
     });
+
+    it.each([true, false])(
+      'uses full timestamp precision with opposite UUID ordering (target older: %s)',
+      async (targetIsOlder) => {
+        await fixture.run(async (args) => {
+          const w = await world(args);
+          const older = await addCandidate(args, {
+            id: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+            sourcerId: args.user.id,
+            createdAt: sql`'2026-10-05T08:00:00.000100Z'::timestamptz`,
+          });
+          const newer = await addCandidate(args, {
+            id: '00000000-0000-4000-8000-000000000000',
+            sourcerId: w.second.id,
+            createdAt: sql`'2026-10-05T08:00:00.000900Z'::timestamptz`,
+          });
+          const response = await routes(args, w.head.identity).merge(
+            targetIsOlder ? newer : older,
+            body(targetIsOlder ? older : newer),
+          );
+          if (targetIsOlder) {
+            expect(response.status).toBe(200);
+            expect(await rowOf(args, older)).toMatchObject({
+              sourcerId: args.user.id,
+              ownerId: args.user.id,
+              mergedIntoId: null,
+              version: 2,
+            });
+            expect(await rowOf(args, newer)).toMatchObject({
+              mergedIntoId: older,
+              version: 2,
+            });
+          } else {
+            expect(response.status).toBe(400);
+            expect(await problem(response)).toMatchObject({
+              code: 'MERGE_TARGET_NOT_OLDER',
+            });
+            for (const id of [older, newer]) {
+              expect(await rowOf(args, id)).toMatchObject({
+                mergedIntoId: null,
+                deletedAt: null,
+                version: 1,
+              });
+              expect(await eventsOf(args, id)).toHaveLength(0);
+              expect(await auditsOf(args, id)).toHaveLength(0);
+            }
+          }
+        });
+      },
+    );
 
     it('breaks a tie on created_at in favour of the lower id', async () => {
       await fixture.run(async (args) => {

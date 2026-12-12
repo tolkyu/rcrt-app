@@ -23,6 +23,7 @@ import {
 import { uuidOf } from '../http/params';
 import {
   hasActiveApplicationInSameGroup,
+  isMergeTargetEarlier,
   lockCandidateForMerge,
   markCandidateMerged,
   moveAndRenumberFiles,
@@ -38,11 +39,6 @@ import { consumeCandidateWriteLimit } from './shared/candidate-write';
 import { lockAuthors } from './shared/lock-authors';
 
 const MERGE_OPERATION = 'candidate.merge';
-
-const isEarlier = (a: MergeCandidateRow, b: MergeCandidateRow) =>
-  a.createdAt.getTime() !== b.createdAt.getTime()
-    ? a.createdAt.getTime() < b.createdAt.getTime()
-    : a.id < b.id;
 
 async function lockBoth(
   tx: DbExecutor,
@@ -111,7 +107,7 @@ export async function mergeCandidates(
     if (!loser.canMerge || !winner.canMerge) throw new ForbiddenError();
     if (loser.verticalId !== winner.verticalId)
       throw new ConflictError('MERGE_CROSS_VERTICAL');
-    if (!isEarlier(winner, loser))
+    if (!(await isMergeTargetEarlier(tx, { winnerId, loserId })))
       throw new ValidationError(
         [{ path: 'body.intoCandidateId', code: 'not_older' }],
         'MERGE_TARGET_NOT_OLDER',

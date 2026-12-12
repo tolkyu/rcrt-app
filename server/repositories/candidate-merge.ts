@@ -1,4 +1,5 @@
 import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import type { DbExecutor } from '../db';
 import { candidate } from '../db/schema';
@@ -20,7 +21,6 @@ export async function lockCandidateForMerge(
       id: candidate.id,
       verticalId: candidate.verticalId,
       version: candidate.version,
-      createdAt: candidate.createdAt,
       lastActivityAt: candidate.lastActivityAt,
       canMerge: sql<boolean>`coalesce(${scopes.merge}, false)`,
     })
@@ -33,6 +33,21 @@ export async function lockCandidateForMerge(
 export type MergeCandidateRow = NonNullable<
   Awaited<ReturnType<typeof lockCandidateForMerge>>
 >;
+
+export async function isMergeTargetEarlier(
+  db: DbExecutor,
+  ids: { readonly winnerId: string; readonly loserId: string },
+): Promise<boolean> {
+  const loser = alias(candidate, 'merge_loser');
+  const [row] = await db
+    .select({
+      isEarlier: sql<boolean>`(${candidate.createdAt}, ${candidate.id}) < (${loser.createdAt}, ${loser.id})`,
+    })
+    .from(candidate)
+    .innerJoin(loser, eq(loser.id, ids.loserId))
+    .where(eq(candidate.id, ids.winnerId));
+  return row?.isEarlier ?? false;
+}
 
 export async function hasActiveApplicationInSameGroup(
   db: DbExecutor,
