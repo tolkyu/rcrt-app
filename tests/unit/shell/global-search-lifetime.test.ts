@@ -348,3 +348,79 @@ it('does not reopen a known me denial until a verified fresh me read succeeds', 
   expect(screen.getByRole('combobox').getAttribute('value')).toBe('');
   await search();
 });
+
+it.each([false, true])(
+  'retires the old actor before RSC remount after a verified me success with identical grants, held=%s',
+  async (holdResponse) => {
+    render(tree());
+    await open();
+    await search();
+    const option = screen.getByRole('option');
+    const input = screen.getByRole('combobox');
+    client.setQueryData(['global-search', 'inactive'], result());
+    client.setQueryData(['foreign'], 'unrelated');
+    const retiredQueries = own();
+    const pending = deferred();
+    let previous = Promise.resolve();
+    if (holdResponse) {
+      held = pending.promise;
+      act(() => {
+        previous = refetch();
+      });
+      await waitFor(() =>
+        expect(requests.filter((r) => r.url.endsWith('/search'))).toHaveLength(
+          2,
+        ),
+      );
+    }
+    vi.mocked(fetch).mockImplementationOnce(async () =>
+      Response.json({ ...me, user: { ...me.user, id: OTHER } }),
+    );
+    await act(async () => {
+      await client.fetchQuery({ ...meQuery(), staleTime: 0, retry: false });
+    });
+    expect(client.getQueryData<Me>(queryKeys.me())?.user.id).toBe(OTHER);
+    expect(client.getQueryData<Me>(queryKeys.me())?.grants).toEqual(grants);
+    const observed = {
+      rawInput: screen.queryByRole('combobox')?.getAttribute('value') ?? null,
+      privateVisible: screen.queryByText(PRIVATE) !== null,
+      queryCount: own().length,
+      inputConnected: input.isConnected,
+    };
+    fireEvent.click(option);
+    expect.soft(observed.rawInput).toBeNull();
+    expect.soft(observed.privateVisible).toBe(false);
+    expect.soft(observed.queryCount).toBe(0);
+    expect.soft(push).not.toHaveBeenCalled();
+    expect.soft(observed.inputConnected).toBe(false);
+    expect
+      .soft(retiredQueries.every((query) => query.state.data === undefined))
+      .toBe(true);
+    if (holdResponse) {
+      expect(
+        requests.filter((r) => r.url.endsWith('/search')).at(-1)?.init?.signal
+          ?.aborted,
+      ).toBe(true);
+      await act(async () => {
+        pending.resolve(Response.json(result('Late previous actor')));
+        await previous;
+      });
+      expect.soft(screen.queryByText('Late previous actor')).toBeNull();
+      expect.soft(own()).toHaveLength(0);
+    }
+    expect(client.getQueryData(['foreign'])).toBe('unrelated');
+    expect(reload).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    held = null;
+    await open();
+    expect(screen.getByRole('combobox').getAttribute('value')).toBe('');
+    vi.mocked(fetch).mockImplementationOnce(async () =>
+      Response.json(result('New actor result')),
+    );
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'new.actor@fixture.test' },
+    });
+    await screen.findByRole('option', { name: 'New actor result' });
+    expect(screen.queryByText(PRIVATE)).toBeNull();
+  },
+);

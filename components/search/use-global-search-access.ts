@@ -19,6 +19,8 @@ const stampOf = (grants: Me['grants']) =>
       )
       .sort(),
   );
+const meStampOf = (me: Me | undefined) =>
+  JSON.stringify([me?.user.id ?? null, stampOf(me?.grants ?? [])]);
 const denied = (error: unknown) =>
   error instanceof ApiError &&
   ([403, 404].includes(error.status) ||
@@ -39,9 +41,7 @@ class SearchAccess {
   stamp: string | null = null;
 
   constructor(private readonly client: QueryClient) {
-    this.meStamp = stampOf(
-      client.getQueryData<Me>(queryKeys.me())?.grants ?? [],
-    );
+    this.meStamp = meStampOf(client.getQueryData<Me>(queryKeys.me()));
   }
   snapshot = () => this.state;
   subscribe = (listener: () => void) => {
@@ -127,7 +127,7 @@ class SearchAccess {
       if (root !== queryKeys.me()[0]) return;
       const me = this.client.getQueryData<Me>(queryKeys.me());
       if (!me) return;
-      const stamp = stampOf(me.grants);
+      const stamp = meStampOf(me);
       if (stamp === this.meStamp) return;
       this.meStamp = stamp;
       this.revoke(false);
