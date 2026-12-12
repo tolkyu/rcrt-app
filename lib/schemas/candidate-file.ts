@@ -10,23 +10,44 @@ export const FILE_COMPLETE_RATE_LIMIT = {
   windowSeconds: 60,
 } as const;
 export const FILE_URL_RATE_LIMIT = { perUser: 60, windowSeconds: 60 } as const;
+export const PHOTO_URL_RATE_LIMIT = { perUser: 60, windowSeconds: 60 } as const;
 
-export const uploadIntentSchema = z
-  .object({
-    purpose: z.literal('cv'),
-    entityType: z.literal('candidate'),
-    entityId: uuid,
-    filename: z.string().min(1).max(255),
-    size: z.int().positive(),
-    mime: z.string().min(1).max(120),
-  })
+const intentFields = {
+  entityType: z.literal('candidate'),
+  entityId: uuid,
+  filename: z.string().min(1).max(255),
+  size: z.int().positive(),
+  mime: z.string().min(1).max(120),
+};
+
+const cvIntentSchema = z
+  .object({ purpose: z.literal('cv'), ...intentFields })
   .strict()
   .meta({
-    id: 'FileUploadIntentInput',
+    id: 'FileUploadIntentCv',
     description:
       'Declared name, size and type of one CV. PDF, DOC or DOCX up to 10 MiB; the declared type must match the extension.',
   });
+
+const photoIntentSchema = z
+  .object({
+    purpose: z.literal('photo'),
+    ...intentFields,
+    expectedVersion: z.int().positive(),
+  })
+  .strict()
+  .meta({
+    id: 'FileUploadIntentPhoto',
+    description:
+      'Declared name, size and type of the candidate photo. JPEG, PNG or WebP up to 2 MiB; the declared type must match the extension. The name is only checked, never stored. `expectedVersion` is the candidate card version the photo is linked against when the upload completes.',
+  });
+
+export const uploadIntentSchema = z
+  .discriminatedUnion('purpose', [cvIntentSchema, photoIntentSchema])
+  .meta({ id: 'FileUploadIntentInput' });
 export type UploadIntentInput = z.output<typeof uploadIntentSchema>;
+export type CvIntentInput = z.output<typeof cvIntentSchema>;
+export type PhotoIntentInput = z.output<typeof photoIntentSchema>;
 
 export const uploadIntentResponseSchema = z
   .object({
@@ -43,13 +64,32 @@ export const uploadIntentResponseSchema = z
 export const fileIdParamsSchema = z.object({ fileId: uuid });
 
 export const fileCompleteResponseSchema = z
-  .object({
-    fileId: z.uuid(),
-    kind: z.literal('CV'),
-    version: z.int().positive(),
-    previewable: z.boolean(),
-  })
-  .meta({ id: 'FileComplete' });
+  .discriminatedUnion('kind', [
+    z.object({
+      fileId: z.uuid(),
+      kind: z.literal('CV'),
+      version: z.int().positive(),
+      previewable: z.boolean(),
+    }),
+    z.object({
+      fileId: z.uuid(),
+      kind: z.literal('PHOTO'),
+      candidateVersion: z.int().positive(),
+    }),
+  ])
+  .meta({
+    id: 'FileComplete',
+    description:
+      'A CV answers with its version number; a photo answers with the new candidate card version it was linked at.',
+  });
+
+export const photoRemoveQuerySchema = z
+  .object({ expectedVersion: z.coerce.number().int().positive() })
+  .meta({
+    id: 'CandidatePhotoRemoveQuery',
+    description: 'The candidate card version the removal is checked against.',
+  });
+export type PhotoRemoveQuery = z.output<typeof photoRemoveQuerySchema>;
 
 export const fileUrlQuerySchema = z
   .object({

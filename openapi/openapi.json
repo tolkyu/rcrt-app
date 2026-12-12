@@ -1785,14 +1785,28 @@
         "additionalProperties": false
       },
       "FileComplete": {
-        "type": "object",
-        "properties": {
-          "fileId": { "type": "string", "format": "uuid" },
-          "kind": { "type": "string", "enum": ["CV"] },
-          "version": { "type": "integer", "exclusiveMinimum": 0 },
-          "previewable": { "type": "boolean" }
-        },
-        "required": ["fileId", "kind", "version", "previewable"]
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "fileId": { "type": "string", "format": "uuid" },
+              "kind": { "type": "string", "enum": ["CV"] },
+              "version": { "type": "integer", "exclusiveMinimum": 0 },
+              "previewable": { "type": "boolean" }
+            },
+            "required": ["fileId", "kind", "version", "previewable"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "fileId": { "type": "string", "format": "uuid" },
+              "kind": { "type": "string", "enum": ["PHOTO"] },
+              "candidateVersion": { "type": "integer", "exclusiveMinimum": 0 }
+            },
+            "required": ["fileId", "kind", "candidateVersion"]
+          }
+        ],
+        "description": "A CV answers with its version number; a photo answers with the new candidate card version it was linked at."
       },
       "FileUrl": {
         "type": "object",
@@ -1816,6 +1830,19 @@
         "description": "Single-use signed upload target in a private bucket; the browser sends the bytes there, then calls `complete`. The URL is a secret: never store or log it."
       },
       "FileUploadIntentInput": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/FileUploadIntentCv" },
+          { "$ref": "#/components/schemas/FileUploadIntentPhoto" }
+        ],
+        "discriminator": {
+          "propertyName": "purpose",
+          "mapping": {
+            "cv": "#/components/schemas/FileUploadIntentCv",
+            "photo": "#/components/schemas/FileUploadIntentPhoto"
+          }
+        }
+      },
+      "FileUploadIntentCv": {
         "type": "object",
         "properties": {
           "purpose": { "type": "string", "enum": ["cv"] },
@@ -1835,6 +1862,29 @@
         ],
         "additionalProperties": false,
         "description": "Declared name, size and type of one CV. PDF, DOC or DOCX up to 10 MiB; the declared type must match the extension."
+      },
+      "FileUploadIntentPhoto": {
+        "type": "object",
+        "properties": {
+          "purpose": { "type": "string", "enum": ["photo"] },
+          "entityType": { "type": "string", "enum": ["candidate"] },
+          "entityId": { "type": "string", "format": "uuid" },
+          "filename": { "type": "string", "minLength": 1, "maxLength": 255 },
+          "size": { "type": "integer", "exclusiveMinimum": 0 },
+          "mime": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "expectedVersion": { "type": "integer", "exclusiveMinimum": 0 }
+        },
+        "required": [
+          "purpose",
+          "entityType",
+          "entityId",
+          "filename",
+          "size",
+          "mime",
+          "expectedVersion"
+        ],
+        "additionalProperties": false,
+        "description": "Declared name, size and type of the candidate photo. JPEG, PNG or WebP up to 2 MiB; the declared type must match the extension. The name is only checked, never stored. `expectedVersion` is the candidate card version the photo is linked against when the upload completes."
       },
       "InviteCreated": {
         "type": "object",
@@ -5425,6 +5475,107 @@
         }
       }
     },
+    "/candidates/{candidateId}/photo": {
+      "delete": {
+        "operationId": "removeCandidatePhoto",
+        "summary": "Remove the candidate photo (CAND-01, D57, D141): Admin, Head Recruiter of the vertical and the Recruiter who sourced or owns the candidate (D159); 403 for a caller without that right, 404 for a candidate the caller may not open. `expectedVersion` is the card `version`: a different current version answers 409 `STALE_STATE`, a candidate without a photo answers 409 `PHOTO_NOT_SET`. A removal bumps the version by 1, queues the stored object for deletion, writes `candidate.photo_removed` without any file detail and an audit row; 429 `RATE_LIMITED` after 30 candidate writes per user per minute",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "candidateId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "integer", "exclusiveMinimum": 0 },
+            "required": true,
+            "name": "expectedVersion",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CandidateCard" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/candidates/{candidateId}": {
       "get": {
         "operationId": "getCandidate",
@@ -6117,7 +6268,7 @@
     "/files/{fileId}/complete": {
       "post": {
         "operationId": "completeFileUpload",
-        "summary": "Finish an upload: only the user who asked for the intent, only for a pending file (409 `FILE_NOT_PENDING` otherwise, 409 `UPLOAD_MISSING` when no object arrived yet; any other id is a 404). The server checks the real size and the file signature (PDF, DOC, DOCX with its zip structure, no macro project) and then makes the file the next CV version of the candidate. 429 after 30 completes per user per minute. A failed check removes the object and answers 400 `FILE_CONTENT_MISMATCH` with `macro_enabled` or `content_mismatch`",
+        "summary": "Finish an upload: only the user who asked for the intent, only for a pending file (409 `FILE_NOT_PENDING` otherwise, 409 `UPLOAD_MISSING` when no object arrived yet; any other id is a 404). The server checks the real size and the file signature and then makes a CV (PDF, DOC, DOCX with its zip structure, no macro project) the next CV version of the candidate, or re-encodes a photo (decoded, rotated, at most 1024 px, metadata dropped; JPEG, PNG or WebP) and makes the clean copy the current candidate photo, bumping the card version. A photo whose bound `expectedVersion` no longer matches answers 409 `STALE_STATE` and the upload is removed. 429 after 30 completes per user per minute. A failed check removes the object and answers 400 `FILE_CONTENT_MISMATCH` with `macro_enabled`, `content_mismatch`, `image_invalid` or `too_large`",
         "tags": ["Files"],
         "parameters": [
           {
@@ -6220,7 +6371,7 @@
     "/files/{fileId}/url": {
       "get": {
         "operationId": "getFileUrl",
-        "summary": "Mint a 60-second URL for a candidate CV after re-checking that the caller may open the candidate and read its files; a file the caller may not read, or an unknown one, is a 404. `inline` applies to PDF only, DOC and DOCX are always attachments and carry `scanned: false`. Every issue is audited; 409 `FILE_CHANGED` when the stored object no longer matches; 429 after 60 URLs per user per minute. The URL appears in no other response and in no log",
+        "summary": "Mint a 60-second URL for a candidate CV or photo after re-checking that the caller may open the candidate and read its files; a file the caller may not read, or an unknown one, is a 404. A photo is served inline from the candidate current vertical, only while it is the current photo, with no audit row on success and 429 after 60 photo URLs per user per minute (one denied audit row per window). `inline` applies to PDF only, DOC and DOCX are always attachments and carry `scanned: false`. Every issue is audited; 409 `FILE_CHANGED` when the stored object no longer matches; 429 after 60 URLs per user per minute. The URL appears in no other response and in no log",
         "tags": ["Files"],
         "parameters": [
           {
@@ -6311,7 +6462,7 @@
     "/files/upload-intents": {
       "post": {
         "operationId": "createFileUploadIntent",
-        "summary": "Ask for a signed upload URL for one CV of a candidate (CAND-01). Admin, Head Recruiter and Recruiter who may edit the candidate; 403 for anyone else who can open it, 404 for a candidate the caller cannot open. PDF, DOC or DOCX up to 10 MiB, the declared type matching the extension, otherwise 400 with a field error (`type_not_allowed`, `mime_mismatch`, `too_large`). The object key is server-generated and never contains the name; 429 after 20 intents per user per minute",
+        "summary": "Ask for a signed upload URL for one CV or the photo of a candidate (CAND-01, D57). Admin, Head Recruiter and Recruiter who may edit the candidate (D159); 403 for anyone else who can open it, 404 for a candidate the caller cannot open. A CV is PDF, DOC or DOCX up to 10 MiB; a photo is JPEG, PNG or WebP up to 2 MiB and carries the candidate card `expectedVersion` (a different current version answers 409 `STALE_STATE`). The declared type must match the extension, otherwise 400 with a field error (`type_not_allowed`, `mime_mismatch`, `too_large`). The object key is server-generated and never contains the name; 429 after 20 intents per user per minute",
         "tags": ["Files"],
         "parameters": [
           {
@@ -6364,6 +6515,14 @@
           },
           "404": {
             "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

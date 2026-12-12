@@ -35,14 +35,20 @@ import {
 import { CV_BUCKET, type FileStorage } from '../integrations/storage';
 import {
   appendCvVersion,
-  findOwnCv,
+  findOwnUpload,
   findReadableCv,
   findUploadTarget,
   insertPendingCv,
-  markCvReady,
-  markCvRejected,
+  markFileReady,
+  markFileRejected,
 } from '../repositories/candidate-file';
+import { findFileBucket } from '../repositories/candidate-photo';
 import { consumeRateLimit } from '../security/rate-limit';
+import {
+  completePhoto,
+  createPhotoIntent,
+  issuePhotoUrl,
+} from './candidate-photo';
 
 const URL_TTL_SECONDS = 60;
 const SNIFF_BYTES = 8;
@@ -67,6 +73,7 @@ export async function createUploadIntent(
   body: UploadIntentInput,
   storage: FileStorage,
 ) {
+  if (body.purpose === 'photo') return createPhotoIntent(ctx, body, storage);
   if (!hasAnyGrant(ctx.auth, 'candidate.file.upload'))
     throw new ForbiddenError();
   const filename = safeFilename(body.filename);
@@ -162,9 +169,10 @@ export async function completeUpload(
     ],
     FILE_COMPLETE_RATE_LIMIT.windowSeconds,
   );
-  const file = await findOwnCv(ctx.db, fileId, ctx.auth.userId);
+  const file = await findOwnUpload(ctx.db, fileId, ctx.auth.userId);
   if (!file) throw new NotFoundError();
   if (file.status !== 'PENDING') throw new ConflictError('FILE_NOT_PENDING');
+  if (file.bucket === 'photo') return completePhoto(ctx, file, storage);
   const target = await authorizeUpload(ctx, ctx.db, file.candidateId);
   const extension = cvExtension(file.filename ?? '');
   if (!extension) throw new NotFoundError();
@@ -178,7 +186,7 @@ export async function completeUpload(
       : await inspectContent(storage, file.storageKey, stored.size, extension);
   if (verdict !== 'OK') {
     await ctx.db.transaction(async (tx) => {
-      if (!(await markCvRejected(tx, file.id)))
+      if (!(await markFileRejected(tx, file.id)))
         throw new ConflictError('FILE_NOT_PENDING');
       await storage.remove(CV_BUCKET, file.storageKey);
       await writeAudit(tx, ctx, {
@@ -202,12 +210,12 @@ export async function completeUpload(
     );
   }
   return ctx.db.transaction(async (tx) => {
-    const locked = await findOwnCv(tx, file.id, ctx.auth.userId, true);
+    const locked = await findOwnUpload(tx, file.id, ctx.auth.userId, true);
     if (locked?.status !== 'PENDING')
       throw new ConflictError('FILE_NOT_PENDING');
     const current = await authorizeUpload(ctx, tx, target.id);
     const now = ctx.clock.now();
-    await markCvReady(tx, file.id, stored, now);
+    await markFileReady(tx, file.id, stored, now);
     const version = await appendCvVersion(tx, {
       candidateId: current.id,
       fileObjectId: file.id,
@@ -245,6 +253,8 @@ export async function issueFileUrl(
   query: FileUrlQuery,
   storage: FileStorage,
 ) {
+  if ((await findFileBucket(ctx.db, fileId)) === 'photo')
+    return issuePhotoUrl(ctx, fileId, storage);
   const now = ctx.clock.now();
   await consumeRateLimit(
     ctx.db,

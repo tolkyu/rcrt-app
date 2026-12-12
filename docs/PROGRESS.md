@@ -78,6 +78,16 @@
 - Engineer 12 mounted tests/typegen/typecheck/focused lint/format PASS; independent critical code review APPROVED, security four SSR/DOM proofs PASS, QA three distinct mounted transitions PASS, 67-message translation proof PASS. Root verified reviewed hashes. No passing suites repeated; no build/browser/DB run for this unexposed renderer.
 - Conflict-free main sync `12557fd` retains A/B M8 delivery. M8-C PR33 full hosted CI is separate; max two open PRs retained. Next bounded cells/head/stage-chip recovery and later virtualized list/access integration. [Evidence and limits](c1-ui-recovery-r2b0.md).
 
+## C3b candidate photo API and files-cleanup cron — 2026-12-08
+
+- Photo API only, no UI [CAND-01-4, D57, D141, D159, ADR-021 §Photo]: `POST /files/upload-intents` (`purpose: 'photo'`, JPEG/PNG/WebP ≤ 2 MiB, `expectedVersion`), `POST /files/{id}/complete` (magic bytes, `sharp` re-encode: 40 MP limit, orientation applied, ≤ 1024 px, metadata dropped, new READY row, link, version +1; stale version → 409 and the upload is removed), `GET /files/{id}/url` (60 s, no audit on success, 60/min then 429 + one `DENIED` row per window), `DELETE /candidates/{id}/photo?expectedVersion=`. Events `candidate.photo_set` / `candidate.photo_removed`, audit with Ukrainian labels.
+- Migration `0028_candidate_photo`: `photo` bucket in `file_object` CHECKs (2 MiB, JPEG/PNG/WebP), `expected_version`, cleanup index for `REJECTED`, trigger `candidate_photo_guard`, `GRANT UPDATE (photo_file_id)`. Private bucket `photo` (2 MiB, JPEG/PNG/WebP) in `supabase/config.toml`; `pnpm storage:ensure` now configures `cv` and `photo` (hosted: run it once per environment).
+- `/api/cron/files-cleanup` (first cron; `Authorization: Bearer $CRON_SECRET`, else 404; `job_run` claim per Kyiv day, retry on FAILED or expired lease): `PENDING` older than 2 h → `PURGED`, objects of `PURGED`/`REJECTED` removed, never `READY`. `vercel.json` cron `0 3 * * *`. Hosted: set `CRON_SECRET` (≥ 32 chars) in every Vercel environment.
+- Tests: unit 66 (photo rules, re-encode, cron auth, route), integration 87 photo + 12 cleanup, `database` grants/index/trigger ACL, 10 Newman refusal cases. Errata in ADR-021 §Photo and ADR-004.
+- Gaps (Low): the card DTO field `photo: { fileId } | null` and the avatar/upload UI arrive with the card slice; an object stays without a row if the commit fails after the clean copy was stored and its removal also fails; object `Cache-Control` is `max-age=60` (no `private`, supabase-js limit); `files-cleanup` does not yet alert on a FAILED run (ADR-004 monitoring).
+- Security review of PR 48 (merge approved, fixes applied): `files-cleanup` checks the time budget per object and stops the batch at the first `StorageUnavailableError`; `completePhoto` re-reads `photo_file_id` before removing the clean object after an uncertain commit and keeps the object when the photo is live or the re-read fails; the pixel limit is 25 MP (`PHOTO_MAX_PIXELS`).
+- Open items for later slices: re-uploading a photo after its removal leaves the older retired object until the cleanup cron reaches it (orphan window); the card slice must read the photo through `candidateFileScopes` or add a scope-equality test; the UI slice must add the exact Supabase storage origin to CSP `img-src`; purge must retire the photo before it removes the candidate.
+
 ## C4b close a mistaken application at NEW API — 2026-12-08
 
 - `POST /api/v1/applications/{applicationId}/reject` and `/withdraw` [CAND-03-4, D142, T23, T24]: state machine `NEW → REJECTED | WITHDRAWN` (any other stage 409 `INVALID_TRANSITION`), write order of ADR-021 B-3 (no grant 403 → scoped 404 → owner-only write 403 → body and reason 400 → `expectedVersion` 409 `STALE_STATE` → CAS), candidate then application row locks, `vacancy_stage_count` NEW −1 and target +1 in the same transaction, `application.stage_changed` with the comment only in `entity_event_pii`, audit, idempotency key, 30 candidate writes per user per minute.
@@ -95,7 +105,7 @@
 ## C3a CV upload API (PR 41) — 2026-12-08
 
 - Upload intent, complete and signed read URL for candidate CVs (CAND-01-3, ADR-005, D29, D141), no UI. Migration `0024_cv_file_upload` (`candidate_file`), private `cv` bucket in `supabase/config.toml`. Complete refuses on a transient storage error (503) and never removes the object of a READY row.
-- Gaps: `files-cleanup` job for `PENDING` and `REJECTED` rows and their objects; `sha256` is not recorded (ranged reads never see the whole file, the etag is re-checked on every URL); no quarantine state after `FILE_CHANGED`; attachments and photo (C3b); inline preview UI. Hosted: run `pnpm storage:ensure` once per environment before the first upload.
+- Gaps: `sha256` is not recorded (ranged reads never see the whole file, the etag is re-checked on every URL); no quarantine state after `FILE_CHANGED`; attachments; inline preview UI. Hosted: run `pnpm storage:ensure` once per environment before the first upload.
 
 ## VAC-05-2 clone follow-up — 2026-12-08
 
