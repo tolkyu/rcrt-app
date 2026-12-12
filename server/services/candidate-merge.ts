@@ -40,6 +40,15 @@ import { lockAuthors } from './shared/lock-authors';
 
 const MERGE_OPERATION = 'candidate.merge';
 
+function requireMergeAccess(auth: RequestContext['auth']) {
+  requirePermission(auth, 'candidate.read');
+  if (!hasAnyGrant(auth, 'candidate.merge')) {
+    if (auth.mfaWithheld.has('candidate.merge'))
+      throw new UnauthenticatedError('MFA_REQUIRED');
+    throw new ForbiddenError();
+  }
+}
+
 async function lockBoth(
   tx: DbExecutor,
   scopes: Parameters<typeof lockCandidateForMerge>[2],
@@ -60,12 +69,7 @@ export async function mergeCandidates(
   body: MergeCandidatesInput,
   rawKey: string,
 ): Promise<CandidateCard> {
-  requirePermission(ctx.auth, 'candidate.read');
-  if (!hasAnyGrant(ctx.auth, 'candidate.merge')) {
-    if (ctx.auth.mfaWithheld.has('candidate.merge'))
-      throw new UnauthenticatedError('MFA_REQUIRED');
-    throw new ForbiddenError();
-  }
+  requireMergeAccess(ctx.auth);
   const loserId = uuidOf(rawId);
   if (!loserId) throw new NotFoundError();
   const winnerId = body.intoCandidateId;
@@ -91,17 +95,21 @@ export async function mergeCandidates(
     });
     const { auth } = await lockAuthors(ctx, tx, []);
     const scoped = { ...ctx, auth };
+    requireMergeAccess(auth);
+    const scopes = {
+      read: candidateReadWhere(auth),
+      merge: candidateMergeWhere(auth),
+    };
     if (claim.replayed) {
       if (claim.requestHash !== hash)
         throw new ConflictError('IDEMPOTENCY_KEY_REUSED');
+      const target = await lockCandidateForMerge(tx, claim.resourceId, scopes);
+      if (!target) throw new NotFoundError();
+      if (!target.canMerge) throw new ForbiddenError();
       return readCandidateCard(scoped, tx, claim.resourceId);
     }
 
-    const rows = await lockBoth(
-      tx,
-      { read: candidateReadWhere(auth), merge: candidateMergeWhere(auth) },
-      [loserId, winnerId],
-    );
+    const rows = await lockBoth(tx, scopes, [loserId, winnerId]);
     const loser = rows.get(loserId)!;
     const winner = rows.get(winnerId)!;
     if (!loser.canMerge || !winner.canMerge) throw new ForbiddenError();

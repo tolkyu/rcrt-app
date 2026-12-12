@@ -8,10 +8,14 @@ import {
   candidateIdParamsSchema,
 } from '../../lib/schemas/candidate-card';
 import { mergeCandidatesSchema } from '../../lib/schemas/candidate-merge';
+import { loadAuthContext } from '../../server/context/request-context';
 import * as schema from '../../server/db/schema';
 import { createRouteFactory } from '../../server/http/define-route';
 import { createApiRegistry } from '../../server/http/openapi';
-import { getCandidateHistory } from '../../server/services/candidate-card';
+import {
+  getCandidateHistory,
+  readCandidateCard,
+} from '../../server/services/candidate-card';
 import { mergeCandidates } from '../../server/services/candidate-merge';
 import { TEST_APP_URL } from '../support/auth-fakes';
 import { createAuthFixture } from '../support/auth-fixture';
@@ -833,6 +837,217 @@ describe('POST /api/v1/candidates/{candidateId}/merge [STORY-CAND-02-3, CAND-02,
   });
 
   describe('authorization and scope', () => {
+    describe.each([
+      { mode: 'new', replay: false },
+      { mode: 'replay', replay: true },
+    ])('refreshed authorization for $mode requests', ({ replay }) => {
+      const changes: {
+        name: string;
+        role: Role | null;
+        foreign: boolean;
+        status: number;
+        code: string;
+      }[] = [
+        {
+          name: 'read-only role',
+          role: 'RECRUITER',
+          foreign: false,
+          status: 403,
+          code: 'FORBIDDEN',
+        },
+        {
+          name: 'Finance with no candidate read',
+          role: 'FINANCE',
+          foreign: false,
+          status: 404,
+          code: 'NOT_FOUND',
+        },
+        {
+          name: 'Admin withheld at aal1',
+          role: 'ADMIN',
+          foreign: false,
+          status: 401,
+          code: 'MFA_REQUIRED',
+        },
+        {
+          name: 'inactive user',
+          role: null,
+          foreign: false,
+          status: 403,
+          code: 'FORBIDDEN',
+        },
+        {
+          name: 'Head Recruiter outside target scope',
+          role: 'HEAD_RECRUITER',
+          foreign: true,
+          status: 404,
+          code: 'NOT_FOUND',
+        },
+      ];
+
+      it.each(changes)(
+        'refuses a stale context after $name',
+        async (change) => {
+          await fixture.run(async (args) => {
+            const w = await world(args);
+            const ctx = {
+              ...args.ctx,
+              identity: w.head.identity,
+              auth: await loadAuthContext(
+                args.ctx.db,
+                w.head.identity,
+                args.ctx.clock,
+              ),
+            };
+            const input = mergeCandidatesSchema.parse(body(w.older));
+            const key = randomUUID();
+            if (replay) await mergeCandidates(ctx, w.newer, input, key);
+            const before = await Promise.all(
+              [w.older, w.newer].map(async (id) => ({
+                row: await rowOf(args, id),
+                events: await eventsOf(args, id),
+                audits: await auditsOf(args, id),
+              })),
+            );
+            if (change.role) {
+              const verticalId = change.foreign
+                ? await addVertical(args)
+                : w.verticalId;
+              await args.ctx.db
+                .delete(schema.userRole)
+                .where(eq(schema.userRole.userId, w.head.id));
+              await args.ctx.db.insert(schema.userRole).values({
+                userId: w.head.id,
+                role: change.role,
+                verticalId: ['ADMIN', 'FINANCE'].includes(change.role)
+                  ? null
+                  : verticalId,
+              });
+            } else {
+              await args.ctx.db
+                .update(schema.appUser)
+                .set({
+                  isActive: false,
+                  deactivatedAt: args.ctx.clock.now(),
+                  deactivatedBy: args.user.id,
+                })
+                .where(eq(schema.appUser.id, w.head.id));
+            }
+            await expect(
+              mergeCandidates(ctx, w.newer, input, key),
+            ).rejects.toMatchObject({
+              status: change.status,
+              code: change.code,
+            });
+            expect(
+              await Promise.all(
+                [w.older, w.newer].map(async (id) => ({
+                  row: await rowOf(args, id),
+                  events: await eventsOf(args, id),
+                  audits: await auditsOf(args, id),
+                })),
+              ),
+            ).toEqual(before);
+            const claims = await args.ctx.db
+              .select()
+              .from(schema.idempotencyKey)
+              .where(eq(schema.idempotencyKey.key, key));
+            expect(claims).toHaveLength(replay ? 1 : 0);
+          });
+        },
+      );
+
+      it('refuses a readable target outside the refreshed merge scope', async () => {
+        await fixture.run(async (args) => {
+          const w = await world(args);
+          const older = await addCandidate(args, {
+            sourcerId: w.head.id,
+            createdAt: day('2026-09-01'),
+          });
+          const newer = await addCandidate(args, {
+            sourcerId: w.head.id,
+            createdAt: day('2026-10-01'),
+          });
+          const ctx = {
+            ...args.ctx,
+            identity: w.head.identity,
+            auth: await loadAuthContext(
+              args.ctx.db,
+              w.head.identity,
+              args.ctx.clock,
+            ),
+          };
+          const input = mergeCandidatesSchema.parse(body(older));
+          const key = randomUUID();
+          if (replay) await mergeCandidates(ctx, newer, input, key);
+          const otherVertical = await addVertical(args);
+          await args.ctx.db
+            .delete(schema.userRole)
+            .where(eq(schema.userRole.userId, w.head.id));
+          await args.ctx.db.insert(schema.userRole).values([
+            {
+              userId: w.head.id,
+              role: 'RECRUITER',
+              verticalId: w.verticalId,
+            },
+            {
+              userId: w.head.id,
+              role: 'HEAD_RECRUITER',
+              verticalId: otherVertical,
+            },
+          ]);
+          const refreshed = {
+            ...ctx,
+            auth: await loadAuthContext(
+              args.ctx.db,
+              w.head.identity,
+              args.ctx.clock,
+            ),
+          };
+          expect(
+            (await readCandidateCard(refreshed, args.ctx.db, older)).id,
+          ).toBe(older);
+          await expect(
+            mergeCandidates(ctx, newer, input, key),
+          ).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
+          expect((await rowOf(args, older)).version).toBe(replay ? 2 : 1);
+          expect(await eventsOf(args, older)).toHaveLength(replay ? 1 : 0);
+          expect(await auditsOf(args, older)).toHaveLength(replay ? 1 : 0);
+        });
+      });
+    });
+
+    it('checks refreshed principal authorization before a replay hash mismatch', async () => {
+      await fixture.run(async (args) => {
+        const w = await world(args);
+        const ctx = {
+          ...args.ctx,
+          identity: w.head.identity,
+          auth: await loadAuthContext(
+            args.ctx.db,
+            w.head.identity,
+            args.ctx.clock,
+          ),
+        };
+        const input = mergeCandidatesSchema.parse(body(w.older));
+        const key = randomUUID();
+        await mergeCandidates(ctx, w.newer, input, key);
+        await args.ctx.db
+          .delete(schema.userRole)
+          .where(eq(schema.userRole.userId, w.head.id));
+        await args.ctx.db.insert(schema.userRole).values({
+          userId: w.head.id,
+          role: 'RECRUITER',
+          verticalId: w.verticalId,
+        });
+        await expect(
+          mergeCandidates(ctx, w.newer, { ...input, reason: 'Different' }, key),
+        ).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
+        expect(await eventsOf(args, w.older)).toHaveLength(1);
+        expect(await auditsOf(args, w.older)).toHaveLength(1);
+      });
+    });
+
     it('lets an Admin at aal2 merge', async () => {
       await fixture.run(async (args) => {
         const w = await world(args);
