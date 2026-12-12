@@ -15,7 +15,7 @@ export const POST = defineRoute(
     permission: 'candidate.read',
     requireGrant: 'candidate.file.upload',
     summary:
-      'Finish an upload: only the user who asked for the intent, only for a pending file (409 `FILE_NOT_PENDING` otherwise, 409 `UPLOAD_MISSING` when no object arrived yet; any other id is a 404). The server checks the real size and the file signature (PDF, DOC, DOCX with its zip structure, no macro project) and then makes the file the next CV version of the candidate. 429 after 30 completes per user per minute. A failed check removes the object and answers 400 `FILE_CONTENT_MISMATCH` with `macro_enabled` or `content_mismatch`',
+      'Finish an upload: only the user who asked for the intent, only for a pending file (409 `FILE_NOT_PENDING` otherwise, 409 `UPLOAD_MISSING` when no object arrived yet; any other id is a 404). The server checks the real size and the file signature and then makes a CV (PDF, DOC, DOCX with its zip structure, no macro project) the next CV version of the candidate, or re-encodes a photo (decoded, rotated, at most 1024 px, metadata dropped; JPEG, PNG or WebP) and makes the clean copy the current candidate photo, bumping the card version. A photo whose bound `expectedVersion` no longer matches answers 409 `STALE_STATE` and the upload is removed. 429 after 30 completes per user per minute. A failed check removes the object and answers 400 `FILE_CONTENT_MISMATCH` with `macro_enabled`, `content_mismatch`, `image_invalid` or `too_large`',
     tags: ['Files'],
     params: fileIdParamsSchema,
     response: fileCompleteResponseSchema,

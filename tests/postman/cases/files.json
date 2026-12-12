@@ -117,6 +117,152 @@
     "status": 404
   },
   {
+    "operation": "createFileUploadIntent",
+    "name": "a photo without a token",
+    "as": null,
+    "body": {
+      "purpose": "photo",
+      "entityType": "candidate",
+      "entityId": "00000000-0000-4000-8000-000000000001",
+      "filename": "photo.jpg",
+      "size": 1000,
+      "mime": "image/jpeg",
+      "expectedVersion": 1
+    },
+    "code": "UNAUTHENTICATED",
+    "status": 401
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "a photo for Finance",
+    "as": "finance",
+    "body": {
+      "purpose": "photo",
+      "entityType": "candidate",
+      "entityId": "00000000-0000-4000-8000-000000000001",
+      "filename": "photo.jpg",
+      "size": 1000,
+      "mime": "image/jpeg",
+      "expectedVersion": 1
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "a photo may not be uploaded by HR",
+    "as": "hr",
+    "body": {
+      "purpose": "photo",
+      "entityType": "candidate",
+      "entityId": "00000000-0000-4000-8000-000000000001",
+      "filename": "photo.jpg",
+      "size": 1000,
+      "mime": "image/jpeg",
+      "expectedVersion": 1
+    },
+    "code": "FORBIDDEN",
+    "status": 403
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "a photo may not be uploaded by a Team Lead",
+    "as": "tl_vasyl",
+    "body": {
+      "purpose": "photo",
+      "entityType": "candidate",
+      "entityId": "00000000-0000-4000-8000-000000000001",
+      "filename": "photo.jpg",
+      "size": 1000,
+      "mime": "image/jpeg",
+      "expectedVersion": 1
+    },
+    "code": "FORBIDDEN",
+    "status": 403
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "a GIF photo is refused with a field error",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "purpose": "photo",
+      "entityType": "candidate",
+      "entityId": "00000000-0000-4000-8000-000000000001",
+      "filename": "photo.gif",
+      "size": 1000,
+      "mime": "image/gif",
+      "expectedVersion": 1
+    },
+    "errors": [
+      {
+        "path": "body.filename",
+        "code": "type_not_allowed"
+      }
+    ],
+    "code": "VALIDATION_FAILED",
+    "status": 400
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "a PNG type under a JPEG name is refused with a field error",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "purpose": "photo",
+      "entityType": "candidate",
+      "entityId": "00000000-0000-4000-8000-000000000001",
+      "filename": "photo.jpg",
+      "size": 1000,
+      "mime": "image/png",
+      "expectedVersion": 1
+    },
+    "errors": [
+      {
+        "path": "body.mime",
+        "code": "mime_mismatch"
+      }
+    ],
+    "code": "VALIDATION_FAILED",
+    "status": 400
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "a photo over 2 MiB is refused with a field error",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "purpose": "photo",
+      "entityType": "candidate",
+      "entityId": "00000000-0000-4000-8000-000000000001",
+      "filename": "photo.jpg",
+      "size": 2097153,
+      "mime": "image/jpeg",
+      "expectedVersion": 1
+    },
+    "errors": [
+      {
+        "path": "body.size",
+        "code": "too_large"
+      }
+    ],
+    "code": "VALIDATION_FAILED",
+    "status": 400
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "a photo for an unknown candidate",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "purpose": "photo",
+      "entityType": "candidate",
+      "entityId": "00000000-0000-4000-8000-000000000001",
+      "filename": "photo.jpg",
+      "size": 1000,
+      "mime": "image/jpeg",
+      "expectedVersion": 1
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
     "operation": "completeFileUpload",
     "name": "no token",
     "as": null,
