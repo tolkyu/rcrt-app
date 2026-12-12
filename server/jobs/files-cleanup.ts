@@ -29,7 +29,16 @@ async function cleanFiles(
     clock.now().getTime() - UPLOAD_TOKEN_TTL_SECONDS * 1000,
   );
   let expiredPending = 0;
+  let removedObjects = 0;
+  let failedObjects = 0;
+  const outOfTime = () => clock.now().getTime() >= deadline;
+  const timeBudgetFailure = (): JobOutcome => ({
+    complete: false,
+    stats: { expiredPending, removedObjects, failedObjects },
+    errorCode: 'TIME_BUDGET',
+  });
   for (;;) {
+    if (outOfTime()) return timeBudgetFailure();
     const expired = await purgeExpiredPending(
       db,
       createdBefore,
@@ -39,18 +48,12 @@ async function cleanFiles(
     expiredPending += expired;
     if (expired < BATCH) break;
   }
-  let removedObjects = 0;
-  let failedObjects = 0;
   let afterId: string | null = null;
   for (;;) {
+    if (outOfTime()) return timeBudgetFailure();
     const batch = await listObjectsToRemove(db, afterId, BATCH);
     for (const file of batch) {
-      if (clock.now().getTime() > deadline)
-        return {
-          complete: false,
-          stats: { expiredPending, removedObjects, failedObjects },
-          errorCode: 'TIME_BUDGET',
-        };
+      if (outOfTime()) return timeBudgetFailure();
       try {
         await storage.remove(file.bucket, file.storageKey);
         if (await markStorageDeleted(db, file.id, clock.now()))

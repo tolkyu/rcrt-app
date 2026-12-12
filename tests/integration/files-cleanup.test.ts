@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
@@ -87,6 +87,68 @@ beforeEach(async () => {
 });
 
 describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => {
+  it('stops after a full pending-expiry batch consumes the budget', async () => {
+    const at = nextDay();
+    const files = await Promise.all(
+      Array.from({ length: 101 }, () =>
+        insertFile({ status: 'PENDING', createdAt: ago(at, 500 * 24 * HOUR) }),
+      ),
+    );
+    const ready = await insertFile({
+      status: 'READY',
+      createdAt: ago(at, 501 * 24 * HOUR),
+    });
+    let elapsed = 0;
+    let expiryBatches = 0;
+    const clock: Clock = { now: () => new Date(at.getTime() + elapsed) };
+    const budgetDb = drizzle(db.runtime, {
+      schema,
+      logger: {
+        logQuery(query: string) {
+          if (
+            query.includes('skip locked') &&
+            query.includes('"file_object"')
+          ) {
+            expiryBatches += 1;
+            elapsed += 45_000;
+          }
+        },
+      },
+    });
+    expect(await runFilesCleanup(budgetDb, clock, storage)).toEqual({
+      status: 'FAILED',
+      stats: { expiredPending: 100, removedObjects: 0, failedObjects: 0 },
+    });
+    expect(expiryBatches).toBe(1);
+    const rows = await adminDb()
+      .select()
+      .from(schema.fileObject)
+      .where(
+        inArray(
+          schema.fileObject.id,
+          files.map((file) => file.id),
+        ),
+      );
+    expect(rows.filter((row) => row.status === 'PURGED')).toHaveLength(100);
+    expect(rows.filter((row) => row.status === 'PENDING')).toHaveLength(1);
+    expect((await rowOf(ready.id)).status).toBe('READY');
+    expect(storage.removed).toEqual([]);
+    expect((await runsOf()).at(-1)).toMatchObject({
+      status: 'FAILED',
+      errorCode: 'TIME_BUDGET',
+      stats: { expiredPending: 100, removedObjects: 0, failedObjects: 0 },
+    });
+    await expect(
+      runFilesCleanup(
+        appDb(),
+        clockAt(new Date(at.getTime() + 45_001)),
+        storage,
+      ),
+    ).resolves.toMatchObject({ status: 'SUCCEEDED' });
+    expect(files.every((file) => !has(file))).toBe(true);
+    expect((await rowOf(ready.id)).status).toBe('READY');
+  });
+
   it('purges pending uploads past the upload token lifetime and removes their objects', async () => {
     const at = nextDay();
     const ttl = UPLOAD_TOKEN_TTL_SECONDS * 1000;
