@@ -731,6 +731,30 @@ describe('complete [STORY-CAND-01-3, CAND-01, DG-12, T-F05]', () => {
     expect((await fileRow(fileId))?.status).toBe('PENDING');
   });
 
+  it('rechecks the stored owner after inspecting the external file', async () => {
+    const candidateId = await newCandidate();
+    const otherId = await newCandidate();
+    const fileId = await uploaded(REC1, candidateId);
+    const readRange = storage.readRange.bind(storage);
+    storage.readRange = async (...args) => {
+      await adminDb()
+        .update(schema.fileObject)
+        .set({ ownerId: otherId })
+        .where(eq(schema.fileObject.id, fileId));
+      return readRange(...args);
+    };
+    try {
+      await expect(
+        completeUpload(finishing(REC1), fileId, storage),
+      ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+    } finally {
+      storage.readRange = readRange;
+    }
+    expect((await fileRow(fileId))?.status).toBe('PENDING');
+    expect(await linksOf(candidateId)).toHaveLength(0);
+    expect(await linksOf(otherId)).toHaveLength(0);
+  });
+
   it('treats a file of another bucket as unknown', async () => {
     const candidateId = await newCandidate();
     const fileId = randomUUID();
