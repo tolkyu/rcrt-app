@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PHOTO_MAX_BYTES,
+  PHOTO_MAX_PIXELS,
   PHOTO_SNIFF_BYTES,
   PHOTO_TYPES,
   photoFormatOfFilename,
@@ -24,6 +25,7 @@ const webp = (tag: string) =>
 describe('photo file rules [STORY-CAND-01-4, D57]', () => {
   it('caps a photo at 2 MiB and reads 12 signature bytes', () => {
     expect(PHOTO_MAX_BYTES).toBe(2_097_152);
+    expect(PHOTO_MAX_PIXELS).toBe(40_000_000);
     expect(PHOTO_SNIFF_BYTES).toBe(12);
   });
 

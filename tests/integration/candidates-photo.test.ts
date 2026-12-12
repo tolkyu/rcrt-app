@@ -285,7 +285,7 @@ beforeAll(async () => {
     asBytes(
       sharp({
         create: {
-          width: 5200,
+          width: 8001,
           height: 5000,
           channels: 3,
           background: '#000000',
@@ -681,7 +681,7 @@ describe('photo complete [STORY-CAND-01-4, D57, ADR-021 §Photo, R-3, R-4]', () 
     ['a GIF declared as JPEG', () => GIF, 'content_mismatch'],
     ['a PNG declared as JPEG', () => PNG, 'content_mismatch'],
     ['a truncated JPEG', () => BROKEN_JPEG, 'image_invalid'],
-    ['an image over 25 megapixels', () => HUGE_PNG, 'image_invalid'],
+    ['an image over 40 megapixels', () => HUGE_PNG, 'image_invalid'],
   ])('refuses %s', (_name, bytes, reason) => {
     it('removes the object and leaves the candidate unchanged', async () => {
       const candidateId = await newCandidate();

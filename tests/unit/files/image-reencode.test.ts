@@ -1,5 +1,6 @@
 import sharp, { type Sharp } from 'sharp';
 import { describe, expect, it } from 'vitest';
+import { PHOTO_MAX_BYTES } from '../../../lib/photo-content';
 import { reencodePhoto } from '../../../server/integrations/image';
 
 const SECRET = 'SECRET-CAMERA-OWNER';
@@ -74,17 +75,24 @@ describe('photo re-encoding [STORY-CAND-01-4, R-3, R-4]', () => {
       }).png({ compressionLevel: 9 }),
     );
 
-  it('refuses an image over 25 megapixels', async () => {
+  it('refuses an image just over 40 megapixels', async () => {
     await expect(
-      reencodePhoto(await flat(5200, 5000), 'png'),
-    ).resolves.toBeNull();
-    await expect(
-      reencodePhoto(await flat(7000, 6000), 'png'),
+      reencodePhoto(await flat(8001, 5000), 'png'),
     ).resolves.toBeNull();
   });
 
-  it('accepts an image just under 25 megapixels', async () => {
-    const clean = await reencodePhoto(await flat(5000, 4900), 'png');
-    expect(clean?.mime).toBe('image/png');
-  });
+  it.each([5200, 7999, 8000])(
+    'accepts a %ix5000 image up to 40 megapixels',
+    async (width) => {
+      const input = await flat(width, 5000);
+      expect(input.byteLength).toBeLessThanOrEqual(PHOTO_MAX_BYTES);
+      const clean = await reencodePhoto(input, 'png');
+      expect(clean?.mime).toBe('image/png');
+      expect(clean).not.toBeNull();
+      if (!clean) throw new Error('Supported photo was refused');
+      const meta = await sharp(clean.bytes).metadata();
+      expect(meta.width).toBeLessThanOrEqual(1024);
+      expect(meta.height).toBeLessThanOrEqual(1024);
+    },
+  );
 });
