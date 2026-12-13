@@ -60,12 +60,12 @@ export function VacancyFunnel({ counts }: { counts: VacancyStageCounts }) {
       {counts.stages.map(({ stage, count }) => (
         <li
           key={stage}
-          className="bg-surface-muted flex min-w-0 flex-col items-start justify-between gap-2 rounded-lg p-3"
+          className="bg-surface-muted flex min-w-0 flex-col items-start justify-between gap-2 rounded-lg p-2"
         >
           <StageChip
             stage={stage}
             label={stages(stage)}
-            className="h-auto min-h-5.5 max-w-full [overflow-wrap:anywhere] whitespace-normal"
+            className="h-auto min-h-5.5 max-w-full gap-1 px-1.5 [overflow-wrap:anywhere] whitespace-normal"
           />
           {showCounts && (
             <span className="text-foreground text-xl leading-none font-semibold tabular-nums">
