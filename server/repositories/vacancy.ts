@@ -16,6 +16,18 @@ import {
 
 type VacancyInsert = typeof vacancy.$inferInsert;
 
+export async function findVacancyHead(db: DbExecutor, scope: SQL, id: string) {
+  const [row] = await db
+    .select({
+      id: vacancy.id,
+      verticalId: vacancy.verticalId,
+      probationDays: vacancy.probationDays,
+    })
+    .from(vacancy)
+    .where(and(eq(vacancy.id, id), isNull(vacancy.deletedAt), scope));
+  return row ?? null;
+}
+
 const lead = alias(appUser, 'vacancy_lead');
 const participantSchema = z.object({
   id: z.uuid(),
