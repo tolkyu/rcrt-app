@@ -49,6 +49,46 @@
         "required": ["type", "status", "code", "requestId"],
         "description": "RFC 9457 problem details; `code` is a stable error code."
       },
+      "RejectApplication": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          },
+          "reasonCode": {
+            "type": "string",
+            "maxLength": 60,
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "description": "Code of an active rejection reason (PRD §6.4). The code OTHER requires a comment (Q-118)."
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Free text of the decision (D113); kept only in the purgeable side row of the event."
+          }
+        },
+        "required": ["expectedVersion", "reasonCode"],
+        "additionalProperties": false
+      },
+      "WithdrawApplication": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Free text of the withdrawal (D113); kept only in the purgeable side row of the event."
+          }
+        },
+        "required": ["expectedVersion"],
+        "additionalProperties": false
+      },
       "AuditRecord": {
         "type": "object",
         "properties": {
@@ -1771,21 +1811,35 @@
               { "type": "boolean", "enum": [true] },
               { "type": "string", "enum": ["true"] }
             ],
-            "description": "`true` lists candidates without an active application; 400 `not_available` for a caller who sees no pool status."
+            "description": "`true` lists candidates without an active application whose latest application did not end with a passed probation; 400 `not_available` for a caller who sees no pool status."
           }
         },
         "default": {},
         "additionalProperties": false
       },
       "FileComplete": {
-        "type": "object",
-        "properties": {
-          "fileId": { "type": "string", "format": "uuid" },
-          "kind": { "type": "string", "enum": ["CV"] },
-          "version": { "type": "integer", "exclusiveMinimum": 0 },
-          "previewable": { "type": "boolean" }
-        },
-        "required": ["fileId", "kind", "version", "previewable"]
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "fileId": { "type": "string", "format": "uuid" },
+              "kind": { "type": "string", "enum": ["CV"] },
+              "version": { "type": "integer", "exclusiveMinimum": 0 },
+              "previewable": { "type": "boolean" }
+            },
+            "required": ["fileId", "kind", "version", "previewable"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "fileId": { "type": "string", "format": "uuid" },
+              "kind": { "type": "string", "enum": ["PHOTO"] },
+              "candidateVersion": { "type": "integer", "exclusiveMinimum": 0 }
+            },
+            "required": ["fileId", "kind", "candidateVersion"]
+          }
+        ],
+        "description": "A CV answers with its version number; a photo answers with the new candidate card version it was linked at."
       },
       "FileUrl": {
         "type": "object",
@@ -1809,6 +1863,19 @@
         "description": "Single-use signed upload target in a private bucket; the browser sends the bytes there, then calls `complete`. The URL is a secret: never store or log it."
       },
       "FileUploadIntentInput": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/FileUploadIntentCv" },
+          { "$ref": "#/components/schemas/FileUploadIntentPhoto" }
+        ],
+        "discriminator": {
+          "propertyName": "purpose",
+          "mapping": {
+            "cv": "#/components/schemas/FileUploadIntentCv",
+            "photo": "#/components/schemas/FileUploadIntentPhoto"
+          }
+        }
+      },
+      "FileUploadIntentCv": {
         "type": "object",
         "properties": {
           "purpose": { "type": "string", "enum": ["cv"] },
@@ -1828,6 +1895,29 @@
         ],
         "additionalProperties": false,
         "description": "Declared name, size and type of one CV. PDF, DOC or DOCX up to 10 MiB; the declared type must match the extension."
+      },
+      "FileUploadIntentPhoto": {
+        "type": "object",
+        "properties": {
+          "purpose": { "type": "string", "enum": ["photo"] },
+          "entityType": { "type": "string", "enum": ["candidate"] },
+          "entityId": { "type": "string", "format": "uuid" },
+          "filename": { "type": "string", "minLength": 1, "maxLength": 255 },
+          "size": { "type": "integer", "exclusiveMinimum": 0 },
+          "mime": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "expectedVersion": { "type": "integer", "exclusiveMinimum": 0 }
+        },
+        "required": [
+          "purpose",
+          "entityType",
+          "entityId",
+          "filename",
+          "size",
+          "mime",
+          "expectedVersion"
+        ],
+        "additionalProperties": false,
+        "description": "Declared name, size and type of the candidate photo. JPEG, PNG or WebP up to 2 MiB; the declared type must match the extension. The name is only checked, never stored. `expectedVersion` is the candidate card version the photo is linked against when the upload completes."
       },
       "InviteCreated": {
         "type": "object",
@@ -3294,6 +3384,344 @@
     "parameters": {}
   },
   "paths": {
+    "/applications/{applicationId}/reject": {
+      "post": {
+        "operationId": "rejectApplication",
+        "summary": "Close a mistaken application at `NEW` with a reason (CAND-03, transition T23 `NEW → REJECTED`, D142): Admin, Head Recruiter of the vertical and the Recruiter who owns the application (a sourcer who is not the owner reads it but gets 403). Stores `closed_at`, `closed_by` and the reason, bumps `version`, decrements the vacancy `NEW` counter in the same transaction, writes `application.stage_changed {from, to, reasonCode}` (the comment only in the purgeable side row) and an audit row. 400 `unknown_reason` for a missing or inactive code, 400 `required` on `comment` for a reason that needs one (`OTHER`); 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read, whatever the version; 409 `STALE_STATE` when `expectedVersion` differs (also for the loser of two simultaneous closes), `INVALID_TRANSITION` at any stage other than `NEW`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` after 30 candidate writes per user per minute. An idempotent replay answers 200 with the stored application",
+        "tags": ["Applications"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RejectApplication" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{applicationId}/withdraw": {
+      "post": {
+        "operationId": "withdrawApplication",
+        "summary": "Close a mistaken application at `NEW` as a withdrawal (CAND-03, transition T24 `NEW → WITHDRAWN`, D142): same rules, order of checks and effects as reject, without a reason code; the optional `comment` is kept only in the purgeable side row of `application.stage_changed {from, to}`. 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION` at any stage other than `NEW`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` after 30 candidate writes per user per minute. An idempotent replay answers 200 with the stored application",
+        "tags": ["Applications"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/WithdrawApplication" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/applications": {
       "post": {
         "operationId": "createApplication",
@@ -5083,7 +5511,7 @@
     "/candidates/{candidateId}/merge": {
       "post": {
         "operationId": "mergeCandidates",
-        "summary": "Merge the path candidate (B, the duplicate) into `intoCandidateId` (A, the earlier-created record that stays), CAND-02, D143, D156: Admin at aal2 and Head Recruiter of the vertical. Admin at aal1 answers 401 `MFA_REQUIRED`; every other role with candidate access answers 403, a role without it and any record the caller may not open (either one, or one already merged or deleted) answers 404. `expectedVersion` is the version of B and `intoExpectedVersion` the version of A: either one stale answers 409 `STALE_STATE` and nothing changes. The same id twice answers 400 `MERGE_SAME_CANDIDATE`; a target created after B (a tie on `created_at` goes to the lower id) answers 400 `MERGE_TARGET_NOT_OLDER`, the server never swaps the two; records of different verticals answer 409 `MERGE_CROSS_VERTICAL` (transfer first, D143); an active application of B and one of A in the same position group answer 409 `MERGE_ACTIVE_SAME_GROUP`. On success A keeps sourcer, owner and profile fields; B becomes soft-deleted with `merged_into_id = A` (its dedupe keys are freed and its card answers 404); every application and CV or attachment of B moves to A, CV and attachment versions of both are renumbered by upload date, vacancy stage counters do not change. A and B each get a `candidate.merged` event and an audit row; the mandatory multi-line `reason` is kept only in the purgeable side row of the B event, the audit row and the merged record. The response is the card of A. The same `Idempotency-Key` with the same body returns the card of A again and writes nothing; 429 `RATE_LIMITED` after 30 candidate writes per user per minute",
+        "summary": "Merge the path candidate (B, the duplicate) into `intoCandidateId` (A, the earlier-created record that stays), CAND-02, D143, D156: Admin at aal2 and Head Recruiter of the vertical. Admin at aal1 answers 401 `MFA_REQUIRED`; every other role with candidate access answers 403, a role without it and any record the caller may not open (either one, or one already merged or deleted) answers 404. `expectedVersion` is the version of B and `intoExpectedVersion` the version of A: either one stale answers 409 `STALE_STATE` and nothing changes. The same id twice answers 400 `MERGE_SAME_CANDIDATE`; a target created after B (a tie on `created_at` goes to the lower id) answers 400 `MERGE_TARGET_NOT_OLDER`, the server never swaps the two; records of different verticals answer 409 `MERGE_CROSS_VERTICAL` (transfer first, D143); an active application of B and one of A in the same position group answer 409 `MERGE_ACTIVE_SAME_GROUP`. On success A keeps sourcer, owner and profile fields; B becomes soft-deleted with `merged_into_id = A` (its dedupe keys are freed and its card answers 404); every application and CV or attachment of B moves to A, CV and attachment versions of both are renumbered by upload date, vacancy stage counters do not change. A and B each get a `candidate.merged` event and an audit row; the mandatory multi-line `reason` is kept only in the purgeable side row of the B event, the audit row and the merged record. The response is the card of A. Repeating the request with the same `Idempotency-Key` and body within 24 hours merges nothing and writes nothing (D162): the current rights of the caller are checked again (403 without the merge right) and the current card of A comes back, or 404 when A is merged away or deleted; the same key with another body answers 409 `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` after 30 candidate writes per user per minute",
         "tags": ["Candidates"],
         "parameters": [
           {
@@ -5118,6 +5546,107 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CandidateCard" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{candidateId}/photo": {
+      "delete": {
+        "operationId": "removeCandidatePhoto",
+        "summary": "Remove the candidate photo (CAND-01, D57, D141): Admin, Head Recruiter of the vertical and the Recruiter who sourced or owns the candidate (D159); 403 for a caller without that right, 404 for a candidate the caller may not open. `expectedVersion` is the card `version`: a different current version answers 409 `STALE_STATE`, a candidate without a photo answers 409 `PHOTO_NOT_SET`. A removal bumps the version by 1, queues the stored object for deletion, writes `candidate.photo_removed` without any file detail and an audit row; 429 `RATE_LIMITED` after 30 candidate writes per user per minute",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "candidateId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "integer", "exclusiveMinimum": 0 },
+            "required": true,
+            "name": "expectedVersion",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -5625,10 +6154,10 @@
                 { "type": "boolean", "enum": [true] },
                 { "type": "string", "enum": ["true"] }
               ],
-              "description": "`true` lists candidates without an active application; 400 `not_available` for a caller who sees no pool status."
+              "description": "`true` lists candidates without an active application whose latest application did not end with a passed probation; 400 `not_available` for a caller who sees no pool status."
             },
             "required": false,
-            "description": "`true` lists candidates without an active application; 400 `not_available` for a caller who sees no pool status.",
+            "description": "`true` lists candidates without an active application whose latest application did not end with a passed probation; 400 `not_available` for a caller who sees no pool status.",
             "name": "poolOnly",
             "in": "query"
           },
@@ -5886,7 +6415,7 @@
     "/files/{fileId}/complete": {
       "post": {
         "operationId": "completeFileUpload",
-        "summary": "Finish an upload: only the user who asked for the intent, only for a pending file (409 `FILE_NOT_PENDING` otherwise, 409 `UPLOAD_MISSING` when no object arrived yet; any other id is a 404). The server checks the real size and the file signature (PDF, DOC, DOCX with its zip structure, no macro project) and then makes the file the next CV version of the candidate. 429 after 30 completes per user per minute. A failed check removes the object and answers 400 `FILE_CONTENT_MISMATCH` with `macro_enabled` or `content_mismatch`",
+        "summary": "Finish an upload: only the user who asked for the intent, only for a pending file (409 `FILE_NOT_PENDING` otherwise, 409 `UPLOAD_MISSING` when no object arrived yet; any other id is a 404). The server checks the real size and the file signature and then makes a CV (PDF, DOC, DOCX with its zip structure, no macro project) the next CV version of the candidate, or re-encodes a photo (decoded, rotated, at most 1024 px, metadata dropped; JPEG, PNG or WebP) and makes the clean copy the current candidate photo, bumping the card version. A photo whose bound `expectedVersion` no longer matches answers 409 `STALE_STATE` and the upload is removed. 429 after 30 completes per user per minute. A failed check removes the object and answers 400 `FILE_CONTENT_MISMATCH` with `macro_enabled`, `content_mismatch`, `image_invalid` or `too_large`",
         "tags": ["Files"],
         "parameters": [
           {
@@ -5989,7 +6518,7 @@
     "/files/{fileId}/url": {
       "get": {
         "operationId": "getFileUrl",
-        "summary": "Mint a 60-second URL for a candidate CV after re-checking that the caller may open the candidate and read its files; a file the caller may not read, or an unknown one, is a 404. `inline` applies to PDF only, DOC and DOCX are always attachments and carry `scanned: false`. Every issue is audited; 409 `FILE_CHANGED` when the stored object no longer matches; 429 after 60 URLs per user per minute. The URL appears in no other response and in no log",
+        "summary": "Mint a 60-second URL for a candidate CV or photo after re-checking that the caller may open the candidate and read its files; a file the caller may not read, or an unknown one, is a 404. A photo is served inline from the candidate current vertical, only while it is the current photo, with no audit row on success and 429 after 60 photo URLs per user per minute (one denied audit row per window). `inline` applies to PDF only, DOC and DOCX are always attachments and carry `scanned: false`. Every issue is audited; 409 `FILE_CHANGED` when the stored object no longer matches; 429 after 60 URLs per user per minute. The URL appears in no other response and in no log",
         "tags": ["Files"],
         "parameters": [
           {
@@ -6080,7 +6609,7 @@
     "/files/upload-intents": {
       "post": {
         "operationId": "createFileUploadIntent",
-        "summary": "Ask for a signed upload URL for one CV of a candidate (CAND-01). Admin, Head Recruiter and Recruiter who may edit the candidate; 403 for anyone else who can open it, 404 for a candidate the caller cannot open. PDF, DOC or DOCX up to 10 MiB, the declared type matching the extension, otherwise 400 with a field error (`type_not_allowed`, `mime_mismatch`, `too_large`). The object key is server-generated and never contains the name; 429 after 20 intents per user per minute",
+        "summary": "Ask for a signed upload URL for one CV or the photo of a candidate (CAND-01, D57). Admin, Head Recruiter and Recruiter who may edit the candidate (D159); 403 for anyone else who can open it, 404 for a candidate the caller cannot open. A CV is PDF, DOC or DOCX up to 10 MiB; a photo is JPEG, PNG or WebP up to 2 MiB and carries the candidate card `expectedVersion` (a different current version answers 409 `STALE_STATE`). The declared type must match the extension, otherwise 400 with a field error (`type_not_allowed`, `mime_mismatch`, `too_large`). The object key is server-generated and never contains the name; 429 after 20 intents per user per minute",
         "tags": ["Files"],
         "parameters": [
           {
@@ -6133,6 +6662,14 @@
           },
           "404": {
             "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

@@ -459,7 +459,7 @@ export const fileObject = app.table(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     bucket: text('bucket', {
-      enum: ['cv', 'polygraph', 'offer', 'attachment'],
+      enum: ['cv', 'polygraph', 'offer', 'attachment', 'photo'],
     }).notNull(),
     storageKey: text('storage_key')
       .notNull()
@@ -479,6 +479,7 @@ export const fileObject = app.table(
     sizeBytes: bigint('size_bytes', { mode: 'bigint' }).notNull(),
     sha256: bytes('sha256'),
     etag: text('etag'),
+    expectedVersion: integer('expected_version'),
     scanStatus: text('scan_status', { enum: ['NOT_SCANNED'] })
       .notNull()
       .default('NOT_SCANNED'),
@@ -494,7 +495,7 @@ export const fileObject = app.table(
   (t) => [
     check(
       'file_object_bucket_chk',
-      sql`${t.bucket} IN ('cv','polygraph','offer','attachment')`,
+      sql`${t.bucket} IN ('cv','polygraph','offer','attachment','photo')`,
     ),
     check(
       'file_object_scan_status_chk',
@@ -502,11 +503,15 @@ export const fileObject = app.table(
     ),
     check(
       'file_object_size_chk',
-      sql`${t.sizeBytes} > 0 AND ${t.sizeBytes} <= CASE ${t.bucket} WHEN 'polygraph' THEN 15728640 WHEN 'offer' THEN 5242880 WHEN 'cv' THEN 10485760 WHEN 'attachment' THEN 10485760 ELSE 0 END`,
+      sql`${t.sizeBytes} > 0 AND ${t.sizeBytes} <= CASE ${t.bucket} WHEN 'polygraph' THEN 15728640 WHEN 'offer' THEN 5242880 WHEN 'cv' THEN 10485760 WHEN 'attachment' THEN 10485760 WHEN 'photo' THEN 2097152 ELSE 0 END`,
     ),
     check(
       'file_object_mime_chk',
-      sql`(${t.bucket} IN ('polygraph','offer') AND ${t.mimeType} = 'application/pdf') OR (${t.bucket} IN ('cv','attachment') AND ${t.mimeType} IN ('application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document')) OR (${t.bucket} = 'attachment' AND ${t.mimeType} IN ('image/png','image/jpeg'))`,
+      sql`(${t.bucket} IN ('polygraph','offer') AND ${t.mimeType} = 'application/pdf') OR (${t.bucket} IN ('cv','attachment') AND ${t.mimeType} IN ('application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document')) OR (${t.bucket} = 'attachment' AND ${t.mimeType} IN ('image/png','image/jpeg')) OR (${t.bucket} = 'photo' AND ${t.mimeType} IN ('image/jpeg','image/png','image/webp'))`,
+    ),
+    check(
+      'file_object_expected_version_chk',
+      sql`${t.expectedVersion} IS NULL OR (${t.bucket} = 'photo' AND ${t.expectedVersion} > 0)`,
     ),
     check(
       'file_object_status_chk',
@@ -528,7 +533,7 @@ export const fileObject = app.table(
     index('file_object_cleanup_idx')
       .on(t.status, t.createdAt)
       .where(
-        sql`${t.status} = 'PENDING' OR (${t.status} = 'PURGED' AND ${t.storageDeletedAt} IS NULL)`,
+        sql`${t.status} = 'PENDING' OR (${t.status} IN ('PURGED','REJECTED') AND ${t.storageDeletedAt} IS NULL)`,
       ),
   ],
 );
@@ -685,6 +690,7 @@ export const vacancy = app
       teamLeadId: uuid('team_lead_id').references(() => appUser.id, {
         onDelete: 'restrict',
       }),
+      clonedFromVacancyId: uuid('cloned_from_vacancy_id'),
       recruiterInitiated: boolean('recruiter_initiated')
         .notNull()
         .default(false),
@@ -732,6 +738,15 @@ export const vacancy = app
         foreignColumns: [position.id, position.verticalId],
         name: 'vacancy_position_vertical_fk',
       }).onDelete('restrict'),
+      foreignKey({
+        columns: [t.clonedFromVacancyId],
+        foreignColumns: [t.id],
+        name: 'vacancy_cloned_from_fk',
+      }).onDelete('set null'),
+      check(
+        'vacancy_cloned_from_chk',
+        sql`${t.clonedFromVacancyId} IS NULL OR ${t.clonedFromVacancyId} <> ${t.id}`,
+      ),
       check('vacancy_public_no_chk', sql`${t.publicNo} > 0`),
       check('vacancy_title_chk', sql`length(trim(${t.title})) > 0`),
       check(
@@ -799,6 +814,9 @@ export const vacancy = app
       index('vacancy_position_open_idx')
         .on(t.positionId, t.verticalId)
         .where(sql`${t.deletedAt} IS NULL AND ${t.status} = 'OPEN'`),
+      index('vacancy_cloned_from_idx')
+        .on(t.clonedFromVacancyId)
+        .where(sql`${t.clonedFromVacancyId} IS NOT NULL`),
       index('vacancy_draft_author_idx')
         .on(t.createdBy, t.publicNo.desc())
         .where(sql`${t.deletedAt} IS NULL AND ${t.status} = 'DRAFT'`),

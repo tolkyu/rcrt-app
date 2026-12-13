@@ -11,12 +11,21 @@ export interface IssuedReadUrl {
   readonly download: string | undefined;
 }
 
+export interface UploadedObject {
+  readonly key: string;
+  readonly contentType: string;
+  readonly cacheSeconds: number;
+}
+
 export class FakeFileStorage implements FileStorage {
   readonly objects = new Map<string, Uint8Array>();
   readonly issued: IssuedReadUrl[] = [];
   readonly removed: string[] = [];
+  readonly uploaded: UploadedObject[] = [];
   readonly contentTypes = new Map<string, string>();
   failReads = false;
+  failUploads = false;
+  failRemoves = false;
 
   put(
     bucket: string,
@@ -64,7 +73,31 @@ export class FakeFileStorage implements FileStorage {
     return Promise.resolve(bytes.slice(start, end + 1));
   }
 
+  download(
+    bucket: string,
+    key: string,
+    maxBytes: number,
+  ): Promise<Uint8Array | null> {
+    const bytes = this.objects.get(`${bucket}/${key}`);
+    if (this.failReads) return Promise.reject(new StorageUnavailableError());
+    return Promise.resolve(bytes && bytes.length <= maxBytes ? bytes : null);
+  }
+
+  upload(
+    bucket: string,
+    key: string,
+    body: Uint8Array,
+    options: { readonly contentType: string; readonly cacheSeconds: number },
+  ) {
+    if (this.failUploads || this.objects.has(`${bucket}/${key}`))
+      return Promise.reject(new StorageUnavailableError());
+    this.put(bucket, key, body, options.contentType);
+    this.uploaded.push({ key: `${bucket}/${key}`, ...options });
+    return Promise.resolve();
+  }
+
   remove(bucket: string, key: string) {
+    if (this.failRemoves) return Promise.reject(new StorageUnavailableError());
     this.objects.delete(`${bucket}/${key}`);
     this.removed.push(`${bucket}/${key}`);
     return Promise.resolve();

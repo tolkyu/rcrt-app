@@ -72,7 +72,7 @@ As a **recruiting participant in my vertical**, I want a searchable candidate li
 - Given no data → empty state; filtered empty → «Нічого не знайдено за фільтрами» + «Скинути фільтри»; request error → retry, shell usable.
 - (negative) Given Finance, When he calls the list, filter-options or search endpoint, Then 404 and no menu item. Given a Recruiter, Then no other recruiter's candidate, count or tag value is returned. Given Head Recruiter Крипто, Then no Гемблінг candidate is returned, also with `?verticalId=<Гемблінг>` (empty list, not an error).
 
-**Data / validation:** query schema-validated; tags and source from closed/known lists; soft-deleted and merged-away candidates excluded. «Резерв» = candidate has no active application at all (glossary); for viewers with partial application scope (TL, HR) the badge is not shown, because it would disclose other applications' state.
+**Data / validation:** query schema-validated; tags and source from closed/known lists; soft-deleted and merged-away candidates excluded. «Резерв» = candidate has no active application and his latest application did not end `PROBATION_PASSED` (glossary, D160); for viewers with partial application scope (TL, HR) the badge is not shown, because it would disclose other applications' state.
 **Events / notifications / statistics:** read-only; none.
 **Perf:** one query: scope predicate (IDX-14/15/N31 + application EXISTS via IDX-05/06/07/08) + LATERAL for visible active applications; trigram GIN IDX-16 for search; virtualized table; mobile = card list.
 **Copy:** `candidates.list.title` «Кандидати», `candidates.list.searchPlaceholder` «Пошук за ПІБ, email, телефоном…» _(proposed; TL variant «Пошук за ПІБ…»)_, `candidates.list.badge.pool` «Резерв», `candidates.list.empty.recruiter` «Ще немає кандидатів», `common.filters.empty` «Нічого не знайдено за фільтрами», `common.filters.reset` «Скинути фільтри».
@@ -356,7 +356,8 @@ As a **Recruiter or Head Recruiter**, I want candidates without an active applic
 
 - Given a new candidate saved with «Залишити в резерві», Then status «Резерв», no application.
 - Given filter «Лише резерв», Then only candidates with no active application in my scope (Recruiter own, Head Recruiter vertical, Admin all); HR/TL do not get this filter.
-- Given a candidate whose last application ended (rejected/withdrawn), Then he is in the pool too (glossary definition; ARCH-01 rejected archive remains the Phase 5 view).
+- Given a candidate whose last application ended (rejected/withdrawn/probation failed), Then he is in the pool too (glossary definition; ARCH-01 rejected archive remains the Phase 5 view).
+- Given a candidate whose latest application ended `PROBATION_PASSED` (hired, probation passed), Then he is not in the pool: no «Резерв» status and not listed under «Лише резерв» (D160). A newer application that ended (rejected/withdrawn/probation failed) returns him to the pool; a soft-deleted application does not count.
 - Given the C1 filter «Лише резерв» already ships (STORY-CAND-04-1), Then this story adds no new filter; it proves the pool rule once C4 exists: adding the candidate to a vacancy removes him from the result, closing his last active application (STORY-CAND-03-4) returns him.
 - Given Admin, Then pool candidates of all verticals; Head Recruiter, only his vertical; Recruiter, only candidates where he is sourcer or owner (ADR-021 decision 10).
 - Given Head HR, HR or Team Lead, Then the filter is not offered and `poolOnly=true` → 400 (ADR-021 §C1 filters).
@@ -364,7 +365,7 @@ As a **Recruiter or Head Recruiter**, I want candidates without an active applic
 - (negative) A Recruiter never sees another recruiter's pool candidates; Finance 404.
 
 **Copy:** `candidates.filters.poolOnly` «Лише резерв».
-**Edges:** a candidate with only ended applications is in the pool; a candidate with one active application in another routing group is not; a filtered-empty result uses «Нічого не знайдено за фільтрами».
+**Edges:** a candidate with only ended applications (rejected, withdrawn, probation failed) is in the pool; a candidate whose latest application passed probation is not (D160); a candidate with one active application in another routing group is not; a filtered-empty result uses «Нічого не знайдено за фільтрами».
 
 ### STORY-CAND-03-3: Propose from the pool on the vacancy card («Запропонувати з резерву»)
 
@@ -418,6 +419,7 @@ As a **Head Recruiter or Admin**, I want to merge two records of the same person
 - Given owner, CV-version order and reason rules, Then (D156) A keeps sourcer, owner and profile fields; CV versions of both are numbered by upload date; the reason is mandatory and multi-line (D113).
 - Given B has the former-employee flag and A does not, Then the merge sets the flag on A with the leave date of B in the same transaction: `candidate.flag_set` on A and an audit row of the same shape as the flag endpoint, the audit details carry `cause: MERGE` (D161); given A already has the flag, Then A keeps its date.
 - Given a closed application of B keeps the vertical of an earlier transfer (D143), Then it moves to A with its own vertical; active applications of another vertical cannot exist (a transfer needs none).
+- Given the same request is repeated with the same `Idempotency-Key` within 24 hours, Then nothing is merged again, no event or audit row is added, the current rights are checked again and the current card of A comes back; given A is merged away or deleted by then, Then 404; given the caller lost the merge right, Then 403 (D162).
 - (negative) Recruiter/HR/TL → 403; Finance 404; Head Recruiter cannot merge a candidate he cannot read (404, P2-08); Admin at `aal1` → 401 `MFA_REQUIRED`.
 
 ### STORY-BONUS-05-1: 180-day takeover — deferred to Phase 4 (D158)
@@ -515,17 +517,17 @@ As a **Head Recruiter, Admin or Recruiter who may create vacancies**, I want to 
 
 **Acceptance criteria**
 
-- Given V-0003 `FILLED` in «Закриті» (ARCH-02) and Head Recruiter of its vertical, When he chooses «Клонувати» _(proposed)_, Then a new vacancy with the next `V-NNNN` is created in the same vertical and `cloned_from_vacancy_id` points to V-0003; the original keeps version, status, events and numbers unchanged.
-- Given D154, Then the copy is a `DRAFT` of the actor (D92, author-only) with position, title, headcount, level, work format, employment, location, salary range, probation days, description and requirements copied; urgency is «звичайна»; Team Lead, recruiters, dates and status history are not copied; no bonus or reward is copied (D114, ERD DG-19).
+- Given V-0003 `FILLED` in «Закриті» (ARCH-02) and Head Recruiter of its vertical, When he chooses «Клонувати» _(proposed)_, Then a new vacancy with the next `V-NNNN` is created in the same vertical and `cloned_from_vacancy_id` points to V-0003; the original keeps version, status, events, audit and numbers unchanged (D92: nothing is written on it).
+- Given D154, Then the copy is a `DRAFT` of the actor (D92, author-only) with position, title, headcount, level, work format, employment, location, salary range, description and requirements copied; probation days are copied only when the actor holds `vacancy.probation_length.set` in the vertical (D77/D115), otherwise 90 (deviation from D154); urgency is «звичайна»; Team Lead, recruiters, dates and status history are not copied; no bonus or reward is copied (D114, ERD DG-19).
 - Given the source position is inactive, Then the form asks for an active position of the vertical (D154).
 - Given a double click, Then one clone (idempotency key); given 30 writes/min exceeded, Then 429.
 - Given D154, Then no «rejected-good» suggestions are offered in Phase 2; they ship in Phase 3 after Q-127.
-- Given the clone, Then `vacancy.cloned` (ADR-003; payload ids only) on the original and the copy, `vacancy.created` on the copy, one audit row, one transaction.
+- Given the clone, Then `vacancy.cloned` (ADR-003; payload `sourceVacancyId` only) and `vacancy.created` are written on the copy only, with no vertical (D92); no event and no audit row on the original, none on the draft; the source id is also stored in `vacancy.cloned_from_vacancy_id`; one transaction.
 - (negative) Clone = `vacancy.read` on the source and `vacancy.create` in the vertical (authz matrix, no separate code): Team Lead, HR, Head HR → 403; Finance 404; a source the actor cannot read, or someone else's `DRAFT` → 404; Head Recruiter of another vertical → 404; Admin at `aal1` → 401 `MFA_REQUIRED`.
 
-**Implemented (API, VAC-05-1):** `POST /api/v1/vacancies/{vacancyId}/clone` (Idempotency-Key, 30 writes/min and the daily creation cap, draft cap 409). Copied: title, position (an inactive one too, replaced in the form before publishing), headcount, level, work format, employment type, location, salary range and currency, description and requirements; probation days only for a caller with `vacancy.probation_length.set` in the vertical (D77/D115), else 90. Not copied: status, urgency (normal), Team Lead, recruiters (a Recruiter is auto-assigned like on creation), dates, applications, counters, history. Draft rules of D92 win over «one audit row»: no audit row, `vacancy.created` and `vacancy.cloned {sourceVacancyId}` on the draft only (no vertical), nothing is written on the original so the private draft stays invisible. No `cloned_from_vacancy_id` column yet: the reference lives in the event.
+**Implemented (API, VAC-05-1):** `POST /api/v1/vacancies/{vacancyId}/clone` (Idempotency-Key, 30 writes/min and the daily creation cap, draft cap 409). Copied: title, position (an inactive one too, replaced in the form before publishing), headcount, level, work format, employment type, location, salary range and currency, description and requirements; probation days only for a caller with `vacancy.probation_length.set` in the vertical (D77/D115), else 90. Not copied: status, urgency (normal), Team Lead, recruiters (a Recruiter is auto-assigned like on creation), dates, applications, counters, history. Draft rules of D92 win over «one audit row»: no audit row, `vacancy.created` and `vacancy.cloned {sourceVacancyId}` on the draft only (no vertical), nothing is written on the original so the private draft stays invisible. The source id is stored in `vacancy.cloned_from_vacancy_id` (nullable self-FK, ON DELETE SET NULL, migration `0026`) and in the `vacancy.cloned` payload. The draft cap is enforced under a per-author advisory lock shared with vacancy creation, so two parallel requests at cap-1 give one draft and one 409.
 
-**Copy (proposed):** `vacancies.actions.clone` «Клонувати». **Edges:** source soft-deleted → 404; numbers never reused; clone of a `CANCELLED` vacancy is allowed (ARCH-02 lists closed vacancies as cloneable).
+**Copy (proposed):** `vacancies.clone.action` «Клонувати». **Edges:** source soft-deleted → 404; numbers never reused; clone of a `CANCELLED` vacancy is allowed (ARCH-02 lists closed vacancies as cloneable).
 
 ### STORY-ARCH-03-1: Delete a vacancy with active applications (ARCH-03, D13)
 

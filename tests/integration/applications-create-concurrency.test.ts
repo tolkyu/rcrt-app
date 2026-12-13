@@ -1,117 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { eq, inArray, sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
-import { buildAuthContext } from '../../server/authz/context';
-import type { UserId } from '../../server/authz/types';
-import type { RequestContext } from '../../server/context/request-context';
 import * as schema from '../../server/db/schema';
 import { createApplication } from '../../server/services/application-create';
-import { connectTestDatabase, testDatabaseUrls } from './database';
+import {
+  adminDb,
+  applicationsOf,
+  closeCommitted,
+  committedWorld,
+  contextFor,
+  runtimeDb,
+} from '../support/committed-world';
 
-const urls = testDatabaseUrls();
-const admin = connectTestDatabase(urls.migration);
-const adminDb = drizzle(admin, { schema });
-const runtime = postgres(urls.runtime, { max: 6, prepare: false });
-const runtimeDb = drizzle(runtime, { schema });
-const clock = { now: () => new Date('2026-11-16T08:00:00Z') };
-const now = clock.now();
-
-afterAll(async () => {
-  await Promise.all([admin.end(), runtime.end()]);
-});
-
-function contextFor(userId: string, verticalId: string, db = runtimeDb) {
-  const ctx: RequestContext = {
-    identity: {
-      authUserId: randomUUID(),
-      sessionId: randomUUID(),
-      aal: 'aal1',
-    },
-    auth: buildAuthContext({
-      userId: userId as UserId,
-      roles: [{ role: 'RECRUITER', verticalId }],
-      aal: 'aal1',
-      timezone: 'Europe/Kyiv',
-    }),
-    db,
-    clock,
-    requestId: randomUUID(),
-    ip: null,
-    userAgent: null,
-    mutationId: null,
-  };
-  return ctx;
-}
-
-async function committedWorld() {
-  const verticalId = randomUUID();
-  const recruiterId = randomUUID();
-  const headId = randomUUID();
-  const positionId = randomUUID();
-  await adminDb
-    .insert(schema.vertical)
-    .values({ id: verticalId, name: `Гонка ${verticalId}` });
-  for (const [id, role] of [
-    [recruiterId, 'RECRUITER'],
-    [headId, 'HEAD_RECRUITER'],
-  ] as const) {
-    await adminDb.insert(schema.appUser).values({
-      id,
-      authUserId: randomUUID(),
-      email: `${id}@fixture.test`,
-      fullName: `Гонка ${role}`,
-      activatedAt: now,
-    });
-    await adminDb
-      .insert(schema.userRole)
-      .values({ userId: id, role, verticalId });
-  }
-  await adminDb.insert(schema.position).values({
-    id: positionId,
-    verticalId,
-    name: `Медіабаєр ${positionId}`,
-    nameKey: `mediabayer-${positionId}`,
-    createdBy: headId,
-  });
-  const addVacancy = async () => {
-    const id = randomUUID();
-    await adminDb.insert(schema.vacancy).values({
-      id,
-      title: 'Медіабаєр — Facebook',
-      verticalId,
-      positionId,
-      createdBy: headId,
-      recruiterInitiated: true,
-      status: 'OPEN',
-      openedAt: now,
-    });
-    return id;
-  };
-  const addCandidate = async () => {
-    const id = randomUUID();
-    await adminDb.insert(schema.candidate).values({
-      id,
-      fullName: 'Катерина Бойко',
-      searchName: 'катерина бойко',
-      verticalId,
-      sourcerId: recruiterId,
-      ownerId: recruiterId,
-      sourcerSince: new Date('2026-11-01T00:00:00Z'),
-      lastActivityAt: new Date('2026-11-01T00:00:00Z'),
-      createdBy: recruiterId,
-    });
-    return id;
-  };
-  return { verticalId, recruiterId, addVacancy, addCandidate };
-}
-
-const applicationsOf = (candidateId: string) =>
-  adminDb
-    .select()
-    .from(schema.application)
-    .where(eq(schema.application.candidateId, candidateId));
+afterAll(closeCommitted);
 
 describe('POST /api/v1/applications on separate connections [ADR-021 C4, SEC N-1, SEC N-3, ROUTE-06]', () => {
   it('lets one of two parallel adds of a candidate to two vacancies of one group win with 409 for the other and no deadlock', async () => {

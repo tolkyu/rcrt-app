@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import type { Stage } from '../authz/types';
 import type { DbExecutor } from '../db';
 import { vacancyStageCount } from '../db/schema';
@@ -33,4 +33,23 @@ export async function recountStageCounts(db: DbExecutor) {
         and a.deleted_at is null
     )
   `);
+}
+
+export async function decrementStageCount(
+  db: DbExecutor,
+  vacancyId: string,
+  stage: Stage,
+) {
+  const rows = await db
+    .update(vacancyStageCount)
+    .set({ count: sql`${vacancyStageCount.count} - 1` })
+    .where(
+      and(
+        eq(vacancyStageCount.vacancyId, vacancyId),
+        eq(vacancyStageCount.stage, stage),
+        gt(vacancyStageCount.count, 0),
+      ),
+    )
+    .returning({ count: vacancyStageCount.count });
+  if (rows.length !== 1) throw new Error('STAGE_COUNT_DRIFT');
 }

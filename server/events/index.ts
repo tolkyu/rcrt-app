@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  APPLICATION_STAGES,
   CANDIDATE_EDIT_FIELDS,
   CANDIDATE_SOURCE_CHANNELS,
 } from '../../lib/candidate-options';
@@ -121,6 +122,8 @@ export const EVENT_PAYLOADS = {
   'candidate.file_uploaded': z
     .object({ kind: z.enum(['CV', 'ATTACHMENT']), version: z.int().positive() })
     .strict(),
+  'candidate.photo_set': empty,
+  'candidate.photo_removed': empty,
   'application.created': z
     .object({
       vacancyId: id,
@@ -128,6 +131,18 @@ export const EVENT_PAYLOADS = {
       ownerId: id,
     })
     .strict(),
+  'application.stage_changed': z
+    .object({
+      from: z.enum(APPLICATION_STAGES),
+      to: z.enum(APPLICATION_STAGES),
+      reasonCode: z
+        .string()
+        .regex(/^[A-Z][A-Z0-9_]*$/)
+        .max(60)
+        .optional(),
+    })
+    .strict()
+    .refine((value) => value.from !== value.to),
   'candidate.updated': z
     .object({ fields: z.array(z.enum(CANDIDATE_EDIT_FIELDS)).min(1) })
     .strict(),

@@ -234,7 +234,7 @@ describe('POST /api/v1/candidates/{candidateId}/merge on separate connections [S
     },
   );
 
-  it('returns the stored result to two parallel calls with the same Idempotency-Key and writes one merge', async () => {
+  it('answers two parallel calls with the same Idempotency-Key with the card of A and writes one merge', async () => {
     const world = await committedWorld();
     const older = await world.addCandidate();
     const newer = await world.addCandidate();

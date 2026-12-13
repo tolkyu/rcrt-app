@@ -1,16 +1,24 @@
 # PROGRESS
 
-## C6b merge duplicates API — 2026-12-09
+## C6b merge duplicates API — 2026-12-13
 
 - `POST /api/v1/candidates/{candidateId}/merge` (STORY-CAND-02-3, CAND-02, D143, D156): path id is the duplicate B, body `intoCandidateId` the earlier-created A (never swapped; a tie on `created_at` goes to the lower id), `expectedVersion` (B), `intoExpectedVersion` (A), mandatory multi-line `reason` (500), required `Idempotency-Key`. Admin at aal2 and Head Recruiter of the vertical; Admin aal1 401, other roles 403, Finance and out-of-scope 404.
 - Codes (owner answers 2026-12-08): 409 `MERGE_CROSS_VERTICAL` (Admin too), 400 `MERGE_TARGET_NOT_OLDER`, 400 `MERGE_SAME_CANDIDATE`, 409 `MERGE_ACTIVE_SAME_GROUP` (active + active, same position), 409 `STALE_STATE`, B or A merged/deleted 404. Both rows locked `FOR NO KEY UPDATE` in id order; separate-connection tests (A→B vs B→A, two losers into one winner, chain, same key) show no deadlock.
 - One transaction: all applications of B (also closed and deleted) move to A with version +1, vacancy stage counters unchanged; CV and attachment versions of both numbered per kind by upload date; records merged into B are re-pointed to A; B soft-deleted with `merged_into_id`, reason in `delete_reason`; A version +1 and `last_activity_at` = the later of the two; `candidate.merged` on both (reason only in the B side row) and two audit rows. The winner history shows its own merge event once (the event of B is hidden from the winner timeline).
-- Migration 0030: column-level UPDATE grants only (candidate merge columns, application candidate_id/version/updated_at, candidate_file candidate_id/version).
+- Migration 0029: column-level UPDATE grants only (candidate merge columns, application candidate_id/version/updated_at, candidate_file candidate_id/version).
 - Former-employee flag (D161, owner 2026-12-09): when B has the flag and A does not, the merge sets it on A with the leave date of B in the same transaction (`candidate.flag_set` event and audit as in the flag endpoint, audit details `cause: MERGE`).
-- Closed applications that kept the vertical of an earlier transfer (D143) may change `candidate_id`: migration 0030 relaxes `application_candidate_vertical` for closed stages only; active ones stay enforced.
-- Merge vs CV upload: `completeUpload` locks the candidate `FOR SHARE` with the read scope (a merged-away record answers 404); the merge takes the `candidate_file` advisory locks of both ids in id order. Tests: deterministic wait on a held merge lock, plus a race loop; merge vs concurrent edit of A or B.
+- Closed applications that kept the vertical of an earlier transfer (D143) may change `candidate_id`: migration 0029 relaxes `application_candidate_vertical` for closed stages only; active ones stay enforced.
+- Merge vs CV upload: `completeUpload` locks the candidate `FOR NO KEY UPDATE` with the read scope before the file row and re-checks the file owner (a merged-away record answers 404); the merge takes the `candidate_file` advisory locks of both ids in id order. Tests: deterministic wait on a held merge lock, plus a race loop; merge vs concurrent edit of A or B.
 - Open for purge and pending uploads: they must follow `candidate_file.candidate_id`, never `file_object.owner_id` (a moved file keeps B as `owner_id`; a pending upload created for B before the merge stays tied to B and completes with 404). `candidate_file.candidate_id` has no DB guard beyond the column grants, so any later writer must go through the merge service.
-- Gaps: the photo of B is not carried to A; no UI; Newman cases cover refusals only. Merge vs «close new application» (PR 47) is tested once PR 47 is on main.
+- Merge vs close: close first, the closed application moves to A; merge first, the close answers 409 `STALE_STATE`. A photo stays on the record it was uploaded to.
+- Repeated request (D162): the same `Idempotency-Key` within 24 h writes nothing, re-checks the current rights and returns the current card of A, or 404 when A is merged away or deleted.
+- Gaps: the photo of B is not carried to A; no UI; Newman cases cover refusals only.
+
+## D160 hired candidate is not reserve — 2026-12-09
+
+- Owner decision D160 (CAND-03, STORY-CAND-03-2): a candidate whose latest application ended `PROBATION_PASSED` is no longer «Резерв» and is not listed under «Лише резерв». `PROBATION_FAILED`, `REJECTED` and `WITHDRAWN` stay in the pool; a newer ended application returns the candidate to the pool, a soft-deleted one is ignored.
+- One predicate `inTalentPool` in `candidateListQuery` and the card query drives the filter and both status labels: two anti-joins (no active application, latest non-deleted application not passed) instead of an `or`, which the planner could not turn into anti-joins. No migration; the plan test keeps `application_active_in_group_uq` and the 150 ms budget for the pool filter.
+- Tests: pool and list integration suites updated, plan test mirrors the new predicate. OpenAPI description of `poolOnly` updated. The «Резерв» badge of Ольга Ковальчук leaves the `60-*` list screenshots (Admin, Head Recruiter, Recruiter; re-captured on an isolated stack, 12 PNGs in `phase-2` and `latest`): her row now reads «Немає доступних кандидатур» because the list chips show active applications only. Open UX question for the owner: show a passed-probation chip for a hired candidate. The probation day count in the list uses the wall clock, so the Ігор Бондаренко line in these PNGs changes every day (pre-existing).
 
 ## C5a talent pool rule proven — 2026-12-08
 
@@ -18,7 +26,6 @@
 - Integration `candidates-pool.test.ts` (19 tests): the filter equals the rows marked «Резерв» for Admin, Head Recruiter, both Recruiters and the Крипто Recruiter; a Recruiter never gets another recruiter’s pool; Head Recruiter is limited to his vertical; ended (WITHDRAWN) and soft-deleted applications leave the candidate in the pool; adding to a vacancy (`createApplication`) removes her and ending the application returns her; an inactive owner is still listed with `isActive: false` for Head Recruiter and Admin; 120 pool rows page 50/50/20 without gap; HR, Head HR, Team Lead get 400 `poolOnly/not_available`; Finance 404. Mutation check: dropping the `not exists` clause fails 7 tests. The shared `candidate-context.ts` replaces the copy in `candidates-list.test.ts`.
 - Postman: 4 cases (HR refused, Head Recruiter pool, Крипто Recruiter pool, Finance 404); collection regenerated, OpenAPI unchanged.
 - E2E `candidates-list.spec.ts`: for Admin, Head Recruiter and both Recruiters the filter shows exactly the API rows, sets and clears `pool=1`, restores the list; a shared `pool=1` link and a no-match filter; negatives for Recruiter and Head Recruiter. New shot `68-admin-candidates-pool-only` (desktop and phone, light and dark) and gallery entry.
-- Open question (no behaviour change): the pool rule treats `PROBATION_PASSED` and `PROBATION_FAILED` as ended, so a hired candidate with a passed probation is listed as «Резерв». The owner decides whether passed probation should leave the pool.
 
 ## CARD-11 card entry and PERF-TRIM — 2026-12-08
 
@@ -85,6 +92,24 @@
 - Engineer 12 mounted tests/typegen/typecheck/focused lint/format PASS; independent critical code review APPROVED, security four SSR/DOM proofs PASS, QA three distinct mounted transitions PASS, 67-message translation proof PASS. Root verified reviewed hashes. No passing suites repeated; no build/browser/DB run for this unexposed renderer.
 - Conflict-free main sync `12557fd` retains A/B M8 delivery. M8-C PR33 full hosted CI is separate; max two open PRs retained. Next bounded cells/head/stage-chip recovery and later virtualized list/access integration. [Evidence and limits](c1-ui-recovery-r2b0.md).
 
+## C3b candidate photo API and files-cleanup cron — 2026-12-08
+
+- Photo API only, no UI [CAND-01-4, D57, D141, D159, ADR-021 §Photo]: `POST /files/upload-intents` (`purpose: 'photo'`, JPEG/PNG/WebP ≤ 2 MiB, `expectedVersion`), `POST /files/{id}/complete` (magic bytes, `sharp` re-encode: 40 MP limit, orientation applied, ≤ 1024 px, metadata dropped, new READY row, link, version +1; stale version → 409 and the upload is removed), `GET /files/{id}/url` (60 s, no audit on success, 60/min then 429 + one `DENIED` row per window), `DELETE /candidates/{id}/photo?expectedVersion=`. Events `candidate.photo_set` / `candidate.photo_removed`, audit with Ukrainian labels.
+- Migration `0028_candidate_photo`: `photo` bucket in `file_object` CHECKs (2 MiB, JPEG/PNG/WebP), `expected_version`, cleanup index for `REJECTED`, trigger `candidate_photo_guard`, `GRANT UPDATE (photo_file_id)`. Private bucket `photo` (2 MiB, JPEG/PNG/WebP) in `supabase/config.toml`; `pnpm storage:ensure` now configures `cv` and `photo` (hosted: run it once per environment).
+- `/api/cron/files-cleanup` (first cron; `Authorization: Bearer $CRON_SECRET`, else 404; `job_run` claim per Kyiv day, retry on FAILED or expired lease): `PENDING` older than 2 h → `PURGED`, objects of `PURGED`/`REJECTED` removed, never `READY`. `vercel.json` cron `0 3 * * *`. Hosted: set `CRON_SECRET` (≥ 32 chars) in every Vercel environment.
+- Tests: unit 66 (photo rules, re-encode, cron auth, route), integration 87 photo + 12 cleanup, `database` grants/index/trigger ACL, 10 Newman refusal cases. Errata in ADR-021 §Photo and ADR-004.
+- Gaps (Low): the card DTO field `photo: { fileId } | null` and the avatar/upload UI arrive with the card slice; an object stays without a row if the commit fails after the clean copy was stored and its removal also fails; object `Cache-Control` is `max-age=60` (no `private`, supabase-js limit); `files-cleanup` does not yet alert on a FAILED run (ADR-004 monitoring).
+- Security review of PR 48 (merge approved, fixes applied): `files-cleanup` checks the time budget per object and stops the batch at the first `StorageUnavailableError`; `completePhoto` re-reads `photo_file_id` before removing the clean object after an uncertain commit and keeps the object when the photo is live or the re-read fails; the pixel limit is 25 MP (`PHOTO_MAX_PIXELS`).
+- Open items for later slices: re-uploading a photo after its removal leaves the older retired object until the cleanup cron reaches it (orphan window); the card slice must read the photo through `candidateFileScopes` or add a scope-equality test; the UI slice must add the exact Supabase storage origin to CSP `img-src`; purge must retire the photo before it removes the candidate.
+
+## C4b close a mistaken application at NEW API — 2026-12-08
+
+- `POST /api/v1/applications/{applicationId}/reject` and `/withdraw` [CAND-03-4, D142, T23, T24]: state machine `NEW → REJECTED | WITHDRAWN` (any other stage 409 `INVALID_TRANSITION`), write order of ADR-021 B-3 (no grant 403 → scoped 404 → owner-only write 403 → body and reason 400 → `expectedVersion` 409 `STALE_STATE` → CAS), candidate then application row locks, `vacancy_stage_count` NEW −1 and target +1 in the same transaction, `application.stage_changed` with the comment only in `entity_event_pii`, audit, idempotency key, 30 candidate writes per user per minute.
+- ADR-021 B-5 implemented: Recruiter write on an application is owner-only in `can()` and in `applicationWriteWhere`.
+- Migration `0027`: column UPDATE grant on `application` for the closing columns; chained after 0026 with a journal `when` above every entry on main.
+- Tests: unit (transitions, close rules, schemas, owner-only scope), integration 13 + 5 concurrency (two closes, close vs stage change, same key, close vs T01 with the SEC N-3 deadlock pin), 14 Newman refusal cases. No UI. Gaps: no success case in Newman (would change seeded counters); the closed-stage counters follow the recount, the vacancy card reads only active stages.
+- Phase 3 items (security review of PR 47): a terminal-stage immutability trigger on `application` (a row at `REJECTED`, `WITHDRAWN` or `HIRED` accepts no stage write); tighten the `application.stage_changed` payload so `from` and `to` accept only pairs the state machine allows; align the ADR-021 write-order wording with the code (the body is parsed before the scoped read). ADR-021 condition C7 (candidate delete and merge vs a closable `NEW` application) is recorded in the errata table.
+
 ## C4a add candidate to vacancy API — 2026-12-08
 
 - `POST /api/v1/applications` [CAND-03-1, D142, D148]: pipeline T01 (`server/domain/pipeline/`, one table) creates a `DIRECT` application at `NEW`; scoped candidate and vacancy reads under row locks (404), `can(application.create)` (403), owner rule and body (400), guards `VACANCY_NOT_OPEN` / `CANDIDATE_VERTICAL_MISMATCH` / `ACTIVE_APPLICATION_IN_GROUP` (409), idempotency key, event `application.created`, audit, candidate `last_activity_at`.
@@ -94,7 +119,15 @@
 ## C3a CV upload API (PR 41) — 2026-12-08
 
 - Upload intent, complete and signed read URL for candidate CVs (CAND-01-3, ADR-005, D29, D141), no UI. Migration `0024_cv_file_upload` (`candidate_file`), private `cv` bucket in `supabase/config.toml`. Complete refuses on a transient storage error (503) and never removes the object of a READY row.
-- Gaps: `files-cleanup` job for `PENDING` and `REJECTED` rows and their objects; `sha256` is not recorded (ranged reads never see the whole file, the etag is re-checked on every URL); no quarantine state after `FILE_CHANGED`; attachments and photo (C3b); inline preview UI. Hosted: run `pnpm storage:ensure` once per environment before the first upload.
+- Gaps: `sha256` is not recorded (ranged reads never see the whole file, the etag is re-checked on every URL); no quarantine state after `FILE_CHANGED`; attachments; inline preview UI. Hosted: run `pnpm storage:ensure` once per environment before the first upload.
+
+## VAC-05-2 clone follow-up — 2026-12-08
+
+- Migration `0026_vacancy_cloned_from`: nullable self-FK `vacancy.cloned_from_vacancy_id` (ON DELETE SET NULL, CHECK `<> id`), set by the clone service; renumber if 0024/0025 land first.
+- Draft cap race closed: one per-author advisory lock helper (`server/services/shared/draft-capacity.ts`) used by create and clone; two concurrent requests at cap-1 give one draft and one 409 (3 race tests, fail without the lock).
+- Tests added: 429 write limit, non-assigned Recruiter on ON_HOLD/FILLED/CANCELLED source → 404, draft-cap 409 leaves no vacancy, idempotency or event row.
+- UI: «Клонувати» on the vacancy card for authors (lazy chunk, one request per press, same Idempotency-Key on retry, toast + navigation to the draft); card route 167.78 kB gzip (budget 180).
+- Local E2E on an isolated Supabase stack: all vacancy specs pass; one first-pass batch had parallel-run residue failures that passed on rerun. Full CI run is the gate. Screenshots `96-*` in phase-2.
 
 ## M8-C merged / C1 renderer recovery pushed — 2026-12-06
 

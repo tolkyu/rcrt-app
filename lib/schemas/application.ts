@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { APPLICATION_STAGES } from '../candidate-options';
+import { multilineText } from './reason';
 import { uuid } from './uuid';
+import { expectedVersion } from './vacancy';
 
 export const createApplicationSchema = z
   .object({
@@ -31,3 +33,45 @@ export const applicationSchema = z
   })
   .strict();
 export type ApplicationDto = z.output<typeof applicationSchema>;
+
+export const APPLICATION_CLOSE_COMMENT_MAX = 500;
+
+const closeComment = multilineText(APPLICATION_CLOSE_COMMENT_MAX)
+  .transform((value) => value || undefined)
+  .optional();
+
+export const applicationIdParamsSchema = z.object({ applicationId: uuid });
+
+export const rejectApplicationSchema = z
+  .object({
+    expectedVersion,
+    reasonCode: z
+      .string()
+      .regex(/^[A-Z][A-Z0-9_]*$/)
+      .max(60)
+      .meta({
+        description:
+          'Code of an active rejection reason (PRD §6.4). The code OTHER requires a comment (Q-118).',
+      }),
+    comment: closeComment.meta({
+      description:
+        'Free text of the decision (D113); kept only in the purgeable side row of the event.',
+    }),
+  })
+  .strict()
+  .meta({ id: 'RejectApplication' });
+export type RejectApplicationInput = z.output<typeof rejectApplicationSchema>;
+
+export const withdrawApplicationSchema = z
+  .object({
+    expectedVersion,
+    comment: closeComment.meta({
+      description:
+        'Free text of the withdrawal (D113); kept only in the purgeable side row of the event.',
+    }),
+  })
+  .strict()
+  .meta({ id: 'WithdrawApplication' });
+export type WithdrawApplicationInput = z.output<
+  typeof withdrawApplicationSchema
+>;

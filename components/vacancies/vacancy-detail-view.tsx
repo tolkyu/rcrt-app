@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api-client';
 import { denialReloadStarted } from '@/lib/denial-log';
 import { vacancyDetailQuery } from '@/lib/queries/vacancy-detail';
+import type { CloneVerticals } from '@/lib/vacancy-clone-gate';
 import { isVacancyClosed } from '@/lib/vacancy-closed';
 import { useVacancyListHref } from '@/lib/vacancy-list-memory';
 import { LostClaimCardNotice } from './lost-claim-card-notice';
@@ -21,13 +22,14 @@ import { useVacancyContentAccess } from './use-vacancy-content-access';
 import { VacancyContentPanel } from './vacancy-content-panel';
 import { VacancyOverview } from './vacancy-overview';
 
-/** Full-width card for direct links and mobile; the data was prefetched by the segment layout. */
 export function VacancyDetailView({
   id,
   canAuthorDrafts,
+  cloneVerticals = [],
 }: {
   id: string;
   canAuthorDrafts: boolean;
+  cloneVerticals?: CloneVerticals;
 }) {
   const t = useTranslations('vacancies');
   const router = useRouter();
@@ -35,7 +37,6 @@ export function VacancyDetailView({
   const queryClient = useQueryClient();
   const access = useVacancyContentAccess(id);
   const { state } = access;
-  // A content 404/403 proves the whole card unreadable: no stale metadata or actions stay behind it (ADR-020).
   const denied = state.kind === 'unavailable' ? state.reason : null;
   const query = useQuery({
     ...vacancyDetailQuery(id),
@@ -55,8 +56,8 @@ export function VacancyDetailView({
             <VacancyOverview
               vacancy={vacancy}
               canAuthorDrafts={canAuthorDrafts}
+              cloneVerticals={cloneVerticals}
               onClaimLost={() => {
-                // The reload into this card's not-found view already won (D132); a list move now would race it.
                 if (!denialReloadStarted(queryClient)) router.replace(listHref);
               }}
               content={

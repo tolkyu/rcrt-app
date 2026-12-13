@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { positionNameKey } from '../../lib/position-name';
 import {
+  VACANCY_DRAFT_LIMIT,
+  VACANCY_WRITE_RATE_LIMIT,
   vacancyDetailSchema,
   vacancyIdParamsSchema,
   type VacancyDetail,
 } from '../../lib/schemas/vacancy';
-import { VACANCY_DRAFT_LIMIT } from '../../lib/schemas/vacancy';
 import * as schema from '../../server/db/schema';
 import { createRouteFactory } from '../../server/http/define-route';
 import { createApiRegistry } from '../../server/http/openapi';
@@ -225,6 +226,7 @@ describe('Clone a vacancy over HTTP [STORY-VAC-05-1, VAC-05, D154, D92]', () => 
         cancelledAt: null,
         deletedAt: null,
         createdBy: args.user.id,
+        clonedFromVacancyId: original.id,
         version: 1,
       });
       expect(copy).toMatchObject({
@@ -421,7 +423,7 @@ describe('Clone a vacancy over HTTP [STORY-VAC-05-1, VAC-05, D154, D92]', () => 
     });
   });
 
-  it('refuses at the draft limit without writing a row', async () => {
+  it('refuses at the draft limit without a vacancy row, an idempotency row or an event', async () => {
     await fixture.run(async (args) => {
       const original = await source(args);
       const mine = routes(args, args.identity);
@@ -434,13 +436,86 @@ describe('Clone a vacancy over HTTP [STORY-VAC-05-1, VAC-05, D154, D92]', () => 
           createdBy: args.user.id,
         })),
       );
+      const counts = async () => {
+        const [row] = await args.ctx.db.execute(sql`select
+          (select count(*)::int from app.vacancy where created_by = ${args.user.id}) as vacancies,
+          (select count(*)::int from app.idempotency_key where user_id = ${args.user.id}) as keys,
+          (select count(*)::int from app.entity_event where actor_id = ${args.user.id}) as events`);
+        return row;
+      };
+      const before = await counts();
       const refused = await mine.clone(original.id);
       expect(refused.status).toBe(409);
       expect(await problemOf(refused)).toMatchObject({
         code: 'DRAFT_LIMIT_REACHED',
       });
+      expect(await counts()).toEqual(before);
     });
   });
+
+  it(`counts every call: the ${VACANCY_WRITE_RATE_LIMIT.perUser + 1}th clone inside a minute is 429 and writes nothing`, async () => {
+    await fixture.run(async (args) => {
+      const original = await source(args);
+      const mine = routes(args, args.identity);
+      for (let n = 0; n < VACANCY_WRITE_RATE_LIMIT.perUser; n += 1)
+        expect((await mine.clone(original.id)).status).toBe(201);
+      const drafts = async () =>
+        (
+          await args.ctx.db
+            .select({ id: schema.vacancy.id })
+            .from(schema.vacancy)
+            .where(eq(schema.vacancy.clonedFromVacancyId, original.id))
+        ).length;
+      expect(await drafts()).toBe(VACANCY_WRITE_RATE_LIMIT.perUser);
+      const limited = await mine.clone(original.id);
+      expect(limited.status).toBe(429);
+      expect(await problemOf(limited)).toMatchObject({ code: 'RATE_LIMITED' });
+      expect(await drafts()).toBe(VACANCY_WRITE_RATE_LIMIT.perUser);
+    });
+  });
+
+  it.each(['ON_HOLD', 'FILLED', 'CANCELLED'] as const)(
+    'gives 404 to a Recruiter who is not assigned to a %s source of another recruiter',
+    async (status) => {
+      await fixture.run(async (args) => {
+        const owner = await addUser(args, 'RECRUITER');
+        const [foreign] = await args.ctx.db
+          .insert(schema.vacancy)
+          .values({
+            verticalId: args.user.verticalId,
+            title: `Чужа ${status}`,
+            recruiterInitiated: true,
+            status,
+            openedAt: new Date('2026-10-01T09:00:00.000Z'),
+            positionId: await position(args),
+            ...(status === 'FILLED'
+              ? { closedAt: new Date('2026-10-20T09:00:00.000Z') }
+              : {}),
+            ...(status === 'CANCELLED'
+              ? {
+                  closedAt: new Date('2026-10-20T09:00:00.000Z'),
+                  cancelledAt: new Date('2026-10-20T09:00:00.000Z'),
+                }
+              : {}),
+            createdBy: owner.id,
+          })
+          .returning({ id: schema.vacancy.id });
+        await args.ctx.db.insert(schema.vacancyRecruiter).values({
+          vacancyId: foreign!.id,
+          userId: owner.id,
+          assignedBy: owner.id,
+        });
+        const response = await routes(args, args.identity).clone(foreign!.id);
+        expect(response.status).toBe(404);
+        expect(await problemOf(response)).toMatchObject({ code: 'NOT_FOUND' });
+        const copies = await args.ctx.db
+          .select({ id: schema.vacancy.id })
+          .from(schema.vacancy)
+          .where(eq(schema.vacancy.clonedFromVacancyId, foreign!.id));
+        expect(copies).toHaveLength(0);
+      });
+    },
+  );
 
   it('allows Admin and the Head Recruiter of the vertical; refuses Team Lead, HR and Head HR with 403, Finance and an outsider with 404', async () => {
     await fixture.run(async (args) => {

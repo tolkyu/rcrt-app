@@ -16,9 +16,14 @@ import {
   getCandidateHistory,
   readCandidateCard,
 } from '../../server/services/candidate-card';
+import {
+  completeUpload,
+  createUploadIntent,
+} from '../../server/services/candidate-file';
 import { mergeCandidates } from '../../server/services/candidate-merge';
 import { TEST_APP_URL } from '../support/auth-fakes';
 import { createAuthFixture } from '../support/auth-fixture';
+import { FakeFileStorage } from '../support/file-storage-fake';
 import { startJwksFixture } from '../unit/auth/jwks-fixture';
 
 let jwks: Awaited<ReturnType<typeof startJwksFixture>>;
@@ -336,7 +341,8 @@ const eventsOf = (args: Args, id: string) =>
         eq(schema.entityEvent.candidateId, id),
         eq(schema.entityEvent.type, 'candidate.merged'),
       ),
-    );
+    )
+    .orderBy(asc(schema.entityEvent.id));
 
 const auditsOf = (args: Args, id: string) =>
   args.ctx.db
@@ -347,7 +353,8 @@ const auditsOf = (args: Args, id: string) =>
         eq(schema.auditLog.candidateId, id),
         eq(schema.auditLog.action, 'candidate.merged'),
       ),
-    );
+    )
+    .orderBy(asc(schema.auditLog.id));
 
 const filesOf = (args: Args, id: string) =>
   args.ctx.db
@@ -946,6 +953,93 @@ describe('POST /api/v1/candidates/{candidateId}/merge [STORY-CAND-02-3, CAND-02,
     });
   });
 
+  describe('candidate photo [CAND-01-4]', () => {
+    async function addPhoto(args: Args, candidateId: string) {
+      const fileId = randomUUID();
+      await args.ctx.db.insert(schema.fileObject).values({
+        id: fileId,
+        bucket: 'photo',
+        storageKey: `${args.user.verticalId}/${fileId}`,
+        verticalId: args.user.verticalId,
+        ownerType: 'candidate',
+        ownerId: candidateId,
+        status: 'READY',
+        mimeType: 'image/jpeg',
+        sizeBytes: 1000n,
+        uploadedBy: args.user.id,
+        completedAt: day('2026-10-01'),
+      });
+      await args.ctx.db
+        .update(schema.candidate)
+        .set({ photoFileId: fileId })
+        .where(eq(schema.candidate.id, candidateId));
+      return fileId;
+    }
+
+    it.each([
+      { name: 'both records hold a photo', winnerHasPhoto: true },
+      { name: 'only B holds a photo', winnerHasPhoto: false },
+    ])(
+      'merges when $name: each record keeps its own photo link',
+      async ({ winnerHasPhoto }) => {
+        await fixture.run(async (args) => {
+          const w = await world(args);
+          const winnerPhoto = winnerHasPhoto
+            ? await addPhoto(args, w.older)
+            : null;
+          const loserPhoto = await addPhoto(args, w.newer);
+          const response = await routes(args, w.head.identity).merge(
+            w.newer,
+            body(w.older),
+          );
+          expect(response.status).toBe(200);
+          expect((await rowOf(args, w.older)).photoFileId).toBe(winnerPhoto);
+          expect((await rowOf(args, w.newer)).photoFileId).toBe(loserPhoto);
+        });
+      },
+    );
+
+    it('answers 404 to a photo upload of B that completes after the merge and links it nowhere', async () => {
+      await fixture.run(async (args) => {
+        const w = await world(args);
+        const ctx = {
+          ...args.ctx,
+          identity: w.head.identity,
+          auth: await loadAuthContext(
+            args.ctx.db,
+            w.head.identity,
+            args.ctx.clock,
+          ),
+        };
+        const storage = new FakeFileStorage();
+        const pending = await createUploadIntent(
+          ctx,
+          {
+            purpose: 'photo',
+            entityType: 'candidate',
+            entityId: w.newer,
+            filename: 'photo.jpg',
+            mime: 'image/jpeg',
+            size: 1000,
+            expectedVersion: 1,
+          },
+          storage,
+        );
+        await mergeCandidates(
+          ctx,
+          w.newer,
+          mergeCandidatesSchema.parse(body(w.older)),
+          randomUUID(),
+        );
+        await expect(
+          completeUpload(ctx, pending.fileId, storage),
+        ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+        expect((await rowOf(args, w.older)).photoFileId).toBeNull();
+        expect((await rowOf(args, w.newer)).photoFileId).toBeNull();
+      });
+    });
+  });
+
   describe('closed applications of another vertical [D143, authz-matrix]', () => {
     it('moves a closed application that kept the vertical of an earlier transfer, and still refuses an active one', async () => {
       await privileged.run(async (args) => {
@@ -1534,7 +1628,7 @@ describe('POST /api/v1/candidates/{candidateId}/merge [STORY-CAND-02-3, CAND-02,
   });
 
   describe('idempotency', () => {
-    it('returns the stored result for a replay with the same key and writes nothing again', async () => {
+    it('answers a repeat with the same key with the card of A and writes nothing again', async () => {
       await fixture.run(async (args) => {
         const w = await world(args);
         const api = routes(args, w.head.identity);
@@ -1550,6 +1644,71 @@ describe('POST /api/v1/candidates/{candidateId}/merge [STORY-CAND-02-3, CAND-02,
         expect((await rowOf(args, w.older)).version).toBe(2);
       });
     });
+
+    it('returns the current card of A on a repeat after A was edited, without a second event or audit row [D162]', async () => {
+      await fixture.run(async (args) => {
+        const w = await world(args);
+        const api = routes(args, w.head.identity);
+        const key = randomUUID();
+        expect((await api.merge(w.newer, body(w.older), key)).status).toBe(200);
+        await args.ctx.db
+          .update(schema.candidate)
+          .set({ location: 'Львів', version: 3 })
+          .where(eq(schema.candidate.id, w.older));
+        const repeat = await api.merge(w.newer, body(w.older), key);
+        expect(repeat.status).toBe(200);
+        expect(await repeat.json()).toMatchObject({
+          id: w.older,
+          version: 3,
+          location: 'Львів',
+        });
+        for (const id of [w.older, w.newer]) {
+          expect(await eventsOf(args, id)).toHaveLength(1);
+          expect(await auditsOf(args, id)).toHaveLength(1);
+        }
+      });
+    });
+
+    it.each(['merged', 'deleted'] as const)(
+      'answers 404 to a repeat when A has been %s since and writes nothing [D162]',
+      async (gone) => {
+        await fixture.run(async (args) => {
+          const w = await world(args);
+          const api = routes(args, w.head.identity);
+          const key = randomUUID();
+          expect((await api.merge(w.newer, body(w.older), key)).status).toBe(
+            200,
+          );
+          if (gone === 'merged') {
+            const oldest = await addCandidate(args, {
+              createdAt: day('2026-09-01'),
+            });
+            const next = await api.merge(
+              w.older,
+              body(oldest, { expectedVersion: 2 }),
+            );
+            expect(next.status).toBe(200);
+          } else {
+            await args.ctx.db
+              .update(schema.candidate)
+              .set({
+                deletedAt: args.ctx.clock.now(),
+                deletedBy: w.head.id,
+                deleteReason: 'Помилково',
+              })
+              .where(eq(schema.candidate.id, w.older));
+          }
+          const events = await eventsOf(args, w.older);
+          const audits = await auditsOf(args, w.older);
+          const repeat = await api.merge(w.newer, body(w.older), key);
+          expect(repeat.status).toBe(404);
+          expect(await problem(repeat)).toMatchObject({ code: 'NOT_FOUND' });
+          expect(await eventsOf(args, w.older)).toEqual(events);
+          expect(await auditsOf(args, w.older)).toEqual(audits);
+          expect(await eventsOf(args, w.newer)).toHaveLength(1);
+        });
+      },
+    );
 
     it('refuses the same key with another body with 409 IDEMPOTENCY_KEY_REUSED', async () => {
       await fixture.run(async (args) => {

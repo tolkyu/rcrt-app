@@ -22,7 +22,10 @@ describe('audit viewer labels for application actions [AUD, STORY-CAND-03-1]', (
   const written = writtenApplicationActions();
 
   it('the services write the actions this suite expects, so the scan cannot go blind', () => {
-    expect(written).toEqual(['application.created']);
+    expect(written).toEqual([
+      'application.created',
+      'application.stage_changed',
+    ]);
   });
 
   it.each(written)('%s has a Ukrainian label, not «Інша дія»', (code) => {

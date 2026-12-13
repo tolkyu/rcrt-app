@@ -707,7 +707,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
     expect(publicGrants).toHaveLength(0);
   });
 
-  it('grants each role exactly the designed privileges on app objects, application insert, candidate edit and flag columns and activity from 0018, 0019, 0022 and 0023 [DG-17, DG-22, VIS-01, CAND-01, CAND-03, CAND-05]', async () => {
+  it('grants each role exactly the designed privileges on app objects, application insert and closing columns, candidate edit and flag columns and activity from 0018, 0019, 0022, 0023 and 0027 [DG-17, DG-22, VIS-01, CAND-01, CAND-03, CAND-05]', async () => {
     const readWrite = ['DELETE', 'INSERT', 'SELECT', 'UPDATE'];
     const appendOnly = ['INSERT', 'SELECT'];
     const noDelete = ['INSERT', 'SELECT', 'UPDATE'];
@@ -775,6 +775,12 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       where n.nspname = 'app' and a.attacl is not null and not a.attisdropped`;
     expect(columnAcl.map((row) => row.entry).sort()).toEqual([
       'application.candidate_id|app_rw|UPDATE',
+      'application.closed_at|app_rw|UPDATE',
+      'application.closed_by|app_rw|UPDATE',
+      'application.closed_reason_code|app_rw|UPDATE',
+      'application.last_activity_at|app_rw|UPDATE',
+      'application.stage_entered_at|app_rw|UPDATE',
+      'application.stage|app_rw|UPDATE',
       'application.updated_at|app_rw|UPDATE',
       'application.version|app_rw|UPDATE',
       'audit_log.after|app_purge|UPDATE',
@@ -799,6 +805,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       'candidate.merged_into_id|app_rw|UPDATE',
       'candidate.phone_e164|app_rw|UPDATE',
       'candidate.phone|app_rw|UPDATE',
+      'candidate.photo_file_id|app_rw|UPDATE',
       'candidate.portfolio_urls|app_rw|UPDATE',
       'candidate.search_contacts|app_rw|UPDATE',
       'candidate.search_name|app_rw|UPDATE',
@@ -889,6 +896,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       where n.nspname = 'app'`;
     expect(routineAcl.map((row) => row.entry).sort()).toEqual([
       'application_candidate_vertical|app_migrator|EXECUTE',
+      'candidate_photo_guard|app_migrator|EXECUTE',
       'candidate_vertical_guard|app_migrator|EXECUTE',
       'end_auth_sessions|app_rw|EXECUTE',
       'end_auth_sessions|recruiting_test|EXECUTE',
@@ -963,7 +971,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       '(candidate_id) WHERE (candidate_id IS NOT NULL)',
     );
     expect(definitions.file_object_cleanup_idx).toContain(
-      "(status, created_at) WHERE ((status = 'PENDING'::text) OR ((status = 'PURGED'::text) AND (storage_deleted_at IS NULL)))",
+      "(status, created_at) WHERE ((status = 'PENDING'::text) OR ((status = ANY (ARRAY['PURGED'::text, 'REJECTED'::text])) AND (storage_deleted_at IS NULL)))",
     );
     for (const name of ['audit_log_occurred_idx', 'audit_log_actor_idx']) {
       expect(definitions[name], name).toContain('occurred_at DESC, id DESC)');
@@ -1078,7 +1086,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       await admin`select pg_get_constraintdef(oid) as definition
       from pg_constraint where conname = 'file_object_bucket_chk'`;
     expect(bucketCheck?.definition).toMatch(
-      /bucket.*'cv'.*'polygraph'.*'offer'.*'attachment'/,
+      /bucket.*'cv'.*'polygraph'.*'offer'.*'attachment'.*'photo'/,
     );
     await insertFile('cv', 'NOT_SCANNED');
   });

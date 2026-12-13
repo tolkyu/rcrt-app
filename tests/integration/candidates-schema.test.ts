@@ -159,17 +159,17 @@ describe('migration 0017 reference data and metadata [ADR-021, DG-20, VIS-01]', 
     },
   );
 
-  it('lets the runtime read and insert application and update only the merge columns, never delete or truncate it [C4, C6, CAND-03-1, CAND-02, 0023, 0030]', async () => {
+  it('lets the runtime read and insert application and update only the closing and merge columns, never delete or truncate it [C4, C6, CAND-03-1, CAND-03-4, CAND-02, 0023, 0027, 0029]', async () => {
     await db.runtime`select * from app.application limit 1`;
     await expect(
       db.runtime`insert into app.application default values`,
     ).rejects.toMatchObject({ code: '23502' });
-    await db.runtime`update app.application set candidate_id = candidate_id, version = version, updated_at = updated_at`;
+    await db.runtime`update app.application set candidate_id = candidate_id, stage = stage, version = version, closed_reason_code = closed_reason_code, closed_at = closed_at, closed_by = closed_by, stage_entered_at = stage_entered_at, last_activity_at = last_activity_at, updated_at = updated_at where false`;
     for (const statement of [
-      `update app.application set stage = stage`,
       `update app.application set vertical_id = vertical_id`,
       `update app.application set owner_id = owner_id`,
-      `update app.application set candidate_id = candidate_id, stage = stage`,
+      `update app.application set max_stage_reached = max_stage_reached`,
+      `update app.application set deleted_at = deleted_at`,
       `delete from app.application`,
       `truncate app.application`,
     ])
@@ -178,7 +178,7 @@ describe('migration 0017 reference data and metadata [ADR-021, DG-20, VIS-01]', 
       });
   });
 
-  it('lets the runtime read and insert candidate_file and update only its owner and version, never delete or truncate it [C3, C6, CAND-02, 0024, 0030]', async () => {
+  it('lets the runtime read and insert candidate_file and update only its owner and version, never delete or truncate it [C3, C6, CAND-02, 0024, 0029]', async () => {
     await db.runtime`select * from app.candidate_file limit 1`;
     await db.runtime`update app.candidate_file set candidate_id = candidate_id, version = version`;
     for (const statement of [
@@ -194,7 +194,7 @@ describe('migration 0017 reference data and metadata [ADR-021, DG-20, VIS-01]', 
       });
   });
 
-  it('lets the runtime read, insert and update the edited columns of candidate and its activity time but the merge columns, never other columns, delete or truncate [C1, C6, CAND-01, CAND-02, CAND-03, CAND-05, 0018, 0019, 0022, 0023, 0030]', async () => {
+  it('lets the runtime read, insert and update the edited columns of candidate and its activity time but the merge columns, never other columns, delete or truncate [C1, C6, CAND-01, CAND-02, CAND-03, CAND-05, 0018, 0019, 0022, 0023, 0029]', async () => {
     await db.runtime`select * from app.candidate limit 1`;
     await expect(
       db.runtime`insert into app.candidate default values`,
