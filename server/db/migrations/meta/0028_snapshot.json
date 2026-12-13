@@ -1,5 +1,5 @@
 {
-  "id": "4d237fa8-1abb-4a86-8d38-a80e76032913",
+  "id": "35b0a90c-04a7-4756-aabd-3a0e2e6bcd3e",
   "prevId": "d22845e8-3d3a-4d03-8d65-83cdd6137f2a",
   "version": "7",
   "dialect": "postgresql",
@@ -2666,6 +2666,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "expected_version": {
+          "name": "expected_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "scan_status": {
           "name": "scan_status",
           "type": "text",
@@ -2730,7 +2736,7 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"file_object\".\"status\" = 'PENDING' OR (\"app\".\"file_object\".\"status\" = 'PURGED' AND \"app\".\"file_object\".\"storage_deleted_at\" IS NULL)",
+          "where": "\"app\".\"file_object\".\"status\" = 'PENDING' OR (\"app\".\"file_object\".\"status\" IN ('PURGED','REJECTED') AND \"app\".\"file_object\".\"storage_deleted_at\" IS NULL)",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2770,7 +2776,7 @@
       "checkConstraints": {
         "file_object_bucket_chk": {
           "name": "file_object_bucket_chk",
-          "value": "\"app\".\"file_object\".\"bucket\" IN ('cv','polygraph','offer','attachment')"
+          "value": "\"app\".\"file_object\".\"bucket\" IN ('cv','polygraph','offer','attachment','photo')"
         },
         "file_object_scan_status_chk": {
           "name": "file_object_scan_status_chk",
@@ -2778,11 +2784,15 @@
         },
         "file_object_size_chk": {
           "name": "file_object_size_chk",
-          "value": "\"app\".\"file_object\".\"size_bytes\" > 0 AND \"app\".\"file_object\".\"size_bytes\" <= CASE \"app\".\"file_object\".\"bucket\" WHEN 'polygraph' THEN 15728640 WHEN 'offer' THEN 5242880 WHEN 'cv' THEN 10485760 WHEN 'attachment' THEN 10485760 ELSE 0 END"
+          "value": "\"app\".\"file_object\".\"size_bytes\" > 0 AND \"app\".\"file_object\".\"size_bytes\" <= CASE \"app\".\"file_object\".\"bucket\" WHEN 'polygraph' THEN 15728640 WHEN 'offer' THEN 5242880 WHEN 'cv' THEN 10485760 WHEN 'attachment' THEN 10485760 WHEN 'photo' THEN 2097152 ELSE 0 END"
         },
         "file_object_mime_chk": {
           "name": "file_object_mime_chk",
-          "value": "(\"app\".\"file_object\".\"bucket\" IN ('polygraph','offer') AND \"app\".\"file_object\".\"mime_type\" = 'application/pdf') OR (\"app\".\"file_object\".\"bucket\" IN ('cv','attachment') AND \"app\".\"file_object\".\"mime_type\" IN ('application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document')) OR (\"app\".\"file_object\".\"bucket\" = 'attachment' AND \"app\".\"file_object\".\"mime_type\" IN ('image/png','image/jpeg'))"
+          "value": "(\"app\".\"file_object\".\"bucket\" IN ('polygraph','offer') AND \"app\".\"file_object\".\"mime_type\" = 'application/pdf') OR (\"app\".\"file_object\".\"bucket\" IN ('cv','attachment') AND \"app\".\"file_object\".\"mime_type\" IN ('application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document')) OR (\"app\".\"file_object\".\"bucket\" = 'attachment' AND \"app\".\"file_object\".\"mime_type\" IN ('image/png','image/jpeg')) OR (\"app\".\"file_object\".\"bucket\" = 'photo' AND \"app\".\"file_object\".\"mime_type\" IN ('image/jpeg','image/png','image/webp'))"
+        },
+        "file_object_expected_version_chk": {
+          "name": "file_object_expected_version_chk",
+          "value": "\"app\".\"file_object\".\"expected_version\" IS NULL OR (\"app\".\"file_object\".\"bucket\" = 'photo' AND \"app\".\"file_object\".\"expected_version\" > 0)"
         },
         "file_object_status_chk": {
           "name": "file_object_status_chk",
@@ -3249,13 +3259,6 @@
         },
         "is_active": {
           "name": "is_active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "offered_in_form": {
-          "name": "offered_in_form",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

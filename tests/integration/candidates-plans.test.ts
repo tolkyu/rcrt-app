@@ -294,7 +294,10 @@ describe('C1 query plans at PERF-01 volume [ADR-021 gate, SEC-POS-01]', () => {
         tags: [`c.tags && array['TikTok','SQL']`, null],
         pool: [
           `not exists (select from app.application a where ${open}
-            and a.stage in ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION'))`,
+            and a.stage in ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION'))
+            and not exists (select from app.application a where ${open} and a.stage = 'PROBATION_PASSED'
+              and not exists (select from app.application n where n.candidate_id = a.candidate_id and n.deleted_at is null
+                and (n.created_at, n.id) > (a.created_at, a.id)))`,
           'application_active_in_group_uq',
         ],
       };

@@ -72,7 +72,7 @@ As a **recruiting participant in my vertical**, I want a searchable candidate li
 - Given no data → empty state; filtered empty → «Нічого не знайдено за фільтрами» + «Скинути фільтри»; request error → retry, shell usable.
 - (negative) Given Finance, When he calls the list, filter-options or search endpoint, Then 404 and no menu item. Given a Recruiter, Then no other recruiter's candidate, count or tag value is returned. Given Head Recruiter Крипто, Then no Гемблінг candidate is returned, also with `?verticalId=<Гемблінг>` (empty list, not an error).
 
-**Data / validation:** query schema-validated; tags and source from closed/known lists; soft-deleted and merged-away candidates excluded. «Резерв» = candidate has no active application at all (glossary); for viewers with partial application scope (TL, HR) the badge is not shown, because it would disclose other applications' state.
+**Data / validation:** query schema-validated; tags and source from closed/known lists; soft-deleted and merged-away candidates excluded. «Резерв» = candidate has no active application and his latest application did not end `PROBATION_PASSED` (glossary, D160); for viewers with partial application scope (TL, HR) the badge is not shown, because it would disclose other applications' state.
 **Events / notifications / statistics:** read-only; none.
 **Perf:** one query: scope predicate (IDX-14/15/N31 + application EXISTS via IDX-05/06/07/08) + LATERAL for visible active applications; trigram GIN IDX-16 for search; virtualized table; mobile = card list.
 **Copy:** `candidates.list.title` «Кандидати», `candidates.list.searchPlaceholder` «Пошук за ПІБ, email, телефоном…» _(proposed; TL variant «Пошук за ПІБ…»)_, `candidates.list.badge.pool` «Резерв», `candidates.list.empty.recruiter` «Ще немає кандидатів», `common.filters.empty` «Нічого не знайдено за фільтрами», `common.filters.reset` «Скинути фільтри».
@@ -356,7 +356,8 @@ As a **Recruiter or Head Recruiter**, I want candidates without an active applic
 
 - Given a new candidate saved with «Залишити в резерві», Then status «Резерв», no application.
 - Given filter «Лише резерв», Then only candidates with no active application in my scope (Recruiter own, Head Recruiter vertical, Admin all); HR/TL do not get this filter.
-- Given a candidate whose last application ended (rejected/withdrawn), Then he is in the pool too (glossary definition; ARCH-01 rejected archive remains the Phase 5 view).
+- Given a candidate whose last application ended (rejected/withdrawn/probation failed), Then he is in the pool too (glossary definition; ARCH-01 rejected archive remains the Phase 5 view).
+- Given a candidate whose latest application ended `PROBATION_PASSED` (hired, probation passed), Then he is not in the pool: no «Резерв» status and not listed under «Лише резерв» (D160). A newer application that ended (rejected/withdrawn/probation failed) returns him to the pool; a soft-deleted application does not count.
 - Given the C1 filter «Лише резерв» already ships (STORY-CAND-04-1), Then this story adds no new filter; it proves the pool rule once C4 exists: adding the candidate to a vacancy removes him from the result, closing his last active application (STORY-CAND-03-4) returns him.
 - Given Admin, Then pool candidates of all verticals; Head Recruiter, only his vertical; Recruiter, only candidates where he is sourcer or owner (ADR-021 decision 10).
 - Given Head HR, HR or Team Lead, Then the filter is not offered and `poolOnly=true` → 400 (ADR-021 §C1 filters).
@@ -364,7 +365,7 @@ As a **Recruiter or Head Recruiter**, I want candidates without an active applic
 - (negative) A Recruiter never sees another recruiter's pool candidates; Finance 404.
 
 **Copy:** `candidates.filters.poolOnly` «Лише резерв».
-**Edges:** a candidate with only ended applications is in the pool; a candidate with one active application in another routing group is not; a filtered-empty result uses «Нічого не знайдено за фільтрами».
+**Edges:** a candidate with only ended applications (rejected, withdrawn, probation failed) is in the pool; a candidate whose latest application passed probation is not (D160); a candidate with one active application in another routing group is not; a filtered-empty result uses «Нічого не знайдено за фільтрами».
 
 ### STORY-CAND-03-3: Propose from the pool on the vacancy card («Запропонувати з резерву»)
 
