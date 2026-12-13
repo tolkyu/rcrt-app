@@ -11,14 +11,20 @@ import type { VacancyApplicationState } from '../../lib/schemas/vacancy-applicat
 import type { AuthContext } from '../authz/context';
 
 const LIST_LABEL = 'hiring:candidate-cursor:v1';
-const APPLICATION_LABEL = 'hiring:vacancy-application-cursor:v1';
+const APPLICATION_LABEL = 'hiring:vacancy-application-cursor:v2';
 const HISTORY_LABEL = 'hiring:candidate-history-cursor:v1';
 const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 const LIST_BODY_BYTES = 24;
 const HISTORY_BODY_BYTES = 16;
+const APPLICATION_BODY_BYTES = 24;
 const MIN_TIME = -62_135_596_800_000;
 const MAX_TIME = 253_402_300_799_999;
+const MIN_MICROSECONDS = BigInt(MIN_TIME) * 1000n;
+const MAX_MICROSECONDS = BigInt(MAX_TIME) * 1000n + 999n;
+const APPLICATION_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
+const APPLICATION_UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const cursorKey = (secret: string, label: string) =>
   createHmac('sha256', secret).update(label).digest();
@@ -113,6 +119,49 @@ export interface ApplicationCursorContext {
   readonly auth: AuthContext;
 }
 
+export interface ApplicationCursorPosition {
+  readonly lastActivityAt: string;
+  readonly id: string;
+}
+
+function applicationTime(value: string): bigint | null {
+  if (!APPLICATION_TIMESTAMP.test(value) || value.startsWith('0000-'))
+    return null;
+  const millisecondsText = `${value.slice(0, 23)}Z`;
+  const date = new Date(millisecondsText);
+  const milliseconds = date.getTime();
+  if (!Number.isFinite(milliseconds) || date.toISOString() !== millisecondsText)
+    return null;
+  const time = BigInt(milliseconds) * 1000n + BigInt(value.slice(23, 26));
+  return time >= MIN_MICROSECONDS && time <= MAX_MICROSECONDS ? time : null;
+}
+
+function applicationBody(cursor: ApplicationCursorPosition): Buffer {
+  const time = applicationTime(cursor.lastActivityAt);
+  if (time === null || !APPLICATION_UUID.test(cursor.id))
+    throw new RangeError('Invalid application cursor position');
+  const body = Buffer.alloc(APPLICATION_BODY_BYTES);
+  body.writeBigInt64BE(time, 0);
+  Buffer.from(cursor.id.replaceAll('-', ''), 'hex').copy(body, 8);
+  return body;
+}
+
+function applicationCursorOf(
+  body: Buffer | null,
+): ApplicationCursorPosition | null {
+  if (!body) return null;
+  const time = body.readBigInt64BE(0);
+  if (time < MIN_MICROSECONDS || time > MAX_MICROSECONDS) return null;
+  const remainder = ((time % 1000n) + 1000n) % 1000n;
+  const milliseconds = (time - remainder) / 1000n;
+  const date = new Date(Number(milliseconds)).toISOString();
+  const hex = body.subarray(8).toString('hex');
+  return {
+    lastActivityAt: `${date.slice(0, -1)}${remainder.toString().padStart(3, '0')}Z`,
+    id: `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`,
+  };
+}
+
 const applicationContext = ({
   vacancyId,
   state,
@@ -138,14 +187,14 @@ const applicationContext = ({
   ]);
 
 export function sealApplicationCursor(
-  cursor: CandidateCursor,
+  cursor: ApplicationCursorPosition,
   context: ApplicationCursorContext,
   secret: string,
 ): string {
   return seal(
     APPLICATION_LABEL,
     applicationContext(context),
-    listBody(cursor),
+    applicationBody(cursor),
     secret,
   );
 }
@@ -154,12 +203,17 @@ export function openApplicationCursor(
   token: string,
   context: ApplicationCursorContext,
   secret: string,
-): CandidateCursor | null {
-  return listCursorOf(
+): ApplicationCursorPosition | null {
+  if (
+    token.length !==
+    Math.ceil(((NONCE_BYTES + APPLICATION_BODY_BYTES + TAG_BYTES) * 4) / 3)
+  )
+    return null;
+  return applicationCursorOf(
     open(
       APPLICATION_LABEL,
       applicationContext(context),
-      LIST_BODY_BYTES,
+      APPLICATION_BODY_BYTES,
       token,
       secret,
     ),
