@@ -4620,11 +4620,21 @@
     "script": "vacancy-applications-page"
   },
   {
+    "operation": "listVacancies",
+    "name": "Team Lead finds an own vacancy with applications",
+    "as": "tl_vasyl",
+    "query": {
+      "q": "V-0001"
+    },
+    "status": 200,
+    "script": "vacancies-team-lead-own"
+  },
+  {
     "operation": "listVacancyApplications",
     "name": "Team Lead reads only visible applications",
     "as": "tl_vasyl",
     "params": {
-      "vacancyId": "{{vacancy_gambling_id}}"
+      "vacancyId": "{{vacancy_team_lead_own_id}}"
     },
     "status": 200,
     "script": "vacancy-applications-page"
@@ -4712,7 +4722,7 @@
     "name": "Team Lead reads only visible applications",
     "as": "tl_vasyl",
     "params": {
-      "vacancyId": "{{vacancy_gambling_id}}"
+      "vacancyId": "{{vacancy_team_lead_own_id}}"
     },
     "status": 200
   },

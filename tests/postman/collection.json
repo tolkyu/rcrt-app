@@ -44009,6 +44009,57 @@
           ]
         },
         {
+          "name": "listVacancies — Team Lead finds an own vacancy with applications",
+          "request": {
+            "name": "listVacancies — Team Lead finds an own vacancy with applications",
+            "description": {},
+            "url": {
+              "path": ["vacancies"],
+              "host": ["{{baseUrl}}"],
+              "query": [{ "key": "q", "value": "V-0001" }],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_tl_vasyl}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"number\":{\"type\":\"string\",\"pattern\":\"^V-\\\\d{4,19}$\"},\"title\":{\"type\":\"string\"},\"vertical\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"]},\"position\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"]},\"teamLead\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"recruiters\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]}},\"status\":{\"type\":\"string\",\"enum\":[\"DRAFT\",\"OPEN\",\"ON_HOLD\",\"FILLED\",\"CANCELLED\"]},\"priority\":{\"type\":\"string\",\"enum\":[\"NORMAL\",\"URGENT\"]},\"source\":{\"type\":\"string\",\"enum\":[\"APP\",\"TELEGRAM_BOT\"]},\"openedAt\":{\"type\":[\"string\",\"null\"],\"format\":\"date-time\"},\"createdAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"updatedAt\":{\"type\":\"string\",\"format\":\"date-time\"}},\"required\":[\"id\",\"number\",\"title\",\"vertical\",\"position\",\"teamLead\",\"recruiters\",\"status\",\"priority\",\"source\",\"openedAt\",\"createdAt\",\"updatedAt\"]},\"maxItems\":100},\"nextCursor\":{\"type\":[\"string\",\"null\"],\"maxLength\":19},\"prevCursor\":{\"type\":[\"string\",\"null\"],\"maxLength\":19}},\"required\":[\"items\",\"nextCursor\",\"prevCursor\"]}));",
+                  "const page = pm.response.json();",
+                  "pm.test('the Team Lead finds the own seeded vacancy', () => {",
+                  "  pm.expect(page.items.map((v) => v.number)).to.deep.equal(['V-0001']);",
+                  "});",
+                  "pm.collectionVariables.set('vacancy_team_lead_own_id', page.items[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "listVacancyApplications — Team Lead reads only visible applications",
           "request": {
             "name": "listVacancyApplications — Team Lead reads only visible applications",
@@ -44021,7 +44072,7 @@
                 {
                   "disabled": false,
                   "type": "any",
-                  "value": "{{vacancy_gambling_id}}",
+                  "value": "{{vacancy_team_lead_own_id}}",
                   "key": "vacancyId",
                   "description": "(Required) "
                 },
@@ -44053,7 +44104,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if ([\"vacancy_gambling_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                  "if ([\"vacancy_team_lead_own_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
                 ]
               }
             },
@@ -44589,7 +44640,7 @@
                 {
                   "disabled": false,
                   "type": "any",
-                  "value": "{{vacancy_gambling_id}}",
+                  "value": "{{vacancy_team_lead_own_id}}",
                   "key": "vacancyId",
                   "description": "(Required) "
                 },
@@ -44621,7 +44672,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if ([\"vacancy_gambling_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                  "if ([\"vacancy_team_lead_own_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
                 ]
               }
             },

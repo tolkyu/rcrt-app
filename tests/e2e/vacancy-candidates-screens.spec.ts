@@ -98,3 +98,27 @@ test.describe('head.recruiter.gambling@demo', () => {
     });
   });
 });
+
+test.describe('vasyl.tl@demo', () => {
+  test.use({ storageState: sessionFile('vasyl.tl@demo') });
+
+  test('captures the Team Lead view of the candidates on a phone [SHOT-01..03, STORY-VAC-04-3, VIS-02]', async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    test.skip(!isMobile, 'the Team Lead flow is captured on a phone');
+    await freezeClock(page);
+    const list = page.getByRole('list', { name: c.listLabel });
+    await forEachTheme(page, async (theme) => {
+      await ready(page, filled.id);
+      await expect(list.getByRole('listitem').first()).toBeVisible();
+      await checkAccessibility(page, testInfo);
+      await captureScreen(
+        page,
+        testInfo,
+        `97-team-lead-vacancy-card-candidates-mobile-${theme}.png`,
+        'phase-2',
+      );
+    });
+  });
+});

@@ -1,5 +1,12 @@
 # PROGRESS
 
+## PR55 isolated reconciliation — 2026-12-13
+
+- Local true merge of main `d085a887` into exact PR55 `6f782474`; candidate merge, D161 and global search stay present. No push. Status: NEEDS_REVIEW.
+- CI run `49142776028` failed on two Team Lead API reads (404 instead of 200; five Newman assertions). Both now select the Team Lead's own seeded V-0001 instead of the newest vertical vacancy; status, schema and privacy assertions stay intact. Native Newman confirmation is pending.
+- Shared candidate-card/vacancy read access now closes on verified `/me` actor or grant changes and session loss; regression tests cover the terminal latch and a late non-aborting page. Preserved unfinished tests add Team Lead phone screenshots and real add/close count parity; their runtime checks are pending.
+- Migration 0031 SQL/snapshot remain unchanged: snapshots 0029 and 0031 both point to 0028, so `db:check` fails. PR54 owns 0030 and must merge first; regenerate 0031 metadata only against its pinned predecessor. Independent code/security/performance review, native integration, shared-screen E2E, bundles/screenshots and fresh hosted CI remain required. Evidence: `.cache/pr55-final/report.md` in the isolated checkout.
+
 ## VAC-04-3 + VIS-03-1 candidates on the vacancy card — 2026-12-13
 
 - The vacancy card shows stage counts (mini-funnel) and the candidates the viewer may open, with «Активні / Завершені» tabs in the URL, cursor paging and empty, error and retry states. API: `GET /api/v1/vacancies/{id}/applications` and `/stage-counts`. A Recruiter reads a vacancy that holds an application he owns (D53, D157); the sourcer alone does not.
