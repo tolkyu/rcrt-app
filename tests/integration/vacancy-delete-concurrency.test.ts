@@ -9,12 +9,17 @@ import {
   admin,
   adminDb,
   closeCommitted,
+  commitMergeMove,
   committedWorld,
   contextFor,
+  runtime,
   runtimeDb,
 } from '../support/committed-world';
+import { createLockRace } from '../support/lock-race';
 
 afterAll(closeCommitted);
+
+const raceWithLock = createLockRace(admin, runtime);
 
 type World = Awaited<ReturnType<typeof committedWorld>>;
 
@@ -255,6 +260,49 @@ describe('deleting a vacancy on separate connections [STORY-ARCH-03-1, ADR-021 C
     expect(await removing).toBe('deleted');
     expect((await vacancyOf(vacancyId)).deletedAt).not.toBeNull();
   });
+
+  it.each([
+    { versionStep: 1, outcome: 'STALE_STATE', deleted: false },
+    { versionStep: 0, outcome: 'deleted', deleted: true },
+  ] as const)(
+    'retries and locks the winner when a merge commits between reading the candidates and locking them: $outcome [CAND-02-3]',
+    async ({ versionStep, outcome, deleted }) => {
+      const world = await committedWorld();
+      const vacancyId = await world.addVacancy();
+      const loserId = await world.addCandidate();
+      const winnerId = await world.addCandidate();
+      const app = await world.addApplication(loserId, vacancyId);
+      const removing = raceWithLock(
+        (tx) =>
+          tx`select id from app.candidate where id = ${loserId} for no key update`,
+        (tx) =>
+          commitMergeMove(tx, {
+            applicationId: app.id,
+            loserId,
+            winnerId,
+            versionStep,
+          }),
+        () =>
+          deleteVacancy(
+            head(world),
+            vacancyId,
+            body([pool(app)]),
+            randomUUID(),
+          ).then(
+            () => 'deleted',
+            (error: unknown) => (error as { code: string }).code,
+          ),
+        'for no key update',
+      );
+      expect(await removing).toBe(outcome);
+      expect((await vacancyOf(vacancyId)).deletedAt !== null).toBe(deleted);
+      expect((await rowsOf(vacancyId))[0]).toMatchObject({
+        candidateId: winnerId,
+        stage: deleted ? 'REJECTED' : 'NEW',
+      });
+      await expectCountersEqualRows(vacancyId);
+    },
+  );
 
   it('turns two parallel deletes with one Idempotency-Key into one deletion and an identical replay', async () => {
     const world = await committedWorld();

@@ -6,7 +6,21 @@
 - A Recruiter decides only his own applications; readable ones he does not own are read-only and go to the pool; unreadable ones go to the pool with no count shown.
 - Tests: integration for service, concurrency and close; unit for plan, authz and dialog; E2E `vacancy-delete.spec.ts` (desktop and phone); Newman cases; screenshots `97-*`.
 - Gap: the close write runs per application (about 7 statements each) inside one transaction, so a vacancy with very many applications deletes slowly.
-- Gap: the merge-versus-close and merge-versus-delete concurrency tests wait for PR 50 on `main`.
+- Merge (PR #50) versus close and delete: an application whose candidate changed before the locks gives 409 `STALE_STATE` (delete retries first).
+
+## C6b merge duplicates API — 2026-12-13
+
+- `POST /api/v1/candidates/{candidateId}/merge` (STORY-CAND-02-3, CAND-02, D143, D156): path id is the duplicate B, body `intoCandidateId` the earlier-created A (never swapped; a tie on `created_at` goes to the lower id), `expectedVersion` (B), `intoExpectedVersion` (A), mandatory multi-line `reason` (500), required `Idempotency-Key`. Admin at aal2 and Head Recruiter of the vertical; Admin aal1 401, other roles 403, Finance and out-of-scope 404.
+- Codes (owner answers 2026-12-08): 409 `MERGE_CROSS_VERTICAL` (Admin too), 400 `MERGE_TARGET_NOT_OLDER`, 400 `MERGE_SAME_CANDIDATE`, 409 `MERGE_ACTIVE_SAME_GROUP` (active + active, same position), 409 `STALE_STATE`, B or A merged/deleted 404. Both rows locked `FOR NO KEY UPDATE` in id order; separate-connection tests (A→B vs B→A, two losers into one winner, chain, same key) show no deadlock.
+- One transaction: all applications of B (also closed and deleted) move to A with version +1, vacancy stage counters unchanged; CV and attachment versions of both numbered per kind by upload date; records merged into B are re-pointed to A; B soft-deleted with `merged_into_id`, reason in `delete_reason`; A version +1 and `last_activity_at` = the later of the two; `candidate.merged` on both (reason only in the B side row) and two audit rows. The winner history shows its own merge event once (the event of B is hidden from the winner timeline).
+- Migration 0029: column-level UPDATE grants only (candidate merge columns, application candidate_id/version/updated_at, candidate_file candidate_id/version).
+- Former-employee flag (D161, owner 2026-12-09): when B has the flag and A does not, the merge sets it on A with the leave date of B in the same transaction (`candidate.flag_set` event and audit as in the flag endpoint, audit details `cause: MERGE`).
+- Closed applications that kept the vertical of an earlier transfer (D143) may change `candidate_id`: migration 0029 relaxes `application_candidate_vertical` for closed stages only; active ones stay enforced.
+- Merge vs CV upload: `completeUpload` locks the candidate `FOR NO KEY UPDATE` with the read scope before the file row and re-checks the file owner (a merged-away record answers 404); the merge takes the `candidate_file` advisory locks of both ids in id order. Tests: deterministic wait on a held merge lock, plus a race loop; merge vs concurrent edit of A or B.
+- Open for purge and pending uploads: they must follow `candidate_file.candidate_id`, never `file_object.owner_id` (a moved file keeps B as `owner_id`; a pending upload created for B before the merge stays tied to B and completes with 404). `candidate_file.candidate_id` has no DB guard beyond the column grants, so any later writer must go through the merge service.
+- Merge vs close: close first, the closed application moves to A; merge first, the close answers 409 `STALE_STATE`. A photo stays on the record it was uploaded to.
+- Repeated request (D162): the same `Idempotency-Key` within 24 h writes nothing, re-checks the current rights and returns the current card of A, or 404 when A is merged away or deleted.
+- Gaps: the photo of B is not carried to A; no UI; Newman cases cover refusals only.
 
 ## D160 hired candidate is not reserve — 2026-12-09
 

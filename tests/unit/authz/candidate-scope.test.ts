@@ -327,6 +327,13 @@ describe('card scopes and the event reader [B-1, B-2, N-13, ADR-021 §Scope buil
     );
   });
 
+  it('shows a merge once: the merged-away record own candidate.merged event is not read, only the winner one [CAND-02]', () => {
+    const query = events('HEAD_RECRUITER');
+    expect(query.sql).toContain('"entity_event"."type" <> $');
+    expect(query.params).toContain('candidate.merged');
+    expect(query.sql).toContain('"entity_event"."candidate_id" = $');
+  });
+
   it('Finance reads no event row', () => {
     expect(events('FINANCE').sql).toContain('false');
   });

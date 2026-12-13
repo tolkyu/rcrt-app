@@ -774,6 +774,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       left join pg_roles r on r.oid = acl.grantee
       where n.nspname = 'app' and a.attacl is not null and not a.attisdropped`;
     expect(columnAcl.map((row) => row.entry).sort()).toEqual([
+      'application.candidate_id|app_rw|UPDATE',
       'application.closed_at|app_rw|UPDATE',
       'application.closed_by|app_rw|UPDATE',
       'application.closed_reason_code|app_rw|UPDATE',
@@ -787,6 +788,9 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       'candidate.consent_given_on|app_rw|UPDATE',
       'candidate.current_company|app_rw|UPDATE',
       'candidate.current_title|app_rw|UPDATE',
+      'candidate.delete_reason|app_rw|UPDATE',
+      'candidate.deleted_at|app_rw|UPDATE',
+      'candidate.deleted_by|app_rw|UPDATE',
       'candidate.email_normalized|app_rw|UPDATE',
       'candidate.email|app_rw|UPDATE',
       'candidate.expected_salary_currency|app_rw|UPDATE',
@@ -798,6 +802,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       'candidate.linkedin_normalized|app_rw|UPDATE',
       'candidate.linkedin_url|app_rw|UPDATE',
       'candidate.location|app_rw|UPDATE',
+      'candidate.merged_into_id|app_rw|UPDATE',
       'candidate.phone_e164|app_rw|UPDATE',
       'candidate.phone|app_rw|UPDATE',
       'candidate.photo_file_id|app_rw|UPDATE',
@@ -811,6 +816,8 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       'candidate.telegram|app_rw|UPDATE',
       'candidate.updated_at|app_rw|UPDATE',
       'candidate.version|app_rw|UPDATE',
+      'candidate_file.candidate_id|app_rw|UPDATE',
+      'candidate_file.version|app_rw|UPDATE',
       'idempotency_key.created_at|app_rw|UPDATE',
       'idempotency_key.request_hash|app_rw|UPDATE',
       'idempotency_key.resource_id|app_rw|UPDATE',

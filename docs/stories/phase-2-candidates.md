@@ -417,6 +417,9 @@ As a **Head Recruiter or Admin**, I want to merge two records of the same person
 - Given A = B, B already merged or soft-deleted, Then 400 / 404; given B is transferred or deleted concurrently, Then 409.
 - Given the merge succeeds, Then A's profile fields stay (B's values are not copied), B's dedupe keys are freed, B's card → 404 for everyone; B's applications keep their own events and `sourcer_id`.
 - Given owner, CV-version order and reason rules, Then (D156) A keeps sourcer, owner and profile fields; CV versions of both are numbered by upload date; the reason is mandatory and multi-line (D113).
+- Given B has the former-employee flag and A does not, Then the merge sets the flag on A with the leave date of B in the same transaction: `candidate.flag_set` on A and an audit row of the same shape as the flag endpoint, the audit details carry `cause: MERGE` (D161); given A already has the flag, Then A keeps its date.
+- Given a closed application of B keeps the vertical of an earlier transfer (D143), Then it moves to A with its own vertical; active applications of another vertical cannot exist (a transfer needs none).
+- Given the same request is repeated with the same `Idempotency-Key` within 24 hours, Then nothing is merged again, no event or audit row is added, the current rights are checked again and the current card of A comes back; given A is merged away or deleted by then, Then 404; given the caller lost the merge right, Then 403 (D162).
 - (negative) Recruiter/HR/TL → 403; Finance 404; Head Recruiter cannot merge a candidate he cannot read (404, P2-08); Admin at `aal1` → 401 `MFA_REQUIRED`.
 
 ### STORY-BONUS-05-1: 180-day takeover — deferred to Phase 4 (D158)
