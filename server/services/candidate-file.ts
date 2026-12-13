@@ -57,11 +57,13 @@ async function authorizeUpload(
   ctx: RequestContext,
   db: DbExecutor,
   candidateId: string,
+  lock = false,
 ) {
   const target = await findUploadTarget(
     db,
     candidateFileScopes(ctx.auth),
     candidateId,
+    lock,
   );
   if (!target) throw new NotFoundError();
   if (!target.canUpload) throw new ForbiddenError();
@@ -210,10 +212,11 @@ export async function completeUpload(
     );
   }
   return ctx.db.transaction(async (tx) => {
+    const current = await authorizeUpload(ctx, tx, target.id, true);
     const locked = await findOwnUpload(tx, file.id, ctx.auth.userId, true);
-    if (locked?.status !== 'PENDING')
+    if (!locked || locked.candidateId !== current.id) throw new NotFoundError();
+    if (locked.status !== 'PENDING')
       throw new ConflictError('FILE_NOT_PENDING');
-    const current = await authorizeUpload(ctx, tx, target.id);
     const now = ctx.clock.now();
     await markFileReady(tx, file.id, stored, now);
     const version = await appendCvVersion(tx, {
