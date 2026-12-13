@@ -4,6 +4,7 @@ import {
   inArray,
   isNull,
   like,
+  ne,
   notLike,
   notInArray,
   or,
@@ -157,6 +158,15 @@ const candidateEditScope = {
 
 export function candidateUpdateWhere(ctx: AuthContext): SQL {
   return scopeWhere(ctx, 'candidate.update', candidateEditScope);
+}
+
+const candidateMergeScope = {
+  resource: 'candidate',
+  VERTICAL: candidateScope.VERTICAL,
+} satisfies ScopeAdapter<'candidate'>;
+
+export function candidateMergeWhere(ctx: AuthContext): SQL {
+  return scopeWhere(ctx, 'candidate.merge', candidateMergeScope);
 }
 
 export function candidateFlagSetWhere(ctx: AuthContext): SQL {
@@ -357,6 +367,10 @@ export function candidateEventReadWhere(
       historyTypes('all', seesCandidatePool(ctx, visible)),
     ),
     eq(entityEvent.sensitivity, 'GENERAL'),
+    or(
+      ne(entityEvent.type, 'candidate.merged'),
+      eq(entityEvent.candidateId, visible.id),
+    ),
     or(
       and(
         isNull(entityEvent.applicationId),

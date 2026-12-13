@@ -7,11 +7,32 @@
 - Migration `0031_vacancy_application_activity` (partial index `(vacancy_id, last_activity_at DESC, id DESC)`). Plan test at 5 000 applications on one vacancy: a broad reader walks 26 rows instead of reading and sorting all of them (0.2 ms instead of 18 ms). For a scoped Recruiter the planner may still sort; the test checks the time budget only.
 - `/vacancies/[vacancyId]` initial JS 167.02 kB gzip (limit 180); `/candidates` 178.47 kB, candidate card 176.91 kB.
 
+## C6b merge duplicates API — 2026-12-13
+
+- `POST /api/v1/candidates/{candidateId}/merge` (STORY-CAND-02-3, CAND-02, D143, D156): path id is the duplicate B, body `intoCandidateId` the earlier-created A (never swapped; a tie on `created_at` goes to the lower id), `expectedVersion` (B), `intoExpectedVersion` (A), mandatory multi-line `reason` (500), required `Idempotency-Key`. Admin at aal2 and Head Recruiter of the vertical; Admin aal1 401, other roles 403, Finance and out-of-scope 404.
+- Codes (owner answers 2026-12-08): 409 `MERGE_CROSS_VERTICAL` (Admin too), 400 `MERGE_TARGET_NOT_OLDER`, 400 `MERGE_SAME_CANDIDATE`, 409 `MERGE_ACTIVE_SAME_GROUP` (active + active, same position), 409 `STALE_STATE`, B or A merged/deleted 404. Both rows locked `FOR NO KEY UPDATE` in id order; separate-connection tests (A→B vs B→A, two losers into one winner, chain, same key) show no deadlock.
+- One transaction: all applications of B (also closed and deleted) move to A with version +1, vacancy stage counters unchanged; CV and attachment versions of both numbered per kind by upload date; records merged into B are re-pointed to A; B soft-deleted with `merged_into_id`, reason in `delete_reason`; A version +1 and `last_activity_at` = the later of the two; `candidate.merged` on both (reason only in the B side row) and two audit rows. The winner history shows its own merge event once (the event of B is hidden from the winner timeline).
+- Migration 0029: column-level UPDATE grants only (candidate merge columns, application candidate_id/version/updated_at, candidate_file candidate_id/version).
+- Former-employee flag (D161, owner 2026-12-09): when B has the flag and A does not, the merge sets it on A with the leave date of B in the same transaction (`candidate.flag_set` event and audit as in the flag endpoint, audit details `cause: MERGE`).
+- Closed applications that kept the vertical of an earlier transfer (D143) may change `candidate_id`: migration 0029 relaxes `application_candidate_vertical` for closed stages only; active ones stay enforced.
+- Merge vs CV upload: `completeUpload` locks the candidate `FOR NO KEY UPDATE` with the read scope before the file row and re-checks the file owner (a merged-away record answers 404); the merge takes the `candidate_file` advisory locks of both ids in id order. Tests: deterministic wait on a held merge lock, plus a race loop; merge vs concurrent edit of A or B.
+- Open for purge and pending uploads: they must follow `candidate_file.candidate_id`, never `file_object.owner_id` (a moved file keeps B as `owner_id`; a pending upload created for B before the merge stays tied to B and completes with 404). `candidate_file.candidate_id` has no DB guard beyond the column grants, so any later writer must go through the merge service.
+- Merge vs close: close first, the closed application moves to A; merge first, the close answers 409 `STALE_STATE`. A photo stays on the record it was uploaded to.
+- Repeated request (D162): the same `Idempotency-Key` within 24 h writes nothing, re-checks the current rights and returns the current card of A, or 404 when A is merged away or deleted.
+- Gaps: the photo of B is not carried to A; no UI; Newman cases cover refusals only.
+
 ## D160 hired candidate is not reserve — 2026-12-09
 
 - Owner decision D160 (CAND-03, STORY-CAND-03-2): a candidate whose latest application ended `PROBATION_PASSED` is no longer «Резерв» and is not listed under «Лише резерв». `PROBATION_FAILED`, `REJECTED` and `WITHDRAWN` stay in the pool; a newer ended application returns the candidate to the pool, a soft-deleted one is ignored.
 - One predicate `inTalentPool` in `candidateListQuery` and the card query drives the filter and both status labels: two anti-joins (no active application, latest non-deleted application not passed) instead of an `or`, which the planner could not turn into anti-joins. No migration; the plan test keeps `application_active_in_group_uq` and the 150 ms budget for the pool filter.
 - Tests: pool and list integration suites updated, plan test mirrors the new predicate. OpenAPI description of `poolOnly` updated. The «Резерв» badge of Ольга Ковальчук leaves the `60-*` list screenshots (Admin, Head Recruiter, Recruiter; re-captured on an isolated stack, 12 PNGs in `phase-2` and `latest`): her row now reads «Немає доступних кандидатур» because the list chips show active applications only. Open UX question for the owner: show a passed-probation chip for a hired candidate. The probation day count in the list uses the wall clock, so the Ігор Бондаренко line in these PNGs changes every day (pre-existing).
+
+## PR51 global search (Ctrl+K) — 2026-12-13
+
+- STORY-UI-03-1: candidate and vacancy search stays scoped by server authorization; the query text stays in the POST body. Private results end with the actor and scope lifetime.
+- The palette loads lazily. Pending = spinner and `aria-busy` on the header trigger plus polite text; failure = non-modal alert with close and reload. The shell loads no Radix Dialog eagerly.
+- Every route is under its PERF-04 cap; `/candidates` is 179.71 kB gzip.
+- Gap: the 174 kB goal for list and card is main's baseline, not this change. It is a separate slice after PR51 merges.
 
 ## C5a talent pool rule proven — 2026-12-08
 

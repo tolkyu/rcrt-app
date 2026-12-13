@@ -62,12 +62,13 @@ const sections = ['/a', '/b', '/c', '/d', '/e', '/f'].map((href): NavItem => ({
   anyOf: null,
 }));
 
-const shell = () =>
+const shell = (search = true) =>
   createElement(AppShell, {
     navIds: ['vacancies', 'profile'],
     verticals,
     verticalFilter: 'all',
     initialCollapsed: false,
+    search,
     children: null,
   });
 
@@ -75,7 +76,6 @@ beforeEach(() => {
   route.pathname = '/vacancies';
 });
 
-// A press on a server-rendered button whose lazy chunk has not hydrated yet is dropped without a trace.
 describe('shell controls with lazy code have no live button in the server HTML [hydration]', () => {
   it.each(['/', '/vacancies'])(
     'header vertical selector on %s: placeholder only',
@@ -91,6 +91,15 @@ describe('shell controls with lazy code have no live button in the server HTML [
     route.pathname = '/profile';
     const out = await html(shell());
     expect(out).not.toContain('data-switcher-slot');
+  });
+
+  it('global search: a trigger without the palette code, and none without the grant', async () => {
+    const out = await html(shell());
+    expect(out).toContain(`aria-label="${messages.shell.search.open}"`);
+    expect(out).not.toContain('role="combobox"');
+    expect(await html(shell(false))).not.toContain(
+      `aria-label="${messages.shell.search.open}"`,
+    );
   });
 
   it('bottom nav «Ще»: a label without a button', async () => {
