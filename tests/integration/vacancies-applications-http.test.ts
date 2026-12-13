@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
+import { decodeJwt } from 'jose';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { GET as applications } from '../../app/api/v1/vacancies/[vacancyId]/applications/route';
@@ -421,15 +422,19 @@ describe('VAC04 actual GET exports with real local JWT and SQL [STORY-VAC-04-3, 
   });
   it('verifies JWT signatures, issuer, expiry, cookies and MFA before returning data', async () => {
     const valid = credential('admin');
+    const payload = decodeJwt(valid);
     const parts = valid.split('.');
     const forged = `${parts[0]}.${parts[1]}.${parts[2]?.startsWith('A') ? 'B' : 'A'}${parts[2]?.slice(1)}`;
     const expired = await identityToken(jwks, {
+      ...payload,
       exp: Math.floor(Date.now() / 1000) - 120,
     });
     const foreign = await identityToken(jwks, {
+      ...payload,
       iss: 'https://invalid.fixture.test/auth/v1',
     });
     for (const route of ['applications', 'stage-counts'] as const) {
+      expect((await request(route, valid)).status).toBe(200);
       for (const token of [null, 'invalid.jwt.token', forged, expired, foreign])
         await unauthorized(route, token);
       await unauthorized(route, credential('admin', 'aal1'), 'MFA_REQUIRED');
