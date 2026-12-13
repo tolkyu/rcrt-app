@@ -1,10 +1,9 @@
 'use client';
 
-import { Search } from 'lucide-react';
+import { Loader2, Search } from 'lucide-react';
+import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -12,16 +11,14 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { Button } from '@/components/ui/button';
-import { LoadBoundary } from '@/components/ui/load-boundary';
 import { lastFocusedElement } from '@/lib/last-focus';
 import type { Me } from '@/lib/schemas/me';
-import { SearchLoadFailed, SearchLoading } from './search-states';
+import { SearchLoadFailed } from './search-load-failed';
 
 const loadPalette = () => import('./search-palette');
-const createPalette = () =>
-  lazy(() =>
-    loadPalette().then((module) => ({ default: module.SearchPalette })),
-  );
+type PaletteComponent = Awaited<
+  ReturnType<typeof loadPalette>
+>['SearchPalette'];
 
 const preload = () => void loadPalette().catch(() => undefined);
 
@@ -50,30 +47,82 @@ export function GlobalSearch({
 }) {
   const t = useTranslations('shell.search');
   const scopeKey = JSON.stringify(grants);
-  const [opened, setOpened] = useState<string | null>(null);
-  if (opened !== null && opened !== scopeKey) setOpened(null);
-  const open = opened === scopeKey;
+  const pathname = usePathname();
+  const [request, setRequest] = useState<{
+    scope: string;
+    path: string | null;
+    failed: boolean;
+  } | null>(null);
+  const [Palette, setPalette] = useState<PaletteComponent | null>(null);
+  if (
+    request !== null &&
+    (request.scope !== scopeKey || (!Palette && request.path !== pathname))
+  )
+    setRequest(null);
+  const current = request?.scope === scopeKey ? request : null;
+  const open = current !== null;
+  const failed = current?.failed === true;
+  const waiting = open && !failed && !Palette;
+  const dismissable = open && !Palette;
+  const root = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const close = useCallback(() => setRequest(null), []);
   const openSearch = useCallback(
     (trigger?: HTMLElement) => {
-      if (open) return;
+      if (open && !failed) return;
       const active = document.activeElement;
       opener.current =
         trigger ??
         (active instanceof HTMLElement && active !== document.body
           ? active
           : lastFocusedElement());
-      setOpened(scopeKey);
+      setRequest({ scope: scopeKey, path: pathname, failed: false });
     },
-    [open, scopeKey],
+    [open, failed, scopeKey, pathname],
   );
   useEffect(() => {
     if (open) return;
     const target = opener.current;
     opener.current = null;
-    if (target?.isConnected) target.focus();
+    const active = document.activeElement;
+    if (target?.isConnected && (!active || active === document.body))
+      target.focus();
   }, [open]);
-  const [Palette, setPalette] = useState(createPalette);
+  useEffect(() => {
+    if (!waiting) return;
+    let live = true;
+    loadPalette().then(
+      (module) => {
+        if (!live) return;
+        if (insideOtherModal()) close();
+        else setPalette(() => module.SearchPalette);
+      },
+      () => {
+        if (live) setRequest((value) => value && { ...value, failed: true });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [waiting, close]);
+  useEffect(() => {
+    if (!dismissable) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && root.current?.contains(event.target))
+        return;
+      opener.current = null;
+      close();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
+  }, [dismissable, close]);
   const mac = useSyncExternalStore(
     subscribeNothing,
     isApplePlatform,
@@ -102,7 +151,7 @@ export function GlobalSearch({
   }, [openSearch]);
 
   return (
-    <>
+    <div ref={root} className="contents">
       <Button
         variant="ghost"
         size="icon"
@@ -110,23 +159,39 @@ export function GlobalSearch({
         aria-label={t('open')}
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
+        aria-busy={waiting}
         onPointerDown={preload}
         onFocus={preload}
         onClick={(event) => openSearch(event.currentTarget)}
       >
-        <Search className="size-5" aria-hidden="true" />
+        {waiting ? (
+          <Loader2
+            className="size-5 animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+        ) : (
+          <Search className="size-5" aria-hidden="true" />
+        )}
       </Button>
       <button
         type="button"
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
+        aria-busy={waiting}
         onPointerEnter={preload}
         onPointerDown={preload}
         onFocus={preload}
         onClick={(event) => openSearch(event.currentTarget)}
         className="border-border bg-surface-muted text-muted-foreground hover:bg-surface-muted/70 hidden h-10 w-80 items-center gap-2 rounded-lg border px-3 text-sm xl:flex"
       >
-        <Search className="size-4 shrink-0" aria-hidden="true" />
+        {waiting ? (
+          <Loader2
+            className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+        ) : (
+          <Search className="size-4 shrink-0" aria-hidden="true" />
+        )}
         <span className="min-w-0 flex-1 truncate text-left">{t('open')}</span>
         <kbd
           aria-hidden="true"
@@ -135,27 +200,18 @@ export function GlobalSearch({
           {mac ? t('shortcutMac') : t('shortcut')}
         </kbd>
       </button>
-      {open && (
-        <LoadBoundary
-          fallback={
-            <SearchLoadFailed
-              onClose={() => setOpened(null)}
-              onReload={() => window.location.reload()}
-            />
-          }
-          onError={() => setPalette(createPalette)}
-        >
-          <Suspense
-            fallback={<SearchLoading onClose={() => setOpened(null)} />}
-          >
-            <Palette
-              key={scopeKey}
-              onClose={() => setOpened(null)}
-              grants={grants}
-            />
-          </Suspense>
-        </LoadBoundary>
+      <span aria-live="polite" className="sr-only">
+        {waiting ? t('loading') : ''}
+      </span>
+      {failed && (
+        <SearchLoadFailed
+          onClose={close}
+          onReload={() => window.location.reload()}
+        />
       )}
-    </>
+      {open && Palette && (
+        <Palette key={scopeKey} onClose={close} grants={grants} />
+      )}
+    </div>
   );
 }
