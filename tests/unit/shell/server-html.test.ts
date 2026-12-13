@@ -76,7 +76,6 @@ beforeEach(() => {
   route.pathname = '/vacancies';
 });
 
-// A press on a server-rendered button whose lazy chunk has not hydrated yet is dropped without a trace.
 describe('shell controls with lazy code have no live button in the server HTML [hydration]', () => {
   it.each(['/', '/vacancies'])(
     'header vertical selector on %s: placeholder only',

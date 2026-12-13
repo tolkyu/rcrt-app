@@ -65,7 +65,6 @@ async function plan(query: string): Promise<{ text: string; ms: number }> {
 const V = `'${perfVerticalId(0)}'::uuid`;
 const REC = `'${perfUserId(0, 'RECRUITER', 0)}'::uuid`;
 const LEAD = `'${perfUserId(0, 'TEAM_LEAD', 0)}'::uuid`;
-/** ADR-021 §Scope builders, spelled out: the repository predicates arrive with the read API. */
 const scopes: Record<string, string> = {
   Admin: 'true',
   'Head Recruiter': `c.vertical_id in (${V})`,
@@ -271,7 +270,6 @@ describe('C1 query plans at PERF-01 volume [ADR-021 gate, SEC-POS-01]', () => {
     async (role) => {
       const vacancy = `'${perfId('vacancy:5')}'::uuid`;
       const open = `a.candidate_id = c.id and a.deleted_at is null`;
-      /** Filter, then the index the plan must name; an array is the accepted set. `null` = low selectivity, time only. */
       const filters: Record<string, [string, string | string[] | null]> = {
         none: ['true', listIndex[role] ?? null],
         stage: [
@@ -490,7 +488,6 @@ describe('C1 read API statements at PERF-01 volume [ADR-021 gate, PERF-02]', () 
 
   it.each(roles)('%s: the unfiltered list stays under budget', async (role) => {
     const { ms, text } = await run(statement(role));
-    // Admin has no global activity index and an OR of two vertical arms is a top-N sort over hashed semi-joins (ADR-021 EXPLAIN evidence); only the time budget binds them
     if (role !== 'Admin' && !role.includes('two verticals'))
       expect(text).not.toContain('Seq Scan on candidate');
     expect(ms).toBeLessThan(150);
@@ -691,7 +688,7 @@ describe('C1-API-2 card and history at PERF-01 volume [ADR-021 gate: card < 100 
       const ctx = callers[role];
       const ids = await sample(role);
       expect(ids.length).toBeGreaterThan(0);
-      await Promise.all(ids.map((id) => getCandidateCard(ctx, id))); // warm the plan cache and buffers
+      await Promise.all(ids.map((id) => getCandidateCard(ctx, id)));
       for (const id of ids) {
         const started = performance.now();
         const [card, page] = await Promise.all([
