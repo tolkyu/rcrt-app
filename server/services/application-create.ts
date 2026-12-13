@@ -20,7 +20,7 @@ import {
   type VacancyRef,
   type VerticalId,
 } from '../authz/types';
-import { vacancyReadWhere } from '../authz/vacancy-scope';
+import { vacancyReadWhere, vacancyWorkWhere } from '../authz/vacancy-scope';
 import type { RequestContext } from '../context/request-context';
 import {
   addToVacancyRefusal,
@@ -47,7 +47,7 @@ import {
   touchCandidateActivity,
 } from '../repositories/application';
 import { claimIdempotencyKey } from '../repositories/idempotency';
-import { findVacancy } from '../repositories/vacancy';
+import { findVacancy, findVacancyHead } from '../repositories/vacancy';
 import { incrementStageCount } from '../repositories/vacancy-stage-count';
 import { requestHash } from '../security/idempotency';
 import { toApplicationDto } from './shared/application-dto';
@@ -130,7 +130,14 @@ export async function createApplication(
       body.vacancyId,
     );
     if (!vacancyRow) throw new NotFoundError();
-    if (!can(authors.auth, 'application.create', vacancyRef(vacancyRow)))
+    if (
+      !can(authors.auth, 'application.create', vacancyRef(vacancyRow)) ||
+      !(await findVacancyHead(
+        tx,
+        vacancyWorkWhere(authors.auth),
+        vacancyRow.id,
+      ))
+    )
       throw new ForbiddenError();
 
     const eligible = (userId: string) =>

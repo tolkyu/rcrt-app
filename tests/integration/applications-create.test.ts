@@ -605,7 +605,7 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
         vacancyId: hiddenSibling,
         verticalId: w.verticalId,
         positionId: w.positionId,
-        ownerId: args.user.id,
+        ownerId: unreadable.id,
         sourcerId: args.user.id,
         sourceType: 'DIRECT',
         stageEnteredAt: args.ctx.clock.now(),
@@ -616,6 +616,27 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
       const blindBody = await problem(blind);
       expect(blindBody.code).toBe('ACTIVE_APPLICATION_IN_GROUP');
       expect(blindBody.details).toBeUndefined();
+
+      await args.ctx.db
+        .update(schema.application)
+        .set({ ownerId: args.user.id })
+        .where(eq(schema.application.candidateId, other));
+      const readOnly = await mine({ candidateId: other, vacancyId: sibling });
+      expect(await problem(readOnly)).toMatchObject({
+        code: 'ACTIVE_APPLICATION_IN_GROUP',
+        details: { vacancyId: hiddenSibling },
+      });
+      const extra = await addCandidate(args, {
+        verticalId: w.verticalId,
+        sourcerId: args.user.id,
+      });
+      const write = await mine({
+        candidateId: extra,
+        vacancyId: hiddenSibling,
+      });
+      expect(write.status).toBe(403);
+      expect((await problem(write)).code).toBe('FORBIDDEN');
+      expect(await applicationsOf(args, extra)).toHaveLength(0);
 
       await args.ctx.db
         .update(schema.application)

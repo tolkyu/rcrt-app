@@ -72,11 +72,12 @@ function authoredIn(ctx: AuthContext): SQL {
 function roleScopeWithoutPrivateDrafts(
   ctx: AuthContext,
   excludeCancelledDrafts: boolean,
+  adapter: ScopeAdapter<'vacancy'>,
 ): SQL {
   return and(
     ne(vacancy.status, 'DRAFT'),
     excludeCancelledDrafts ? not(cancelledDraft) : undefined,
-    scopeWhere(ctx, 'vacancy.read', vacancyReadScope(ctx)),
+    scopeWhere(ctx, 'vacancy.read', adapter),
   )!;
 }
 
@@ -84,14 +85,31 @@ export function vacancyReadWhere(
   ctx: AuthContext,
   status?: VacancyStatus,
 ): SQL {
+  return readWhere(ctx, vacancyReadScope(ctx), status);
+}
+
+export function vacancyWorkWhere(ctx: AuthContext): SQL {
+  return readWhere(ctx, vacancyScope);
+}
+
+function readWhere(
+  ctx: AuthContext,
+  adapter: ScopeAdapter<'vacancy'>,
+  status?: VacancyStatus,
+): SQL {
   const mine = and(eq(vacancy.createdBy, ctx.userId), authoredIn(ctx))!;
   const draftArm = and(eq(vacancy.status, 'DRAFT'), mine)!;
   const cancelledArm = and(cancelledDraft, mine)!;
   if (status === 'DRAFT') return draftArm;
   if (status === 'CANCELLED')
-    return or(roleScopeWithoutPrivateDrafts(ctx, true), cancelledArm)!;
-  if (status !== undefined) return roleScopeWithoutPrivateDrafts(ctx, false);
-  return or(roleScopeWithoutPrivateDrafts(ctx, true), draftArm, cancelledArm)!;
+    return or(roleScopeWithoutPrivateDrafts(ctx, true, adapter), cancelledArm)!;
+  if (status !== undefined)
+    return roleScopeWithoutPrivateDrafts(ctx, false, adapter);
+  return or(
+    roleScopeWithoutPrivateDrafts(ctx, true, adapter),
+    draftArm,
+    cancelledArm,
+  )!;
 }
 
 export function vacancyListWhere(
@@ -99,7 +117,7 @@ export function vacancyListWhere(
   status?: VacancyStatus,
 ): SQL {
   return status === undefined
-    ? roleScopeWithoutPrivateDrafts(ctx, true)
+    ? roleScopeWithoutPrivateDrafts(ctx, true, vacancyReadScope(ctx))
     : vacancyReadWhere(ctx, status);
 }
 
