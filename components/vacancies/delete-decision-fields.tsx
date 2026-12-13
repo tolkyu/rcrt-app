@@ -1,0 +1,291 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { useId } from 'react';
+import { FormField } from '@/components/ui/form-field';
+import { Button } from '@/components/ui/button';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { APPLICATION_CLOSE_COMMENT_MAX } from '@/lib/schemas/application';
+import type { VacancyDeletePreview } from '@/lib/schemas/vacancy-delete';
+import {
+  choiceFor,
+  decidable,
+  POOL_CHOICE,
+  type DeleteChoice,
+  type DeleteDraft,
+} from '@/lib/vacancy-delete-plan';
+
+type Reason = VacancyDeletePreview['rejectionReasons'][number];
+
+const rejectOf = (reasonCode: string, comment: string): DeleteChoice => ({
+  action: 'REJECT',
+  reasonCode,
+  comment,
+});
+
+function ReasonFields({
+  idPrefix,
+  choice,
+  reasons,
+  label,
+  disabled,
+  onChange,
+}: {
+  idPrefix: string;
+  choice: Extract<DeleteChoice, { action: 'REJECT' }>;
+  reasons: readonly Reason[];
+  label: string;
+  disabled: boolean;
+  onChange: (choice: DeleteChoice) => void;
+}) {
+  const t = useTranslations('vacancies.deleteDialog');
+  const selected = reasons.find(({ code }) => code === choice.reasonCode);
+  return (
+    <div className="flex flex-col gap-3 ps-8">
+      <FormField id={`${idPrefix}-reason`} label={label} required>
+        {(control) => (
+          <Select
+            {...control}
+            value={choice.reasonCode}
+            disabled={disabled}
+            placeholder={t('reasonPlaceholder')}
+            options={reasons.map(({ code, label: text }) => ({
+              value: code,
+              label: text,
+            }))}
+            onValueChange={(code) => onChange(rejectOf(code, choice.comment))}
+          />
+        )}
+      </FormField>
+      {selected?.requiresComment && (
+        <FormField
+          id={`${idPrefix}-comment`}
+          label={t('commentLabel')}
+          required
+          hint={t('commentRequiredHint')}
+        >
+          {(control) => (
+            <Textarea
+              {...control}
+              value={choice.comment}
+              maxLength={APPLICATION_CLOSE_COMMENT_MAX}
+              readOnly={disabled}
+              onChange={(event) =>
+                onChange(rejectOf(choice.reasonCode, event.target.value))
+              }
+            />
+          )}
+        </FormField>
+      )}
+    </div>
+  );
+}
+
+function Overrides({
+  preview,
+  draft,
+  disabled,
+  onChange,
+}: {
+  preview: VacancyDeletePreview;
+  draft: DeleteDraft;
+  disabled: boolean;
+  onChange: (draft: DeleteDraft) => void;
+}) {
+  const t = useTranslations('vacancies.deleteDialog');
+  const options = [
+    { value: 'POOL', label: t('toPool') },
+    ...preview.rejectionReasons.map(({ code, label }) => ({
+      value: code,
+      label: `${t('reject')}: ${label}`,
+    })),
+  ];
+  const setChoice = (id: string, choice: DeleteChoice) =>
+    onChange({ ...draft, overrides: { ...draft.overrides, [id]: choice } });
+  return (
+    <ul className="flex flex-col gap-3" data-testid="delete-overrides">
+      {decidable(preview).map((application) => {
+        const choice = choiceFor(draft, application.id);
+        const idPrefix = `delete-app-${application.id}`;
+        return (
+          <li
+            key={application.id}
+            className="border-border flex flex-col gap-2 rounded-lg border p-3"
+          >
+            <span className="text-sm font-medium [overflow-wrap:anywhere]">
+              {application.candidate.fullName}
+            </span>
+            <span className="text-muted-foreground-strong text-sm [overflow-wrap:anywhere]">
+              {t('ownerLine', { name: application.owner.fullName })}
+            </span>
+            <Select
+              id={`${idPrefix}-choice`}
+              aria-label={t('perApplication', {
+                name: application.candidate.fullName,
+              })}
+              disabled={disabled}
+              options={options}
+              value={choice.action === 'POOL' ? 'POOL' : choice.reasonCode}
+              onValueChange={(value) =>
+                setChoice(
+                  application.id,
+                  value === 'POOL'
+                    ? POOL_CHOICE
+                    : rejectOf(
+                        value,
+                        choice.action === 'REJECT' ? choice.comment : '',
+                      ),
+                )
+              }
+            />
+            {choice.action === 'REJECT' &&
+              preview.rejectionReasons.find(
+                ({ code }) => code === choice.reasonCode,
+              )?.requiresComment && (
+                <FormField
+                  id={`${idPrefix}-comment`}
+                  label={t('commentLabel')}
+                  required
+                  hint={t('commentRequiredHint')}
+                >
+                  {(control) => (
+                    <Textarea
+                      {...control}
+                      value={choice.comment}
+                      maxLength={APPLICATION_CLOSE_COMMENT_MAX}
+                      readOnly={disabled}
+                      onChange={(event) =>
+                        setChoice(
+                          application.id,
+                          rejectOf(choice.reasonCode, event.target.value),
+                        )
+                      }
+                    />
+                  )}
+                </FormField>
+              )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function DeleteDecisionFields({
+  preview,
+  draft,
+  disabled,
+  onChange,
+}: {
+  preview: VacancyDeletePreview;
+  draft: DeleteDraft;
+  disabled: boolean;
+  onChange: (draft: DeleteDraft) => void;
+}) {
+  const t = useTranslations('vacancies.deleteDialog');
+  const groupId = useId();
+  const decided = decidable(preview);
+  const others = preview.applications.filter(({ decidable: flag }) => !flag);
+  if (preview.applications.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm font-medium" data-testid="delete-count">
+        {t('count', { count: preview.applications.length })}
+      </p>
+      {decided.length > 0 && (
+        <>
+          <FormField
+            id={`${groupId}-choice`}
+            label={t('choiceLabel')}
+            layout="group"
+          >
+            {(control) => (
+              <RadioGroup
+                {...control}
+                value={draft.shared.action}
+                disabled={disabled}
+                onValueChange={(value) =>
+                  onChange({
+                    ...draft,
+                    custom: false,
+                    shared:
+                      value === 'POOL'
+                        ? POOL_CHOICE
+                        : rejectOf(
+                            draft.shared.action === 'REJECT'
+                              ? draft.shared.reasonCode
+                              : '',
+                            draft.shared.action === 'REJECT'
+                              ? draft.shared.comment
+                              : '',
+                          ),
+                  })
+                }
+              >
+                <RadioGroupItem
+                  id={`${groupId}-pool`}
+                  value="POOL"
+                  label={t('toPool')}
+                />
+                {draft.shared.action === 'POOL' && (
+                  <p className="text-muted-foreground-strong ps-8 text-sm">
+                    {t('toPoolHint')}
+                  </p>
+                )}
+                <RadioGroupItem
+                  id={`${groupId}-reject`}
+                  value="REJECT"
+                  label={t('reject')}
+                />
+              </RadioGroup>
+            )}
+          </FormField>
+          {draft.shared.action === 'REJECT' && (
+            <ReasonFields
+              idPrefix={`${groupId}-shared`}
+              choice={draft.shared}
+              reasons={preview.rejectionReasons}
+              label={t('reasonLabel')}
+              disabled={disabled}
+              onChange={(shared) => onChange({ ...draft, shared })}
+            />
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="self-start"
+            aria-expanded={draft.custom}
+            disabled={disabled}
+            onClick={() => onChange({ ...draft, custom: !draft.custom })}
+          >
+            {draft.custom ? t('customizeHide') : t('customize')}
+          </Button>
+          {draft.custom && (
+            <Overrides
+              preview={preview}
+              draft={draft}
+              disabled={disabled}
+              onChange={onChange}
+            />
+          )}
+        </>
+      )}
+      {others.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium">{t('othersHeading')}</h3>
+          <p className="text-muted-foreground-strong text-sm">
+            {t('othersNote')}
+          </p>
+          <ul className="text-sm [overflow-wrap:anywhere]">
+            {others.map((application) => (
+              <li key={application.id}>{application.candidate.fullName}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

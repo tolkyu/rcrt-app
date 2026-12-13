@@ -23,6 +23,7 @@ describe('audit viewer labels for vacancy actions [AUD, STORY-VAC-02-1, STORY-VA
   it('the services write the actions this suite expects, so the scan cannot go blind', () => {
     expect(written).toEqual([
       'vacancy.created',
+      'vacancy.deleted',
       'vacancy.recruiter_assigned',
       'vacancy.recruiter_unassigned',
       'vacancy.status_changed',

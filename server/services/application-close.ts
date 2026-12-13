@@ -7,7 +7,6 @@ import type {
   RejectApplicationInput,
   WithdrawApplicationInput,
 } from '../../lib/schemas/application';
-import { writeAudit } from '../audit';
 import { hasAnyGrant, requirePermission } from '../authz/can';
 import {
   applicationReadWhere,
@@ -22,7 +21,6 @@ import {
   PIPELINE_TRANSITIONS,
   type CloseAction,
 } from '../domain/pipeline/transitions';
-import { appendEvent } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -31,21 +29,16 @@ import {
   ValidationError,
 } from '../http/errors';
 import {
-  closeApplicationRow,
   findApplicationCandidateId,
   findReadableApplication,
-  findRejectionReason,
+  findOfferedRejectionReason,
   lockApplicationForClose,
   lockCandidateRow,
-  touchCandidateActivity,
 } from '../repositories/application';
 import { claimIdempotencyKey } from '../repositories/idempotency';
-import {
-  decrementStageCount,
-  incrementStageCount,
-} from '../repositories/vacancy-stage-count';
 import { requestHash } from '../security/idempotency';
 import { toApplicationDto } from './shared/application-dto';
+import { writeApplicationClose } from './shared/application-close-write';
 import { consumeCandidateWriteLimit } from './shared/candidate-write';
 import { lockAuthors } from './shared/lock-authors';
 
@@ -107,7 +100,7 @@ async function closeApplication(
     if (!row.canWrite) throw new ForbiddenError();
 
     if (body.action === 'REJECT') {
-      const reason = await findRejectionReason(tx, body.reasonCode);
+      const reason = await findOfferedRejectionReason(tx, body.reasonCode);
       const refused = rejectReasonRefusal(
         {
           exists: reason !== null,
@@ -126,45 +119,14 @@ async function closeApplication(
     if (refusal === 'STALE_STATE') throw new ConflictError('STALE_STATE');
     if (refusal) throw new InvalidTransitionError(refusal);
 
-    const reasonCode = body.action === 'REJECT' ? body.reasonCode : null;
-    const closed = await closeApplicationRow(tx, {
+    const closed = await writeApplicationClose(ctx, tx, {
       id: row.id,
+      storedVersion: row.version,
       expectedVersion: body.expectedVersion,
       stage: transition.to,
-      reasonCode,
-      closedBy: ctx.auth.userId,
+      reasonCode: body.action === 'REJECT' ? body.reasonCode : null,
+      comment: body.comment,
       now,
-    });
-    if (!closed) throw new ConflictError('STALE_STATE');
-    await touchCandidateActivity(tx, closed.candidateId, now);
-    await decrementStageCount(tx, closed.vacancyId, 'NEW');
-    await incrementStageCount(tx, closed.vacancyId, transition.to);
-    await appendEvent(tx, ctx, {
-      type: 'application.stage_changed',
-      subjectType: 'application',
-      subjectId: closed.id,
-      verticalId: closed.verticalId,
-      vacancyId: closed.vacancyId,
-      candidateId: closed.candidateId,
-      applicationId: closed.id,
-      payload: {
-        from: 'NEW',
-        to: transition.to,
-        ...(reasonCode ? { reasonCode } : {}),
-      },
-      pii: body.comment ? { comment: body.comment } : null,
-    });
-    await writeAudit(tx, ctx, {
-      action: 'application.stage_changed',
-      entityType: 'application',
-      entityId: closed.id,
-      candidateId: closed.candidateId,
-      before: { stage: 'NEW', version: row.version },
-      after: {
-        stage: transition.to,
-        version: closed.version,
-        ...(reasonCode ? { reasonCode } : {}),
-      },
     });
     return toApplicationDto(closed);
   });

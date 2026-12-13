@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import type { VacancyDeletePreview } from '@/lib/schemas/vacancy-delete';
+import {
+  blockerOf,
+  choiceFor,
+  initialDraft,
+  POOL_CHOICE,
+  toDeleteBody,
+  type DeleteDraft,
+} from '@/lib/vacancy-delete-plan';
+
+const person = (id: string) => ({ id, fullName: `Особа ${id}` });
+const preview: VacancyDeletePreview = {
+  vacancyVersion: 7,
+  rejectionReasons: [
+    { code: 'DUPLICATE', label: 'Дублікат', requiresComment: false },
+    { code: 'OTHER', label: 'Інше', requiresComment: true },
+  ],
+  applications: [
+    {
+      id: '11111111-1111-4111-8111-111111111111',
+      version: 2,
+      candidate: person('c1'),
+      owner: person('o1'),
+      decidable: true,
+    },
+    {
+      id: '22222222-2222-4222-8222-222222222222',
+      version: 5,
+      candidate: person('c2'),
+      owner: person('o2'),
+      decidable: true,
+    },
+    {
+      id: '33333333-3333-4333-8333-333333333333',
+      version: 1,
+      candidate: person('c3'),
+      owner: person('o3'),
+      decidable: false,
+    },
+  ],
+};
+const [first, second] = preview.applications as [
+  (typeof preview.applications)[number],
+  (typeof preview.applications)[number],
+];
+const reject = (reasonCode: string, comment = ''): DeleteDraft['shared'] => ({
+  action: 'REJECT',
+  reasonCode,
+  comment,
+});
+
+describe('vacancy delete draft [STORY-ARCH-03-1, D152]', () => {
+  it('starts with one pool choice for everyone', () => {
+    const draft = initialDraft();
+    expect(draft).toEqual({
+      shared: POOL_CHOICE,
+      custom: false,
+      overrides: {},
+    });
+    expect(choiceFor(draft, first.id)).toBe(POOL_CHOICE);
+  });
+
+  it('uses an override only while the per-application mode is on', () => {
+    const draft: DeleteDraft = {
+      shared: POOL_CHOICE,
+      custom: true,
+      overrides: { [first.id]: reject('DUPLICATE') },
+    };
+    expect(choiceFor(draft, first.id)).toEqual(reject('DUPLICATE'));
+    expect(choiceFor(draft, second.id)).toBe(POOL_CHOICE);
+    expect(choiceFor({ ...draft, custom: false }, first.id)).toBe(POOL_CHOICE);
+  });
+
+  it('sends one decision per decidable application with its stored version and never the read-only ones', () => {
+    expect(toDeleteBody(preview, initialDraft())).toEqual({
+      expectedVersion: 7,
+      applications: [
+        {
+          applicationId: first.id,
+          expectedVersion: 2,
+          decision: { action: 'POOL' },
+        },
+        {
+          applicationId: second.id,
+          expectedVersion: 5,
+          decision: { action: 'POOL' },
+        },
+      ],
+    });
+  });
+
+  it('trims a comment, drops an empty one and applies overrides per application', () => {
+    const draft: DeleteDraft = {
+      shared: reject('DUPLICATE', '   '),
+      custom: true,
+      overrides: { [second.id]: reject('OTHER', '  Закрили пошук  ') },
+    };
+    expect(toDeleteBody(preview, draft).applications).toEqual([
+      {
+        applicationId: first.id,
+        expectedVersion: 2,
+        decision: { action: 'REJECT', reasonCode: 'DUPLICATE' },
+      },
+      {
+        applicationId: second.id,
+        expectedVersion: 5,
+        decision: {
+          action: 'REJECT',
+          reasonCode: 'OTHER',
+          comment: 'Закрили пошук',
+        },
+      },
+    ]);
+  });
+
+  it.each([
+    ['a pool choice', initialDraft(), null],
+    [
+      'a reject without a reason',
+      { ...initialDraft(), shared: reject('') },
+      'reason',
+    ],
+    [
+      'a reject with an unknown reason',
+      { ...initialDraft(), shared: reject('NOPE') },
+      'reason',
+    ],
+    [
+      'a reason that needs a comment, none given',
+      { ...initialDraft(), shared: reject('OTHER', '  ') },
+      'comment',
+    ],
+    [
+      'a reason that needs a comment, given',
+      { ...initialDraft(), shared: reject('OTHER', 'Так') },
+      null,
+    ],
+    [
+      'one override without a reason',
+      {
+        shared: POOL_CHOICE,
+        custom: true,
+        overrides: { [second.id]: reject('') },
+      },
+      'reason',
+    ],
+    [
+      'an override of the read-only application',
+      {
+        shared: POOL_CHOICE,
+        custom: true,
+        overrides: { [preview.applications[2]!.id]: reject('') },
+      },
+      null,
+    ],
+  ] as const)('blocks on %s: %s', (_name, draft, expected) => {
+    expect(blockerOf(preview, draft)).toBe(expected);
+  });
+});

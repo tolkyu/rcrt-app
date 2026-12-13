@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import {
   IDEMPOTENCY_TTL_MS,
@@ -20,7 +21,12 @@ import {
 import { writeAudit } from '../audit';
 import type { AuthContext } from '../authz/context';
 import { can, hasAnyGrant, requirePermission } from '../authz/can';
-import type { VerticalId } from '../authz/types';
+import type { VacancyStatus, VerticalId } from '../authz/types';
+import {
+  coversVacancyDelete,
+  isDraftLike,
+  mayDeleteVacancy,
+} from '../authz/vacancy-delete';
 import {
   authorsAnywhere,
   grantCovers,
@@ -54,6 +60,10 @@ import {
 } from '../http/errors';
 import { uuidOf } from '../http/params';
 import { claimIdempotencyKey } from '../repositories/idempotency';
+import {
+  findMaxStageRank,
+  findVacancyForDelete,
+} from '../repositories/vacancy-delete';
 import { verticalExists } from '../repositories/vertical';
 import {
   countVacancies,
@@ -129,6 +139,30 @@ export type VacancyView = Omit<VacancyDetail, 'vertical'> & {
   readonly vertical: { readonly id: VerticalId; readonly name: string };
 };
 
+async function canDeleteVacancy(
+  ctx: RequestContext,
+  db: DbExecutor,
+  detail: {
+    readonly id: string;
+    readonly status: VacancyStatus;
+    readonly openedAt: string | null;
+    readonly vertical: { readonly id: string };
+  },
+): Promise<boolean> {
+  const draftLike = isDraftLike({
+    status: detail.status,
+    openedAt: detail.openedAt === null ? null : new Date(detail.openedAt),
+  });
+  if (draftLike || !hasAnyGrant(ctx.auth, 'vacancy.delete')) return false;
+  if (coversVacancyDelete(ctx.auth, detail.vertical.id as VerticalId))
+    return true;
+  const row = await findVacancyForDelete(db, sql`true`, detail.id, false);
+  return (
+    row !== null &&
+    mayDeleteVacancy(ctx.auth, row, await findMaxStageRank(db, detail.id))
+  );
+}
+
 export async function readVacancy(
   ctx: RequestContext,
   db: DbExecutor,
@@ -166,6 +200,7 @@ export async function readVacancy(
       status: detail.status,
       teamLeadId: detail.teamLead?.id ?? null,
     }),
+    canDelete: await canDeleteVacancy(ctx, db, detail),
     needsMfa: needsMfa(ctx.auth, {
       verticalId,
       status: detail.status,

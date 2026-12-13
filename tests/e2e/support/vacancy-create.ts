@@ -129,6 +129,7 @@ export function stubbedVacancy(
     canAssignRecruiters: false,
     canSetTeamLead: false,
     statusActions: [],
+    canDelete: false,
     needsMfa: false,
   };
 }

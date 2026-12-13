@@ -1,0 +1,22 @@
+import { vacancyIdParamsSchema } from '@/lib/schemas/vacancy';
+import { vacancyDeletePreviewSchema } from '@/lib/schemas/vacancy-delete';
+import { defineRoute } from '@/server/http/route';
+import { previewVacancyDelete } from '@/server/services/vacancy-delete';
+
+export const dynamic = 'force-dynamic';
+export const GET = defineRoute(
+  {
+    method: 'GET',
+    path: '/vacancies/{vacancyId}/delete-preview',
+    operationId: 'previewVacancyDelete',
+    permission: 'vacancy.read',
+    requireGrant: 'vacancy.delete',
+    summary:
+      'List what the delete dialog shows for a published vacancy (ARCH-03, D152): the `NEW` applications the caller can read, with the stored versions the delete must echo and `decidable` (true for an application the caller may close: all in the vertical for Admin and Head Recruiter, only owned ones for a Recruiter). Applications the caller cannot read are never counted or hinted at (VIS-02). 403 without the grant or, for a Recruiter, on a vacancy he did not initiate or one with an application past `NEW`; 404 for a vacancy the caller cannot read; 409 `VACANCY_HAS_ACTIVE_APPLICATIONS` when any application is past `NEW`, `VACANCY_IS_DRAFT` for a draft (use `DELETE /vacancies/{vacancyId}`)',
+    tags: ['Vacancies'],
+    params: vacancyIdParamsSchema,
+    response: vacancyDeletePreviewSchema,
+    errors: [403, 404, 409],
+  },
+  (ctx, { params }) => previewVacancyDelete(ctx, params.vacancyId),
+);

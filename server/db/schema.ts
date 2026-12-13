@@ -882,6 +882,7 @@ export const rejectionReason = app
       requiresComment: boolean('requires_comment').notNull().default(false),
       isSystem: boolean('is_system').notNull().default(false),
       isActive: boolean('is_active').notNull().default(true),
+      offeredInForm: boolean('offered_in_form').notNull().default(true),
       sortOrder: smallint('sort_order').notNull().default(0),
       ...timestamps(),
     },

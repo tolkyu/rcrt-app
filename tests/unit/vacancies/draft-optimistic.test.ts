@@ -59,6 +59,7 @@ const detail = (
   canAssignRecruiters: false,
   canSetTeamLead: false,
   statusActions: [],
+  canDelete: false,
   needsMfa: false,
 });
 const page = (...rows: [string, string][]): VacancyPage => ({

@@ -1,0 +1,95 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Button } from '@/components/ui/button';
+import type { VacancyDetail } from '@/lib/schemas/vacancy';
+import { DeleteDecisionFields } from './delete-decision-fields';
+import { useDeleteVacancy } from './use-delete-vacancy';
+import type { TeamDialogProps } from './use-team-write';
+
+type Subject = Pick<VacancyDetail, 'id' | 'number' | 'title' | 'vertical'>;
+
+export default function DeleteVacancyDialog({
+  vacancy,
+  onClose,
+  onCloseAutoFocus,
+}: TeamDialogProps & { vacancy: Subject }) {
+  const t = useTranslations('vacancies.deleteDialog');
+  const tTeam = useTranslations('vacancies.team');
+  const state = useDeleteVacancy(vacancy, () => onClose('closed'));
+  const blocked = state.previewFailure === 'blocked';
+  const unavailable =
+    state.previewFailure !== null || state.preview === undefined;
+  const message =
+    state.failure !== null
+      ? t(`error.${state.failure}`)
+      : state.previewFailure !== null && !blocked
+        ? t(
+            state.previewFailure === 'forbidden'
+              ? 'error.forbidden'
+              : 'loadFailed',
+          )
+        : null;
+  return (
+    <ConfirmDialog
+      open
+      tone="destructive"
+      onOpenChange={(open) => {
+        if (!open) onClose(null);
+      }}
+      onCloseAutoFocus={onCloseAutoFocus}
+      title={t('title')}
+      description={tTeam('dialogHeader', {
+        number: vacancy.number,
+        title: vacancy.title,
+        vertical: vacancy.vertical.name,
+      })}
+      clampDescription
+      consequence={[t('irreversible')]}
+      confirmLabel={t('confirm')}
+      cancelLabel={t('keep')}
+      pending={state.pending}
+      error={message}
+      confirmBlocked={
+        unavailable ||
+        state.blocker !== null ||
+        blocked ||
+        state.failure === 'blocked'
+      }
+      onConfirm={state.submit}
+    >
+      {state.loading && (
+        <p role="status" className="text-muted-foreground-strong text-sm">
+          {t('loading')}
+        </p>
+      )}
+      {blocked && (
+        <p role="alert" className="text-sm font-medium">
+          {t('blocked')}
+        </p>
+      )}
+      {state.previewFailure !== null &&
+        state.previewFailure !== 'blocked' &&
+        state.previewFailure !== 'forbidden' && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={() => void state.reloadPreview()}
+          >
+            {t('retry')}
+          </Button>
+        )}
+      {state.preview && (
+        <DeleteDecisionFields
+          preview={state.preview}
+          draft={state.draft}
+          disabled={state.pending}
+          onChange={state.setDraft}
+        />
+      )}
+    </ConfirmDialog>
+  );
+}

@@ -19,8 +19,9 @@ import type { TeamNext } from './use-team-write';
 
 const CancelVacancyDialog = lazy(() => import('./cancel-vacancy-dialog'));
 const ReopenVacancyDialog = lazy(() => import('./reopen-vacancy-dialog'));
+const DeleteVacancyDialog = lazy(() => import('./delete-vacancy-dialog'));
 
-type Kind = 'cancel' | 'reopen';
+type Kind = 'cancel' | 'reopen' | 'delete';
 
 const buttonClass = 'h-11 max-md:basis-full';
 const lockedButtonClass = 'h-11 max-md:w-full';
@@ -93,6 +94,16 @@ export default function StatusActions({
             label: t('cancel'),
             destructive: true,
             onSelect: () => setDialog('cancel'),
+          },
+        ]
+      : []),
+    ...(vacancy.canDelete
+      ? [
+          {
+            id: 'delete',
+            label: t('delete'),
+            destructive: true,
+            onSelect: () => setDialog('delete'),
           },
         ]
       : []),
@@ -172,6 +183,9 @@ export default function StatusActions({
       </LazyDialog>
       <LazyDialog open={dialog === 'reopen'} onFailed={dismiss}>
         <ReopenVacancyDialog {...dialogProps} />
+      </LazyDialog>
+      <LazyDialog open={dialog === 'delete'} onFailed={dismiss}>
+        <DeleteVacancyDialog {...dialogProps} />
       </LazyDialog>
     </>
   );

@@ -33,7 +33,10 @@ export function StatusHeaderActions({
   preview: boolean;
 }) {
   const [actionable, setActionable] = useState(false);
-  if (!actionable && (vacancy.statusActions.length > 0 || vacancy.needsMfa))
+  if (
+    !actionable &&
+    (vacancy.statusActions.length > 0 || vacancy.needsMfa || vacancy.canDelete)
+  )
     setActionable(true);
   if (!actionable) return null;
   return (

@@ -45,6 +45,10 @@ export interface ConfirmDialogProps {
   error?: ReactNode;
   onConfirm: (reason: string) => void;
   onCloseAutoFocus?: (event: Event) => void;
+  /** Extra content between the consequences and the reason, inside the scrolling part. */
+  children?: ReactNode;
+  /** Another reason the confirm button is refused, for content the dialog does not own. */
+  confirmBlocked?: boolean;
   /** Opens on the primary button instead of Cancel, for a non-destructive action Enter should confirm. */
   focusConfirm?: boolean;
 }
@@ -67,6 +71,8 @@ function ConfirmBody({
   reason,
   pending = false,
   error,
+  children,
+  confirmBlocked = false,
   onConfirm,
   confirmRef,
 }: Omit<
@@ -115,6 +121,7 @@ function ConfirmBody({
             ))}
           </ul>
         )}
+        {children}
         {reason && (
           <FormField
             id={fieldId}
@@ -190,13 +197,15 @@ function ConfirmBody({
           <Button
             ref={confirmRef}
             variant={tone === 'destructive' ? 'destructive' : 'default'}
-            aria-disabled={pending || blocker !== null || undefined}
+            aria-disabled={
+              pending || blocker !== null || confirmBlocked || undefined
+            }
             aria-describedby={blocker ? blockerId : undefined}
             aria-busy={pending || undefined}
             className={cn(
               actionClass,
               'relative max-md:w-full',
-              blocker !== null && 'cursor-not-allowed',
+              (blocker !== null || confirmBlocked) && 'cursor-not-allowed',
               // A request in flight is not a refusal: the button keeps its fill instead of turning grey.
               pending &&
                 (tone === 'destructive'
@@ -204,7 +213,8 @@ function ConfirmBody({
                   : 'aria-disabled:bg-primary aria-disabled:text-primary-foreground'),
             )}
             onClick={() => {
-              if (!pending && blocker === null) onConfirm(text.trim());
+              if (!pending && blocker === null && !confirmBlocked)
+                onConfirm(text.trim());
             }}
           >
             {pending && (
