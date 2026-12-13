@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  createCandidateSchema,
-  CANDIDATE_TAGS_MAX,
-} from '@/lib/schemas/candidate-create';
+import { CANDIDATE_TAGS_MAX } from '@/lib/candidate-options';
+import { createCandidateSchema } from '@/lib/schemas/candidate-create';
 import { EVENT_PAYLOADS } from '@/server/events';
 
 const vertical = '8b1f5a0e-0c2d-4f6e-9d7a-2b3c4d5e6f70';

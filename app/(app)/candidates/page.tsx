@@ -1,10 +1,12 @@
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 import { CandidatesListSkeleton } from '@/components/candidates/candidates-list-skeleton';
 import { CandidatesView } from '@/components/candidates/candidates-view';
 import { PageHeader } from '@/components/shell/page-header';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -35,15 +37,33 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('metaTitle') };
 }
 
+async function createCandidateAction() {
+  const [ctx, t] = await Promise.all([
+    requireSession(),
+    getTranslations('candidates.actions'),
+  ]);
+  if (!hasAnyGrant(ctx.auth, 'candidate.create')) return undefined;
+  return (
+    <Button asChild className="h-11 w-full md:h-10 md:w-auto">
+      <Link href="/candidates/new">{t('create')}</Link>
+    </Button>
+  );
+}
+
 async function CandidatesFallback() {
-  const [t, tStates] = await Promise.all([
+  const [t, tStates, createAction] = await Promise.all([
     getTranslations('candidates.list'),
     getTranslations('states'),
+    createCandidateAction(),
   ]);
   return (
     <div role="status" className="skeleton-delayed">
       <span className="sr-only">{tStates('loading')}</span>
-      <PageHeader title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader
+        title={t('title')}
+        subtitle={t('subtitle')}
+        primary={createAction}
+      />
       <Skeleton className="mb-4 h-40 w-full" />
       <Card className="overflow-hidden p-0">
         <CandidatesListSkeleton />
@@ -66,7 +86,8 @@ async function CandidatesContent({ params }: { params: SearchParams }) {
     withoutHiddenPoolFilter(parseCandidatePageFilters(params), canFilterPool),
   );
   const queryClient = getQueryClient();
-  await Promise.all([
+  const [createAction] = await Promise.all([
+    createCandidateAction(),
     listCandidatePage(ctx, filters).then((page) => {
       queryClient.setQueryData(candidatesQuery(filters).queryKey, {
         pages: [page],
@@ -89,6 +110,7 @@ async function CandidatesContent({ params }: { params: SearchParams }) {
         grants={effectiveGrants(ctx.auth)}
         canSearchContacts={hasAnyGrant(ctx.auth, 'candidate.contacts.read')}
         canFilterPool={canFilterPool}
+        createAction={createAction}
       />
     </HydrationBoundary>
   );
