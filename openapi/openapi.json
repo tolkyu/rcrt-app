@@ -2523,6 +2523,86 @@
           "lastLoginAt"
         ]
       },
+      "VacancyApplicationPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/VacancyApplicationItem" },
+            "maxItems": 25
+          },
+          "nextCursor": {
+            "type": ["string", "null"],
+            "maxLength": 160,
+            "pattern": "^[A-Za-z0-9_-]{1,160}$"
+          }
+        },
+        "required": ["items", "nextCursor"],
+        "additionalProperties": false
+      },
+      "VacancyApplicationItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "candidate": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": ["string", "null"],
+                "format": "uuid",
+                "description": "Null when the caller may not open the candidate card: no link, name only."
+              },
+              "number": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "fullName": {
+                "type": ["string", "null"],
+                "description": "Null for a deleted or purged candidate."
+              }
+            },
+            "required": ["id", "number", "fullName"],
+            "additionalProperties": false
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "IN_WORK",
+              "SUBMITTED_TO_TL",
+              "TL_INTERVIEW",
+              "POLYGRAPH",
+              "OFFER",
+              "PROBATION",
+              "PROBATION_PASSED",
+              "REJECTED",
+              "WITHDRAWN",
+              "PROBATION_FAILED"
+            ]
+          },
+          "owner": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "fullName": { "type": "string" },
+              "isActive": { "type": "boolean" }
+            },
+            "required": ["id", "fullName", "isActive"],
+            "additionalProperties": false
+          },
+          "lastActivityAt": { "type": "string", "format": "date-time" },
+          "probation": {
+            "type": "object",
+            "properties": {
+              "day": { "type": "integer", "exclusiveMinimum": 0 },
+              "length": { "type": "integer", "exclusiveMinimum": 0 },
+              "daysLeft": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["day", "length", "daysLeft"],
+            "additionalProperties": false,
+            "description": "Only for an application at PROBATION."
+          }
+        },
+        "required": ["id", "candidate", "stage", "owner", "lastActivityAt"],
+        "additionalProperties": false
+      },
       "AssignableRecruiters": {
         "type": "object",
         "properties": {
@@ -2910,6 +2990,38 @@
         "type": "object",
         "properties": { "id": { "type": "string", "format": "uuid" } },
         "required": ["id"]
+      },
+      "VacancyStageCounts": {
+        "type": "object",
+        "properties": {
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "stage": {
+                  "type": "string",
+                  "enum": [
+                    "NEW",
+                    "IN_WORK",
+                    "SUBMITTED_TO_TL",
+                    "TL_INTERVIEW",
+                    "POLYGRAPH",
+                    "OFFER",
+                    "PROBATION"
+                  ]
+                },
+                "count": { "type": "integer", "minimum": 0 }
+              },
+              "required": ["stage", "count"],
+              "additionalProperties": false
+            }
+          },
+          "closed": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["stages", "closed"],
+        "additionalProperties": false,
+        "description": "Applications the caller may open, per active stage in pipeline order, plus the number of finished ones. Never an unscoped total."
       },
       "ChangeVacancyStatus": {
         "oneOf": [
@@ -8316,6 +8428,88 @@
         }
       }
     },
+    "/vacancies/{vacancyId}/applications": {
+      "get": {
+        "operationId": "listVacancyApplications",
+        "summary": "List visible vacancy applications without contact fields",
+        "tags": ["Vacancies"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "vacancyId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["active", "closed"],
+              "default": "active",
+              "description": "`active` lists applications still in progress, `closed` the finished ones (rejected, withdrawn, probation passed or failed)."
+            },
+            "required": false,
+            "description": "`active` lists applications still in progress, `closed` the finished ones (rejected, withdrawn, probation passed or failed).",
+            "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 160,
+              "description": "Opaque, server-sealed `nextCursor` from the previous page; reuse it only with the same vacancy and `state`. Anything else is a 400."
+            },
+            "required": false,
+            "description": "Opaque, server-sealed `nextCursor` from the previous page; reuse it only with the same vacancy and `state`. Anything else is a 400.",
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VacancyApplicationPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/vacancies/{vacancyId}/assignable-recruiters": {
       "get": {
         "operationId": "listAssignableRecruiters",
@@ -9533,6 +9727,63 @@
           },
           "429": {
             "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vacancies/{vacancyId}/stage-counts": {
+      "get": {
+        "operationId": "getVacancyStageCounts",
+        "summary": "Count only visible vacancy applications by canonical stage",
+        "tags": ["Vacancies"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "vacancyId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VacancyStageCounts" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
