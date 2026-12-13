@@ -86,6 +86,7 @@ describe('vacancy deletion stored replay current authorization', () => {
       const userId = randomUUID();
       const verticalId = randomUUID();
       const vacancyId = randomUUID();
+      const positionId = randomUUID();
       await observer.insert(schema.vertical).values({
         id: verticalId,
         name: `Replay ${verticalId}`,
@@ -109,10 +110,19 @@ describe('vacancy deletion stored replay current authorization', () => {
         startedAt: now,
         lastSeenAt: now,
       });
+      await observer.insert(schema.position).values({
+        id: positionId,
+        verticalId,
+        name: `Replay ${positionId}`,
+        nameKey: `replay-${positionId}`,
+        createdBy: userId,
+      });
       await observer.insert(schema.vacancy).values({
         id: vacancyId,
         title: 'Медіабаєр',
         verticalId,
+        positionId,
+        recruiterInitiated: true,
         createdBy: userId,
         status: 'OPEN',
         openedAt: now,
