@@ -200,7 +200,7 @@ export function GlobalSearch({
           {mac ? t('shortcutMac') : t('shortcut')}
         </kbd>
       </button>
-      <span aria-live="polite" className="sr-only">
+      <span role="status" className="sr-only">
         {waiting ? t('loading') : ''}
       </span>
       {failed && (

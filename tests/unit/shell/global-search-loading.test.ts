@@ -54,7 +54,7 @@ const release = async () => {
 
 const busy = () => trigger().getAttribute('aria-busy');
 const announced = () =>
-  document.querySelector('[aria-live="polite"].sr-only')?.textContent;
+  document.querySelector('[role="status"].sr-only')?.textContent;
 
 beforeEach(() => {
   location.pathname = '/profile';
