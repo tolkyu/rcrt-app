@@ -3,6 +3,8 @@ import { checkAccessibility } from '../support/accessibility';
 import { searchBox } from '../support/candidate-list';
 import { sessionFile } from '../support/e2e-session';
 import {
+  holdPaletteChunk,
+  loadFailed,
   openPalette,
   palette,
   paletteInput,
@@ -10,7 +12,7 @@ import {
   searchTrigger,
   text,
 } from '../support/global-search';
-import { openHydrated } from '../support/hydration';
+import { openHydrated, waitForHydration } from '../support/hydration';
 
 const CANDIDATE = 'Ігор Бондаренко';
 
@@ -227,6 +229,41 @@ test.describe('head.recruiter.gambling@demo', () => {
       palette(page).getByRole('option', { name: CANDIDATE }),
     ).toBeVisible();
     await expect(paletteInput(page)).toBeEnabled();
+  });
+
+  test('a blocked palette chunk shows pending on the trigger, then a non-modal failure with reload [STORY-UI-03-1, PERF-04]', async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    await openHydrated(page, '/candidates');
+    const chunk = await holdPaletteChunk(page);
+    const trigger = searchTrigger(page);
+    const header = page.getByRole('banner');
+    const headerBox = (await header.boundingBox())!;
+    const triggerBox = await trigger.boundingBox();
+    await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-busy', 'true');
+    await expect(page.getByText(text.loading, { exact: true })).toBeAttached();
+    expect(await trigger.boundingBox()).toEqual(triggerBox);
+    expect(await header.boundingBox()).toEqual(headerBox);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    chunk.fail();
+    const failure = loadFailed(page);
+    await expect(failure.getByRole('alert')).toHaveText(text.error);
+    await expect(trigger).toHaveAttribute('aria-busy', 'false');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect((await failure.boundingBox())!.y).toBeGreaterThanOrEqual(
+      headerBox.y + headerBox.height,
+    );
+    await checkAccessibility(page, testInfo);
+    await chunk.restore();
+    await Promise.all([
+      page.waitForEvent('load'),
+      failure.getByRole('button', { name: text.reload, exact: true }).click(),
+    ]);
+    await waitForHydration(page);
+    await expect(failure).toHaveCount(0);
+    await openPalette(page, isMobile);
   });
 
   test('Escape closes the palette and focus returns to the opener [STORY-UI-03-1]', async ({

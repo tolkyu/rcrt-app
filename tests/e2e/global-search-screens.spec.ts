@@ -2,10 +2,13 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { checkAccessibility } from '../support/accessibility';
 import { sessionFile } from '../support/e2e-session';
 import {
+  holdPaletteChunk,
+  loadFailed,
   openPalette,
   palette,
   paletteInput,
   searchFor,
+  searchTrigger,
   text,
 } from '../support/global-search';
 import { openHydrated } from '../support/hydration';
@@ -107,5 +110,22 @@ test('captures the hint, the empty result and the retry message [SHOT-01..03, ST
     await expect(palette(page).getByText(text.rateLimited)).toBeVisible();
     await expect(paletteInput(page)).toBeVisible();
     await capture(page, testInfo, 'rate-limited', theme);
+  });
+});
+
+test('captures the pending trigger and the load failure [SHOT-01..03, STORY-UI-03-1]', async ({
+  page,
+}, testInfo) => {
+  await prepare(page);
+  await forEachTheme(page, async (theme) => {
+    await openHydrated(page, '/candidates');
+    const chunk = await holdPaletteChunk(page);
+    await searchTrigger(page).click();
+    await expect(searchTrigger(page)).toHaveAttribute('aria-busy', 'true');
+    await capture(page, testInfo, 'pending', theme);
+    chunk.fail();
+    await expect(loadFailed(page).getByRole('alert')).toHaveText(text.error);
+    await capture(page, testInfo, 'load-failed', theme);
+    await chunk.restore();
   });
 });

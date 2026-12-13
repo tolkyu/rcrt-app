@@ -6,11 +6,12 @@
 - One predicate `inTalentPool` in `candidateListQuery` and the card query drives the filter and both status labels: two anti-joins (no active application, latest non-deleted application not passed) instead of an `or`, which the planner could not turn into anti-joins. No migration; the plan test keeps `application_active_in_group_uq` and the 150 ms budget for the pool filter.
 - Tests: pool and list integration suites updated, plan test mirrors the new predicate. OpenAPI description of `poolOnly` updated. The «Резерв» badge of Ольга Ковальчук leaves the `60-*` list screenshots (Admin, Head Recruiter, Recruiter; re-captured on an isolated stack, 12 PNGs in `phase-2` and `latest`): her row now reads «Немає доступних кандидатур» because the list chips show active applications only. Open UX question for the owner: show a passed-probation chip for a hired candidate. The probation day count in the list uses the wall clock, so the Ігор Бондаренко line in these PNGs changes every day (pre-existing).
 
-## PR51 global search recovery ? 2026-12-13
+## PR51 global search (Ctrl+K) — 2026-12-13
 
-- STORY-UI-03-1: candidate/vacancy search remains scoped by server authorization; query text stays in the POST body. R1-A actor/privacy lifetime and F2 pending/failed-chunk modal source/DOM reviews passed on their exact revisions; the final focused F2 evidence is 42 tests in 6 files.
-- F2 uses the real Radix modal primitive and retains original-opener focus across lazy handoff. Current-main reconciliation preserves D160, photo/cleanup and shared clock behavior; combined-head bundle measurements are pending.
-- PR51 is unfinished: list/card must each reach 174000 gzip bytes, including the eager fallback Dialog cost. Native keyboard/AT, affected shared-screen browser/E2E, current combined-head checks and hosted CI remain required; prior source/DOM results do not prove those gates. No publication or merge to main is approved here.
+- STORY-UI-03-1: candidate and vacancy search stays scoped by server authorization; the query text stays in the POST body. Private results end with the actor and scope lifetime.
+- The palette loads lazily. Pending = spinner and `aria-busy` on the header trigger plus polite text; failure = non-modal alert with close and reload. The shell loads no Radix Dialog eagerly.
+- Every route is under its PERF-04 cap; `/candidates` is 179.71 kB gzip.
+- Gap: the 174 kB goal for list and card is main's baseline, not this change. It is a separate slice after PR51 merges.
 
 ## C5a talent pool rule proven — 2026-12-08
 

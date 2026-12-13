@@ -195,6 +195,8 @@
 ### S-17 Глобальний пошук [UI-03, VIS-02]
 
 - Groups: Кандидати, Вакансії; shows StageChip/status; only visible objects. Empty: «Нічого не знайдено». Recent items when query empty.
+- The palette code is lazy. While it loads: a spinner replaces the icon on the header trigger (`aria-busy`, polite «Шукаємо…»), no modal, the page stays usable. Escape, an outside press, or a route or role change cancels; a late chunk does not open over another modal.
+- Load failure: a non-modal alert below the header with «Не вдалося виконати пошук. Спробуйте ще раз.», «Закрити» and «Оновити сторінку».
 
 ## 4. Key dialogs (all: dialog on desktop, bottom sheet on mobile)
 
