@@ -128,6 +128,11 @@ allowed_mime_types = [
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ]
 
+[storage.buckets.photo]
+public = false
+file_size_limit = "2MiB"
+allowed_mime_types = ["image/jpeg", "image/png", "image/webp"]
+
 # Uncomment to configure local storage buckets
 # [storage.buckets.images]
 # public = false

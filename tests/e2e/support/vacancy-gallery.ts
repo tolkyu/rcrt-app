@@ -31,14 +31,17 @@ export const AUTHORS = [
 ] as const;
 
 export const PHONE_320 = { width: 320, height: 568 };
-/** 200% browser zoom on a 1440 px screen leaves a 720 px layout viewport. */
 export const ZOOM_200 = { width: 720, height: 450 };
 
-/** Prefetched lists stay fresh for a minute by the browser clock, which the fixed clock holds before the server's time: one jump ages every cache. */
-export const ageCaches = (page: Page) =>
-  page.clock.fastForward(Date.now() - Date.parse(FIXED_CLOCK_ISO) + 61_000);
+export async function ageCaches(page: {
+  readonly clock: Pick<Page['clock'], 'setSystemTime' | 'fastForward'>;
+  evaluate: (expression: () => number) => Promise<number>;
+}) {
+  const browserTime = await page.evaluate(() => Date.now());
+  await page.clock.setSystemTime(Math.max(browserTime, Date.now()));
+  await page.clock.fastForward(61_000);
+}
 
-/** Holds the client navigation to a page until released; the loading boundary prefetched earlier stays on screen meanwhile. */
 export async function holdNavigation(page: Page, path: RegExp) {
   let release = () => {};
   const gate = new Promise<void>((resolve) => (release = resolve));
@@ -58,7 +61,6 @@ export async function freezeGalleryClock(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 }
 
-/** The create form with a vertical chosen, whoever opens it. */
 export async function openCreateForm(page: Page) {
   await openHydrated(page, '/vacancies/new');
   await expect(field(page, t.titleField.label)).toBeVisible();
@@ -66,7 +68,6 @@ export async function openCreateForm(page: Page) {
     await chooseOption(page, vertical(page), 'Гемблінг');
 }
 
-/** The preview's only focusable content is the lazily loaded action row; a scan before it arrives sees a scrollable region with nothing to focus. */
 export const previewActionsReady = (page: Page) =>
   expect(
     page
@@ -74,7 +75,6 @@ export const previewActionsReady = (page: Page) =>
       .getByRole('link', { name: ta.edit, exact: true }),
   ).toBeVisible();
 
-/** Worst-case evidence without a PNG: nothing scrolls sideways and every footer action sits inside the viewport. */
 export async function expectFitsViewport(page: Page, state: string) {
   const fits = await page.evaluate(() => {
     const width = window.innerWidth;
@@ -92,7 +92,6 @@ export async function expectFitsViewport(page: Page, state: string) {
   expect(fits, state).toEqual({ page: true, footer: true });
 }
 
-/** The menu code loads on first hover or focus: a press that lands before it arrives opens nothing, so the press is repeated until the item shows. */
 export const openMenu = (button: Locator, item: Locator) =>
   expect(async () => {
     if (!(await item.isVisible())) await button.click();
@@ -100,16 +99,9 @@ export const openMenu = (button: Locator, item: Locator) =>
   }).toPass();
 
 export interface Capture {
-  /** Keep the real screen height: toasts and pinned bars are judged against it. */
   deviceViewport?: boolean;
-  /** Keep hover and focus: a tooltip exists only while its trigger has them. */
   keepFocus?: boolean;
-  /** Skip the scan when the caller has already scanned the state without the transient layer that cannot pass (BUG-S3-20). */
   scan?: boolean;
-  /**
-   * Which PNGs a new state gets: unset = every viewport and theme (the older gallery states); `false` = none, the scan and
-   * the assertions around the call are the evidence; an object = desktop light, plus mobile and/or dark when named.
-   */
   png?: false | { mobile?: boolean; dark?: boolean };
 }
 
@@ -119,7 +111,6 @@ const wanted = (png: Capture['png'], info: TestInfo, theme: string) =>
     (theme === 'light' || png.dark === true) &&
     (viewportOf(info) === 'desktop' || png.mobile === true));
 
-/** An open menu is scanned with `main` only: the page behind it is inert. */
 export async function scanState(page: Page, info: TestInfo) {
   if (!(await page.getByRole('menu').count()))
     return checkAccessibility(page, info);
@@ -133,7 +124,6 @@ export async function scanState(page: Page, info: TestInfo) {
   expect(result.violations).toEqual([]);
 }
 
-/** `41-<role>-vacancy-form-<state>-<viewport>-<theme>.png`, taken after the accessibility scan. */
 export async function shoot(
   page: Page,
   info: TestInfo,
@@ -198,10 +188,8 @@ const kyivDate = new Intl.DateTimeFormat('uk-UA', {
   minute: '2-digit',
   hourCycle: 'h23',
 });
-/** Dates the server formats into its own HTML (the edit page's loading heading), which the ISO replacement cannot reach. */
 const kyiv = (iso: string) => kyivDate.format(new Date(iso));
 
-/** The draft as the gallery shows it: a stable number, title and dates whatever the database holds. */
 export const fixedDraft = (
   draft: VacancyDetail,
   overrides: Partial<VacancyDetail> = {},
@@ -214,7 +202,6 @@ export const fixedDraft = (
   ...overrides,
 });
 
-/** Real route access, deterministic visible fixture: writes remain refused by each scenario's browser stub. */
 export async function prepare(
   page: Page,
   draft: VacancyDetail,

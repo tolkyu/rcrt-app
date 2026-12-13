@@ -98,11 +98,30 @@ describe('talent pool filter by role [CAND-03-2, ADR-021 decision 10]', () => {
     expect(crypto).not.toContain('pool-vladyslav');
   });
 
-  it('a candidate whose last application ended stays in the pool', async () => {
+  it.each([
+    ['affiliate-withdrawn', 'WITHDRAWN'],
+    ['rejected', 'REJECTED'],
+    ['denys-hryhorenko', 'PROBATION_FAILED'],
+  ])(
+    'a candidate whose last application ended %s stays in the pool [D160]',
+    async (key, stage) => {
+      const [ended] =
+        await db.admin`select stage from app.application where candidate_id = ${demoCandidateId(key)} and deleted_at is null order by created_at desc limit 1`;
+      expect(ended?.stage).toBe(stage);
+      expect(await pool('admin@demo')).toContain(key);
+    },
+  );
+
+  it('a hired candidate with a passed probation is not reserve [D160]', async () => {
+    const olha = demoCandidateId('olha-kovalchuk');
     const [ended] =
-      await db.admin`select stage from app.application where candidate_id = ${demoCandidateId('affiliate-withdrawn')} and deleted_at is null`;
-    expect(ended?.stage).toBe('WITHDRAWN');
-    expect(await pool('admin@demo')).toContain('affiliate-withdrawn');
+      await db.admin`select stage from app.application where candidate_id = ${olha} and deleted_at is null order by created_at desc limit 1`;
+    expect(ended?.stage).toBe('PROBATION_PASSED');
+    for (const email of ['admin@demo', HEAD, REC1]) {
+      expect(await pool(email), email).not.toContain('olha-kovalchuk');
+      expect(await markedAsPool(email), email).not.toContain('olha-kovalchuk');
+    }
+    expect((await rowOf(REC1, olha))?.status).toBe('ACTIVE');
   });
 
   it.each(['head.hr@demo', 'hr@demo', 'vasyl.tl@demo', 'taras.tl@demo'])(
@@ -152,6 +171,29 @@ describe('talent pool follows applications [CAND-03-2, CAND-03-1, CAND-03-4]', (
       expect((await rowOf(REC1, KATERYNA))?.status).toBe('POOL');
     } finally {
       await endOpenApplications();
+    }
+  });
+
+  it('only the latest application decides after a passed probation: a newer ended one returns the candidate to the pool, deleting it removes her again [D160]', async () => {
+    const olha = demoCandidateId('olha-kovalchuk');
+    const created = await createApplication(
+      context(HEAD),
+      { candidateId: olha, vacancyId: vacancy },
+      randomUUID(),
+    );
+    try {
+      expect(await pool(REC1)).not.toContain('olha-kovalchuk');
+      expect((await rowOf(REC1, olha))?.status).toBe('ACTIVE');
+
+      await db.admin`update app.application set stage = 'WITHDRAWN', closed_at = now(), version = version + 1 where id = ${created.id}`;
+      expect(await pool(REC1)).toContain('olha-kovalchuk');
+      expect((await rowOf(REC1, olha))?.status).toBe('POOL');
+
+      await db.admin`update app.application set deleted_at = now(), deleted_by = ${userId(HEAD)}, delete_reason = 'Тест' where id = ${created.id}`;
+      expect(await pool(REC1)).not.toContain('olha-kovalchuk');
+      expect((await rowOf(REC1, olha))?.status).toBe('ACTIVE');
+    } finally {
+      await db.admin`update app.application set deleted_at = coalesce(deleted_at, now()), deleted_by = ${userId(HEAD)}, delete_reason = 'Тест' where id = ${created.id}`;
     }
   });
 

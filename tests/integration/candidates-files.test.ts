@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
 import { CV_MAX_BYTES, CV_TYPES } from '../../lib/file-content';
-import type { UploadIntentInput } from '../../lib/schemas/candidate-file';
+import type { CvIntentInput } from '../../lib/schemas/candidate-file';
 import { buildAuthContext } from '../../server/authz/context';
 import type { UserId } from '../../server/authz/types';
 import type { RequestContext } from '../../server/context/request-context';
@@ -91,8 +91,8 @@ const ATTACHMENT = { disposition: 'attachment' } as const;
 
 const intentBody = (
   candidateId: string,
-  over: Partial<UploadIntentInput> = {},
-): UploadIntentInput => ({
+  over: Partial<CvIntentInput> = {},
+): CvIntentInput => ({
   purpose: 'cv',
   entityType: 'candidate',
   entityId: candidateId,
@@ -147,7 +147,7 @@ async function uploaded(
   email: string,
   candidateId: string,
   bytes: Uint8Array = PDF,
-  over: Partial<UploadIntentInput> = {},
+  over: Partial<CvIntentInput> = {},
 ) {
   intentWindow += 1;
   const intent = await createUploadIntent(
@@ -472,7 +472,9 @@ describe('complete [STORY-CAND-01-3, CAND-01, DG-12, T-F05]', () => {
       completeUpload(finishing(REC1), a, storage),
       completeUpload(finishing(HEAD), b, storage),
     ]);
-    expect(results.map((r) => r.version).sort()).toEqual([1, 2]);
+    expect(
+      results.map((r) => (r.kind === 'CV' ? r.version : 0)).sort(),
+    ).toEqual([1, 2]);
   });
 
   it('accepts a DOCX with its document parts as a download-only version', async () => {

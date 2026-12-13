@@ -57,7 +57,7 @@ const filterFields = {
     .meta({ description: 'Any of the tags (D147).' }),
   poolOnly: flag.optional().meta({
     description:
-      '`true` lists candidates without an active application; 400 `not_available` for a caller who sees no pool status.',
+      '`true` lists candidates without an active application whose latest application did not end with a passed probation; 400 `not_available` for a caller who sees no pool status.',
   }),
 };
 
