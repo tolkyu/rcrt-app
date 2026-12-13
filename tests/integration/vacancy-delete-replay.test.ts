@@ -74,11 +74,12 @@ describe('vacancy deletion stored replay current authorization', () => {
     const urls = testDatabaseUrls();
     const migration = connectTestDatabase(urls.migration);
     const runtime = connectTestDatabase(urls.runtime);
+    const providerSql = connectTestDatabase(urls.migration);
     const observer = drizzle(migration, { schema });
     const db = drizzle(runtime, { schema });
     let now = new Date('2026-11-16T08:00:00Z');
     const clock = { now: () => new Date(now) };
-    const provider = new FakeAuthServer(jwks, migration, clock.now);
+    const provider = new FakeAuthServer(jwks, providerSql, clock.now);
     try {
       const authUserId = randomUUID();
       const session = await provider.issueSession(authUserId);
@@ -136,6 +137,9 @@ describe('vacancy deletion stored replay current authorization', () => {
       await expect(deleteVacancy(ctx, vacancyId, body, key)).resolves.toEqual({
         id: vacancyId,
       });
+      await expect(deleteVacancy(ctx, vacancyId, body, key)).resolves.toEqual({
+        id: vacancyId,
+      });
       now = new Date(now.getTime() + 13 * 60 * 60 * 1000);
       await expect(
         deleteVacancy(ctx, vacancyId, { ...body, expectedVersion: 2 }, key),
@@ -170,8 +174,11 @@ describe('vacancy deletion stored replay current authorization', () => {
         .where(eq(schema.entityEvent.vacancyId, vacancyId));
       expect(events).toHaveLength(1);
     } finally {
-      await provider.cleanup();
-      await Promise.all([migration.end(), runtime.end()]);
+      try {
+        await provider.cleanup();
+      } finally {
+        await Promise.all([migration.end(), runtime.end(), providerSql.end()]);
+      }
     }
   });
 
