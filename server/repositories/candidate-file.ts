@@ -24,7 +24,7 @@ export async function findUploadTarget(
     .from(candidate)
     .where(and(eq(candidate.id, candidateId), scopes.read))
     .limit(1);
-  const [row] = await (lock ? query.for('share') : query);
+  const [row] = await (lock ? query.for('no key update') : query);
   return row ?? null;
 }
 

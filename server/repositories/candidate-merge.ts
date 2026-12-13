@@ -1,4 +1,5 @@
 import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import type { DbExecutor } from '../db';
 import { candidate } from '../db/schema';
@@ -35,17 +36,19 @@ export type MergeCandidateRow = NonNullable<
   Awaited<ReturnType<typeof lockCandidateForMerge>>
 >;
 
-export async function isEarlierRecord(
+export async function isMergeTargetEarlier(
   db: DbExecutor,
-  earlierId: string,
-  laterId: string,
+  ids: { readonly winnerId: string; readonly loserId: string },
 ): Promise<boolean> {
-  const rows = await db.execute(sql`
-    select (a.created_at, a.id) < (b.created_at, b.id) as earlier
-    from app.candidate a, app.candidate b
-    where a.id = ${earlierId}::uuid and b.id = ${laterId}::uuid
-  `);
-  return rows[0]?.earlier === true;
+  const loser = alias(candidate, 'merge_loser');
+  const [row] = await db
+    .select({
+      isEarlier: sql<boolean>`(${candidate.createdAt}, ${candidate.id}) < (${loser.createdAt}, ${loser.id})`,
+    })
+    .from(candidate)
+    .innerJoin(loser, eq(loser.id, ids.loserId))
+    .where(eq(candidate.id, ids.winnerId));
+  return row?.isEarlier ?? false;
 }
 
 export async function hasActiveApplicationInSameGroup(
