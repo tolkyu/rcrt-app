@@ -50,7 +50,17 @@ vi.mock('@/server/query/query-client', () => ({
   getQueryClient: serverClient,
 }));
 vi.mock('@/server/services/me', () => ({
-  getMe: async () => ({ id: 'verified-principal' }),
+  getMe: async () => ({
+    user: {
+      id: (await session()).auth.userId,
+      email: 'viewer@demo',
+      fullName: 'Viewer',
+      timezone: 'UTC',
+    },
+    roles: [],
+    mfaRequired: false,
+    grants,
+  }),
 }));
 vi.mock('@/app/(app)/_lib/verticals', () => ({
   getVisibleVerticals: async () => ({ items: [], readable: false }),

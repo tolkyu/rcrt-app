@@ -47,6 +47,12 @@ const grant = (verticalId: string) =>
     verticalIds: [verticalId],
   });
 const GRANTS: Me['grants'] = [grant(uuid(2))];
+const verifiedMe = (id = uuid(5), grants = GRANTS): Me => ({
+  user: { id, email: 'viewer@demo', fullName: 'Viewer', timezone: 'UTC' },
+  roles: [],
+  mfaRequired: false,
+  grants,
+});
 const row = (n: number, name: string) => ({
   id: uuid(100 + n),
   candidate: { id: uuid(200 + n), number: String(n), fullName: name },
@@ -143,6 +149,73 @@ const gone = () => {
 };
 
 describe('candidates on the vacancy card', () => {
+  it.each(['actor', 'grants'])(
+    'closes permanently when verified %s changes without new server props',
+    async (change) => {
+      client.setQueryData(queryKeys.me(), verifiedMe());
+      const view = mount();
+      await screen.findByText('Перший Кандидат');
+      await act(async () => {
+        client.setQueryData(
+          queryKeys.me(),
+          change === 'actor'
+            ? verifiedMe(uuid(6))
+            : verifiedMe(uuid(5), [grant(uuid(4))]),
+        );
+      });
+      expect(screen.getByText(text.unavailable)).toBeTruthy();
+      gone();
+      view.unmount();
+      await act(async () => {
+        client.setQueryData(queryKeys.me(), verifiedMe());
+      });
+      mount();
+      expect(screen.getByText(text.unavailable)).toBeTruthy();
+      gone();
+      await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+    },
+  );
+
+  it('suppresses a non-aborting late page after the verified actor changes', async () => {
+    client.setQueryData(queryKeys.me(), verifiedMe());
+    let release: (response: Response) => void = () => undefined;
+    mount();
+    await screen.findByText('Перший Кандидат');
+    replies = (path, search) =>
+      search.get('cursor')
+        ? new Promise<Response>((resolve) => {
+            release = resolve;
+          })
+        : respond(path, search);
+    fireEvent.click(screen.getByRole('button', { name: text.loadMore }));
+    await waitFor(() => expect(applicationCalls()).toBe(2));
+    await act(async () => {
+      client.setQueryData(queryKeys.me(), verifiedMe(uuid(6)));
+      release(
+        Response.json({
+          items: [row(2, 'Late private row')],
+          nextCursor: null,
+        }),
+      );
+    });
+    expect(screen.getByText(text.unavailable)).toBeTruthy();
+    expect(screen.queryByText('Late private row')).toBeNull();
+    gone();
+  });
+
+  it('keeps equal verified grants readable without another application request', async () => {
+    client.setQueryData(queryKeys.me(), verifiedMe());
+    mount();
+    await screen.findByText('Перший Кандидат');
+    const before = applicationCalls();
+    await act(async () => {
+      client.setQueryData(queryKeys.me(), verifiedMe());
+    });
+    expect(screen.getByText('Перший Кандидат')).toBeTruthy();
+    expect(applicationCalls()).toBe(before);
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
   it('shows counts and rows, then appends the next page', async () => {
     mount();
     await screen.findByText('Перший Кандидат');

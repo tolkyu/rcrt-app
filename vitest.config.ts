@@ -78,7 +78,11 @@ export default defineConfig({
         test: {
           name: 'unit-candidates-dom',
           environment: 'jsdom',
-          include: [...candidateDomTests, ...vacancyDomTests, ...searchDomTests],
+          include: [
+            ...candidateDomTests,
+            ...vacancyDomTests,
+            ...searchDomTests,
+          ],
           setupFiles: ['tests/unit/dom-setup.ts'],
         },
       },

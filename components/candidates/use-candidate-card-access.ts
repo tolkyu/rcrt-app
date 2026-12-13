@@ -81,6 +81,7 @@ class ReadScope {
     card: 'pending',
   };
   private keys: readonly QueryKey[] = [];
+  private meStamp: string | null = null;
   private readonly id: string;
   constructor(
     readonly client: QueryClient,
@@ -89,6 +90,8 @@ class ReadScope {
     this.id = hashKey(root);
     this.closed = closedClients.get(client)?.get(this.id);
     if (this.closed) this.state = { kind: 'unavailable', ...this.closed };
+    const me = client.getQueryData<Me>(queryKeys.me());
+    if (me) this.meStamp = JSON.stringify([me.user.id, grantStamp(me.grants)]);
   }
   readonly snapshot = () => this.state;
   readonly subscribe = (listener: () => void) => {
@@ -207,6 +210,22 @@ class ReadScope {
       this.publishClosed();
       return;
     }
+    const meState = this.client.getQueryState<Me>(queryKeys.me());
+    const meDenial = denialOf(meState?.error);
+    if (meDenial) {
+      this.deny(meDenial);
+      return;
+    }
+    const me = meState?.data;
+    const stamp = me && JSON.stringify([me.user.id, grantStamp(me.grants)]);
+    if (
+      (this.meStamp !== null && stamp !== this.meStamp) ||
+      (me && this.grants !== null && grantStamp(me.grants) !== this.grants)
+    ) {
+      this.deny('scope');
+      return;
+    }
+    if (stamp) this.meStamp = stamp;
     for (const query of this.client
       .getQueryCache()
       .findAll({ queryKey: this.root })) {
@@ -258,6 +277,14 @@ class ReadScope {
   activate() {
     this.active = true;
     this.stop = this.client.getQueryCache().subscribe((event) => {
+      if (isSessionLoss(event.query.state.error)) {
+        this.deny('session');
+        return;
+      }
+      if (event.query.queryKey[0] === queryKeys.me()[0]) {
+        this.scan();
+        return;
+      }
       if (!this.owned(event.query.queryKey) || this.purging) return;
       if (
         event.type === 'updated' &&
