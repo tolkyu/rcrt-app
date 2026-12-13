@@ -97,6 +97,7 @@ async function closeApplication(
       write: applicationWriteWhere(auth, transition.permission),
     });
     if (!row) throw new NotFoundError();
+    if (row.candidateId !== candidateId) throw new ConflictError('STALE_STATE');
     if (!row.canWrite) throw new ForbiddenError();
 
     if (body.action === 'REJECT') {

@@ -1,5 +1,13 @@
 # PROGRESS
 
+## ARCH-03-1 delete a vacancy with active applications — 2026-12-13
+
+- STORY-ARCH-03-1 (ARCH-03, D13, D152, D153, D158): «Видалити…» on the vacancy card and list preview; one choice for all («У кадровий резерв» or «Відхилити з причиною») or per application; one transaction with locks candidates → vacancy → applications; `VACANCY_DELETED` system reason (migration `0030`, not offered in forms).
+- A Recruiter decides only his own applications; readable ones he does not own are read-only and go to the pool; unreadable ones go to the pool with no count shown.
+- Tests: integration for service, concurrency and close; unit for plan, authz and dialog; E2E `vacancy-delete.spec.ts` (desktop and phone); Newman cases; screenshots `97-*`.
+- Gap: the close write runs per application (about 7 statements each) inside one transaction, so a vacancy with very many applications deletes slowly.
+- Gap: the merge-versus-close and merge-versus-delete concurrency tests wait for PR 50 on `main`.
+
 ## D160 hired candidate is not reserve — 2026-12-09
 
 - Owner decision D160 (CAND-03, STORY-CAND-03-2): a candidate whose latest application ended `PROBATION_PASSED` is no longer «Резерв» and is not listed under «Лише резерв». `PROBATION_FAILED`, `REJECTED` and `WITHDRAWN` stay in the pool; a newer ended application returns the candidate to the pool, a soft-deleted one is ignored.

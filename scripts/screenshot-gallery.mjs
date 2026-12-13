@@ -1265,6 +1265,47 @@ groups2.push({
   ],
 });
 
+groups2.push({
+  screen: 'Вакансії — видалення з кандидатурами',
+  role: 'Керівник рекрутингу, Рекрутер',
+  roles: ['Керівник рекрутингу', 'Рекрутер', 'Адміністратор'],
+  states: [
+    {
+      file: '97-head-recruiter-vacancy-delete-pool',
+      dir: VAC,
+      heading:
+        'Видалення вакансії — одне рішення для всіх кандидатур: «У кадровий резерв»',
+      variants: [
+        'desktop-light',
+        'desktop-dark',
+        'mobile-light',
+        'mobile-dark',
+      ],
+    },
+    {
+      file: '97-head-recruiter-vacancy-delete-reject',
+      dir: VAC,
+      heading:
+        'Видалення вакансії — «Відхилити з причиною», для «Інше» коментар обовʼязковий',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '97-head-recruiter-vacancy-delete-per-application',
+      dir: VAC,
+      heading:
+        'Видалення вакансії — «Налаштувати окремо»: рішення для кожної кандидатури',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '97-recruiter-vacancy-delete-read-only',
+      dir: VAC,
+      heading:
+        'Видалення вакансії Рекрутером — чужі кандидатури лише для перегляду, підуть у резерв',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+  ],
+});
+
 groups2.push(
   {
     screen: 'Довідник посад — список',
