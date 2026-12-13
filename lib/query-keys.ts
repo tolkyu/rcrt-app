@@ -1,5 +1,6 @@
 import type { CandidateListFilters } from './candidate-filters';
 import type { HistoryFilter } from './candidate-history';
+import type { VacancyApplicationState } from './schemas/vacancy-application';
 
 export const queryKeys = {
   me: () => ['me'] as const,
@@ -20,6 +21,20 @@ export const queryKeys = {
     ['vacancy', id.toLowerCase(), 'content'] as const,
   vacancyAssignableRecruiters: (id: string) =>
     ['vacancy', id.toLowerCase(), 'assignable-recruiters'] as const,
+  vacancyStageCounts: (id: string): readonly [string, string, string] => [
+    'vacancy',
+    id.toLowerCase(),
+    'stage-counts',
+  ],
+  vacancyApplications: (
+    id: string,
+    state: VacancyApplicationState,
+  ): readonly [string, string, string, VacancyApplicationState] => [
+    'vacancy',
+    id.toLowerCase(),
+    'applications',
+    state,
+  ],
   candidatesAll: () => ['candidates'] as const,
   candidates: (filters: CandidateListFilters) =>
     ['candidates', 'list', filters] as const,
