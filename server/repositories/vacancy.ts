@@ -1,4 +1,12 @@
-import { and, eq, getTableColumns, isNull, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  getTableColumns,
+  isNull,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import type { ResolvedVacancyListQuery } from '../../lib/schemas/vacancy';
@@ -78,17 +86,50 @@ function filtersWhere(filters: ResolvedVacancyListQuery): SQL[] {
   if (filters.status) clauses.push(eq(vacancy.status, filters.status));
   if (filters.priority)
     clauses.push(eq(vacancy.priorityFlag, filters.priority));
-  if (filters.q) {
-    const escaped = filters.q.replace(/[\\%_]/g, '\\$&');
-    const match = /^v-(\d{1,19})$/i.exec(filters.q);
-    const publicNo =
-      match && BigInt(match[1]!) <= 9223372036854775807n
-        ? BigInt(match[1]!)
-        : null;
-    clauses.push(sql`(${vacancy.title} ilike ${`%${escaped}%`}
-      ${publicNo !== null ? sql`or ${vacancy.publicNo} = ${publicNo}` : sql``})`);
-  }
+  if (filters.q) clauses.push(vacancyQueryClause(filters.q));
   return clauses;
+}
+
+function vacancyNumberOf(q: string): bigint | null {
+  const match = /^v-(\d{1,19})$/i.exec(q);
+  return match && BigInt(match[1]!) <= 9223372036854775807n
+    ? BigInt(match[1]!)
+    : null;
+}
+
+function vacancyQueryClause(q: string): SQL {
+  const escaped = q.replace(/[\\%_]/g, '\\$&');
+  const publicNo = vacancyNumberOf(q);
+  return sql`(${vacancy.title} ilike ${`%${escaped}%`}
+      ${publicNo !== null ? sql`or ${vacancy.publicNo} = ${publicNo}` : sql``})`;
+}
+
+export interface PaletteVacancyInput {
+  readonly scope: SQL;
+  readonly q: string;
+  readonly limit: number;
+}
+
+export function paletteVacanciesQuery(
+  db: DbExecutor,
+  input: PaletteVacancyInput,
+) {
+  const publicNo = vacancyNumberOf(input.q);
+  const exactFirst =
+    publicNo === null ? [] : [desc(sql`${vacancy.publicNo} = ${publicNo}`)];
+  return db
+    .select({
+      id: vacancy.id,
+      publicNo: sql<string>`${vacancy.publicNo}::text`,
+      title: vacancy.title,
+      status: vacancy.status,
+    })
+    .from(vacancy)
+    .where(
+      and(isNull(vacancy.deletedAt), input.scope, vacancyQueryClause(input.q)),
+    )
+    .orderBy(...exactFirst, desc(vacancy.publicNo))
+    .limit(input.limit);
 }
 
 export async function listVacancies(

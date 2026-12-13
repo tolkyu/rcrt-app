@@ -20,6 +20,13 @@
 - One predicate `inTalentPool` in `candidateListQuery` and the card query drives the filter and both status labels: two anti-joins (no active application, latest non-deleted application not passed) instead of an `or`, which the planner could not turn into anti-joins. No migration; the plan test keeps `application_active_in_group_uq` and the 150 ms budget for the pool filter.
 - Tests: pool and list integration suites updated, plan test mirrors the new predicate. OpenAPI description of `poolOnly` updated. The «Резерв» badge of Ольга Ковальчук leaves the `60-*` list screenshots (Admin, Head Recruiter, Recruiter; re-captured on an isolated stack, 12 PNGs in `phase-2` and `latest`): her row now reads «Немає доступних кандидатур» because the list chips show active applications only. Open UX question for the owner: show a passed-probation chip for a hired candidate. The probation day count in the list uses the wall clock, so the Ігор Бондаренко line in these PNGs changes every day (pre-existing).
 
+## PR51 global search (Ctrl+K) — 2026-12-13
+
+- STORY-UI-03-1: candidate and vacancy search stays scoped by server authorization; the query text stays in the POST body. Private results end with the actor and scope lifetime.
+- The palette loads lazily. Pending = spinner and `aria-busy` on the header trigger plus polite text; failure = non-modal alert with close and reload. The shell loads no Radix Dialog eagerly.
+- Every route is under its PERF-04 cap; `/candidates` is 179.71 kB gzip.
+- Gap: the 174 kB goal for list and card is main's baseline, not this change. It is a separate slice after PR51 merges.
+
 ## C5a talent pool rule proven — 2026-12-08
 
 - STORY-CAND-03-2: the server rule and the UI were already built in C1 (`candidatePoolVisibleWhere` + `not exists` over active stages in `candidateListQuery`, `poolOnly` 400 for roles without pool status, «Лише резерв» in the toolbar and the phone sheet). No migration: the probe uses the partial unique index `application_active_in_group_uq` (plan-tested at PERF-01 volume in `candidates-plans.test.ts`). This slice adds the missing proof.

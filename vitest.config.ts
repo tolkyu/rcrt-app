@@ -25,6 +25,11 @@ const candidateDomTests = [
   'view-generation',
   'page-tree',
 ].map((name) => `tests/unit/candidates/${name}.test.ts`);
+const searchDomTests = [
+  'tests/unit/shell/global-search-lifetime.test.ts',
+  'tests/unit/shell/global-search-chunk.test.ts',
+  'tests/unit/shell/global-search-loading.test.ts',
+];
 
 export default defineConfig({
   oxc: { jsx: { runtime: 'automatic' } },
@@ -48,6 +53,7 @@ export default defineConfig({
             ...configDefaults.exclude,
             'tests/unit/candidates/card/**',
             ...candidateDomTests,
+            ...searchDomTests,
           ],
         },
       },
@@ -65,7 +71,7 @@ export default defineConfig({
         test: {
           name: 'unit-candidates-dom',
           environment: 'jsdom',
-          include: candidateDomTests,
+          include: [...candidateDomTests, ...searchDomTests],
           setupFiles: ['tests/unit/dom-setup.ts'],
         },
       },

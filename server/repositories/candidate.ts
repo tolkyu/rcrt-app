@@ -1,4 +1,14 @@
-import { and, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import {
@@ -18,6 +28,7 @@ import type {
 import type { DbExecutor } from '../db';
 import { pgErrorInfo } from '../db/errors';
 import { appUser, application, candidate, vacancy } from '../db/schema';
+import { trigramSchemaOf } from './trigram-schema';
 
 const participantSchema = z.object({
   id: z.uuid(),
@@ -368,4 +379,52 @@ export async function findCandidateByKeys(
     .orderBy(desc(isReadable), candidate.createdAt, candidate.id)
     .limit(1);
   return row ?? null;
+}
+
+export interface PaletteCandidateRow {
+  readonly id: string;
+  readonly fullName: string;
+  readonly currentTitle: string | null;
+  readonly currentCompany: string | null;
+}
+
+export interface PaletteCandidateInput {
+  readonly scope: SQL;
+  readonly search: SQL;
+  readonly nameText: string | null;
+  readonly limit: number;
+}
+
+export function paletteCandidatesQuery(
+  db: DbExecutor,
+  input: PaletteCandidateInput,
+  trigramSchemaName: string | null,
+) {
+  const similarity =
+    trigramSchemaName === null || input.nameText === null
+      ? []
+      : [
+          desc(
+            sql`${sql.identifier(trigramSchemaName)}.similarity(${candidate.searchName}, ${input.nameText}::text)`,
+          ),
+        ];
+  return db
+    .select({
+      id: candidate.id,
+      fullName: sql<string>`${candidate.fullName}`,
+      currentTitle: candidate.currentTitle,
+      currentCompany: candidate.currentCompany,
+    })
+    .from(candidate)
+    .where(and(input.scope, input.search, isNotNull(candidate.fullName)))
+    .orderBy(...similarity, desc(candidate.lastActivityAt), desc(candidate.id))
+    .limit(input.limit);
+}
+
+export async function listPaletteCandidates(
+  db: DbExecutor,
+  input: PaletteCandidateInput,
+): Promise<PaletteCandidateRow[]> {
+  const schemaName = input.nameText === null ? null : await trigramSchemaOf(db);
+  return paletteCandidatesQuery(db, input, schemaName);
 }
