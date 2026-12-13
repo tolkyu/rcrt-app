@@ -19,6 +19,8 @@ import type { RequestContext } from '../../server/context/request-context';
 import * as schema from '../../server/db/schema';
 import { fixedClock } from '../../server/domain/clock';
 import { recountStageCounts } from '../../server/repositories/vacancy-stage-count';
+import { userHasOpenVacancyWork } from '../../server/repositories/vacancy-work';
+import { deactivateUser } from '../../server/services/user-activation';
 import {
   getVacancyStageCounts,
   listVacancyApplicationPage,
@@ -39,6 +41,7 @@ const now = new Date('2026-12-12T12:00:00Z');
 let world: VacancyWorld;
 const candidateIds: string[] = [];
 const applicationIds: string[] = [];
+const historicalOwnerIds: string[] = [];
 const rows = new Map<string, string>();
 type Name = keyof VacancyWorld['users'];
 function isUserId(value: string): value is UserId {
@@ -185,6 +188,8 @@ afterAll(async () => {
       await admin`update app.candidate set merged_into_id=null where id in ${admin(candidateIds)}`;
       await admin`delete from app.candidate where id in ${admin(candidateIds)}`;
     }
+    if (historicalOwnerIds.length)
+      await admin`delete from app.user_role where user_id in ${admin(historicalOwnerIds)}`;
     await world.cleanup();
   }
   await Promise.all([runtime.end(), admin.end(), writerClient.end()]);
@@ -360,11 +365,110 @@ describe('native vacancy application scope and counts', () => {
     ).toMatchObject({ id: null, fullName: 'Private fixture transferred' });
     const prob = result.find((row) => row.id === rows.get('probation'));
     expect(prob?.probation).toEqual({ day: 35, length: 90, daysLeft: 55 });
-    await admin`update app.app_user set is_active=false where id=${world.users.recB}`;
+    const historicalOwnerId = randomUUID();
+    const actorId = randomUUID();
+    await writer.insert(schema.appUser).values([
+      {
+        id: historicalOwnerId,
+        email: `${historicalOwnerId}@fixture.test`,
+        fullName: 'Historical owner',
+        activatedAt: now,
+      },
+      {
+        id: actorId,
+        email: `${actorId}@fixture.test`,
+        fullName: 'Historical administrator',
+        activatedAt: now,
+      },
+    ]);
+    await writer.insert(schema.userRole).values([
+      {
+        userId: historicalOwnerId,
+        role: 'RECRUITER',
+        verticalId: world.verticals.v1,
+      },
+      { userId: actorId, role: 'ADMIN', verticalId: null },
+    ]);
+    historicalOwnerIds.push(historicalOwnerId);
+    const vacancyId = await world.addVacancy({}, []);
+    const historical = await add('inactiveHistory', 'NEW', {
+      vacancyId,
+      candidate: { ownerId: historicalOwnerId, sourcerId: historicalOwnerId },
+      application: { ownerId: historicalOwnerId, sourcerId: historicalOwnerId },
+    });
+    await writer
+      .update(schema.application)
+      .set({
+        stage: 'WITHDRAWN',
+        closedAt: now,
+        closedBy: historicalOwnerId,
+        stageEnteredAt: now,
+        lastActivityAt: now,
+      })
+      .where(eq(schema.application.id, historical.id));
+    expect(await userHasOpenVacancyWork(db, historicalOwnerId)).toBe(false);
+    expect(
+      await admin`select id from app.application where owner_id=${historicalOwnerId} and deleted_at is null and closed_at is null`,
+    ).toHaveLength(0);
+    const [owner] = await writer
+      .select({ version: schema.appUser.version })
+      .from(schema.appUser)
+      .where(eq(schema.appUser.id, historicalOwnerId));
+    if (!owner) throw new Error('Missing historical owner');
+    const actor: RequestContext = {
+      ...context('admin'),
+      auth: buildAuthContext({
+        userId: user(actorId),
+        roles: [{ role: 'ADMIN', verticalId: null }],
+        aal: 'aal2',
+        timezone: 'Europe/Kyiv',
+      }),
+    };
+    const unexpectedExternalAuth = () => {
+      throw new Error('Unexpected external auth edge for local fixture');
+    };
+    await expect(
+      deactivateUser(
+        {
+          createClient: unexpectedExternalAuth,
+          admin: unexpectedExternalAuth,
+          verifyIdentity: unexpectedExternalAuth,
+          sendEmail: unexpectedExternalAuth,
+          appUrl: unexpectedExternalAuth,
+          rateLimitSecret: unexpectedExternalAuth,
+          googleEnabled: unexpectedExternalAuth,
+        },
+        actor,
+        historicalOwnerId,
+        { expectedVersion: owner.version },
+      ),
+    ).resolves.toEqual({ version: owner.version + 1, status: 'DEACTIVATED' });
+    const page = await listVacancyApplicationPage(context('admin'), vacancyId, {
+      state: 'closed',
+    });
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0]?.id).toBe(historical.id);
+    expect(page.items[0]?.owner).toMatchObject({
+      id: historicalOwnerId,
+      isActive: false,
+    });
+    const [storedOwner] = await writer
+      .select({
+        isActive: schema.appUser.isActive,
+        deactivatedAt: schema.appUser.deactivatedAt,
+        deactivatedBy: schema.appUser.deactivatedBy,
+      })
+      .from(schema.appUser)
+      .where(eq(schema.appUser.id, historicalOwnerId));
+    expect(storedOwner).toEqual({
+      isActive: false,
+      deactivatedAt: now,
+      deactivatedBy: actorId,
+    });
     expect(
       (await all(context('admin'))).find((row) => row.id === rows.get('other'))
         ?.owner.isActive,
-    ).toBe(false);
+    ).toBe(true);
   });
   it.each(['finance', 'recC', 'tlB'] satisfies Name[])(
     '%s receives exact parent refusal without counts',
