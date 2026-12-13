@@ -25,6 +25,11 @@ const candidateDomTests = [
   'view-generation',
   'page-tree',
 ].map((name) => `tests/unit/candidates/${name}.test.ts`);
+const searchDomTests = [
+  'tests/unit/shell/global-search-lifetime.test.ts',
+  'tests/unit/shell/global-search-chunk.test.ts',
+  'tests/unit/shell/global-search-loading.test.ts',
+];
 
 const vacancyDomTests = ['tests/unit/vacancy-delete/dialog.test.ts'];
 
@@ -51,6 +56,7 @@ export default defineConfig({
             'tests/unit/candidates/card/**',
             ...candidateDomTests,
             ...vacancyDomTests,
+            ...searchDomTests,
           ],
         },
       },
@@ -68,7 +74,7 @@ export default defineConfig({
         test: {
           name: 'unit-candidates-dom',
           environment: 'jsdom',
-          include: candidateDomTests,
+          include: [...candidateDomTests, ...searchDomTests],
           setupFiles: ['tests/unit/dom-setup.ts'],
         },
       },
