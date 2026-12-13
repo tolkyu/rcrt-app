@@ -202,7 +202,6 @@ describe('closeDraft: cancel [D82, D113]', () => {
       await expect(
         closeDraft(queryClient, 'cancel', draft(), 'Дубль', false),
       ).resolves.toEqual({ status: 'failed', failure });
-      // The lock is gone: the next press goes out.
       await closeDraft(queryClient, 'cancel', draft(), 'Дубль', false);
       expect(sent()).toHaveLength(2);
     },
@@ -391,7 +390,6 @@ describe('applyClosed: the caches after the answer', () => {
       queryFn: () => oldAnswer,
       staleTime: 0,
     });
-    // Observe the expected cancellation before applying the successful write.
     const settledRead = oldRead.catch(() => undefined);
     const cancelled = detail({ status: 'CANCELLED', version: 4 });
 

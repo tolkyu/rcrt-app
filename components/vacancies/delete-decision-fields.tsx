@@ -13,6 +13,7 @@ import {
   choiceFor,
   decidable,
   POOL_CHOICE,
+  readOnly,
   type DeleteChoice,
   type DeleteDraft,
 } from '@/lib/vacancy-delete-plan';
@@ -187,7 +188,7 @@ export function DeleteDecisionFields({
   const t = useTranslations('vacancies.deleteDialog');
   const groupId = useId();
   const decided = decidable(preview);
-  const others = preview.applications.filter(({ decidable: flag }) => !flag);
+  const others = readOnly(preview);
   if (preview.applications.length === 0) return null;
   return (
     <div className="flex flex-col gap-4">

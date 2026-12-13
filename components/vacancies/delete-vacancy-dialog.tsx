@@ -12,12 +12,13 @@ type Subject = Pick<VacancyDetail, 'id' | 'number' | 'title' | 'vertical'>;
 
 export default function DeleteVacancyDialog({
   vacancy,
+  preview,
   onClose,
   onCloseAutoFocus,
-}: TeamDialogProps & { vacancy: Subject }) {
+}: TeamDialogProps & { vacancy: Subject; preview: boolean }) {
   const t = useTranslations('vacancies.deleteDialog');
   const tTeam = useTranslations('vacancies.team');
-  const state = useDeleteVacancy(vacancy, () => onClose('closed'));
+  const state = useDeleteVacancy(vacancy, preview, () => onClose('closed'));
   const blocked = state.previewFailure === 'blocked';
   const unavailable =
     state.previewFailure !== null || state.preview === undefined;

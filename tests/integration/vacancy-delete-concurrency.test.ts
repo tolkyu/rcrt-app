@@ -28,6 +28,12 @@ const pool = (app: { id: string; version: number }) => ({
   decision: { action: 'POOL' as const },
 });
 
+const body = (applications: ReturnType<typeof pool>[]) => ({
+  expectedVersion: 1,
+  applications,
+  readOnlyApplications: [],
+});
+
 const countersOf = async (vacancyId: string) =>
   Object.fromEntries(
     (
@@ -80,7 +86,7 @@ describe('deleting a vacancy on separate connections [STORY-ARCH-03-1, ADR-021 C
         deleteVacancy(
           head(world),
           vacancyId,
-          { expectedVersion: 1, applications: apps.map(pool) },
+          body(apps.map(pool)),
           randomUUID(),
         );
       const results = await Promise.allSettled([attempt(), attempt()]);
@@ -116,7 +122,7 @@ describe('deleting a vacancy on separate connections [STORY-ARCH-03-1, ADR-021 C
         deleteVacancy(
           head(world),
           vacancyId,
-          { expectedVersion: 1, applications: [pool(first)] },
+          body([pool(first)]),
           randomUUID(),
         );
       const add = () =>
@@ -165,7 +171,7 @@ describe('deleting a vacancy on separate connections [STORY-ARCH-03-1, ADR-021 C
         deleteVacancy(
           head(world),
           vacancyId,
-          { expectedVersion: 1, applications: apps.map(pool) },
+          body(apps.map(pool)),
           randomUUID(),
         );
       const close = () =>
@@ -229,7 +235,7 @@ describe('deleting a vacancy on separate connections [STORY-ARCH-03-1, ADR-021 C
       removing = deleteVacancy(
         head(world),
         vacancyId,
-        { expectedVersion: 1, applications: [pool(app)] },
+        body([pool(app)]),
         randomUUID(),
       ).then(
         () => 'deleted',
@@ -258,10 +264,10 @@ describe('deleting a vacancy on separate connections [STORY-ARCH-03-1, ADR-021 C
       vacancyId,
     );
     const key = randomUUID();
-    const body = { expectedVersion: 1, applications: [pool(app)] };
+    const sent = body([pool(app)]);
     const [a, b] = await Promise.all([
-      deleteVacancy(head(world), vacancyId, body, key),
-      deleteVacancy(head(world), vacancyId, body, key),
+      deleteVacancy(head(world), vacancyId, sent, key),
+      deleteVacancy(head(world), vacancyId, sent, key),
     ]);
     expect(b).toEqual(a);
     expect(await countersOf(vacancyId)).toEqual({ NEW: 0, REJECTED: 1 });

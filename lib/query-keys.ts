@@ -19,7 +19,7 @@ export const queryKeys = {
   vacancyContent: (id: string) =>
     ['vacancy', id.toLowerCase(), 'content'] as const,
   vacancyDeletePreview: (id: string) =>
-    ['vacancy', id.toLowerCase(), 'delete-preview'] as const,
+    ['vacancy-delete-preview', id.toLowerCase()] as const,
   vacancyAssignableRecruiters: (id: string) =>
     ['vacancy', id.toLowerCase(), 'assignable-recruiters'] as const,
   candidatesAll: () => ['candidates'] as const,

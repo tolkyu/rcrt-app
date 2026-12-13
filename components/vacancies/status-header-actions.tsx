@@ -7,7 +7,6 @@ import { MenuPlaceholder } from './draft-row-menu';
 
 const StatusActions = lazy(() => import('./status-actions'));
 
-/** The final blocks with the real layout classes, so the header keeps its height while the code arrives. */
 const Placeholder = ({ preview }: { preview: boolean }) => (
   <>
     <MenuPlaceholder />
@@ -20,11 +19,6 @@ const Placeholder = ({ preview }: { preview: boolean }) => (
   </>
 );
 
-/**
- * Header actions of a published vacancy. The chunk loads only for a viewer who has a status action or a step-up to one (D63), and stays mounted
- * afterwards: a cancelled vacancy has none, yet its dialog must outlive the button that opened it. Without the chunk the
- * card stays readable; the next load tries again.
- */
 export function StatusHeaderActions({
   vacancy,
   preview,

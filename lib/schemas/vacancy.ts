@@ -108,21 +108,13 @@ export const vacancyDetailSchema = vacancySummarySchema
     probationDays: z.number().int().min(30).max(90),
     recruiterInitiated: z.boolean(),
     version: z.number().int().positive(),
-    /** Server decision for this viewer (broad `vacancy.update` in the vertical, status OPEN/ON_HOLD, D94, D127); the service re-checks on write. */
     canChangeUrgency: z.boolean(),
-    /** Server decision for this viewer: covering `vacancy.self_assign` grant, status OPEN, no recruiter yet (D1, D130); the service re-checks under the vacancy lock. */
     canSelfAssign: z.boolean(),
-    /** Covering `vacancy.assign_recruiters` grant and status OPEN/ON_HOLD; also gates removal. */
     canAssignRecruiters: z.boolean(),
-    /** Covering `vacancy.team_lead.set` grant, status OPEN/ON_HOLD and no Team Lead yet (D130-3). */
     canSetTeamLead: z.boolean(),
-    /** Status actions legal from the stored status and granted to this viewer; empty for a DRAFT and a CANCELLED vacancy. */
     statusActions: z.array(z.enum(VACANCY_STATUS_ACTIONS)),
-    /** Covering `vacancy.delete` grant, or a Recruiter on a vacancy he initiated, on a published vacancy (ARCH-03); the service re-checks and refuses a Recruiter whose vacancy has an application past `NEW`. */
     canDelete: z.boolean(),
-    /** D63: a team or status control this viewer lacks at aal1 that a 2FA step-up would unlock (an Admin grant is withheld until aal2); the card then shows it disabled with the way to verify. */
     needsMfa: z.boolean(),
-    /** A cancelled draft: only for the user who cancelled it (D123). A cancelled published vacancy: for everyone who reads it (D130-4). Absent otherwise. */
     cancelReason: z.string().optional(),
   })
   .meta({ id: 'VacancyDetail' });
@@ -149,12 +141,10 @@ export const VACANCY_WRITE_RATE_LIMIT = {
   perUser: 30,
   windowSeconds: 60,
 } as const;
-/** Creates (OPEN or DRAFT) per user per 24 hours; the per-minute limit above is the burst guard. */
 export const VACANCY_DAILY_CREATE_LIMIT = {
   perUser: 100,
   windowSeconds: 24 * 60 * 60,
 } as const;
-/** The E2E suite creates hundreds of vacancies a day under one user; only APP_ENV=test lifts the cap, never a request value. */
 export const VACANCY_DAILY_CREATE_LIMIT_TEST = 100_000;
 export const vacancyDailyCreateLimit = (appEnv: string | undefined) =>
   appEnv === 'test'
@@ -176,7 +166,6 @@ export {
   VACANCY_WORK_FORMATS,
 };
 
-/** Same normal form as catalog names: NFC, collapsed whitespace; control, zero-width and bidi characters are rejected before storing. */
 const line = (min: number, max: number) =>
   z
     .string()
@@ -221,7 +210,6 @@ type SalaryFields = {
   readonly salaryCurrency?: string | null | undefined;
 };
 
-/** Currency is required exactly when a bound is set and min never exceeds max (VAC-01, DB check vacancy_salary_chk). */
 export function salaryIssues(value: SalaryFields, add: (path: string) => void) {
   const { salaryMinMinor: min, salaryMaxMinor: max, salaryCurrency } = value;
   const hasBound = min != null || max != null;

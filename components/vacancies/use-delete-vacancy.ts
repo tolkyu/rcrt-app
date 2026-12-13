@@ -6,6 +6,8 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { queryKeys } from '@/lib/query-keys';
 import { toast } from '@/lib/toast';
+import { markVacancyClosed } from '@/lib/vacancy-closed';
+import { noteVacancyWriteFailure } from '@/lib/vacancy-detail-cache';
 import {
   applyDeleted,
   classifyDeleteFailure,
@@ -14,6 +16,9 @@ import {
   isRetryable,
   type DeleteFailure,
 } from '@/lib/vacancy-delete';
+import { withVacancySelection } from '@/lib/vacancy-filters';
+import { useVacancyListHref } from '@/lib/vacancy-list-memory';
+import { navigateVacancies } from '@/lib/vacancy-navigation';
 import {
   blockerOf,
   initialDraft,
@@ -33,9 +38,14 @@ interface Attempt {
   readonly key: string;
 }
 
-export function useDeleteVacancy(subject: DeleteSubject, onDone: () => void) {
+export function useDeleteVacancy(
+  subject: DeleteSubject,
+  preview: boolean,
+  onDone: () => void,
+) {
   const t = useTranslations('vacancies.deleteDialog');
   const router = useRouter();
+  const listHref = useVacancyListHref();
   const queryClient = useQueryClient();
   const { mountedRef, busyRef, tryLock } = useSubmissionLock();
   const [draft, setDraft] = useState<DeleteDraft>(initialDraft);
@@ -43,7 +53,7 @@ export function useDeleteVacancy(subject: DeleteSubject, onDone: () => void) {
   const [pending, setPending] = useState(false);
   const attempt = useRef<Attempt | null>(null);
   const previewKey = queryKeys.vacancyDeletePreview(subject.id);
-  const preview = useQuery({
+  const listed = useQuery({
     queryKey: previewKey,
     queryFn: ({ signal }) => fetchDeletePreview(subject.id, signal),
     gcTime: 0,
@@ -51,10 +61,10 @@ export function useDeleteVacancy(subject: DeleteSubject, onDone: () => void) {
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const previewFailure = preview.error
-    ? classifyDeleteFailure(preview.error)
+  const previewFailure = listed.error
+    ? classifyDeleteFailure(listed.error)
     : null;
-  const data = preview.data;
+  const data = listed.data;
   const blocker = data ? blockerOf(data, draft) : null;
 
   const reload = async () => {
@@ -63,8 +73,27 @@ export function useDeleteVacancy(subject: DeleteSubject, onDone: () => void) {
     await queryClient.invalidateQueries({ queryKey: previewKey });
   };
 
+  const leaveVacancy = () => {
+    toast.success(t('toast.done'), {
+      description: t('toast.doneDescription', {
+        number: subject.number,
+        title: subject.title,
+      }),
+    });
+    if (preview) {
+      onDone();
+      navigateVacancies(
+        (current) => withVacancySelection(current, undefined),
+        'replaceState',
+      );
+    } else {
+      router.replace(listHref);
+      router.refresh();
+    }
+  };
+
   const run = async () => {
-    if (!data) return;
+    if (!data) return false;
     const body = toDeleteBody(data, draft);
     const signature = JSON.stringify(body);
     const key =
@@ -73,45 +102,46 @@ export function useDeleteVacancy(subject: DeleteSubject, onDone: () => void) {
         : crypto.randomUUID();
     attempt.current = { signature, key };
     try {
-      await deleteVacancyRequest(subject.id, body, key);
-      attempt.current = null;
-      await applyDeleted(queryClient, subject).catch(() => undefined);
-      toast.success(t('toast.done'), {
-        description: t('toast.doneDescription', {
-          number: subject.number,
-          title: subject.title,
-        }),
+      await queryClient.cancelQueries({
+        queryKey: queryKeys.vacancy(subject.id),
       });
-      if (mountedRef.current) {
-        onDone();
-        router.replace('/vacancies');
-        router.refresh();
-      }
+      await deleteVacancyRequest(subject.id, body, key);
     } catch (error) {
+      noteVacancyWriteFailure(queryClient, error, subject.id);
       const next = classifyDeleteFailure(error);
       if (!isRetryable(next)) attempt.current = null;
       if (next === 'stale') await reload().catch(() => undefined);
       if (mountedRef.current) setFailure(next);
+      return false;
     }
+    attempt.current = null;
+    markVacancyClosed(queryClient, subject.id);
+    if (mountedRef.current) leaveVacancy();
+    applyDeleted(queryClient, subject).catch(() =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.vacanciesAll() }),
+    );
+    return true;
+  };
+
+  const release = () => {
+    busyRef.current = false;
+    if (mountedRef.current) setPending(false);
   };
 
   const submit = () => {
     if (!data || blocker || previewFailure || !tryLock()) return;
     setPending(true);
     setFailure(null);
-    run()
-      .catch(() => undefined)
-      .finally(() => {
-        busyRef.current = false;
-        if (mountedRef.current) setPending(false);
-      });
+    run().then((deleted) => {
+      if (!deleted) release();
+    }, release);
   };
 
   return {
     preview: data,
-    loading: preview.isPending,
+    loading: listed.isPending,
     previewFailure,
-    reloadPreview: () => preview.refetch(),
+    reloadPreview: () => listed.refetch(),
     draft,
     setDraft: (next: DeleteDraft) => {
       setFailure(null);

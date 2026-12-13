@@ -69,7 +69,6 @@ const filledFor = (shown: { probation: boolean }) =>
 const SHOWN_ALL = { teamLead: true, probation: true };
 const SHOWN_NONE = { teamLead: false, probation: false };
 
-/** What the pipeline does for one press: the baseline is the stored draft, `edit` is what the user typed over it. */
 function patchFor(
   edit: Partial<VacancyFormValues>,
   {

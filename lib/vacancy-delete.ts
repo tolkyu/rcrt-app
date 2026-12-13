@@ -1,4 +1,5 @@
 import { ApiError, apiRequest } from '@/lib/api-client';
+import { isPage } from '@/lib/denial-log';
 import { queryKeys } from '@/lib/query-keys';
 import {
   vacancyDeletedSchema,
@@ -62,13 +63,18 @@ export function classifyDeleteFailure(error: unknown): DeleteFailure {
 export const isRetryable = (failure: DeleteFailure) =>
   failure === 'network' || failure === 'failed';
 
-export function applyDeleted(
+export async function applyDeleted(
   client: QueryClient,
   vacancy: Pick<VacancyDetail, 'id'>,
 ) {
-  const key = queryKeys.vacancy(vacancy.id);
-  client.removeQueries({ queryKey: key });
-  return Promise.all([
+  await client.cancelQueries({ queryKey: queryKeys.vacanciesAll() });
+  client.setQueriesData({ queryKey: queryKeys.vacanciesAll() }, (data) =>
+    isPage(data) && data.items.some((row) => row.id === vacancy.id)
+      ? { ...data, items: data.items.filter((row) => row.id !== vacancy.id) }
+      : data,
+  );
+  client.removeQueries({ queryKey: queryKeys.vacancy(vacancy.id) });
+  await Promise.all([
     client.invalidateQueries({ queryKey: queryKeys.vacanciesAll() }),
     client.invalidateQueries({ queryKey: queryKeys.candidatesAll() }),
   ]);

@@ -36,6 +36,9 @@ export const choiceFor = (draft: DeleteDraft, id: string): DeleteChoice =>
 export const decidable = (preview: VacancyDeletePreview) =>
   preview.applications.filter(({ decidable: flag }) => flag);
 
+export const readOnly = (preview: VacancyDeletePreview) =>
+  preview.applications.filter(({ decidable: flag }) => !flag);
+
 export function blockerOf(
   preview: VacancyDeletePreview,
   draft: DeleteDraft,
@@ -64,6 +67,10 @@ export function toDeleteBody(
 ): DeleteVacancyInput {
   return {
     expectedVersion: preview.vacancyVersion,
+    readOnlyApplications: readOnly(preview).map((application) => ({
+      applicationId: application.id,
+      expectedVersion: application.version,
+    })),
     applications: decidable(preview).map((application) => {
       const choice = choiceFor(draft, application.id);
       const comment =

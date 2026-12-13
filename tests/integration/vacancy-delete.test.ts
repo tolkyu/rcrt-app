@@ -3,7 +3,9 @@ import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   vacancyDeletedSchema,
+  vacancyDetailSchema,
   vacancyIdParamsSchema,
+  type VacancyDetail,
 } from '../../lib/schemas/vacancy';
 import {
   deleteVacancySchema,
@@ -13,6 +15,7 @@ import * as schema from '../../server/db/schema';
 import { createRouteFactory } from '../../server/http/define-route';
 import { createApiRegistry } from '../../server/http/openapi';
 import { recountStageCounts } from '../../server/repositories/vacancy-stage-count';
+import { getVacancyDetail } from '../../server/services/vacancy';
 import {
   deleteVacancy,
   previewVacancyDelete,
@@ -87,7 +90,29 @@ function routes(args: Args, identity: Identity) {
     },
     (ctx, { params }) => previewVacancyDelete(ctx, params.vacancyId),
   );
+  const detail = defineRoute(
+    {
+      method: 'GET',
+      path: '/vacancies/{vacancyId}',
+      operationId: 'getVacancy',
+      permission: 'vacancy.read',
+      summary: 'Read',
+      tags: ['Vacancies'],
+      params: vacancyIdParamsSchema,
+      response: vacancyDetailSchema,
+      errors: [404],
+    },
+    (ctx, { params }) => getVacancyDetail(ctx, params.vacancyId),
+  );
   return {
+    detail: (vacancyId: string) =>
+      detail(
+        new Request(`${TEST_APP_URL}/api/v1/vacancies/${vacancyId}`, {
+          method: 'GET',
+          headers: { origin: TEST_APP_URL },
+        }),
+        { params: Promise.resolve({ vacancyId }) },
+      ),
     remove: (
       vacancyId: string,
       body: unknown,
@@ -102,7 +127,11 @@ function routes(args: Args, identity: Identity) {
             'x-csrf-protection': '1',
             ...(key === null ? {} : { 'idempotency-key': key }),
           },
-          body: JSON.stringify(body),
+          body: JSON.stringify(
+            Object.hasOwn(Object(body), 'readOnlyApplications')
+              ? body
+              : { readOnlyApplications: [], ...Object(body) },
+          ),
         }),
         { params: Promise.resolve({ vacancyId }) },
       ),
@@ -118,6 +147,10 @@ function routes(args: Args, identity: Identity) {
 }
 
 const POOL = { action: 'POOL' } as const;
+const listedAs = (application: { id: string; version: number }) => ({
+  applicationId: application.id,
+  expectedVersion: application.version,
+});
 const entry = (
   application: { id: string; version: number },
   decision: unknown = POOL,
@@ -357,18 +390,35 @@ describe('POST /api/v1/vacancies/{id}/delete over HTTP [STORY-ARCH-03-1, ARCH-03
       expect(reasons).toHaveLength(8);
       expect(reasons).not.toContain('VACANCY_DELETED');
 
-      const stale = await api.remove(vacancyId, {
-        expectedVersion: 1,
-        applications: [entry(owned), entry(sourced)],
-      });
-      expect(stale.status).toBe(409);
-      expect((await problem(stale)).code).toBe('STALE_STATE');
+      for (const attempt of [
+        {
+          applications: [entry(owned), entry(sourced)],
+          readOnlyApplications: [],
+        },
+        { applications: [entry(owned)], readOnlyApplications: [] },
+        {
+          applications: [entry(owned)],
+          readOnlyApplications: [listedAs({ ...sourced, version: 9 })],
+        },
+        {
+          applications: [entry(owned)],
+          readOnlyApplications: [listedAs(sourced), listedAs(hidden)],
+        },
+      ]) {
+        const stale = await api.remove(vacancyId, {
+          expectedVersion: 1,
+          ...attempt,
+        });
+        expect(stale.status).toBe(409);
+        expect((await problem(stale)).code).toBe('STALE_STATE');
+      }
 
       const done = await api.remove(vacancyId, {
         expectedVersion: 1,
         applications: [
           entry(owned, { action: 'REJECT', reasonCode: 'DUPLICATE' }),
         ],
+        readOnlyApplications: [listedAs(sourced)],
       });
       expect(done.status).toBe(200);
       expect(await applicationRow(args, owned.id)).toMatchObject({
@@ -382,6 +432,106 @@ describe('POST /api/v1/vacancies/{id}/delete over HTTP [STORY-ARCH-03-1, ARCH-03
           closedBy: args.user.id,
         });
       expect(await counts(args, vacancyId)).toEqual({ NEW: 0, REJECTED: 3 });
+    });
+  });
+
+  it('closes a hidden application that appeared or changed after the preview without telling the Recruiter', async () => {
+    await fixture.run(async (args) => {
+      const w = await world(args);
+      const vacancyId = await ownVacancy(args, w);
+      const other = await addUser(args, 'RECRUITER', w.verticalId);
+      const make = async (ownerId: string) =>
+        addApplication(args, {
+          candidateId: await addCandidate(args, {
+            verticalId: w.verticalId,
+            sourcerId: ownerId,
+          }),
+          vacancyId,
+          verticalId: w.verticalId,
+          positionId: w.positionId,
+          ownerId,
+          sourcerId: ownerId,
+        });
+      const owned = await make(args.user.id);
+      const hidden = await make(other.id);
+      const api = routes(args, args.identity);
+      expect((await api.preview(vacancyId)).status).toBe(200);
+      await args.ctx.db
+        .update(schema.application)
+        .set({ version: 7 })
+        .where(eq(schema.application.id, hidden.id));
+      const added = await make(other.id);
+      await recountStageCounts(args.ctx.db);
+
+      const done = await api.remove(vacancyId, {
+        expectedVersion: 1,
+        applications: [entry(owned)],
+      });
+      expect(done.status).toBe(200);
+      for (const app of [owned, hidden, added])
+        expect(await applicationRow(args, app.id)).toMatchObject({
+          stage: 'REJECTED',
+          closedReasonCode: 'VACANCY_DELETED',
+        });
+      expect(await counts(args, vacancyId)).toEqual({ NEW: 0, REJECTED: 3 });
+    });
+  });
+
+  it('lets a Head Recruiter delete a vacancy whose application past NEW is already closed', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args);
+      const candidateId = await addCandidate(args, {
+        verticalId: s.verticalId,
+        sourcerId: args.user.id,
+      });
+      const closed = await addApplication(args, {
+        candidateId,
+        vacancyId: s.vacancyId,
+        verticalId: s.verticalId,
+        positionId: s.positionId,
+        ownerId: args.user.id,
+        sourcerId: args.user.id,
+        stage: 'REJECTED',
+        maxStageReached: 5,
+      });
+      await recountStageCounts(args.ctx.db);
+      const api = routes(args, s.head.identity);
+      expect((await api.preview(s.vacancyId)).status).toBe(200);
+      const done = await api.remove(s.vacancyId, {
+        expectedVersion: 1,
+        applications: s.apps.map((app) => entry(app)),
+      });
+      expect(done.status).toBe(200);
+      expect(await applicationRow(args, closed.id)).toMatchObject({
+        version: 1,
+        closedReasonCode: 'DUPLICATE',
+      });
+    });
+  });
+
+  it('offers the delete control only where the delete would not be refused', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args);
+      const api = routes(args, s.head.identity);
+      const offered = async () =>
+        ((await (await api.detail(s.vacancyId)).json()) as VacancyDetail)
+          .canDelete;
+      expect(await offered()).toBe(true);
+      const candidateId = await addCandidate(args, {
+        verticalId: s.verticalId,
+        sourcerId: args.user.id,
+      });
+      await addApplication(args, {
+        candidateId,
+        vacancyId: s.vacancyId,
+        verticalId: s.verticalId,
+        positionId: s.positionId,
+        ownerId: args.user.id,
+        sourcerId: args.user.id,
+        stage: 'POLYGRAPH',
+        maxStageReached: 5,
+      });
+      expect(await offered()).toBe(false);
     });
   });
 

@@ -81,6 +81,7 @@ export async function lockCandidatesInOrder(
 }
 
 export interface DeleteAccess {
+  readonly read: SQL;
   readonly write: SQL;
   readonly candidateRead: SQL;
 }
@@ -96,7 +97,8 @@ export async function lockActiveApplications(
       candidateId: application.candidateId,
       stage: application.stage,
       version: application.version,
-      decidable: sql<boolean>`coalesce(${access.write}, false) and exists (select 1 from ${candidate} where ${candidate.id} = ${application.candidateId} and ${access.candidateRead})`,
+      visible: sql<boolean>`coalesce(${access.read}, false) and exists (select 1 from ${candidate} where ${candidate.id} = ${application.candidateId} and ${access.candidateRead})`,
+      decidable: sql<boolean>`coalesce(${access.write}, false)`,
     })
     .from(application)
     .where(activeInVacancy(vacancyId))
@@ -107,7 +109,7 @@ export async function lockActiveApplications(
 export async function listDeletePreview(
   db: DbExecutor,
   vacancyId: string,
-  scopes: DeleteAccess & { readonly read: SQL },
+  access: DeleteAccess,
 ) {
   return db
     .select({
@@ -117,7 +119,7 @@ export async function listDeletePreview(
       candidateName: sql<string>`coalesce(${candidate.fullName}, '')`,
       ownerId: appUser.id,
       ownerName: appUser.fullName,
-      decidable: sql<boolean>`coalesce(${scopes.write}, false)`,
+      decidable: sql<boolean>`coalesce(${access.write}, false)`,
     })
     .from(application)
     .innerJoin(candidate, eq(candidate.id, application.candidateId))
@@ -126,8 +128,8 @@ export async function listDeletePreview(
       and(
         liveInVacancy(vacancyId),
         eq(application.stage, 'NEW'),
-        scopes.read,
-        scopes.candidateRead,
+        access.read,
+        access.candidateRead,
       ),
     )
     .orderBy(

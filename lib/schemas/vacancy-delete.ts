@@ -4,8 +4,6 @@ import { multilineText } from './reason';
 import { uuid } from './uuid';
 import { expectedVersion } from './vacancy';
 
-export const VACANCY_DELETE_APPLICATIONS_MAX = 5000;
-
 const reasonCode = z
   .string()
   .regex(/^[A-Z][A-Z0-9_]*$/)
@@ -33,6 +31,13 @@ export type VacancyDeleteDecision = z.output<
   typeof vacancyDeleteDecisionSchema
 >;
 
+const listedApplication = { applicationId: uuid, expectedVersion };
+
+const eachApplicationOnce = <T extends { applicationId: string }>(items: T[]) =>
+  new Set(items.map((item) => item.applicationId)).size === items.length;
+
+const duplicate = { message: 'duplicate_application' };
+
 export const deleteVacancySchema = z
   .object({
     expectedVersion,
@@ -40,22 +45,22 @@ export const deleteVacancySchema = z
       .array(
         z
           .object({
-            applicationId: uuid,
-            expectedVersion,
+            ...listedApplication,
             decision: vacancyDeleteDecisionSchema,
           })
           .strict(),
       )
-      .max(VACANCY_DELETE_APPLICATIONS_MAX)
-      .refine(
-        (items) =>
-          new Set(items.map((item) => item.applicationId)).size ===
-          items.length,
-        { message: 'duplicate_application' },
-      )
+      .refine(eachApplicationOnce, duplicate)
       .meta({
         description:
-          'One decision for every application the caller may decide (the response of the delete preview lists them with `decidable: true`), with its stored version. Applications the caller cannot read, or reads without owning them, are not listed and go to the talent pool automatically.',
+          'One decision for every application the delete preview lists with `decidable: true`, with its stored version.',
+      }),
+    readOnlyApplications: z
+      .array(z.object(listedApplication).strict())
+      .refine(eachApplicationOnce, duplicate)
+      .meta({
+        description:
+          'Every application the delete preview lists with `decidable: false`, with its stored version, so a change in a listed application is refused with 409 `STALE_STATE`. They go to the talent pool. Applications the caller cannot read are never listed here; they go to the pool too.',
       }),
   })
   .strict()

@@ -73,7 +73,12 @@ async function assertMayDelete(
   if (isDraftLike(row)) throw new ConflictError('VACANCY_IS_DRAFT');
 }
 
+const LOCK_ATTEMPTS = 3;
+
+class LockSetOutdated extends Error {}
+
 const accessOf = (auth: AuthContext) => ({
+  read: applicationReadWhere(auth),
   write: applicationWriteWhere(auth, 'application.reject.recruiting'),
   candidateRead: candidateReadWhere(auth),
 });
@@ -92,10 +97,7 @@ export async function previewVacancyDelete(
   if (await hasApplicationPastNew(ctx.db, id))
     throw new ConflictError('VACANCY_HAS_ACTIVE_APPLICATIONS');
   const [rows, rejectionReasons] = await Promise.all([
-    listDeletePreview(ctx.db, id, {
-      ...accessOf(ctx.auth),
-      read: applicationReadWhere(ctx.auth),
-    }),
+    listDeletePreview(ctx.db, id, accessOf(ctx.auth)),
     listOfferedRejectionReasons(ctx.db),
   ]);
   return {
@@ -157,7 +159,7 @@ export async function deleteVacancy(
   const now = ctx.clock.now();
   await consumeVacancyWriteLimit(ctx);
 
-  return ctx.db.transaction(async (tx) => {
+  const attemptDelete = async (tx: DbExecutor) => {
     const claim = await claimIdempotencyKey(tx, {
       userId: ctx.auth.userId,
       operation: OPERATION,
@@ -195,9 +197,9 @@ export async function deleteVacancy(
     await assertMayDelete(tx, auth, row);
     const applications = await lockActiveApplications(tx, id, accessOf(auth));
     if (applications.some(({ candidateId }) => !locked.has(candidateId)))
-      throw new ConflictError('STALE_STATE');
+      throw new LockSetOutdated();
 
-    const plan = planVacancyDelete(applications, body.applications);
+    const plan = planVacancyDelete(applications, body);
     if (plan.refusal) throw new ConflictError(plan.refusal);
     if (row.version !== body.expectedVersion)
       throw new ConflictError('STALE_STATE');
@@ -206,7 +208,7 @@ export async function deleteVacancy(
       await writeApplicationClose(ctx, tx, {
         id: close.applicationId,
         storedVersion: close.storedVersion,
-        expectedVersion: close.expectedVersion,
+        expectedVersion: close.storedVersion,
         stage: 'REJECTED',
         reasonCode: close.reasonCode,
         comment: close.comment,
@@ -241,5 +243,14 @@ export async function deleteVacancy(
       after: { deleted: true },
     });
     return { id };
-  });
+  };
+
+  for (let attempt = 1; attempt <= LOCK_ATTEMPTS; attempt += 1) {
+    try {
+      return await ctx.db.transaction(attemptDelete);
+    } catch (error) {
+      if (!(error instanceof LockSetOutdated)) throw error;
+    }
+  }
+  throw new ConflictError('STALE_STATE');
 }

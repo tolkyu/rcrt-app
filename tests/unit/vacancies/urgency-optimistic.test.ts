@@ -79,7 +79,6 @@ function setup() {
   return client;
 }
 
-/** A refetch result as the network cache write: not `manual`. */
 const refetched = (
   client: QueryClient,
   key: readonly unknown[],

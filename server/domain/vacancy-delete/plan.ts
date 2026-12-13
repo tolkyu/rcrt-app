@@ -7,19 +7,27 @@ export interface LockedApplication {
   readonly id: string;
   readonly version: number;
   readonly stage: Stage;
+  readonly visible: boolean;
   readonly decidable: boolean;
 }
 
-export interface SubmittedDecision {
+export interface ListedApplication {
   readonly applicationId: string;
   readonly expectedVersion: number;
+}
+
+export interface SubmittedDecision extends ListedApplication {
   readonly decision: VacancyDeleteDecision;
+}
+
+export interface SubmittedList {
+  readonly applications: readonly SubmittedDecision[];
+  readonly readOnlyApplications: readonly ListedApplication[];
 }
 
 export interface PlannedClose {
   readonly applicationId: string;
   readonly storedVersion: number;
-  readonly expectedVersion: number;
   readonly reasonCode: string;
   readonly comment: string | undefined;
 }
@@ -28,46 +36,52 @@ export type DeletePlan =
   | { readonly refusal: 'VACANCY_HAS_ACTIVE_APPLICATIONS' | 'STALE_STATE' }
   | { readonly refusal: null; readonly closes: readonly PlannedClose[] };
 
+function matches(
+  stored: readonly LockedApplication[],
+  submitted: readonly ListedApplication[],
+) {
+  const versions = new Map(
+    submitted.map((item) => [item.applicationId, item.expectedVersion]),
+  );
+  return (
+    versions.size === submitted.length &&
+    versions.size === stored.length &&
+    stored.every(({ id, version }) => versions.get(id) === version)
+  );
+}
+
 export function planVacancyDelete(
   applications: readonly LockedApplication[],
-  submitted: readonly SubmittedDecision[],
+  submitted: SubmittedList,
 ): DeletePlan {
   if (applications.some(({ stage }) => stage !== 'NEW'))
     return { refusal: 'VACANCY_HAS_ACTIVE_APPLICATIONS' };
-  const decidable = applications.filter(({ decidable: flag }) => flag);
-  const byId = new Map(submitted.map((item) => [item.applicationId, item]));
+  const listed = applications.filter(({ visible }) => visible);
   if (
-    byId.size !== submitted.length ||
-    byId.size !== decidable.length ||
-    decidable.some(({ id }) => !byId.has(id))
+    !matches(
+      listed.filter(({ decidable }) => decidable),
+      submitted.applications,
+    ) ||
+    !matches(
+      listed.filter(({ decidable }) => !decidable),
+      submitted.readOnlyApplications,
+    )
   )
     return { refusal: 'STALE_STATE' };
-  const closes: PlannedClose[] = [];
-  for (const application of applications) {
-    const choice = byId.get(application.id);
-    if (!choice) {
-      closes.push({
-        applicationId: application.id,
-        storedVersion: application.version,
-        expectedVersion: application.version,
-        reasonCode: VACANCY_DELETED_REASON,
-        comment: undefined,
-      });
-      continue;
-    }
-    if (choice.expectedVersion !== application.version)
-      return { refusal: 'STALE_STATE' };
-    closes.push({
-      applicationId: application.id,
-      storedVersion: application.version,
-      expectedVersion: choice.expectedVersion,
-      ...(choice.decision.action === 'POOL'
-        ? { reasonCode: VACANCY_DELETED_REASON, comment: undefined }
-        : {
-            reasonCode: choice.decision.reasonCode,
-            comment: choice.decision.comment,
-          }),
-    });
-  }
-  return { refusal: null, closes };
+  const decisions = new Map(
+    submitted.applications.map((item) => [item.applicationId, item.decision]),
+  );
+  return {
+    refusal: null,
+    closes: applications.map(({ id, version }) => {
+      const decision = decisions.get(id);
+      return {
+        applicationId: id,
+        storedVersion: version,
+        ...(decision?.action === 'REJECT'
+          ? { reasonCode: decision.reasonCode, comment: decision.comment }
+          : { reasonCode: VACANCY_DELETED_REASON, comment: undefined }),
+      };
+    }),
+  };
 }

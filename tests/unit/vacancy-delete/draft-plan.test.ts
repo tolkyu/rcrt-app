@@ -72,9 +72,12 @@ describe('vacancy delete draft [STORY-ARCH-03-1, D152]', () => {
     expect(choiceFor({ ...draft, custom: false }, first.id)).toBe(POOL_CHOICE);
   });
 
-  it('sends one decision per decidable application with its stored version and never the read-only ones', () => {
+  it('sends one decision per decidable application and echoes the read-only ones with their stored versions', () => {
     expect(toDeleteBody(preview, initialDraft())).toEqual({
       expectedVersion: 7,
+      readOnlyApplications: [
+        { applicationId: preview.applications[2]!.id, expectedVersion: 1 },
+      ],
       applications: [
         {
           applicationId: first.id,

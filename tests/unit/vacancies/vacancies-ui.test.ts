@@ -88,7 +88,6 @@ function mount(node: ReactElement) {
       locale: 'uk',
       timeZone: 'Europe/Kyiv',
       messages,
-      // A missing Ukrainian key must fail the test rather than render a key path.
       onError: (error) => {
         throw error;
       },
@@ -146,7 +145,6 @@ describe('VacanciesList [STORY-VAC-04-1, UI-04..07]', () => {
     const draft = within(table)
       .getByRole('link', { name: second.title })
       .closest('tr')!;
-    // Team Lead cell and the recruiters cell (an em dash with a screen-reader name) both say it.
     expect(
       within(draft).getAllByText(messages.vacancies.unassigned),
     ).toHaveLength(2);

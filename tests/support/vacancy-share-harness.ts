@@ -43,7 +43,6 @@ export const shareVacancy = (
   ...overrides,
 });
 
-/** A missing Ukrainian key must fail the test rather than render a key path. */
 export function mountInUk(node: ReactElement) {
   render(
     createElement(NextIntlClientProvider, {

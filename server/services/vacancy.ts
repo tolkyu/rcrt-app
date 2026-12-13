@@ -63,6 +63,7 @@ import { claimIdempotencyKey } from '../repositories/idempotency';
 import {
   findMaxStageRank,
   findVacancyForDelete,
+  hasApplicationPastNew,
 } from '../repositories/vacancy-delete';
 import { verticalExists } from '../repositories/vertical';
 import {
@@ -155,7 +156,7 @@ async function canDeleteVacancy(
   });
   if (draftLike || !hasAnyGrant(ctx.auth, 'vacancy.delete')) return false;
   if (coversVacancyDelete(ctx.auth, detail.vertical.id as VerticalId))
-    return true;
+    return !(await hasApplicationPastNew(db, detail.id));
   const row = await findVacancyForDelete(db, sql`true`, detail.id, false);
   return (
     row !== null &&

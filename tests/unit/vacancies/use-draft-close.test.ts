@@ -302,7 +302,6 @@ describe('useDraftClose: cancel [ux §6.3, §6.4, D113]', () => {
       expect((reasonField() as HTMLTextAreaElement).value).toBe('Дубль');
       expect(toast.success).not.toHaveBeenCalled();
       expect(leave.removed).not.toHaveBeenCalled();
-      // The button works again: this is the retry.
       expect(confirmCancel().getAttribute('aria-disabled')).not.toBe('true');
     },
   );

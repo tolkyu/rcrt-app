@@ -1,9 +1,9 @@
-// @vitest-environment jsdom
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import DeleteVacancyDialog from '@/components/vacancies/delete-vacancy-dialog';
+import { queryKeys } from '@/lib/query-keys';
 import messages from '@/messages/uk.json';
 import {
   ID,
@@ -54,7 +54,10 @@ const preview = (overrides: Record<string, unknown> = {}) => ({
     {
       id: A1,
       version: 1,
-      candidate: person('c0000001-0000-4000-8000-000000000000', 'Катерина Бойко'),
+      candidate: person(
+        'c0000001-0000-4000-8000-000000000000',
+        'Катерина Бойко',
+      ),
       owner: person('a0000001-0000-4000-8000-000000000000', 'Олена Рекрутер'),
       decidable: true,
     },
@@ -68,7 +71,10 @@ const preview = (overrides: Record<string, unknown> = {}) => ({
     {
       id: A3,
       version: 1,
-      candidate: person('c0000003-0000-4000-8000-000000000000', 'Петро Мельник'),
+      candidate: person(
+        'c0000003-0000-4000-8000-000000000000',
+        'Петро Мельник',
+      ),
       owner: person('a0000009-0000-4000-8000-000000000000', 'Інший Рекрутер'),
       decidable: false,
     },
@@ -76,16 +82,21 @@ const preview = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-function mount(onClose = vi.fn()) {
+function mount({ preview: inPane = false } = {}) {
+  const onClose = vi.fn();
   const view = mountTeam(
     createElement(DeleteVacancyDialog, {
       vacancy: vacancy({ canDelete: true }),
+      preview: inPane,
       onClose,
       onCloseAutoFocus: () => undefined,
     }),
   );
   return { ...view, onClose };
 }
+
+const posts = (api: ReturnType<typeof stubApi>) =>
+  api.calls.filter(({ method }) => method === 'POST');
 
 const confirm = () => screen.getByRole('button', { name: t.confirm });
 
@@ -113,22 +124,62 @@ describe('delete vacancy dialog [STORY-ARCH-03-1, D152]', () => {
     });
     const { onClose } = mount();
     await screen.findByTestId('delete-count');
-    const button = confirm();
-    await userEvent.dblClick(button);
+    await userEvent.dblClick(confirm());
     await waitFor(() =>
       expect(router.replace).toHaveBeenCalledWith('/vacancies'),
     );
-    const sent = api.calls.filter(({ method }) => method === 'POST');
+    await userEvent.click(confirm());
+    const sent = posts(api);
     expect(sent).toHaveLength(1);
     expect(sent[0]!.body).toEqual({
       expectedVersion: 4,
+      readOnlyApplications: [{ applicationId: A3, expectedVersion: 1 }],
       applications: [
         { applicationId: A1, expectedVersion: 1, decision: { action: 'POOL' } },
         { applicationId: A2, expectedVersion: 3, decision: { action: 'POOL' } },
       ],
     });
     expect(toast.success).toHaveBeenCalledWith(t.toast.done, expect.anything());
-    expect(onClose).toHaveBeenCalledWith('closed');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(confirm().getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('closes itself and stays on the list when the deletion starts in the preview pane', async () => {
+    stubApi({
+      [PREVIEW]: () => json(preview()),
+      [DELETE]: () => json({ id: ID }),
+    });
+    const { onClose } = mount({ preview: true });
+    await screen.findByTestId('delete-count');
+    await userEvent.click(confirm());
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith('closed'));
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no toast and does not navigate when the answer arrives after the dialog is gone, and still updates the cache', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const api = stubApi({
+      [PREVIEW]: () => json(preview()),
+      [DELETE]: () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    const { unmount, queryClient } = mount();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    await screen.findByTestId('delete-count');
+    await userEvent.click(confirm());
+    await waitFor(() => expect(posts(api)).toHaveLength(1));
+    unmount();
+    answer(json({ id: ID }));
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: queryKeys.candidatesAll(),
+      }),
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it('keeps the confirm button refused until a reject has a reason, and a comment where the reason needs one', async () => {
@@ -248,6 +299,7 @@ describe('delete vacancy dialog [STORY-ARCH-03-1, D152]', () => {
     expect(api.calls.find(({ method }) => method === 'POST')!.body).toEqual({
       expectedVersion: 4,
       applications: [],
+      readOnlyApplications: [],
     });
   });
 });

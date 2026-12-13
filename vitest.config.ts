@@ -26,6 +26,8 @@ const candidateDomTests = [
   'page-tree',
 ].map((name) => `tests/unit/candidates/${name}.test.ts`);
 
+const vacancyDomTests = ['tests/unit/vacancy-delete/dialog.test.ts'];
+
 export default defineConfig({
   oxc: { jsx: { runtime: 'automatic' } },
   resolve: {
@@ -48,6 +50,7 @@ export default defineConfig({
             ...configDefaults.exclude,
             'tests/unit/candidates/card/**',
             ...candidateDomTests,
+            ...vacancyDomTests,
           ],
         },
       },
@@ -66,6 +69,15 @@ export default defineConfig({
           name: 'unit-candidates-dom',
           environment: 'jsdom',
           include: candidateDomTests,
+          setupFiles: ['tests/unit/dom-setup.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'unit-vacancy-dom',
+          environment: 'jsdom',
+          include: vacancyDomTests,
           setupFiles: ['tests/unit/dom-setup.ts'],
         },
       },
