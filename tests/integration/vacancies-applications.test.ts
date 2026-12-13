@@ -142,27 +142,31 @@ beforeAll(async () => {
   await add('poly', 'POLYGRAPH', { owner: 'recB' });
   await add('probation', 'PROBATION');
   const transferred = await add('transferred', 'WITHDRAWN');
-  await writer
-    .update(schema.candidate)
-    .set({ verticalId: world.verticals.v2 })
-    .where(eq(schema.candidate.id, transferred.candidateId));
   await add('passed', 'PROBATION_PASSED');
   await add('failed', 'PROBATION_FAILED', { owner: 'recB', max: 7 });
-  await add('deleted', 'WITHDRAWN', {
-    candidate: {
+  const deleted = await add('deleted', 'WITHDRAWN');
+  await writer
+    .update(schema.candidate)
+    .set({
       deletedAt: now,
       deletedBy: world.users.admin,
       deleteReason: 'Fixture removal',
-    },
-  });
-  await add('purged', 'WITHDRAWN', {
-    candidate: { purgedAt: now, fullName: null, email: null },
-  });
+    })
+    .where(eq(schema.candidate.id, deleted.candidateId));
+  const purged = await add('purged', 'WITHDRAWN');
+  await writer
+    .update(schema.candidate)
+    .set({ purgedAt: now, fullName: null, email: null })
+    .where(eq(schema.candidate.id, purged.candidateId));
   const merged = await add('merged', 'WITHDRAWN');
   await writer
     .update(schema.candidate)
     .set({ mergedIntoId: transferred.candidateId })
     .where(eq(schema.candidate.id, merged.candidateId));
+  await writer
+    .update(schema.candidate)
+    .set({ verticalId: world.verticals.v2 })
+    .where(eq(schema.candidate.id, transferred.candidateId));
   await add('deletedApplication', 'NEW', {
     application: {
       deletedAt: now,
