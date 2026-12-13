@@ -1,5 +1,12 @@
 # PROGRESS
 
+## VAC-04-3 + VIS-03-1 candidates on the vacancy card — 2026-12-13
+
+- The vacancy card shows stage counts (mini-funnel) and the candidates the viewer may open, with «Активні / Завершені» tabs in the URL, cursor paging and empty, error and retry states. API: `GET /api/v1/vacancies/{id}/applications` and `/stage-counts`. A Recruiter reads a vacancy that holds an application he owns (D53, D157); the sourcer alone does not.
+- Fixed before merge: the D53 read also let such a Recruiter add candidates to that vacancy (`POST /applications` answered 201). `vacancyWorkWhere` keeps the read without the D53 arm and the create answers 403. Clone stays allowed by VAC-05-1 (read the source, create in the vertical).
+- Migration `0031_vacancy_application_activity` (partial index `(vacancy_id, last_activity_at DESC, id DESC)`). Plan test at 5 000 applications on one vacancy: a broad reader walks 26 rows instead of reading and sorting all of them (0.2 ms instead of 18 ms). For a scoped Recruiter the planner may still sort; the test checks the time budget only.
+- `/vacancies/[vacancyId]` initial JS 167.02 kB gzip (limit 180); `/candidates` 178.47 kB, candidate card 176.91 kB.
+
 ## D160 hired candidate is not reserve — 2026-12-09
 
 - Owner decision D160 (CAND-03, STORY-CAND-03-2): a candidate whose latest application ended `PROBATION_PASSED` is no longer «Резерв» and is not listed under «Лише резерв». `PROBATION_FAILED`, `REJECTED` and `WITHDRAWN` stay in the pool; a newer ended application returns the candidate to the pool, a soft-deleted one is ignored.
