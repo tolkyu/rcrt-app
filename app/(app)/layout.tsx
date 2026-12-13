@@ -15,7 +15,6 @@ import { getMe } from '@/server/services/me';
 import { requireSession } from './_lib/session';
 import { getVisibleVerticals } from './_lib/verticals';
 
-/** Client components below the shell read only these namespaces (perf plan §7: per-namespace messages). */
 const CLIENT_NAMESPACES = [
   'common',
   'shell',
@@ -46,9 +45,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const navIds = visibleNavItems(new Set(ctx.auth.grants.keys())).map(
     (item) => item.id,
   );
-  const clientMessages = Object.fromEntries(
-    CLIENT_NAMESPACES.map((namespace) => [namespace, messages[namespace]]),
-  );
+  const clientMessages = {
+    ...Object.fromEntries(
+      CLIENT_NAMESPACES.map((namespace) => [namespace, messages[namespace]]),
+    ),
+    candidates: { stages: messages.candidates?.stages },
+  };
 
   return (
     <NextIntlClientProvider

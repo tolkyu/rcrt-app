@@ -1,5 +1,6 @@
 'use client';
 
+import type { Ref } from 'react';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -10,8 +11,14 @@ import { APPLICATION_ROW_CLASS } from './vacancy-candidates-geometry';
 
 export function VacancyApplicationRow({
   item,
+  rowRef,
+  index,
+  setSize,
 }: {
   item: VacancyApplicationItem;
+  rowRef?: Ref<HTMLLIElement>;
+  index?: number;
+  setSize?: number;
 }) {
   const t = useTranslations('vacancies.candidates');
   const stages = useTranslations('candidates.stages');
@@ -22,7 +29,13 @@ export function VacancyApplicationRow({
   const nameClass =
     'text-foreground block min-w-0 font-semibold [overflow-wrap:anywhere]';
   return (
-    <li className="has-[a]:hover:bg-surface-muted has-[a:focus-visible]:bg-surface-muted relative">
+    <li
+      ref={rowRef}
+      data-index={index}
+      aria-posinset={index === undefined ? undefined : index + 1}
+      aria-setsize={setSize}
+      className="has-[a]:hover:bg-surface-muted has-[a:focus-visible]:bg-surface-muted relative"
+    >
       <div className={APPLICATION_ROW_CLASS}>
         <div className="flex min-w-0 items-center gap-2">
           {item.candidate.id ? (

@@ -25,14 +25,14 @@ export type CandidateCardAccessState =
       Closed,
       'reason' | 'clearFailed' | 'refreshFailed'
     >);
-interface Options {
-  candidateId: string;
+interface ReadOptions {
   grants: Me['grants'];
   readKeys: readonly QueryKey[];
   readIdentity?: string;
   clearLocal: () => void | Promise<void>;
   refresh: () => void | Promise<void>;
 }
+type Options = ReadOptions & { candidateId: string };
 const closedClients = new WeakMap<QueryClient, Map<string, Closed>>();
 const grantStamp = (grants: Me['grants']) =>
   JSON.stringify(
@@ -48,7 +48,7 @@ const grantStamp = (grants: Me['grants']) =>
       )
       .sort(),
   );
-const readStamp = (options: Options) =>
+const readStamp = (options: ReadOptions) =>
   JSON.stringify([
     options.readKeys.map(hashKey).sort(),
     options.readIdentity ?? '',
@@ -64,13 +64,13 @@ const denialOf = (error: unknown): Closed['reason'] | null =>
       : 'read'
     : null;
 
-class CardScope {
+class ReadScope {
   private active = false;
   private generation = 0;
   private desired = '';
   private committed = '';
   private grants: string | null = null;
-  private options: Options | null = null;
+  private options: ReadOptions | null = null;
   private closed: Closed | undefined;
   private cleared = false;
   private purging = false;
@@ -81,11 +81,13 @@ class CardScope {
     card: 'pending',
   };
   private keys: readonly QueryKey[] = [];
+  private readonly id: string;
   constructor(
     readonly client: QueryClient,
-    readonly id: string,
+    readonly root: QueryKey,
   ) {
-    this.closed = closedClients.get(client)?.get(id);
+    this.id = hashKey(root);
+    this.closed = closedClients.get(client)?.get(this.id);
     if (this.closed) this.state = { kind: 'unavailable', ...this.closed };
   }
   readonly snapshot = () => this.state;
@@ -118,7 +120,7 @@ class CardScope {
     for (const listener of this.listeners) listener();
   }
   private owned(key: QueryKey) {
-    return key[0] === 'candidate' && key[1] === this.id;
+    return this.root.every((part, index) => key[index] === part);
   }
   private purge(keys?: readonly QueryKey[]) {
     if (this.purging) return;
@@ -126,9 +128,7 @@ class CardScope {
     try {
       const cache = this.client.getQueryCache();
       const hashes = keys && new Set(keys.map(hashKey));
-      for (const query of cache.findAll({
-        queryKey: queryKeys.candidate(this.id),
-      })) {
+      for (const query of cache.findAll({ queryKey: this.root })) {
         if (hashes && !hashes.has(query.queryHash)) continue;
         query.destroy();
         query.setState({
@@ -209,7 +209,7 @@ class CardScope {
     }
     for (const query of this.client
       .getQueryCache()
-      .findAll({ queryKey: queryKeys.candidate(this.id) })) {
+      .findAll({ queryKey: this.root })) {
       const reason =
         query.state.status === 'error' && denialOf(query.state.error);
       if (reason) {
@@ -218,7 +218,8 @@ class CardScope {
       }
     }
     if (!this.enabled()) return;
-    const card = this.client.getQueryState(queryKeys.candidate(this.id));
+    const primary = this.options?.readKeys[0];
+    const card = primary && this.client.getQueryState(primary);
     this.update(
       card?.data !== undefined
         ? { kind: 'readable' }
@@ -228,7 +229,7 @@ class CardScope {
           },
     );
   }
-  configure(options: Options, grants: string, stamp: string) {
+  configure(options: ReadOptions, grants: string, stamp: string) {
     const previous = this.options;
     this.options = options;
     if (this.grants === null) this.grants = grants;
@@ -282,9 +283,19 @@ class CardScope {
 }
 
 export function useCandidateCardAccess(options: Options) {
+  return useReadAccess(
+    queryKeys.candidate(options.candidateId.toLowerCase()),
+    options,
+  );
+}
+
+export function useReadAccess(root: QueryKey, options: ReadOptions) {
   const client = useQueryClient();
-  const id = options.candidateId.toLowerCase();
-  const scope = useMemo(() => new CardScope(client, id), [client, id]);
+  const rootHash = hashKey(root);
+  const scope = useMemo(
+    () => new ReadScope(client, JSON.parse(rootHash) as QueryKey),
+    [client, rootHash],
+  );
   const grants = grantStamp(options.grants);
   const reads = readStamp(options);
   const stamp = JSON.stringify([grants, reads]);

@@ -21,10 +21,18 @@ export const queryKeys = {
     ['vacancy', id.toLowerCase(), 'content'] as const,
   vacancyAssignableRecruiters: (id: string) =>
     ['vacancy', id.toLowerCase(), 'assignable-recruiters'] as const,
-  vacancyStageCounts: (id: string): readonly [string, string, string] => [
+  vacancyApplicationsAll: (id: string): readonly [string, string, string] => [
     'vacancy',
     id.toLowerCase(),
-    'stage-counts',
+    'applications',
+  ],
+  vacancyStageCounts: (
+    id: string,
+  ): readonly [string, string, string, string] => [
+    'vacancy',
+    id.toLowerCase(),
+    'applications',
+    'counts',
   ],
   vacancyApplications: (
     id: string,

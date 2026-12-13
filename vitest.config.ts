@@ -27,7 +27,9 @@ const candidateDomTests = [
 ].map((name) => `tests/unit/candidates/${name}.test.ts`);
 
 const vacancyDomTests = [
+  'tests/unit/vacancies/applications-list.test.ts',
   'tests/unit/vacancies/candidates-presentation.test.ts',
+  'tests/unit/vacancies/candidates-section.test.ts',
 ];
 
 export default defineConfig({
