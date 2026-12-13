@@ -1,4 +1,14 @@
-import { and, asc, eq, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import type { DbExecutor } from '../db';
 import { appUser, application, candidate, vacancy } from '../db/schema';
@@ -26,6 +36,26 @@ export async function findVacancyForDelete(
     .where(and(eq(vacancy.id, vacancyId), isNull(vacancy.deletedAt), scope))
     .limit(1);
   const [row] = await (lock ? query.for('no key update') : query);
+  return row ?? null;
+}
+
+export async function findVacancyDeleteReplay(
+  db: DbExecutor,
+  input: { readonly id: string; readonly actorId: string; readonly scope: SQL },
+) {
+  const [row] = await db
+    .select(vacancyColumns)
+    .from(vacancy)
+    .where(
+      and(
+        eq(vacancy.id, input.id),
+        isNotNull(vacancy.deletedAt),
+        eq(vacancy.deletedBy, input.actorId),
+        eq(vacancy.deleteReason, 'vacancy_deleted'),
+        input.scope,
+      ),
+    )
+    .limit(1);
   return row ?? null;
 }
 

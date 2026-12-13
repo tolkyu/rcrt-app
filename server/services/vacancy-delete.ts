@@ -23,7 +23,10 @@ import {
   findVisibleVacancyOrThrow,
   vacancyReadWhere,
 } from '../authz/vacancy-scope';
-import type { RequestContext } from '../context/request-context';
+import {
+  loadAuthContext,
+  type RequestContext,
+} from '../context/request-context';
 import type { DbExecutor } from '../db';
 import { rejectReasonRefusal } from '../domain/pipeline/close-application';
 import { planVacancyDelete } from '../domain/vacancy-delete/plan';
@@ -32,6 +35,7 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  UnauthenticatedError,
   ValidationError,
 } from '../http/errors';
 import { uuidOf } from '../http/params';
@@ -44,6 +48,7 @@ import { updateVacancy } from '../repositories/vacancy';
 import {
   findMaxStageRank,
   findVacancyForDelete,
+  findVacancyDeleteReplay,
   hasApplicationPastNew,
   listActiveCandidateIds,
   listDeletePreview,
@@ -61,6 +66,13 @@ const DELETE_REASON = 'vacancy_deleted';
 function admit(ctx: RequestContext) {
   requirePermission(ctx.auth, 'vacancy.read');
   if (!hasAnyGrant(ctx.auth, 'vacancy.delete')) throw new ForbiddenError();
+}
+
+function admitCurrent(ctx: RequestContext) {
+  requirePermission(ctx.auth, 'vacancy.read');
+  if (ctx.auth.mfaWithheld.has('vacancy.delete'))
+    requirePermission(ctx.auth, 'vacancy.delete');
+  admit(ctx);
 }
 
 async function assertMayDelete(
@@ -146,16 +158,26 @@ async function reasonRefusals(
 }
 
 export async function deleteVacancy(
-  ctx: RequestContext,
+  request: RequestContext,
   rawId: string,
   body: DeleteVacancyInput,
   rawKey: string,
 ): Promise<{ id: string }> {
-  admit(ctx);
+  admit(request);
   const id = uuidOf(rawId);
   if (!id) throw new NotFoundError();
   const key = idempotencyKeySchema.parse(rawKey);
   const hash = requestHash({ vacancyId: id, ...body });
+  const refreshed = await loadAuthContext(
+    request.db,
+    request.identity,
+    request.clock,
+    { meta: { ...request, background: true } },
+  );
+  if (refreshed.userId !== request.auth.userId)
+    throw new UnauthenticatedError();
+  const ctx = { ...request, auth: refreshed };
+  admitCurrent(ctx);
   const now = ctx.clock.now();
   await consumeVacancyWriteLimit(ctx);
 
@@ -172,10 +194,22 @@ export async function deleteVacancy(
     if (claim.replayed) {
       if (claim.requestHash !== hash)
         throw new ConflictError('IDEMPOTENCY_KEY_REUSED');
-      return { id: claim.resourceId };
+      const { auth } = await lockAuthors(ctx, tx, []);
+      admitCurrent({ ...ctx, auth });
+      if (claim.resourceId !== id) throw new NotFoundError();
+      const stored = await findVacancyDeleteReplay(tx, {
+        id,
+        actorId: auth.userId,
+        scope: vacancyReadWhere(auth),
+      });
+      if (!stored) throw new NotFoundError();
+      await assertMayDelete(tx, auth, stored);
+      return { id };
     }
 
     const { auth } = await lockAuthors(ctx, tx, []);
+    admitCurrent({ ...ctx, auth });
+    const writeContext = { ...ctx, auth };
     const readable = vacancyReadWhere(auth);
     const first = await findVisibleVacancyOrThrow(auth, (scope) =>
       findVacancyForDelete(tx, scope, id, false),
@@ -205,7 +239,7 @@ export async function deleteVacancy(
       throw new ConflictError('STALE_STATE');
 
     for (const close of plan.closes)
-      await writeApplicationClose(ctx, tx, {
+      await writeApplicationClose(writeContext, tx, {
         id: close.applicationId,
         storedVersion: close.storedVersion,
         expectedVersion: close.storedVersion,
@@ -221,13 +255,13 @@ export async function deleteVacancy(
       { status: row.status, version: row.version },
       {
         deletedAt: now,
-        deletedBy: ctx.auth.userId,
+        deletedBy: auth.userId,
         deleteReason: DELETE_REASON,
       },
       now,
     );
     if (!applied) throw new ConflictError('STALE_STATE');
-    await appendEvent(tx, ctx, {
+    await appendEvent(tx, writeContext, {
       type: 'vacancy.deleted',
       subjectType: 'vacancy',
       subjectId: id,
@@ -235,7 +269,7 @@ export async function deleteVacancy(
       vacancyId: id,
       payload: {},
     });
-    await writeAudit(tx, ctx, {
+    await writeAudit(tx, writeContext, {
       action: 'vacancy.deleted',
       entityType: 'vacancy',
       entityId: id,
