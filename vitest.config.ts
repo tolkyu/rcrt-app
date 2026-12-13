@@ -25,7 +25,11 @@ const candidateDomTests = [
   'view-generation',
   'page-tree',
 ].map((name) => `tests/unit/candidates/${name}.test.ts`);
-const searchDomTests = ['tests/unit/shell/global-search-lifetime.test.ts'];
+const searchDomTests = [
+  'tests/unit/shell/global-search-lifetime.test.ts',
+  'tests/unit/shell/global-search-chunk.test.ts',
+  'tests/unit/shell/global-search-loading.test.ts',
+];
 
 export default defineConfig({
   oxc: { jsx: { runtime: 'automatic' } },

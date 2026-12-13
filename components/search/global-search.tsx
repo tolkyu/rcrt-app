@@ -5,12 +5,15 @@ import { useTranslations } from 'next-intl';
 import {
   lazy,
   Suspense,
+  useCallback,
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { LoadBoundary } from '@/components/ui/load-boundary';
+import { lastFocusedElement } from '@/lib/last-focus';
 import type { Me } from '@/lib/schemas/me';
 import { SearchLoadFailed, SearchLoading } from './search-states';
 
@@ -50,6 +53,26 @@ export function GlobalSearch({
   const [opened, setOpened] = useState<string | null>(null);
   if (opened !== null && opened !== scopeKey) setOpened(null);
   const open = opened === scopeKey;
+  const opener = useRef<HTMLElement | null>(null);
+  const openSearch = useCallback(
+    (trigger?: HTMLElement) => {
+      if (open) return;
+      const active = document.activeElement;
+      opener.current =
+        trigger ??
+        (active instanceof HTMLElement && active !== document.body
+          ? active
+          : lastFocusedElement());
+      setOpened(scopeKey);
+    },
+    [open, scopeKey],
+  );
+  useEffect(() => {
+    if (open) return;
+    const target = opener.current;
+    opener.current = null;
+    if (target?.isConnected) target.focus();
+  }, [open]);
   const [Palette, setPalette] = useState(createPalette);
   const mac = useSyncExternalStore(
     subscribeNothing,
@@ -72,11 +95,11 @@ export function GlobalSearch({
       if (insideOtherModal()) return;
       event.preventDefault();
       preload();
-      setOpened(scopeKey);
+      openSearch();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [scopeKey]);
+  }, [openSearch]);
 
   return (
     <>
@@ -89,7 +112,7 @@ export function GlobalSearch({
         aria-keyshortcuts="Control+K Meta+K"
         onPointerDown={preload}
         onFocus={preload}
-        onClick={() => setOpened(scopeKey)}
+        onClick={(event) => openSearch(event.currentTarget)}
       >
         <Search className="size-5" aria-hidden="true" />
       </Button>
@@ -100,7 +123,7 @@ export function GlobalSearch({
         onPointerEnter={preload}
         onPointerDown={preload}
         onFocus={preload}
-        onClick={() => setOpened(scopeKey)}
+        onClick={(event) => openSearch(event.currentTarget)}
         className="border-border bg-surface-muted text-muted-foreground hover:bg-surface-muted/70 hidden h-10 w-80 items-center gap-2 rounded-lg border px-3 text-sm xl:flex"
       >
         <Search className="size-4 shrink-0" aria-hidden="true" />
@@ -122,7 +145,9 @@ export function GlobalSearch({
           }
           onError={() => setPalette(createPalette)}
         >
-          <Suspense fallback={<SearchLoading />}>
+          <Suspense
+            fallback={<SearchLoading onClose={() => setOpened(null)} />}
+          >
             <Palette
               key={scopeKey}
               onClose={() => setOpened(null)}
