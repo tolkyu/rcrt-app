@@ -104,6 +104,8 @@ const INDEXES: Record<string, string> = {
     'btree (sourcer_id, created_at DESC, id DESC, candidate_id) WHERE (deleted_at IS NULL)',
   application_team_lead_idx:
     'btree (team_lead_id, candidate_id) WHERE ((deleted_at IS NULL) AND (max_stage_reached >= 3))',
+  application_vacancy_activity_idx:
+    'btree (vacancy_id, last_activity_at DESC, id DESC) WHERE (deleted_at IS NULL)',
   application_vacancy_stage_idx:
     'btree (vacancy_id, stage, stage_entered_at DESC, id DESC) WHERE (deleted_at IS NULL)',
   application_vertical_stage_idx:
@@ -280,7 +282,7 @@ describe('C1 query plans at PERF-01 volume [ADR-021 gate, SEC-POS-01]', () => {
         ],
         vacancy: [
           `exists (select from app.application a where ${open} and a.vacancy_id = ${vacancy})`,
-          'application_vacancy_stage_idx',
+          ['application_vacancy_stage_idx', 'application_vacancy_activity_idx'],
         ],
         vertical: [
           `c.vertical_id = ${V}`,
