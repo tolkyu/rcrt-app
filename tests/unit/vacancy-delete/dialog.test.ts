@@ -1,9 +1,10 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import DeleteVacancyDialog from '@/components/vacancies/delete-vacancy-dialog';
 import { queryKeys } from '@/lib/query-keys';
+import type { Me } from '@/lib/schemas/me';
 import messages from '@/messages/uk.json';
 import {
   ID,
@@ -302,4 +303,238 @@ describe('delete vacancy dialog [STORY-ARCH-03-1, D152]', () => {
       readOnlyApplications: [],
     });
   });
+});
+
+const CANDIDATE = 'Катерина Бойко';
+const ME: Me = {
+  user: {
+    id: 'a0000001-0000-4000-8000-000000000000',
+    email: 'head@demo',
+    fullName: 'Олена Рекрутер',
+    timezone: 'Europe/Kyiv',
+  },
+  roles: [],
+  mfaRequired: false,
+  grants: [
+    {
+      permission: 'vacancy.delete',
+      scope: 'GLOBAL',
+      stage: null,
+      verticalIds: null,
+    },
+  ],
+};
+
+async function openOverrides() {
+  await screen.findByTestId('delete-count');
+  await userEvent.click(screen.getByRole('button', { name: t.customize }));
+  expect(await screen.findByText(CANDIDATE)).toBeTruthy();
+}
+
+function expectNoProtectedData(queryClient: ReturnType<typeof mount>['queryClient']) {
+  expect(screen.queryByText(CANDIDATE)).toBeNull();
+  expect(screen.queryByText('Петро Мельник')).toBeNull();
+  expect(screen.queryByText(/Олена Рекрутер/)).toBeNull();
+  expect(screen.queryByTestId('delete-count')).toBeNull();
+  expect(
+    JSON.stringify(
+      queryClient
+        .getQueryCache()
+        .findAll({ queryKey: queryKeys.vacancyDeletePreview(ID) })
+        .map((query) => query.state.data ?? null),
+    ),
+  ).not.toContain(CANDIDATE);
+}
+
+const refetchPreview = (queryClient: ReturnType<typeof mount>['queryClient']) =>
+  act(async () => {
+    await queryClient.refetchQueries({
+      queryKey: queryKeys.vacancyDeletePreview(ID),
+    });
+  });
+
+describe('delete dialog loses access [ARCH-03, N1]', () => {
+  it.each([
+    [403, 'FORBIDDEN', t.error.forbidden],
+    [404, 'NOT_FOUND', t.error.gone],
+    [401, 'MFA_REQUIRED', t.error.mfaRequired],
+  ] as const)(
+    'drops names and decisions after a background %i %s and offers no retry',
+    async (status, code, message) => {
+      let denied = false;
+      const api = stubApi({
+        [PREVIEW]: () => (denied ? problem(status, code) : json(preview())),
+      });
+      const { queryClient, onClose } = mount();
+      await openOverrides();
+      denied = true;
+      await refetchPreview(queryClient);
+      expect(await screen.findByText(message)).toBeTruthy();
+      expectNoProtectedData(queryClient);
+      expect(screen.queryByRole('button', { name: t.retry })).toBeNull();
+      await userEvent.click(confirm());
+      expect(posts(api)).toHaveLength(0);
+      expect(onClose).not.toHaveBeenCalled();
+      denied = false;
+      await refetchPreview(queryClient);
+      expectNoProtectedData(queryClient);
+    },
+  );
+
+  it('rechecks the card after a 404 and leaves it alone after an action-only 403', async () => {
+    for (const [status, rechecks] of [
+      [403, false],
+      [404, true],
+    ] as const) {
+      let denied = false;
+      stubApi({
+        [PREVIEW]: () =>
+          denied ? problem(status, 'DENIED') : json(preview()),
+      });
+      const { queryClient, unmount } = mount();
+      queryClient.setQueryData(queryKeys.vacancy(ID), vacancy());
+      await screen.findByTestId('delete-count');
+      denied = true;
+      await refetchPreview(queryClient);
+      await waitFor(() =>
+        expect(screen.queryByTestId('delete-count')).toBeNull(),
+      );
+      expect(queryClient.getQueryData(queryKeys.vacancy(ID))).toBeDefined();
+      expect(
+        queryClient.getQueryState(queryKeys.vacancy(ID))!.isInvalidated,
+      ).toBe(rechecks);
+      unmount();
+    }
+  });
+
+  it.each([
+    ['another actor', { user: { ...ME.user, id: A1 } }],
+    ['other grants', { grants: [] }],
+  ] as const)('closes and drops the data for %s', async (_name, change) => {
+    stubApi({ [PREVIEW]: () => json(preview()) });
+    const { queryClient, onClose } = mount();
+    queryClient.setQueryData(queryKeys.me(), ME);
+    await openOverrides();
+    act(() => {
+      queryClient.setQueryData(queryKeys.me(), { ...ME, ...change });
+    });
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(null));
+    expectNoProtectedData(queryClient);
+  });
+
+  it('closes and drops the data when the session ends', async () => {
+    let lost = false;
+    stubApi({
+      [PREVIEW]: () =>
+        lost ? problem(401, 'UNAUTHENTICATED') : json(preview()),
+    });
+    const { queryClient, onClose } = mount();
+    await openOverrides();
+    lost = true;
+    await refetchPreview(queryClient);
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(null));
+    expectNoProtectedData(queryClient);
+  });
+
+  it('keeps a held preview answer out after the access changed', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    stubApi({
+      [PREVIEW]: () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    const { queryClient, onClose } = mount();
+    queryClient.setQueryData(queryKeys.me(), ME);
+    await screen.findByText(t.loading);
+    act(() => {
+      queryClient.setQueryData(queryKeys.me(), { ...ME, grants: [] });
+    });
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(null));
+    await act(async () => {
+      answer(json(preview()));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expectNoProtectedData(queryClient);
+  });
+
+  it('drops the data when the delete itself is refused', async () => {
+    stubApi({
+      [PREVIEW]: () => json(preview()),
+      [DELETE]: () => problem(403, 'FORBIDDEN'),
+    });
+    const { queryClient } = mount();
+    await openOverrides();
+    await userEvent.click(confirm());
+    expect(await screen.findByText(t.error.forbidden)).toBeTruthy();
+    expectNoProtectedData(queryClient);
+  });
+
+  it('shows no late toast and does not navigate after the access changed', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const api = stubApi({
+      [PREVIEW]: () => json(preview()),
+      [DELETE]: () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    const { queryClient, onClose } = mount();
+    queryClient.setQueryData(queryKeys.me(), ME);
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    await screen.findByTestId('delete-count');
+    await userEvent.click(confirm());
+    await waitFor(() => expect(posts(api)).toHaveLength(1));
+    act(() => {
+      queryClient.setQueryData(queryKeys.me(), { ...ME, grants: [] });
+    });
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(null));
+    answer(json({ id: ID }));
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: queryKeys.candidatesAll(),
+      }),
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('delete dialog explains a blocked confirm [ARCH-03]', () => {
+  const describedText = () => {
+    const id = confirm().getAttribute('aria-describedby');
+    return id ? document.getElementById(id)?.textContent : null;
+  };
+
+  it('names the missing reason and then the missing comment', async () => {
+    stubApi({ [PREVIEW]: () => json(preview()) });
+    mount();
+    await screen.findByTestId('delete-count');
+    await userEvent.click(screen.getByRole('radio', { name: t.reject }));
+    expect(describedText()).toBe(t.blocker.reason);
+    await userEvent.click(
+      screen.getByRole('combobox', { name: new RegExp(`^${t.reasonLabel}`) }),
+    );
+    await userEvent.click(await screen.findByRole('option', { name: 'Інше' }));
+    expect(describedText()).toBe(t.blocker.comment);
+    await userEvent.type(
+      screen.getByRole('textbox', { name: new RegExp(`^${t.commentLabel}`) }),
+      'Бюджет',
+    );
+    expect(confirm().getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it.each([
+    [404, 'NOT_FOUND', t.error.gone],
+    [403, 'FORBIDDEN', t.error.forbidden],
+    [401, 'MFA_REQUIRED', t.error.mfaRequired],
+  ] as const)(
+    'shows the own message without retry when the preview answers %i',
+    async (status, code, message) => {
+      stubApi({ [PREVIEW]: () => problem(status, code) });
+      mount();
+      expect(await screen.findByText(message)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: t.retry })).toBeNull();
+    },
+  );
 });
