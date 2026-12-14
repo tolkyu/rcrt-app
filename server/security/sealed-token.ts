@@ -9,6 +9,9 @@ import {
 const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 
+export const sealedTokenLength = (bodyBytes: number) =>
+  Math.ceil(((NONCE_BYTES + bodyBytes + TAG_BYTES) * 4) / 3);
+
 const tokenKey = (secret: string, label: string) =>
   createHmac('sha256', secret).update(label).digest();
 

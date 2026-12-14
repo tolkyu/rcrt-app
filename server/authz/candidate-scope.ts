@@ -6,11 +6,14 @@ import {
   like,
   ne,
   notLike,
+  notInArray,
   or,
   sql,
   type SQL,
 } from 'drizzle-orm';
 import { z } from 'zod';
+import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
+import type { VacancyApplicationState } from '../../lib/schemas/vacancy-application';
 import type { ParsedCandidateSearch } from '../../lib/candidate-search';
 import { containsPattern } from '../../lib/candidate-search';
 import { historyTypes } from '../../lib/candidate-history';
@@ -41,32 +44,36 @@ const applicationRule = {
 
 const inCandidateVertical = sql`${application.verticalId} = (select cv.vertical_id from ${candidate} cv where cv.id = ${application.candidateId})`;
 
-const applicationScope = {
-  resource: 'application',
-  VERTICAL: (args) =>
-    and(
-      inArray(application.verticalId, verticalsOf(args)),
-      inCandidateVertical,
-    )!,
-  OWN: (args) =>
-    and(
-      inArray(application.verticalId, verticalsOf(args)),
-      inCandidateVertical,
-      applicationRule.OWN(args),
-    )!,
-  VERTICAL_FROM_STAGE: (args) =>
-    and(
-      inArray(application.verticalId, verticalsOf(args)),
-      inCandidateVertical,
-      applicationRule.VERTICAL_FROM_STAGE(args),
-    )!,
-  SUBMITTED_TO_ME: (args) =>
-    and(
-      inArray(application.verticalId, verticalsOf(args)),
-      inCandidateVertical,
-      applicationRule.SUBMITTED_TO_ME(args),
-    )!,
-} satisfies ScopeAdapter<'application'>;
+const applicationScopeWhen = (reach: SQL) =>
+  ({
+    resource: 'application',
+    VERTICAL: (args) =>
+      and(inArray(application.verticalId, verticalsOf(args)), reach)!,
+    OWN: (args) =>
+      and(
+        inArray(application.verticalId, verticalsOf(args)),
+        reach,
+        applicationRule.OWN(args),
+      )!,
+    VERTICAL_FROM_STAGE: (args) =>
+      and(
+        inArray(application.verticalId, verticalsOf(args)),
+        reach,
+        applicationRule.VERTICAL_FROM_STAGE(args),
+      )!,
+    SUBMITTED_TO_ME: (args) =>
+      and(
+        inArray(application.verticalId, verticalsOf(args)),
+        reach,
+        applicationRule.SUBMITTED_TO_ME(args),
+      )!,
+  }) satisfies ScopeAdapter<'application'>;
+
+const applicationScope = applicationScopeWhen(inCandidateVertical);
+
+const vacancyApplicationScope = applicationScopeWhen(
+  sql`(${inCandidateVertical} or ${application.closedAt} is not null)`,
+);
 
 const applicationWriteScope = {
   ...applicationScope,
@@ -204,6 +211,34 @@ export function applicationReadWhere(ctx: AuthContext): SQL {
     isNull(application.deletedAt),
     scopeWhere(ctx, 'application.read', applicationScope),
   )!;
+}
+
+export function vacancyApplicationReadWhere(ctx: AuthContext): SQL {
+  return and(
+    isNull(application.deletedAt),
+    scopeWhere(ctx, 'application.read', vacancyApplicationScope),
+  )!;
+}
+
+export function vacancyApplicationStateWhere(
+  state: VacancyApplicationState,
+): SQL {
+  return state === 'active'
+    ? inArray(application.stage, [...ACTIVE_APPLICATION_STAGES])
+    : notInArray(application.stage, [...ACTIVE_APPLICATION_STAGES]);
+}
+
+export function readsWholeVacancyApplications(
+  ctx: AuthContext,
+  verticalId: string,
+): boolean {
+  return (ctx.grants.get('application.read') ?? []).some(
+    ({ scope, verticalIds }) =>
+      scope.kind === 'GLOBAL' ||
+      (scope.kind === 'VERTICAL' &&
+        verticalIds !== 'ALL' &&
+        verticalIds.some((id) => id === verticalId)),
+  );
 }
 
 export function applicationWriteWhere(
