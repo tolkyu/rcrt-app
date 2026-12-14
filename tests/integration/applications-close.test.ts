@@ -21,6 +21,7 @@ import {
   getVacancyStageCounts,
   listVacancyApplicationPage,
 } from '../../server/services/vacancy-application';
+import { listVacancyHistoryPage } from '../../server/services/vacancy-history';
 import {
   addCandidate,
   addUser,
@@ -237,6 +238,11 @@ describe('POST /api/v1/applications/{id}/reject and /withdraw over HTTP [STORY-C
       expect(active.items).toHaveLength(2);
       expect(counted.closed).toBe(closed.items.length);
       expect(closed.items).toHaveLength(2);
+      const history = await listVacancyHistoryPage(ctx, w.vacancyId, {});
+      expect(history.items.map(({ type }) => type).sort()).toEqual([
+        ...Array<string>(4).fill('application.created'),
+        ...Array<string>(2).fill('application.stage_changed'),
+      ]);
     });
   });
 

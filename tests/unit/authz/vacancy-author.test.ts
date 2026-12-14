@@ -404,6 +404,7 @@ describe('vacancy read paths cannot bypass the draft rule [D92]', () => {
     'server/repositories/candidate-history.ts',
     'server/repositories/user.ts',
     'server/repositories/vacancy-cancel-reason.ts',
+    'server/repositories/vacancy-history.ts',
   ];
   const EVENT_TABLE =
     /import\s*\{[^}]*(?:entityEvent|changeFeed)[^}]*\}\s*from\s*'[^']*db\/schema'|schema\.(?:entityEvent|changeFeed)/;

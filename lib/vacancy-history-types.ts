@@ -1,0 +1,24 @@
+export const VACANCY_HISTORY_PAGE_SIZE = 30;
+
+export const VACANCY_SUBJECT_EVENT_TYPES = [
+  'vacancy.created',
+  'vacancy.updated',
+  'vacancy.status_changed',
+  'vacancy.urgency_changed',
+  'vacancy.team_lead_assigned',
+  'vacancy.recruiter_assigned',
+  'vacancy.recruiter_unassigned',
+  'vacancy.deleted',
+] as const;
+
+export const APPLICATION_SUBJECT_EVENT_TYPES = [
+  'application.created',
+  'application.stage_changed',
+] as const;
+
+export const VACANCY_HISTORY_EVENT_TYPES = [
+  ...VACANCY_SUBJECT_EVENT_TYPES,
+  ...APPLICATION_SUBJECT_EVENT_TYPES,
+] as const;
+export type VacancyHistoryEventType =
+  (typeof VACANCY_HISTORY_EVENT_TYPES)[number];

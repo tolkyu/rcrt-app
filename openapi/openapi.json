@@ -2973,6 +2973,530 @@
         "required": ["expectedVersion"],
         "additionalProperties": false
       },
+      "VacancyHistoryPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/VacancyHistoryEvent" },
+            "maxItems": 30
+          },
+          "nextCursor": { "type": ["string", "null"] }
+        },
+        "required": ["items", "nextCursor"]
+      },
+      "VacancyHistoryEvent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": {
+                "type": "string",
+                "enum": ["vacancy.created", "vacancy.deleted"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": { "type": "string", "enum": ["vacancy.updated"] },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "fields": {
+                    "type": "array",
+                    "items": { "type": "string", "maxLength": 40 },
+                    "maxItems": 20
+                  },
+                  "changes": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "field": { "type": "string", "enum": ["title"] },
+                            "old": {
+                              "type": "string",
+                              "minLength": 2,
+                              "maxLength": 200
+                            },
+                            "new": { "type": "string" }
+                          },
+                          "required": ["field", "old", "new"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "field": {
+                              "type": "string",
+                              "enum": ["positionId"]
+                            },
+                            "old": {
+                              "type": ["string", "null"],
+                              "format": "uuid"
+                            },
+                            "new": {
+                              "type": ["string", "null"],
+                              "format": "uuid"
+                            }
+                          },
+                          "required": ["field", "old", "new"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "field": {
+                              "type": "string",
+                              "enum": ["headcount"]
+                            },
+                            "old": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100
+                            },
+                            "new": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100
+                            }
+                          },
+                          "required": ["field", "old", "new"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "field": {
+                              "type": "string",
+                              "enum": ["seniority"]
+                            },
+                            "old": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": ["Джуніор", "Мідл", "Сеніор", "Лід"]
+                                },
+                                {
+                                  "type": "string",
+                                  "enum": ["JUNIOR", "MIDDLE", "SENIOR", "LEAD"]
+                                },
+                                { "type": "null" }
+                              ]
+                            },
+                            "new": {
+                              "type": ["string", "null"],
+                              "enum": ["Джуніор", "Мідл", "Сеніор", "Лід", null]
+                            }
+                          },
+                          "required": ["field", "old", "new"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "field": {
+                              "type": "string",
+                              "enum": ["workFormat"]
+                            },
+                            "old": {
+                              "type": ["string", "null"],
+                              "enum": ["REMOTE", "OFFICE", "HYBRID", null]
+                            },
+                            "new": {
+                              "type": ["string", "null"],
+                              "enum": ["REMOTE", "OFFICE", "HYBRID", null]
+                            }
+                          },
+                          "required": ["field", "old", "new"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "field": {
+                              "type": "string",
+                              "enum": ["employmentType"]
+                            },
+                            "old": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "Повна зайнятість",
+                                    "Часткова зайнятість",
+                                    "Проєктна зайнятість"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "enum": ["FULL_TIME", "PART_TIME", "PROJECT"]
+                                },
+                                { "type": "null" }
+                              ]
+                            },
+                            "new": {
+                              "type": ["string", "null"],
+                              "enum": [
+                                "Повна зайнятість",
+                                "Часткова зайнятість",
+                                "Проєктна зайнятість",
+                                null
+                              ]
+                            }
+                          },
+                          "required": ["field", "old", "new"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "field": { "type": "string", "enum": ["location"] },
+                            "old": {
+                              "type": ["string", "null"],
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "new": { "type": ["string", "null"] }
+                          },
+                          "required": ["field", "old", "new"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "field": { "type": "string", "enum": ["salary"] },
+                            "old": {
+                              "type": "object",
+                              "properties": {
+                                "minMinor": {
+                                  "type": ["string", "null"],
+                                  "pattern": "^(?:0|[1-9]\\d{0,14})$"
+                                },
+                                "maxMinor": {
+                                  "type": ["string", "null"],
+                                  "pattern": "^(?:0|[1-9]\\d{0,14})$"
+                                },
+                                "currency": {
+                                  "type": ["string", "null"],
+                                  "pattern": "^[A-Z]{3}$"
+                                }
+                              },
+                              "required": ["minMinor", "maxMinor", "currency"],
+                              "additionalProperties": false
+                            },
+                            "new": {
+                              "type": "object",
+                              "properties": {
+                                "minMinor": {
+                                  "type": ["string", "null"],
+                                  "pattern": "^(?:0|[1-9]\\d{0,14})$"
+                                },
+                                "maxMinor": {
+                                  "type": ["string", "null"],
+                                  "pattern": "^(?:0|[1-9]\\d{0,14})$"
+                                },
+                                "currency": {
+                                  "type": ["string", "null"],
+                                  "enum": ["USD", "EUR", "UAH", null]
+                                }
+                              },
+                              "required": ["minMinor", "maxMinor", "currency"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": ["field", "old", "new"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "field": {
+                              "type": "string",
+                              "enum": ["probationDays"]
+                            },
+                            "old": {
+                              "type": "integer",
+                              "minimum": 30,
+                              "maximum": 90
+                            },
+                            "new": {
+                              "type": "integer",
+                              "minimum": 30,
+                              "maximum": 90
+                            }
+                          },
+                          "required": ["field", "old", "new"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "maxItems": 9
+                  },
+                  "positions": {
+                    "type": "object",
+                    "additionalProperties": { "type": "string" }
+                  }
+                },
+                "required": ["fields"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": { "type": "string", "enum": ["vacancy.status_changed"] },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "enum": ["DRAFT", "OPEN", "ON_HOLD", "FILLED", "CANCELLED"]
+                  },
+                  "to": {
+                    "type": "string",
+                    "enum": ["DRAFT", "OPEN", "ON_HOLD", "FILLED", "CANCELLED"]
+                  },
+                  "reason": { "type": "string" }
+                },
+                "required": ["from", "to"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": { "type": "string", "enum": ["vacancy.urgency_changed"] },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "from": { "type": "string", "enum": ["NORMAL", "URGENT"] },
+                  "to": { "type": "string", "enum": ["NORMAL", "URGENT"] }
+                },
+                "required": ["from", "to"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "vacancy.team_lead_assigned",
+                  "vacancy.recruiter_unassigned"
+                ]
+              },
+              "data": {
+                "type": "object",
+                "properties": { "user": { "type": ["string", "null"] } },
+                "required": ["user"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": {
+                "type": "string",
+                "enum": ["vacancy.recruiter_assigned"]
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "user": { "type": ["string", "null"] },
+                  "how": {
+                    "type": "string",
+                    "enum": ["SELF", "MANAGER", "CREATOR"]
+                  }
+                },
+                "required": ["user", "how"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": { "type": "string", "enum": ["application.created"] },
+              "candidate": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "applicationId": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" }
+                },
+                "required": ["id", "applicationId", "fullName"],
+                "description": "Null when the candidate is removed, merged away or not readable by the caller."
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "sourceType": {
+                    "type": "string",
+                    "enum": ["DIRECT", "POSITION", "ROUTED"]
+                  }
+                },
+                "required": ["sourceType"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type", "candidate"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": {
+                "type": "string",
+                "enum": ["application.stage_changed"]
+              },
+              "candidate": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "applicationId": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" }
+                },
+                "required": ["id", "applicationId", "fullName"],
+                "description": "Null when the candidate is removed, merged away or not readable by the caller."
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "enum": [
+                      "NEW",
+                      "IN_WORK",
+                      "SUBMITTED_TO_TL",
+                      "TL_INTERVIEW",
+                      "POLYGRAPH",
+                      "OFFER",
+                      "PROBATION",
+                      "PROBATION_PASSED",
+                      "REJECTED",
+                      "WITHDRAWN",
+                      "PROBATION_FAILED"
+                    ]
+                  },
+                  "to": {
+                    "type": "string",
+                    "enum": [
+                      "NEW",
+                      "IN_WORK",
+                      "SUBMITTED_TO_TL",
+                      "TL_INTERVIEW",
+                      "POLYGRAPH",
+                      "OFFER",
+                      "PROBATION",
+                      "PROBATION_PASSED",
+                      "REJECTED",
+                      "WITHDRAWN",
+                      "PROBATION_FAILED"
+                    ]
+                  }
+                },
+                "required": ["from", "to"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type", "candidate"]
+          }
+        ]
+      },
       "PublishDraft": {
         "type": "object",
         "properties": {
@@ -9330,6 +9854,69 @@
           },
           "429": {
             "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vacancies/{vacancyId}/history": {
+      "get": {
+        "operationId": "getVacancyHistory",
+        "summary": "Vacancy timeline, newest first, 30 per page: vacancy events and events of the applications the caller may open. A vacancy the caller may not open is 404 for every cursor",
+        "tags": ["Vacancies"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "vacancyId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "minLength": 1, "maxLength": 200 },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VacancyHistoryPage" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
