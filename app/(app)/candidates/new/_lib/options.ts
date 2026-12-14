@@ -22,5 +22,9 @@ export const getCandidateFormOptions = cache(async () => {
           cookieStore.get(PREFERENCE_COOKIES.vertical)?.value,
           options.verticals,
         );
-  return { ...options, verticalId: preset === ALL_VERTICALS ? '' : preset };
+  return {
+    ...options,
+    verticalId: preset === ALL_VERTICALS ? '' : preset,
+    actorId: ctx.auth.userId,
+  };
 });

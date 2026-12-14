@@ -13,8 +13,14 @@ export interface CandidateDuplicate {
   readonly attempt: number;
 }
 
+export interface CreatedCandidate {
+  readonly id: string;
+  readonly fullName: string;
+}
+
 export interface CandidateCreateRun {
   readonly lib: CandidateSendModule;
+  readonly actorId: string;
   readonly handle: CandidateFormHandle;
   readonly queryClient: QueryClient;
   readonly router: ReturnType<typeof useRouter>;
@@ -29,7 +35,7 @@ export interface CandidateCreateRun {
   readonly setDuplicate: Dispatch<SetStateAction<CandidateDuplicate | null>>;
   readonly setMatches: (matches: readonly PossibleDuplicate[]) => void;
   readonly setVerticalGone: (gone: boolean) => void;
-  readonly setCreatedId: (id: string) => void;
+  readonly setCreated: (created: CreatedCandidate) => void;
 }
 
 async function send(
@@ -45,10 +51,12 @@ async function send(
       body,
       run.attempts.current.keyFor(body),
     );
-    if (!handle.lock.mountedRef.current) return;
-    toast.success(t('create.created'), { description: card.fullName });
-    run.setCreatedId(card.id);
-    run.setPending(false);
+    if (handle.lock.mountedRef.current) {
+      run.setCreated({ id: card.id, fullName: card.fullName });
+      run.setPending(false);
+    } else if (await lib.isSameActor(run.actorId)) {
+      toast.success(t('create.created'), { description: card.fullName });
+    }
   } catch (error) {
     if (!handle.lock.mountedRef.current) return;
     const failure = lib.classifyCandidateFailure(error);

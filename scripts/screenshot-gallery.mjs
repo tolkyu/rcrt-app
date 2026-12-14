@@ -858,7 +858,7 @@ const groups2 = [
         file: '98-recruiter-candidate-create-errors',
         label: 'рекрутер',
         dir: VAC,
-        variants: ['desktop-light', 'mobile-light'],
+        variants: STANDARD,
         heading:
           'Новий кандидат — помилки полів і перелік угорі, фокус на першому полі',
       },
@@ -866,14 +866,14 @@ const groups2 = [
         file: '99-recruiter-candidate-created',
         label: 'рекрутер',
         dir: VAC,
-        variants: ['desktop-light', 'mobile-light'],
+        variants: STANDARD,
         heading: 'Новий кандидат — крок після збереження: «Залишити в резерві»',
       },
       {
         file: '100-recruiter-candidate-create-possible',
         label: 'рекрутер',
         dir: VAC,
-        variants: ['desktop-light', 'mobile-light'],
+        variants: STANDARD,
         heading:
           'Новий кандидат — можливий дублікат: відкрити картку або створити все одно',
       },
@@ -881,9 +881,24 @@ const groups2 = [
         file: '101-recruiter-candidate-create-hidden-duplicate',
         label: 'рекрутер',
         dir: VAC,
-        variants: ['desktop-light', 'mobile-light'],
+        variants: STANDARD,
         heading:
           'Новий кандидат — точний дублікат чужого кандидата: нейтральна відмова без даних',
+      },
+      {
+        file: '105-recruiter-candidate-create-visible-duplicate',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Новий кандидат — точний дублікат свого кандидата: відмова з посиланням на картку',
+      },
+      {
+        file: '106-recruiter-candidate-create-submitting',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: ['desktop-light', 'mobile-light'],
+        heading: 'Новий кандидат — збереження триває',
       },
       {
         file: '102-admin-candidate-create-sourcer',
@@ -2086,6 +2101,43 @@ groups2.push(
     },
   ],
 );
+
+groups2.push({
+  screen: 'Кандидати на картці вакансії',
+  role: 'Керівник рекрутингу',
+  roles: ['Керівник рекрутингу', 'Тімлід'],
+  states: [
+    [
+      'candidates',
+      'Міні-воронка за етапами й активні кандидатури',
+      ['desktop-light', 'desktop-dark', 'mobile-light'],
+    ],
+    [
+      'candidates-closed',
+      'Вкладка «Завершені»: видалений і переведений кандидати',
+      ['desktop-light', 'mobile-light'],
+    ],
+    [
+      'candidates-empty',
+      'Кандидатур немає: порожній стан і воронка без чисел',
+      ['desktop-light', 'mobile-light'],
+    ],
+  ]
+    .map(([state, heading, variants]) => ({
+      file: `97-head-recruiter-vacancy-card-${state}`,
+      label: 'Керівник рекрутингу',
+      dir: VAC,
+      heading,
+      variants,
+    }))
+    .concat({
+      file: '97-team-lead-vacancy-card-candidates',
+      label: 'Тімлід',
+      dir: VAC,
+      heading: 'Власна вакансія на телефоні: кандидатури з етапу «У тімліда»',
+      variants: ['mobile-light', 'mobile-dark'],
+    }),
+});
 
 mkdirSync('screenshots/latest', { recursive: true });
 const listed = {

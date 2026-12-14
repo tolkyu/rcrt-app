@@ -19,10 +19,12 @@ export function CandidateCreateForm({
   verticals,
   sourcers,
   initialVerticalId,
+  actorId,
 }: {
   verticals: readonly { id: string; name: string }[];
   sourcers: Readonly<Record<string, readonly SourcerOption[]>> | null;
   initialVerticalId: string;
+  actorId: string;
 }) {
   const t = useTranslations('candidates');
   const [defaults] = useState(() =>
@@ -33,23 +35,23 @@ export function CandidateCreateForm({
     initialSummary: null,
     sourcer: sourcers !== null,
   });
-  const create = useCandidateCreate(handle);
-  const { results } = create;
+  const create = useCandidateCreate(handle, actorId);
+  const { results, created } = create;
   const { isDirty } = handle.form.formState;
   const submit = () => void create.submit(false);
   return (
     <div className={FORM_COLUMN_WIDTH}>
       <FormPageLayout
-        title={t('create.title')}
-        subtitle={t('create.subtitle')}
+        title={t(created ? 'create.created' : 'create.title')}
+        subtitle={created ? undefined : t('create.subtitle')}
         back={{ href: '/candidates', label: t('card.back') }}
-        dirty={!create.createdId && (isDirty || handle.summaryDirty)}
+        dirty={!created && (isDirty || handle.summaryDirty)}
         onSubmit={(event) => event.preventDefault()}
         onKeyDown={candidateKeyDown(submit)}
         footer={
-          create.createdId ? (
+          created ? (
             <Button asChild className="h-11 md:h-10">
-              <Link href={`/candidates/${create.createdId}`}>
+              <Link href={`/candidates/${created.id}`}>
                 {t('create.keepInPool')}
               </Link>
             </Button>
@@ -63,8 +65,8 @@ export function CandidateCreateForm({
           )
         }
       >
-        {create.createdId ? (
-          results && <results.CreatedStep />
+        {created ? (
+          results && <results.CreatedStep fullName={created.fullName} />
         ) : (
           <>
             {results && (

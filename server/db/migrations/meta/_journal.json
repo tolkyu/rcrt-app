@@ -204,6 +204,13 @@
       "when": 1797184652809,
       "tag": "0030_rejection_reason_offered_in_form",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797270708504,
+      "tag": "0031_vacancy_application_activity",
+      "breakpoints": true
     }
   ]
 }

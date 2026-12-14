@@ -31,18 +31,21 @@ export function ExactDuplicateAlert({
   const ref = useRevealed();
   return (
     <div ref={ref} tabIndex={-1} className="scroll-mt-20 outline-none">
-      <FormAlert>
-        {candidateId ? t('visible') : t('hidden')}{' '}
-        {candidateId && (
-          <Link
-            href={`/candidates/${candidateId}`}
-            target="_blank"
-            rel="noopener"
-            className={linkClass}
-          >
-            {t('open')}
-          </Link>
-        )}
+      <FormAlert
+        action={
+          candidateId && (
+            <Link
+              href={`/candidates/${candidateId}`}
+              target="_blank"
+              rel="noopener"
+              className={linkClass}
+            >
+              {t('open')}
+            </Link>
+          )
+        }
+      >
+        {candidateId ? t('visible') : t('hidden')}
       </FormAlert>
     </div>
   );

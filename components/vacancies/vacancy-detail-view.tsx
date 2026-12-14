@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SearchX } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { PageHeader } from '@/components/shell/page-header';
 import { EmptyState } from '@/components/states/empty-state';
 import { SectionError } from '@/components/states/section-error';
@@ -26,10 +27,12 @@ export function VacancyDetailView({
   id,
   canAuthorDrafts,
   cloneVerticals = [],
+  applications,
 }: {
   id: string;
   canAuthorDrafts: boolean;
   cloneVerticals?: CloneVerticals;
+  applications?: ReactNode;
 }) {
   const t = useTranslations('vacancies');
   const router = useRouter();
@@ -60,6 +63,7 @@ export function VacancyDetailView({
               onClaimLost={() => {
                 if (!denialReloadStarted(queryClient)) router.replace(listHref);
               }}
+              applications={applications}
               content={
                 <VacancyContentPanel
                   id={id}
