@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { drizzle } from 'drizzle-orm/postgres-js';
 import { buildAuthContext } from '@/server/authz/context';
 import type { UserId, VerticalId } from '@/server/authz/types';
 import {
@@ -7,6 +8,8 @@ import {
   stageOfRank,
   type DeletableVacancy,
 } from '@/server/authz/vacancy-delete';
+import * as schema from '@/server/db/schema';
+import { hasApplicationPastNew } from '@/server/repositories/vacancy-delete';
 
 const vertical = 'v1' as VerticalId;
 const me = 'u1' as UserId;
@@ -31,6 +34,25 @@ const vacancy = (
 });
 
 describe('vacancy delete authorization [D13, D65, authz-matrix ownN]', () => {
+  it('checks retained historical max rank in the authoritative database predicate', async () => {
+    const queries: string[] = [];
+    const db = drizzle.mock({
+      schema,
+      logger: {
+        logQuery(query) {
+          queries.push(query);
+          throw new Error('stop before database execution');
+        },
+      },
+    });
+    await expect(
+      hasApplicationPastNew(db, '10000000-0000-4000-8000-000000000001'),
+    ).rejects.toThrow();
+    expect(queries).toHaveLength(1);
+    expect(queries[0]).toContain('"deleted_at" is null');
+    expect(queries[0]).toContain('"max_stage_reached" >');
+  });
+
   it('maps a stored stage rank to its stage', () => {
     expect([null, 1, 2, 7, 8, 99].map(stageOfRank)).toEqual([
       null,

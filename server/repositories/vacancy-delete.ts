@@ -2,10 +2,12 @@ import {
   and,
   asc,
   eq,
+  gt,
   inArray,
   isNotNull,
   isNull,
   ne,
+  or,
   sql,
   type SQL,
 } from 'drizzle-orm';
@@ -80,7 +82,18 @@ export async function hasApplicationPastNew(db: DbExecutor, vacancyId: string) {
   const [row] = await db
     .select({ id: application.id })
     .from(application)
-    .where(and(activeInVacancy(vacancyId), ne(application.stage, 'NEW')))
+    .where(
+      and(
+        liveInVacancy(vacancyId),
+        or(
+          gt(application.maxStageReached, 1),
+          and(
+            inArray(application.stage, [...ACTIVE_APPLICATION_STAGES]),
+            ne(application.stage, 'NEW'),
+          ),
+        ),
+      ),
+    )
     .limit(1);
   return row !== undefined;
 }

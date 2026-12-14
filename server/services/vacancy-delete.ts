@@ -232,6 +232,8 @@ export async function deleteVacancy(
     const applications = await lockActiveApplications(tx, id, accessOf(auth));
     if (applications.some(({ candidateId }) => !locked.has(candidateId)))
       throw new LockSetOutdated();
+    if (await hasApplicationPastNew(tx, id))
+      throw new ConflictError('VACANCY_HAS_ACTIVE_APPLICATIONS');
 
     const plan = planVacancyDelete(applications, body);
     if (plan.refusal) throw new ConflictError(plan.refusal);

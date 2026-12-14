@@ -154,9 +154,14 @@ async function canDeleteVacancy(
     status: detail.status,
     openedAt: detail.openedAt === null ? null : new Date(detail.openedAt),
   });
-  if (draftLike || !hasAnyGrant(ctx.auth, 'vacancy.delete')) return false;
+  if (
+    draftLike ||
+    !hasAnyGrant(ctx.auth, 'vacancy.delete') ||
+    (await hasApplicationPastNew(db, detail.id))
+  )
+    return false;
   if (coversVacancyDelete(ctx.auth, detail.vertical.id as VerticalId))
-    return !(await hasApplicationPastNew(db, detail.id));
+    return true;
   const row = await findVacancyForDelete(db, sql`true`, detail.id, false);
   return (
     row !== null &&
