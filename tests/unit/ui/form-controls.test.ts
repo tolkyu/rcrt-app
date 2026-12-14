@@ -220,6 +220,23 @@ describe('SegmentedControl [UI foundation F5]', () => {
     expect(checked()).toEqual(['true', 'false']);
   });
 
+  it('keeps one tab stop when the focused option is removed', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const view = render(
+      createElement(Controlled, { onChange, choices: three }),
+    );
+    await user.click(screen.getByRole('radio', { name: 'Звичайна' }));
+    await user.keyboard('{End}');
+    expect(document.activeElement).toBe(
+      screen.getByRole('radio', { name: 'Негайна' }),
+    );
+    view.rerender(createElement(Controlled, { onChange, choices: options }));
+    expect(screen.getAllByRole('radio').map((radio) => radio.tabIndex)).toEqual(
+      [0, -1],
+    );
+  });
+
   it('Tab enters on the checked item and leaves the group in one press', async () => {
     const user = userEvent.setup();
     render(createElement(Controlled, { onChange: vi.fn(), initial: 'urgent' }));
@@ -241,7 +258,6 @@ describe('SegmentedControl [UI foundation F5]', () => {
       createElement(Controlled, { onChange, choices: three, initial: 'asap' }),
     );
     screen.getByRole('radio', { name: 'Негайна' }).focus();
-    // Held key: Radix selects on focus only while an arrow is down, and moves focus on a later task.
     await user.keyboard('{ArrowRight>}');
     await waitFor(() => expect(checked()).toEqual(['true', 'false', 'false']));
     await user.keyboard('{/ArrowRight}{ArrowLeft>}');
@@ -250,6 +266,27 @@ describe('SegmentedControl [UI foundation F5]', () => {
     await waitFor(() => expect(checked()).toEqual(['true', 'false', 'false']));
     await user.keyboard('{/ArrowDown}');
     expect(onChange.mock.calls).toEqual([['normal'], ['asap'], ['normal']]);
+  });
+
+  it('Home and End move focus without selecting, Enter and modified arrows do nothing', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      createElement(Controlled, {
+        onChange,
+        choices: three,
+        initial: 'urgent',
+      }),
+    );
+    const radio = (name: string) => screen.getByRole('radio', { name });
+    radio('Термінова').focus();
+    await user.keyboard('{End}');
+    expect(document.activeElement).toBe(radio('Негайна'));
+    await user.keyboard('{Home}');
+    expect(document.activeElement).toBe(radio('Звичайна'));
+    await user.keyboard('{Enter}{Control>}{ArrowRight}{/Control}');
+    expect(checked()).toEqual(['false', 'true', 'false']);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('honours the react-hook-form contract: ref.focus() lands on the checked radio and blur is reported', () => {
