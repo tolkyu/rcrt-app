@@ -3,8 +3,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { isSessionLoss } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
+import type { DeleteVacancyInput } from '@/lib/schemas/vacancy-delete';
 import { toast } from '@/lib/toast';
 import { markVacancyClosed } from '@/lib/vacancy-closed';
 import { noteVacancyWriteFailure } from '@/lib/vacancy-detail-cache';
@@ -25,6 +27,7 @@ import {
   toDeleteBody,
   type DeleteDraft,
 } from '@/lib/vacancy-delete-plan';
+import { denialOf, useDeletePreviewAccess } from './use-delete-preview-access';
 import { useSubmissionLock } from './use-submission-lock';
 
 export interface DeleteSubject {
@@ -35,6 +38,7 @@ export interface DeleteSubject {
 
 interface Attempt {
   readonly signature: string;
+  readonly body: DeleteVacancyInput;
   readonly key: string;
 }
 
@@ -52,6 +56,12 @@ export function useDeleteVacancy(
   const [failure, setFailure] = useState<DeleteFailure | null>(null);
   const [pending, setPending] = useState(false);
   const attempt = useRef<Attempt | null>(null);
+  const clearLocal = useCallback(() => {
+    attempt.current = null;
+    setDraft(initialDraft());
+    setFailure(null);
+  }, []);
+  const access = useDeletePreviewAccess(subject.id, clearLocal);
   const previewKey = queryKeys.vacancyDeletePreview(subject.id);
   const listed = useQuery({
     queryKey: previewKey,
@@ -60,11 +70,14 @@ export function useDeleteVacancy(
     staleTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
+    enabled: access.denial === null,
   });
-  const previewFailure = listed.error
-    ? classifyDeleteFailure(listed.error)
-    : null;
-  const data = listed.data;
+  const denial = access.denial ?? denialOf(listed.error);
+  const previewFailure =
+    denial === 'revoked'
+      ? null
+      : (denial ?? (listed.error ? classifyDeleteFailure(listed.error) : null));
+  const data = denial ? undefined : listed.data;
   const blocker = data ? blockerOf(data, draft) : null;
 
   const reload = async () => {
@@ -94,13 +107,12 @@ export function useDeleteVacancy(
 
   const run = async () => {
     if (!data) return false;
-    const body = toDeleteBody(data, draft);
-    const signature = JSON.stringify(body);
-    const key =
+    const signature = JSON.stringify(draft);
+    const { body, key } =
       attempt.current?.signature === signature
-        ? attempt.current.key
-        : crypto.randomUUID();
-    attempt.current = { signature, key };
+        ? attempt.current
+        : { body: toDeleteBody(data, draft), key: crypto.randomUUID() };
+    attempt.current = { signature, body, key };
     try {
       await queryClient.cancelQueries({
         queryKey: queryKeys.vacancy(subject.id),
@@ -108,6 +120,9 @@ export function useDeleteVacancy(
       await deleteVacancyRequest(subject.id, body, key);
     } catch (error) {
       noteVacancyWriteFailure(queryClient, error, subject.id);
+      const refused = isSessionLoss(error) ? 'revoked' : denialOf(error);
+      if (refused) access.deny(refused);
+      if (access.current()) return false;
       const next = classifyDeleteFailure(error);
       if (!isRetryable(next)) attempt.current = null;
       if (next === 'stale') await reload().catch(() => undefined);
@@ -116,7 +131,7 @@ export function useDeleteVacancy(
     }
     attempt.current = null;
     markVacancyClosed(queryClient, subject.id);
-    if (mountedRef.current) leaveVacancy();
+    if (mountedRef.current && !access.current()) leaveVacancy();
     applyDeleted(queryClient, subject).catch(() =>
       queryClient.invalidateQueries({ queryKey: queryKeys.vacanciesAll() }),
     );
@@ -139,9 +154,13 @@ export function useDeleteVacancy(
 
   return {
     preview: data,
-    loading: listed.isPending,
+    loading: denial === null && listed.isPending,
     previewFailure,
-    reloadPreview: () => listed.refetch(),
+    revoked: denial === 'revoked',
+    reloadPreview: () => {
+      attempt.current = null;
+      return listed.refetch();
+    },
     draft,
     setDraft: (next: DeleteDraft) => {
       setFailure(null);

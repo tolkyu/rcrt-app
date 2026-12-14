@@ -47,6 +47,7 @@ const A3 = '33333333-3333-4333-8333-333333333333';
 const person = (id: string, fullName: string) => ({ id, fullName });
 const preview = (overrides: Record<string, unknown> = {}) => ({
   vacancyVersion: 4,
+  baseline: 'seal-1',
   rejectionReasons: [
     { code: 'DUPLICATE', label: 'Дублікат', requiresComment: false },
     { code: 'OTHER', label: 'Інше', requiresComment: true },
@@ -134,6 +135,7 @@ describe('delete vacancy dialog [STORY-ARCH-03-1, D152]', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]!.body).toEqual({
       expectedVersion: 4,
+      baseline: 'seal-1',
       readOnlyApplications: [{ applicationId: A3, expectedVersion: 1 }],
       applications: [
         { applicationId: A1, expectedVersion: 1, decision: { action: 'POOL' } },
@@ -299,6 +301,7 @@ describe('delete vacancy dialog [STORY-ARCH-03-1, D152]', () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalled());
     expect(api.calls.find(({ method }) => method === 'POST')!.body).toEqual({
       expectedVersion: 4,
+      baseline: 'seal-1',
       applications: [],
       readOnlyApplications: [],
     });
@@ -331,7 +334,9 @@ async function openOverrides() {
   expect(await screen.findByText(CANDIDATE)).toBeTruthy();
 }
 
-function expectNoProtectedData(queryClient: ReturnType<typeof mount>['queryClient']) {
+function expectNoProtectedData(
+  queryClient: ReturnType<typeof mount>['queryClient'],
+) {
   expect(screen.queryByText(CANDIDATE)).toBeNull();
   expect(screen.queryByText('Петро Мельник')).toBeNull();
   expect(screen.queryByText(/Олена Рекрутер/)).toBeNull();
@@ -352,6 +357,58 @@ const refetchPreview = (queryClient: ReturnType<typeof mount>['queryClient']) =>
       queryKey: queryKeys.vacancyDeletePreview(ID),
     });
   });
+
+describe('delete dialog submits what was confirmed [ARCH-03, D164]', () => {
+  const sealed = (reads: () => number, outcomes: readonly number[]) => {
+    const sent: { body: unknown; key: string | null }[] = [];
+    const api = stubApi({});
+    api.spy.mockImplementation((input, init) => {
+      if (String(input).endsWith('/delete-preview'))
+        return Promise.resolve(json(preview({ baseline: `seal-${reads()}` })));
+      sent.push({
+        body: JSON.parse(String(init?.body)) as unknown,
+        key: new Headers(init?.headers).get('Idempotency-Key'),
+      });
+      const status = outcomes[sent.length - 1];
+      return status
+        ? Promise.resolve(problem(status, 'STALE_STATE'))
+        : Promise.reject(new TypeError('Failed to fetch'));
+    });
+    return sent;
+  };
+  const counter = () => {
+    let reads = 0;
+    return () => (reads += 1);
+  };
+
+  it('repeats the same body and key after a network failure even when a background read returned a new baseline', async () => {
+    const sent = sealed(counter(), []);
+    const { queryClient } = mount();
+    await screen.findByTestId('delete-count');
+    await userEvent.click(confirm());
+    expect(await screen.findByText(t.error.network)).toBeTruthy();
+    await refetchPreview(queryClient);
+    await userEvent.click(confirm());
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual(sent[0]);
+    expect(sent[0]!.body).toMatchObject({ baseline: 'seal-1' });
+  });
+
+  it('sends the new baseline with a new key after 409 STALE_STATE', async () => {
+    const sent = sealed(counter(), [409, 409]);
+    mount();
+    await screen.findByTestId('delete-count');
+    await userEvent.click(confirm());
+    expect(await screen.findByText(t.error.stale)).toBeTruthy();
+    await waitFor(() =>
+      expect(confirm().getAttribute('aria-disabled')).toBeNull(),
+    );
+    await userEvent.click(confirm());
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]!.body).toMatchObject({ baseline: 'seal-2' });
+    expect(sent[1]!.key).not.toBe(sent[0]!.key);
+  });
+});
 
 describe('delete dialog loses access [ARCH-03, N1]', () => {
   it.each([
@@ -388,8 +445,7 @@ describe('delete dialog loses access [ARCH-03, N1]', () => {
     ] as const) {
       let denied = false;
       stubApi({
-        [PREVIEW]: () =>
-          denied ? problem(status, 'DENIED') : json(preview()),
+        [PREVIEW]: () => (denied ? problem(status, 'DENIED') : json(preview())),
       });
       const { queryClient, unmount } = mount();
       queryClient.setQueryData(queryKeys.vacancy(ID), vacancy());
@@ -507,6 +563,7 @@ describe('delete dialog explains a blocked confirm [ARCH-03]', () => {
   };
 
   it('names the missing reason and then the missing comment', async () => {
+    Element.prototype.scrollIntoView = () => undefined;
     stubApi({ [PREVIEW]: () => json(preview()) });
     mount();
     await screen.findByTestId('delete-count');

@@ -257,7 +257,7 @@ export function DeleteDecisionFields({
             type="button"
             variant="ghost"
             size="sm"
-            className="self-start"
+            className="self-start max-md:px-0"
             aria-expanded={draft.custom}
             disabled={disabled}
             onClick={() => onChange({ ...draft, custom: !draft.custom })}

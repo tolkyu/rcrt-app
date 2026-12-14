@@ -42,6 +42,7 @@ export interface ConfirmDialogProps {
   onCloseAutoFocus?: (event: Event) => void;
   children?: ReactNode;
   confirmBlocked?: boolean;
+  blockedReason?: string | null;
   focusConfirm?: boolean;
 }
 
@@ -63,6 +64,7 @@ function ConfirmBody({
   error,
   children,
   confirmBlocked = false,
+  blockedReason = null,
   onConfirm,
   confirmRef,
 }: Omit<
@@ -84,6 +86,14 @@ function ConfirmBody({
       : length > reason.maxLength
         ? tooLong
         : null;
+  const explanation = blockedReason && (
+    <p
+      id={blockerId}
+      className="text-muted-foreground-strong text-sm font-medium"
+    >
+      {blockedReason}
+    </p>
+  );
   return (
     <>
       <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -168,6 +178,7 @@ function ConfirmBody({
           </p>
         )}
       </div>
+      {explanation}
       <span role="status" className="sr-only">
         {pending ? t('confirmPending') : ''}
       </span>
@@ -188,7 +199,7 @@ function ConfirmBody({
             aria-disabled={
               pending || blocker !== null || confirmBlocked || undefined
             }
-            aria-describedby={blocker ? blockerId : undefined}
+            aria-describedby={blocker || explanation ? blockerId : undefined}
             aria-busy={pending || undefined}
             className={cn(
               actionClass,
