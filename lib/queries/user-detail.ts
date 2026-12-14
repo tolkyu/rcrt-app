@@ -39,6 +39,50 @@ export const userEventsQuery = (id: string) =>
   });
 
 const userSchemas = () => import('@/lib/schemas/user');
+const openApplicationSchemas = () => import('@/lib/schemas/open-applications');
+
+export const openApplicationsQuery = (
+  id: string,
+  keepVerticalIds: readonly string[],
+) => {
+  const keep = [...keepVerticalIds].sort().join(',');
+  return queryOptions({
+    queryKey: [...queryKeys.settingsUser(id), 'open-applications', keep],
+    staleTime: 0,
+    retry: retryServerErrors,
+    queryFn: ({ signal }) =>
+      apiRequest(
+        `/users/${id}/open-applications${keep ? `?keepVerticalIds=${keep}` : ''}`,
+        {
+          schema: async () =>
+            (await openApplicationSchemas()).openApplicationsSchema,
+          signal,
+        },
+      ),
+  });
+};
+
+export const reassignApplicationsRequest = (
+  body: {
+    reason: string;
+    items: readonly {
+      applicationId: string;
+      ownerId: string;
+      expectedVersion: number;
+    }[];
+  },
+  key: string,
+) =>
+  apiRequest('/applications/reassign-owner', {
+    method: 'POST',
+    body,
+    headers: { 'Idempotency-Key': key },
+    schema: async () =>
+      (await openApplicationSchemas()).reassignedApplicationsSchema,
+  });
+
+export const userReassignMutationKey = (id: string) =>
+  [...queryKeys.settingsUser(id), 'reassign'] as const;
 
 /** Prefix of every `queryKeys.settingsUsers` list; lives here because query-keys ships with every route (PERF-04). */
 export const settingsUsersKey = ['settings', 'users'] as const;

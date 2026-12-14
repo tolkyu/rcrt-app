@@ -13,7 +13,11 @@ import {
 } from 'drizzle-orm';
 import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import type { RoleAssignmentRef } from '../../lib/role-diff';
-import { isSourcerAssignment, SOURCER_ROLES } from '../authz/types';
+import {
+  isSourcerAssignment,
+  isTeamLeadAssignment,
+  SOURCER_ROLES,
+} from '../authz/types';
 import type { DbExecutor } from '../db';
 import {
   application,
@@ -39,7 +43,7 @@ export async function userHasOpenVacancyWork(
   remainingRoles: readonly RoleAssignmentRef[] = [],
 ): Promise<boolean> {
   const teamLeadVerticals = remainingRoles.flatMap(({ role, verticalId }) =>
-    role === 'TEAM_LEAD' && verticalId ? [verticalId] : [],
+    isTeamLeadAssignment({ role }) && verticalId ? [verticalId] : [],
   );
   const recruiterVerticals = sourcerVerticals(remainingRoles);
   const [row] = await db

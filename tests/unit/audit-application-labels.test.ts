@@ -24,6 +24,7 @@ describe('audit viewer labels for application actions [AUD, STORY-CAND-03-1]', (
   it('the services write the actions this suite expects, so the scan cannot go blind', () => {
     expect(written).toEqual([
       'application.created',
+      'application.owner_reassigned',
       'application.stage_changed',
     ]);
   });
