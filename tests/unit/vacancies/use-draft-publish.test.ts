@@ -63,6 +63,7 @@ const draft = (changes: Partial<VacancyDetail> = {}): VacancyDetail => ({
   canAssignRecruiters: false,
   canSetTeamLead: false,
   statusActions: [],
+  canDelete: false,
   needsMfa: false,
   ...changes,
 });
@@ -76,7 +77,6 @@ const problem = (status: number, code: string) =>
 
 let fetchSpy: ReturnType<typeof vi.fn<typeof fetch>>;
 let queryClient: QueryClient;
-// The list takes the row over unless a test says it does not hold it.
 const leave = {
   removed: vi.fn<(id: string) => boolean>(() => true),
   restored: vi.fn<(id: string) => boolean>(() => true),
@@ -115,7 +115,6 @@ const lastToast = (kind: 'success' | 'error' | 'warning') =>
     },
   ];
 
-// The hook loads this module on the first press; transforming it under a busy runner would eat the wait budget.
 beforeAll(() => import('@/lib/vacancy-draft-publish'));
 beforeEach(() => {
   fetchSpy = vi.fn<typeof fetch>();

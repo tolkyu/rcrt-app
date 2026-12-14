@@ -11,7 +11,6 @@ const A = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
 const B = '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e';
 const C = '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f';
 
-// The keys the list really uses: filters pass through `vacancyApiFilters`.
 const DRAFTS = vacanciesQuery({ status: 'DRAFT', vertical: VERTICAL }).queryKey;
 const OPEN = vacanciesQuery({ status: 'OPEN', vertical: VERTICAL }).queryKey;
 const SEARCH = vacanciesQuery({
@@ -59,6 +58,7 @@ const detail = (
   canAssignRecruiters: false,
   canSetTeamLead: false,
   statusActions: [],
+  canDelete: false,
   needsMfa: false,
 });
 const page = (...rows: [string, string][]): VacancyPage => ({
