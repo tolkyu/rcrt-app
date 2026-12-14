@@ -87,6 +87,11 @@ export const vacancyHistoryEventSchema = z
       candidate,
       data: z.object({ from: stage, to: stage }).optional(),
     }),
+    z.object({
+      ...eventBase,
+      type: z.literal('application.owner_reassigned'),
+      candidate,
+    }),
   ])
   .meta({ id: 'VacancyHistoryEvent' });
 export type VacancyHistoryEvent = z.infer<typeof vacancyHistoryEventSchema>;

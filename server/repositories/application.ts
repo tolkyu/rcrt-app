@@ -272,3 +272,70 @@ export async function findReadableApplication(
     .limit(1);
   return row ?? null;
 }
+
+export async function listApplicationParties(
+  db: DbExecutor,
+  scope: SQL,
+  applicationIds: readonly string[],
+) {
+  return db
+    .select({ id: application.id, candidateId: application.candidateId })
+    .from(application)
+    .where(and(inArray(application.id, [...applicationIds]), scope));
+}
+
+export async function lockCandidateRows(
+  db: DbExecutor,
+  candidateIds: readonly string[],
+) {
+  await db
+    .select({ id: candidate.id })
+    .from(candidate)
+    .where(inArray(candidate.id, [...candidateIds]))
+    .orderBy(asc(candidate.id))
+    .for('no key update');
+}
+
+export async function lockApplicationsForReassign(
+  db: DbExecutor,
+  scope: SQL,
+  applicationIds: readonly string[],
+) {
+  return db
+    .select({
+      ...applicationColumns,
+      maxStageReached: application.maxStageReached,
+      teamLeadId: application.teamLeadId,
+    })
+    .from(application)
+    .where(and(inArray(application.id, [...applicationIds]), scope))
+    .orderBy(asc(application.id))
+    .for('update');
+}
+
+export async function setApplicationOwner(
+  db: DbExecutor,
+  change: {
+    readonly id: string;
+    readonly expectedVersion: number;
+    readonly ownerId: string;
+    readonly now: Date;
+  },
+) {
+  const [row] = await db
+    .update(application)
+    .set({
+      ownerId: change.ownerId,
+      updatedAt: change.now,
+      version: sql`${application.version} + 1`,
+    })
+    .where(
+      and(
+        eq(application.id, change.id),
+        eq(application.version, change.expectedVersion),
+        isNull(application.deletedAt),
+      ),
+    )
+    .returning({ version: application.version });
+  return row ?? null;
+}

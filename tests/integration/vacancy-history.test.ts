@@ -25,6 +25,7 @@ let world: VacancyWorld;
 let db: RequestContext['db'];
 let writer: RequestContext['db'];
 let minute = 0;
+let reassigned: string;
 const applicationEvents = new Map<string, string>();
 const applications = new Map<string, { id: string; candidateId: string }>();
 const vacancyEvents = new Map<string, string>();
@@ -281,15 +282,22 @@ beforeAll(async () => {
     .update(schema.candidate)
     .set({ verticalId: world.verticals.v2 })
     .where(eq(schema.candidate.id, candidateOf('transferred')));
-  for (const type of ['application.owner_reassigned', 'application.unheard_of'])
-    await event({
-      type,
-      subjectType: 'application',
-      subjectId: applications.get('mine')!.id,
-      candidateId: candidateOf('mine'),
-      applicationId: applications.get('mine')!.id,
-      payload: { v: 1 },
-    });
+  const onMine = {
+    subjectType: 'application',
+    subjectId: applications.get('mine')!.id,
+    candidateId: candidateOf('mine'),
+    applicationId: applications.get('mine')!.id,
+  };
+  reassigned = await event({
+    ...onMine,
+    type: 'application.owner_reassigned',
+    payload: { v: 1, from: world.users.recA, to: world.users.recB },
+  });
+  await event({
+    ...onMine,
+    type: 'application.unheard_of',
+    payload: { v: 1 },
+  });
   await event({
     type: 'candidate.updated',
     subjectType: 'candidate',
@@ -374,6 +382,7 @@ describe('vacancy history visibility [STORY-VAC-04-5, VIS-02, D137]', () => {
       expect(items.map(({ id }) => id).sort()).toEqual(
         [
           ...ids(applicationEvents, mayOpen),
+          ...(mayOpen.includes('mine') ? [reassigned] : []),
           ...ids(vacancyEvents, vacancyLabels),
         ].sort(),
       );
@@ -412,6 +421,13 @@ describe('vacancy history visibility [STORY-VAC-04-5, VIS-02, D137]', () => {
       });
     for (const label of ['transferred', 'deleted', 'purged', 'merged'])
       expect(named.get(applicationEvents.get(label)!)).toBeNull();
+    expect(items.find(({ id }) => id === reassigned)).toEqual({
+      id: reassigned,
+      occurredAt: expect.any(String),
+      actor: expect.anything(),
+      type: 'application.owner_reassigned',
+      candidate: named.get(applicationEvents.get('mine')!),
+    });
     const text = JSON.stringify(items);
     for (const hidden of [
       'fixture@example.test',

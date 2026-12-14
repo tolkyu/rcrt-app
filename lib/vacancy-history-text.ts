@@ -220,6 +220,8 @@ export function describeVacancyHistoryEvent(
             })
           : t('history.events.stageChangedBare'),
       );
+    case 'application.owner_reassigned':
+      return only(t('history.events.ownerReassigned'));
     default: {
       const unreachable: never = event;
       throw new Error(`Unhandled history event ${String(unreachable)}`);

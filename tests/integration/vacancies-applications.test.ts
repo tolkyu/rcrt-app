@@ -20,7 +20,7 @@ import type { RequestContext } from '../../server/context/request-context';
 import * as schema from '../../server/db/schema';
 import { fixedClock } from '../../server/domain/clock';
 import { recountStageCounts } from '../../server/repositories/vacancy-stage-count';
-import { userHasOpenVacancyWork } from '../../server/repositories/vacancy-work';
+import { userHasOpenVacancyWork } from '../../server/repositories/open-work';
 import { deactivateUser } from '../../server/services/user-activation';
 import {
   getVacancyStageCounts,

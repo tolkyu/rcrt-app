@@ -111,6 +111,10 @@ describe('vacancy history sentences [STORY-VAC-04-5, HIST-01, D137]', () => {
       { type: 'application.stage_changed', candidate: null },
       'Етап кандидатури змінено',
     ],
+    [
+      { type: 'application.owner_reassigned', candidate: null },
+      'Змінено відповідального за кандидатуру',
+    ],
   ])('%o', (event, sentence) => {
     expect(describeEvent(event).sentence).toBe(sentence);
   });

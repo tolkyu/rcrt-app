@@ -74,6 +74,7 @@ export default defineConfig({
         'e2e/settings-users.spec.ts',
         'e2e/settings-users-virtual.spec.ts',
         'e2e/settings-accessibility.spec.ts',
+        'e2e/settings-application-open-work.spec.ts',
         'e2e/settings-states.spec.ts',
         'e2e/settings-audit-states.spec.ts',
         'e2e/settings-audit-detail.spec.ts',

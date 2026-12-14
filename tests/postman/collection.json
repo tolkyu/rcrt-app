@@ -45521,7 +45521,7 @@
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
-                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.created\",\"vacancy.deleted\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.updated\"]},\"data\":{\"type\":\"object\",\"properties\":{\"fields\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"maxLength\":40},\"maxItems\":20},\"changes\":{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"title\"]},\"old\":{\"type\":\"string\",\"minLength\":2,\"maxLength\":200},\"new\":{\"type\":\"string\"}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"positionId\"]},\"old\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"new\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"headcount\"]},\"old\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100},\"new\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"seniority\"]},\"old\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"Джуніор\",\"Мідл\",\"Сеніор\",\"Лід\"]},{\"type\":\"string\",\"enum\":[\"JUNIOR\",\"MIDDLE\",\"SENIOR\",\"LEAD\"]},{\"type\":\"null\"}]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"Джуніор\",\"Мідл\",\"Сеніор\",\"Лід\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"workFormat\"]},\"old\":{\"type\":[\"string\",\"null\"],\"enum\":[\"REMOTE\",\"OFFICE\",\"HYBRID\",null]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"REMOTE\",\"OFFICE\",\"HYBRID\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"employmentType\"]},\"old\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"Повна зайнятість\",\"Часткова зайнятість\",\"Проєктна зайнятість\"]},{\"type\":\"string\",\"enum\":[\"FULL_TIME\",\"PART_TIME\",\"PROJECT\"]},{\"type\":\"null\"}]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"Повна зайнятість\",\"Часткова зайнятість\",\"Проєктна зайнятість\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"location\"]},\"old\":{\"type\":[\"string\",\"null\"],\"minLength\":1,\"maxLength\":200},\"new\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"salary\"]},\"old\":{\"type\":\"object\",\"properties\":{\"minMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"maxMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"currency\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^[A-Z]{3}$\"}},\"required\":[\"minMinor\",\"maxMinor\",\"currency\"],\"additionalProperties\":false},\"new\":{\"type\":\"object\",\"properties\":{\"minMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"maxMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"currency\":{\"type\":[\"string\",\"null\"],\"enum\":[\"USD\",\"EUR\",\"UAH\",null]}},\"required\":[\"minMinor\",\"maxMinor\",\"currency\"],\"additionalProperties\":false}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"probationDays\"]},\"old\":{\"type\":\"integer\",\"minimum\":30,\"maximum\":90},\"new\":{\"type\":\"integer\",\"minimum\":30,\"maximum\":90}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false}]},\"maxItems\":9},\"positions\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"fields\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.status_changed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"DRAFT\",\"OPEN\",\"ON_HOLD\",\"FILLED\",\"CANCELLED\"]},\"to\":{\"type\":\"string\",\"enum\":[\"DRAFT\",\"OPEN\",\"ON_HOLD\",\"FILLED\",\"CANCELLED\"]},\"reason\":{\"type\":\"string\"}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.urgency_changed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"NORMAL\",\"URGENT\"]},\"to\":{\"type\":\"string\",\"enum\":[\"NORMAL\",\"URGENT\"]}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.team_lead_assigned\",\"vacancy.recruiter_unassigned\"]},\"data\":{\"type\":\"object\",\"properties\":{\"user\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"user\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.recruiter_assigned\"]},\"data\":{\"type\":\"object\",\"properties\":{\"user\":{\"type\":[\"string\",\"null\"]},\"how\":{\"type\":\"string\",\"enum\":[\"SELF\",\"MANAGER\",\"CREATOR\"]}},\"required\":[\"user\",\"how\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"application.created\"]},\"candidate\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"applicationId\",\"fullName\"]},\"data\":{\"type\":\"object\",\"properties\":{\"sourceType\":{\"type\":\"string\",\"enum\":[\"DIRECT\",\"POSITION\",\"ROUTED\"]}},\"required\":[\"sourceType\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\",\"candidate\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"application.stage_changed\"]},\"candidate\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"applicationId\",\"fullName\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"to\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\",\"candidate\"]}]},\"maxItems\":30},\"nextCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\"]}));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.created\",\"vacancy.deleted\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.updated\"]},\"data\":{\"type\":\"object\",\"properties\":{\"fields\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"maxLength\":40},\"maxItems\":20},\"changes\":{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"title\"]},\"old\":{\"type\":\"string\",\"minLength\":2,\"maxLength\":200},\"new\":{\"type\":\"string\"}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"positionId\"]},\"old\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"new\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"headcount\"]},\"old\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100},\"new\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"seniority\"]},\"old\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"Джуніор\",\"Мідл\",\"Сеніор\",\"Лід\"]},{\"type\":\"string\",\"enum\":[\"JUNIOR\",\"MIDDLE\",\"SENIOR\",\"LEAD\"]},{\"type\":\"null\"}]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"Джуніор\",\"Мідл\",\"Сеніор\",\"Лід\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"workFormat\"]},\"old\":{\"type\":[\"string\",\"null\"],\"enum\":[\"REMOTE\",\"OFFICE\",\"HYBRID\",null]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"REMOTE\",\"OFFICE\",\"HYBRID\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"employmentType\"]},\"old\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"Повна зайнятість\",\"Часткова зайнятість\",\"Проєктна зайнятість\"]},{\"type\":\"string\",\"enum\":[\"FULL_TIME\",\"PART_TIME\",\"PROJECT\"]},{\"type\":\"null\"}]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"Повна зайнятість\",\"Часткова зайнятість\",\"Проєктна зайнятість\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"location\"]},\"old\":{\"type\":[\"string\",\"null\"],\"minLength\":1,\"maxLength\":200},\"new\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"salary\"]},\"old\":{\"type\":\"object\",\"properties\":{\"minMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"maxMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"currency\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^[A-Z]{3}$\"}},\"required\":[\"minMinor\",\"maxMinor\",\"currency\"],\"additionalProperties\":false},\"new\":{\"type\":\"object\",\"properties\":{\"minMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"maxMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"currency\":{\"type\":[\"string\",\"null\"],\"enum\":[\"USD\",\"EUR\",\"UAH\",null]}},\"required\":[\"minMinor\",\"maxMinor\",\"currency\"],\"additionalProperties\":false}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"probationDays\"]},\"old\":{\"type\":\"integer\",\"minimum\":30,\"maximum\":90},\"new\":{\"type\":\"integer\",\"minimum\":30,\"maximum\":90}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false}]},\"maxItems\":9},\"positions\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"fields\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.status_changed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"DRAFT\",\"OPEN\",\"ON_HOLD\",\"FILLED\",\"CANCELLED\"]},\"to\":{\"type\":\"string\",\"enum\":[\"DRAFT\",\"OPEN\",\"ON_HOLD\",\"FILLED\",\"CANCELLED\"]},\"reason\":{\"type\":\"string\"}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.urgency_changed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"NORMAL\",\"URGENT\"]},\"to\":{\"type\":\"string\",\"enum\":[\"NORMAL\",\"URGENT\"]}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.team_lead_assigned\",\"vacancy.recruiter_unassigned\"]},\"data\":{\"type\":\"object\",\"properties\":{\"user\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"user\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.recruiter_assigned\"]},\"data\":{\"type\":\"object\",\"properties\":{\"user\":{\"type\":[\"string\",\"null\"]},\"how\":{\"type\":\"string\",\"enum\":[\"SELF\",\"MANAGER\",\"CREATOR\"]}},\"required\":[\"user\",\"how\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"application.created\"]},\"candidate\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"applicationId\",\"fullName\"]},\"data\":{\"type\":\"object\",\"properties\":{\"sourceType\":{\"type\":\"string\",\"enum\":[\"DIRECT\",\"POSITION\",\"ROUTED\"]}},\"required\":[\"sourceType\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\",\"candidate\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"application.stage_changed\"]},\"candidate\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"applicationId\",\"fullName\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"to\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\",\"candidate\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"application.owner_reassigned\"]},\"candidate\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"applicationId\",\"fullName\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\",\"candidate\"]}]},\"maxItems\":30},\"nextCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\"]}));",
                   "const page = pm.response.json();",
                   "pm.test('a bounded contact-free history page', () => {",
                   "  pm.expect(Object.keys(page).sort()).to.deep.equal(['items', 'nextCursor']);",
@@ -45598,7 +45598,7 @@
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
-                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.created\",\"vacancy.deleted\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.updated\"]},\"data\":{\"type\":\"object\",\"properties\":{\"fields\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"maxLength\":40},\"maxItems\":20},\"changes\":{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"title\"]},\"old\":{\"type\":\"string\",\"minLength\":2,\"maxLength\":200},\"new\":{\"type\":\"string\"}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"positionId\"]},\"old\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"new\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"headcount\"]},\"old\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100},\"new\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"seniority\"]},\"old\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"Джуніор\",\"Мідл\",\"Сеніор\",\"Лід\"]},{\"type\":\"string\",\"enum\":[\"JUNIOR\",\"MIDDLE\",\"SENIOR\",\"LEAD\"]},{\"type\":\"null\"}]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"Джуніор\",\"Мідл\",\"Сеніор\",\"Лід\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"workFormat\"]},\"old\":{\"type\":[\"string\",\"null\"],\"enum\":[\"REMOTE\",\"OFFICE\",\"HYBRID\",null]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"REMOTE\",\"OFFICE\",\"HYBRID\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"employmentType\"]},\"old\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"Повна зайнятість\",\"Часткова зайнятість\",\"Проєктна зайнятість\"]},{\"type\":\"string\",\"enum\":[\"FULL_TIME\",\"PART_TIME\",\"PROJECT\"]},{\"type\":\"null\"}]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"Повна зайнятість\",\"Часткова зайнятість\",\"Проєктна зайнятість\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"location\"]},\"old\":{\"type\":[\"string\",\"null\"],\"minLength\":1,\"maxLength\":200},\"new\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"salary\"]},\"old\":{\"type\":\"object\",\"properties\":{\"minMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"maxMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"currency\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^[A-Z]{3}$\"}},\"required\":[\"minMinor\",\"maxMinor\",\"currency\"],\"additionalProperties\":false},\"new\":{\"type\":\"object\",\"properties\":{\"minMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"maxMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"currency\":{\"type\":[\"string\",\"null\"],\"enum\":[\"USD\",\"EUR\",\"UAH\",null]}},\"required\":[\"minMinor\",\"maxMinor\",\"currency\"],\"additionalProperties\":false}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"probationDays\"]},\"old\":{\"type\":\"integer\",\"minimum\":30,\"maximum\":90},\"new\":{\"type\":\"integer\",\"minimum\":30,\"maximum\":90}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false}]},\"maxItems\":9},\"positions\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"fields\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.status_changed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"DRAFT\",\"OPEN\",\"ON_HOLD\",\"FILLED\",\"CANCELLED\"]},\"to\":{\"type\":\"string\",\"enum\":[\"DRAFT\",\"OPEN\",\"ON_HOLD\",\"FILLED\",\"CANCELLED\"]},\"reason\":{\"type\":\"string\"}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.urgency_changed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"NORMAL\",\"URGENT\"]},\"to\":{\"type\":\"string\",\"enum\":[\"NORMAL\",\"URGENT\"]}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.team_lead_assigned\",\"vacancy.recruiter_unassigned\"]},\"data\":{\"type\":\"object\",\"properties\":{\"user\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"user\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.recruiter_assigned\"]},\"data\":{\"type\":\"object\",\"properties\":{\"user\":{\"type\":[\"string\",\"null\"]},\"how\":{\"type\":\"string\",\"enum\":[\"SELF\",\"MANAGER\",\"CREATOR\"]}},\"required\":[\"user\",\"how\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"application.created\"]},\"candidate\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"applicationId\",\"fullName\"]},\"data\":{\"type\":\"object\",\"properties\":{\"sourceType\":{\"type\":\"string\",\"enum\":[\"DIRECT\",\"POSITION\",\"ROUTED\"]}},\"required\":[\"sourceType\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\",\"candidate\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"application.stage_changed\"]},\"candidate\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"applicationId\",\"fullName\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"to\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\",\"candidate\"]}]},\"maxItems\":30},\"nextCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\"]}));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.created\",\"vacancy.deleted\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.updated\"]},\"data\":{\"type\":\"object\",\"properties\":{\"fields\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"maxLength\":40},\"maxItems\":20},\"changes\":{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"title\"]},\"old\":{\"type\":\"string\",\"minLength\":2,\"maxLength\":200},\"new\":{\"type\":\"string\"}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"positionId\"]},\"old\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"new\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"headcount\"]},\"old\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100},\"new\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"seniority\"]},\"old\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"Джуніор\",\"Мідл\",\"Сеніор\",\"Лід\"]},{\"type\":\"string\",\"enum\":[\"JUNIOR\",\"MIDDLE\",\"SENIOR\",\"LEAD\"]},{\"type\":\"null\"}]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"Джуніор\",\"Мідл\",\"Сеніор\",\"Лід\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"workFormat\"]},\"old\":{\"type\":[\"string\",\"null\"],\"enum\":[\"REMOTE\",\"OFFICE\",\"HYBRID\",null]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"REMOTE\",\"OFFICE\",\"HYBRID\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"employmentType\"]},\"old\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"Повна зайнятість\",\"Часткова зайнятість\",\"Проєктна зайнятість\"]},{\"type\":\"string\",\"enum\":[\"FULL_TIME\",\"PART_TIME\",\"PROJECT\"]},{\"type\":\"null\"}]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"Повна зайнятість\",\"Часткова зайнятість\",\"Проєктна зайнятість\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"location\"]},\"old\":{\"type\":[\"string\",\"null\"],\"minLength\":1,\"maxLength\":200},\"new\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"salary\"]},\"old\":{\"type\":\"object\",\"properties\":{\"minMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"maxMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"currency\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^[A-Z]{3}$\"}},\"required\":[\"minMinor\",\"maxMinor\",\"currency\"],\"additionalProperties\":false},\"new\":{\"type\":\"object\",\"properties\":{\"minMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"maxMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"currency\":{\"type\":[\"string\",\"null\"],\"enum\":[\"USD\",\"EUR\",\"UAH\",null]}},\"required\":[\"minMinor\",\"maxMinor\",\"currency\"],\"additionalProperties\":false}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"probationDays\"]},\"old\":{\"type\":\"integer\",\"minimum\":30,\"maximum\":90},\"new\":{\"type\":\"integer\",\"minimum\":30,\"maximum\":90}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false}]},\"maxItems\":9},\"positions\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"fields\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.status_changed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"DRAFT\",\"OPEN\",\"ON_HOLD\",\"FILLED\",\"CANCELLED\"]},\"to\":{\"type\":\"string\",\"enum\":[\"DRAFT\",\"OPEN\",\"ON_HOLD\",\"FILLED\",\"CANCELLED\"]},\"reason\":{\"type\":\"string\"}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.urgency_changed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"NORMAL\",\"URGENT\"]},\"to\":{\"type\":\"string\",\"enum\":[\"NORMAL\",\"URGENT\"]}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.team_lead_assigned\",\"vacancy.recruiter_unassigned\"]},\"data\":{\"type\":\"object\",\"properties\":{\"user\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"user\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.recruiter_assigned\"]},\"data\":{\"type\":\"object\",\"properties\":{\"user\":{\"type\":[\"string\",\"null\"]},\"how\":{\"type\":\"string\",\"enum\":[\"SELF\",\"MANAGER\",\"CREATOR\"]}},\"required\":[\"user\",\"how\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"application.created\"]},\"candidate\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"applicationId\",\"fullName\"]},\"data\":{\"type\":\"object\",\"properties\":{\"sourceType\":{\"type\":\"string\",\"enum\":[\"DIRECT\",\"POSITION\",\"ROUTED\"]}},\"required\":[\"sourceType\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\",\"candidate\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"application.stage_changed\"]},\"candidate\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"applicationId\",\"fullName\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"to\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\",\"candidate\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"application.owner_reassigned\"]},\"candidate\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"applicationId\",\"fullName\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\",\"candidate\"]}]},\"maxItems\":30},\"nextCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\"]}));",
                   "const page = pm.response.json();",
                   "pm.test('a bounded contact-free history page', () => {",
                   "  pm.expect(Object.keys(page).sort()).to.deep.equal(['items', 'nextCursor']);",
@@ -45679,7 +45679,7 @@
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
-                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.created\",\"vacancy.deleted\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.updated\"]},\"data\":{\"type\":\"object\",\"properties\":{\"fields\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"maxLength\":40},\"maxItems\":20},\"changes\":{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"title\"]},\"old\":{\"type\":\"string\",\"minLength\":2,\"maxLength\":200},\"new\":{\"type\":\"string\"}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"positionId\"]},\"old\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"new\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"headcount\"]},\"old\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100},\"new\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"seniority\"]},\"old\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"Джуніор\",\"Мідл\",\"Сеніор\",\"Лід\"]},{\"type\":\"string\",\"enum\":[\"JUNIOR\",\"MIDDLE\",\"SENIOR\",\"LEAD\"]},{\"type\":\"null\"}]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"Джуніор\",\"Мідл\",\"Сеніор\",\"Лід\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"workFormat\"]},\"old\":{\"type\":[\"string\",\"null\"],\"enum\":[\"REMOTE\",\"OFFICE\",\"HYBRID\",null]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"REMOTE\",\"OFFICE\",\"HYBRID\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"employmentType\"]},\"old\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"Повна зайнятість\",\"Часткова зайнятість\",\"Проєктна зайнятість\"]},{\"type\":\"string\",\"enum\":[\"FULL_TIME\",\"PART_TIME\",\"PROJECT\"]},{\"type\":\"null\"}]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"Повна зайнятість\",\"Часткова зайнятість\",\"Проєктна зайнятість\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"location\"]},\"old\":{\"type\":[\"string\",\"null\"],\"minLength\":1,\"maxLength\":200},\"new\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"salary\"]},\"old\":{\"type\":\"object\",\"properties\":{\"minMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"maxMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"currency\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^[A-Z]{3}$\"}},\"required\":[\"minMinor\",\"maxMinor\",\"currency\"],\"additionalProperties\":false},\"new\":{\"type\":\"object\",\"properties\":{\"minMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"maxMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"currency\":{\"type\":[\"string\",\"null\"],\"enum\":[\"USD\",\"EUR\",\"UAH\",null]}},\"required\":[\"minMinor\",\"maxMinor\",\"currency\"],\"additionalProperties\":false}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"probationDays\"]},\"old\":{\"type\":\"integer\",\"minimum\":30,\"maximum\":90},\"new\":{\"type\":\"integer\",\"minimum\":30,\"maximum\":90}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false}]},\"maxItems\":9},\"positions\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"fields\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.status_changed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"DRAFT\",\"OPEN\",\"ON_HOLD\",\"FILLED\",\"CANCELLED\"]},\"to\":{\"type\":\"string\",\"enum\":[\"DRAFT\",\"OPEN\",\"ON_HOLD\",\"FILLED\",\"CANCELLED\"]},\"reason\":{\"type\":\"string\"}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.urgency_changed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"NORMAL\",\"URGENT\"]},\"to\":{\"type\":\"string\",\"enum\":[\"NORMAL\",\"URGENT\"]}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.team_lead_assigned\",\"vacancy.recruiter_unassigned\"]},\"data\":{\"type\":\"object\",\"properties\":{\"user\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"user\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.recruiter_assigned\"]},\"data\":{\"type\":\"object\",\"properties\":{\"user\":{\"type\":[\"string\",\"null\"]},\"how\":{\"type\":\"string\",\"enum\":[\"SELF\",\"MANAGER\",\"CREATOR\"]}},\"required\":[\"user\",\"how\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"application.created\"]},\"candidate\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"applicationId\",\"fullName\"]},\"data\":{\"type\":\"object\",\"properties\":{\"sourceType\":{\"type\":\"string\",\"enum\":[\"DIRECT\",\"POSITION\",\"ROUTED\"]}},\"required\":[\"sourceType\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\",\"candidate\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"application.stage_changed\"]},\"candidate\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"applicationId\",\"fullName\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"to\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\",\"candidate\"]}]},\"maxItems\":30},\"nextCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\"]}));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.created\",\"vacancy.deleted\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.updated\"]},\"data\":{\"type\":\"object\",\"properties\":{\"fields\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"maxLength\":40},\"maxItems\":20},\"changes\":{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"title\"]},\"old\":{\"type\":\"string\",\"minLength\":2,\"maxLength\":200},\"new\":{\"type\":\"string\"}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"positionId\"]},\"old\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"new\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"headcount\"]},\"old\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100},\"new\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"seniority\"]},\"old\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"Джуніор\",\"Мідл\",\"Сеніор\",\"Лід\"]},{\"type\":\"string\",\"enum\":[\"JUNIOR\",\"MIDDLE\",\"SENIOR\",\"LEAD\"]},{\"type\":\"null\"}]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"Джуніор\",\"Мідл\",\"Сеніор\",\"Лід\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"workFormat\"]},\"old\":{\"type\":[\"string\",\"null\"],\"enum\":[\"REMOTE\",\"OFFICE\",\"HYBRID\",null]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"REMOTE\",\"OFFICE\",\"HYBRID\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"employmentType\"]},\"old\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"Повна зайнятість\",\"Часткова зайнятість\",\"Проєктна зайнятість\"]},{\"type\":\"string\",\"enum\":[\"FULL_TIME\",\"PART_TIME\",\"PROJECT\"]},{\"type\":\"null\"}]},\"new\":{\"type\":[\"string\",\"null\"],\"enum\":[\"Повна зайнятість\",\"Часткова зайнятість\",\"Проєктна зайнятість\",null]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"location\"]},\"old\":{\"type\":[\"string\",\"null\"],\"minLength\":1,\"maxLength\":200},\"new\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"salary\"]},\"old\":{\"type\":\"object\",\"properties\":{\"minMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"maxMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"currency\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^[A-Z]{3}$\"}},\"required\":[\"minMinor\",\"maxMinor\",\"currency\"],\"additionalProperties\":false},\"new\":{\"type\":\"object\",\"properties\":{\"minMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"maxMinor\":{\"type\":[\"string\",\"null\"],\"pattern\":\"^(?:0|[1-9]\\\\d{0,14})$\"},\"currency\":{\"type\":[\"string\",\"null\"],\"enum\":[\"USD\",\"EUR\",\"UAH\",null]}},\"required\":[\"minMinor\",\"maxMinor\",\"currency\"],\"additionalProperties\":false}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"probationDays\"]},\"old\":{\"type\":\"integer\",\"minimum\":30,\"maximum\":90},\"new\":{\"type\":\"integer\",\"minimum\":30,\"maximum\":90}},\"required\":[\"field\",\"old\",\"new\"],\"additionalProperties\":false}]},\"maxItems\":9},\"positions\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"fields\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.status_changed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"DRAFT\",\"OPEN\",\"ON_HOLD\",\"FILLED\",\"CANCELLED\"]},\"to\":{\"type\":\"string\",\"enum\":[\"DRAFT\",\"OPEN\",\"ON_HOLD\",\"FILLED\",\"CANCELLED\"]},\"reason\":{\"type\":\"string\"}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.urgency_changed\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"NORMAL\",\"URGENT\"]},\"to\":{\"type\":\"string\",\"enum\":[\"NORMAL\",\"URGENT\"]}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.team_lead_assigned\",\"vacancy.recruiter_unassigned\"]},\"data\":{\"type\":\"object\",\"properties\":{\"user\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"user\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"vacancy.recruiter_assigned\"]},\"data\":{\"type\":\"object\",\"properties\":{\"user\":{\"type\":[\"string\",\"null\"]},\"how\":{\"type\":\"string\",\"enum\":[\"SELF\",\"MANAGER\",\"CREATOR\"]}},\"required\":[\"user\",\"how\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"application.created\"]},\"candidate\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"applicationId\",\"fullName\"]},\"data\":{\"type\":\"object\",\"properties\":{\"sourceType\":{\"type\":\"string\",\"enum\":[\"DIRECT\",\"POSITION\",\"ROUTED\"]}},\"required\":[\"sourceType\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\",\"candidate\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"application.stage_changed\"]},\"candidate\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"applicationId\",\"fullName\"]},\"data\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"to\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]}},\"required\":[\"from\",\"to\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\",\"candidate\"]},{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"type\":{\"type\":\"string\",\"enum\":[\"application.owner_reassigned\"]},\"candidate\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"applicationId\",\"fullName\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"type\",\"candidate\"]}]},\"maxItems\":30},\"nextCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\"]}));",
                   "const page = pm.response.json();",
                   "pm.test('a bounded contact-free history page', () => {",
                   "  pm.expect(Object.keys(page).sort()).to.deep.equal(['items', 'nextCursor']);",
@@ -53139,6 +53139,964 @@
                   "pm.test(\"problem VALIDATION_FAILED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:validation-failed\",\"status\":400,\"code\":\"VALIDATION_FAILED\"}));",
                   "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"errors\",\"requestId\",\"status\",\"type\"]));",
                   "pm.test('field errors', () => pm.expect(pm.response.json().errors).to.deep.equal([{\"path\":\"body\",\"code\":\"unrecognized_keys\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "listOpenApplicationsOfUser — no token",
+          "request": {
+            "name": "listOpenApplicationsOfUser — no token",
+            "description": {},
+            "url": {
+              "path": ["users", ":userId", "open-applications"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "541bc952-dc42-4f9d-ac76-9647c25a9bc6",
+                  "key": "userId",
+                  "description": "(Required) User id (uuid)."
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": { "type": "noauth" }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem UNAUTHENTICATED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:unauthenticated\",\"status\":401,\"code\":\"UNAUTHENTICATED\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "listOpenApplicationsOfUser — Finance has no application access",
+          "request": {
+            "name": "listOpenApplicationsOfUser — Finance has no application access",
+            "description": {},
+            "url": {
+              "path": ["users", ":userId", "open-applications"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "541bc952-dc42-4f9d-ac76-9647c25a9bc6",
+                  "key": "userId",
+                  "description": "(Required) User id (uuid)."
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_finance}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "listOpenApplicationsOfUser — Admin without TOTP",
+          "request": {
+            "name": "listOpenApplicationsOfUser — Admin without TOTP",
+            "description": {},
+            "url": {
+              "path": ["users", ":userId", "open-applications"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "541bc952-dc42-4f9d-ac76-9647c25a9bc6",
+                  "key": "userId",
+                  "description": "(Required) User id (uuid)."
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin_aal1}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem MFA_REQUIRED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:mfa-required\",\"status\":401,\"code\":\"MFA_REQUIRED\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "listOpenApplicationsOfUser — HR cannot list open work",
+          "request": {
+            "name": "listOpenApplicationsOfUser — HR cannot list open work",
+            "description": {},
+            "url": {
+              "path": ["users", ":userId", "open-applications"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "541bc952-dc42-4f9d-ac76-9647c25a9bc6",
+                  "key": "userId",
+                  "description": "(Required) User id (uuid)."
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{token_hr}}", "type": "string" }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem FORBIDDEN\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:forbidden\",\"status\":403,\"code\":\"FORBIDDEN\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "listOpenApplicationsOfUser — Team Lead cannot list open work",
+          "request": {
+            "name": "listOpenApplicationsOfUser — Team Lead cannot list open work",
+            "description": {},
+            "url": {
+              "path": ["users", ":userId", "open-applications"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "541bc952-dc42-4f9d-ac76-9647c25a9bc6",
+                  "key": "userId",
+                  "description": "(Required) User id (uuid)."
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_tl_vasyl}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem FORBIDDEN\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:forbidden\",\"status\":403,\"code\":\"FORBIDDEN\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "listOpenApplicationsOfUser — an unknown user is 404",
+          "request": {
+            "name": "listOpenApplicationsOfUser — an unknown user is 404",
+            "description": {},
+            "url": {
+              "path": ["users", ":userId", "open-applications"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "00000000-0000-4000-8000-000000000000",
+                  "key": "userId",
+                  "description": "(Required) User id (uuid)."
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "listOpenApplicationsOfUser — Admin lists the open applications of a Recruiter",
+          "request": {
+            "name": "listOpenApplicationsOfUser — Admin lists the open applications of a Recruiter",
+            "description": {},
+            "url": {
+              "path": ["users", ":userId", "open-applications"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "541bc952-dc42-4f9d-ac76-9647c25a9bc6",
+                  "key": "userId",
+                  "description": "(Required) User id (uuid)."
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"total\":{\"type\":\"integer\",\"minimum\":0},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"version\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"stage\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"candidateId\":{\"type\":\"string\",\"format\":\"uuid\"},\"candidateName\":{\"type\":[\"string\",\"null\"]},\"vacancyId\":{\"type\":\"string\",\"format\":\"uuid\"},\"vacancyNumber\":{\"type\":\"string\"},\"vacancyTitle\":{\"type\":\"string\"},\"verticalId\":{\"type\":\"string\",\"format\":\"uuid\"},\"verticalName\":{\"type\":\"string\"}},\"required\":[\"applicationId\",\"version\",\"stage\",\"candidateId\",\"candidateName\",\"vacancyId\",\"vacancyNumber\",\"vacancyTitle\",\"verticalId\",\"verticalName\"],\"additionalProperties\":false},\"maxItems\":50},\"replacements\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"verticalId\":{\"type\":\"string\",\"format\":\"uuid\"},\"userId\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"verticalId\",\"userId\",\"fullName\"],\"additionalProperties\":false}}},\"required\":[\"total\",\"items\",\"replacements\"],\"additionalProperties\":false}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "listOpenApplicationsOfUser — the Head Recruiter of the vertical lists them in advance",
+          "request": {
+            "name": "listOpenApplicationsOfUser — the Head Recruiter of the vertical lists them in advance",
+            "description": {},
+            "url": {
+              "path": ["users", ":userId", "open-applications"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "541bc952-dc42-4f9d-ac76-9647c25a9bc6",
+                  "key": "userId",
+                  "description": "(Required) User id (uuid)."
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_head_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"total\":{\"type\":\"integer\",\"minimum\":0},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"version\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"stage\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"candidateId\":{\"type\":\"string\",\"format\":\"uuid\"},\"candidateName\":{\"type\":[\"string\",\"null\"]},\"vacancyId\":{\"type\":\"string\",\"format\":\"uuid\"},\"vacancyNumber\":{\"type\":\"string\"},\"vacancyTitle\":{\"type\":\"string\"},\"verticalId\":{\"type\":\"string\",\"format\":\"uuid\"},\"verticalName\":{\"type\":\"string\"}},\"required\":[\"applicationId\",\"version\",\"stage\",\"candidateId\",\"candidateName\",\"vacancyId\",\"vacancyNumber\",\"vacancyTitle\",\"verticalId\",\"verticalName\"],\"additionalProperties\":false},\"maxItems\":50},\"replacements\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"verticalId\":{\"type\":\"string\",\"format\":\"uuid\"},\"userId\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"verticalId\",\"userId\",\"fullName\"],\"additionalProperties\":false}}},\"required\":[\"total\",\"items\",\"replacements\"],\"additionalProperties\":false}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "listOpenApplicationsOfUser — junk kept verticals are a field error",
+          "request": {
+            "name": "listOpenApplicationsOfUser — junk kept verticals are a field error",
+            "description": {},
+            "url": {
+              "path": ["users", ":userId", "open-applications"],
+              "host": ["{{baseUrl}}"],
+              "query": [{ "key": "keepVerticalIds", "value": "x" }],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "541bc952-dc42-4f9d-ac76-9647c25a9bc6",
+                  "key": "userId",
+                  "description": "(Required) User id (uuid)."
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem VALIDATION_FAILED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:validation-failed\",\"status\":400,\"code\":\"VALIDATION_FAILED\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"errors\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "reassignApplicationOwners — no token",
+          "request": {
+            "name": "reassignApplicationOwners — no token",
+            "description": {},
+            "url": {
+              "path": ["applications", "reassign-owner"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-reassign-owner-0001"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "X-CSRF-Protection", "value": "1" }
+            ],
+            "method": "POST",
+            "auth": { "type": "noauth" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\":\"Передача кандидатур\",\"items\":[{\"applicationId\":\"00000000-0000-4000-8000-00000000a001\",\"ownerId\":\"56fc41bc-8a96-4312-a8f4-2fd091d14986\",\"expectedVersion\":1}]}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem UNAUTHENTICATED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:unauthenticated\",\"status\":401,\"code\":\"UNAUTHENTICATED\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "reassignApplicationOwners — Finance has no application access",
+          "request": {
+            "name": "reassignApplicationOwners — Finance has no application access",
+            "description": {},
+            "url": {
+              "path": ["applications", "reassign-owner"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-reassign-owner-0002"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "X-CSRF-Protection", "value": "1" }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_finance}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "reassignApplicationOwners — Admin without TOTP",
+          "request": {
+            "name": "reassignApplicationOwners — Admin without TOTP",
+            "description": {},
+            "url": {
+              "path": ["applications", "reassign-owner"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-reassign-owner-0003"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "X-CSRF-Protection", "value": "1" }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin_aal1}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\":\"Передача кандидатур\",\"items\":[{\"applicationId\":\"00000000-0000-4000-8000-00000000a001\",\"ownerId\":\"56fc41bc-8a96-4312-a8f4-2fd091d14986\",\"expectedVersion\":1}]}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem MFA_REQUIRED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:mfa-required\",\"status\":401,\"code\":\"MFA_REQUIRED\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "reassignApplicationOwners — HR cannot reassign",
+          "request": {
+            "name": "reassignApplicationOwners — HR cannot reassign",
+            "description": {},
+            "url": {
+              "path": ["applications", "reassign-owner"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-reassign-owner-0004"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "X-CSRF-Protection", "value": "1" }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{token_hr}}", "type": "string" }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\":\"Передача кандидатур\",\"items\":[{\"applicationId\":\"00000000-0000-4000-8000-00000000a001\",\"ownerId\":\"56fc41bc-8a96-4312-a8f4-2fd091d14986\",\"expectedVersion\":1}]}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem FORBIDDEN\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:forbidden\",\"status\":403,\"code\":\"FORBIDDEN\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "reassignApplicationOwners — Team Lead cannot reassign",
+          "request": {
+            "name": "reassignApplicationOwners — Team Lead cannot reassign",
+            "description": {},
+            "url": {
+              "path": ["applications", "reassign-owner"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-reassign-owner-0005"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "X-CSRF-Protection", "value": "1" }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_tl_vasyl}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\":\"Передача кандидатур\",\"items\":[{\"applicationId\":\"00000000-0000-4000-8000-00000000a001\",\"ownerId\":\"56fc41bc-8a96-4312-a8f4-2fd091d14986\",\"expectedVersion\":1}]}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem FORBIDDEN\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:forbidden\",\"status\":403,\"code\":\"FORBIDDEN\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "reassignApplicationOwners — an unknown application is 404",
+          "request": {
+            "name": "reassignApplicationOwners — an unknown application is 404",
+            "description": {},
+            "url": {
+              "path": ["applications", "reassign-owner"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-reassign-owner-0006"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "X-CSRF-Protection", "value": "1" }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_head_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\":\"Передача кандидатур\",\"items\":[{\"applicationId\":\"00000000-0000-4000-8000-00000000a001\",\"ownerId\":\"56fc41bc-8a96-4312-a8f4-2fd091d14986\",\"expectedVersion\":1}]}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "reassignApplicationOwners — the reason is required",
+          "request": {
+            "name": "reassignApplicationOwners — the reason is required",
+            "description": {},
+            "url": {
+              "path": ["applications", "reassign-owner"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-reassign-owner-0007"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "X-CSRF-Protection", "value": "1" }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\":\" \",\"items\":[{\"applicationId\":\"00000000-0000-4000-8000-00000000a001\",\"ownerId\":\"56fc41bc-8a96-4312-a8f4-2fd091d14986\",\"expectedVersion\":1}]}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem VALIDATION_FAILED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:validation-failed\",\"status\":400,\"code\":\"VALIDATION_FAILED\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"errors\",\"requestId\",\"status\",\"type\"]));",
+                  "pm.test('field errors', () => pm.expect(pm.response.json().errors).to.deep.equal([{\"path\":\"body.reason\",\"code\":\"too_small\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "reassignApplicationOwners — a client-set sourcer is refused",
+          "request": {
+            "name": "reassignApplicationOwners — a client-set sourcer is refused",
+            "description": {},
+            "url": {
+              "path": ["applications", "reassign-owner"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-reassign-owner-0008"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "X-CSRF-Protection", "value": "1" }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\":\"Передача кандидатур\",\"items\":[{\"applicationId\":\"00000000-0000-4000-8000-00000000a001\",\"ownerId\":\"56fc41bc-8a96-4312-a8f4-2fd091d14986\",\"expectedVersion\":1,\"sourcerId\":\"56fc41bc-8a96-4312-a8f4-2fd091d14986\"}]}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem VALIDATION_FAILED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:validation-failed\",\"status\":400,\"code\":\"VALIDATION_FAILED\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"errors\",\"requestId\",\"status\",\"type\"]));",
+                  "pm.test('field errors', () => pm.expect(pm.response.json().errors).to.deep.equal([{\"path\":\"body.items.0\",\"code\":\"unrecognized_keys\"}]));"
                 ]
               }
             }

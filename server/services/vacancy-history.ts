@@ -169,6 +169,8 @@ function present(row: VacancyHistoryRow, names: Names): VacancyHistoryEvent {
         data: payload && { from: payload.from, to: payload.to },
       };
     }
+    case 'application.owner_reassigned':
+      return { ...base, type, candidate };
     default: {
       const unreachable: never = type;
       throw new Error(`Unhandled history type ${String(unreachable)}`);
