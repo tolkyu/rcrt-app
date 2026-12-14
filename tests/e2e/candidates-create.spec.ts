@@ -1,11 +1,4 @@
-import {
-  expect,
-  test,
-  type Locator,
-  type Page,
-  type Request,
-  type TestInfo,
-} from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import { removeCandidates } from '../support/candidate-db';
@@ -21,7 +14,9 @@ import {
   domain,
   f,
   field,
+  expectTouchTarget,
   shot,
+  shotBothThemes,
 } from './support/candidate';
 
 const t = messages.candidates;
@@ -48,19 +43,6 @@ const open = async (page: Page) => {
   await expect(
     page.getByRole('heading', { level: 1, name: t.create.title }),
   ).toBeVisible();
-};
-
-const shotBothThemes = async (page: Page, testInfo: TestInfo, name: string) => {
-  await shot(page, testInfo, name);
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await checkAccessibility(page, testInfo);
-  await shot(page, testInfo, name, 'dark');
-  await page.emulateMedia({ colorScheme: 'light' });
-};
-
-const expectTouchTarget = async (testInfo: TestInfo, link: Locator) => {
-  if (viewportOf(testInfo) !== 'mobile') return;
-  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 };
 
 test.beforeEach(async () => {
@@ -142,7 +124,7 @@ test.describe('recruiter1 adds a candidate [STORY-CAND-01-1]', () => {
     await checkAccessibility(page, testInfo);
     await shotBothThemes(page, testInfo, '99-recruiter-candidate-created');
 
-    await page.getByRole('link', { name: t.create.keepInPool }).click();
+    await page.getByRole('link', { name: t.create.openCard }).click();
     await expect(
       page.getByRole('heading', { level: 1, name: fullName }),
     ).toBeVisible();

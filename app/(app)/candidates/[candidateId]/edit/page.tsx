@@ -18,5 +18,11 @@ export default async function EditCandidatePage({
   const [ctx, { candidateId }] = await Promise.all([requireSession(), params]);
   const stored = await getCandidateForEdit(ctx, candidateId);
   if (!stored) notFound();
-  return <CandidateEditForm key={stored.id} stored={stored} />;
+  return (
+    <CandidateEditForm
+      key={stored.id}
+      stored={stored}
+      actorId={ctx.auth.userId}
+    />
+  );
 }

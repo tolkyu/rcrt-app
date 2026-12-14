@@ -4,10 +4,12 @@ import {
   request as apiRequests,
   test,
   type APIRequestContext,
+  type Locator,
   type Page,
   type TestInfo,
 } from '@playwright/test';
 import messages from '../../../messages/uk.json' with { type: 'json' };
+import { checkAccessibility } from '../../support/accessibility';
 import {
   E2E_ORIGIN,
   MUTATION_HEADERS,
@@ -36,6 +38,26 @@ export const shot = (
     `${name}-${viewportOf(testInfo)}-${theme}.png`,
     'phase-2',
   );
+
+export const shotBothThemes = async (
+  page: Page,
+  testInfo: TestInfo,
+  name: string,
+) => {
+  await shot(page, testInfo, name);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await checkAccessibility(page, testInfo);
+  await shot(page, testInfo, name, 'dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+};
+
+export const expectTouchTarget = async (
+  testInfo: TestInfo,
+  target: Locator,
+) => {
+  if (viewportOf(testInfo) !== 'mobile') return;
+  expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+};
 
 export async function withApi<T>(
   user: E2EUser,

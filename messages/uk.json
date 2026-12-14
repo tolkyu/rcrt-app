@@ -2033,7 +2033,7 @@
       "submit": "Створити кандидата",
       "created": "Кандидата створено",
       "createdDescription": "Додано до кадрового резерву: {name}",
-      "keepInPool": "Залишити в резерві"
+      "openCard": "Відкрити картку"
     },
     "form": {
       "leave": "Вийти без збереження",
@@ -2048,6 +2048,7 @@
       "verticalPlaceholder": "Оберіть вертикаль",
       "verticalUnavailable": "Ця вертикаль більше недоступна. Оберіть іншу.",
       "verticalSingle": "Вашій ролі доступна лише ця вертикаль.",
+      "sourcerNeedsVertical": "Спочатку оберіть вертикаль",
       "sourcer": "Хто знайшов",
       "sourcerPlaceholder": "Оберіть рекрутера",
       "fullName": "ПІБ",
@@ -2128,6 +2129,7 @@
       },
       "stale": {
         "reload": "Оновити",
+        "saveReason": "Спочатку оновіть дані кандидата.",
         "confirmTitle": "Оновити дані?",
         "confirmDescription": "Ваші незбережені правки буде втрачено.",
         "confirmAction": "Оновити",

@@ -35,6 +35,7 @@ type Awaiting =
 export function useCandidateEdit(
   stored: StoredCandidate,
   guard: RefObject<LeaveGuardHandle | null>,
+  actorId: string,
 ) {
   const t = useTranslations('candidates');
   const router = useRouter();
@@ -157,6 +158,7 @@ export function useCandidateEdit(
     await loaded.submitCandidateEdit({
       id: stored.id,
       lib,
+      actorId,
       handle,
       baseline: baselineRef.current,
       unsure: unsure.current,

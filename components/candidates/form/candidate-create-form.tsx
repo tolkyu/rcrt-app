@@ -52,7 +52,7 @@ export function CandidateCreateForm({
           created ? (
             <Button asChild className="h-11 md:h-10">
               <Link href={`/candidates/${created.id}`}>
-                {t('create.keepInPool')}
+                {t('create.openCard')}
               </Link>
             </Button>
           ) : (

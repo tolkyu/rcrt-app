@@ -11,10 +11,16 @@ import { CandidateFormFooter } from './candidate-form-footer';
 import { useCandidateEdit } from './use-candidate-edit';
 import { candidateKeyDown } from './use-candidate-form';
 
-export function CandidateEditForm({ stored }: { stored: StoredCandidate }) {
+export function CandidateEditForm({
+  stored,
+  actorId,
+}: {
+  stored: StoredCandidate;
+  actorId: string;
+}) {
   const t = useTranslations('candidates');
   const guard = useRef<LeaveGuardHandle>(null);
-  const edit = useCandidateEdit(stored, guard);
+  const edit = useCandidateEdit(stored, guard, actorId);
   const { handle, results } = edit;
   const { isDirty } = handle.form.formState;
   const dirty = isDirty || handle.summaryDirty;
@@ -35,6 +41,7 @@ export function CandidateEditForm({ stored }: { stored: StoredCandidate }) {
             leaveHref={href}
             submitLabel={t('edit.submit')}
             pending={edit.pending}
+            disabledReason={edit.stale ? t('edit.stale.saveReason') : undefined}
             onSubmit={submit}
           />
         }

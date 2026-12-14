@@ -10,9 +10,11 @@ import {
   address,
   createByApi,
   domain,
+  expectTouchTarget,
   f,
   field,
   shot,
+  shotBothThemes,
   withApi,
 } from './support/candidate';
 
@@ -79,6 +81,7 @@ test.describe('recruiter1 edits an own candidate [STORY-CAND-01-2]', () => {
     const id = await seed();
     const sent = patches(page);
     await openHydrated(page, `/candidates/${id}`);
+    await expectTouchTarget(testInfo, editLink(page));
     await editLink(page).click();
     await expect(page).toHaveURL(`/candidates/${id}/edit`);
     await expect(field(page, f.fullName)).toHaveValue('Оксана Мельничук');
@@ -99,6 +102,12 @@ test.describe('recruiter1 edits an own candidate [STORY-CAND-01-2]', () => {
     await save(page).click();
     await expect(field(page, f.fullName)).toBeFocused();
     expect(sent).toHaveLength(0);
+    await expectTouchTarget(
+      testInfo,
+      page.getByRole('link', { name: f.fullName, exact: true }),
+    );
+    await checkAccessibility(page, testInfo);
+    await shotBothThemes(page, testInfo, '107-recruiter-candidate-edit-errors');
     await field(page, f.fullName).fill('Оксана Мельничук');
     await field(page, f.location).fill('Львів');
     await field(page, f.tags).fill('Facebook');
@@ -139,8 +148,16 @@ test.describe('recruiter1 edits an own candidate [STORY-CAND-01-2]', () => {
       .filter({ hasText: t.edit.toast.stale });
     await expect(alert).toBeVisible();
     await expect(field(page, f.location)).toHaveValue('Одеса');
+    await expect(save(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(save(page)).toHaveAccessibleDescription(
+      t.edit.stale.saveReason,
+    );
+    await expectTouchTarget(
+      testInfo,
+      alert.getByRole('button', { name: t.edit.stale.reload }),
+    );
     await checkAccessibility(page, testInfo);
-    await shot(page, testInfo, '104-recruiter-candidate-edit-stale');
+    await shotBothThemes(page, testInfo, '104-recruiter-candidate-edit-stale');
     await alert.getByRole('button', { name: t.edit.stale.reload }).click();
     await page
       .getByRole('alertdialog')
@@ -173,9 +190,33 @@ test.describe('recruiter1 edits an own candidate [STORY-CAND-01-2]', () => {
     await expect(page).toHaveURL(`/candidates/${id}`);
   });
 
+  test('confirms a save that answers after the user left', async ({ page }) => {
+    const id = await seed();
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route(PATCH_API, async (route) => {
+      if (route.request().method() === 'PATCH') await held;
+      await route.fallback();
+    });
+    await openEdit(page, id);
+    await field(page, f.location).fill('Дніпро');
+    await save(page).click();
+    await expect(save(page)).toHaveAttribute('aria-busy', 'true');
+    await page.getByRole('link', { name: f.leave }).click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: messages.common.leaveConfirm })
+      .click();
+    await expect(page).toHaveURL(`/candidates/${id}`);
+    answer();
+    await expect(toastWith(page, t.edit.saved)).toBeVisible();
+  });
+
   test('a key of another candidate is refused [STORY-CAND-02-1]', async ({
     page,
-  }) => {
+  }, testInfo) => {
     const id = await seed();
     const other = await createByApi({
       fullName: 'Інший Кандидат',
@@ -189,6 +230,16 @@ test.describe('recruiter1 edits an own candidate [STORY-CAND-01-2]', () => {
       alert.getByRole('link', { name: t.dedupe.open }),
     ).toHaveAttribute('href', `/candidates/${other}`);
     await expect(field(page, f.email)).toHaveValue(address('other'));
+    await expectTouchTarget(
+      testInfo,
+      alert.getByRole('link', { name: t.dedupe.open }),
+    );
+    await checkAccessibility(page, testInfo);
+    await shotBothThemes(
+      page,
+      testInfo,
+      '108-recruiter-candidate-edit-duplicate',
+    );
   });
 });
 

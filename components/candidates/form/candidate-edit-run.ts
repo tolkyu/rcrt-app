@@ -12,6 +12,7 @@ import type { CandidateFormHandle } from './use-candidate-form';
 export interface CandidateEditRun {
   readonly id: string;
   readonly lib: CandidateSendModule;
+  readonly actorId: string;
   readonly handle: CandidateFormHandle;
   readonly baseline: CandidateBaseline;
   readonly unsure: boolean;
@@ -52,6 +53,7 @@ export async function submitCandidateEdit(run: CandidateEditRun) {
   try {
     await lib.updateCandidate(run.queryClient, run.id, body);
     if (handle.lock.mountedRef.current) run.saved();
+    else if (await lib.isSameActor(run.actorId)) toast.success(t('edit.saved'));
   } catch (error) {
     if (!handle.lock.mountedRef.current) return;
     const failure = lib.classifyCandidateFailure(error);
