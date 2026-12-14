@@ -7,6 +7,7 @@ import { initialDraft, toDeleteBody } from '../../lib/vacancy-delete-plan';
 import * as schema from '../../server/db/schema';
 import { rejectApplication } from '../../server/services/application-close';
 import { createApplication } from '../../server/services/application-create';
+import { reassignApplicationOwners } from '../../server/services/application-reassign';
 import { mergeCandidates } from '../../server/services/candidate-merge';
 import {
   deleteVacancy,
@@ -150,6 +151,51 @@ describe('deleting a vacancy on separate connections [STORY-ARCH-03-1, ADR-021 C
         .where(eq(schema.entityEvent.vacancyId, vacancyId));
       expect(events).toHaveLength(3);
     }
+  });
+
+  it('refuses a delete whose preview is older than an owner reassignment [STORY-ROLE-06-2]', async () => {
+    const world = await committedWorld();
+    const head = await signedIn(world.headId);
+    const replacementId = randomUUID();
+    await adminDb.insert(schema.appUser).values({
+      id: replacementId,
+      authUserId: randomUUID(),
+      email: `${replacementId}@fixture.test`,
+      fullName: 'Заміна рекрутера',
+      activatedAt: now,
+    });
+    await adminDb.insert(schema.userRole).values({
+      userId: replacementId,
+      role: 'RECRUITER',
+      verticalId: world.verticalId,
+    });
+    const vacancyId = await world.addVacancy();
+    const added = await world.addApplication(
+      await world.addCandidate(),
+      vacancyId,
+    );
+    const sent = await deletionOf(head, vacancyId);
+    await reassignApplicationOwners(
+      head(),
+      {
+        reason: 'Передача кандидатур',
+        items: [
+          {
+            applicationId: added.id,
+            ownerId: replacementId,
+            expectedVersion: added.version,
+          },
+        ],
+      },
+      randomUUID(),
+    );
+    await expect(
+      deleteVacancy(head(), vacancyId, sent, randomUUID()),
+    ).rejects.toMatchObject({ status: 409, code: 'STALE_STATE' });
+    expect((await vacancyOf(vacancyId)).deletedAt).toBeNull();
+    expect(await rowsOf(vacancyId)).toMatchObject([
+      { ownerId: replacementId, stage: 'NEW', version: 2 },
+    ]);
   });
 
   it('serialises a delete with an add to the same vacancy: no deadlock, never a live NEW application on a deleted vacancy, counters equal the rows', async () => {

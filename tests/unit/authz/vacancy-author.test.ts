@@ -361,7 +361,7 @@ const VACANCY_TABLE_MODULES = [
   'server/repositories/vacancy-delete.ts',
   'server/repositories/vacancy-recruiter.ts',
   'server/repositories/vacancy-stage-count.ts',
-  'server/repositories/vacancy-work.ts',
+  'server/repositories/open-work.ts',
   'server/repositories/vacancy.ts',
 ];
 const TABLE_IMPORT =

@@ -3,6 +3,7 @@
 import {
   useIsMutating,
   useMutation,
+  useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
@@ -27,6 +28,7 @@ import { fieldClass } from '@/components/ui/field-styles';
 import { Label } from '@/components/ui/label';
 import { ApiError } from '@/lib/api-client';
 import {
+  openApplicationsQuery,
   useAdoptUserVersion,
   userActivationMutationKey,
   userActivationRequests,
@@ -37,6 +39,7 @@ import { roleAssignmentKey } from '@/lib/role-diff';
 import type { UserDetail } from '@/lib/schemas/user';
 import { toast } from '@/lib/toast';
 import { useNestedDialog } from './invite-dialog-behaviour';
+import { OpenApplicationsSection } from './open-applications-section';
 
 export function UserActivationDialog({
   detail,
@@ -91,6 +94,13 @@ export function UserActivationDialog({
   const chosen = previous.filter((role) =>
     selected.has(roleAssignmentKey(role)),
   );
+  const openApplications = useQuery({
+    ...openApplicationsQuery(detail.id, []),
+    enabled: !reactivate,
+  });
+  const blocked =
+    !reactivate &&
+    (openApplications.isLoading || (openApplications.data?.total ?? 0) > 0);
   const mutation = useMutation({
     mutationKey,
     mutationFn: () =>
@@ -154,7 +164,6 @@ export function UserActivationDialog({
     },
     onSettled: (_data, failure) => {
       const status = failure instanceof ApiError ? failure.status : 0;
-      // 400 changed nothing; the 503 branch has already refreshed the card to read the new version.
       return Promise.all([
         status === 400 || status === 503 ? null : refresh(),
         status === 400
@@ -167,7 +176,6 @@ export function UserActivationDialog({
   });
   const pending = mutation.isPending;
   useEffect(() => {
-    // The submit button was disabled while sending; give focus back so retry is one key press away.
     if (!pending && error) submitRef.current?.focus();
   }, [pending, error]);
   const errorMessage =
@@ -176,12 +184,11 @@ export function UserActivationDialog({
       : error === 'invalid'
         ? t(reactivate ? 'reactivateInvalid' : 'deactivateInvalid')
         : null;
-  /** Local deactivation already committed on 503, so leaving is closing, not cancelling (wireframe §1.5). */
   const dismissLabel =
     error === 'incomplete' && !reactivate ? tClose('close') : tCommon('cancel');
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!pending) {
+    if (!pending && !blocked) {
       setError(null);
       mutation.mutate();
     }
@@ -208,7 +215,7 @@ export function UserActivationDialog({
         ref={submitRef}
         type="submit"
         variant={reactivate ? 'default' : 'destructive'}
-        disabled={pending}
+        disabled={pending || blocked}
         aria-busy={pending}
       >
         {pending
@@ -297,6 +304,10 @@ export function UserActivationDialog({
             <li>{t('sessions')}</li>
             <li>{t('roles')}</li>
           </ul>
+          <OpenApplicationsSection
+            userId={detail.id}
+            query={openApplications}
+          />
           <div className="flex flex-col gap-2">
             <Label htmlFor={reasonId}>{t('reasonLabel')}</Label>
             <textarea

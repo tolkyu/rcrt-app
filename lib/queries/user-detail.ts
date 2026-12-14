@@ -8,7 +8,6 @@ import { retryServerErrors } from '@/lib/queries/vacancy-detail';
 import { queryKeys } from '@/lib/query-keys';
 import type { UserDetail } from '@/lib/schemas/user';
 
-/** Imported only by the lazy user drawer, so these queries and their schemas stay out of the list bundle. */
 export const userDetailQuery = (id: string) =>
   queryOptions({
     queryKey: queryKeys.settingsUser(id),
@@ -39,11 +38,53 @@ export const userEventsQuery = (id: string) =>
   });
 
 const userSchemas = () => import('@/lib/schemas/user');
+const openApplicationSchemas = () => import('@/lib/schemas/open-applications');
 
-/** Prefix of every `queryKeys.settingsUsers` list; lives here because query-keys ships with every route (PERF-04). */
+export const openApplicationsQuery = (
+  id: string,
+  keepVerticalIds: readonly string[],
+) => {
+  const keep = [...keepVerticalIds].sort().join(',');
+  return queryOptions({
+    queryKey: [...queryKeys.settingsUser(id), 'open-applications', keep],
+    staleTime: 0,
+    retry: retryServerErrors,
+    queryFn: ({ signal }) =>
+      apiRequest(
+        `/users/${id}/open-applications${keep ? `?keepVerticalIds=${keep}` : ''}`,
+        {
+          schema: async () =>
+            (await openApplicationSchemas()).openApplicationsSchema,
+          signal,
+        },
+      ),
+  });
+};
+
+export const reassignApplicationsRequest = (
+  body: {
+    reason: string;
+    items: readonly {
+      applicationId: string;
+      ownerId: string;
+      expectedVersion: number;
+    }[];
+  },
+  key: string,
+) =>
+  apiRequest('/applications/reassign-owner', {
+    method: 'POST',
+    body,
+    headers: { 'Idempotency-Key': key },
+    schema: async () =>
+      (await openApplicationSchemas()).reassignedApplicationsSchema,
+  });
+
+export const userReassignMutationKey = (id: string) =>
+  [...queryKeys.settingsUser(id), 'reassign'] as const;
+
 export const settingsUsersKey = ['settings', 'users'] as const;
 
-/** Invite actions in «Картка користувача» (STORY-ROLE-05-3, D70); the server decides what is allowed. */
 export const userInviteRequests = {
   resend: (id: string) =>
     apiRequest(`/users/${id}/invite/resend`, {
@@ -68,7 +109,6 @@ export const userInviteRequests = {
     }),
 };
 
-/** «Змінити ролі»: the full new set and the card version (STORY-ROLE-01-1/01-2). */
 export const updateUserRolesRequest = (
   id: string,
   roles: readonly { role: string; verticalId: string | null }[],
@@ -80,7 +120,6 @@ export const updateUserRolesRequest = (
     schema: async () => (await userSchemas()).userRolesUpdatedSchema,
   });
 
-/** Prefix of every mutation on one user card, so the card disables all its actions while any runs (wireframe §1.3). */
 export const userCardMutationKey = (id: string) => queryKeys.settingsUser(id);
 
 export const userRolesMutationKey = (id: string) =>
@@ -111,10 +150,6 @@ export const userActivationRequests = {
 export const userInviteMutationKey = (id: string) =>
   [...userCardMutationKey(id), 'invite'] as const;
 
-/**
- * After a save, the card takes the server's new version together with the state it stands for, so a dialog
- * opened before the refetch lands neither 409s nor overwrites that save; a newer cached version always wins.
- */
 export function useAdoptUserVersion(id: string) {
   const queryClient = useQueryClient();
   return (version: number, patch: Partial<UserDetail> = {}) =>
@@ -127,7 +162,6 @@ export function useAdoptUserVersion(id: string) {
     );
 }
 
-/** After an invite action: the card, the users list and the audit log all show the new state. */
 export function useRefreshUserCard(id: string) {
   const queryClient = useQueryClient();
   return () =>
