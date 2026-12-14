@@ -19,7 +19,6 @@ import { LoadBoundary } from './load-boundary';
 
 type Runtime = ComponentType<ToasterProps>;
 
-/** Without the runtime chunk the latest result still reaches the user: plain markup, latest notice only, no auto-dismiss or tone. */
 function ToastFallback() {
   const t = useTranslations('common');
   const [notice, setNotice] = useState<ToastNotification | null>(null);
@@ -29,7 +28,7 @@ function ToastFallback() {
     <div
       role="status"
       aria-label={t('notifications')}
-      className="fixed right-3 bottom-3 left-3 md:right-6 md:bottom-6 md:left-auto md:w-96"
+      className="fixed right-3 bottom-[calc(var(--chrome-bottom)+var(--sticky-bar-bottom,0px)+var(--sticky-footer-bottom,0px)+12px)] left-3 md:right-6 md:bottom-[calc(var(--chrome-bottom)+var(--sticky-bar-bottom,0px)+var(--sticky-footer-bottom,0px)+24px)] md:left-auto md:w-96"
       style={{ zIndex: 'var(--z-toast)' }}
     >
       {notice && (
@@ -71,7 +70,6 @@ function ToastFallback() {
   );
 }
 
-/** Runtime chunk goes into state, not `React.lazy`: a toast raised with `router.refresh()` was lost in the transition (BUG-S3-14). */
 export function Toaster(props: ToasterProps) {
   const requested = useSyncExternalStore(
     subscribeToToasts,

@@ -1,5 +1,14 @@
 import { z } from 'zod';
-import { CANDIDATE_SOURCE_CHANNELS } from '../candidate-options';
+import {
+  CANDIDATE_FULL_NAME_MAX,
+  CANDIDATE_FULL_NAME_MIN,
+  CANDIDATE_PORTFOLIO_MAX,
+  CANDIDATE_SOURCE_CHANNELS,
+  CANDIDATE_TAG_MAX,
+  CANDIDATE_TAGS_MAX,
+  CANDIDATE_TEXT_MAX,
+  CONSENT_DATE_MIN,
+} from '../candidate-options';
 import {
   parseEmail,
   parseLinkedin,
@@ -15,13 +24,6 @@ import { hasOnlyVisibleChars } from '../visible-text';
 import { richTextDocSchema } from './rich-text';
 import { uuid } from './uuid';
 
-export const CANDIDATE_NAME_MIN = 2;
-export const CANDIDATE_NAME_MAX = 200;
-export const CANDIDATE_TEXT_MAX = 200;
-export const CANDIDATE_TAG_MAX = 30;
-export const CANDIDATE_TAGS_MAX = 20;
-export const CANDIDATE_PORTFOLIO_MAX = 5;
-export const CONSENT_DATE_MIN = '1900-01-01';
 export const CANDIDATE_WRITE_RATE_LIMIT = {
   perUser: 30,
   windowSeconds: 60,
@@ -68,7 +70,7 @@ export const createCandidateSchema = z
       description:
         'Admin only, and required for an Admin (D140, D51): an active Recruiter or Head Recruiter of the vertical. Any other caller is the sourcer and a value is a 400.',
     }),
-    fullName: line(2, CANDIDATE_NAME_MAX),
+    fullName: line(CANDIDATE_FULL_NAME_MIN, CANDIDATE_FULL_NAME_MAX),
     email: contact(parseEmail, 254).nullish(),
     phone: contact(parsePhone, 40).nullish().meta({
       description:
