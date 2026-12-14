@@ -34,6 +34,7 @@ export function CandidateIdentityFields({
         id={candidateFieldId('verticalId')}
         label={t('vertical')}
         required
+        hint={verticals.length === 1 ? t('verticalSingle') : undefined}
         error={errorText(errors.verticalId?.message)}
       >
         {(field) => (

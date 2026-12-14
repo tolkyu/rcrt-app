@@ -12,10 +12,16 @@ import {
   loadCandidateSubmit,
   type CandidateResultsModule,
 } from './load-candidate-submit';
-import type { CandidateDuplicate } from './candidate-create-run';
+import type {
+  CandidateDuplicate,
+  CreatedCandidate,
+} from './candidate-create-run';
 import type { CandidateFormHandle } from './use-candidate-form';
 
-export function useCandidateCreate(handle: CandidateFormHandle) {
+export function useCandidateCreate(
+  handle: CandidateFormHandle,
+  actorId: string,
+) {
   const t = useTranslations('candidates');
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -27,7 +33,7 @@ export function useCandidateCreate(handle: CandidateFormHandle) {
   const [duplicate, setDuplicate] = useState<CandidateDuplicate | null>(null);
   const [matches, setMatches] = useState<readonly PossibleDuplicate[]>([]);
   const [verticalGone, setVerticalGone] = useState(false);
-  const [createdId, setCreatedId] = useState<string | null>(null);
+  const [created, setCreated] = useState<CreatedCandidate | null>(null);
   const { form, lock, clearSummaryList } = handle;
   const { subscribe } = form;
 
@@ -61,7 +67,7 @@ export function useCandidateCreate(handle: CandidateFormHandle) {
     });
 
   const submit = async (confirmed: boolean) => {
-    if (createdId || !lock.tryLock()) return;
+    if (created || !lock.tryLock()) return;
     setPending(true);
     let lib: CandidateSendModule;
     let loaded: CandidateResultsModule;
@@ -78,6 +84,7 @@ export function useCandidateCreate(handle: CandidateFormHandle) {
     await loaded.submitCandidate(
       {
         lib,
+        actorId,
         handle,
         queryClient,
         router,
@@ -90,7 +97,7 @@ export function useCandidateCreate(handle: CandidateFormHandle) {
         setDuplicate,
         setMatches,
         setVerticalGone,
-        setCreatedId,
+        setCreated,
       },
       confirmed,
     );
@@ -102,7 +109,7 @@ export function useCandidateCreate(handle: CandidateFormHandle) {
     duplicate,
     matches,
     verticalGone,
-    createdId,
+    created,
     submit,
   };
 }

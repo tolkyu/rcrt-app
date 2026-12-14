@@ -858,7 +858,7 @@ const groups2 = [
         file: '98-recruiter-candidate-create-errors',
         label: 'рекрутер',
         dir: VAC,
-        variants: ['desktop-light', 'mobile-light'],
+        variants: STANDARD,
         heading:
           'Новий кандидат — помилки полів і перелік угорі, фокус на першому полі',
       },
@@ -866,14 +866,14 @@ const groups2 = [
         file: '99-recruiter-candidate-created',
         label: 'рекрутер',
         dir: VAC,
-        variants: ['desktop-light', 'mobile-light'],
+        variants: STANDARD,
         heading: 'Новий кандидат — крок після збереження: «Залишити в резерві»',
       },
       {
         file: '100-recruiter-candidate-create-possible',
         label: 'рекрутер',
         dir: VAC,
-        variants: ['desktop-light', 'mobile-light'],
+        variants: STANDARD,
         heading:
           'Новий кандидат — можливий дублікат: відкрити картку або створити все одно',
       },
@@ -881,9 +881,24 @@ const groups2 = [
         file: '101-recruiter-candidate-create-hidden-duplicate',
         label: 'рекрутер',
         dir: VAC,
-        variants: ['desktop-light', 'mobile-light'],
+        variants: STANDARD,
         heading:
           'Новий кандидат — точний дублікат чужого кандидата: нейтральна відмова без даних',
+      },
+      {
+        file: '105-recruiter-candidate-create-visible-duplicate',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Новий кандидат — точний дублікат свого кандидата: відмова з посиланням на картку',
+      },
+      {
+        file: '106-recruiter-candidate-create-submitting',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: ['desktop-light', 'mobile-light'],
+        heading: 'Новий кандидат — збереження триває',
       },
       {
         file: '102-admin-candidate-create-sourcer',

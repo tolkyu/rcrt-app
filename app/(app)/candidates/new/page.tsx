@@ -10,13 +10,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function NewCandidatePage() {
-  const { verticals, sourcers, verticalId } = await getCandidateFormOptions();
+  const { verticals, sourcers, verticalId, actorId } =
+    await getCandidateFormOptions();
   if (verticals.length === 0) notFound();
   return (
     <CandidateCreateForm
       verticals={verticals}
       sourcers={sourcers}
       initialVerticalId={verticalId}
+      actorId={actorId}
     />
   );
 }

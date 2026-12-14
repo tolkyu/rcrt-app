@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 
 export interface FormErrorLink {
-  /** Id of the control that takes focus. */
   id: string;
   label: string;
 }
@@ -45,7 +44,7 @@ function Summary({
             <li key={id}>
               <a
                 href={`#${id}`}
-                className="inline-flex min-h-8 items-center underline underline-offset-2"
+                className="inline-flex min-h-11 items-center underline underline-offset-2 md:min-h-8"
                 onClick={(event) => {
                   event.preventDefault();
                   document.getElementById(id)?.focus();
@@ -62,11 +61,6 @@ function Summary({
   );
 }
 
-/**
- * Submit-time summary, announced once per failed submit: render it with the invalid-field count taken at submit and
- * bump `attempt` on every failed submit so the same count is announced again; per-field errors speak for themselves after blur.
- * `links` name the invalid fields (three shown) outside the live region, so the announcement stays short.
- */
 export function FormError({
   count,
   attempt,

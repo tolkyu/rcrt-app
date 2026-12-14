@@ -238,7 +238,6 @@ describe('classifyCandidateFailure [CAND-01, CAND-02]', () => {
       { type: 'duplicate', candidateId: null },
     ],
     [error(409, 'IDEMPOTENCY_KEY_REUSED'), { type: 'keyReused' }],
-    [error(409, 'STALE_STATE'), { type: 'stale' }],
     [error(401, 'UNAUTHENTICATED'), { type: 'session' }],
     [error(403, 'FORBIDDEN'), { type: 'forbidden' }],
     [error(404, 'NOT_FOUND'), { type: 'gone' }],

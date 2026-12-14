@@ -3,6 +3,7 @@ import {
   expect,
   request as apiRequests,
   test,
+  type Locator,
   type Page,
   type Request,
   type TestInfo,
@@ -35,7 +36,7 @@ const nameBox = (page: Page) => field(page, f.fullName);
 const submit = (page: Page) =>
   page.getByRole('button', { name: t.create.submit, exact: true });
 const createdStep = (page: Page) =>
-  page.getByRole('heading', { level: 2, name: t.create.created });
+  page.getByRole('heading', { level: 1, name: t.create.created });
 
 const posts = (page: Page) => {
   const seen: Request[] = [];
@@ -60,6 +61,19 @@ const shot = (page: Page, testInfo: TestInfo, name: string, theme = 'light') =>
     `${name}-${viewportOf(testInfo)}-${theme}.png`,
     'phase-2',
   );
+
+const shotBothThemes = async (page: Page, testInfo: TestInfo, name: string) => {
+  await shot(page, testInfo, name);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await checkAccessibility(page, testInfo);
+  await shot(page, testInfo, name, 'dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+};
+
+const expectTouchTarget = async (testInfo: TestInfo, link: Locator) => {
+  if (viewportOf(testInfo) !== 'mobile') return;
+  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+};
 
 async function createByApi(body: {
   fullName: string;
@@ -112,6 +126,9 @@ test.describe('recruiter1 adds a candidate [STORY-CAND-01-1]', () => {
       page.getByRole('combobox', { name: new RegExp(`^${f.vertical}`) }),
     ).toBeDisabled();
     await expect(page.getByText(f.sourcer)).toHaveCount(0);
+    await expect(
+      page.getByRole('combobox', { name: new RegExp(`^${f.vertical}`) }),
+    ).toHaveAccessibleDescription(f.verticalSingle);
     await expect(submit(page)).toBeVisible();
     await checkAccessibility(page, testInfo);
     await shot(page, testInfo, '97-recruiter-candidate-create-empty');
@@ -131,7 +148,16 @@ test.describe('recruiter1 adds a candidate [STORY-CAND-01-1]', () => {
     await expect(page.getByText(f.errors.invalidPhone).first()).toBeVisible();
     expect(sent).toHaveLength(0);
     await checkAccessibility(page, testInfo);
-    await shot(page, testInfo, '98-recruiter-candidate-create-errors');
+    for (const name of [f.fullName, f.email, f.phone])
+      await expectTouchTarget(
+        testInfo,
+        page.getByRole('link', { name, exact: true }),
+      );
+    await shotBothThemes(
+      page,
+      testInfo,
+      '98-recruiter-candidate-create-errors',
+    );
 
     const fullName = 'Олена Тимошенко';
     await nameBox(page).fill(fullName);
@@ -145,13 +171,17 @@ test.describe('recruiter1 adds a candidate [STORY-CAND-01-1]', () => {
     await field(page, f.location).press('Control+Enter');
     await field(page, f.location).press('Control+Enter');
     await expect(createdStep(page)).toBeVisible();
-    await expect(toastWith(page, t.create.created)).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: fullName }),
+    ).toBeFocused();
+    await expect(page.getByText(t.create.subtitle)).toHaveCount(0);
+    await expect(toastWith(page, t.create.created)).toHaveCount(0);
     expect(sent).toHaveLength(1);
     expect(await sent[0]!.headerValue('idempotency-key')).toMatch(
       IDEMPOTENCY_KEY,
     );
     await checkAccessibility(page, testInfo);
-    await shot(page, testInfo, '99-recruiter-candidate-created');
+    await shotBothThemes(page, testInfo, '99-recruiter-candidate-created');
 
     await page.getByRole('link', { name: t.create.keepInPool }).click();
     await expect(
@@ -179,7 +209,7 @@ test.describe('recruiter1 adds a candidate [STORY-CAND-01-1]', () => {
 
   test('an exact duplicate the caller can read is named with a link [STORY-CAND-02-1]', async ({
     page,
-  }) => {
+  }, testInfo) => {
     const email = address('visible');
     const id = await createByApi({ fullName: 'Ірина Савченко', email });
     const sent = posts(page);
@@ -192,6 +222,16 @@ test.describe('recruiter1 adds a candidate [STORY-CAND-01-1]', () => {
     await expect(
       alert.getByRole('link', { name: t.dedupe.open }),
     ).toHaveAttribute('href', `/candidates/${id}`);
+    await expectTouchTarget(
+      testInfo,
+      alert.getByRole('link', { name: t.dedupe.open }),
+    );
+    await checkAccessibility(page, testInfo);
+    await shotBothThemes(
+      page,
+      testInfo,
+      '105-recruiter-candidate-create-visible-duplicate',
+    );
     await expect(createdStep(page)).toHaveCount(0);
     expect(sent).toHaveLength(1);
     await expect(field(page, f.email)).toHaveValue(email.toUpperCase());
@@ -217,10 +257,47 @@ test.describe('recruiter1 adds a candidate [STORY-CAND-01-1]', () => {
     await expect(panel.getByText(fullName)).toBeVisible();
     expect(sent).toHaveLength(0);
     await checkAccessibility(page, testInfo);
-    await shot(page, testInfo, '100-recruiter-candidate-create-possible');
+    await expectTouchTarget(testInfo, panel.getByRole('link'));
+    await shotBothThemes(
+      page,
+      testInfo,
+      '100-recruiter-candidate-create-possible',
+    );
     await panel.getByRole('button', { name: t.dedupe.createAnyway }).click();
     await expect(createdStep(page)).toBeVisible();
     expect(sent).toHaveLength(1);
+  });
+
+  test('shows the submitting state and confirms after the user left', async ({
+    page,
+  }, testInfo) => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route(CREATE_API, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await open(page);
+    await nameBox(page).fill('Андрій Коваль');
+    await field(page, f.email).fill(address('andrii'));
+    await submit(page).click();
+    await expect(submit(page)).toHaveAttribute('aria-busy', 'true');
+    await expect(submit(page).locator('svg')).toBeVisible();
+    await shot(page, testInfo, '106-recruiter-candidate-create-submitting');
+    await page.getByRole('link', { name: f.leave }).click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: messages.common.leaveConfirm })
+      .click();
+    await expect(page).toHaveURL('/candidates');
+    answer();
+    await expect(toastWith(page, t.create.created)).toBeVisible();
+    await expect(toastWith(page, t.create.created)).toContainText(
+      'Андрій Коваль',
+    );
+    await expect(page).toHaveURL('/candidates');
   });
 
   test('refusals keep the input; a lost network retries with the same key', async ({
@@ -310,7 +387,7 @@ test.describe('recruiter2 meets another owner’s candidate [STORY-CAND-02-1]', 
     await expect(alert.getByRole('link')).toHaveCount(0);
     await expect(page.getByText('Прихований Кандидат')).toHaveCount(0);
     await checkAccessibility(page, testInfo);
-    await shot(
+    await shotBothThemes(
       page,
       testInfo,
       '101-recruiter-candidate-create-hidden-duplicate',

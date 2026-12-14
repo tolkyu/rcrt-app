@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef } from 'react';
 
-export function CreatedStep() {
+export function CreatedStep({ fullName }: { fullName: string }) {
   const t = useTranslations('candidates.create');
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -14,10 +14,9 @@ export function CreatedStep() {
       ref={ref}
       tabIndex={-1}
       role="status"
-      className="bg-success-subtle text-success-text scroll-mt-20 rounded-lg p-4 outline-none"
+      className="bg-success-subtle text-success-text scroll-mt-20 rounded-lg p-4 text-sm font-medium [overflow-wrap:anywhere] outline-none"
     >
-      <h2 className="text-base font-semibold">{t('created')}</h2>
-      <p className="mt-1 text-sm">{t('createdDescription')}</p>
+      {t('createdDescription', { name: fullName })}
     </div>
   );
 }
