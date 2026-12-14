@@ -30,7 +30,6 @@ import { vacancyFormValues } from '@/lib/vacancy-edit-form';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
 import messages from '@/messages/uk.json';
 
-// These wait for real lazy chunks, whose first load can take seconds on a busy machine; no assertion here is about speed.
 configure({ asyncUtilTimeout: 10_000 });
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -64,7 +63,6 @@ vi.mock('@/components/vacancies/vacancy-conditions-slot', () => ({
     return null;
   },
 }));
-// Actual runtime and Core Editor run; this adapter deterministically separates instance/create and EditorContent connection commits.
 vi.mock('@tiptap/react', async (original) => {
   const actual = await original<typeof TiptapReact>();
   return {
@@ -155,6 +153,7 @@ const draft = (changes: Partial<VacancyDetail> = {}): VacancyDetail => ({
   canAssignRecruiters: false,
   canSetTeamLead: false,
   statusActions: [],
+  canDelete: false,
   needsMfa: false,
   ...changes,
 });

@@ -1,5 +1,14 @@
 # PROGRESS
 
+## ARCH-03-1 delete a vacancy with active applications — 2026-12-13
+
+- D163/D164 (owner 2026-12-13): history past `NEW` blocks the delete; any application change after the preview, also hidden, gives 409 `STALE_STATE`. The preview returns a sealed `baseline` of every retained application; the delete locks the candidates of all of them, then the vacancy, then the applications, with no automatic retry. Real `mergeCandidates` races cover both orders against delete and close.
+- STORY-ARCH-03-1 (ARCH-03, D13, D152, D153, D158): «Видалити…» on the vacancy card and list preview; one choice for all («У кадровий резерв» or «Відхилити з причиною») or per application; one transaction with locks candidates → vacancy → applications; `VACANCY_DELETED` system reason (migration `0030`, not offered in forms).
+- A Recruiter decides only their own applications; readable ones they do not own are read-only and go to the pool; unreadable ones go to the pool with no count shown.
+- Tests: integration for service, concurrency and close; unit for plan, authz and dialog; E2E `vacancy-delete.spec.ts` (desktop and phone); Newman cases; screenshots `97-*`.
+- Gap: the close write runs per application (about 7 statements each) inside one transaction, so a vacancy with very many applications deletes slowly.
+- Gap: the baseline has no lifetime of its own; it stays valid while no application of the vacancy changes.
+
 ## C6b merge duplicates API — 2026-12-13
 
 - `POST /api/v1/candidates/{candidateId}/merge` (STORY-CAND-02-3, CAND-02, D143, D156): path id is the duplicate B, body `intoCandidateId` the earlier-created A (never swapped; a tie on `created_at` goes to the lower id), `expectedVersion` (B), `intoExpectedVersion` (A), mandatory multi-line `reason` (500), required `Idempotency-Key`. Admin at aal2 and Head Recruiter of the vertical; Admin aal1 401, other roles 403, Finance and out-of-scope 404.

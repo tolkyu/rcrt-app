@@ -371,6 +371,20 @@ describe('ConfirmDialog [UI foundation F8, G16]', () => {
     });
   });
 
+  it('describes the confirm button by the field blocker and the own explanation under separate ids', () => {
+    mount({
+      ...withReason,
+      confirmBlocked: true,
+      blockedReason: 'Спершу оберіть кандидатуру.',
+    });
+    const ids = confirm().getAttribute('aria-describedby')!.split(' ');
+    expect(new Set(ids).size).toBe(2);
+    expect(ids.map((id) => document.getElementById(id)!.textContent)).toEqual([
+      REQUIRED,
+      'Спершу оберіть кандидатуру.',
+    ]);
+  });
+
   it('shows an inline failure as an alert inside the dialog', () => {
     mount({ error: 'Вакансію вже змінено.' });
     const alert = screen.getByRole('alert');

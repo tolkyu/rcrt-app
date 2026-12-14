@@ -38,11 +38,11 @@ export const shareVacancy = (
   canAssignRecruiters: false,
   canSetTeamLead: false,
   statusActions: [],
+  canDelete: false,
   needsMfa: false,
   ...overrides,
 });
 
-/** A missing Ukrainian key must fail the test rather than render a key path. */
 export function mountInUk(node: ReactElement) {
   render(
     createElement(NextIntlClientProvider, {

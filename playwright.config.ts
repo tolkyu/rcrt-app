@@ -17,6 +17,8 @@ const OPEN_LIST_SPECS = [
   'e2e/vacancy-team-screens.spec.ts',
   'e2e/vacancy-share.spec.ts',
   'e2e/vacancy-clone.spec.ts',
+  'e2e/vacancy-delete.spec.ts',
+  'e2e/vacancy-delete-screens.spec.ts',
 ];
 
 export default defineConfig({

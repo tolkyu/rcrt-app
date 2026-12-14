@@ -29,7 +29,6 @@ import { parseEditorDocument } from '@/lib/rich-text-editor-document';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
 import messages from '@/messages/uk.json';
 
-// These wait for real lazy chunks, whose first load can take seconds on a busy machine; no assertion here is about speed.
 configure({ asyncUtilTimeout: 10_000 });
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -82,7 +81,6 @@ vi.mock('@/components/vacancies/vacancy-conditions-slot', () => ({
     return null;
   },
 }));
-// The actual outer group, field, shell and parent forms run; only the Tiptap runtime is a lifecycle stand-in.
 vi.mock('@/components/rich-text/rich-text-editor-runtime', () => ({
   default: function Runtime(props: RichTextEditorProps) {
     if (state.runtime[props.id] === 'loading') throw state.promises[props.id];
@@ -202,6 +200,7 @@ const draft = (changes: Partial<VacancyDetail> = {}): VacancyDetail => ({
   canAssignRecruiters: false,
   canSetTeamLead: false,
   statusActions: [],
+  canDelete: false,
   needsMfa: false,
   ...changes,
 });
