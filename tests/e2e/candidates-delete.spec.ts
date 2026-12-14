@@ -86,7 +86,8 @@ test.describe('delete a candidate: head recruiter [STORY-CAND-DEL-1, SHOT-01..03
     const created = await page.request.post('/api/v1/candidates', {
       headers: { ...MUTATION_HEADERS, 'idempotency-key': randomUUID() },
       data: {
-        verticalId: verticals.items.find((item) => item.name === 'Гемблінг')!.id,
+        verticalId: verticals.items.find((item) => item.name === 'Гемблінг')!
+          .id,
         fullName: name,
       },
     });

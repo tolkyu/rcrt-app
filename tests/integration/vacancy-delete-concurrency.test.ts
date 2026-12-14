@@ -1,43 +1,83 @@
 import { randomUUID } from 'node:crypto';
 import { eq, inArray } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loadAuthContext } from '../../server/context/request-context';
+import type { DbExecutor } from '../../server/db';
+import { initialDraft, toDeleteBody } from '../../lib/vacancy-delete-plan';
 import * as schema from '../../server/db/schema';
 import { rejectApplication } from '../../server/services/application-close';
 import { createApplication } from '../../server/services/application-create';
-import { deleteVacancy } from '../../server/services/vacancy-delete';
+import { mergeCandidates } from '../../server/services/candidate-merge';
+import {
+  deleteVacancy,
+  previewVacancyDelete,
+} from '../../server/services/vacancy-delete';
 import {
   admin,
   adminDb,
+  clock,
   closeCommitted,
-  commitMergeMove,
   committedWorld,
   contextFor,
-  runtime,
+  now,
   runtimeDb,
 } from '../support/committed-world';
-import { createLockRace } from '../support/lock-race';
+import { FakeAuthServer } from '../support/auth-fakes';
+import { whileHeld } from '../support/held-write';
+import { startJwksFixture } from '../unit/auth/jwks-fixture';
+import { connectTestDatabase, testDatabaseUrls } from './database';
 
-afterAll(closeCommitted);
-
-const raceWithLock = createLockRace(admin, runtime);
+let jwks: Awaited<ReturnType<typeof startJwksFixture>>;
+let provider: FakeAuthServer;
+const providerSql = connectTestDatabase(testDatabaseUrls().migration);
+beforeAll(async () => {
+  jwks = await startJwksFixture();
+  provider = new FakeAuthServer(jwks, providerSql, clock.now);
+});
+afterAll(async () => {
+  try {
+    await provider.cleanup();
+  } finally {
+    await Promise.all([jwks.stop(), providerSql.end(), closeCommitted()]);
+  }
+});
 
 type World = Awaited<ReturnType<typeof committedWorld>>;
 
-const head = (world: World) =>
-  contextFor(world.headId, world.verticalId, runtimeDb, 'HEAD_RECRUITER');
+async function signedIn(userId: string) {
+  const authUserId = randomUUID();
+  const { sessionId } = await provider.issueSession(authUserId);
+  await adminDb
+    .update(schema.appUser)
+    .set({ authUserId })
+    .where(eq(schema.appUser.id, userId));
+  await adminDb.insert(schema.userSession).values({
+    userId,
+    sessionId,
+    method: 'MAGIC_LINK',
+    startedAt: now,
+    lastSeenAt: now,
+  });
+  const identity = { authUserId, sessionId, aal: 'aal1' } as const;
+  const auth = await loadAuthContext(runtimeDb, identity, clock);
+  return (db: DbExecutor = runtimeDb) => ({
+    db,
+    auth,
+    identity,
+    clock,
+    requestId: randomUUID(),
+    ip: null,
+    userAgent: null,
+    mutationId: null,
+  });
+}
+
+type Signed = Awaited<ReturnType<typeof signedIn>>;
+
+const deletionOf = async (head: Signed, vacancyId: string) =>
+  toDeleteBody(await previewVacancyDelete(head(), vacancyId), initialDraft());
+
 const owner = (world: World) => contextFor(world.recruiterId, world.verticalId);
-
-const pool = (app: { id: string; version: number }) => ({
-  applicationId: app.id,
-  expectedVersion: app.version,
-  decision: { action: 'POOL' as const },
-});
-
-const body = (applications: ReturnType<typeof pool>[]) => ({
-  expectedVersion: 1,
-  applications,
-  readOnlyApplications: [],
-});
 
 const countersOf = async (vacancyId: string) =>
   Object.fromEntries(
@@ -81,19 +121,17 @@ const reasonOf = (result: PromiseSettledResult<unknown>) =>
 describe('deleting a vacancy on separate connections [STORY-ARCH-03-1, ADR-021 C4 SEC N-3, D152]', () => {
   it('lets one of two simultaneous deletes win and answers the other 404 or 409, with one closing per application', async () => {
     const world = await committedWorld();
+    const head = await signedIn(world.headId);
     for (let round = 0; round < 4; round++) {
       const vacancyId = await world.addVacancy();
-      const apps = [
-        await world.addApplication(await world.addCandidate(), vacancyId),
-        await world.addApplication(await world.addCandidate(), vacancyId),
-      ];
+      for (const candidateId of [
+        await world.addCandidate(),
+        await world.addCandidate(),
+      ])
+        await world.addApplication(candidateId, vacancyId);
+      const sent = await deletionOf(head, vacancyId);
       const attempt = () =>
-        deleteVacancy(
-          head(world),
-          vacancyId,
-          body(apps.map(pool)),
-          randomUUID(),
-        );
+        deleteVacancy(head(), vacancyId, sent, randomUUID());
       const results = await Promise.allSettled([attempt(), attempt()]);
       expect(
         results.filter(({ status }) => status === 'fulfilled'),
@@ -116,20 +154,13 @@ describe('deleting a vacancy on separate connections [STORY-ARCH-03-1, ADR-021 C
 
   it('serialises a delete with an add to the same vacancy: no deadlock, never a live NEW application on a deleted vacancy, counters equal the rows', async () => {
     const world = await committedWorld();
+    const head = await signedIn(world.headId);
     for (let round = 0; round < 12; round++) {
       const vacancyId = await world.addVacancy();
-      const first = await world.addApplication(
-        await world.addCandidate(),
-        vacancyId,
-      );
+      await world.addApplication(await world.addCandidate(), vacancyId);
       const candidateId = await world.addCandidate();
-      const remove = () =>
-        deleteVacancy(
-          head(world),
-          vacancyId,
-          body([pool(first)]),
-          randomUUID(),
-        );
+      const sent = await deletionOf(head, vacancyId);
+      const remove = () => deleteVacancy(head(), vacancyId, sent, randomUUID());
       const add = () =>
         createApplication(
           owner(world),
@@ -166,19 +197,15 @@ describe('deleting a vacancy on separate connections [STORY-ARCH-03-1, ADR-021 C
 
   it('serialises a delete with a close of one of its applications: one closing each, no lost counter step', async () => {
     const world = await committedWorld();
+    const head = await signedIn(world.headId);
     for (let round = 0; round < 10; round++) {
       const vacancyId = await world.addVacancy();
       const apps = [
         await world.addApplication(await world.addCandidate(), vacancyId),
         await world.addApplication(await world.addCandidate(), vacancyId),
       ];
-      const remove = () =>
-        deleteVacancy(
-          head(world),
-          vacancyId,
-          body(apps.map(pool)),
-          randomUUID(),
-        );
+      const sent = await deletionOf(head, vacancyId);
+      const remove = () => deleteVacancy(head(), vacancyId, sent, randomUUID());
       const close = () =>
         rejectApplication(
           owner(world),
@@ -229,7 +256,9 @@ describe('deleting a vacancy on separate connections [STORY-ARCH-03-1, ADR-021 C
     const world = await committedWorld();
     const vacancyId = await world.addVacancy();
     const candidateId = await world.addCandidate();
-    const app = await world.addApplication(candidateId, vacancyId);
+    await world.addApplication(candidateId, vacancyId);
+    const head = await signedIn(world.headId);
+    const sent = await deletionOf(head, vacancyId);
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -237,12 +266,7 @@ describe('deleting a vacancy on separate connections [STORY-ARCH-03-1, ADR-021 C
     let removing: Promise<unknown> = Promise.resolve();
     const holder = admin.begin(async (tx) => {
       await tx`select id from app.candidate where id = ${candidateId} for no key update`;
-      removing = deleteVacancy(
-        head(world),
-        vacancyId,
-        body([pool(app)]),
-        randomUUID(),
-      ).then(
+      removing = deleteVacancy(head(), vacancyId, sent, randomUUID()).then(
         () => 'deleted',
         (error: unknown) => error,
       );
@@ -261,61 +285,100 @@ describe('deleting a vacancy on separate connections [STORY-ARCH-03-1, ADR-021 C
     expect((await vacancyOf(vacancyId)).deletedAt).not.toBeNull();
   });
 
-  it.each([
-    { versionStep: 1, outcome: 'STALE_STATE', deleted: false },
-    { versionStep: 0, outcome: 'deleted', deleted: true },
-  ] as const)(
-    'retries and locks the winner when a merge commits between reading the candidates and locking them: $outcome [CAND-02-3]',
-    async ({ versionStep, outcome, deleted }) => {
-      const world = await committedWorld();
-      const vacancyId = await world.addVacancy();
-      const loserId = await world.addCandidate();
-      const winnerId = await world.addCandidate();
-      const app = await world.addApplication(loserId, vacancyId);
-      const removing = raceWithLock(
-        (tx) =>
-          tx`select id from app.candidate where id = ${loserId} for no key update`,
-        (tx) =>
-          commitMergeMove(tx, {
-            applicationId: app.id,
-            loserId,
-            winnerId,
-            versionStep,
-          }),
-        () =>
-          deleteVacancy(
-            head(world),
-            vacancyId,
-            body([pool(app)]),
-            randomUUID(),
-          ).then(
-            () => 'deleted',
-            (error: unknown) => (error as { code: string }).code,
-          ),
-        'for no key update',
+  async function duplicate(application: 'open' | 'closed') {
+    const world = await committedWorld();
+    const vacancyId = await world.addVacancy();
+    const winnerId = await world.addCandidate();
+    const loserId = await world.addCandidate();
+    const app = await world.addApplication(loserId, vacancyId);
+    if (application === 'closed')
+      await rejectApplication(
+        owner(world),
+        app.id,
+        { expectedVersion: 1, reasonCode: 'DUPLICATE' },
+        randomUUID(),
       );
-      expect(await removing).toBe(outcome);
-      expect((await vacancyOf(vacancyId)).deletedAt !== null).toBe(deleted);
-      expect((await rowsOf(vacancyId))[0]).toMatchObject({
-        candidateId: winnerId,
-        stage: deleted ? 'REJECTED' : 'NEW',
+    const head = await signedIn(world.headId);
+    const sent = await deletionOf(head, vacancyId);
+    const merge = (db: DbExecutor = runtimeDb) =>
+      mergeCandidates(
+        {
+          ...contextFor(
+            world.headId,
+            world.verticalId,
+            runtimeDb,
+            'HEAD_RECRUITER',
+          ),
+          db,
+        },
+        loserId,
+        {
+          intoCandidateId: winnerId,
+          expectedVersion: 1,
+          intoExpectedVersion: 1,
+          reason: 'Дублікат',
+        },
+        randomUUID(),
+      );
+    const remove = (db: DbExecutor = runtimeDb) =>
+      deleteVacancy(head(db), vacancyId, sent, randomUUID());
+    return { head, vacancyId, winnerId, loserId, app, merge, remove };
+  }
+
+  it.each([
+    { application: 'open', stage: 'NEW' },
+    { application: 'closed', stage: 'REJECTED' },
+  ] as const)(
+    'answers 409 STALE_STATE to a delete queued behind a real merge of a candidate with an $application application [CAND-02-3, D164]',
+    async ({ application, stage }) => {
+      const w = await duplicate(application);
+      const result = await whileHeld(w.merge, () => w.remove());
+      expect(result.first.status).toBe('fulfilled');
+      expect(result.second).toMatchObject({
+        status: 'rejected',
+        reason: { status: 409, code: 'STALE_STATE' },
       });
-      await expectCountersEqualRows(vacancyId);
+      expect((await vacancyOf(w.vacancyId)).deletedAt).toBeNull();
+      expect(await rowsOf(w.vacancyId)).toMatchObject([
+        { candidateId: w.winnerId, stage },
+      ]);
+      await expectCountersEqualRows(w.vacancyId);
+      await expect(
+        deleteVacancy(
+          w.head(),
+          w.vacancyId,
+          await deletionOf(w.head, w.vacancyId),
+          randomUUID(),
+        ),
+      ).resolves.toEqual({ id: w.vacancyId });
+    },
+  );
+
+  it.each(['open', 'closed'] as const)(
+    'holds a real merge of a candidate with an %s application until the delete commits, then moves the closed application [CAND-02-3, D164]',
+    async (application) => {
+      const w = await duplicate(application);
+      const result = await whileHeld(w.remove, () => w.merge());
+      expect(result.first.status).toBe('fulfilled');
+      expect(result.second).toMatchObject({ status: 'fulfilled' });
+      expect((await vacancyOf(w.vacancyId)).deletedAt).not.toBeNull();
+      expect(await rowsOf(w.vacancyId)).toMatchObject([
+        { candidateId: w.winnerId, stage: 'REJECTED', version: 3 },
+      ]);
+      await expectCountersEqualRows(w.vacancyId);
     },
   );
 
   it('turns two parallel deletes with one Idempotency-Key into one deletion and an identical replay', async () => {
     const world = await committedWorld();
     const vacancyId = await world.addVacancy();
-    const app = await world.addApplication(
-      await world.addCandidate(),
-      vacancyId,
-    );
+    await world.addApplication(await world.addCandidate(), vacancyId);
+    const head = await signedIn(world.headId);
     const key = randomUUID();
-    const sent = body([pool(app)]);
+    const sent = await deletionOf(head, vacancyId);
     const [a, b] = await Promise.all([
-      deleteVacancy(head(world), vacancyId, sent, key),
-      deleteVacancy(head(world), vacancyId, sent, key),
+      deleteVacancy(head(), vacancyId, sent, key),
+      deleteVacancy(head(), vacancyId, sent, key),
     ]);
     expect(b).toEqual(a);
     expect(await countersOf(vacancyId)).toEqual({ NEW: 0, REJECTED: 1 });
