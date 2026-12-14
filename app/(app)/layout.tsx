@@ -44,9 +44,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     queryClient.setQueryData(queryKeys.verticals(), { items: verticals });
   const grantIds = new Set(ctx.auth.grants.keys());
   const navIds = visibleNavItems(grantIds).map((item) => item.id);
-  const clientMessages = Object.fromEntries(
-    CLIENT_NAMESPACES.map((namespace) => [namespace, messages[namespace]]),
-  );
+  const clientMessages = {
+    ...Object.fromEntries(
+      CLIENT_NAMESPACES.map((namespace) => [namespace, messages[namespace]]),
+    ),
+    candidates: { stages: messages.candidates?.stages },
+  };
 
   return (
     <NextIntlClientProvider

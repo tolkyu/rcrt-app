@@ -192,6 +192,7 @@ export function useCandidatesListLayout(
 }
 
 const ALL_ROWS_LIMIT = 100;
+const NOT_PINNED: readonly number[] = [];
 const OVERSCAN = 8;
 const ESTIMATE: Record<RenderedPresentations, number> = {
   both: 120,
@@ -258,6 +259,7 @@ export function useCandidatesVirtualRows(
   presentation: RenderedPresentations,
   geometry: ListGeometry | null,
   resetToTop: boolean,
+  pinned: readonly number[] = NOT_PINNED,
 ): VirtualRows | null {
   const windowed = useRef(false);
   const listeners = useRef(new Set<() => void>());
@@ -283,8 +285,10 @@ export function useCandidatesVirtualRows(
     (range: Range) =>
       count <= ALL_ROWS_LIMIT
         ? Array.from({ length: count }, (_, index) => index)
-        : defaultRangeExtractor(range),
-    [count],
+        : [...new Set([...defaultRangeExtractor(range), ...pinned])].sort(
+            (a, b) => a - b,
+          ),
+    [count, pinned],
   );
   const measureElement = useCallback(
     (
