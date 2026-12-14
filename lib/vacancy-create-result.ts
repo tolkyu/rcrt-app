@@ -7,7 +7,6 @@ import {
   type VacancyAccessWatch,
 } from '@/lib/vacancy-detail-cache';
 
-/** Seeds the card cache and refreshes every vacancy list (which includes the «Чернетки» count) and the position counters. */
 export async function applyCreatedVacancy(
   queryClient: QueryClient,
   created: VacancyDetail,

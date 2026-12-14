@@ -705,7 +705,7 @@ describe('POST /api/v1/applications/{id}/reject and /withdraw over HTTP [STORY-C
         args.ctx.db.transaction((tx) =>
           tx
             .update(schema.application)
-            .set({ ownerId: args.user.id })
+            .set({ sourcerId: args.user.id })
             .where(eq(schema.application.id, s.application.id)),
         ),
       ).rejects.toThrow();

@@ -27,7 +27,6 @@ import {
 } from '../support/vacancy-world';
 import { connectTestDatabase, testDatabaseUrls } from './database';
 
-/** Detail flags such as `canChangeUrgency`, `statusActions` and `needsMfa` depend on the viewer, so cross-role equality covers the vacancy data only. */
 const vacancyData = (detail: Record<string, unknown>) =>
   Object.fromEntries(
     Object.entries(detail).filter(
@@ -64,7 +63,6 @@ const auth = (userId: string, roles: Roles) =>
 const scopeFor = (userId: string, roles: Roles) =>
   vacancyReadWhere(auth(userId, roles));
 
-/** Rows of this test's world visible through the same scope the list and detail services use; the tag in every title keeps other data and the page size out of the result. */
 async function visible(userId: string, roles: Roles): Promise<Key[]> {
   const scope = scopeFor(userId, roles);
   const page = await listVacancies(
@@ -289,7 +287,6 @@ describe('title search matches wildcards and backslashes literally [SEC-VAC-01]'
   });
 });
 
-/** Q-161: the salary range is vacancy content, visible to everyone who can see the vacancy; scope alone decides access (DG-10). */
 describe('vacancy salary response snapshot by role [Q-161, DG-10, VIS-01..03]', () => {
   const SALARY = {
     salaryMinMinor: '250000',
@@ -435,7 +432,6 @@ describe('open vacancy work [ROLE-06, D24, D43, STORY-ROLE-06-1]', () => {
   });
 
   it('does not treat a cancelled vacancy led by a Team Lead as open work [D98]', async () => {
-    // CANCELLED is final (lifecycle trigger), so the change is made in a transaction that is rolled back.
     const rolledBack = Symbol('rollback');
     await db
       .transaction(async (tx) => {
