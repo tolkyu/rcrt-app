@@ -177,6 +177,9 @@ test.describe('a Team Lead acts on his own vacancy from the list row menu [STORY
   });
 });
 
+const cancelReason = (page: Page) =>
+  page.getByRole('region', { name: tv.draft.cancelReasonTitle });
+
 test.describe('cancel and reopen [STORY-VAC-02-1, D130-4, D131]', () => {
   test.use({ storageState: sessionFile(HEAD) });
 
@@ -214,7 +217,9 @@ test.describe('cancel and reopen [STORY-VAC-02-1, D130-4, D131]', () => {
     await expect(
       page.getByRole('heading', { name: tv.draft.cancelReasonTitle }),
     ).toBeVisible();
-    await expect(page.getByText(REASON.split('\n')[0]!)).toBeVisible();
+    await expect(
+      cancelReason(page).getByText(REASON.split('\n')[0]!),
+    ).toBeVisible();
     await expect(cardTitle(page, fixture)).toBeFocused();
     for (const name of [ts.hold, ts.resume, ts.reopen, tt.assign])
       await expect(button(page, name)).toHaveCount(0);
@@ -230,7 +235,9 @@ test.describe('cancel and reopen [STORY-VAC-02-1, D130-4, D131]', () => {
         await expect(
           visitor.getByRole('heading', { name: tv.draft.cancelReasonTitle }),
         ).toBeVisible();
-        await expect(visitor.getByText(REASON.split('\n')[0]!)).toBeVisible();
+        await expect(
+          cancelReason(visitor).getByText(REASON.split('\n')[0]!),
+        ).toBeVisible();
       });
 
     const admin = await apiAs(playwright, 'admin@demo');
