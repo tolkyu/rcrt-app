@@ -15,6 +15,7 @@ import { createCandidate } from '../../server/services/candidate-create';
 import { deleteCandidate } from '../../server/services/candidate-delete';
 import { mergeCandidates } from '../../server/services/candidate-merge';
 import { searchEverywhere } from '../../server/services/global-search';
+import { listVacancyApplicationPage } from '../../server/services/vacancy-application';
 import { createAuthFixture } from '../support/auth-fixture';
 import { FakeAuthServer } from '../support/auth-fakes';
 import {
@@ -293,7 +294,21 @@ describe('delete a candidate [STORY-CAND-DEL-1, D65, D144, D158]', () => {
         deleteCandidate(ctx, closed, input(7), randomUUID()),
       ).rejects.toMatchObject({ status: 409, code: 'STALE_STATE' });
       expect((await rowOf(args, closed)).deletedAt).toBeNull();
+      const rows = async () =>
+        (
+          await listVacancyApplicationPage(ctx, vacancyId, { state: 'closed' })
+        ).items.map((item) => item.candidate);
+      expect(await rows()).toEqual([
+        {
+          id: closed,
+          number: expect.any(String) as string,
+          fullName: 'Зенон Видалений',
+        },
+      ]);
       await deleteCandidate(ctx, closed, input(), randomUUID());
+      expect(await rows()).toEqual([
+        { id: null, number: expect.any(String) as string, fullName: null },
+      ]);
       const counts = await args.ctx.db
         .select()
         .from(schema.vacancyStageCount)
