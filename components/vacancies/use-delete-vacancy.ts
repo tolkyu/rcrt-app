@@ -132,7 +132,7 @@ export function useDeleteVacancy(
     attempt.current = null;
     markVacancyClosed(queryClient, subject.id);
     if (mountedRef.current) {
-      if (access.current()) setPending(false);
+      if (access.current()) onDone();
       else leaveVacancy();
     }
     applyDeleted(queryClient, subject).catch(() =>
