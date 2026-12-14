@@ -1,5 +1,11 @@
 # PROGRESS
 
+## CAND-DEL-1 delete a candidate — 2026-12-14
+
+- `POST /api/v1/candidates/{candidateId}/delete` (STORY-CAND-DEL-1, D65, D158): Head Recruiter of the vertical and Admin at aal2; mandatory multi-line reason kept in the purgeable places only; `expectedVersion`; `Idempotency-Key` replay checks the current rights again. An active application gives 409 `CANDIDATE_HAS_ACTIVE_APPLICATIONS`, checked under the candidate lock. No migration.
+- The card shows «Видалити» by the server permission (`canDelete`); after success the list opens with the same filters. Vacancy rows show no name and no link for the deleted record; stage counters do not change.
+- Gap: restore and the Deleted archive are Phase 5.
+
 ## PR55 reconciliation and verification — 2026-12-14
 
 - Main `d085a887` is true-merged into PR55; candidate merge, D161 and global search stay present. The two Team Lead API reads use the Team Lead's own V-0001. Candidate-card and vacancy read access closes on verified `/me` actor or grant changes and session loss.
