@@ -131,8 +131,7 @@ function CandidateCardBody({
 
   return (
     <div ref={root} className="flex min-w-0 flex-col gap-6">
-      <CandidateCardHeader card={capped} />
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      <CandidateCardHeader card={capped} actions={actions} />
       <SegmentedControl
         aria-label={t('title')}
         className="lg:hidden"

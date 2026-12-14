@@ -60,7 +60,7 @@ export default async function CandidateCardPage({ params }: Props) {
         grants={effectiveGrants(ctx.auth)}
         actions={
           editable && (
-            <Button asChild variant="outline" className="h-11 md:h-10">
+            <Button asChild variant="outline" className="h-11">
               <Link href={`/candidates/${id}/edit`}>{t('edit')}</Link>
             </Button>
           )

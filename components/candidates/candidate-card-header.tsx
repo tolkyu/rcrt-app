@@ -1,11 +1,18 @@
 import { ExternalLink } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { safeWebUrl } from '@/lib/candidate-card-view';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 
-export function CandidateCardHeader({ card }: { card: CandidateCard }) {
+export function CandidateCardHeader({
+  card,
+  actions,
+}: {
+  card: CandidateCard;
+  actions?: ReactNode;
+}) {
   const t = useTranslations('candidates');
   const role =
     card.currentTitle && card.currentCompany
@@ -16,9 +23,9 @@ export function CandidateCardHeader({ card }: { card: CandidateCard }) {
       : (card.currentTitle ?? card.currentCompany);
   const linkedin = card.linkedinUrl ? safeWebUrl(card.linkedinUrl) : null;
   return (
-    <header className="flex w-full min-w-0 items-start gap-4">
+    <header className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 md:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
       <Avatar name={card.fullName} className="size-16 text-xl sm:size-20" />
-      <div className="min-w-0 flex-1 space-y-3">
+      <div className="min-w-0 space-y-3">
         <div className="space-y-1">
           <h1
             tabIndex={-1}
@@ -48,13 +55,18 @@ export function CandidateCardHeader({ card }: { card: CandidateCard }) {
           </div>
         )}
       </div>
+      {actions && (
+        <div className="col-span-2 col-start-2 row-start-2 flex flex-wrap gap-2 md:col-span-1 md:col-start-3 md:row-start-1 md:justify-end">
+          {actions}
+        </div>
+      )}
       {linkedin && (
         <a
           href={linkedin}
           target="_blank"
           rel="noopener noreferrer"
           aria-label={t('card.linkedin')}
-          className="border-input text-link hover:bg-accent focus-visible:ring-ring inline-flex size-11 shrink-0 touch-manipulation items-center justify-center rounded-lg border focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+          className="border-input text-link hover:bg-accent focus-visible:ring-ring col-start-3 row-start-1 inline-flex size-11 shrink-0 touch-manipulation items-center justify-center rounded-lg border focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none md:col-start-4"
         >
           <ExternalLink aria-hidden="true" className="size-5" />
         </a>
