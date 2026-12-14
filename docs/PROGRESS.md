@@ -1,5 +1,13 @@
 # PROGRESS
 
+## ROLE-06-2 applications are open work — 2026-12-14
+
+- `GET /api/v1/users/{userId}/open-applications` (first 50 by age, total, eligible replacements) and `POST /api/v1/applications/reassign-owner` (1–50 items, one transaction, Idempotency-Key): owner only, `sourcer_id` never, version +1, event `application.owner_reassigned {from,to}`, reason on the purgeable side row and in the audit. Admin and the Head Recruiter of the vertical; self-benefit refused.
+- Deactivation, role removal and reactivation with fewer roles are refused by the server while an active application is owned (`server/repositories/open-work.ts`). Add-to-vacancy and reassignment serialise with them on the user row; lock order candidate (`FOR NO KEY UPDATE`, sorted) then application.
+- UI: section «Кандидатури» in the Admin deactivation dialog and role dialog; the action stays disabled while the list is not empty.
+- Migration 0032: `GRANT UPDATE (owner_id)` only.
+- Gap: no Head Recruiter UI for changing the application owner (API only).
+
 ## C6b merge duplicates API — 2026-12-13
 
 - `POST /api/v1/candidates/{candidateId}/merge` (STORY-CAND-02-3, CAND-02, D143, D156): path id is the duplicate B, body `intoCandidateId` the earlier-created A (never swapped; a tie on `created_at` goes to the lower id), `expectedVersion` (B), `intoExpectedVersion` (A), mandatory multi-line `reason` (500), required `Idempotency-Key`. Admin at aal2 and Head Recruiter of the vertical; Admin aal1 401, other roles 403, Finance and out-of-scope 404.

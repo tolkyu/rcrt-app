@@ -412,9 +412,17 @@ describe('deactivation and role removal [STORY-ROLE-06-2, ROLE-06]', () => {
   });
 });
 
+function signal() {
+  let resolve = () => {};
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 function paused() {
-  const reached = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
+  const reached = signal();
+  const release = signal();
   const db = new Proxy(runtimeDb, {
     get(target, property) {
       const value: unknown = Reflect.get(target, property, target);
