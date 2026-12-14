@@ -1392,6 +1392,34 @@ groups2.push({
   ],
 });
 
+groups2.push({
+  screen: 'Кандидати — видалення картки',
+  role: 'Керівник рекрутингу',
+  roles: ['Керівник рекрутингу', 'Адміністратор'],
+  states: [
+    {
+      file: '98-head-recruiter-candidate-delete-action',
+      dir: VAC,
+      heading: 'Картка кандидата — дія «Видалити» в шапці',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '98-head-recruiter-candidate-delete-dialog',
+      dir: VAC,
+      heading:
+        'Видалення кандидата — наслідки та обовʼязкова причина, кнопка неактивна без причини',
+      variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+    },
+    {
+      file: '98-head-recruiter-candidate-delete-blocked',
+      dir: VAC,
+      heading:
+        'Видалення кандидата — є активна кандидатура: пояснення, повторити не можна',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+  ],
+});
+
 groups2.push(
   {
     screen: 'Довідник посад — список',

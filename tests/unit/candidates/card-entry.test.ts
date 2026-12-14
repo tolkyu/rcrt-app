@@ -27,6 +27,7 @@ const item: CandidateListItem = candidateListItemSchema.parse({
   owner: { id: OWNER, fullName: 'Тестовий відповідальний', isActive: true },
   sourceChannel: 'REFERRAL',
   tags: [],
+  canDelete: false,
   applications: [],
   lastActivityAt: '2026-12-06T09:00:00.000Z',
 });

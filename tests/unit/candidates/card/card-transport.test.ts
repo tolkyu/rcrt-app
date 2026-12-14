@@ -34,6 +34,7 @@ const card = candidateCardSchema.parse({
   expectedSalary: { amountMinor: '9007199254740993123', currency: 'UAH' },
   owner: { id: OTHER, fullName: 'Олена Бондар', isActive: true },
   lastActivityAt: '2026-12-07T10:00:00.000Z',
+  canDelete: false,
   applications: [],
 });
 const page = candidateHistoryPageSchema.parse({

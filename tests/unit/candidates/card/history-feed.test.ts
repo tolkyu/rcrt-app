@@ -49,6 +49,7 @@ const card = candidateCardSchema.parse({
   expectedSalary: null,
   owner: { id: OTHER, fullName: 'Owner', isActive: true },
   lastActivityAt: '2026-12-07T10:00:00.000Z',
+  canDelete: false,
   applications: [],
 });
 const grants: Me['grants'] = ['candidate.read'].map((permission) =>

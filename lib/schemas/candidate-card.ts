@@ -112,6 +112,9 @@ export const candidateCardSchema = z
     formerEmployee: z.boolean().optional().meta({
       description: 'Same visibility as `status`.',
     }),
+    canDelete: z.boolean().meta({
+      description: 'The caller may soft-delete this candidate (D65).',
+    }),
     applications: z.array(candidateCardApplicationSchema).meta({
       description:
         'Only the applications the caller may open: open ones first, then newest stage change; at most 100.',

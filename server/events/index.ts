@@ -156,6 +156,7 @@ export const EVENT_PAYLOADS = {
     z.object({ mergedCandidateId: id }).strict(),
     z.object({ intoCandidateId: id }).strict(),
   ]),
+  'candidate.deleted': empty,
   'vacancy.deleted': empty,
   'position.created': empty,
   'position.renamed': empty,

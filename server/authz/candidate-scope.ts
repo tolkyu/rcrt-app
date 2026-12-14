@@ -153,6 +153,11 @@ export function candidateUpdateWhere(ctx: AuthContext): SQL {
   return scopeWhere(ctx, 'candidate.update', candidateEditScope);
 }
 
+const candidateDeleteScope = {
+  resource: 'candidate',
+  VERTICAL: candidateScope.VERTICAL,
+} satisfies ScopeAdapter<'candidate'>;
+
 const candidateMergeScope = {
   resource: 'candidate',
   VERTICAL: candidateScope.VERTICAL,
@@ -160,6 +165,20 @@ const candidateMergeScope = {
 
 export function candidateMergeWhere(ctx: AuthContext): SQL {
   return scopeWhere(ctx, 'candidate.merge', candidateMergeScope);
+}
+
+export function candidateDeleteScopes(ctx: AuthContext) {
+  return {
+    read: candidateReadWhere(ctx),
+    delete: scopeWhere(ctx, 'candidate.delete', candidateDeleteScope),
+  };
+}
+
+export function deletedCandidateScopes(ctx: AuthContext) {
+  return {
+    read: scopeWhere(ctx, 'candidate.read', candidateScope),
+    delete: scopeWhere(ctx, 'candidate.delete', candidateDeleteScope),
+  };
 }
 
 export function candidateFlagSetWhere(ctx: AuthContext): SQL {
@@ -244,6 +263,7 @@ export interface CandidateCardScopes {
   readonly application: SQL;
   readonly pool: SQL;
   readonly contacts: SQL | null;
+  readonly delete: SQL;
 }
 
 export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
@@ -252,6 +272,7 @@ export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
     application: applicationReadWhere(ctx),
     pool: candidatePoolVisibleWhere(ctx),
     contacts: candidateContactsWhere(ctx),
+    delete: candidateDeleteScopes(ctx).delete,
   };
 }
 

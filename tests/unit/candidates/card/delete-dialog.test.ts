@@ -1,0 +1,139 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import DeleteCandidateDialog from '@/components/candidates/delete-candidate-dialog';
+import { candidatesClientMessages } from '@/lib/i18n/candidates-messages';
+import { queryKeys } from '@/lib/query-keys';
+import messages from '../../../../messages/uk.json' with { type: 'json' };
+
+const copy = messages.candidates.delete;
+const ID = 'abcdefab-abcd-4abc-8abc-abcdefabcdef';
+const fetchMock = vi.fn<typeof fetch>();
+const onClose = vi.fn<() => void>();
+const onDeleted = vi.fn<() => void>();
+let client: QueryClient;
+
+function mount() {
+  client = new QueryClient();
+  client.setQueryData(queryKeys.candidatesAll(), { items: [ID] });
+  return render(
+    createElement(QueryClientProvider, {
+      client,
+      children: createElement(NextIntlClientProvider, {
+        locale: 'uk',
+        timeZone: 'Europe/Kyiv',
+        messages: candidatesClientMessages(messages),
+        children: createElement(DeleteCandidateDialog, {
+          candidate: { id: ID, fullName: 'Ігор Бондаренко', version: 3 },
+          onClose,
+          onDeleted,
+          onCloseAutoFocus: () => undefined,
+        }),
+      }),
+    }),
+  );
+}
+
+const reason = () => screen.getByRole('textbox');
+const confirm = () => screen.getByRole('button', { name: copy.confirm });
+const press = (text: string) => {
+  fireEvent.change(reason(), { target: { value: text } });
+  fireEvent.click(confirm());
+};
+const sent = () =>
+  fetchMock.mock.calls.map(([url, init]) => ({
+    url: String(url),
+    body: JSON.parse(String(init?.body)) as unknown,
+    key: new Headers(init?.headers).get('Idempotency-Key'),
+  }));
+const refusal = (status: number, code: string) => () =>
+  Promise.resolve(Response.json({ code }, { status }));
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  onClose.mockReset();
+  onDeleted.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => {
+  cleanup();
+  client.clear();
+  vi.unstubAllGlobals();
+});
+
+describe('delete candidate dialog [STORY-CAND-DEL-1]', () => {
+  it('asks for a reason before it sends anything', () => {
+    mount();
+    expect(confirm().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(confirm());
+    press('   ');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sends the card version and the trimmed reason once, drops the lists and leaves the card', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(Response.json({ id: ID })),
+    );
+    mount();
+    press('  Дубль\nз імпорту  ');
+    fireEvent.click(confirm());
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
+    expect(sent()).toEqual([
+      {
+        url: `/api/v1/candidates/${ID}/delete`,
+        body: { expectedVersion: 3, reason: 'Дубль\nз імпорту' },
+        key: expect.any(String) as string,
+      },
+    ]);
+    expect(client.getQueryData(queryKeys.candidatesAll())).toBeUndefined();
+  });
+
+  it('reuses the key and the body after a network failure and takes a new key for another reason', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.reject(new TypeError('offline')),
+    );
+    mount();
+    press('Дубль');
+    await screen.findByText(copy.error.network);
+    fireEvent.click(confirm());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await screen.findByText(copy.error.network);
+    press('Інша причина');
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    const [first, second, third] = sent();
+    expect(second).toEqual(first);
+    expect(third!.key).not.toBe(first!.key);
+    expect(onDeleted).not.toHaveBeenCalled();
+    expect(client.getQueryData(queryKeys.candidatesAll())).toBeDefined();
+  });
+
+  it.each([
+    [409, 'CANDIDATE_HAS_ACTIVE_APPLICATIONS', copy.error.blocked, true],
+    [403, 'FORBIDDEN', copy.error.forbidden, true],
+    [404, 'NOT_FOUND', copy.error.gone, true],
+    [409, 'STALE_STATE', copy.error.stale, false],
+    [401, 'MFA_REQUIRED', copy.error.mfaRequired, false],
+    [429, 'RATE_LIMITED', copy.error.rateLimited, false],
+  ] as const)(
+    'explains %i %s and stays open',
+    async (status, code, text, blocked) => {
+      fetchMock.mockImplementation(refusal(status, code));
+      mount();
+      press('Дубль');
+      await screen.findByText(text);
+      expect(confirm().getAttribute('aria-disabled')).toBe(
+        blocked ? 'true' : null,
+      );
+      expect(onDeleted).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+    },
+  );
+});

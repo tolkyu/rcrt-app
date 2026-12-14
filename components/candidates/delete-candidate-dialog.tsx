@@ -1,0 +1,112 @@
+'use client';
+
+import { useQueryClient } from '@tanstack/react-query';
+import { useTranslations } from 'next-intl';
+import { useRef, useState } from 'react';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useSubmissionLock } from '@/components/vacancies/use-submission-lock';
+import {
+  classifyCandidateDeleteFailure,
+  deleteCandidateRequest,
+  dropDeletedCandidate,
+  isRetryableCandidateDelete,
+  type CandidateDeleteFailure,
+} from '@/lib/candidate-delete';
+import { queryKeys } from '@/lib/query-keys';
+import {
+  CANDIDATE_DELETE_REASON_MAX,
+  type DeleteCandidateInput,
+} from '@/lib/schemas/candidate-delete';
+import { serverTextLength } from '@/lib/text-length';
+import { toast } from '@/lib/toast';
+
+export interface DeleteCandidateDialogProps {
+  candidate: { id: string; fullName: string; version: number };
+  onClose: () => void;
+  onDeleted: () => void;
+  onCloseAutoFocus: (event: Event) => void;
+}
+
+export default function DeleteCandidateDialog({
+  candidate,
+  onClose,
+  onDeleted,
+  onCloseAutoFocus,
+}: DeleteCandidateDialogProps) {
+  const t = useTranslations('candidates.delete');
+  const queryClient = useQueryClient();
+  const { mountedRef, busyRef, tryLock } = useSubmissionLock();
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<CandidateDeleteFailure | null>(null);
+  const attempt = useRef<{ body: DeleteCandidateInput; key: string } | null>(
+    null,
+  );
+  const cardKey = queryKeys.candidate(candidate.id);
+
+  const run = async (reason: string) => {
+    const frozen =
+      attempt.current?.body.reason === reason
+        ? attempt.current
+        : {
+            body: { expectedVersion: candidate.version, reason },
+            key: crypto.randomUUID(),
+          };
+    attempt.current = frozen;
+    try {
+      await queryClient.cancelQueries({ queryKey: cardKey });
+      await deleteCandidateRequest(candidate.id, frozen.body, frozen.key);
+    } catch (error) {
+      const next = classifyCandidateDeleteFailure(error);
+      if (!isRetryableCandidateDelete(next)) attempt.current = null;
+      if (next !== 'mfaRequired' && next !== 'rateLimited')
+        void queryClient.invalidateQueries({ queryKey: cardKey });
+      if (mountedRef.current) {
+        setFailure(next);
+        setPending(false);
+      }
+      busyRef.current = false;
+      return;
+    }
+    attempt.current = null;
+    dropDeletedCandidate(queryClient);
+    if (mountedRef.current) {
+      toast.success(t('done'));
+      onDeleted();
+    }
+  };
+
+  const submit = (reason: string) => {
+    if (!tryLock()) return;
+    setPending(true);
+    setFailure(null);
+    void run(reason);
+  };
+
+  return (
+    <ConfirmDialog
+      open
+      tone="destructive"
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      onCloseAutoFocus={onCloseAutoFocus}
+      title={t('title')}
+      description={candidate.fullName}
+      clampDescription
+      consequence={[t('irreversible'), t('keysFreed')]}
+      reason={{
+        label: t('reason'),
+        maxLength: CANDIDATE_DELETE_REASON_MAX,
+        countLength: serverTextLength,
+      }}
+      confirmLabel={t('confirm')}
+      cancelLabel={t('keep')}
+      pending={pending}
+      error={failure && t(`error.${failure}`)}
+      confirmBlocked={
+        failure === 'blocked' || failure === 'forbidden' || failure === 'gone'
+      }
+      onConfirm={submit}
+    />
+  );
+}

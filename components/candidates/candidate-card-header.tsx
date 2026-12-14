@@ -1,11 +1,18 @@
 import { ExternalLink } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { safeWebUrl } from '@/lib/candidate-card-view';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 
-export function CandidateCardHeader({ card }: { card: CandidateCard }) {
+export function CandidateCardHeader({
+  card,
+  actions,
+}: {
+  card: CandidateCard;
+  actions?: ReactNode;
+}) {
   const t = useTranslations('candidates');
   const role =
     card.currentTitle && card.currentCompany
@@ -47,6 +54,7 @@ export function CandidateCardHeader({ card }: { card: CandidateCard }) {
             )}
           </div>
         )}
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
       {linkedin && (
         <a

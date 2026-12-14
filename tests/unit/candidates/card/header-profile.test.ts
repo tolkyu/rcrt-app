@@ -40,6 +40,7 @@ function build(overrides: Record<string, unknown> = {}): CandidateCard {
     },
     status: 'ACTIVE',
     formerEmployee: true,
+    canDelete: false,
     applications: [
       {
         id: APPLICATION,
