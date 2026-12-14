@@ -1,7 +1,7 @@
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Stage } from '../authz/types';
 import type { DbExecutor } from '../db';
-import { vacancyStageCount } from '../db/schema';
+import { application, vacancyStageCount } from '../db/schema';
 
 export async function incrementStageCount(
   db: DbExecutor,
@@ -52,4 +52,37 @@ export async function decrementStageCount(
     )
     .returning({ count: vacancyStageCount.count });
   if (rows.length !== 1) throw new Error('STAGE_COUNT_DRIFT');
+}
+
+export type StageCountRow = Pick<
+  typeof vacancyStageCount.$inferSelect,
+  'stage' | 'count'
+>;
+
+export async function readStageCounters(
+  db: Pick<DbExecutor, 'select'>,
+  vacancyId: string,
+): Promise<StageCountRow[]> {
+  return db
+    .select({ stage: vacancyStageCount.stage, count: vacancyStageCount.count })
+    .from(vacancyStageCount)
+    .where(eq(vacancyStageCount.vacancyId, vacancyId));
+}
+
+export async function countVisibleByStage(
+  db: Pick<DbExecutor, 'select'>,
+  vacancyId: string,
+  scope: SQL,
+): Promise<StageCountRow[]> {
+  return db
+    .select({ stage: application.stage, count: sql<number>`count(*)::integer` })
+    .from(application)
+    .where(
+      and(
+        eq(application.vacancyId, vacancyId),
+        isNull(application.deletedAt),
+        scope,
+      ),
+    )
+    .groupBy(application.stage);
 }

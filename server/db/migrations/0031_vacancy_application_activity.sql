@@ -1,0 +1,1 @@
+CREATE INDEX "application_vacancy_activity_idx" ON "app"."application" USING btree ("vacancy_id","last_activity_at" DESC NULLS FIRST,"id" DESC NULLS FIRST) WHERE "app"."application"."deleted_at" IS NULL;
