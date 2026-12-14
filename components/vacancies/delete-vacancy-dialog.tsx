@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { useEffect } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
@@ -22,16 +23,22 @@ export default function DeleteVacancyDialog({
   const blocked = state.previewFailure === 'blocked';
   const unavailable =
     state.previewFailure !== null || state.preview === undefined;
+  const denied =
+    state.previewFailure === 'forbidden' ||
+    state.previewFailure === 'gone' ||
+    state.previewFailure === 'mfaRequired'
+      ? state.previewFailure
+      : null;
+  const failure = denied ?? state.failure;
   const message =
-    state.failure !== null
-      ? t(`error.${state.failure}`)
+    failure !== null
+      ? t(`error.${failure}`)
       : state.previewFailure !== null && !blocked
-        ? t(
-            state.previewFailure === 'forbidden'
-              ? 'error.forbidden'
-              : 'loadFailed',
-          )
+        ? t('loadFailed')
         : null;
+  useEffect(() => {
+    if (state.revoked) onClose(null);
+  }, [state.revoked, onClose]);
   return (
     <ConfirmDialog
       open
@@ -58,6 +65,7 @@ export default function DeleteVacancyDialog({
         blocked ||
         state.failure === 'blocked'
       }
+      blockedReason={state.blocker && t(`blocker.${state.blocker}`)}
       onConfirm={state.submit}
     >
       {state.loading && (
@@ -70,19 +78,17 @@ export default function DeleteVacancyDialog({
           {t('blocked')}
         </p>
       )}
-      {state.previewFailure !== null &&
-        state.previewFailure !== 'blocked' &&
-        state.previewFailure !== 'forbidden' && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={() => void state.reloadPreview()}
-          >
-            {t('retry')}
-          </Button>
-        )}
+      {state.previewFailure !== null && !blocked && denied === null && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="self-start"
+          onClick={() => void state.reloadPreview()}
+        >
+          {t('retry')}
+        </Button>
+      )}
       {state.preview && (
         <DeleteDecisionFields
           preview={state.preview}
