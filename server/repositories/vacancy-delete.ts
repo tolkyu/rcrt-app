@@ -72,40 +72,31 @@ export async function findMaxStageRank(db: DbExecutor, vacancyId: string) {
   return row?.rank ?? null;
 }
 
-const activeInVacancy = (vacancyId: string) =>
+const pastNew = or(
+  gt(application.maxStageReached, 1),
   and(
-    liveInVacancy(vacancyId),
     inArray(application.stage, [...ACTIVE_APPLICATION_STAGES]),
-  )!;
+    ne(application.stage, 'NEW'),
+  ),
+)!;
 
 export async function hasApplicationPastNew(db: DbExecutor, vacancyId: string) {
   const [row] = await db
     .select({ id: application.id })
     .from(application)
-    .where(
-      and(
-        liveInVacancy(vacancyId),
-        or(
-          gt(application.maxStageReached, 1),
-          and(
-            inArray(application.stage, [...ACTIVE_APPLICATION_STAGES]),
-            ne(application.stage, 'NEW'),
-          ),
-        ),
-      ),
-    )
+    .where(and(liveInVacancy(vacancyId), pastNew))
     .limit(1);
   return row !== undefined;
 }
 
-export async function listActiveCandidateIds(
+export async function listRetainedCandidateIds(
   db: DbExecutor,
   vacancyId: string,
 ) {
   const rows = await db
     .selectDistinct({ candidateId: application.candidateId })
     .from(application)
-    .where(activeInVacancy(vacancyId));
+    .where(liveInVacancy(vacancyId));
   return rows.map(({ candidateId }) => candidateId).sort();
 }
 
@@ -129,52 +120,46 @@ export interface DeleteAccess {
   readonly candidateRead: SQL;
 }
 
-export async function lockActiveApplications(
+const retainedColumns = (access: DeleteAccess) => ({
+  id: application.id,
+  version: application.version,
+  candidateId: application.candidateId,
+  ownerId: application.ownerId,
+  stage: application.stage,
+  maxStageReached: application.maxStageReached,
+  pastNew: sql<boolean>`coalesce(${pastNew}, false)`,
+  visible: sql<boolean>`coalesce(${access.read}, false) and exists (select 1 from ${candidate} where ${candidate.id} = ${application.candidateId} and ${access.candidateRead})`,
+  decidable: sql<boolean>`coalesce(${access.write}, false)`,
+});
+
+export async function lockRetainedApplications(
   db: DbExecutor,
   vacancyId: string,
   access: DeleteAccess,
 ) {
   return db
-    .select({
-      id: application.id,
-      candidateId: application.candidateId,
-      stage: application.stage,
-      version: application.version,
-      visible: sql<boolean>`coalesce(${access.read}, false) and exists (select 1 from ${candidate} where ${candidate.id} = ${application.candidateId} and ${access.candidateRead})`,
-      decidable: sql<boolean>`coalesce(${access.write}, false)`,
-    })
+    .select(retainedColumns(access))
     .from(application)
-    .where(activeInVacancy(vacancyId))
+    .where(liveInVacancy(vacancyId))
     .orderBy(asc(application.id))
     .for('update');
 }
 
-export async function listDeletePreview(
+export async function readDeleteSnapshot(
   db: DbExecutor,
   vacancyId: string,
   access: DeleteAccess,
 ) {
   return db
     .select({
-      id: application.id,
-      version: application.version,
-      candidateId: candidate.id,
+      ...retainedColumns(access),
       candidateName: sql<string>`coalesce(${candidate.fullName}, '')`,
-      ownerId: appUser.id,
       ownerName: appUser.fullName,
-      decidable: sql<boolean>`coalesce(${access.write}, false)`,
     })
     .from(application)
     .innerJoin(candidate, eq(candidate.id, application.candidateId))
     .innerJoin(appUser, eq(appUser.id, application.ownerId))
-    .where(
-      and(
-        liveInVacancy(vacancyId),
-        eq(application.stage, 'NEW'),
-        access.read,
-        access.candidateRead,
-      ),
-    )
+    .where(liveInVacancy(vacancyId))
     .orderBy(
       sql`${candidate.fullName} collate "uk-UA-x-icu"`,
       asc(application.id),

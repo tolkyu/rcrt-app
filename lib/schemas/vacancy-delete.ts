@@ -38,9 +38,15 @@ const eachApplicationOnce = <T extends { applicationId: string }>(items: T[]) =>
 
 const duplicate = { message: 'duplicate_application' };
 
+const baseline = z.string().min(1).max(200).meta({
+  description:
+    'Opaque value from the delete preview. It covers every application of the vacancy, also the ones the caller cannot read. Send it back unchanged.',
+});
+
 export const deleteVacancySchema = z
   .object({
     expectedVersion,
+    baseline,
     applications: z
       .array(
         z
@@ -70,6 +76,7 @@ export type DeleteVacancyInput = z.output<typeof deleteVacancySchema>;
 export const vacancyDeletePreviewSchema = z
   .object({
     vacancyVersion: z.number().int().positive(),
+    baseline,
     rejectionReasons: z.array(
       z
         .object({

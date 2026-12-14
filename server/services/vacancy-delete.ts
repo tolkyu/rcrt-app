@@ -27,6 +27,8 @@ import {
   loadAuthContext,
   type RequestContext,
 } from '../context/request-context';
+import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
+import { rateLimitSecret } from '../config/runtime';
 import type { DbExecutor } from '../db';
 import { rejectReasonRefusal } from '../domain/pipeline/close-application';
 import { planVacancyDelete } from '../domain/vacancy-delete/plan';
@@ -50,12 +52,16 @@ import {
   findVacancyForDelete,
   findVacancyDeleteReplay,
   hasApplicationPastNew,
-  listActiveCandidateIds,
-  listDeletePreview,
-  lockActiveApplications,
+  listRetainedCandidateIds,
   lockCandidatesInOrder,
+  lockRetainedApplications,
+  readDeleteSnapshot,
 } from '../repositories/vacancy-delete';
 import { requestHash } from '../security/idempotency';
+import {
+  matchesDeleteBaseline,
+  sealDeleteBaseline,
+} from '../security/vacancy-delete-baseline';
 import { writeApplicationClose } from './shared/application-close-write';
 import { lockAuthors } from './shared/lock-authors';
 import { consumeVacancyWriteLimit } from './vacancy';
@@ -85,9 +91,7 @@ async function assertMayDelete(
   if (isDraftLike(row)) throw new ConflictError('VACANCY_IS_DRAFT');
 }
 
-const LOCK_ATTEMPTS = 3;
-
-class LockSetOutdated extends Error {}
+const activeStages: ReadonlySet<string> = new Set(ACTIVE_APPLICATION_STAGES);
 
 const accessOf = (auth: AuthContext) => ({
   read: applicationReadWhere(auth),
@@ -106,22 +110,29 @@ export async function previewVacancyDelete(
     findVacancyForDelete(ctx.db, scope, id, false),
   );
   await assertMayDelete(ctx.db, ctx.auth, row);
-  if (await hasApplicationPastNew(ctx.db, id))
-    throw new ConflictError('VACANCY_HAS_ACTIVE_APPLICATIONS');
-  const [rows, rejectionReasons] = await Promise.all([
-    listDeletePreview(ctx.db, id, accessOf(ctx.auth)),
+  const [retained, rejectionReasons] = await Promise.all([
+    readDeleteSnapshot(ctx.db, id, accessOf(ctx.auth)),
     listOfferedRejectionReasons(ctx.db),
   ]);
+  if (retained.some(({ pastNew }) => pastNew))
+    throw new ConflictError('VACANCY_HAS_ACTIVE_APPLICATIONS');
   return {
     vacancyVersion: row.version,
+    baseline: sealDeleteBaseline(
+      retained,
+      { actorId: ctx.auth.userId, vacancyId: id },
+      rateLimitSecret(),
+    ),
     rejectionReasons,
-    applications: rows.map((item) => ({
-      id: item.id,
-      version: item.version,
-      candidate: { id: item.candidateId, fullName: item.candidateName },
-      owner: { id: item.ownerId, fullName: item.ownerName },
-      decidable: item.decidable,
-    })),
+    applications: retained
+      .filter(({ stage, visible }) => stage === 'NEW' && visible)
+      .map((item) => ({
+        id: item.id,
+        version: item.version,
+        candidate: { id: item.candidateId, fullName: item.candidateName },
+        owner: { id: item.ownerId, fullName: item.ownerName },
+        decidable: item.decidable,
+      })),
   };
 }
 
@@ -224,18 +235,29 @@ export async function deleteVacancy(
     if (invalid) throw invalid;
 
     const locked = new Set(
-      await lockCandidatesInOrder(tx, await listActiveCandidateIds(tx, id)),
+      await lockCandidatesInOrder(tx, await listRetainedCandidateIds(tx, id)),
     );
     const row = await findVacancyForDelete(tx, readable, id, true);
     if (!row) throw new NotFoundError();
     await assertMayDelete(tx, auth, row);
-    const applications = await lockActiveApplications(tx, id, accessOf(auth));
-    if (applications.some(({ candidateId }) => !locked.has(candidateId)))
-      throw new LockSetOutdated();
-    if (await hasApplicationPastNew(tx, id))
+    const retained = await lockRetainedApplications(tx, id, accessOf(auth));
+    if (retained.some(({ pastNew }) => pastNew))
       throw new ConflictError('VACANCY_HAS_ACTIVE_APPLICATIONS');
+    if (
+      retained.some(({ candidateId }) => !locked.has(candidateId)) ||
+      !matchesDeleteBaseline(
+        body.baseline,
+        retained,
+        { actorId: auth.userId, vacancyId: id },
+        rateLimitSecret(),
+      )
+    )
+      throw new ConflictError('STALE_STATE');
 
-    const plan = planVacancyDelete(applications, body);
+    const plan = planVacancyDelete(
+      retained.filter(({ stage }) => activeStages.has(stage)),
+      body,
+    );
     if (plan.refusal) throw new ConflictError(plan.refusal);
     if (row.version !== body.expectedVersion)
       throw new ConflictError('STALE_STATE');
@@ -281,12 +303,5 @@ export async function deleteVacancy(
     return { id };
   };
 
-  for (let attempt = 1; attempt <= LOCK_ATTEMPTS; attempt += 1) {
-    try {
-      return await ctx.db.transaction(attemptDelete);
-    } catch (error) {
-      if (!(error instanceof LockSetOutdated)) throw error;
-    }
-  }
-  throw new ConflictError('STALE_STATE');
+  return ctx.db.transaction(attemptDelete);
 }
