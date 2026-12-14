@@ -104,7 +104,7 @@ function ConfirmBody({
           <AlertDialogDescription
             className={cn(
               '[overflow-wrap:anywhere]',
-              clampDescription && 'line-clamp-3',
+              clampDescription && 'line-clamp-3 shrink-0',
             )}
             title={
               clampDescription && typeof description === 'string'
