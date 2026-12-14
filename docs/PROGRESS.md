@@ -1,5 +1,15 @@
 # PROGRESS
 
+## VAC-04-5 application events in the vacancy history — 2026-12-14
+
+- One «Історія» block on the vacancy card: `vacancy.*` events (allowlist and readers of `docs/security/review-d137-history-values.md`) plus `application.created` and `application.stage_changed`. API: `GET /api/v1/vacancies/{id}/history`, one cursor query on `(occurred_at, id)`; the application predicate is in SQL and equals the one of the candidate rows. No migration.
+- Team Lead and HR see events only of applications that reached their stage floor; for such an application they see all its stage changes, as on the candidate card.
+- Candidate names resolve at read time; deleted, merged-away and unreadable candidates have no name and no link.
+- No vacancy history existed before this slice (only the candidate history); the feed component is now shared by both.
+- Plan test at PERF-01 volume: under 50 ms for Head Recruiter and Recruiter. Card route 165.59 kB gzip (limit 180).
+- `application.owner_reassigned` (ROLE-06-2) is not written on main yet and is not in the allowlist; an unlisted type never reaches the feed.
+- Gaps: no history filters («Усі / Етапи / Поля» of the wireframe, not in the story); `vacancy.cloned` is outside the D137 allowlist; the D137 value display still needs its independent security review.
+
 ## PR55 reconciliation and verification — 2026-12-14
 
 - Main `d085a887` is true-merged into PR55; candidate merge, D161 and global search stay present. The two Team Lead API reads use the Team Lead's own V-0001. Candidate-card and vacancy read access closes on verified `/me` actor or grant changes and session loss.
