@@ -1,36 +1,26 @@
-import { randomUUID } from 'node:crypto';
-import {
-  expect,
-  request as apiRequests,
-  test,
-  type Page,
-  type Request,
-  type TestInfo,
-} from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import { removeCandidates } from '../support/candidate-db';
-import {
-  E2E_ORIGIN,
-  MUTATION_HEADERS,
-  sessionFile,
-} from '../support/e2e-session';
+import { sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
 import { problemFulfill } from '../support/problem';
 import { chooseOption } from '../support/select';
 import { toastWith } from '../support/toast';
-import { captureScreen, viewportOf } from './screens';
+import { viewportOf } from './screens';
+import {
+  address,
+  createByApi,
+  domain,
+  f,
+  field,
+  shot,
+} from './support/candidate';
 
 const t = messages.candidates;
-const f = t.form;
 const NEW_PAGE = '/candidates/new';
 const CREATE_API = /\/api\/v1\/candidates$/;
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{16,64}$/;
-const domain = () => `e2e-${viewportOf(test.info())}.example`;
-const address = (local: string) => `${local}@${domain()}`;
-
-const field = (page: Page, label: string) =>
-  page.getByRole('textbox', { name: new RegExp(`^${label}`) });
 const nameBox = (page: Page) => field(page, f.fullName);
 const submit = (page: Page) =>
   page.getByRole('button', { name: t.create.submit, exact: true });
@@ -52,43 +42,6 @@ const open = async (page: Page) => {
     page.getByRole('heading', { level: 1, name: t.create.title }),
   ).toBeVisible();
 };
-
-const shot = (page: Page, testInfo: TestInfo, name: string, theme = 'light') =>
-  captureScreen(
-    page,
-    testInfo,
-    `${name}-${viewportOf(testInfo)}-${theme}.png`,
-    'phase-2',
-  );
-
-async function createByApi(body: {
-  fullName: string;
-  email: string;
-  currentTitle?: string;
-  currentCompany?: string;
-}) {
-  const api = await apiRequests.newContext({
-    baseURL: E2E_ORIGIN,
-    storageState: sessionFile('recruiter1.gambling@demo'),
-  });
-  try {
-    const me = await api.get('/api/v1/me');
-    const { grants } = (await me.json()) as {
-      grants: { permission: string; verticalIds: string[] }[];
-    };
-    const verticalId = grants.find(
-      (grant) => grant.permission === 'candidate.create',
-    )!.verticalIds[0];
-    const response = await api.post('/api/v1/candidates', {
-      headers: { ...MUTATION_HEADERS, 'idempotency-key': randomUUID() },
-      data: { verticalId, ...body },
-    });
-    expect(response.status(), await response.text()).toBe(201);
-    return ((await response.json()) as { id: string }).id;
-  } finally {
-    await api.dispose();
-  }
-}
 
 test.beforeEach(async () => {
   await removeCandidates(domain());

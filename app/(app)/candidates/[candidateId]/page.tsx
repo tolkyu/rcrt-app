@@ -1,13 +1,16 @@
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { CandidateCardRoute } from '@/components/candidates/candidate-card-route';
+import { Button } from '@/components/ui/button';
 import {
   candidateCardQuery,
   candidateHistoryQuery,
 } from '@/lib/queries/candidate-card';
 import { getQueryClient } from '@/server/query/query-client';
+import { getCandidateForEdit } from '@/server/services/candidate-form';
 import { effectiveGrants } from '@/server/services/me';
 import { requireSession } from '../../_lib/session';
 import { loadCandidateCard } from './_lib/card';
@@ -31,6 +34,10 @@ export default async function CandidateCardPage({ params }: Props) {
   ]);
   if (result.kind !== 'ok') notFound();
   const id = result.card.id;
+  const [editable, t] = await Promise.all([
+    getCandidateForEdit(ctx, id),
+    getTranslations('candidates.actions'),
+  ]);
   const queryClient = getQueryClient();
   queryClient.setQueryData(candidateCardQuery(id).queryKey, result.card);
   if (result.history)
@@ -48,7 +55,17 @@ export default async function CandidateCardPage({ params }: Props) {
           query.state.status === 'success',
       })}
     >
-      <CandidateCardRoute candidateId={id} grants={effectiveGrants(ctx.auth)} />
+      <CandidateCardRoute
+        candidateId={id}
+        grants={effectiveGrants(ctx.auth)}
+        actions={
+          editable && (
+            <Button asChild variant="outline" className="h-11 md:h-10">
+              <Link href={`/candidates/${id}/edit`}>{t('edit')}</Link>
+            </Button>
+          )
+        }
+      />
     </HydrationBoundary>
   );
 }

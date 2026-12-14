@@ -6,7 +6,7 @@ import {
   type QueryKey,
 } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import {
   MAX_SELECTABLE_APPLICATIONS,
@@ -46,6 +46,7 @@ function CandidateCardBody({
   requestedApplication,
   onApplicationChange,
   refresh,
+  actions,
 }: CandidateCardViewProps) {
   const t = useTranslations('candidates.card');
   const [filter, setFilter] = useState<HistoryFilter>('all');
@@ -131,6 +132,7 @@ function CandidateCardBody({
   return (
     <div ref={root} className="flex min-w-0 flex-col gap-6">
       <CandidateCardHeader card={capped} />
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       <SegmentedControl
         aria-label={t('title')}
         className="lg:hidden"
@@ -171,6 +173,7 @@ export interface CandidateCardViewProps {
   requestedApplication?: string | readonly string[] | null;
   onApplicationChange?: (applicationId: string) => void;
   refresh: () => void | Promise<void>;
+  actions?: ReactNode;
 }
 
 export function CandidateCardView(props: CandidateCardViewProps) {

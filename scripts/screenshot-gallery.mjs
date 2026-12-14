@@ -895,6 +895,28 @@ const groups2 = [
     ],
   },
   {
+    screen: 'Кандидати — редагування кандидата',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '103-recruiter-candidate-edit',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+        heading: 'Редагування кандидата — форма з поточними даними',
+      },
+      {
+        file: '104-recruiter-candidate-edit-stale',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: ['desktop-light', 'mobile-light'],
+        heading:
+          'Редагування кандидата — дані вже змінив хтось інший: введене лишається, доки не натиснути «Оновити»',
+      },
+    ],
+  },
+  {
     screen: 'Глобальний пошук (Ctrl+K)',
     role: 'Керівник рекрутингу',
     roles: ['Керівник рекрутингу'],
