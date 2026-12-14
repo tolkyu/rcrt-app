@@ -148,6 +148,19 @@ export async function committedWorld() {
   };
 }
 
+export async function commitMergeMove(
+  tx: postgres.TransactionSql,
+  move: {
+    readonly applicationId: string;
+    readonly loserId: string;
+    readonly winnerId: string;
+    readonly versionStep: 0 | 1;
+  },
+) {
+  await tx`update app.application set candidate_id = ${move.winnerId}, version = version + ${move.versionStep} where id = ${move.applicationId}`;
+  await tx`update app.candidate set merged_into_id = ${move.winnerId}, deleted_at = now(), deleted_by = created_by, delete_reason = 'merged' where id = ${move.loserId}`;
+}
+
 export const applicationsOf = (candidateId: string) =>
   adminDb
     .select()

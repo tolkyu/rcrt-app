@@ -22,7 +22,6 @@ export interface ConfirmReason {
   label: string;
   maxLength: number;
   hint?: string;
-  /** Must count what the server schema counts; code points after trim by default. */
   countLength?: (value: string) => number;
 }
 
@@ -31,28 +30,25 @@ export interface ConfirmDialogProps {
   onOpenChange: (open: boolean) => void;
   title: ReactNode;
   description?: ReactNode;
-  /** Three lines at most, full text in `title`: a description that carries user text must not push the buttons off a phone. */
   clampDescription?: boolean;
-  /** What the action changes, one line per effect. */
   consequence?: readonly ReactNode[];
   tone?: 'neutral' | 'destructive';
   confirmLabel: string;
   cancelLabel?: string;
-  /** Makes a written reason mandatory; `onConfirm` receives it trimmed. */
   reason?: ConfirmReason;
   pending?: boolean;
-  /** Inline failure (for example a 409) kept inside the dialog, where the user is looking. */
   error?: ReactNode;
   onConfirm: (reason: string) => void;
   onCloseAutoFocus?: (event: Event) => void;
-  /** Opens on the primary button instead of Cancel, for a non-destructive action Enter should confirm. */
+  children?: ReactNode;
+  confirmBlocked?: boolean;
+  blockedReason?: string | null;
+  blockedById?: string | undefined;
   focusConfirm?: boolean;
 }
 
-/** The counter turns to a warning once this share of the limit is used (450 of 500). */
 const WARN_SHARE = 0.9;
 
-// Long Ukrainian labels wrap instead of pushing the footer past the viewport (WCAG 1.4.10); px-7 leaves room for the pending spinner.
 const actionClass =
   'h-auto min-h-12 px-7 py-2 text-center whitespace-normal [overflow-wrap:anywhere] md:min-h-10';
 
@@ -67,6 +63,10 @@ function ConfirmBody({
   reason,
   pending = false,
   error,
+  children,
+  confirmBlocked = false,
+  blockedReason = null,
+  blockedById,
   onConfirm,
   confirmRef,
 }: Omit<
@@ -76,6 +76,8 @@ function ConfirmBody({
   const t = useTranslations('common');
   const fieldId = useId();
   const blockerId = useId();
+  const explanationId = useId();
+  const errorId = useId();
   const [text, setText] = useState('');
   const length = (reason?.countLength ?? trimmedTextLength)(text);
   const tooLong = reason
@@ -88,16 +90,21 @@ function ConfirmBody({
       : length > reason.maxLength
         ? tooLong
         : null;
+  const describedBy =
+    [blocker && blockerId, blockedReason && explanationId]
+      .filter(Boolean)
+      .join(' ') ||
+    blockedById ||
+    (confirmBlocked && error ? errorId : undefined);
   return (
     <>
       <AlertDialogTitle>{title}</AlertDialogTitle>
-      {/* Only this part scrolls, so the buttons stay reachable at 320 px or 200% zoom; -m-1/p-1 keeps the focus ring inside the clip. */}
       <div className="-m-1 flex min-h-0 flex-col gap-4 overflow-y-auto p-1">
         {description && (
           <AlertDialogDescription
             className={cn(
               '[overflow-wrap:anywhere]',
-              clampDescription && 'line-clamp-3',
+              clampDescription && 'line-clamp-3 shrink-0',
             )}
             title={
               clampDescription && typeof description === 'string'
@@ -115,13 +122,13 @@ function ConfirmBody({
             ))}
           </ul>
         )}
+        {children}
         {reason && (
           <FormField
             id={fieldId}
             label={reason.label}
             required
             hint={
-              // The invisible copy holds the height of the longest message, so the dialog does not jump as the blocker comes and goes.
               <span className="grid">
                 <span
                   aria-hidden="true"
@@ -162,6 +169,7 @@ function ConfirmBody({
         )}
         {error && (
           <p
+            id={errorId}
             role="alert"
             className="bg-destructive-subtle text-error-text flex items-start gap-2 rounded-lg p-3 text-sm"
           >
@@ -173,6 +181,14 @@ function ConfirmBody({
           </p>
         )}
       </div>
+      {blockedReason && (
+        <p
+          id={explanationId}
+          className="text-muted-foreground-strong text-sm font-medium"
+        >
+          {blockedReason}
+        </p>
+      )}
       <span role="status" className="sr-only">
         {pending ? t('confirmPending') : ''}
       </span>
@@ -190,25 +206,26 @@ function ConfirmBody({
           <Button
             ref={confirmRef}
             variant={tone === 'destructive' ? 'destructive' : 'default'}
-            aria-disabled={pending || blocker !== null || undefined}
-            aria-describedby={blocker ? blockerId : undefined}
+            aria-disabled={
+              pending || blocker !== null || confirmBlocked || undefined
+            }
+            aria-describedby={describedBy}
             aria-busy={pending || undefined}
             className={cn(
               actionClass,
               'relative max-md:w-full',
-              blocker !== null && 'cursor-not-allowed',
-              // A request in flight is not a refusal: the button keeps its fill instead of turning grey.
+              (blocker !== null || confirmBlocked) && 'cursor-not-allowed',
               pending &&
                 (tone === 'destructive'
                   ? 'aria-disabled:bg-destructive aria-disabled:text-destructive-foreground'
                   : 'aria-disabled:bg-primary aria-disabled:text-primary-foreground'),
             )}
             onClick={() => {
-              if (!pending && blocker === null) onConfirm(text.trim());
+              if (!pending && blocker === null && !confirmBlocked)
+                onConfirm(text.trim());
             }}
           >
             {pending && (
-              // Fades in only after 150 ms and sits in the padding, so a quick save never flashes and the button keeps its width.
               <span
                 aria-hidden="true"
                 className="skeleton-delayed absolute inset-y-0 left-2 flex items-center"
@@ -224,10 +241,6 @@ function ConfirmBody({
   );
 }
 
-/**
- * Confirmation over AlertDialog: Cancel holds the initial focus, Esc and a press on the overlay cancel (unless pending),
- * focus returns to whatever opened it. The reason text resets on every open because the body unmounts with the dialog.
- */
 export function ConfirmDialog({
   open,
   onOpenChange,
@@ -236,7 +249,6 @@ export function ConfirmDialog({
   ...body
 }: ConfirmDialogProps) {
   const confirmRef = useRef<HTMLButtonElement>(null);
-  // A request in flight cannot be cancelled from here: closing would hide its outcome.
   const requestOpenChange = (next: boolean) => {
     if (!(body.pending && !next)) onOpenChange(next);
   };

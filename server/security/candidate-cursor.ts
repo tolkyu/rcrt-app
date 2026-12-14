@@ -1,70 +1,13 @@
 import 'server-only';
-import {
-  createCipheriv,
-  createDecipheriv,
-  createHmac,
-  randomBytes,
-} from 'node:crypto';
 import type { CandidateCursor } from '../../lib/schemas/candidate';
+import { open, seal } from './sealed-token';
 
 const LIST_LABEL = 'hiring:candidate-cursor:v1';
 const HISTORY_LABEL = 'hiring:candidate-history-cursor:v1';
-const NONCE_BYTES = 12;
-const TAG_BYTES = 16;
 const LIST_BODY_BYTES = 24;
 const HISTORY_BODY_BYTES = 16;
-// PostgreSQL timestamptz bound the API accepts: 0001-01-01 to 9999-12-31 UTC.
 const MIN_TIME = -62_135_596_800_000;
 const MAX_TIME = 253_402_300_799_999;
-
-/** Domain-separated key: the rate-limit secret itself never encrypts anything but cursors, one key per cursor kind. */
-const cursorKey = (secret: string, label: string) =>
-  createHmac('sha256', secret).update(label).digest();
-
-const aadOf = (label: string, context: string) =>
-  Buffer.from(context ? `${label}:${context}` : label);
-
-function seal(
-  label: string,
-  context: string,
-  body: Buffer,
-  secret: string,
-): string {
-  const nonce = randomBytes(NONCE_BYTES);
-  const cipher = createCipheriv('aes-256-gcm', cursorKey(secret, label), nonce);
-  cipher.setAAD(aadOf(label, context));
-  const sealed = Buffer.concat([cipher.update(body), cipher.final()]);
-  return Buffer.concat([nonce, sealed, cipher.getAuthTag()]).toString(
-    'base64url',
-  );
-}
-
-function open(
-  label: string,
-  context: string,
-  bodyBytes: number,
-  token: string,
-  secret: string,
-): Buffer | null {
-  const total = NONCE_BYTES + bodyBytes + TAG_BYTES;
-  const raw = Buffer.from(token, 'base64url');
-  if (raw.length !== total || raw.toString('base64url') !== token) return null;
-  try {
-    const decipher = createDecipheriv(
-      'aes-256-gcm',
-      cursorKey(secret, label),
-      raw.subarray(0, NONCE_BYTES),
-    );
-    decipher.setAAD(aadOf(label, context));
-    decipher.setAuthTag(raw.subarray(total - TAG_BYTES));
-    return Buffer.concat([
-      decipher.update(raw.subarray(NONCE_BYTES, total - TAG_BYTES)),
-      decipher.final(),
-    ]);
-  } catch {
-    return null;
-  }
-}
 
 const timeOf = (body: Buffer): number | null => {
   const time = Number(body.readBigInt64BE(0));
@@ -73,7 +16,6 @@ const timeOf = (body: Buffer): number | null => {
     : null;
 };
 
-/** The position leaks the real `last_activity_at` of a row the caller may not read, so it is sealed (AES-256-GCM) instead of encoded. */
 export function sealCandidateCursor(
   cursor: CandidateCursor,
   secret: string,
@@ -84,7 +26,6 @@ export function sealCandidateCursor(
   return seal(LIST_LABEL, '', body, secret);
 }
 
-/** `null` for anything `sealCandidateCursor` did not produce under this secret, or a time PostgreSQL would refuse. */
 export function openCandidateCursor(
   token: string,
   secret: string,
@@ -105,7 +46,6 @@ export interface HistoryCursor {
   readonly eventId: bigint;
 }
 
-/** Bound to the candidate and filter it was issued for, so a cursor from another card or filter is refused. */
 export function sealHistoryCursor(
   cursor: HistoryCursor,
   context: string,
