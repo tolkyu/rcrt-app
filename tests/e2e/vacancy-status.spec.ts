@@ -223,7 +223,10 @@ test.describe('cancel and reopen [STORY-VAC-02-1, D130-4, D131]', () => {
     await expect(cardTitle(page, fixture)).toBeFocused();
     for (const name of [ts.hold, ts.resume, ts.reopen, tt.assign])
       await expect(button(page, name)).toHaveCount(0);
-    await expect(menu.trigger).toHaveCount(0);
+    await openMenu(menu.trigger, menu.item(ts.delete));
+    await expect(menu.item(ts.cancel)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(menu.item(ts.delete)).toHaveCount(0);
 
     for (const user of [
       'recruiter1.gambling@demo',

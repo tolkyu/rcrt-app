@@ -2,8 +2,7 @@
 
 import { Search, SlidersHorizontal } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
-import { Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { FilterBar } from '@/components/ui/filter-bar';
 import { Input } from '@/components/ui/input';
@@ -29,8 +28,10 @@ const loadFilterSheet = () => import('./candidates-filter-sheet');
 const preloadFilterSheet = () => {
   loadFilterSheet().catch(() => undefined);
 };
-const CandidatesFilterSheet = dynamic(() =>
-  loadOrReload(loadFilterSheet).then((module) => module.CandidatesFilterSheet),
+const CandidatesFilterSheet = lazy(() =>
+  loadOrReload(loadFilterSheet).then((module) => ({
+    default: module.CandidatesFilterSheet,
+  })),
 );
 
 export function CandidatesFilters({

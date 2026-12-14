@@ -1,6 +1,6 @@
 {
-  "id": "00811a3a-6a69-42b4-91c2-65eb7111dc0d",
-  "prevId": "35b0a90c-04a7-4756-aabd-3a0e2e6bcd3e",
+  "id": "ab64b324-6b34-4987-ae62-13c6b3078964",
+  "prevId": "6f52d19e-3549-40f3-a7c4-2b82d611248e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3287,6 +3287,13 @@
         },
         "is_active": {
           "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "offered_in_form": {
+          "name": "offered_in_form",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

@@ -37,6 +37,7 @@ const vacancyDomTests = [
   'tests/unit/vacancies/candidates-section.test.ts',
   'tests/unit/vacancies/history-section.test.ts',
   'tests/unit/vacancies/history-chunk.test.ts',
+  'tests/unit/vacancy-delete/dialog.test.ts',
 ];
 
 export default defineConfig({
@@ -85,6 +86,15 @@ export default defineConfig({
             ...vacancyDomTests,
             ...searchDomTests,
           ],
+          setupFiles: ['tests/unit/dom-setup.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'unit-vacancy-dom',
+          environment: 'jsdom',
+          include: vacancyDomTests,
           setupFiles: ['tests/unit/dom-setup.ts'],
         },
       },

@@ -23,6 +23,7 @@ import {
 } from '../../server/services/vacancy-application';
 import { listVacancyHistoryPage } from '../../server/services/vacancy-history';
 import {
+  addApplication,
   addCandidate,
   addUser,
   addVacancy,
@@ -33,6 +34,7 @@ import {
   world,
   type Args,
   type Identity,
+  type StageValue,
 } from '../support/application-world';
 import { TEST_APP_URL } from '../support/auth-fakes';
 import { createAuthFixture } from '../support/auth-fixture';
@@ -117,38 +119,6 @@ function routes(args: Args, identity: Identity) {
     reject: send(reject, 'reject'),
     withdraw: send(withdraw, 'withdraw'),
   };
-}
-
-type StageValue = (typeof schema.application.$inferInsert)['stage'];
-
-async function addApplication(
-  args: Args,
-  values: {
-    candidateId: string;
-    vacancyId: string;
-    verticalId: string;
-    positionId: string | null;
-    ownerId: string;
-    sourcerId: string;
-  } & Partial<typeof schema.application.$inferInsert>,
-) {
-  const now = args.ctx.clock.now();
-  const stage: StageValue = values.stage ?? 'NEW';
-  const [row] = await args.ctx.db
-    .insert(schema.application)
-    .values({
-      sourceType: 'DIRECT',
-      stageEnteredAt: now,
-      lastActivityAt: now,
-      maxStageReached: stage === 'NEW' ? 1 : 2,
-      ...(stage === 'REJECTED' || stage === 'WITHDRAWN'
-        ? { closedAt: now }
-        : {}),
-      ...(stage === 'REJECTED' ? { closedReasonCode: 'DUPLICATE' } : {}),
-      ...values,
-    })
-    .returning();
-  return row!;
 }
 
 async function scenario(args: Args) {
@@ -638,6 +608,22 @@ describe('POST /api/v1/applications/{id}/reject and /withdraw over HTTP [STORY-C
         ).status,
       ).toBe(400);
       expect((await stored(args, s.application.id)).version).toBe(1);
+    });
+  });
+
+  it('refuses the system reason VACANCY_DELETED, which the reject form does not offer [ARCH-03, D152]', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args);
+      const response = await routes(args, args.identity).reject(
+        s.application.id,
+        { expectedVersion: 1, reasonCode: 'VACANCY_DELETED' },
+      );
+      expect(response.status).toBe(400);
+      expect((await problem(response)).errors).toContainEqual({
+        path: 'body.reasonCode',
+        code: 'unknown_reason',
+      });
+      expect((await stored(args, s.application.id)).stage).toBe('NEW');
     });
   });
 

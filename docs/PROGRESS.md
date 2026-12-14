@@ -5,7 +5,7 @@
 - Main `d085a887` is true-merged into PR55; candidate merge, D161 and global search stay present. The two Team Lead API reads use the Team Lead's own V-0001. Candidate-card and vacancy read access closes on verified `/me` actor or grant changes and session loss.
 - Added: per-stage row/count parity for a Head Recruiter; Team Lead phone captures (light, dark) of the candidates section, no layout defect found.
 - Local, own isolated stack: six vacancy and application integration files pass; Newman 899 requests / 5210 assertions, 0 failed; `perf:size` passes; vacancy card and candidate E2E pass on desktop and mobile. In one full desktop batch five list assertions saw vacancies that parallel create specs had just added; the two files pass alone (76/76).
-- Open: `db:check` fails (snapshots 0029 and 0031 share a parent) until PR54 (0030) merges; then merge main, set 0031 `when` above 1797184652809 and chain the snapshot.
+- After PR54 (0030) merged: main `595ff058` is merged in, and 0031 is regenerated on the 0030 snapshot (same SQL, `when` above 0030).
 
 ## VAC-04-3 + VIS-03-1 candidates on the vacancy card — 2026-12-13
 
@@ -13,6 +13,15 @@
 - Fixed before merge: the D53 read also let such a Recruiter add candidates to that vacancy (`POST /applications` answered 201). `vacancyWorkWhere` keeps the read without the D53 arm and the create answers 403. Clone stays allowed by VAC-05-1 (read the source, create in the vertical).
 - Migration `0031_vacancy_application_activity` (partial index `(vacancy_id, last_activity_at DESC, id DESC)`). Plan test at 5 000 applications on one vacancy: a broad reader walks 26 rows instead of reading and sorting all of them (0.2 ms instead of 18 ms). For a scoped Recruiter the planner may still sort; the test checks the time budget only.
 - `/vacancies/[vacancyId]` initial JS 167.02 kB gzip (limit 180); `/candidates` 178.47 kB, candidate card 176.91 kB.
+
+## ARCH-03-1 delete a vacancy with active applications — 2026-12-13
+
+- D163/D164 (owner 2026-12-13): history past `NEW` blocks the delete; any application change after the preview, also hidden, gives 409 `STALE_STATE`. The preview returns a sealed `baseline` of every retained application; the delete locks the candidates of all of them, then the vacancy, then the applications, with no automatic retry. Real `mergeCandidates` races cover both orders against delete and close.
+- STORY-ARCH-03-1 (ARCH-03, D13, D152, D153, D158): «Видалити…» on the vacancy card and list preview; one choice for all («У кадровий резерв» or «Відхилити з причиною») or per application; one transaction with locks candidates → vacancy → applications; `VACANCY_DELETED` system reason (migration `0030`, not offered in forms).
+- A Recruiter decides only their own applications; readable ones they do not own are read-only and go to the pool; unreadable ones go to the pool with no count shown.
+- Tests: integration for service, concurrency and close; unit for plan, authz and dialog; E2E `vacancy-delete.spec.ts` (desktop and phone); Newman cases; screenshots `97-*`.
+- Gap: the close write runs per application (about 7 statements each) inside one transaction, so a vacancy with very many applications deletes slowly.
+- Gap: the baseline has no lifetime of its own; it stays valid while no application of the vacancy changes.
 
 ## C6b merge duplicates API — 2026-12-13
 

@@ -17,7 +17,6 @@ import {
 import messages from '../../../messages/uk.json' with { type: 'json' };
 
 export const t = messages.vacancyForm;
-/** The desktop and the phone project run side by side as the same user: each sweeps only its own drafts, so it cannot delete the other's mid-test. */
 export const OWN_DRAFT_PREFIX = `${E2E_DRAFT_PREFIX} ${Math.random().toString(36).slice(2, 8)}`;
 const STALE_AFTER_MS = 10 * 60 * 1000;
 export const POSITION = 'Медіабаєр — Facebook';
@@ -64,10 +63,8 @@ export const creates = (page: Page) => {
   return seen;
 };
 
-/** Runs after a failure too; a leftover of an earlier broken run (older than ten minutes) goes as well: «Усі» of this user must stay as seeded for vacancies.spec.ts. */
 export async function sweepDrafts(request: APIRequestContext) {
   const stale = Date.now() - STALE_AFTER_MS;
-  // A cancelled draft is the author's too (D112), so a test that cancelled one leaves it under «Скасовані».
   for (const status of ['DRAFT', 'CANCELLED']) {
     const list = await request.get(`/api/v1/vacancies?status=${status}`);
     const { items } = (await list.json()) as {
@@ -93,7 +90,6 @@ export type StubbedCreate = {
   priority: VacancyDetail['priority'];
 };
 
-/** The answer a create would give, built from the request: contract and UI are exercised without leaving residue in the seeded lists. */
 export function stubbedVacancy(
   body: StubbedCreate,
   status: VacancyDetail['status'],
@@ -129,6 +125,7 @@ export function stubbedVacancy(
     canAssignRecruiters: false,
     canSetTeamLead: false,
     statusActions: [],
+    canDelete: false,
     needsMfa: false,
   };
 }
@@ -173,7 +170,6 @@ export const draftLimitReason =
   messages.vacancies.createErrors.draftLimitReached.replace('{count}', '50');
 export const COUNT_URL = /\/api\/v1\/vacancies\/drafts\/count$/;
 
-/** Fills the title and the vertical so the group under test is the only thing left to do. */
 export async function startDraft(page: Page, title: string) {
   await openHydrated(page, '/vacancies/new');
   if (await vertical(page).isEnabled())
@@ -181,7 +177,6 @@ export async function startDraft(page: Page, title: string) {
   await field(page, t.titleField.label).fill(title);
 }
 
-/** The save is refused by a stub, so a test can read the request without storing a draft or spending the create limit. */
 export const refuseCreate = (page: Page) =>
   page.route(CREATE_URL, async (route) =>
     route.request().method() === 'POST'
@@ -189,7 +184,6 @@ export const refuseCreate = (page: Page) =>
       : route.fallback(),
   );
 
-/** Opens the focused select with the arrow key and walks `downs` options down; Radix moves focus in a timeout, so each step waits for it. */
 export async function pickByKeys(
   page: Page,
   trigger: ReturnType<typeof level>,

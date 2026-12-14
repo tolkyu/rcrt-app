@@ -4919,5 +4919,363 @@
     },
     "code": "VALIDATION_FAILED",
     "status": 400
+  },
+  {
+    "operation": "deleteVacancy",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-delete-vacancy-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "baseline": "newman",
+      "applications": [],
+      "readOnlyApplications": []
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "deleteVacancy",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-delete-vacancy-0002"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "baseline": "newman",
+      "applications": [],
+      "readOnlyApplications": []
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "deleteVacancy",
+    "name": "Finance has no vacancy access",
+    "as": "finance",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-delete-vacancy-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "baseline": "newman",
+      "applications": [],
+      "readOnlyApplications": []
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "deleteVacancy",
+    "name": "HR cannot delete a vacancy",
+    "as": "hr",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-delete-vacancy-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "baseline": "newman",
+      "applications": [],
+      "readOnlyApplications": []
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "deleteVacancy",
+    "name": "a Team Lead cannot delete a vacancy",
+    "as": "tl_vasyl",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-delete-vacancy-0005"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "baseline": "newman",
+      "applications": [],
+      "readOnlyApplications": []
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "deleteVacancy",
+    "name": "a Recruiter of another vertical does not see the vacancy",
+    "as": "recruiter_crypto",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-delete-vacancy-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "baseline": "newman",
+      "applications": [],
+      "readOnlyApplications": []
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "deleteVacancy",
+    "name": "an unknown vacancy is 404 for the Head Recruiter",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-delete-vacancy-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "baseline": "newman",
+      "applications": [],
+      "readOnlyApplications": []
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "deleteVacancy",
+    "name": "a key outside the contract is refused",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-delete-vacancy-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "baseline": "newman",
+      "applications": [],
+      "readOnlyApplications": [],
+      "extra": true
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "deleteVacancy",
+    "name": "a decision action outside the contract is refused",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-delete-vacancy-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "baseline": "newman",
+      "applications": [
+        {
+          "applicationId": "00000000-0000-4000-8000-00000000a001",
+          "expectedVersion": 1,
+          "decision": {
+            "action": "MOVE"
+          }
+        }
+      ],
+      "readOnlyApplications": []
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "previewVacancyDelete",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "previewVacancyDelete",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "previewVacancyDelete",
+    "name": "Finance has no vacancy access",
+    "as": "finance",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "previewVacancyDelete",
+    "name": "HR cannot preview a vacancy delete",
+    "as": "hr",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "previewVacancyDelete",
+    "name": "a Team Lead cannot preview a vacancy delete",
+    "as": "tl_vasyl",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "previewVacancyDelete",
+    "name": "a Recruiter of another vertical does not see the vacancy",
+    "as": "recruiter_crypto",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createVacancy",
+    "name": "delete: create a throwaway published vacancy",
+    "as": "head_recruiter_gambling",
+    "freshRateWindow": true,
+    "headers": {
+      "Idempotency-Key": "newman-vacancy-delete-{{vacancy_run}}"
+    },
+    "body": {
+      "mode": "PUBLISH",
+      "verticalId": "{{vacancy_gambling_vertical_id}}",
+      "positionId": "{{vacancy_gambling_position_id}}",
+      "title": "Тест API — delete {{vacancy_run}}"
+    },
+    "status": 201,
+    "script": "vacancy-delete-created"
+  },
+  {
+    "operation": "previewVacancyDelete",
+    "name": "the Head Recruiter previews the throwaway vacancy",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_delete_id}}"
+    },
+    "status": 200,
+    "script": "vacancy-delete-preview"
+  },
+  {
+    "operation": "deleteVacancy",
+    "name": "a delete without the preview baseline is refused",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_delete_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-delete-vacancy-0010"
+    },
+    "body": "{\"expectedVersion\":{{vacancy_delete_version}},\"applications\":[],\"readOnlyApplications\":[]}",
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "deleteVacancy",
+    "name": "a baseline that does not match is stale",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_delete_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-delete-vacancy-stale-{{vacancy_run}}"
+    },
+    "body": "{\"expectedVersion\":{{vacancy_delete_version}},\"baseline\":\"newman\",\"applications\":[],\"readOnlyApplications\":[]}",
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "deleteVacancy",
+    "name": "the Head Recruiter deletes the throwaway vacancy",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_delete_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-delete-vacancy-done-{{vacancy_run}}"
+    },
+    "body": "{\"expectedVersion\":{{vacancy_delete_version}},\"baseline\":\"{{vacancy_delete_baseline}}\",\"applications\":[],\"readOnlyApplications\":[]}",
+    "status": 200,
+    "script": "vacancy-delete-done"
+  },
+  {
+    "operation": "deleteVacancy",
+    "name": "the same key replays the stored answer",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_delete_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-delete-vacancy-done-{{vacancy_run}}"
+    },
+    "body": "{\"expectedVersion\":{{vacancy_delete_version}},\"baseline\":\"{{vacancy_delete_baseline}}\",\"applications\":[],\"readOnlyApplications\":[]}",
+    "status": 200,
+    "script": "vacancy-delete-done"
+  },
+  {
+    "operation": "deleteVacancy",
+    "name": "the same key with another body is refused",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_delete_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-delete-vacancy-done-{{vacancy_run}}"
+    },
+    "body": {
+      "expectedVersion": 99,
+      "baseline": "newman",
+      "applications": [],
+      "readOnlyApplications": []
+    },
+    "status": 409,
+    "code": "IDEMPOTENCY_KEY_REUSED"
+  },
+  {
+    "operation": "previewVacancyDelete",
+    "name": "a deleted vacancy is 404",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_delete_id}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
   }
 ]
