@@ -52,9 +52,13 @@ export function classifyCandidateDeleteFailure(
 export const isRetryableCandidateDelete = (failure: CandidateDeleteFailure) =>
   failure === 'network' || failure === 'failed';
 
-export function dropDeletedCandidate(client: QueryClient) {
-  client.removeQueries({ queryKey: queryKeys.candidatesAll() });
-  client.removeQueries({ queryKey: queryKeys.globalSearchAll() });
-  client.removeQueries({ queryKey: queryKeys.vacanciesAll() });
-  client.removeQueries({ queryKey: queryKeys.vacancyAll() });
+export function dropDeletedCandidate(client: QueryClient, candidateId: string) {
+  client.removeQueries({ queryKey: queryKeys.candidate(candidateId) });
+  for (const queryKey of [
+    queryKeys.candidatesAll(),
+    queryKeys.globalSearchAll(),
+    queryKeys.vacanciesAll(),
+    queryKeys.vacancyAll(),
+  ])
+    client.resetQueries({ queryKey }).catch(() => undefined);
 }

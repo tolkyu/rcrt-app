@@ -350,6 +350,13 @@ describe('delete a candidate [STORY-CAND-DEL-1, D65, D144, D158]', () => {
       await expect(
         deleteCandidate(ctx, id, input(2), randomUUID()),
       ).rejects.toMatchObject({ status: 404 });
+      await expect(
+        createApplication(
+          ctx,
+          { candidateId: id, vacancyId: randomUUID() },
+          randomUUID(),
+        ),
+      ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
 
       const [event] = await eventsOf(args, id);
       expect(event).toMatchObject({ actorId: head.id, payload: { v: 1 } });

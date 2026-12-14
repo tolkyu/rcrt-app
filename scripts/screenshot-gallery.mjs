@@ -1476,7 +1476,42 @@ groups2.push({
       dir: VAC,
       heading:
         'Видалення кандидата — наслідки та обовʼязкова причина, кнопка неактивна без причини',
-      variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+      variants: [
+        'desktop-light',
+        'desktop-dark',
+        'mobile-light',
+        'mobile-dark',
+      ],
+    },
+    {
+      file: '98-head-recruiter-candidate-delete-ready',
+      dir: VAC,
+      heading: 'Видалення кандидата — причину введено, кнопка активна',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '98-head-recruiter-candidate-delete-pending',
+      dir: VAC,
+      heading: 'Видалення кандидата — запит виконується',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '98-head-recruiter-candidate-delete-network',
+      dir: VAC,
+      heading: 'Видалення кандидата — немає зʼєднання, повтор дозволено',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '98-head-recruiter-candidate-delete-long-name-card',
+      dir: VAC,
+      heading: 'Картка кандидата — дуже довге імʼя та дія «Видалити»',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '98-head-recruiter-candidate-delete-long-name-dialog',
+      dir: VAC,
+      heading: 'Видалення кандидата — дуже довге імʼя в діалозі',
+      variants: ['desktop-light', 'mobile-light'],
     },
     {
       file: '98-head-recruiter-candidate-delete-blocked',

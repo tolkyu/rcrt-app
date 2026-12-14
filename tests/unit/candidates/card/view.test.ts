@@ -119,6 +119,7 @@ const fetchMock = vi.fn<typeof fetch>();
 const clients: QueryClient[] = [];
 let client: QueryClient;
 const refresh = vi.fn<() => void>();
+const onDeleted = vi.fn<() => void>();
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 const ok = (card: ReturnType<typeof buildCard>) => () => json(card);
 
@@ -139,7 +140,7 @@ function tree({
     grants: effective,
     requestedApplication: requested,
     onApplicationChange,
-    onDeleted: () => undefined,
+    onDeleted,
     refresh,
   });
   return createElement(QueryClientProvider, {
@@ -189,6 +190,7 @@ beforeEach(() => {
   fetchMock.mockImplementation(async (input) => {
     const url = new URL(String(input), 'https://example.org');
     requests.push(url.pathname);
+    if (url.pathname.endsWith('/delete')) return json({ id: ID });
     if (url.pathname.endsWith('/history'))
       return historyStatus === 200
         ? json(history)
@@ -550,5 +552,40 @@ describe('delete action on the card [STORY-CAND-DEL-1]', () => {
       }),
     ).toBeDefined();
     expect(within(dialog).getByText(NAME)).toBeDefined();
+  });
+
+  it('stops reading after the delete, keeps nothing and shows not found on return', async () => {
+    cards.set(ID, () =>
+      json({ ...buildCard(ID, NAME, twoApps), canDelete: true }),
+    );
+    const view = mount();
+    await ready(NAME);
+    fireEvent.click(screen.getByRole('button', { name }));
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.change(within(dialog).getByRole('textbox'), {
+      target: { value: 'Дубль' },
+    });
+    const before = requests.length;
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: messages.candidates.delete.confirm,
+      }),
+    );
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(requests.slice(before)).toEqual([`/api/v1/candidates/${ID}/delete`]);
+    expect(screen.queryByText(NAME)).toBeNull();
+    expect(
+      client.getQueryData(candidateCardQuery(ID).queryKey),
+    ).toBeUndefined();
+    expect(
+      client.getQueryData(candidateHistoryQuery(ID, 'all').queryKey),
+    ).toBeUndefined();
+
+    view.unmount();
+    render(tree({}));
+    await screen.findByText(messages.errors.notFoundTitle);
+    expect(screen.queryByText(NAME)).toBeNull();
+    expect(requests.slice(before)).toHaveLength(1);
   });
 });

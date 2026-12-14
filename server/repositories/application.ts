@@ -32,7 +32,7 @@ export async function findCandidateParties(
   const [row] = await db
     .select({ sourcerId: candidate.sourcerId, ownerId: candidate.ownerId })
     .from(candidate)
-    .where(eq(candidate.id, candidateId))
+    .where(and(eq(candidate.id, candidateId), isNull(candidate.deletedAt)))
     .limit(1);
   return row ?? null;
 }

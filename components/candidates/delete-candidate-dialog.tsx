@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { closeDeletedCandidateRead } from '@/components/candidates/use-candidate-card-access';
 import { useSubmissionLock } from '@/components/vacancies/use-submission-lock';
 import {
   classifyCandidateDeleteFailure,
@@ -14,6 +15,8 @@ import {
 } from '@/lib/candidate-delete';
 import { isSessionLoss } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
+import { isSameActor } from '@/lib/same-actor';
+import type { Me } from '@/lib/schemas/me';
 import {
   CANDIDATE_DELETE_REASON_MAX,
   type DeleteCandidateInput,
@@ -64,6 +67,7 @@ export default function DeleteCandidateDialog({
             key: crypto.randomUUID(),
           };
     attempt.current = frozen;
+    const actorId = queryClient.getQueryData<Me>(queryKeys.me())?.user.id;
     try {
       await queryClient.cancelQueries({ queryKey: cardKey });
       await deleteCandidateRequest(candidate.id, frozen.body, frozen.key);
@@ -79,11 +83,12 @@ export default function DeleteCandidateDialog({
       return;
     }
     attempt.current = null;
-    dropDeletedCandidate(queryClient);
-    if (mountedRef.current) {
+    const mounted = mountedRef.current;
+    if (mounted) onDeleted();
+    closeDeletedCandidateRead(queryClient, candidate.id);
+    dropDeletedCandidate(queryClient, candidate.id);
+    if (mounted || (actorId && (await isSameActor(actorId))))
       toast.success(t('done'));
-      onDeleted();
-    }
   };
 
   const submit = (reason: string) => {

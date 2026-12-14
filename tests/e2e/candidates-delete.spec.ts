@@ -5,13 +5,16 @@ import { demoCandidateId } from '../../server/db/seed/candidates';
 import { checkAccessibility } from '../support/accessibility';
 import { MUTATION_HEADERS, sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
-import { captureScreen, viewportOf } from './screens';
+import { captureScreen, installFixedClock, viewportOf } from './screens';
 import { freezeGalleryClock } from './support/vacancy-gallery';
 
 const t = messages.candidates.delete;
 const action = messages.candidates.actions.delete;
 const HEAD = 'head.recruiter.gambling@demo';
 const IHOR = demoCandidateId('ihor-bondarenko');
+const IHOR_NAME = 'Ігор Бондаренко';
+const LONG_NAME =
+  'Олександра-Вікторія Константинопольська-Різдвяно-Задунайська Довгопрізвищенкоперебийніспідкаблуцька';
 
 const shot = (page: Page, info: TestInfo, state: string, theme: string) =>
   captureScreen(
@@ -24,6 +27,14 @@ const shot = (page: Page, info: TestInfo, state: string, theme: string) =>
 const trigger = (page: Page) =>
   page.getByRole('button', { name: action, exact: true });
 const dialogOf = (page: Page) => page.getByRole('alertdialog');
+
+async function darkTheme(page: Page) {
+  await page
+    .context()
+    .addCookies([
+      { name: 'theme', value: 'dark', url: new URL(page.url()).origin },
+    ]);
+}
 
 async function openDialog(page: Page) {
   await trigger(page).click();
@@ -48,7 +59,6 @@ test.describe('delete a candidate: head recruiter [STORY-CAND-DEL-1, SHOT-01..03
 
   test('asks for a reason, returns focus on cancel and explains an active application', async ({
     page,
-    isMobile,
   }, info) => {
     test.setTimeout(120_000);
     await freezeGalleryClock(page);
@@ -75,19 +85,62 @@ test.describe('delete a candidate: head recruiter [STORY-CAND-DEL-1, SHOT-01..03
     await checkAccessibility(page, info);
     await shot(page, info, 'delete-blocked', 'light');
 
-    if (!isMobile) {
-      await page
-        .context()
-        .addCookies([
-          { name: 'theme', value: 'dark', url: new URL(page.url()).origin },
-        ]);
-      await openHydrated(page, `/candidates/${IHOR}`);
-      await openDialog(page);
-      await shot(page, info, 'delete-dialog', 'dark');
-    }
+    await darkTheme(page);
+    await openHydrated(page, `/candidates/${IHOR}`);
+    await openDialog(page);
+    await shot(page, info, 'delete-dialog', 'dark');
   });
 
-  test('deletes a record, keeps the list filters and leaves a 404 behind', async ({
+  test('shows the armed confirm, the pending request and a lost connection', async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    let drop: () => Promise<void> = () => Promise.resolve();
+    await freezeGalleryClock(page);
+    await page.route(`**/api/v1/candidates/${IHOR}/delete`, (route) => {
+      drop = () => route.abort('failed');
+    });
+    await openHydrated(page, `/candidates/${IHOR}`);
+    await openDialog(page);
+    const dialog = dialogOf(page);
+    const confirm = dialog.getByRole('button', { name: t.confirm });
+    await dialog.getByRole('textbox').fill('Дубль запису з імпорту');
+    await expect(confirm).not.toHaveAttribute('aria-disabled', 'true');
+    await shot(page, info, 'delete-ready', 'light');
+
+    await confirm.click();
+    await expect(confirm).toHaveAttribute('aria-busy', 'true');
+    await shot(page, info, 'delete-pending', 'light');
+
+    await drop();
+    await expect(dialog.getByText(t.error.network)).toBeVisible();
+    await expect(confirm).not.toHaveAttribute('aria-disabled', 'true');
+    await checkAccessibility(page, info);
+    await shot(page, info, 'delete-network', 'light');
+  });
+
+  test('keeps the header and the dialog usable with a very long name', async ({
+    page,
+  }, info) => {
+    await installFixedClock(page, [[IHOR_NAME, LONG_NAME]]);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route(`**/api/v1/candidates/${IHOR}`, async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        body: (await response.text()).replaceAll(IHOR_NAME, LONG_NAME),
+      });
+    });
+    await openHydrated(page, `/candidates/${IHOR}`);
+    await expect(
+      page.getByRole('heading', { level: 1, name: LONG_NAME }),
+    ).toBeVisible();
+    await shot(page, info, 'delete-long-name-card', 'light');
+    await openDialog(page);
+    await shot(page, info, 'delete-long-name-dialog', 'light');
+  });
+
+  test('deletes a record, keeps the list filters and never shows it again on Back', async ({
     page,
   }) => {
     const verticals = (await (
@@ -100,6 +153,7 @@ test.describe('delete a candidate: head recruiter [STORY-CAND-DEL-1, SHOT-01..03
         verticalId: verticals.items.find((item) => item.name === 'Гемблінг')!
           .id,
         fullName: name,
+        sourceChannel: 'DJINNI',
       },
     });
     expect(response.status(), await response.text()).toBe(201);
@@ -107,12 +161,26 @@ test.describe('delete a candidate: head recruiter [STORY-CAND-DEL-1, SHOT-01..03
     created = id;
 
     await openHydrated(page, `/candidates/${id}?source=DJINNI`);
+    await page
+      .getByRole('link', { name: messages.candidates.card.back })
+      .click();
+    await page.getByRole('link', { name }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await openDialog(page);
     const dialog = dialogOf(page);
     await dialog.getByRole('textbox').fill('Помилковий запис');
     await dialog.getByRole('button', { name: t.confirm }).click();
     await expect(page).toHaveURL(/\/candidates\?source=DJINNI$/);
     await expect(page.getByText(t.done)).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/candidates\?source=DJINNI$/);
+    await expect(page.getByRole('link', { name })).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/candidates/${id}\\?`));
+    await expect(page.getByText(messages.errors.notFoundTitle)).toBeVisible();
+    await expect(page.getByText(name)).toHaveCount(0);
+    expect(await page.title()).not.toContain(name);
 
     const gone = await page.goto(`/candidates/${id}`);
     expect(gone?.status()).toBe(404);

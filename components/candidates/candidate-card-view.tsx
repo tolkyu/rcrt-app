@@ -56,6 +56,7 @@ function CandidateCardBody({
   const tActions = useTranslations('candidates.actions');
   const tDelete = useTranslations('candidates.delete');
   const [deleting, setDeleting] = useState(false);
+  const [deleted, setDeleted] = useState(false);
   const deleteTrigger = useRef<HTMLButtonElement>(null);
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [tab, setTab] = useState<CardTab>('info');
@@ -109,6 +110,7 @@ function CandidateCardBody({
     root.current?.querySelector<HTMLElement>('h1')?.focus();
   }, [data]);
 
+  if (deleted) return <CandidateCardSkeleton />;
   if (closed) return <CandidateCardUnavailable reason={closed.reason} />;
   if (!data) {
     return access.state.kind === 'checking' && access.state.card === 'error' ? (
@@ -147,7 +149,7 @@ function CandidateCardBody({
             <Button
               ref={deleteTrigger}
               type="button"
-              variant="outline"
+              variant="destructive-soft"
               size="sm"
               onClick={() => {
                 if (access.enabled()) setDeleting(true);
@@ -166,7 +168,10 @@ function CandidateCardBody({
         <DeleteCandidateDialog
           candidate={data}
           onClose={() => setDeleting(false)}
-          onDeleted={onDeleted}
+          onDeleted={() => {
+            setDeleted(true);
+            onDeleted();
+          }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             deleteTrigger.current?.focus();

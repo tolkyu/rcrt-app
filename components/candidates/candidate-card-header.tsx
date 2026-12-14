@@ -23,7 +23,7 @@ export function CandidateCardHeader({
       : (card.currentTitle ?? card.currentCompany);
   const linkedin = card.linkedinUrl ? safeWebUrl(card.linkedinUrl) : null;
   return (
-    <header className="flex w-full min-w-0 items-start gap-4">
+    <header className="flex w-full min-w-0 flex-wrap items-start gap-x-4 gap-y-3">
       <Avatar name={card.fullName} className="size-16 text-xl sm:size-20" />
       <div className="min-w-0 flex-1 space-y-3">
         <div className="space-y-1">
@@ -54,8 +54,12 @@ export function CandidateCardHeader({
             )}
           </div>
         )}
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
+      {actions && (
+        <div className="order-last flex w-full flex-wrap items-center gap-2 pl-20 sm:pl-24 md:order-none md:min-h-11 md:w-auto md:pl-0">
+          {actions}
+        </div>
+      )}
       {linkedin && (
         <a
           href={linkedin}

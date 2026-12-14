@@ -16,6 +16,9 @@ import messages from '../../../../messages/uk.json' with { type: 'json' };
 
 const copy = messages.candidates.delete;
 const ID = 'abcdefab-abcd-4abc-8abc-abcdefabcdef';
+const ACTOR = '00000000-0000-4000-8000-000000000001';
+const success = vi.hoisted(() => vi.fn<(text: string) => void>());
+vi.mock('@/lib/toast', () => ({ toast: { success } }));
 const fetchMock = vi.fn<typeof fetch>();
 const onClose = vi.fn<() => void>();
 const onDeleted = vi.fn<() => void>();
@@ -24,6 +27,9 @@ let client: QueryClient;
 function mount() {
   client = new QueryClient();
   client.setQueryData(queryKeys.candidatesAll(), { items: [ID] });
+  client.setQueryData(queryKeys.candidate(ID), { fullName: 'Ігор' });
+  client.setQueryData(queryKeys.candidateHistory(ID, 'all'), { pages: [] });
+  client.setQueryData(queryKeys.me(), { user: { id: ACTOR } });
   return render(
     createElement(QueryClientProvider, {
       client,
@@ -42,6 +48,17 @@ function mount() {
   );
 }
 
+const meOf = (id: string) => ({
+  user: {
+    id,
+    email: 'head@fixture.test',
+    fullName: 'Керівник',
+    timezone: 'Europe/Kyiv',
+  },
+  roles: [],
+  mfaRequired: false,
+  grants: [],
+});
 const reason = () => screen.getByRole('textbox');
 const confirm = () => screen.getByRole('button', { name: copy.confirm });
 const press = (text: string) => {
@@ -61,6 +78,7 @@ beforeEach(() => {
   fetchMock.mockReset();
   onClose.mockReset();
   onDeleted.mockReset();
+  success.mockReset();
   vi.stubGlobal('fetch', fetchMock);
 });
 afterEach(() => {
@@ -114,6 +132,68 @@ describe('delete candidate dialog [STORY-CAND-DEL-1]', () => {
     expect(onDeleted).not.toHaveBeenCalled();
     expect(client.getQueryData(queryKeys.candidatesAll())).toBeDefined();
   });
+
+  it('removes the card and its history and keeps a late answer out of the cache', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(Response.json({ id: ID })),
+    );
+    mount();
+    press('Дубль');
+    let answer: (card: { fullName: string }) => void = () => undefined;
+    const late = client
+      .fetchQuery({
+        queryKey: queryKeys.candidate(ID),
+        staleTime: 0,
+        queryFn: () =>
+          new Promise<{ fullName: string }>((resolve) => {
+            answer = resolve;
+          }),
+      })
+      .catch(() => undefined);
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
+    answer({ fullName: 'Ігор' });
+    await late;
+    expect(client.getQueryData(queryKeys.candidate(ID))).toBeUndefined();
+    expect(
+      client.getQueryData(queryKeys.candidateHistory(ID, 'all')),
+    ).toBeUndefined();
+    expect(success).toHaveBeenCalledWith(copy.done);
+  });
+
+  it.each([
+    ['the same actor', () => Response.json(meOf(ACTOR)), 1],
+    ['another actor', () => Response.json(meOf(ID)), 0],
+    [
+      'a lost session',
+      () => Response.json({ code: 'UNAUTHENTICATED' }, { status: 401 }),
+      0,
+    ],
+  ] as const)(
+    'confirms a delete that finishes after the card was left, for %s',
+    async (_, me, toasts) => {
+      let finish: (response: Response) => void = () => undefined;
+      let checked = 0;
+      fetchMock.mockImplementation((url) => {
+        if (String(url).endsWith('/me')) {
+          checked += 1;
+          return Promise.resolve(me());
+        }
+        return new Promise<Response>((resolve) => {
+          finish = resolve;
+        });
+      });
+      const view = mount();
+      press('Дубль');
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      view.unmount();
+      finish(Response.json({ id: ID }));
+      await waitFor(() => expect(checked).toBe(1));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(success).toHaveBeenCalledTimes(toasts);
+      expect(onDeleted).not.toHaveBeenCalled();
+      expect(client.getQueryData(queryKeys.candidate(ID))).toBeUndefined();
+    },
+  );
 
   it.each([
     [409, 'CANDIDATE_HAS_ACTIVE_APPLICATIONS', copy.error.blocked, true],
