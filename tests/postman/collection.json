@@ -52308,6 +52308,7 @@
                   "  () => {",
                   "    pm.expect(Object.keys(card).sort()).to.deep.equal([",
                   "      'applications',",
+                  "      'canDelete',",
                   "      'currentCompany',",
                   "      'currentTitle',",
                   "      'expectedSalary',",

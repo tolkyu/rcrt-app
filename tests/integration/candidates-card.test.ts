@@ -226,6 +226,7 @@ afterAll(() => db.drop());
 
 const BASE_KEYS = [
   'applications',
+  'canDelete',
   'currentCompany',
   'currentTitle',
   'expectedSalary',

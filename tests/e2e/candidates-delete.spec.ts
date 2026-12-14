@@ -35,6 +35,17 @@ async function openDialog(page: Page) {
 test.describe('delete a candidate: head recruiter [STORY-CAND-DEL-1, SHOT-01..03]', () => {
   test.use({ storageState: sessionFile(HEAD) });
 
+  let created: string | undefined;
+
+  test.afterEach(async ({ page }) => {
+    if (!created) return;
+    await page.request.post(`/api/v1/candidates/${created}/delete`, {
+      headers: { ...MUTATION_HEADERS, 'idempotency-key': randomUUID() },
+      data: { expectedVersion: 1, reason: 'Прибирання після тесту' },
+    });
+    created = undefined;
+  });
+
   test('asks for a reason, returns focus on cancel and explains an active application', async ({
     page,
     isMobile,
@@ -83,7 +94,7 @@ test.describe('delete a candidate: head recruiter [STORY-CAND-DEL-1, SHOT-01..03
       await page.request.get('/api/v1/verticals')
     ).json()) as { items: { id: string; name: string }[] };
     const name = `Видалення ${randomUUID().slice(0, 8)}`;
-    const created = await page.request.post('/api/v1/candidates', {
+    const response = await page.request.post('/api/v1/candidates', {
       headers: { ...MUTATION_HEADERS, 'idempotency-key': randomUUID() },
       data: {
         verticalId: verticals.items.find((item) => item.name === 'Гемблінг')!
@@ -91,8 +102,9 @@ test.describe('delete a candidate: head recruiter [STORY-CAND-DEL-1, SHOT-01..03
         fullName: name,
       },
     });
-    expect(created.status(), await created.text()).toBe(201);
-    const { id } = (await created.json()) as { id: string };
+    expect(response.status(), await response.text()).toBe(201);
+    const { id } = (await response.json()) as { id: string };
+    created = id;
 
     await openHydrated(page, `/candidates/${id}?source=DJINNI`);
     await openDialog(page);

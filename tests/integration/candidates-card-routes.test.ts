@@ -314,6 +314,7 @@ describe('candidate card routes over HTTP: output rules [SEC-ADR-021 F]', () => 
       expect(Object.keys(body).sort()).toEqual(
         [
           'applications',
+          'canDelete',
           'contacts',
           'currentCompany',
           'currentTitle',

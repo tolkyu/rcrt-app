@@ -122,6 +122,9 @@ describe('delete candidate dialog [STORY-CAND-DEL-1]', () => {
     [409, 'STALE_STATE', copy.error.stale, false],
     [401, 'MFA_REQUIRED', copy.error.mfaRequired, false],
     [429, 'RATE_LIMITED', copy.error.rateLimited, false],
+    [400, 'VALIDATION_FAILED', copy.error.invalid, false],
+    [409, 'IDEMPOTENCY_KEY_REUSED', copy.error.keyConflict, false],
+    [500, 'INTERNAL', copy.error.failed, false],
   ] as const)(
     'explains %i %s and stays open',
     async (status, code, text, blocked) => {

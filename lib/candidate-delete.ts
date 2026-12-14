@@ -54,7 +54,7 @@ export const isRetryableCandidateDelete = (failure: CandidateDeleteFailure) =>
 
 export function dropDeletedCandidate(client: QueryClient) {
   client.removeQueries({ queryKey: queryKeys.candidatesAll() });
-  client.removeQueries({ queryKey: ['global-search'] });
+  client.removeQueries({ queryKey: queryKeys.globalSearchAll() });
   client.removeQueries({ queryKey: queryKeys.vacanciesAll() });
   client.removeQueries({ queryKey: queryKeys.vacancyAll() });
 }

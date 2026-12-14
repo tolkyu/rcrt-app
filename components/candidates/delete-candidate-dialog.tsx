@@ -12,6 +12,7 @@ import {
   isRetryableCandidateDelete,
   type CandidateDeleteFailure,
 } from '@/lib/candidate-delete';
+import { isSessionLoss } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import {
   CANDIDATE_DELETE_REASON_MAX,
@@ -19,6 +20,12 @@ import {
 } from '@/lib/schemas/candidate-delete';
 import { serverTextLength } from '@/lib/text-length';
 import { toast } from '@/lib/toast';
+
+const changesCard = (failure: CandidateDeleteFailure) =>
+  failure === 'blocked' ||
+  failure === 'stale' ||
+  failure === 'forbidden' ||
+  failure === 'gone';
 
 export interface DeleteCandidateDialogProps {
   candidate: { id: string; fullName: string; version: number };
@@ -43,6 +50,11 @@ export default function DeleteCandidateDialog({
   );
   const cardKey = queryKeys.candidate(candidate.id);
 
+  const release = () => {
+    busyRef.current = false;
+    if (mountedRef.current) setPending(false);
+  };
+
   const run = async (reason: string) => {
     const frozen =
       attempt.current?.body.reason === reason
@@ -58,13 +70,12 @@ export default function DeleteCandidateDialog({
     } catch (error) {
       const next = classifyCandidateDeleteFailure(error);
       if (!isRetryableCandidateDelete(next)) attempt.current = null;
-      if (next !== 'mfaRequired' && next !== 'rateLimited')
-        void queryClient.invalidateQueries({ queryKey: cardKey });
-      if (mountedRef.current) {
-        setFailure(next);
-        setPending(false);
-      }
-      busyRef.current = false;
+      if (isSessionLoss(error) || changesCard(next))
+        queryClient
+          .invalidateQueries({ queryKey: cardKey })
+          .catch(() => undefined);
+      if (mountedRef.current) setFailure(next);
+      release();
       return;
     }
     attempt.current = null;
@@ -79,7 +90,7 @@ export default function DeleteCandidateDialog({
     if (!tryLock()) return;
     setPending(true);
     setFailure(null);
-    void run(reason);
+    run(reason).catch(release);
   };
 
   return (
