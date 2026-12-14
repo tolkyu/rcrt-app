@@ -232,9 +232,9 @@ describe('SegmentedControl [UI foundation F5]', () => {
       screen.getByRole('radio', { name: 'Негайна' }),
     );
     view.rerender(createElement(Controlled, { onChange, choices: options }));
-    expect(
-      screen.getAllByRole('radio').map((radio) => radio.tabIndex),
-    ).toEqual([0, -1]);
+    expect(screen.getAllByRole('radio').map((radio) => radio.tabIndex)).toEqual(
+      [0, -1],
+    );
   });
 
   it('Tab enters on the checked item and leaves the group in one press', async () => {
