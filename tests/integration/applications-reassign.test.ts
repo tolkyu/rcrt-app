@@ -180,6 +180,20 @@ describe('GET open applications of a user [STORY-ROLE-06-2, ROLE-06, D24, D43]',
     expect(ids).not.toContain(inactive);
   });
 
+  it('keeps the row but hides the name of a candidate the caller may not read', async () => {
+    const s = await scenario();
+    const [open] = await owned(s);
+    await adminDb
+      .update(schema.candidate)
+      .set({ deletedAt: now, deletedBy: s.adminId, deleteReason: 'Дубль' })
+      .where(eq(schema.candidate.id, open!.candidateId));
+    const result = await list(s.admin, s.recruiterId);
+    expect(result.total).toBe(1);
+    expect(result.items).toMatchObject([
+      { applicationId: open!.id, candidateName: null },
+    ]);
+  });
+
   it('caps the list and still reports the total', async () => {
     const s = await scenario();
     await owned(s, OPEN_APPLICATIONS_LIMIT + 2);

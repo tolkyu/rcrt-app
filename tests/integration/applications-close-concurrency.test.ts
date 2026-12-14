@@ -12,12 +12,17 @@ import {
   admin,
   adminDb,
   closeCommitted,
+  commitMergeMove,
   committedWorld,
   contextFor,
+  runtime,
   runtimeDb,
 } from '../support/committed-world';
+import { createLockRace } from '../support/lock-race';
 
 afterAll(closeCommitted);
+
+const raceWithLock = createLockRace(admin, runtime);
 
 const owner = (world: Awaited<ReturnType<typeof committedWorld>>) =>
   contextFor(world.recruiterId, world.verticalId);
@@ -123,6 +128,53 @@ describe('closing an application on separate connections [STORY-CAND-03-4, ADR-0
     expect(row).toMatchObject({ stage: 'IN_WORK', version: 2, closedAt: null });
     expect(await counters([vacancyId])).toEqual({ NEW: 1 });
   });
+
+  it.each([1, 0] as const)(
+    'answers 409 STALE_STATE when a merge commits between reading the candidate and locking it (version step %i) [CAND-02-3]',
+    async (versionStep) => {
+      const world = await committedWorld();
+      const vacancyId = await world.addVacancy();
+      const loserId = await world.addCandidate();
+      const winnerId = await world.addCandidate();
+      const app = await world.addApplication(loserId, vacancyId);
+      const closing = raceWithLock(
+        (tx) =>
+          tx`select id from app.candidate where id = ${loserId} for no key update`,
+        (tx) =>
+          commitMergeMove(tx, {
+            applicationId: app.id,
+            loserId,
+            winnerId,
+            versionStep,
+          }),
+        () =>
+          rejectApplication(
+            owner(world),
+            app.id,
+            { expectedVersion: 1, reasonCode: 'DUPLICATE' },
+            randomUUID(),
+          ).then(
+            () => 'closed',
+            (error: unknown) => error,
+          ),
+        'for no key update',
+      );
+      expect(await closing).toMatchObject({
+        status: 409,
+        code: 'STALE_STATE',
+      });
+      const [row] = await adminDb
+        .select()
+        .from(schema.application)
+        .where(eq(schema.application.id, app.id));
+      expect(row).toMatchObject({
+        stage: 'NEW',
+        candidateId: winnerId,
+        closedAt: null,
+      });
+      expect(await counters([vacancyId])).toEqual({ NEW: 1 });
+    },
+  );
 
   it('turns two parallel closes with one Idempotency-Key into one closing and an identical replay', async () => {
     const world = await committedWorld();

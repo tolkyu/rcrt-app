@@ -93,7 +93,9 @@ test('the deactivation dialog lists the open applications, stays blocked and rea
     await expect(submit).toBeDisabled();
     await dialog
       .getByRole('combobox', {
-        name: fill(t.replacementLabel, { name: moved.candidateName }),
+        name: fill(t.replacementLabel, {
+          name: moved.candidateName ?? t.candidateUnavailable,
+        }),
       })
       .first()
       .selectOption(replacement.userId);

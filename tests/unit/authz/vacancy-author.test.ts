@@ -358,6 +358,7 @@ const VACANCY_TABLE_MODULES = [
   'server/repositories/application.ts',
   'server/repositories/candidate.ts',
   'server/repositories/position.ts',
+  'server/repositories/vacancy-delete.ts',
   'server/repositories/vacancy-recruiter.ts',
   'server/repositories/vacancy-stage-count.ts',
   'server/repositories/open-work.ts',

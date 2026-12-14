@@ -107,6 +107,7 @@ export async function listOpenApplications(
     readonly userId: string;
     readonly scope: SQL;
     readonly reassignScope: SQL;
+    readonly candidateRead: SQL;
     readonly keptVerticalIds: readonly string[];
     readonly limit: number;
   },
@@ -123,7 +124,9 @@ export async function listOpenApplications(
         version: application.version,
         stage: application.stage,
         candidateId: application.candidateId,
-        candidateName: candidate.fullName,
+        candidateName: sql<
+          string | null
+        >`case when ${query.candidateRead} then ${candidate.fullName} end`,
         vacancyId: application.vacancyId,
         vacancyNumber: vacancy.publicNo,
         vacancyTitle: vacancy.title,

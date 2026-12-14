@@ -58,6 +58,7 @@ function VacancyOverviewContent({
   canAuthorDrafts = false,
   cloneVerticals = [],
   onClaimLost,
+  applications,
   content,
 }: {
   vacancy: VacancyDetail;
@@ -65,6 +66,7 @@ function VacancyOverviewContent({
   canAuthorDrafts?: boolean;
   cloneVerticals?: CloneVerticals;
   onClaimLost?: () => void;
+  applications?: ReactNode;
   content?: ReactNode;
 }) {
   const t = useTranslations('vacancies');
@@ -387,6 +389,7 @@ function VacancyOverviewContent({
           </dl>
         </section>
       </div>
+      {!privateDraft && applications}
       {!privateDraft && content}
     </div>
   );

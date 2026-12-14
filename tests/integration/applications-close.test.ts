@@ -9,6 +9,7 @@ import {
   withdrawApplicationSchema,
 } from '../../lib/schemas/application';
 import * as schema from '../../server/db/schema';
+import { loadAuthContext } from '../../server/context/request-context';
 import { createRouteFactory } from '../../server/http/define-route';
 import { createApiRegistry } from '../../server/http/openapi';
 import { recountStageCounts } from '../../server/repositories/vacancy-stage-count';
@@ -17,6 +18,11 @@ import {
   withdrawApplication,
 } from '../../server/services/application-close';
 import {
+  getVacancyStageCounts,
+  listVacancyApplicationPage,
+} from '../../server/services/vacancy-application';
+import {
+  addApplication,
   addCandidate,
   addUser,
   addVacancy,
@@ -27,6 +33,7 @@ import {
   world,
   type Args,
   type Identity,
+  type StageValue,
 } from '../support/application-world';
 import { TEST_APP_URL } from '../support/auth-fakes';
 import { createAuthFixture } from '../support/auth-fixture';
@@ -113,38 +120,6 @@ function routes(args: Args, identity: Identity) {
   };
 }
 
-type StageValue = (typeof schema.application.$inferInsert)['stage'];
-
-async function addApplication(
-  args: Args,
-  values: {
-    candidateId: string;
-    vacancyId: string;
-    verticalId: string;
-    positionId: string | null;
-    ownerId: string;
-    sourcerId: string;
-  } & Partial<typeof schema.application.$inferInsert>,
-) {
-  const now = args.ctx.clock.now();
-  const stage: StageValue = values.stage ?? 'NEW';
-  const [row] = await args.ctx.db
-    .insert(schema.application)
-    .values({
-      sourceType: 'DIRECT',
-      stageEnteredAt: now,
-      lastActivityAt: now,
-      maxStageReached: stage === 'NEW' ? 1 : 2,
-      ...(stage === 'REJECTED' || stage === 'WITHDRAWN'
-        ? { closedAt: now }
-        : {}),
-      ...(stage === 'REJECTED' ? { closedReasonCode: 'DUPLICATE' } : {}),
-      ...values,
-    })
-    .returning();
-  return row!;
-}
-
 async function scenario(args: Args) {
   const w = await world(args);
   const colleague = await addUser(args, 'RECRUITER', w.verticalId);
@@ -180,6 +155,61 @@ const eventsOf = (args: Args, applicationId: string) =>
     .orderBy(asc(schema.entityEvent.id));
 
 describe('POST /api/v1/applications/{id}/reject and /withdraw over HTTP [STORY-CAND-03-4, CAND-03, D142, T23, T24]', () => {
+  it('keeps scoped rows and stage counts equal after real adds and closes [STORY-VAC-04-3, VIS-02]', async () => {
+    await fixture.run(async (args) => {
+      const w = await world(args);
+      const add = createRoute(args, w.head.identity);
+      const ids: string[] = [];
+      for (let index = 0; index < 4; index += 1) {
+        const candidateId = await addCandidate(args, {
+          verticalId: w.verticalId,
+          sourcerId: args.user.id,
+        });
+        const response = await add({ candidateId, vacancyId: w.vacancyId });
+        expect(response.status).toBe(201);
+        ids.push(applicationSchema.parse(await response.json()).id);
+      }
+      const [rejected, withdrawn] = ids;
+      if (!rejected || !withdrawn)
+        throw new Error('Missing created applications');
+      const close = routes(args, w.head.identity);
+      expect(
+        (
+          await close.reject(rejected, {
+            expectedVersion: 1,
+            reasonCode: 'SALARY_MISMATCH',
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (await close.withdraw(withdrawn, { expectedVersion: 1 })).status,
+      ).toBe(200);
+      const ctx = {
+        ...args.ctx,
+        identity: w.head.identity,
+        auth: await loadAuthContext(
+          args.ctx.db,
+          w.head.identity,
+          args.ctx.clock,
+        ),
+      };
+      const [counted, active, closed] = await Promise.all([
+        getVacancyStageCounts(ctx, w.vacancyId),
+        listVacancyApplicationPage(ctx, w.vacancyId, { state: 'active' }),
+        listVacancyApplicationPage(ctx, w.vacancyId, { state: 'closed' }),
+      ]);
+      expect(counted.stages.map(({ stage, count }) => [stage, count])).toEqual(
+        ACTIVE_APPLICATION_STAGES.map((stage) => [
+          stage,
+          active.items.filter((item) => item.stage === stage).length,
+        ]),
+      );
+      expect(active.items).toHaveLength(2);
+      expect(counted.closed).toBe(closed.items.length);
+      expect(closed.items).toHaveLength(2);
+    });
+  });
+
   it('rejects an application at NEW: stage, reason, closer, version, activity, counters, event with comment on the side row, audit', async () => {
     await fixture.run(async (args) => {
       const s = await scenario(args);
@@ -572,6 +602,22 @@ describe('POST /api/v1/applications/{id}/reject and /withdraw over HTTP [STORY-C
         ).status,
       ).toBe(400);
       expect((await stored(args, s.application.id)).version).toBe(1);
+    });
+  });
+
+  it('refuses the system reason VACANCY_DELETED, which the reject form does not offer [ARCH-03, D152]', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args);
+      const response = await routes(args, args.identity).reject(
+        s.application.id,
+        { expectedVersion: 1, reasonCode: 'VACANCY_DELETED' },
+      );
+      expect(response.status).toBe(400);
+      expect((await problem(response)).errors).toContainEqual({
+        path: 'body.reasonCode',
+        code: 'unknown_reason',
+      });
+      expect((await stored(args, s.application.id)).stage).toBe('NEW');
     });
   });
 

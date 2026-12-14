@@ -37,7 +37,7 @@ export const openApplicationsSchema = z
             version: z.number().int().positive(),
             stage: z.enum(APPLICATION_STAGES),
             candidateId: z.uuid(),
-            candidateName: z.string(),
+            candidateName: z.string().nullable(),
             vacancyId: z.uuid(),
             vacancyNumber: z.string(),
             vacancyTitle: z.string(),

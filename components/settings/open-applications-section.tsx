@@ -174,6 +174,7 @@ export function OpenApplicationsSection({
         {data.items.map((item) => {
           const selectId = `${id}-${item.applicationId}`;
           const people = replacementsFor(item.verticalId);
+          const name = item.candidateName ?? t('candidateUnavailable');
           return (
             <li
               key={item.applicationId}
@@ -182,9 +183,9 @@ export function OpenApplicationsSection({
               <Label
                 htmlFor={selectId}
                 className="[overflow-wrap:anywhere]"
-                aria-label={t('replacementLabel', { name: item.candidateName })}
+                aria-label={t('replacementLabel', { name })}
               >
-                {item.candidateName}
+                {name}
               </Label>
               <span className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
                 {t('vacancy', {
@@ -200,7 +201,7 @@ export function OpenApplicationsSection({
                 <select
                   id={selectId}
                   aria-label={t('replacementLabel', {
-                    name: item.candidateName,
+                    name,
                   })}
                   className={selectClass}
                   disabled={pending}

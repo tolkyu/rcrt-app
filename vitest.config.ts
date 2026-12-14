@@ -31,6 +31,13 @@ const searchDomTests = [
   'tests/unit/shell/global-search-loading.test.ts',
 ];
 
+const vacancyDomTests = [
+  'tests/unit/vacancies/applications-list.test.ts',
+  'tests/unit/vacancies/candidates-presentation.test.ts',
+  'tests/unit/vacancies/candidates-section.test.ts',
+  'tests/unit/vacancy-delete/dialog.test.ts',
+];
+
 export default defineConfig({
   oxc: { jsx: { runtime: 'automatic' } },
   resolve: {
@@ -53,6 +60,7 @@ export default defineConfig({
             ...configDefaults.exclude,
             'tests/unit/candidates/card/**',
             ...candidateDomTests,
+            ...vacancyDomTests,
             ...searchDomTests,
           ],
         },
@@ -71,7 +79,20 @@ export default defineConfig({
         test: {
           name: 'unit-candidates-dom',
           environment: 'jsdom',
-          include: [...candidateDomTests, ...searchDomTests],
+          include: [
+            ...candidateDomTests,
+            ...vacancyDomTests,
+            ...searchDomTests,
+          ],
+          setupFiles: ['tests/unit/dom-setup.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'unit-vacancy-dom',
+          environment: 'jsdom',
+          include: vacancyDomTests,
           setupFiles: ['tests/unit/dom-setup.ts'],
         },
       },

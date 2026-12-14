@@ -10,7 +10,10 @@ const labels: Record<string, string> =
 
 function writtenApplicationActions(): string[] {
   const found = new Set<string>();
-  for (const file of readdirSync(SERVICES).filter((f) => f.endsWith('.ts')))
+  for (const file of readdirSync(SERVICES, {
+    recursive: true,
+    encoding: 'utf8',
+  }).filter((f) => f.endsWith('.ts')))
     for (const [, code] of readFileSync(join(SERVICES, file), 'utf8').matchAll(
       ACTION,
     ))

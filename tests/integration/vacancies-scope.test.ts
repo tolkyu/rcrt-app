@@ -2,19 +2,35 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import { z } from 'zod';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   vacancyDetailSchema,
   vacancyListQuerySchema,
 } from '../../lib/schemas/vacancy';
-import { buildAuthContext } from '../../server/authz/context';
+import {
+  buildAuthContext,
+  type AuthAssurance,
+  type RoleDefinitions,
+} from '../../server/authz/context';
 import type { UserId } from '../../server/authz/types';
-import { vacancyReadWhere } from '../../server/authz/vacancy-scope';
+import {
+  vacancyReadWhere,
+  vacancyListWhere,
+} from '../../server/authz/vacancy-scope';
 import type { RequestContext } from '../../server/context/request-context';
 import * as schema from '../../server/db/schema';
 import { systemClock } from '../../server/domain/clock';
-import { NotFoundError } from '../../server/http/errors';
-import { findVacancy, listVacancies } from '../../server/repositories/vacancy';
+import { ForbiddenError, NotFoundError } from '../../server/http/errors';
+import {
+  assignVacancyRecruiters,
+  claimVacancy,
+} from '../../server/services/vacancy-assignment';
+import {
+  countVacancies,
+  findVacancy,
+  listVacancies,
+} from '../../server/repositories/vacancy';
 import { userHasOpenVacancyWork } from '../../server/repositories/open-work';
 import {
   getVacancyDetail,
@@ -39,23 +55,37 @@ const urls = testDatabaseUrls();
 const admin = connectTestDatabase(urls.migration);
 const client = postgres(urls.runtime, { max: 2, prepare: false });
 const db = drizzle(client, { schema });
+const writerClient = postgres(urls.migration, { max: 1, prepare: false });
+const writer = drizzle(writerClient, { schema });
 let world: VacancyWorld;
 
 beforeAll(async () => {
   world = await createVacancyWorld(admin);
+  for (const name of ['recA', 'recB'] satisfies Name[])
+    await admin`insert into app.user_role (user_id, role, vertical_id) values (${world.users[name]}, 'RECRUITER', ${world.verticals.v1})`;
 });
 afterAll(async () => {
+  await admin`delete from app.user_role where user_id in ${admin([world.users.recA, world.users.recB])}`;
   await world.cleanup();
-  await Promise.all([admin.end(), client.end()]);
+  await Promise.all([admin.end(), client.end(), writerClient.end()]);
 });
 
 type Name = keyof VacancyWorld['users'];
 type Key = keyof VacancyWorld['v'];
 type Roles = readonly { role: string; verticalId: string | null }[];
 
+function isUserId(value: string): value is UserId {
+  return z.uuid().safeParse(value).success;
+}
+
+function checkedUserId(value: string): UserId {
+  if (!isUserId(value)) throw new Error('Invalid fixture user id');
+  return value;
+}
+
 const auth = (userId: string, roles: Roles) =>
   buildAuthContext({
-    userId: userId as UserId,
+    userId: checkedUserId(userId),
     roles,
     aal: 'aal2',
     timezone: 'Europe/Kyiv',
@@ -63,18 +93,16 @@ const auth = (userId: string, roles: Roles) =>
 const scopeFor = (userId: string, roles: Roles) =>
   vacancyReadWhere(auth(userId, roles));
 
-async function visible(userId: string, roles: Roles): Promise<Key[]> {
+async function visible(userId: string, roles: Roles): Promise<string[]> {
   const scope = scopeFor(userId, roles);
   const page = await listVacancies(
     db,
     scope,
     vacancyListQuerySchema.parse({ limit: 100, q: world.tag }),
   );
-  const byId = new Map(
-    (Object.entries(world.v) as [Key, string][]).map(([key, id]) => [id, key]),
-  );
+  const byId = new Map(Object.entries(world.v).map(([key, id]) => [id, key]));
   const keys = page.items.flatMap((item) => byId.get(item.id) ?? []);
-  for (const [key, id] of Object.entries(world.v) as [Key, string][]) {
+  for (const [key, id] of Object.entries(world.v)) {
     const detail = await findVacancy(db, scope, id);
     expect(!!detail, `detail ${key}`).toBe(keys.includes(key));
   }
@@ -239,6 +267,266 @@ describe('vacancy.read scope predicates [VIS-01..03, D1, D19, D53]', () => {
   });
 });
 
+describe('vacancy ownership through a readable application [STORY-VIS-03-1, D53, D157]', () => {
+  const context = (
+    name: Name = 'recB',
+    roles: Roles = world.roles[name],
+    aal: AuthAssurance = 'aal2',
+    definitions?: RoleDefinitions,
+  ): RequestContext => ({
+    requestId: randomUUID(),
+    ip: null,
+    userAgent: null,
+    mutationId: null,
+    identity: { authUserId: randomUUID(), sessionId: randomUUID(), aal },
+    auth: buildAuthContext(
+      {
+        userId: checkedUserId(world.users[name]),
+        roles,
+        aal,
+        timezone: 'Europe/Kyiv',
+      },
+      definitions,
+    ),
+    db,
+    clock: systemClock,
+  });
+
+  async function withApplication(
+    options: {
+      vacancyId?: string;
+      candidateVerticalId?: string;
+      routed?: boolean;
+      values?: Partial<typeof schema.application.$inferInsert>;
+    },
+    run: (id: string) => Promise<void>,
+  ) {
+    const vacancyId = options.vacancyId ?? world.v.assignedOpen;
+    const row = await writer
+      .select()
+      .from(schema.vacancy)
+      .where(sql`${schema.vacancy.id} = ${vacancyId}`);
+    const vacancy = row[0];
+    if (!vacancy) throw new Error('Missing fixture vacancy');
+    const candidateId = randomUUID();
+    const id = randomUUID();
+    const previousId = options.routed ? randomUUID() : null;
+    await writer.insert(schema.candidate).values({
+      id: candidateId,
+      verticalId: vacancy.verticalId,
+      fullName: `D53 ${world.tag}`,
+      sourcerId: world.users.recB,
+      ownerId: world.users.recB,
+      createdBy: world.users.recB,
+      sourcerSince: WORLD_OPENED_AT,
+      lastActivityAt: WORLD_OPENED_AT,
+    });
+    try {
+      const values = {
+        candidateId,
+        verticalId: vacancy.verticalId,
+        positionId: vacancy.positionId,
+        ownerId: world.users.recB,
+        sourcerId: world.users.recB,
+        createdBy: world.users.recB,
+        stageEnteredAt: WORLD_OPENED_AT,
+        lastActivityAt: WORLD_OPENED_AT,
+      };
+      if (previousId)
+        await writer.insert(schema.application).values({
+          ...values,
+          id: previousId,
+          vacancyId: world.v.recruiterInitiated,
+          sourceType: 'DIRECT',
+          stage: 'REJECTED',
+          closedAt: WORLD_OPENED_AT,
+          closedReasonCode: 'TL_DECLINED_PROFILE',
+          routed: true,
+        });
+      await writer.insert(schema.application).values({
+        ...values,
+        id,
+        vacancyId,
+        sourceType: previousId ? 'ROUTED' : 'DIRECT',
+        routedFromApplicationId: previousId,
+        ...(options.candidateVerticalId
+          ? { stage: 'WITHDRAWN', closedAt: WORLD_OPENED_AT }
+          : {}),
+        ...options.values,
+      });
+      if (options.candidateVerticalId)
+        await writer
+          .update(schema.candidate)
+          .set({ verticalId: options.candidateVerticalId })
+          .where(sql`${schema.candidate.id} = ${candidateId}`);
+      await run(id);
+    } finally {
+      await admin`delete from app.application where id = ${id}`;
+      if (previousId)
+        await admin`delete from app.application where id = ${previousId}`;
+      await admin`delete from app.candidate where id = ${candidateId}`;
+    }
+  }
+
+  async function parity(ctx: RequestContext, id: string, allowed: boolean) {
+    const page = await listVacancyPage(ctx, { limit: 100 });
+    expect(page.items.some((item) => item.id === id)).toBe(allowed);
+    expect(await countVacancies(db, vacancyListWhere(ctx.auth))).toBe(
+      page.items.length,
+    );
+    if (allowed) expect((await getVacancyDetail(ctx, id)).id).toBe(id);
+    else
+      await expect(getVacancyDetail(ctx, id)).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+  }
+
+  it.each(['NEW', 'WITHDRAWN'] satisfies NonNullable<
+    typeof schema.application.$inferInsert.stage
+  >[])(
+    'lists and opens an otherwise assigned vacancy through an owned %s application',
+    async (stage) => {
+      await withApplication(
+        {
+          values: {
+            stage,
+            ...(stage === 'WITHDRAWN' ? { closedAt: WORLD_OPENED_AT } : {}),
+          },
+        },
+        async () => {
+          await parity(context(), world.v.assignedOpen, true);
+          const detail = await getVacancyDetail(
+            context(),
+            world.v.assignedOpen,
+          );
+          expect(detail).toMatchObject({
+            canChangeUrgency: false,
+            canSelfAssign: false,
+            canAssignRecruiters: false,
+            canSetTeamLead: false,
+            statusActions: [],
+          });
+          await parity(context('recA'), world.v.assignedOpen, true);
+        },
+      );
+    },
+  );
+
+  it('opens the routed next vacancy without assigning the owner', async () => {
+    await withApplication({ routed: true }, async () => {
+      await parity(context(), world.v.assignedOpen, true);
+    });
+  });
+
+  it('does not widen access for a sourcer who is not the owner', async () => {
+    await withApplication(
+      { values: { ownerId: world.users.recA } },
+      async () => {
+        await parity(context(), world.v.assignedOpen, false);
+        await parity(context(), world.v.recruiterInitiated, true);
+      },
+    );
+  });
+
+  it('does not use a soft-deleted application or an application outside its current candidate vertical', async () => {
+    await withApplication(
+      {
+        values: {
+          deletedAt: WORLD_OPENED_AT,
+          deletedBy: world.users.admin,
+          deleteReason: 'D53 fixture',
+        },
+      },
+      async () => {
+        await parity(context(), world.v.assignedOpen, false);
+      },
+    );
+    await withApplication(
+      { candidateVerticalId: world.verticals.v2 },
+      async () => {
+        await parity(context(), world.v.assignedOpen, false);
+      },
+    );
+  });
+
+  it('keeps ownership bound to effective grants and role verticals', async () => {
+    await withApplication({}, async () => {
+      await parity(
+        context('recB', [
+          { role: 'RECRUITER', verticalId: world.verticals.v2 },
+        ]),
+        world.v.assignedOpen,
+        false,
+      );
+      await expect(
+        listVacancyPage(context('recB', []), { limit: 100 }),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        getVacancyDetail(context('recB', []), world.v.assignedOpen),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      const definitions = {
+        'custom:d53': [
+          { permission: 'vacancy.read', scope: { kind: 'ASSIGNED' } },
+        ],
+      } satisfies RoleDefinitions;
+      const readOnlyGrant = context(
+        'recB',
+        [{ role: 'custom:d53', verticalId: world.verticals.v1 }],
+        'aal2',
+        definitions,
+      );
+      await parity(readOnlyGrant, world.v.assignedOpen, false);
+      for (const name of ['finance', 'nobody'] satisfies Name[])
+        await expect(
+          getVacancyDetail(context(name), world.v.assignedOpen),
+        ).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        getVacancyDetail(
+          context('admin', world.roles.admin, 'aal1'),
+          world.v.assignedOpen,
+        ),
+      ).rejects.toMatchObject({ code: 'MFA_REQUIRED' });
+    });
+  });
+
+  it('does not cross vacancy verticals or private and deleted vacancy boundaries', async () => {
+    for (const vacancyId of [
+      world.v.otherAssigned,
+      world.v.draft,
+      world.v.deleted,
+    ])
+      await withApplication({ vacancyId }, async () => {
+        await parity(context(), vacancyId, false);
+      });
+    const cancelledDraft = await world.addVacancy({
+      status: 'CANCELLED',
+      opened_at: null,
+      closed_at: WORLD_OPENED_AT,
+      cancelled_at: WORLD_OPENED_AT,
+    });
+    await withApplication({ vacancyId: cancelledDraft }, async () => {
+      await parity(context(), cancelledDraft, false);
+    });
+  });
+
+  it('does not grant assignment, claim or other write controls through the read arm', async () => {
+    await withApplication({}, async () => {
+      await expect(
+        assignVacancyRecruiters(context(), world.v.assignedOpen, {
+          expectedVersion: 1,
+          recruiterIds: [world.users.recB],
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(
+        claimVacancy(context(), world.v.assignedOpen, {}),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
+      const assignments =
+        await admin`select user_id from app.vacancy_recruiter where vacancy_id = ${world.v.assignedOpen}`;
+      expect(assignments.map((row) => row.user_id)).toEqual([world.users.recA]);
+    });
+  });
+});
+
 describe('title search matches wildcards and backslashes literally [SEC-VAC-01]', () => {
   const titles = (suffix: string) => ({
     percent: `Знижка 100% ${suffix}`,
@@ -259,11 +547,13 @@ describe('title search matches wildcards and backslashes literally [SEC-VAC-01]'
     const ids = Object.fromEntries(
       await Promise.all(
         Object.entries(added).map(
-          async ([key, title]) =>
-            [key, await world.addVacancy({ title, ...closed })] as const,
+          async ([key, title]): Promise<[string, string]> => [
+            key,
+            await world.addVacancy({ title, ...closed }),
+          ],
         ),
       ),
-    ) as Record<keyof typeof added, string>;
+    );
     const scope = scopeFor(world.users.admin, world.roles.admin);
     const search = async (q: string) =>
       (
@@ -292,7 +582,7 @@ describe('vacancy salary response snapshot by role [Q-161, DG-10, VIS-01..03]', 
     salaryMinMinor: '250000',
     salaryMaxMinor: '400000',
     salaryCurrency: 'USD',
-  } as const;
+  };
   const SALARY_KEYS = Object.keys(SALARY);
 
   const ctxFor = (userId: string, roles: Roles): RequestContext => ({
@@ -383,7 +673,7 @@ describe('vacancy salary response snapshot by role [Q-161, DG-10, VIS-01..03]', 
         NotFoundError,
       );
 
-    for (const name of ['finance', 'nobody'] as const)
+    for (const name of ['finance', 'nobody'] satisfies Name[])
       await expect(
         listVacancyPage(named(name), { limit: 100 }),
         name,

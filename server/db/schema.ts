@@ -887,6 +887,7 @@ export const rejectionReason = app
       requiresComment: boolean('requires_comment').notNull().default(false),
       isSystem: boolean('is_system').notNull().default(false),
       isActive: boolean('is_active').notNull().default(true),
+      offeredInForm: boolean('offered_in_form').notNull().default(true),
       sortOrder: smallint('sort_order').notNull().default(0),
       ...timestamps(),
     },
@@ -1247,6 +1248,13 @@ export const application = app
         'application_soft_delete_chk',
         sql`(${t.deletedAt} IS NULL) = (${t.deletedBy} IS NULL) AND (${t.deletedAt} IS NULL OR ${t.deleteReason} IS NOT NULL)`,
       ),
+      index('application_vacancy_activity_idx')
+        .on(
+          t.vacancyId,
+          t.lastActivityAt.desc().nullsFirst(),
+          t.id.desc().nullsFirst(),
+        )
+        .where(sql`${t.deletedAt} IS NULL`),
       index('application_vacancy_stage_idx')
         .on(
           t.vacancyId,

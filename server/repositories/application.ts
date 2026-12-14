@@ -191,16 +191,38 @@ export async function lockApplicationForClose(
   return row ?? null;
 }
 
-export async function findRejectionReason(db: DbExecutor, code: string) {
+export async function findOfferedRejectionReason(db: DbExecutor, code: string) {
   const [row] = await db
     .select({
       isActive: rejectionReason.isActive,
       requiresComment: rejectionReason.requiresComment,
     })
     .from(rejectionReason)
-    .where(eq(rejectionReason.code, code))
+    .where(
+      and(
+        eq(rejectionReason.code, code),
+        eq(rejectionReason.offeredInForm, true),
+      ),
+    )
     .limit(1);
   return row ?? null;
+}
+
+export function listOfferedRejectionReasons(db: DbExecutor) {
+  return db
+    .select({
+      code: rejectionReason.code,
+      label: rejectionReason.labelUk,
+      requiresComment: rejectionReason.requiresComment,
+    })
+    .from(rejectionReason)
+    .where(
+      and(
+        eq(rejectionReason.offeredInForm, true),
+        eq(rejectionReason.isActive, true),
+      ),
+    )
+    .orderBy(asc(rejectionReason.sortOrder), asc(rejectionReason.code));
 }
 
 export async function closeApplicationRow(

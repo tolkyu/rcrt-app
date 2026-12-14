@@ -1327,6 +1327,71 @@ groups2.push({
   ],
 });
 
+groups2.push({
+  screen: 'Вакансії — видалення з кандидатурами',
+  role: 'Керівник рекрутингу, Рекрутер',
+  roles: ['Керівник рекрутингу', 'Рекрутер', 'Адміністратор'],
+  states: [
+    {
+      file: '97-head-recruiter-vacancy-delete-pool',
+      dir: VAC,
+      heading:
+        'Видалення вакансії — одне рішення для всіх кандидатур: «У кадровий резерв»',
+      variants: [
+        'desktop-light',
+        'desktop-dark',
+        'mobile-light',
+        'mobile-dark',
+      ],
+    },
+    {
+      file: '97-head-recruiter-vacancy-delete-blocker',
+      dir: VAC,
+      heading:
+        'Видалення вакансії — причину відмови не обрано: пояснення, чому кнопка неактивна',
+      variants: [
+        'desktop-light',
+        'desktop-dark',
+        'mobile-light',
+        'mobile-dark',
+      ],
+    },
+    {
+      file: '97-head-recruiter-vacancy-delete-reject',
+      dir: VAC,
+      heading:
+        'Видалення вакансії — «Відхилити з причиною», для «Інше» коментар обовʼязковий',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '97-head-recruiter-vacancy-delete-per-application',
+      dir: VAC,
+      heading:
+        'Видалення вакансії — «Налаштувати окремо»: рішення для кожної кандидатури',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '97-head-recruiter-vacancy-delete-refused',
+      dir: VAC,
+      heading:
+        'Видалення вакансії — немає права: без імен кандидатів і без повтору',
+      variants: [
+        'desktop-light',
+        'desktop-dark',
+        'mobile-light',
+        'mobile-dark',
+      ],
+    },
+    {
+      file: '97-recruiter-vacancy-delete-read-only',
+      dir: VAC,
+      heading:
+        'Видалення вакансії Рекрутером — чужі кандидатури лише для перегляду, підуть у резерв',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+  ],
+});
+
 groups2.push(
   {
     screen: 'Довідник посад — список',
@@ -1967,6 +2032,43 @@ groups2.push(
     },
   ],
 );
+
+groups2.push({
+  screen: 'Кандидати на картці вакансії',
+  role: 'Керівник рекрутингу',
+  roles: ['Керівник рекрутингу', 'Тімлід'],
+  states: [
+    [
+      'candidates',
+      'Міні-воронка за етапами й активні кандидатури',
+      ['desktop-light', 'desktop-dark', 'mobile-light'],
+    ],
+    [
+      'candidates-closed',
+      'Вкладка «Завершені»: видалений і переведений кандидати',
+      ['desktop-light', 'mobile-light'],
+    ],
+    [
+      'candidates-empty',
+      'Кандидатур немає: порожній стан і воронка без чисел',
+      ['desktop-light', 'mobile-light'],
+    ],
+  ]
+    .map(([state, heading, variants]) => ({
+      file: `97-head-recruiter-vacancy-card-${state}`,
+      label: 'Керівник рекрутингу',
+      dir: VAC,
+      heading,
+      variants,
+    }))
+    .concat({
+      file: '97-team-lead-vacancy-card-candidates',
+      label: 'Тімлід',
+      dir: VAC,
+      heading: 'Власна вакансія на телефоні: кандидатури з етапу «У тімліда»',
+      variants: ['mobile-light', 'mobile-dark'],
+    }),
+});
 
 mkdirSync('screenshots/latest', { recursive: true });
 const listed = {

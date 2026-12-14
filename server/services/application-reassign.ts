@@ -15,6 +15,7 @@ import { assertCanActOn, hasAnyGrant, requirePermission } from '../authz/can';
 import {
   applicationReadWhere,
   applicationReassignWhere,
+  candidateReadWhere,
 } from '../authz/candidate-scope';
 import { STAGES, type UserId, type VerticalId } from '../authz/types';
 import type { RequestContext } from '../context/request-context';
@@ -64,6 +65,7 @@ export async function listOpenApplicationsOfUser(
     userId,
     scope: applicationReadWhere(ctx.auth),
     reassignScope: applicationReassignWhere(ctx.auth),
+    candidateRead: candidateReadWhere(ctx.auth),
     keptVerticalIds: query.keepVerticalIds ?? [],
     limit: OPEN_APPLICATIONS_LIMIT,
   });
@@ -76,7 +78,6 @@ export async function listOpenApplicationsOfUser(
     total,
     items: items.map((item) => ({
       ...item,
-      candidateName: item.candidateName ?? '',
       vacancyNumber: formatVacancyNumber(BigInt(item.vacancyNumber)),
     })),
     replacements: replacements.map((row) => ({

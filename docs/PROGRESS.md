@@ -6,7 +6,31 @@
 - Deactivation, role removal and reactivation with fewer roles are refused by the server while an active application is owned (`server/repositories/open-work.ts`). Add-to-vacancy and reassignment serialise with them on the user row; lock order candidate (`FOR NO KEY UPDATE`, sorted) then application.
 - UI: section «Кандидатури» in the Admin deactivation dialog and role dialog; the action stays disabled while the list is not empty.
 - Migration 0032: `GRANT UPDATE (owner_id)` only.
+- With the vacancy delete: reassignment takes candidate then application, a subsequence of candidates → vacancy → applications; an owner change after the delete preview gives 409 `STALE_STATE`. The open-work list hides the name of a candidate the caller may not read and keeps the row.
 - Gap: no Head Recruiter UI for changing the application owner (API only).
+
+## PR55 reconciliation and verification — 2026-12-14
+
+- Main `d085a887` is true-merged into PR55; candidate merge, D161 and global search stay present. The two Team Lead API reads use the Team Lead's own V-0001. Candidate-card and vacancy read access closes on verified `/me` actor or grant changes and session loss.
+- Added: per-stage row/count parity for a Head Recruiter; Team Lead phone captures (light, dark) of the candidates section, no layout defect found.
+- Local, own isolated stack: six vacancy and application integration files pass; Newman 899 requests / 5210 assertions, 0 failed; `perf:size` passes; vacancy card and candidate E2E pass on desktop and mobile. In one full desktop batch five list assertions saw vacancies that parallel create specs had just added; the two files pass alone (76/76).
+- After PR54 (0030) merged: main `595ff058` is merged in, and 0031 is regenerated on the 0030 snapshot (same SQL, `when` above 0030).
+
+## VAC-04-3 + VIS-03-1 candidates on the vacancy card — 2026-12-13
+
+- The vacancy card shows stage counts (mini-funnel) and the candidates the viewer may open, with «Активні / Завершені» tabs in the URL, cursor paging and empty, error and retry states. API: `GET /api/v1/vacancies/{id}/applications` and `/stage-counts`. A Recruiter reads a vacancy that holds an application he owns (D53, D157); the sourcer alone does not.
+- Fixed before merge: the D53 read also let such a Recruiter add candidates to that vacancy (`POST /applications` answered 201). `vacancyWorkWhere` keeps the read without the D53 arm and the create answers 403. Clone stays allowed by VAC-05-1 (read the source, create in the vertical).
+- Migration `0031_vacancy_application_activity` (partial index `(vacancy_id, last_activity_at DESC, id DESC)`). Plan test at 5 000 applications on one vacancy: a broad reader walks 26 rows instead of reading and sorting all of them (0.2 ms instead of 18 ms). For a scoped Recruiter the planner may still sort; the test checks the time budget only.
+- `/vacancies/[vacancyId]` initial JS 167.02 kB gzip (limit 180); `/candidates` 178.47 kB, candidate card 176.91 kB.
+
+## ARCH-03-1 delete a vacancy with active applications — 2026-12-13
+
+- D163/D164 (owner 2026-12-13): history past `NEW` blocks the delete; any application change after the preview, also hidden, gives 409 `STALE_STATE`. The preview returns a sealed `baseline` of every retained application; the delete locks the candidates of all of them, then the vacancy, then the applications, with no automatic retry. Real `mergeCandidates` races cover both orders against delete and close.
+- STORY-ARCH-03-1 (ARCH-03, D13, D152, D153, D158): «Видалити…» on the vacancy card and list preview; one choice for all («У кадровий резерв» or «Відхилити з причиною») or per application; one transaction with locks candidates → vacancy → applications; `VACANCY_DELETED` system reason (migration `0030`, not offered in forms).
+- A Recruiter decides only their own applications; readable ones they do not own are read-only and go to the pool; unreadable ones go to the pool with no count shown.
+- Tests: integration for service, concurrency and close; unit for plan, authz and dialog; E2E `vacancy-delete.spec.ts` (desktop and phone); Newman cases; screenshots `97-*`.
+- Gap: the close write runs per application (about 7 statements each) inside one transaction, so a vacancy with very many applications deletes slowly.
+- Gap: the baseline has no lifetime of its own; it stays valid while no application of the vacancy changes.
 
 ## C6b merge duplicates API — 2026-12-13
 

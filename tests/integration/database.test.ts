@@ -316,7 +316,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
           `select count(*)::int as count from app.${table}`,
         );
         expect(rows?.count, table).toBe(
-          table === 'app_setting' ? 1 : table === 'rejection_reason' ? 8 : 0,
+          table === 'app_setting' ? 1 : table === 'rejection_reason' ? 9 : 0,
         );
       }
       const switched = await admin`select m.set_option from pg_auth_members m
