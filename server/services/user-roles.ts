@@ -28,27 +28,19 @@ import {
   lockAdminMembership,
 } from '../repositories/user-roles';
 import { roleSetIsValid } from './auth/invite';
-import { userHasOpenVacancyWork } from '../repositories/vacancy-work';
+import { userHasOpenWork } from '../repositories/open-work';
 import { removeTeamLeadPriorities } from './team-lead-priority';
 
 const pick = ({ role, verticalId }: RoleAssignmentRef) => ({
   role,
   verticalId,
 });
-/** Audit before/after in key order, so the stored diff does not depend on the order roles were sent or read. */
 const sorted = <T extends RoleAssignmentRef>(roles: readonly T[]) =>
   roles
     .map((role) => [roleAssignmentKey(role), role] as const)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([, role]) => role);
 
-/**
- * «Змінити ролі» (STORY-ROLE-01-1/01-2): Admin with aal2 replaces the user's role set; the difference is
- * stored with one timeline event per assignment and one audit row. Grants are rebuilt from the table on
- * every request, so the change applies on the user's next request without re-login. A pending invite
- * stays as it is: acceptance reads the current roles (ROLE-05-2). Deactivated users keep their roles
- * frozen until «Активувати знову» (ROLE-05-5).
- */
 export async function updateUserRoles(
   ctx: RequestContext,
   rawUserId: string,
@@ -62,7 +54,6 @@ export async function updateUserRoles(
     throw new ValidationError([{ path: 'body.roles', code: 'invalid_roles' }]);
   const now = ctx.clock.now();
   return ctx.db.transaction(async (tx) => {
-    // Same order as acceptance (invite, then user, then roles), so the two serialise instead of deadlocking.
     await lockPendingInvite(tx, userId);
     const user = await lockUser(tx, userId);
     if (!user) throw new NotFoundError();
@@ -83,7 +74,7 @@ export async function updateUserRoles(
       if (!(await hasOtherActiveAdmin(tx, userId)))
         throw new ConflictError('LAST_ADMIN');
     }
-    if (removed.length > 0 && (await userHasOpenVacancyWork(tx, userId, roles)))
+    if (removed.length > 0 && (await userHasOpenWork(tx, userId, roles)))
       throw new ConflictError('USER_HAS_OPEN_WORK');
     await deleteUserRoles(tx, userId, removed);
     if (added.length > 0)

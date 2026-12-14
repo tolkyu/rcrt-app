@@ -25,7 +25,7 @@ import {
   revokePendingInvites,
 } from '../repositories/auth';
 import { setUserActive } from '../repositories/user-activation';
-import { userHasOpenVacancyWork } from '../repositories/vacancy-work';
+import { userHasOpenWork } from '../repositories/open-work';
 import {
   deleteUserRoles,
   hasOtherActiveAdmin,
@@ -49,7 +49,6 @@ async function setBanned(
   }
 }
 
-/** Provider changes happen under the user lock and before Auth-row writes, so GoTrue never waits on this transaction. */
 export async function deactivateUser(
   deps: AuthDependencies,
   ctx: RequestContext,
@@ -74,7 +73,7 @@ export async function deactivateUser(
       if (!(await hasOtherActiveAdmin(tx, userId)))
         throw new ConflictError('LAST_ADMIN');
     }
-    if (await userHasOpenVacancyWork(tx, userId))
+    if (await userHasOpenWork(tx, userId))
       throw new ConflictError('USER_HAS_OPEN_WORK');
     const banned = await setBanned(deps, user.authUserId, true);
     const now = ctx.clock.now();
@@ -140,8 +139,7 @@ export async function reactivateUser(
       throw new ValidationError([
         { path: 'body.roles', code: 'roles_not_previous' },
       ]);
-    // Reactivation may restore fewer roles than the user held; dropping one must not strand open vacancy work (same rule as role removal).
-    if (removed.length > 0 && (await userHasOpenVacancyWork(tx, userId, roles)))
+    if (removed.length > 0 && (await userHasOpenWork(tx, userId, roles)))
       throw new ConflictError('USER_HAS_OPEN_WORK');
     const write = { ...ctx, db: tx };
     const unbanned = await setBanned(deps, user.authUserId, false);
@@ -155,7 +153,6 @@ export async function reactivateUser(
       });
       return { version: user.version, complete: false };
     }
-    // Defensive: D45 does not require it (reactivation only adds Admins), but it keeps every ADMIN-membership change serialised.
     if (roles.some(isAdminAssignment)) await lockAdminMembership(tx);
     const now = ctx.clock.now();
     await revokeUserSessions(write, user, 'DEACTIVATED');

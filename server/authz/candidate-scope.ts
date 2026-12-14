@@ -194,6 +194,10 @@ export function applicationWriteWhere(
   return scopeWhere(ctx, permission, applicationWriteScope);
 }
 
+export function applicationReassignWhere(ctx: AuthContext): SQL {
+  return scopeWhere(ctx, 'application.reassign_owner', applicationScope);
+}
+
 export function candidatePoolVisibleWhere(ctx: AuthContext): SQL {
   return scopeWhere(ctx, 'candidate.read', poolScope);
 }

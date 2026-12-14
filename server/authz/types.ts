@@ -28,8 +28,10 @@ export const isTeamLeadAssignment = (assignment: { readonly role: string }) =>
 export const isRecruiterAssignment = (assignment: { readonly role: string }) =>
   assignment.role === 'RECRUITER';
 
+export const SOURCER_ROLES = ['RECRUITER', 'HEAD_RECRUITER'] as const;
+
 export const isSourcerAssignment = (assignment: { readonly role: string }) =>
-  assignment.role === 'RECRUITER' || assignment.role === 'HEAD_RECRUITER';
+  SOURCER_ROLES.some((role) => role === assignment.role);
 
 /** Ordinal order of pipeline stages; `max_stage_reached` comparisons use these positions. */
 export const STAGES = [

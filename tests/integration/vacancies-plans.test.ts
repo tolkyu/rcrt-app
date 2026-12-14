@@ -12,7 +12,7 @@ import type { VacancyStatus } from '../../server/authz/types';
 import { vacancyReadWhere } from '../../server/authz/vacancy-scope';
 import * as schema from '../../server/db/schema';
 import { listVacancies } from '../../server/repositories/vacancy';
-import { userHasOpenVacancyWork } from '../../server/repositories/vacancy-work';
+import { userHasOpenVacancyWork } from '../../server/repositories/open-work';
 import { connectTestDatabase, testDatabaseUrls } from './database';
 
 const urls = testDatabaseUrls();
