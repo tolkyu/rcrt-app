@@ -43,6 +43,7 @@ export interface ConfirmDialogProps {
   children?: ReactNode;
   confirmBlocked?: boolean;
   blockedReason?: string | null;
+  blockedById?: string | undefined;
   focusConfirm?: boolean;
 }
 
@@ -65,6 +66,7 @@ function ConfirmBody({
   children,
   confirmBlocked = false,
   blockedReason = null,
+  blockedById,
   onConfirm,
   confirmRef,
 }: Omit<
@@ -74,6 +76,8 @@ function ConfirmBody({
   const t = useTranslations('common');
   const fieldId = useId();
   const blockerId = useId();
+  const explanationId = useId();
+  const errorId = useId();
   const [text, setText] = useState('');
   const length = (reason?.countLength ?? trimmedTextLength)(text);
   const tooLong = reason
@@ -86,14 +90,12 @@ function ConfirmBody({
       : length > reason.maxLength
         ? tooLong
         : null;
-  const explanation = blockedReason && (
-    <p
-      id={blockerId}
-      className="text-muted-foreground-strong text-sm font-medium"
-    >
-      {blockedReason}
-    </p>
-  );
+  const describedBy =
+    [blocker && blockerId, blockedReason && explanationId]
+      .filter(Boolean)
+      .join(' ') ||
+    blockedById ||
+    (confirmBlocked && error ? errorId : undefined);
   return (
     <>
       <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -167,6 +169,7 @@ function ConfirmBody({
         )}
         {error && (
           <p
+            id={errorId}
             role="alert"
             className="bg-destructive-subtle text-error-text flex items-start gap-2 rounded-lg p-3 text-sm"
           >
@@ -178,7 +181,14 @@ function ConfirmBody({
           </p>
         )}
       </div>
-      {explanation}
+      {blockedReason && (
+        <p
+          id={explanationId}
+          className="text-muted-foreground-strong text-sm font-medium"
+        >
+          {blockedReason}
+        </p>
+      )}
       <span role="status" className="sr-only">
         {pending ? t('confirmPending') : ''}
       </span>
@@ -199,7 +209,7 @@ function ConfirmBody({
             aria-disabled={
               pending || blocker !== null || confirmBlocked || undefined
             }
-            aria-describedby={blocker || explanation ? blockerId : undefined}
+            aria-describedby={describedBy}
             aria-busy={pending || undefined}
             className={cn(
               actionClass,

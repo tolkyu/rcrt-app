@@ -526,11 +526,11 @@ describe('delete dialog loses access [ARCH-03, N1]', () => {
     expectNoProtectedData(queryClient);
   });
 
-  it('stays closable when the deletion succeeds after the preview was refused', async () => {
+  it('closes without a toast when the deletion succeeds after the preview was refused', async () => {
     let answer: (response: Response) => void = () => undefined;
     let denied = false;
     const api = stubApi({
-      [PREVIEW]: () => (denied ? problem(404, 'NOT_FOUND') : json(preview())),
+      [PREVIEW]: () => (denied ? problem(403, 'FORBIDDEN') : json(preview())),
       [DELETE]: () =>
         new Promise<Response>((resolve) => {
           answer = resolve;
@@ -542,13 +542,12 @@ describe('delete dialog loses access [ARCH-03, N1]', () => {
     await waitFor(() => expect(posts(api)).toHaveLength(1));
     denied = true;
     await refetchPreview(queryClient);
-    expect(await screen.findByText(t.error.gone)).toBeTruthy();
+    expect(await screen.findByText(t.error.forbidden)).toBeTruthy();
     answer(json({ id: ID }));
-    await waitFor(() => expect(confirm().getAttribute('aria-busy')).toBeNull());
-    await userEvent.click(screen.getByRole('button', { name: t.keep }));
-    expect(onClose).toHaveBeenCalledWith(null);
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith('closed'));
     expect(toast.success).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
+    expectNoProtectedData(queryClient);
   });
 
   it('shows no late toast and does not navigate after the access changed', async () => {
@@ -586,6 +585,29 @@ describe('delete dialog explains a blocked confirm [ARCH-03]', () => {
     const id = confirm().getAttribute('aria-describedby');
     return id ? document.getElementById(id)?.textContent : null;
   };
+
+  it.each([
+    ['loading', () => new Promise<Response>(() => undefined), t.loading],
+    ['load failure', () => problem(500, 'INTERNAL'), t.loadFailed],
+    [
+      'blocked preview',
+      () => problem(409, 'VACANCY_HAS_ACTIVE_APPLICATIONS'),
+      t.blocked,
+    ],
+    ['forbidden', () => problem(403, 'FORBIDDEN'), t.error.forbidden],
+    ['gone', () => problem(404, 'NOT_FOUND'), t.error.gone],
+    ['MFA required', () => problem(401, 'MFA_REQUIRED'), t.error.mfaRequired],
+  ] as const)(
+    'describes the refused confirm button in the %s state with the visible text',
+    async (_name, route, text) => {
+      stubApi({ [PREVIEW]: route });
+      mount();
+      await screen.findByText(text);
+      expect(confirm().getAttribute('aria-disabled')).toBe('true');
+      expect(describedText()).toBe(text);
+      expect(screen.getAllByText(text)).toHaveLength(1);
+    },
+  );
 
   it('names the missing reason and then the missing comment', async () => {
     Element.prototype.scrollIntoView = () => undefined;

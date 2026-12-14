@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
@@ -20,6 +20,8 @@ export default function DeleteVacancyDialog({
   const t = useTranslations('vacancies.deleteDialog');
   const tTeam = useTranslations('vacancies.team');
   const state = useDeleteVacancy(vacancy, preview, () => onClose('closed'));
+  const loadingId = useId();
+  const blockedId = useId();
   const blocked = state.previewFailure === 'blocked';
   const unavailable =
     state.previewFailure !== null || state.preview === undefined;
@@ -66,15 +68,20 @@ export default function DeleteVacancyDialog({
         state.failure === 'blocked'
       }
       blockedReason={state.blocker && t(`blocker.${state.blocker}`)}
+      blockedById={blocked ? blockedId : state.loading ? loadingId : undefined}
       onConfirm={state.submit}
     >
       {state.loading && (
-        <p role="status" className="text-muted-foreground-strong text-sm">
+        <p
+          id={loadingId}
+          role="status"
+          className="text-muted-foreground-strong text-sm"
+        >
           {t('loading')}
         </p>
       )}
       {blocked && (
-        <p role="alert" className="text-sm font-medium">
+        <p id={blockedId} role="alert" className="text-sm font-medium">
           {t('blocked')}
         </p>
       )}
