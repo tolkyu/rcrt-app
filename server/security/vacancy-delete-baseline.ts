@@ -32,7 +32,7 @@ function digestOf(applications: readonly BaselineApplication[]) {
       row.stage,
       row.maxStageReached,
     ])
-    .sort(([a], [b]) => String(a).localeCompare(String(b)));
+    .sort(([a], [b]) => (String(a) < String(b) ? -1 : 1));
   return createHash('sha256').update(JSON.stringify(state)).digest();
 }
 
