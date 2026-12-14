@@ -43518,7 +43518,7 @@
             "auth": { "type": "noauth" },
             "body": {
               "mode": "raw",
-              "raw": "{\"expectedVersion\":1,\"applications\":[],\"readOnlyApplications\":[]}",
+              "raw": "{\"expectedVersion\":1,\"baseline\":\"newman\",\"applications\":[],\"readOnlyApplications\":[]}",
               "options": { "raw": { "language": "json" } }
             }
           },
@@ -43597,7 +43597,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"expectedVersion\":1,\"applications\":[],\"readOnlyApplications\":[]}",
+              "raw": "{\"expectedVersion\":1,\"baseline\":\"newman\",\"applications\":[],\"readOnlyApplications\":[]}",
               "options": { "raw": { "language": "json" } }
             }
           },
@@ -43676,7 +43676,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"expectedVersion\":1,\"applications\":[],\"readOnlyApplications\":[]}",
+              "raw": "{\"expectedVersion\":1,\"baseline\":\"newman\",\"applications\":[],\"readOnlyApplications\":[]}",
               "options": { "raw": { "language": "json" } }
             }
           },
@@ -43751,7 +43751,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"expectedVersion\":1,\"applications\":[],\"readOnlyApplications\":[]}",
+              "raw": "{\"expectedVersion\":1,\"baseline\":\"newman\",\"applications\":[],\"readOnlyApplications\":[]}",
               "options": { "raw": { "language": "json" } }
             }
           },
@@ -43830,7 +43830,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"expectedVersion\":1,\"applications\":[],\"readOnlyApplications\":[]}",
+              "raw": "{\"expectedVersion\":1,\"baseline\":\"newman\",\"applications\":[],\"readOnlyApplications\":[]}",
               "options": { "raw": { "language": "json" } }
             }
           },
@@ -43909,7 +43909,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"expectedVersion\":1,\"applications\":[],\"readOnlyApplications\":[]}",
+              "raw": "{\"expectedVersion\":1,\"baseline\":\"newman\",\"applications\":[],\"readOnlyApplications\":[]}",
               "options": { "raw": { "language": "json" } }
             }
           },
@@ -43988,7 +43988,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"expectedVersion\":1,\"applications\":[],\"readOnlyApplications\":[]}",
+              "raw": "{\"expectedVersion\":1,\"baseline\":\"newman\",\"applications\":[],\"readOnlyApplications\":[]}",
               "options": { "raw": { "language": "json" } }
             }
           },
@@ -44058,7 +44058,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"expectedVersion\":1,\"applications\":[],\"readOnlyApplications\":[],\"extra\":true}",
+              "raw": "{\"expectedVersion\":1,\"baseline\":\"newman\",\"applications\":[],\"readOnlyApplications\":[],\"extra\":true}",
               "options": { "raw": { "language": "json" } }
             }
           },
@@ -44138,7 +44138,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"expectedVersion\":1,\"applications\":[{\"applicationId\":\"00000000-0000-4000-8000-00000000a001\",\"expectedVersion\":1,\"decision\":{\"action\":\"MOVE\"}}],\"readOnlyApplications\":[]}",
+              "raw": "{\"expectedVersion\":1,\"baseline\":\"newman\",\"applications\":[{\"applicationId\":\"00000000-0000-4000-8000-00000000a001\",\"expectedVersion\":1,\"decision\":{\"action\":\"MOVE\"}}],\"readOnlyApplications\":[]}",
               "options": { "raw": { "language": "json" } }
             }
           },
@@ -44679,19 +44679,181 @@
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
-                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"vacancyVersion\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"rejectionReasons\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\"},\"label\":{\"type\":\"string\"},\"requiresComment\":{\"type\":\"boolean\"}},\"required\":[\"code\",\"label\",\"requiresComment\"],\"additionalProperties\":false}},\"applications\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"version\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"candidate\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"fullName\"],\"additionalProperties\":false},\"owner\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"fullName\"],\"additionalProperties\":false},\"decidable\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"version\",\"candidate\",\"owner\",\"decidable\"],\"additionalProperties\":false}}},\"required\":[\"vacancyVersion\",\"rejectionReasons\",\"applications\"],\"additionalProperties\":false}));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"vacancyVersion\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"baseline\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"rejectionReasons\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\"},\"label\":{\"type\":\"string\"},\"requiresComment\":{\"type\":\"boolean\"}},\"required\":[\"code\",\"label\",\"requiresComment\"],\"additionalProperties\":false}},\"applications\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"version\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"candidate\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"fullName\"],\"additionalProperties\":false},\"owner\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"fullName\"],\"additionalProperties\":false},\"decidable\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"version\",\"candidate\",\"owner\",\"decidable\"],\"additionalProperties\":false}}},\"required\":[\"vacancyVersion\",\"baseline\",\"rejectionReasons\",\"applications\"],\"additionalProperties\":false}));",
                   "const preview = pm.response.json();",
+                  "pm.collectionVariables.set('vacancy_delete_baseline', preview.baseline);",
                   "pm.test('a vacancy without applications lists none', () => {",
                   "  pm.expect(preview.applications).to.eql([]);",
                   "  pm.expect(preview.vacancyVersion).to.equal(",
                   "    Number(pm.collectionVariables.get('vacancy_delete_version')),",
                   "  );",
                   "});",
+                  "pm.test('the preview carries an opaque baseline', () => {",
+                  "  pm.expect(preview.baseline).to.be.a('string').and.not.equal('');",
+                  "});",
                   "pm.test('the system reason is not offered', () => {",
                   "  const codes = preview.rejectionReasons.map((reason) => reason.code);",
                   "  pm.expect(codes).to.not.include('VACANCY_DELETED');",
                   "  pm.expect(codes).to.include('OTHER');",
                   "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "deleteVacancy — a delete without the preview baseline is refused",
+          "request": {
+            "name": "deleteVacancy — a delete without the preview baseline is refused",
+            "description": {},
+            "url": {
+              "path": ["vacancies", ":vacancyId", "delete"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{vacancy_delete_id}}",
+                  "key": "vacancyId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-delete-vacancy-0010"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "X-CSRF-Protection", "value": "1" }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_head_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"expectedVersion\":{{vacancy_delete_version}},\"applications\":[],\"readOnlyApplications\":[]}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"vacancy_delete_id\",\"vacancy_delete_version\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem VALIDATION_FAILED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:validation-failed\",\"status\":400,\"code\":\"VALIDATION_FAILED\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"errors\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "deleteVacancy — a baseline that does not match is stale",
+          "request": {
+            "name": "deleteVacancy — a baseline that does not match is stale",
+            "description": {},
+            "url": {
+              "path": ["vacancies", ":vacancyId", "delete"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{vacancy_delete_id}}",
+                  "key": "vacancyId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-delete-vacancy-stale-{{vacancy_run}}"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "X-CSRF-Protection", "value": "1" }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_head_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"expectedVersion\":{{vacancy_delete_version}},\"baseline\":\"newman\",\"applications\":[],\"readOnlyApplications\":[]}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"vacancy_delete_id\",\"vacancy_run\",\"vacancy_delete_version\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem STALE_STATE\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:stale-state\",\"status\":409,\"code\":\"STALE_STATE\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
                 ]
               }
             }
@@ -44745,7 +44907,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"expectedVersion\":{{vacancy_delete_version}},\"applications\":[],\"readOnlyApplications\":[]}",
+              "raw": "{\"expectedVersion\":{{vacancy_delete_version}},\"baseline\":\"{{vacancy_delete_baseline}}\",\"applications\":[],\"readOnlyApplications\":[]}",
               "options": { "raw": { "language": "json" } }
             }
           },
@@ -44756,7 +44918,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if ([\"vacancy_delete_id\",\"vacancy_run\",\"vacancy_delete_version\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                  "if ([\"vacancy_delete_id\",\"vacancy_run\",\"vacancy_delete_version\",\"vacancy_delete_baseline\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
                 ]
               }
             },
@@ -44826,7 +44988,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"expectedVersion\":{{vacancy_delete_version}},\"applications\":[],\"readOnlyApplications\":[]}",
+              "raw": "{\"expectedVersion\":{{vacancy_delete_version}},\"baseline\":\"{{vacancy_delete_baseline}}\",\"applications\":[],\"readOnlyApplications\":[]}",
               "options": { "raw": { "language": "json" } }
             }
           },
@@ -44837,7 +44999,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if ([\"vacancy_delete_id\",\"vacancy_run\",\"vacancy_delete_version\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                  "if ([\"vacancy_delete_id\",\"vacancy_run\",\"vacancy_delete_version\",\"vacancy_delete_baseline\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
                 ]
               }
             },
@@ -44907,7 +45069,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"expectedVersion\":99,\"applications\":[],\"readOnlyApplications\":[]}",
+              "raw": "{\"expectedVersion\":99,\"baseline\":\"newman\",\"applications\":[],\"readOnlyApplications\":[]}",
               "options": { "raw": { "language": "json" } }
             }
           },

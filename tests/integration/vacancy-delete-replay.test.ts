@@ -4,7 +4,10 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadAuthContext } from '../../server/context/request-context';
 import * as schema from '../../server/db/schema';
-import { deleteVacancy } from '../../server/services/vacancy-delete';
+import {
+  deleteVacancy,
+  previewVacancyDelete,
+} from '../../server/services/vacancy-delete';
 import {
   addUser,
   addVertical,
@@ -27,11 +30,12 @@ afterAll(async () => {
   await jwks.stop();
 });
 
-const body = {
+const bodyWith = (baseline: string) => ({
   expectedVersion: 1,
+  baseline,
   applications: [],
   readOnlyApplications: [],
-};
+});
 
 async function deleted(args: Args, admin = false) {
   const w = await world(args);
@@ -45,10 +49,13 @@ async function deleted(args: Args, admin = false) {
   );
   const ctx = { ...args.ctx, auth, identity: actor.identity };
   const key = randomUUID();
+  const body = bodyWith(
+    (await previewVacancyDelete(ctx, w.vacancyId)).baseline,
+  );
   await expect(deleteVacancy(ctx, w.vacancyId, body, key)).resolves.toEqual({
     id: w.vacancyId,
   });
-  return { ...w, actor, ctx, key };
+  return { ...w, actor, ctx, key, body };
 }
 
 async function history(args: Args, vacancyId: string) {
@@ -144,6 +151,9 @@ describe('vacancy deletion stored replay current authorization', () => {
         mutationId: null,
       };
       const key = randomUUID();
+      const body = bodyWith(
+        (await previewVacancyDelete(ctx, vacancyId)).baseline,
+      );
       await expect(deleteVacancy(ctx, vacancyId, body, key)).resolves.toEqual({
         id: vacancyId,
       });
@@ -198,7 +208,7 @@ describe('vacancy deletion stored replay current authorization', () => {
       const before = await history(args, s.vacancyId);
       args.at(new Date(args.ctx.clock.now().getTime() + 120_000));
       await expect(
-        deleteVacancy(s.ctx, s.vacancyId, body, s.key),
+        deleteVacancy(s.ctx, s.vacancyId, s.body, s.key),
       ).resolves.toEqual({ id: s.vacancyId });
       expect(await history(args, s.vacancyId)).toEqual(before);
       const [session] = await args.ctx.db
@@ -210,7 +220,7 @@ describe('vacancy deletion stored replay current authorization', () => {
         deleteVacancy(
           s.ctx,
           s.vacancyId,
-          { ...body, expectedVersion: 2 },
+          { ...s.body, expectedVersion: 2 },
           s.key,
         ),
       ).rejects.toMatchObject({ status: 409, code: 'IDEMPOTENCY_KEY_REUSED' });
@@ -230,7 +240,7 @@ describe('vacancy deletion stored replay current authorization', () => {
           .set({ role, verticalId: vertical ? s.verticalId : null })
           .where(eq(schema.userRole.userId, s.actor.id));
         await expect(
-          deleteVacancy(s.ctx, s.vacancyId, body, s.key),
+          deleteVacancy(s.ctx, s.vacancyId, s.body, s.key),
         ).rejects.toMatchObject({ status });
       });
     },
@@ -245,7 +255,7 @@ describe('vacancy deletion stored replay current authorization', () => {
         .set({ verticalId })
         .where(eq(schema.userRole.userId, s.actor.id));
       await expect(
-        deleteVacancy(s.ctx, s.vacancyId, body, s.key),
+        deleteVacancy(s.ctx, s.vacancyId, s.body, s.key),
       ).rejects.toMatchObject({ status: 404 });
     });
   });
@@ -258,7 +268,7 @@ describe('vacancy deletion stored replay current authorization', () => {
         .set({ isActive: false, deactivatedAt: args.ctx.clock.now() })
         .where(eq(schema.appUser.id, s.actor.id));
       await expect(
-        deleteVacancy(s.ctx, s.vacancyId, body, s.key),
+        deleteVacancy(s.ctx, s.vacancyId, s.body, s.key),
       ).rejects.toMatchObject({ status: 401, code: 'USER_DEACTIVATED' });
     });
   });
@@ -271,7 +281,7 @@ describe('vacancy deletion stored replay current authorization', () => {
         .set({ endedAt: args.ctx.clock.now(), endReason: 'USER' })
         .where(eq(schema.userSession.sessionId, s.actor.identity.sessionId));
       await expect(
-        deleteVacancy(s.ctx, s.vacancyId, body, s.key),
+        deleteVacancy(s.ctx, s.vacancyId, s.body, s.key),
       ).rejects.toMatchObject({ status: 401, code: 'SESSION_EXPIRED' });
     });
   });
@@ -284,7 +294,7 @@ describe('vacancy deletion stored replay current authorization', () => {
         .set({ mfaVerifiedAt: null })
         .where(eq(schema.userSession.sessionId, s.actor.identity.sessionId));
       await expect(
-        deleteVacancy(s.ctx, s.vacancyId, body, s.key),
+        deleteVacancy(s.ctx, s.vacancyId, s.body, s.key),
       ).rejects.toMatchObject({ status: 401, code: 'MFA_REQUIRED' });
     });
   });
@@ -297,7 +307,7 @@ describe('vacancy deletion stored replay current authorization', () => {
         deleteVacancy(
           { ...s.ctx, identity: stranger.identity },
           s.vacancyId,
-          body,
+          s.body,
           s.key,
         ),
       ).rejects.toMatchObject({ status: 401, code: 'UNAUTHENTICATED' });
@@ -312,7 +322,7 @@ describe('vacancy deletion stored replay current authorization', () => {
         deleteVacancy(
           s.ctx,
           s.vacancyId,
-          { ...body, expectedVersion: 2 },
+          { ...s.body, expectedVersion: 2 },
           s.key,
         ),
       ).rejects.toMatchObject({ status: 401, code: 'SESSION_EXPIRED' });
@@ -356,7 +366,7 @@ describe('vacancy deletion stored replay current authorization', () => {
           )
           .where(eq(schema.vacancy.id, s.vacancyId));
         await expect(
-          deleteVacancy(s.ctx, s.vacancyId, body, s.key),
+          deleteVacancy(s.ctx, s.vacancyId, s.body, s.key),
         ).rejects.toMatchObject({ status: 404 });
       });
     },
@@ -370,7 +380,7 @@ describe('vacancy deletion stored replay current authorization', () => {
         .set({ resourceId: randomUUID() })
         .where(eq(schema.idempotencyKey.userId, s.actor.id));
       await expect(
-        deleteVacancy(s.ctx, s.vacancyId, body, s.key),
+        deleteVacancy(s.ctx, s.vacancyId, s.body, s.key),
       ).rejects.toMatchObject({ status: 404 });
     });
   });
@@ -380,7 +390,7 @@ describe('vacancy deletion stored replay current authorization', () => {
       const s = await deleted(args);
       const before = await history(args, s.vacancyId);
       await expect(
-        deleteVacancy(s.ctx, s.vacancyId, body, randomUUID()),
+        deleteVacancy(s.ctx, s.vacancyId, s.body, randomUUID()),
       ).rejects.toMatchObject({ status: 404 });
       const stranger = await addUser(args, 'HEAD_RECRUITER', s.verticalId);
       const auth = await loadAuthContext(
@@ -392,7 +402,7 @@ describe('vacancy deletion stored replay current authorization', () => {
         deleteVacancy(
           { ...s.ctx, auth, identity: stranger.identity },
           s.vacancyId,
-          body,
+          s.body,
           s.key,
         ),
       ).rejects.toMatchObject({ status: 404 });

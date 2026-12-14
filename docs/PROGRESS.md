@@ -2,12 +2,12 @@
 
 ## ARCH-03-1 delete a vacancy with active applications — 2026-12-13
 
-- D152 clarification by owner, 2026-12-13: retained application history past `NEW` blocks deletion, including closed/completed or current `NEW` with historical max rank > 1. Preview, final submit check and server `canDelete` share the retained-history predicate; terminal-at-NEW rank 1 and previously soft-deleted rows do not block. Recruiter D13 403 and generic broad-reader 409 remain. Full-set stale baseline/retained locking and independent review remain open; this source change does not prove concurrent serialization.
+- D163/D164 (owner 2026-12-13): history past `NEW` blocks the delete; any application change after the preview, also hidden, gives 409 `STALE_STATE`. The preview returns a sealed `baseline` of every retained application; the delete locks the candidates of all of them, then the vacancy, then the applications, with no automatic retry. Real `mergeCandidates` races cover both orders against delete and close.
 - STORY-ARCH-03-1 (ARCH-03, D13, D152, D153, D158): «Видалити…» on the vacancy card and list preview; one choice for all («У кадровий резерв» or «Відхилити з причиною») or per application; one transaction with locks candidates → vacancy → applications; `VACANCY_DELETED` system reason (migration `0030`, not offered in forms).
-- A Recruiter decides only his own applications; readable ones he does not own are read-only and go to the pool; unreadable ones go to the pool with no count shown.
+- A Recruiter decides only their own applications; readable ones they do not own are read-only and go to the pool; unreadable ones go to the pool with no count shown.
 - Tests: integration for service, concurrency and close; unit for plan, authz and dialog; E2E `vacancy-delete.spec.ts` (desktop and phone); Newman cases; screenshots `97-*`.
 - Gap: the close write runs per application (about 7 statements each) inside one transaction, so a vacancy with very many applications deletes slowly.
-- Merge (PR #50) versus close and delete: an application whose candidate changed before the locks gives 409 `STALE_STATE` (delete retries first).
+- Gap: the baseline has no lifetime of its own; it stays valid while no application of the vacancy changes.
 
 ## C6b merge duplicates API — 2026-12-13
 

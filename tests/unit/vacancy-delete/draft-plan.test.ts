@@ -12,6 +12,7 @@ import {
 const person = (id: string) => ({ id, fullName: `Особа ${id}` });
 const preview: VacancyDeletePreview = {
   vacancyVersion: 7,
+  baseline: 'preview-baseline',
   rejectionReasons: [
     { code: 'DUPLICATE', label: 'Дублікат', requiresComment: false },
     { code: 'OTHER', label: 'Інше', requiresComment: true },
@@ -75,6 +76,7 @@ describe('vacancy delete draft [STORY-ARCH-03-1, D152]', () => {
   it('sends one decision per decidable application and echoes the read-only ones with their stored versions', () => {
     expect(toDeleteBody(preview, initialDraft())).toEqual({
       expectedVersion: 7,
+      baseline: 'preview-baseline',
       readOnlyApplications: [
         { applicationId: preview.applications[2]!.id, expectedVersion: 1 },
       ],

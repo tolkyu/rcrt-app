@@ -2830,6 +2830,12 @@
         "type": "object",
         "properties": {
           "vacancyVersion": { "type": "integer", "exclusiveMinimum": 0 },
+          "baseline": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque value from the delete preview. It covers every application of the vacancy, also the ones the caller cannot read. Send it back unchanged."
+          },
           "rejectionReasons": {
             "type": "array",
             "items": {
@@ -2875,7 +2881,12 @@
             }
           }
         },
-        "required": ["vacancyVersion", "rejectionReasons", "applications"],
+        "required": [
+          "vacancyVersion",
+          "baseline",
+          "rejectionReasons",
+          "applications"
+        ],
         "additionalProperties": false
       },
       "VacancyDeleted": {
@@ -2890,6 +2901,12 @@
             "type": "integer",
             "exclusiveMinimum": 0,
             "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          },
+          "baseline": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque value from the delete preview. It covers every application of the vacancy, also the ones the caller cannot read. Send it back unchanged."
           },
           "applications": {
             "type": "array",
@@ -2929,7 +2946,12 @@
             "description": "Every application the delete preview lists with `decidable: false`, with its stored version, so a change in a listed application is refused with 409 `STALE_STATE`. They go to the talent pool. Applications the caller cannot read are never listed here; they go to the pool too."
           }
         },
-        "required": ["expectedVersion", "applications", "readOnlyApplications"],
+        "required": [
+          "expectedVersion",
+          "baseline",
+          "applications",
+          "readOnlyApplications"
+        ],
         "additionalProperties": false
       },
       "VacancyDeleteDecision": {
@@ -9178,7 +9200,7 @@
     "/vacancies/{vacancyId}/delete-preview": {
       "get": {
         "operationId": "previewVacancyDelete",
-        "summary": "List what the delete dialog shows for a published vacancy (ARCH-03, D152): the `NEW` applications the caller can read, with the stored versions the delete must echo and `decidable` (true for an application the caller may close: all in the vertical for Admin and Head Recruiter, only owned ones for a Recruiter). Applications the caller cannot read are never counted or hinted at (VIS-02). 403 without the grant or, for a Recruiter, on a vacancy he did not initiate or one with an application past `NEW`; 404 for a vacancy the caller cannot read; 409 `VACANCY_HAS_ACTIVE_APPLICATIONS` when any application is past `NEW`, `VACANCY_IS_DRAFT` for a draft (use `DELETE /vacancies/{vacancyId}`)",
+        "summary": "List what the delete dialog shows for a published vacancy (ARCH-03, D152): the `NEW` applications the caller can read, with the stored versions the delete must echo `baseline` to send back with the delete, and `decidable` (true for an application the caller may close: all in the vertical for Admin and Head Recruiter, only owned ones for a Recruiter). Applications the caller cannot read are never counted or hinted at (VIS-02). 403 without the grant or, for a Recruiter, on a vacancy he did not initiate or one with an application past `NEW`; 404 for a vacancy the caller cannot read; 409 `VACANCY_HAS_ACTIVE_APPLICATIONS` when any application ever went past `NEW`, also a closed one (D163), `VACANCY_IS_DRAFT` for a draft (use `DELETE /vacancies/{vacancyId}`)",
         "tags": ["Vacancies"],
         "parameters": [
           {
@@ -9253,7 +9275,7 @@
     "/vacancies/{vacancyId}/delete": {
       "post": {
         "operationId": "deleteVacancy",
-        "summary": "Soft-delete a published vacancy and resolve its `NEW` applications in one transaction (ARCH-03, D13, D152). `applications` carries one decision for every listed application the caller may decide: `POOL` (closes it as `REJECTED` with the system reason `VACANCY_DELETED` «Вакансію видалено», so the candidate returns to the talent pool) or `REJECT` with an offered reason (T23). `readOnlyApplications` echoes the listed ones the caller may not decide (readable but not owned by a Recruiter); they go to the pool, and so do the ones the caller cannot read. Locks the candidates, then the vacancy, then the applications, like T01. Writes `application.stage_changed` and an audit row per application, decrements the `NEW` counters, then `vacancy.deleted` and one audit row. Afterwards the vacancy is 404 for everyone and its number is not reused. 400 `unknown_reason`/`required` at `body.applications.N.decision`; 403 without the grant, for a Recruiter on a vacancy he did not initiate or with an application past `NEW`, or for `REJECT` without the reject grant; 404 for a vacancy the caller cannot read; 409 `STALE_STATE` (the vacancy version, or the set or version of a listed application changed; a change in an application the caller cannot read is resolved inside the transaction), `VACANCY_HAS_ACTIVE_APPLICATIONS` (any application past `NEW`), `VACANCY_IS_DRAFT`, `IDEMPOTENCY_KEY_REUSED`; 429 after 30 writes per user per minute. A replay answers 200 with the stored result",
+        "summary": "Soft-delete a published vacancy and resolve its `NEW` applications in one transaction (ARCH-03, D13, D152). `applications` carries one decision for every listed application the caller may decide: `POOL` (closes it as `REJECTED` with the system reason `VACANCY_DELETED` «Вакансію видалено», so the candidate returns to the talent pool) or `REJECT` with an offered reason (T23). `readOnlyApplications` echoes the listed ones the caller may not decide (readable but not owned by a Recruiter); they go to the pool, and so do the ones the caller cannot read. `baseline` is the value from the delete preview and covers every application of the vacancy, also closed and unreadable ones (D164). Locks the candidates of all of them, then the vacancy, then the applications. Writes `application.stage_changed` and an audit row per application, decrements the `NEW` counters, then `vacancy.deleted` and one audit row. Afterwards the vacancy is 404 for everyone and its number is not reused. 400 `unknown_reason`/`required` at `body.applications.N.decision`; 403 without the grant, for a Recruiter on a vacancy he did not initiate or with an application that ever went past `NEW`, or for `REJECT` without the reject grant; 404 for a vacancy the caller cannot read; 409 `STALE_STATE` (the vacancy version changed, or any application of the vacancy appeared, changed or disappeared after the preview, also one the caller cannot read; the answer names nothing), `VACANCY_HAS_ACTIVE_APPLICATIONS` (any application that ever went past `NEW`, also a closed one, D163), `VACANCY_IS_DRAFT`, `IDEMPOTENCY_KEY_REUSED`; 429 after 30 writes per user per minute. A replay answers 200 with the stored result",
         "tags": ["Vacancies"],
         "parameters": [
           {

@@ -4512,6 +4512,7 @@
     "headers": { "Idempotency-Key": "newman-delete-vacancy-0001" },
     "body": {
       "expectedVersion": 1,
+      "baseline": "newman",
       "applications": [],
       "readOnlyApplications": []
     },
@@ -4526,6 +4527,7 @@
     "headers": { "Idempotency-Key": "newman-delete-vacancy-0002" },
     "body": {
       "expectedVersion": 1,
+      "baseline": "newman",
       "applications": [],
       "readOnlyApplications": []
     },
@@ -4540,6 +4542,7 @@
     "headers": { "Idempotency-Key": "newman-delete-vacancy-0003" },
     "body": {
       "expectedVersion": 1,
+      "baseline": "newman",
       "applications": [],
       "readOnlyApplications": []
     },
@@ -4554,6 +4557,7 @@
     "headers": { "Idempotency-Key": "newman-delete-vacancy-0004" },
     "body": {
       "expectedVersion": 1,
+      "baseline": "newman",
       "applications": [],
       "readOnlyApplications": []
     },
@@ -4568,6 +4572,7 @@
     "headers": { "Idempotency-Key": "newman-delete-vacancy-0005" },
     "body": {
       "expectedVersion": 1,
+      "baseline": "newman",
       "applications": [],
       "readOnlyApplications": []
     },
@@ -4582,6 +4587,7 @@
     "headers": { "Idempotency-Key": "newman-delete-vacancy-0006" },
     "body": {
       "expectedVersion": 1,
+      "baseline": "newman",
       "applications": [],
       "readOnlyApplications": []
     },
@@ -4596,6 +4602,7 @@
     "headers": { "Idempotency-Key": "newman-delete-vacancy-0007" },
     "body": {
       "expectedVersion": 1,
+      "baseline": "newman",
       "applications": [],
       "readOnlyApplications": []
     },
@@ -4610,6 +4617,7 @@
     "headers": { "Idempotency-Key": "newman-delete-vacancy-0008" },
     "body": {
       "expectedVersion": 1,
+      "baseline": "newman",
       "applications": [],
       "readOnlyApplications": [],
       "extra": true
@@ -4626,6 +4634,7 @@
     "headers": { "Idempotency-Key": "newman-delete-vacancy-0009" },
     "body": {
       "expectedVersion": 1,
+      "baseline": "newman",
       "applications": [
         {
           "applicationId": "00000000-0000-4000-8000-00000000a001",
@@ -4711,13 +4720,35 @@
   },
   {
     "operation": "deleteVacancy",
+    "name": "a delete without the preview baseline is refused",
+    "as": "head_recruiter_gambling",
+    "params": { "vacancyId": "{{vacancy_delete_id}}" },
+    "headers": { "Idempotency-Key": "newman-delete-vacancy-0010" },
+    "body": "{\"expectedVersion\":{{vacancy_delete_version}},\"applications\":[],\"readOnlyApplications\":[]}",
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "deleteVacancy",
+    "name": "a baseline that does not match is stale",
+    "as": "head_recruiter_gambling",
+    "params": { "vacancyId": "{{vacancy_delete_id}}" },
+    "headers": {
+      "Idempotency-Key": "newman-delete-vacancy-stale-{{vacancy_run}}"
+    },
+    "body": "{\"expectedVersion\":{{vacancy_delete_version}},\"baseline\":\"newman\",\"applications\":[],\"readOnlyApplications\":[]}",
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "deleteVacancy",
     "name": "the Head Recruiter deletes the throwaway vacancy",
     "as": "head_recruiter_gambling",
     "params": { "vacancyId": "{{vacancy_delete_id}}" },
     "headers": {
       "Idempotency-Key": "newman-delete-vacancy-done-{{vacancy_run}}"
     },
-    "body": "{\"expectedVersion\":{{vacancy_delete_version}},\"applications\":[],\"readOnlyApplications\":[]}",
+    "body": "{\"expectedVersion\":{{vacancy_delete_version}},\"baseline\":\"{{vacancy_delete_baseline}}\",\"applications\":[],\"readOnlyApplications\":[]}",
     "status": 200,
     "script": "vacancy-delete-done"
   },
@@ -4729,7 +4760,7 @@
     "headers": {
       "Idempotency-Key": "newman-delete-vacancy-done-{{vacancy_run}}"
     },
-    "body": "{\"expectedVersion\":{{vacancy_delete_version}},\"applications\":[],\"readOnlyApplications\":[]}",
+    "body": "{\"expectedVersion\":{{vacancy_delete_version}},\"baseline\":\"{{vacancy_delete_baseline}}\",\"applications\":[],\"readOnlyApplications\":[]}",
     "status": 200,
     "script": "vacancy-delete-done"
   },
@@ -4743,6 +4774,7 @@
     },
     "body": {
       "expectedVersion": 99,
+      "baseline": "newman",
       "applications": [],
       "readOnlyApplications": []
     },

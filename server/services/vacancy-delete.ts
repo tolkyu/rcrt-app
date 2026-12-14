@@ -51,7 +51,6 @@ import {
   findMaxStageRank,
   findVacancyForDelete,
   findVacancyDeleteReplay,
-  hasApplicationPastNew,
   listRetainedCandidateIds,
   lockCandidatesInOrder,
   lockRetainedApplications,

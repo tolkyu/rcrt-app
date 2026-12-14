@@ -41,6 +41,7 @@ const auth = (role: BuiltinRole, aal: 'aal1' | 'aal2' = 'aal2') =>
   });
 const body = {
   expectedVersion: 1,
+  baseline: 'baseline',
   applications: [],
   readOnlyApplications: [],
 };
