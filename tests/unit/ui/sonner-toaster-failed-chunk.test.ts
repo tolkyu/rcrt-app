@@ -44,6 +44,9 @@ describe('Toaster with a runtime chunk that fails to load [UI foundation F7]', (
     expect(region.textContent).toContain('Недостатньо прав для цієї дії.');
     expect(region.textContent).toContain('Зверніться до адміністратора.');
     expect(screen.queryByTestId('runtime')).toBeNull();
+    expect(region.className).toContain(
+      'bottom-[calc(var(--chrome-bottom)+var(--sticky-bar-bottom,0px)+var(--sticky-footer-bottom,0px)+12px)]',
+    );
     expect(unhandled).not.toHaveBeenCalled();
     process.off('unhandledRejection', unhandled);
   });
