@@ -17,6 +17,7 @@ const APP_CORE_MODULES = new Set(
     'components/ui/button.tsx',
     'lib/api-client.ts',
     'lib/utils.ts',
+    'lib/class-merge.ts',
     'lib/query-keys.ts',
     'lib/denial-log.ts',
     'components/ui/avatar.tsx',
