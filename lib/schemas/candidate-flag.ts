@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CONSENT_DATE_MIN } from './candidate-create';
+import { CONSENT_DATE_MIN } from '../candidate-options';
 import { multilineReason } from './reason';
 import { expectedVersion } from './vacancy';
 

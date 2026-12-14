@@ -22,6 +22,13 @@ export const CANDIDATE_SOURCE_CHANNELS = [
   'OTHER',
 ] as const;
 export const CANDIDATE_OPTIONS_MAX = 500;
+export const CANDIDATE_FULL_NAME_MIN = 2;
+export const CANDIDATE_FULL_NAME_MAX = 200;
+export const CANDIDATE_TEXT_MAX = 200;
+export const CANDIDATE_TAG_MAX = 30;
+export const CANDIDATE_TAGS_MAX = 20;
+export const CANDIDATE_PORTFOLIO_MAX = 5;
+export const CONSENT_DATE_MIN = '1900-01-01';
 export const CANDIDATE_EDIT_FIELDS = [
   'fullName',
   'email',
