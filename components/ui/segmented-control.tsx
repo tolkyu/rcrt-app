@@ -62,11 +62,11 @@ export function SegmentedControl({
   className?: string;
 }) {
   const [focused, setFocused] = useState<string | null>(null);
-  const tabStop =
-    focused ??
-    (options.some((option) => option.value === value)
-      ? value
-      : options[0]?.value);
+  const tabStop = (
+    options.find((option) => option.value === focused) ??
+    options.find((option) => option.value === value) ??
+    options[0]
+  )?.value;
 
   const select = (next: string) => {
     if (next !== value) onValueChange(next);

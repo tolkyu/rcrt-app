@@ -104,6 +104,22 @@ describe('cn with the narrowed class group table', () => {
     expect(mismatches(pairs())).toEqual([]);
   }, 120_000);
 
+  it('merges arbitrary values as the full table does', () => {
+    const tokens = [
+      ...['w-[10px]', 'w-2', 'h-[calc(100%-1px)]', 'h-4', 'p-[1px]', 'px-2'],
+      ...['text-[12px]', 'text-sm', 'text-[#123456]', 'text-red-500'],
+      ...['text-[color:var(--x)]', 'text-[length:var(--x)]'],
+      ...['bg-[#123456]', 'bg-white', 'border-[3px]', 'border-2'],
+      ...['border-[#123456]', 'border-border', 'rounded-[4px]', 'rounded-md'],
+      ...['grid-cols-[1fr_auto]', 'grid-cols-2', 'z-[5]', 'z-dialog'],
+    ];
+    function* pairs() {
+      for (const first of tokens)
+        for (const second of tokens) yield [first, second];
+    }
+    expect(mismatches(pairs())).toEqual([]);
+  });
+
   it('merges every class list written in the sources as the full table does', () => {
     const lists: string[] = [];
     for (let index = 0; index < utilities.length; index += 12) {
