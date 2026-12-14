@@ -1,5 +1,11 @@
 # PROGRESS
 
+## PERF-02 vacancy application list for a Recruiter — 2026-12-14
+
+- Causes: the correlated candidate-vertical subquery made the planner expect 86 rows instead of 3751, so it sorted the whole set; candidate visibility hashed all of the caller's applications to label 26 rows.
+- Fix, no index or migration: the page is picked in a subquery joined to `candidate`; visibility uses `candidateRowReadWhere` (per-row lookup). `candidateReadWhere` and the candidate list SQL are unchanged: the per-row form took 490 ms on the two-vertical Recruiter list.
+- 5 000 applications on one vacancy, Recruiter: active page 28 ms / 33 534 shared buffers before, 0.2 ms / 309 after; closed 10 ms / 2 584 before, 0.2 ms / 402 after. Old and new visibility are compared for every role in `vacancies-applications-scope-equivalence.test.ts`.
+
 ## ROLE-06-2 applications are open work — 2026-12-14
 
 - `GET /api/v1/users/{userId}/open-applications` (first 50 by age, total, eligible replacements) and `POST /api/v1/applications/reassign-owner` (1–50 items, one transaction, Idempotency-Key): owner only, `sourcer_id` never, version +1, event `application.owner_reassigned {from,to}`, reason on the purgeable side row and in the audit. Admin and the Head Recruiter of the vertical; self-benefit refused.

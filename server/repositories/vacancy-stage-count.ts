@@ -1,7 +1,7 @@
 import { and, eq, gt, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Stage } from '../authz/types';
 import type { DbExecutor } from '../db';
-import { application, vacancyStageCount } from '../db/schema';
+import { application, candidate, vacancyStageCount } from '../db/schema';
 
 export async function incrementStageCount(
   db: DbExecutor,
@@ -77,6 +77,7 @@ export async function countVisibleByStage(
   return db
     .select({ stage: application.stage, count: sql<number>`count(*)::integer` })
     .from(application)
+    .innerJoin(candidate, eq(candidate.id, application.candidateId))
     .where(
       and(
         eq(application.vacancyId, vacancyId),

@@ -50,7 +50,9 @@ describe('vacancy-only closed application reach [STORY-VAC-04-3]', () => {
       const vacancy = render(vacancyApplicationReadWhere(roleContext(role)));
       expect(vacancy.params).toEqual(canonical.params);
       expect(vacancy.sql).toContain('"application"."deleted_at" is null');
-      expect(vacancy.sql).toContain('cv.vertical_id');
+      expect(vacancy.sql).toContain(
+        '"application"."vertical_id" = "app"."candidate"."vertical_id"',
+      );
       expect(vacancy.sql).toContain('"application"."closed_at" is not null');
       expect(canonical.sql).not.toContain('closed_at');
       if (role === 'RECRUITER') {

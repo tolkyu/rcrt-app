@@ -7,7 +7,7 @@ import {
 } from '../../lib/schemas/vacancy-application';
 import { requirePermission } from '../authz/can';
 import {
-  candidateReadWhere,
+  candidateRowReadWhere,
   readsWholeVacancyApplications,
   vacancyApplicationReadWhere,
 } from '../authz/candidate-scope';
@@ -104,7 +104,7 @@ export async function listVacancyApplicationPage(
   const rows = await listVacancyApplications(ctx.db, {
     vacancyId: vacancy.id,
     scope: vacancyApplicationReadWhere(ctx.auth),
-    candidateReadable: candidateReadWhere(ctx.auth),
+    candidateReadable: candidateRowReadWhere(ctx.auth),
     state,
     cursor,
     limit: VACANCY_APPLICATION_PAGE_SIZE + 1,
