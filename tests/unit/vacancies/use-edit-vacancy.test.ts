@@ -85,6 +85,7 @@ const draft = (changes: Partial<VacancyDetail> = {}): VacancyDetail => ({
   canAssignRecruiters: false,
   canSetTeamLead: false,
   statusActions: [],
+  canDelete: false,
   needsMfa: false,
   ...changes,
 });
@@ -104,11 +105,9 @@ const STORED: ContentDocs = {
   descriptionDoc: doc('Опис'),
   requirementsDoc: null,
 };
-/** What the content GET answers; kept out of the ordered queue because the reload reads it in parallel with the draft. */
 let storedContent: ContentDocs = STORED;
 let contentVersion = 1;
 let contentRead: (() => Promise<Response>) | null = null;
-/** Stands in for the lazy «Опис»/«Вимоги» fields. */
 const content: { current: FormContentHandle | null } = { current: null };
 
 interface Probe {
@@ -149,7 +148,6 @@ function Harness({
     conditions: () => conditions,
     dirty: form.formState.isDirty,
   });
-  // Reads subscribe the form to the state the assertions look at.
   void form.formState.errors;
   return null;
 }
@@ -283,7 +281,6 @@ describe('useEditVacancy: what the form does after each answer [S3.3 review]', (
     await press('DRAFT');
     await waitFor(() => expect(current().edit.stale).toBe(true));
     expect(lastToast('warning')[1].id).toBe(`stale:vacancy:${ID}`);
-    // The alert above the form carries the explanation; the toast is the title alone.
     expect(lastToast('warning')[1].description).toBeUndefined();
     expect(current().form.getValues('location')).toBe('Харків');
 

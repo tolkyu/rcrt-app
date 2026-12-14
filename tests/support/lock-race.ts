@@ -1,11 +1,6 @@
 import type postgres from 'postgres';
 
-/**
- * Deterministic interleaving of a write with a competing committed change: a session holds a row lock and makes the
- * change, the write under test starts and queues behind the lock, and only then does the session commit.
- */
 export function createLockRace(owner: postgres.Sql, probe: postgres.Sql) {
-  /** Polls the server for a statement of the write queued behind the lock instead of guessing with sleeps. */
   async function waitForLockWait(statement: string) {
     const deadline = Date.now() + 10_000;
     for (;;) {
@@ -19,12 +14,11 @@ export function createLockRace(owner: postgres.Sql, probe: postgres.Sql) {
     }
   }
 
-  /** `lock` takes the row lock inside the session, `change` runs next, and `write` starts once the session holds the lock. */
   return async function raceWithLock<T>(
     lock: (tx: postgres.TransactionSql) => Promise<unknown>,
     change: (tx: postgres.TransactionSql) => Promise<void>,
     write: () => Promise<T>,
-    waitsOn: 'for share' | 'for update' = 'for share',
+    waitsOn: 'for share' | 'for update' | 'for no key update' = 'for share',
   ): Promise<T> {
     let locked: () => void = () => undefined;
     const holding = new Promise<void>((resolve) => {

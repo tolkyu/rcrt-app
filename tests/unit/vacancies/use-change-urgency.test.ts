@@ -64,6 +64,7 @@ const detail = (changes: Partial<VacancyDetail> = {}): VacancyDetail => ({
   canAssignRecruiters: false,
   canSetTeamLead: false,
   statusActions: [],
+  canDelete: false,
   needsMfa: false,
   ...changes,
 });
@@ -88,7 +89,6 @@ const reads = () =>
 const cached = () =>
   queryClient.getQueryData<VacancyDetail>(queryKeys.vacancy(ID));
 
-/** The card as the page reads it: the cache entry, so a rerender follows the optimistic flip. */
 function mount() {
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(NextIntlClientProvider, {

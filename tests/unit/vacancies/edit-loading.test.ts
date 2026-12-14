@@ -54,6 +54,7 @@ const draft = (): VacancyDetail => ({
   canAssignRecruiters: false,
   canSetTeamLead: false,
   statusActions: [],
+  canDelete: false,
   needsMfa: false,
 });
 
@@ -80,7 +81,6 @@ const session = (
     },
   }) as { auth: AuthContext };
 
-/** A Recruiter of the draft's vertical: the loading boundary only lends its heading to an author (same gate as the layout and the page). */
 const AUTHOR: readonly [PermissionCode, ResolvedGrant][] = [
   ['vacancy.create', grant([VERTICAL])],
   ['vacancy.self_assign', grant([VERTICAL])],

@@ -2713,6 +2713,7 @@
               "enum": ["HOLD", "RESUME", "CANCEL", "REOPEN"]
             }
           },
+          "canDelete": { "type": "boolean" },
           "needsMfa": { "type": "boolean" },
           "cancelReason": { "type": "string" }
         },
@@ -2746,6 +2747,7 @@
           "canAssignRecruiters",
           "canSetTeamLead",
           "statusActions",
+          "canDelete",
           "needsMfa"
         ]
       },
@@ -2823,6 +2825,160 @@
         "required": ["expectedVersion"],
         "additionalProperties": false,
         "description": "OPEN/ON_HOLD content only: omission keeps, null clears, a document replaces. Unknown keys are rejected. expectedVersion must match even for a no-op."
+      },
+      "VacancyDeletePreview": {
+        "type": "object",
+        "properties": {
+          "vacancyVersion": { "type": "integer", "exclusiveMinimum": 0 },
+          "baseline": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque value from the delete preview. It covers every application of the vacancy, also the ones the caller cannot read. Send it back unchanged."
+          },
+          "rejectionReasons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": { "type": "string" },
+                "label": { "type": "string" },
+                "requiresComment": { "type": "boolean" }
+              },
+              "required": ["code", "label", "requiresComment"],
+              "additionalProperties": false
+            }
+          },
+          "applications": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "version": { "type": "integer", "exclusiveMinimum": 0 },
+                "candidate": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "fullName": { "type": "string" }
+                  },
+                  "required": ["id", "fullName"],
+                  "additionalProperties": false
+                },
+                "owner": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "fullName": { "type": "string" }
+                  },
+                  "required": ["id", "fullName"],
+                  "additionalProperties": false
+                },
+                "decidable": { "type": "boolean" }
+              },
+              "required": ["id", "version", "candidate", "owner", "decidable"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "vacancyVersion",
+          "baseline",
+          "rejectionReasons",
+          "applications"
+        ],
+        "additionalProperties": false
+      },
+      "VacancyDeleted": {
+        "type": "object",
+        "properties": { "id": { "type": "string", "format": "uuid" } },
+        "required": ["id"]
+      },
+      "DeleteVacancy": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          },
+          "baseline": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Opaque value from the delete preview. It covers every application of the vacancy, also the ones the caller cannot read. Send it back unchanged."
+          },
+          "applications": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "applicationId": { "type": "string", "format": "uuid" },
+                "expectedVersion": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+                },
+                "decision": {
+                  "$ref": "#/components/schemas/VacancyDeleteDecision"
+                }
+              },
+              "required": ["applicationId", "expectedVersion", "decision"],
+              "additionalProperties": false
+            },
+            "description": "One decision for every application the delete preview lists with `decidable: true`, with its stored version."
+          },
+          "readOnlyApplications": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "applicationId": { "type": "string", "format": "uuid" },
+                "expectedVersion": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+                }
+              },
+              "required": ["applicationId", "expectedVersion"],
+              "additionalProperties": false
+            },
+            "description": "Every application the delete preview lists with `decidable: false`, with its stored version, so a change in a listed application is refused with 409 `STALE_STATE`. They go to the talent pool. Applications the caller cannot read are never listed here; they go to the pool too."
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "baseline",
+          "applications",
+          "readOnlyApplications"
+        ],
+        "additionalProperties": false
+      },
+      "VacancyDeleteDecision": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": { "action": { "type": "string", "enum": ["POOL"] } },
+            "required": ["action"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": { "type": "string", "enum": ["REJECT"] },
+              "reasonCode": {
+                "type": "string",
+                "maxLength": 60,
+                "pattern": "^[A-Z][A-Z0-9_]*$",
+                "description": "Code of an active rejection reason offered in the reject form. The code OTHER requires a comment (Q-118)."
+              },
+              "comment": { "type": "string", "maxLength": 500 }
+            },
+            "required": ["action", "reasonCode"],
+            "additionalProperties": false
+          }
+        ],
+        "description": "POOL closes the application with the system reason «Вакансію видалено» so the candidate returns to the talent pool; REJECT closes it with an offered rejection reason (T23)."
       },
       "PublishedVacancyUpdated": {
         "type": "object",
@@ -2990,11 +3146,6 @@
         "required": ["expectedVersion"],
         "additionalProperties": false,
         "description": "Partial update of the author’s own DRAFT: a missing key keeps the stored value, `null` clears an optional field. The vertical, the status and the author cannot be changed (unknown keys answer 400). A change of `teamLeadId` needs vacancy.team_lead.set, a change of `probationDays` needs vacancy.probation_length.set (403). A salary bound needs the currency and min ≤ max once merged with the stored values."
-      },
-      "VacancyDeleted": {
-        "type": "object",
-        "properties": { "id": { "type": "string", "format": "uuid" } },
-        "required": ["id"]
       },
       "ChangeVacancyStatus": {
         "oneOf": [
@@ -8976,6 +9127,195 @@
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/VacancyContent" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vacancies/{vacancyId}/delete-preview": {
+      "get": {
+        "operationId": "previewVacancyDelete",
+        "summary": "List what the delete dialog shows for a published vacancy (ARCH-03, D152): the `NEW` applications the caller can read, each with its stored version and `decidable` (true for an application the caller may close: all in the vertical for Admin and Head Recruiter, only owned ones for a Recruiter). The answer also has an opaque `baseline` of every application of the vacancy; the delete must send it back (D164). Applications the caller cannot read are never listed, counted or hinted at (VIS-02). 403 without the grant or, for a Recruiter, on a vacancy they did not initiate or one with an application that ever went past `NEW`; 404 for a vacancy the caller cannot read; 409 `VACANCY_HAS_ACTIVE_APPLICATIONS` when any application ever went past `NEW`, also a closed one (D163), `VACANCY_IS_DRAFT` for a draft (use `DELETE /vacancies/{vacancyId}`)",
+        "tags": ["Vacancies"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "vacancyId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VacancyDeletePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vacancies/{vacancyId}/delete": {
+      "post": {
+        "operationId": "deleteVacancy",
+        "summary": "Soft-delete a published vacancy and resolve its `NEW` applications in one transaction (ARCH-03, D13, D152). `applications` carries one decision for every listed application the caller may decide: `POOL` (closes it as `REJECTED` with the system reason `VACANCY_DELETED` «Вакансію видалено», so the candidate returns to the talent pool) or `REJECT` with an offered reason (T23). `readOnlyApplications` echoes the listed ones the caller may not decide (readable but not owned by a Recruiter); they go to the pool, and so do the ones the caller cannot read. `baseline` is the value from the delete preview and covers every application of the vacancy, also closed and unreadable ones (D164). Locks the candidates of all of them, then the vacancy, then the applications. Writes `application.stage_changed` and an audit row per application, decrements the `NEW` counters, then `vacancy.deleted` and one audit row. Afterwards the vacancy is 404 for everyone and its number is not reused. 400 `unknown_reason`/`required` at `body.applications.N.decision`; 403 without the grant, for a Recruiter on a vacancy he did not initiate or with an application that ever went past `NEW`, or for `REJECT` without the reject grant; 404 for a vacancy the caller cannot read; 409 `STALE_STATE` (the vacancy version changed, or any application of the vacancy appeared, changed or disappeared after the preview, also one the caller cannot read; the answer names nothing), `VACANCY_HAS_ACTIVE_APPLICATIONS` (any application that ever went past `NEW`, also a closed one, D163), `VACANCY_IS_DRAFT`, `IDEMPOTENCY_KEY_REUSED`; 429 after 30 writes per user per minute. A replay answers 200 with the stored result",
+        "tags": ["Vacancies"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "vacancyId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/DeleteVacancy" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VacancyDeleted" }
               }
             }
           },

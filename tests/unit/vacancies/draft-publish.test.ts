@@ -14,7 +14,6 @@ const POSITION = '3f1e2d3c-4b5a-4968-8776-655443322110';
 const ID = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
 const OTHER = '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e';
 
-// Wraps the real call so one test can make it throw: nothing inside it escapes as an exception.
 vi.mock('@/lib/vacancy-edit-submit', async (importOriginal) => {
   const actual: Record<string, unknown> & {
     submitEdit: typeof submitEdit;
@@ -54,6 +53,7 @@ const draft = (changes: Partial<VacancyDetail> = {}): VacancyDetail => ({
   canAssignRecruiters: false,
   canSetTeamLead: false,
   statusActions: [],
+  canDelete: false,
   needsMfa: false,
   ...changes,
 });
@@ -88,7 +88,6 @@ const json = (status: number, body: unknown) =>
 const problem = (status: number, code: string, errors: unknown[] = []) =>
   json(status, { code, errors });
 
-// The keys the list really uses: filters pass through `vacancyApiFilters`.
 const DRAFT_LIST = vacanciesQuery({
   status: 'DRAFT',
   vertical: VERTICAL,
@@ -380,7 +379,6 @@ describe('publishFromList [ux §6.4]', () => {
     );
     expect(snapshot(queryClient)).toBe(before);
     expect(hooks.restored).toHaveBeenCalledOnce();
-    // A refetch after the failure is taken as it is: the watch is gone.
     await queryClient.fetchQuery({
       queryKey: DRAFT_LIST,
       staleTime: 0,

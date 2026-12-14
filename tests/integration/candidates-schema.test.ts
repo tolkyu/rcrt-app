@@ -104,9 +104,9 @@ describe('migration 0017 reference data and metadata [ADR-021, DG-20, VIS-01]', 
     });
   });
 
-  it('installs the eight system rejection reasons', async () => {
+  it('installs the nine system rejection reasons, VACANCY_DELETED hidden from the reject form [D152]', async () => {
     const rows =
-      await db.admin`select code, requires_comment, is_system, is_active from app.rejection_reason order by sort_order`;
+      await db.admin`select code, requires_comment, is_system, is_active, offered_in_form from app.rejection_reason order by sort_order`;
     expect(rows.map((r) => r.code)).toEqual([
       'TL_DECLINED_PROFILE',
       'TL_INTERVIEW_FAILED',
@@ -116,8 +116,12 @@ describe('migration 0017 reference data and metadata [ADR-021, DG-20, VIS-01]', 
       'CANDIDATE_UNRESPONSIVE',
       'DUPLICATE',
       'OTHER',
+      'VACANCY_DELETED',
     ]);
     expect(rows.every((r) => r.is_system && r.is_active)).toBe(true);
+    expect(rows.filter((r) => !r.offered_in_form).map((r) => r.code)).toEqual([
+      'VACANCY_DELETED',
+    ]);
     expect(rows.filter((r) => r.requires_comment).map((r) => r.code)).toEqual([
       'OTHER',
     ]);

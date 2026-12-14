@@ -144,6 +144,38 @@ export async function addCandidate(
   return id;
 }
 
+export type StageValue = (typeof schema.application.$inferInsert)['stage'];
+
+export async function addApplication(
+  args: Args,
+  values: {
+    candidateId: string;
+    vacancyId: string;
+    verticalId: string;
+    positionId: string | null;
+    ownerId: string;
+    sourcerId: string;
+  } & Partial<typeof schema.application.$inferInsert>,
+) {
+  const now = args.ctx.clock.now();
+  const stage: StageValue = values.stage ?? 'NEW';
+  const [row] = await args.ctx.db
+    .insert(schema.application)
+    .values({
+      sourceType: 'DIRECT',
+      stageEnteredAt: now,
+      lastActivityAt: now,
+      maxStageReached: stage === 'NEW' ? 1 : 2,
+      ...(stage === 'REJECTED' || stage === 'WITHDRAWN'
+        ? { closedAt: now }
+        : {}),
+      ...(stage === 'REJECTED' ? { closedReasonCode: 'DUPLICATE' } : {}),
+      ...values,
+    })
+    .returning();
+  return row!;
+}
+
 export async function world(args: Args) {
   const verticalId = args.user.verticalId;
   const head = await addUser(args, 'HEAD_RECRUITER', verticalId);
