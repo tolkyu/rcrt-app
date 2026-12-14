@@ -2,6 +2,7 @@
 
 ## ARCH-03-1 delete a vacancy with active applications — 2026-12-13
 
+- D152 clarification by owner, 2026-12-13: retained application history past `NEW` blocks deletion, including closed/completed or current `NEW` with historical max rank > 1. Preview, final submit check and server `canDelete` share the retained-history predicate; terminal-at-NEW rank 1 and previously soft-deleted rows do not block. Recruiter D13 403 and generic broad-reader 409 remain. Full-set stale baseline/retained locking and independent review remain open; this source change does not prove concurrent serialization.
 - STORY-ARCH-03-1 (ARCH-03, D13, D152, D153, D158): «Видалити…» on the vacancy card and list preview; one choice for all («У кадровий резерв» or «Відхилити з причиною») or per application; one transaction with locks candidates → vacancy → applications; `VACANCY_DELETED` system reason (migration `0030`, not offered in forms).
 - A Recruiter decides only his own applications; readable ones he does not own are read-only and go to the pool; unreadable ones go to the pool with no count shown.
 - Tests: integration for service, concurrency and close; unit for plan, authz and dialog; E2E `vacancy-delete.spec.ts` (desktop and phone); Newman cases; screenshots `97-*`.

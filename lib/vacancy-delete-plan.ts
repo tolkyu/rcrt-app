@@ -67,6 +67,7 @@ export function toDeleteBody(
 ): DeleteVacancyInput {
   return {
     expectedVersion: preview.vacancyVersion,
+    baseline: preview.baseline,
     readOnlyApplications: readOnly(preview).map((application) => ({
       applicationId: application.id,
       expectedVersion: application.version,

@@ -477,36 +477,223 @@ describe('POST /api/v1/vacancies/{id}/delete over HTTP [STORY-ARCH-03-1, ARCH-03
     });
   });
 
-  it('lets a Head Recruiter delete a vacancy whose application past NEW is already closed', async () => {
-    await fixture.run(async (args) => {
-      const s = await scenario(args);
-      const candidateId = await addCandidate(args, {
-        verticalId: s.verticalId,
-        sourcerId: args.user.id,
+  it.each([
+    { stage: 'REJECTED', maxStageReached: 5, hidden: false },
+    { stage: 'WITHDRAWN', maxStageReached: 4, hidden: false },
+    { stage: 'PROBATION_PASSED', maxStageReached: 8, hidden: false },
+    { stage: 'PROBATION_FAILED', maxStageReached: 7, hidden: false },
+    { stage: 'NEW', maxStageReached: 4, hidden: false },
+    { stage: 'POLYGRAPH', maxStageReached: 5, hidden: false },
+    { stage: 'REJECTED', maxStageReached: 5, hidden: true },
+  ] as const)(
+    'historical guard blocks Admin and Head preview, submit and flag: $stage rank$maxStageReached hidden$hidden',
+    async ({ stage, maxStageReached, hidden }) => {
+      await fixture.run(async (args) => {
+        const s = await scenario(args);
+        const candidateId = await addCandidate(args, {
+          verticalId: s.verticalId,
+          sourcerId: args.user.id,
+        });
+        const historical = await addApplication(args, {
+          candidateId,
+          vacancyId: s.vacancyId,
+          verticalId: s.verticalId,
+          positionId: s.positionId,
+          ownerId: args.user.id,
+          sourcerId: args.user.id,
+          stage,
+          maxStageReached,
+          ...(stage === 'NEW' || stage === 'POLYGRAPH'
+            ? {}
+            : { closedAt: args.ctx.clock.now() }),
+        });
+        if (hidden)
+          await args.ctx.db
+            .update(schema.candidate)
+            .set({
+              deletedAt: args.ctx.clock.now(),
+              deletedBy: args.user.id,
+              deleteReason: 'fixture historical deletion',
+            })
+            .where(eq(schema.candidate.id, candidateId));
+        await recountStageCounts(args.ctx.db);
+        const before = {
+          vacancy: await storedVacancy(args, s.vacancyId),
+          historical: await applicationRow(args, historical.id),
+          first: await applicationRow(args, s.apps[0]!.id),
+          counters: await counts(args, s.vacancyId),
+          events: await eventTypes(args, s.vacancyId),
+          audit: await auditActions(args, [
+            s.vacancyId,
+            historical.id,
+            ...s.apps.map(({ id }) => id),
+          ]),
+        };
+        for (const identity of [s.head.identity, s.admin.identity]) {
+          const api = routes(args, identity);
+          const detail = vacancyDetailSchema.parse(
+            await (await api.detail(s.vacancyId)).json(),
+          );
+          expect(detail.canDelete).toBe(false);
+          const preview = await api.preview(s.vacancyId);
+          const removed = await api.remove(s.vacancyId, {
+            expectedVersion: 1,
+            applications: s.apps.map((app) => entry(app)),
+          });
+          for (const response of [preview, removed]) {
+            expect(response.status).toBe(409);
+            const failure: unknown = await response.json();
+            expect(failure).toMatchObject({
+              code: 'VACANCY_HAS_ACTIVE_APPLICATIONS',
+            });
+            const serialized = JSON.stringify(failure);
+            expect(serialized).not.toContain(historical.id);
+            expect(serialized).not.toContain(candidateId);
+            expect(serialized).not.toMatch(
+              /"(?:applications|count|hiddenCount|details)"/,
+            );
+          }
+        }
+        expect(await storedVacancy(args, s.vacancyId)).toEqual(before.vacancy);
+        expect(await applicationRow(args, historical.id)).toEqual(
+          before.historical,
+        );
+        expect(await applicationRow(args, s.apps[0]!.id)).toEqual(before.first);
+        expect(await counts(args, s.vacancyId)).toEqual(before.counters);
+        expect(await eventTypes(args, s.vacancyId)).toEqual(before.events);
+        expect(
+          await auditActions(args, [
+            s.vacancyId,
+            historical.id,
+            ...s.apps.map(({ id }) => id),
+          ]),
+        ).toEqual(before.audit);
       });
-      const closed = await addApplication(args, {
-        candidateId,
-        vacancyId: s.vacancyId,
-        verticalId: s.verticalId,
-        positionId: s.positionId,
-        ownerId: args.user.id,
-        sourcerId: args.user.id,
-        stage: 'REJECTED',
-        maxStageReached: 5,
+    },
+  );
+
+  it.each(['REJECTED', 'WITHDRAWN'] as const)(
+    'historical guard allows terminal at NEW rank1: %s for Admin and Head',
+    async (stage) => {
+      for (const role of ['HEAD_RECRUITER', 'ADMIN'] as const)
+        await fixture.run(async (args) => {
+          const s = await scenario(args);
+          const candidateId = await addCandidate(args, {
+            verticalId: s.verticalId,
+            sourcerId: args.user.id,
+          });
+          const closed = await addApplication(args, {
+            candidateId,
+            vacancyId: s.vacancyId,
+            verticalId: s.verticalId,
+            positionId: s.positionId,
+            ownerId: args.user.id,
+            sourcerId: args.user.id,
+            stage,
+            maxStageReached: 1,
+          });
+          await recountStageCounts(args.ctx.db);
+          const before = await applicationRow(args, closed.id);
+          const api = routes(
+            args,
+            role === 'ADMIN' ? s.admin.identity : s.head.identity,
+          );
+          expect(
+            vacancyDetailSchema.parse(
+              await (await api.detail(s.vacancyId)).json(),
+            ).canDelete,
+          ).toBe(true);
+          expect((await api.preview(s.vacancyId)).status).toBe(200);
+          expect(
+            (
+              await api.remove(s.vacancyId, {
+                expectedVersion: 1,
+                applications: s.apps.map((app) => entry(app)),
+              })
+            ).status,
+          ).toBe(200);
+          expect(await applicationRow(args, closed.id)).toEqual(before);
+        });
+    },
+  );
+
+  it('historical guard excludes previously soft-deleted pastNEW rows for Admin and Head', async () => {
+    for (const role of ['HEAD_RECRUITER', 'ADMIN'] as const)
+      await fixture.run(async (args) => {
+        const s = await scenario(args);
+        const candidateId = await addCandidate(args, {
+          verticalId: s.verticalId,
+          sourcerId: args.user.id,
+        });
+        const historical = await addApplication(args, {
+          candidateId,
+          vacancyId: s.vacancyId,
+          verticalId: s.verticalId,
+          positionId: s.positionId,
+          ownerId: args.user.id,
+          sourcerId: args.user.id,
+          stage: 'REJECTED',
+          maxStageReached: 5,
+          deletedAt: args.ctx.clock.now(),
+          deletedBy: args.user.id,
+          deleteReason: 'fixture historical deletion',
+        });
+        const before = await applicationRow(args, historical.id);
+        await recountStageCounts(args.ctx.db);
+        const api = routes(
+          args,
+          role === 'ADMIN' ? s.admin.identity : s.head.identity,
+        );
+        expect(
+          vacancyDetailSchema.parse(
+            await (await api.detail(s.vacancyId)).json(),
+          ).canDelete,
+        ).toBe(true);
+        expect((await api.preview(s.vacancyId)).status).toBe(200);
+        expect(
+          (
+            await api.remove(s.vacancyId, {
+              expectedVersion: 1,
+              applications: s.apps.map((app) => entry(app)),
+            })
+          ).status,
+        ).toBe(200);
+        expect(await applicationRow(args, historical.id)).toEqual(before);
       });
-      await recountStageCounts(args.ctx.db);
-      const api = routes(args, s.head.identity);
-      expect((await api.preview(s.vacancyId)).status).toBe(200);
-      const done = await api.remove(s.vacancyId, {
-        expectedVersion: 1,
-        applications: s.apps.map((app) => entry(app)),
+  });
+
+  it('historical guard rechecks returned-to-NEW history after a successful preview', async () => {
+    for (const role of ['HEAD_RECRUITER', 'ADMIN'] as const)
+      await fixture.run(async (args) => {
+        const s = await scenario(args);
+        const api = routes(
+          args,
+          role === 'ADMIN' ? s.admin.identity : s.head.identity,
+        );
+        expect((await api.preview(s.vacancyId)).status).toBe(200);
+        const first = s.apps[0]!;
+        await args.ctx.db
+          .update(schema.application)
+          .set({ maxStageReached: 4, version: 2 })
+          .where(eq(schema.application.id, first.id));
+        expect(
+          (
+            await api.remove(s.vacancyId, {
+              expectedVersion: 1,
+              applications: s.apps.map((app) => entry(app)),
+            })
+          ).status,
+        ).toBe(409);
+        expect(await applicationRow(args, first.id)).toMatchObject({
+          stage: 'NEW',
+          maxStageReached: 4,
+          version: 2,
+        });
+        expect((await storedVacancy(args, s.vacancyId)).deletedAt).toBeNull();
+        expect(await counts(args, s.vacancyId)).toEqual({ NEW: 2 });
+        expect(await eventTypes(args, s.vacancyId)).toEqual([]);
+        expect(await auditActions(args, [s.vacancyId, first.id])).toEqual([]);
       });
-      expect(done.status).toBe(200);
-      expect(await applicationRow(args, closed.id)).toMatchObject({
-        version: 1,
-        closedReasonCode: 'DUPLICATE',
-      });
-    });
   });
 
   it('offers the delete control only where the delete would not be refused', async () => {
@@ -594,6 +781,10 @@ describe('POST /api/v1/vacancies/{id}/delete over HTTP [STORY-ARCH-03-1, ARCH-03
         stage: 'REJECTED',
       });
       const api = routes(args, args.identity);
+      expect(
+        vacancyDetailSchema.parse(await (await api.detail(vacancyId)).json())
+          .canDelete,
+      ).toBe(false);
       expect((await api.preview(vacancyId)).status).toBe(403);
       expect(
         (await api.remove(vacancyId, { expectedVersion: 1, applications: [] }))
