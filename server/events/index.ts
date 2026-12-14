@@ -143,6 +143,10 @@ export const EVENT_PAYLOADS = {
     })
     .strict()
     .refine((value) => value.from !== value.to),
+  'application.owner_reassigned': z
+    .object({ from: id, to: id })
+    .strict()
+    .refine((value) => value.from !== value.to),
   'candidate.updated': z
     .object({ fields: z.array(z.enum(CANDIDATE_EDIT_FIELDS)).min(1) })
     .strict(),

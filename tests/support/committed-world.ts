@@ -108,7 +108,7 @@ export async function committedWorld() {
   const addApplication = async (
     candidateId: string,
     vacancyId: string,
-    ownerId = recruiterId,
+    ownerId: string = recruiterId,
   ) => {
     const [row] = await adminDb
       .insert(schema.application)

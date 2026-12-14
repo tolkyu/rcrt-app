@@ -28,6 +28,7 @@ import {
 import { ApiError } from '@/lib/api-client';
 import { settingsVerticalsQuery } from '@/lib/queries/settings';
 import {
+  openApplicationsQuery,
   settingsUsersKey as usersKey,
   updateUserRolesRequest,
   useAdoptUserVersion,
@@ -40,14 +41,19 @@ import {
   roleAssignmentKey,
   type RoleAssignmentRef,
 } from '@/lib/role-diff';
-import { isAdminAssignment, sortRoles, type RoleView } from '@/lib/roles';
+import {
+  isAdminAssignment,
+  isSourcerAssignment,
+  sortRoles,
+  type RoleView,
+} from '@/lib/roles';
 import type { UserDetail, UserPage, UserStatus } from '@/lib/schemas/user';
 import { toast } from '@/lib/toast';
 import { useNestedDialog } from './invite-dialog-behaviour';
+import { OpenApplicationsSection } from './open-applications-section';
 import { RoleChips } from './role-chips';
 import { RoleMatrix, parseRoleKey, roleKey } from './role-matrix';
 
-/** Without roles a never-activated user's invite cannot be accepted (ROLE-05-2), so the warning differs. */
 const INVITEE_STATUSES = new Set<UserStatus>([
   'INVITED',
   'INVITE_EXPIRED',
@@ -71,10 +77,6 @@ const withUserRoles = (
     })),
   };
 
-/**
- * «Змінити ролі» (STORY-ROLE-01-1/01-2, wireframe §1.4): prefilled matrix, live «Буде додано/знято»,
- * removals confirmed first. Chips in the card update optimistically and roll back on any error.
- */
 export function EditRolesDialog({
   detail,
   isSelf,
@@ -106,7 +108,6 @@ export function EditRolesDialog({
   const addedId = `${errorId}-added`;
   const removedId = `${errorId}-removed`;
   const submitRef = useRef<HTMLButtonElement>(null);
-  /** The card behind updates optimistically, so the dialog keeps the set and version it opened with. */
   const [initial] = useState<readonly Assignment[]>(() =>
     detail.roles.map((r) => ({
       role: r.role,
@@ -160,6 +161,19 @@ export function EditRolesDialog({
   );
   const { added, removed } = diffRoleAssignments(initial, next);
   const changed = added.length > 0 || removed.length > 0;
+  const losesSourcing = removed.some(isSourcerAssignment);
+  const openApplications = useQuery({
+    ...openApplicationsQuery(
+      detail.id,
+      next
+        .filter(isSourcerAssignment)
+        .flatMap(({ verticalId }) => (verticalId ? [verticalId] : [])),
+    ),
+    enabled: losesSourcing,
+  });
+  const blocked =
+    losesSourcing &&
+    (openApplications.isLoading || (openApplications.data?.total ?? 0) > 0);
   const holdsAdmin = initial.some(isAdminAssignment);
   const adminLock = !holdsAdmin
     ? null
@@ -242,7 +256,6 @@ export function EditRolesDialog({
         failure instanceof ApiError &&
         (failure.status === 409 || failure.status === 404)
       ) {
-        // D45 refusals and lost races: the card is stale, so the dialog closes and the card refetches.
         toast.error(
           failure.code === 'SELF_ADMIN_REMOVAL'
             ? tMatrix('selfAdminLocked')
@@ -277,7 +290,7 @@ export function EditRolesDialog({
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (pending || !changed) return;
+    if (pending || !changed || blocked) return;
     if (removed.length > 0) return setConfirming(true);
     save.mutate(next);
   };
@@ -363,7 +376,12 @@ export function EditRolesDialog({
                 </p>
               )}
             </div>
-            {/* Pinned in the scrolling mobile sheet (wireframe §1.9); the negative offset cancels the sheet's bottom padding so no content shows below. */}
+            {losesSourcing && (
+              <OpenApplicationsSection
+                userId={detail.id}
+                query={openApplications}
+              />
+            )}
             <div className="border-border bg-surface sticky -bottom-[max(1.5rem,env(safe-area-inset-bottom))] -mx-6 -mb-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-col gap-2 border-t px-6 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end md:static md:m-0 md:border-t-0 md:p-0">
               <Button
                 type="button"
@@ -378,7 +396,7 @@ export function EditRolesDialog({
                 ref={submitRef}
                 type="submit"
                 className="h-12 sm:h-10"
-                disabled={pending || !changed}
+                disabled={pending || !changed || blocked}
                 aria-busy={pending}
               >
                 {pending ? tCommon('saving') : t('submit')}

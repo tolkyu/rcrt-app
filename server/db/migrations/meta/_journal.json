@@ -211,6 +211,13 @@
       "when": 1797270708504,
       "tag": "0031_vacancy_application_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797270709504,
+      "tag": "0032_application_reassign_owner",
+      "breakpoints": true
     }
   ]
 }

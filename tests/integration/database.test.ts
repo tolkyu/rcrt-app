@@ -779,6 +779,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       'application.closed_by|app_rw|UPDATE',
       'application.closed_reason_code|app_rw|UPDATE',
       'application.last_activity_at|app_rw|UPDATE',
+      'application.owner_id|app_rw|UPDATE',
       'application.stage_entered_at|app_rw|UPDATE',
       'application.stage|app_rw|UPDATE',
       'application.updated_at|app_rw|UPDATE',

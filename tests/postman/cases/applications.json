@@ -415,5 +415,260 @@
         "code": "unrecognized_keys"
       }
     ]
+  },
+  {
+    "operation": "listOpenApplicationsOfUser",
+    "params": {
+      "userId": "541bc952-dc42-4f9d-ac76-9647c25a9bc6"
+    },
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "listOpenApplicationsOfUser",
+    "params": {
+      "userId": "541bc952-dc42-4f9d-ac76-9647c25a9bc6"
+    },
+    "name": "Finance has no application access",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listOpenApplicationsOfUser",
+    "params": {
+      "userId": "541bc952-dc42-4f9d-ac76-9647c25a9bc6"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "listOpenApplicationsOfUser",
+    "params": {
+      "userId": "541bc952-dc42-4f9d-ac76-9647c25a9bc6"
+    },
+    "name": "HR cannot list open work",
+    "as": "hr",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listOpenApplicationsOfUser",
+    "params": {
+      "userId": "541bc952-dc42-4f9d-ac76-9647c25a9bc6"
+    },
+    "name": "Team Lead cannot list open work",
+    "as": "tl_vasyl",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listOpenApplicationsOfUser",
+    "params": {
+      "userId": "00000000-0000-4000-8000-000000000000"
+    },
+    "name": "an unknown user is 404",
+    "as": "admin",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listOpenApplicationsOfUser",
+    "params": {
+      "userId": "541bc952-dc42-4f9d-ac76-9647c25a9bc6"
+    },
+    "name": "Admin lists the open applications of a Recruiter",
+    "as": "admin",
+    "status": 200
+  },
+  {
+    "operation": "listOpenApplicationsOfUser",
+    "params": {
+      "userId": "541bc952-dc42-4f9d-ac76-9647c25a9bc6"
+    },
+    "name": "the Head Recruiter of the vertical lists them in advance",
+    "as": "head_recruiter_gambling",
+    "status": 200
+  },
+  {
+    "operation": "listOpenApplicationsOfUser",
+    "params": {
+      "userId": "541bc952-dc42-4f9d-ac76-9647c25a9bc6"
+    },
+    "query": {
+      "keepVerticalIds": "x"
+    },
+    "name": "junk kept verticals are a field error",
+    "as": "admin",
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "reassignApplicationOwners",
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-reassign-owner-0001"
+    },
+    "body": {
+      "reason": "Передача кандидатур",
+      "items": [
+        {
+          "applicationId": "00000000-0000-4000-8000-00000000a001",
+          "ownerId": "56fc41bc-8a96-4312-a8f4-2fd091d14986",
+          "expectedVersion": 1
+        }
+      ]
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "reassignApplicationOwners",
+    "name": "Finance has no application access",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-reassign-owner-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "reassignApplicationOwners",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-reassign-owner-0003"
+    },
+    "body": {
+      "reason": "Передача кандидатур",
+      "items": [
+        {
+          "applicationId": "00000000-0000-4000-8000-00000000a001",
+          "ownerId": "56fc41bc-8a96-4312-a8f4-2fd091d14986",
+          "expectedVersion": 1
+        }
+      ]
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "reassignApplicationOwners",
+    "name": "HR cannot reassign",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-reassign-owner-0004"
+    },
+    "body": {
+      "reason": "Передача кандидатур",
+      "items": [
+        {
+          "applicationId": "00000000-0000-4000-8000-00000000a001",
+          "ownerId": "56fc41bc-8a96-4312-a8f4-2fd091d14986",
+          "expectedVersion": 1
+        }
+      ]
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "reassignApplicationOwners",
+    "name": "Team Lead cannot reassign",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-reassign-owner-0005"
+    },
+    "body": {
+      "reason": "Передача кандидатур",
+      "items": [
+        {
+          "applicationId": "00000000-0000-4000-8000-00000000a001",
+          "ownerId": "56fc41bc-8a96-4312-a8f4-2fd091d14986",
+          "expectedVersion": 1
+        }
+      ]
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "reassignApplicationOwners",
+    "name": "an unknown application is 404",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-reassign-owner-0006"
+    },
+    "body": {
+      "reason": "Передача кандидатур",
+      "items": [
+        {
+          "applicationId": "00000000-0000-4000-8000-00000000a001",
+          "ownerId": "56fc41bc-8a96-4312-a8f4-2fd091d14986",
+          "expectedVersion": 1
+        }
+      ]
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "reassignApplicationOwners",
+    "name": "the reason is required",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reassign-owner-0007"
+    },
+    "body": {
+      "reason": " ",
+      "items": [
+        {
+          "applicationId": "00000000-0000-4000-8000-00000000a001",
+          "ownerId": "56fc41bc-8a96-4312-a8f4-2fd091d14986",
+          "expectedVersion": 1
+        }
+      ]
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.reason",
+        "code": "too_small"
+      }
+    ]
+  },
+  {
+    "operation": "reassignApplicationOwners",
+    "name": "a client-set sourcer is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reassign-owner-0008"
+    },
+    "body": {
+      "reason": "Передача кандидатур",
+      "items": [
+        {
+          "applicationId": "00000000-0000-4000-8000-00000000a001",
+          "ownerId": "56fc41bc-8a96-4312-a8f4-2fd091d14986",
+          "expectedVersion": 1,
+          "sourcerId": "56fc41bc-8a96-4312-a8f4-2fd091d14986"
+        }
+      ]
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.items.0",
+        "code": "unrecognized_keys"
+      }
+    ]
   }
 ]
