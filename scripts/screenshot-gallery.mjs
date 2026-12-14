@@ -1950,7 +1950,7 @@ groups2.push(
 groups2.push({
   screen: 'Кандидати на картці вакансії',
   role: 'Керівник рекрутингу',
-  roles: ['Керівник рекрутингу'],
+  roles: ['Керівник рекрутингу', 'Тімлід'],
   states: [
     [
       'candidates',
@@ -1967,13 +1967,21 @@ groups2.push({
       'Кандидатур немає: порожній стан і воронка без чисел',
       ['desktop-light', 'mobile-light'],
     ],
-  ].map(([state, heading, variants]) => ({
-    file: `97-head-recruiter-vacancy-card-${state}`,
-    label: 'Керівник рекрутингу',
-    dir: VAC,
-    heading,
-    variants,
-  })),
+  ]
+    .map(([state, heading, variants]) => ({
+      file: `97-head-recruiter-vacancy-card-${state}`,
+      label: 'Керівник рекрутингу',
+      dir: VAC,
+      heading,
+      variants,
+    }))
+    .concat({
+      file: '97-team-lead-vacancy-card-candidates',
+      label: 'Тімлід',
+      dir: VAC,
+      heading: 'Власна вакансія на телефоні: кандидатури з етапу «У тімліда»',
+      variants: ['mobile-light', 'mobile-dark'],
+    }),
 });
 
 mkdirSync('screenshots/latest', { recursive: true });

@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { z } from 'zod';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import {
   vacancyApplicationPageSchema,
   vacancyApplicationQuerySchema,
@@ -304,6 +305,25 @@ describe('native vacancy application scope and counts', () => {
       );
     },
   );
+  it('Head Recruiter stage counts equal the listed rows of each stage', async () => {
+    const ctx = context('head');
+    const [counts, page] = await Promise.all([
+      getVacancyStageCounts(ctx, world.v.assignedOpen),
+      listVacancyApplicationPage(ctx, world.v.assignedOpen, {
+        state: 'active',
+      }),
+    ]);
+    expect(page.nextCursor).toBeNull();
+    expect(counts.stages.map(({ stage, count }) => [stage, count])).toEqual(
+      ACTIVE_APPLICATION_STAGES.map((stage) => [
+        stage,
+        page.items.filter((item) => item.stage === stage).length,
+      ]),
+    );
+    expect(counts.stages.map(({ count }) => count)).toEqual([
+      2, 0, 1, 0, 1, 0, 1,
+    ]);
+  });
   it('Head HR retains the same reached-polygraph row/count floor', async () => {
     expect(
       (await all(context('hr', 'aal2', undefined, 'HEAD_HR')))
