@@ -5,8 +5,10 @@ import {
   useQuery,
   type QueryKey,
 } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import {
   MAX_SELECTABLE_APPLICATIONS,
@@ -46,9 +48,9 @@ function CandidateCardBody({
   requestedApplication,
   onApplicationChange,
   refresh,
-  actions,
 }: CandidateCardViewProps) {
   const t = useTranslations('candidates.card');
+  const tActions = useTranslations('candidates.actions');
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [tab, setTab] = useState<CardTab>('info');
   const [chosen, setChosen] = useState<string | null>(null);
@@ -131,7 +133,18 @@ function CandidateCardBody({
 
   return (
     <div ref={root} className="flex min-w-0 flex-col gap-6">
-      <CandidateCardHeader card={capped} actions={actions} />
+      <CandidateCardHeader
+        card={capped}
+        actions={
+          data.canEdit && (
+            <Button asChild variant="outline" className="h-11">
+              <Link href={`/candidates/${data.id}/edit`}>
+                {tActions('edit')}
+              </Link>
+            </Button>
+          )
+        }
+      />
       <SegmentedControl
         aria-label={t('title')}
         className="lg:hidden"
@@ -172,7 +185,6 @@ export interface CandidateCardViewProps {
   requestedApplication?: string | readonly string[] | null;
   onApplicationChange?: (applicationId: string) => void;
   refresh: () => void | Promise<void>;
-  actions?: ReactNode;
 }
 
 export function CandidateCardView(props: CandidateCardViewProps) {

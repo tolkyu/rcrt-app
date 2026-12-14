@@ -48,6 +48,7 @@ const card = candidateCardSchema.parse({
   id: ID,
   publicNo: '1',
   version: 1,
+  canEdit: false,
   fullName: NAME,
   currentTitle: null,
   currentCompany: null,
@@ -85,7 +86,6 @@ const mocks = vi.hoisted(() => ({
   caches: [] as Map<string, unknown>[],
   granted: true,
   guard: vi.fn(),
-  editable: vi.fn(),
 }));
 
 vi.mock('react', async (load) => {
@@ -153,10 +153,6 @@ vi.mock('@/server/services/candidate-card', () => ({
   getCandidateHistory: (...args: unknown[]) => mocks.history(...args),
 }));
 
-vi.mock('@/server/services/candidate-form', () => ({
-  getCandidateForEdit: (...args: unknown[]) => mocks.editable(...args),
-}));
-
 type Params = { params: Promise<{ candidateId: string }> };
 const params = (candidateId = ID): Params => ({
   params: Promise.resolve({ candidateId }),
@@ -192,7 +188,6 @@ beforeEach(() => {
   for (const store of mocks.caches) store.clear();
   mocks.path.value = null;
   mocks.granted = true;
-  mocks.editable.mockResolvedValue(null);
   mocks.card.mockResolvedValue(card);
   mocks.history.mockResolvedValue(history);
   mocks.server = makeQueryClient(null);
@@ -392,21 +387,6 @@ describe('candidate card route [CAND-04-2, VIS-02, D144]', () => {
     ).toBeTruthy();
     expect(mocks.fetch).not.toHaveBeenCalled();
     expect(mocks.refresh).not.toHaveBeenCalled();
-    client.clear();
-  });
-
-  it.each([
-    ['offers «Редагувати» when the server lets the caller edit', { id: ID }, 1],
-    ['offers no edit entry otherwise', null, 0],
-  ] as const)('%s [STORY-CAND-01-2]', async (_label, editable, links) => {
-    mocks.editable.mockResolvedValue(editable);
-    const page = await decide();
-    const tree = await CandidatesLayout({ children: page });
-    const client = makeQueryClient(null);
-    render(createElement(QueryClientProvider, { client }, tree));
-    await screen.findByRole('heading', { level: 1, name: NAME });
-    const found = document.querySelectorAll(`a[href="/candidates/${ID}/edit"]`);
-    expect(found).toHaveLength(links);
     client.clear();
   });
 });

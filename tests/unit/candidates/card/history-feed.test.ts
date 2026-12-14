@@ -38,6 +38,7 @@ const card = candidateCardSchema.parse({
   id: ID,
   publicNo: '1',
   version: 1,
+  canEdit: false,
   fullName: 'Private candidate',
   currentTitle: null,
   currentCompany: null,

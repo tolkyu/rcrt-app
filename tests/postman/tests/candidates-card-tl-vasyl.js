@@ -4,6 +4,7 @@ pm.test(
   () => {
     pm.expect(Object.keys(card).sort()).to.deep.equal([
       'applications',
+      'canEdit',
       'currentCompany',
       'currentTitle',
       'expectedSalary',
@@ -41,4 +42,7 @@ pm.test('his one application, on probation', () => {
   pm.expect(card.applications[0].closedAt).to.equal(null);
   pm.expect(card.applications[0].probation.length).to.equal(90);
   pm.expect(card.applications[0].probation.day).to.be.a('number');
+});
+pm.test('a Team Lead may not edit (D159)', () => {
+  pm.expect(card.canEdit).to.equal(false);
 });

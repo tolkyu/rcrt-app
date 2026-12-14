@@ -87,9 +87,7 @@ export async function createCandidate(
     headers: { 'Idempotency-Key': key },
     schema: candidateCardSchema,
   });
-  queryClient
-    .invalidateQueries({ queryKey: queryKeys.candidatesAll() })
-    .catch(() => undefined);
+  refreshNamed(queryClient);
   return card;
 }
 
@@ -103,8 +101,32 @@ export async function updateCandidate(
     body,
     schema: candidateCardSchema,
   });
-  for (const queryKey of [queryKeys.candidate(id), queryKeys.candidatesAll()])
+  queryClient
+    .invalidateQueries({ queryKey: queryKeys.candidate(id) })
+    .catch(() => undefined);
+  refreshNamed(queryClient);
+  queryClient
+    .invalidateQueries({
+      predicate: ({ queryKey }) =>
+        queryKey[0] === queryKeys.vacancyAll()[0] &&
+        queryKey[2] === 'applications',
+    })
+    .catch(() => undefined);
+}
+
+function refreshNamed(queryClient: QueryClient) {
+  for (const queryKey of [
+    queryKeys.candidatesAll(),
+    queryKeys.globalSearchAll(),
+  ])
     queryClient.invalidateQueries({ queryKey }).catch(() => undefined);
+}
+
+export async function readCandidateVersion(id: string) {
+  const card = await apiRequest(`/candidates/${id}`, {
+    schema: candidateCardSchema,
+  });
+  return card.version;
 }
 
 export function patchIsStored(
