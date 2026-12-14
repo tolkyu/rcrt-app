@@ -1753,9 +1753,7 @@
       "applicationOption": "{number} · {title}",
       "applicationWithStage": "{number} · {title} · {stage}",
       "noApplications": "Немає доступних кандидатур",
-      "pool": {
-        "empty": "Кандидат у кадровому резерві"
-      },
+      "pool": { "empty": "Кандидат у кадровому резерві" },
       "vacancy": "Вакансія",
       "source": "Джерело",
       "owner": "Відповідальний",
@@ -1822,10 +1820,7 @@
         "summary": "Опис",
         "unknown": "Інше поле"
       },
-      "fileKinds": {
-        "CV": "Резюме",
-        "OTHER": "Інший файл"
-      },
+      "fileKinds": { "CV": "Резюме", "OTHER": "Інший файл" },
       "events": {
         "applicationCreated": "Створено кандидатуру",
         "applicationCreatedDIRECT": "Кандидатуру створено напряму",

@@ -17,6 +17,11 @@ function useRevealed() {
   return ref;
 }
 
+export function VerticalGoneAlert() {
+  const t = useTranslations('candidates.form');
+  return <FormAlert>{t('verticalUnavailable')}</FormAlert>;
+}
+
 export function ExactDuplicateAlert({
   candidateId,
 }: {

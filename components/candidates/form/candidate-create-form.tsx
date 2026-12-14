@@ -2,43 +2,18 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { FormPageLayout } from '@/components/ui/form-page-layout';
 import { FORM_COLUMN_WIDTH } from '@/components/ui/form-rail';
-import { FormAlert } from '@/components/vacancies/form-alert';
 import { emptyCandidateForm } from '@/lib/candidate-form';
 import { VACANCY_SALARY_CURRENCIES } from '@/lib/vacancy-options';
 import type { SourcerOption } from '@/server/services/candidate-form';
-import {
-  ExactDuplicateAlert,
-  PossibleDuplicatesPanel,
-} from './candidate-duplicate-notices';
 import { CandidateFormFields } from './candidate-form-fields';
 import { CandidateFormFooter } from './candidate-form-footer';
-import { CandidateFormSummary } from './candidate-form-summary';
 import { CandidateIdentityFields } from './candidate-identity-fields';
 import { useCandidateCreate } from './use-candidate-create';
 import { candidateKeyDown, useCandidateForm } from './use-candidate-form';
-
-function CreatedStep() {
-  const t = useTranslations('candidates.create');
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    ref.current?.focus();
-  }, []);
-  return (
-    <div
-      ref={ref}
-      tabIndex={-1}
-      role="status"
-      className="bg-success-subtle text-success-text scroll-mt-20 rounded-lg p-4 outline-none"
-    >
-      <h2 className="text-base font-semibold">{t('created')}</h2>
-      <p className="mt-1 text-sm">{t('createdDescription')}</p>
-    </div>
-  );
-}
 
 export function CandidateCreateForm({
   verticals,
@@ -59,6 +34,7 @@ export function CandidateCreateForm({
     sourcer: sourcers !== null,
   });
   const create = useCandidateCreate(handle);
+  const { results } = create;
   const { isDirty } = handle.form.formState;
   const submit = () => void create.submit(false);
   return (
@@ -88,13 +64,13 @@ export function CandidateCreateForm({
         }
       >
         {create.createdId ? (
-          <CreatedStep />
+          results && <results.CreatedStep />
         ) : (
           <>
-            <CandidateFormSummary invalid={handle.invalid} />
-            {create.verticalGone && (
-              <FormAlert>{t('form.verticalUnavailable')}</FormAlert>
+            {results && (
+              <results.CandidateFormSummary invalid={handle.invalid} />
             )}
+            {results && create.verticalGone && <results.VerticalGoneAlert />}
             <CandidateFormFields
               handle={handle}
               pending={create.pending}
@@ -108,14 +84,14 @@ export function CandidateCreateForm({
                 />
               }
             />
-            {create.duplicate && (
-              <ExactDuplicateAlert
+            {results && create.duplicate && (
+              <results.ExactDuplicateAlert
                 key={create.duplicate.attempt}
                 candidateId={create.duplicate.candidateId}
               />
             )}
-            {create.matches.length > 0 && (
-              <PossibleDuplicatesPanel
+            {results && create.matches.length > 0 && (
+              <results.PossibleDuplicatesPanel
                 items={create.matches}
                 confirmLabel={t('dedupe.createAnyway')}
                 pending={create.pending}

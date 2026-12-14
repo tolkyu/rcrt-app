@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from 'react';
-import { useForm, type FieldErrors, type Resolver } from 'react-hook-form';
+import { useForm, type Resolver } from 'react-hook-form';
 import { useSubmissionLock } from '@/components/vacancies/use-submission-lock';
 import {
   CANDIDATE_FORM_FIELDS,
@@ -27,15 +27,6 @@ export interface CandidateInvalid {
   readonly attempt: number;
   readonly fields: readonly CandidateFormField[];
 }
-
-const toFieldErrors = (
-  errors: CandidateFormErrors,
-): FieldErrors<CandidateFormValues> =>
-  Object.fromEntries(
-    Object.entries(errors)
-      .filter(([field]) => field !== 'summary')
-      .map(([field, message]) => [field, { type: 'validate', message }]),
-  );
 
 export function useCandidateForm({
   defaultValues,
@@ -61,13 +52,7 @@ export function useCandidateForm({
   const resolver: Resolver<CandidateFormValues> = async (values) => {
     try {
       const loaded = await loadCandidateSend();
-      const parsed = loaded.parseCandidateForm(values, summaryRef.current, {
-        sourcer,
-        now: new Date(),
-      });
-      return parsed.ok
-        ? { values, errors: {} }
-        : { values: {}, errors: toFieldErrors(parsed.errors) };
+      return loaded.resolveCandidateForm(values, summaryRef.current, sourcer);
     } catch {
       return { values, errors: {} };
     }
