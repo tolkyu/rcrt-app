@@ -96,6 +96,7 @@ describe('the candidates layout gate [VIS-02, D63]', () => {
       'candidates',
       'common',
       'errors',
+      'form',
       'states',
     ]);
     expect(element.props.children).toBe('page');
