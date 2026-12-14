@@ -33,6 +33,7 @@ async function open(
   candidates: DeleteWorldSeed['candidates'],
   createdBy: DeleteWorldSeed['createdBy'],
   isMobile: boolean,
+  ready: 'delete-count' | 'refused' = 'delete-count',
 ) {
   world = await seedDeleteWorld({
     title: 'Медіабаєр — Facebook, нова команда',
@@ -51,8 +52,11 @@ async function open(
   await page
     .getByRole(isMobile ? 'button' : 'menuitem', { name: menu.delete })
     .click();
+  const dialog = page.getByRole('alertdialog');
   await expect(
-    page.getByRole('alertdialog').getByTestId('delete-count'),
+    ready === 'refused'
+      ? dialog.getByText(t.error.forbidden)
+      : dialog.getByTestId('delete-count'),
   ).toBeVisible();
 }
 
@@ -77,9 +81,12 @@ test.describe('delete dialog: head recruiter [SHOT-01..03, STORY-ARCH-03-1]', ()
       await open(page, TWO, HEAD, isMobile);
       await checkAccessibility(page, info);
       await shot(page, info, 'head-recruiter-vacancy-delete-pool', theme);
+      const dialog = page.getByRole('alertdialog');
+      await dialog.getByRole('radio', { name: t.reject }).click();
+      await expect(dialog.getByText(t.blocker.reason)).toBeVisible();
+      await checkAccessibility(page, info);
+      await shot(page, info, 'head-recruiter-vacancy-delete-blocker', theme);
       if (theme === 'light') {
-        const dialog = page.getByRole('alertdialog');
-        await dialog.getByRole('radio', { name: t.reject }).click();
         await chooseOption(
           page,
           dialog.getByRole('combobox', {
@@ -100,6 +107,33 @@ test.describe('delete dialog: head recruiter [SHOT-01..03, STORY-ARCH-03-1]', ()
           theme,
         );
       }
+      await removeDeleteWorld(world!);
+      world = undefined;
+    });
+  });
+
+  test('a refused preview shows the reason without names or a retry', async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.setTimeout(120_000);
+    await freezeGalleryClock(page);
+    await page.route('**/api/v1/vacancies/*/delete-preview', (route) =>
+      route.fulfill({
+        status: 403,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ code: 'FORBIDDEN' }),
+      }),
+    );
+    await forEachTheme(page, async (theme) => {
+      await open(page, TWO, HEAD, isMobile, 'refused');
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog.getByText(TWO[0].name)).toHaveCount(0);
+      await expect(dialog.getByRole('button', { name: t.retry })).toHaveCount(
+        0,
+      );
+      await checkAccessibility(page, info);
+      await shot(page, info, 'head-recruiter-vacancy-delete-refused', theme);
       await removeDeleteWorld(world!);
       world = undefined;
     });

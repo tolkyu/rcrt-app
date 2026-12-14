@@ -1345,6 +1345,18 @@ groups2.push({
       ],
     },
     {
+      file: '97-head-recruiter-vacancy-delete-blocker',
+      dir: VAC,
+      heading:
+        'Видалення вакансії — причину відмови не обрано: пояснення, чому кнопка неактивна',
+      variants: [
+        'desktop-light',
+        'desktop-dark',
+        'mobile-light',
+        'mobile-dark',
+      ],
+    },
+    {
       file: '97-head-recruiter-vacancy-delete-reject',
       dir: VAC,
       heading:
@@ -1357,6 +1369,18 @@ groups2.push({
       heading:
         'Видалення вакансії — «Налаштувати окремо»: рішення для кожної кандидатури',
       variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '97-head-recruiter-vacancy-delete-refused',
+      dir: VAC,
+      heading:
+        'Видалення вакансії — немає права: без імен кандидатів і без повтору',
+      variants: [
+        'desktop-light',
+        'desktop-dark',
+        'mobile-light',
+        'mobile-dark',
+      ],
     },
     {
       file: '97-recruiter-vacancy-delete-read-only',
