@@ -3,9 +3,15 @@
 import { hashKey, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Search, SearchX, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { PageHeader } from '@/components/shell/page-header';
 import { EmptyState } from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
@@ -37,10 +43,10 @@ import { CandidatesPager } from './candidates-pager';
 import { useCandidateSearch } from './use-candidate-search';
 import { useCandidatesAccess } from './use-candidates-access';
 
-const CandidatesError = dynamic(() =>
-  loadOrReload(() => import('./candidates-error')).then(
-    (module) => module.CandidatesError,
-  ),
+const CandidatesError = lazy(() =>
+  loadOrReload(() => import('./candidates-error')).then((module) => ({
+    default: module.CandidatesError,
+  })),
 );
 
 function ClosedView({ reason }: { reason: 'session' | 'read' | 'scope' }) {
