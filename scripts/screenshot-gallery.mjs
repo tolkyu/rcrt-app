@@ -842,6 +842,74 @@ const groups2 = [
     ],
   },
   {
+    screen: 'Кандидати — новий кандидат',
+    role: 'Рекрутер, Адміністратор',
+    roles: ['Рекрутер', 'Адміністратор'],
+    states: [
+      {
+        file: '97-recruiter-candidate-create-empty',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+        heading:
+          'Новий кандидат — порожня форма; вертикаль рекрутера задана наперед',
+      },
+      {
+        file: '98-recruiter-candidate-create-errors',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Новий кандидат — помилки полів і перелік угорі, фокус на першому полі',
+      },
+      {
+        file: '99-recruiter-candidate-created',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: STANDARD,
+        heading: 'Новий кандидат — крок після збереження: «Залишити в резерві»',
+      },
+      {
+        file: '100-recruiter-candidate-create-possible',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Новий кандидат — можливий дублікат: відкрити картку або створити все одно',
+      },
+      {
+        file: '101-recruiter-candidate-create-hidden-duplicate',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Новий кандидат — точний дублікат чужого кандидата: нейтральна відмова без даних',
+      },
+      {
+        file: '105-recruiter-candidate-create-visible-duplicate',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Новий кандидат — точний дублікат свого кандидата: відмова з посиланням на картку',
+      },
+      {
+        file: '106-recruiter-candidate-create-submitting',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: ['desktop-light', 'mobile-light'],
+        heading: 'Новий кандидат — збереження триває',
+      },
+      {
+        file: '102-admin-candidate-create-sourcer',
+        label: 'адміністратор',
+        dir: VAC,
+        variants: ['desktop-light', 'mobile-light'],
+        heading: 'Новий кандидат — адміністратор обирає, хто знайшов кандидата',
+      },
+    ],
+  },
+  {
     screen: 'Глобальний пошук (Ctrl+K)',
     role: 'Керівник рекрутингу',
     roles: ['Керівник рекрутингу'],

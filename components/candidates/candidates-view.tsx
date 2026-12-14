@@ -61,10 +61,12 @@ export function CandidatesView({
   grants,
   canSearchContacts,
   canFilterPool,
+  createAction,
 }: {
   grants: Me['grants'];
   canSearchContacts: boolean;
   canFilterPool: boolean;
+  createAction?: ReactNode;
 }) {
   const t = useTranslations('candidates.list');
   const router = useRouter();
@@ -205,7 +207,11 @@ export function CandidatesView({
   if (closed) return <ClosedView reason={closed.reason} />;
   return (
     <>
-      <PageHeader title={t('title')} subtitle={t('subtitle')} />
+      <PageHeader
+        title={t('title')}
+        subtitle={t('subtitle')}
+        primary={createAction}
+      />
       <CandidatesFilters
         filters={filters}
         options={optionData}
