@@ -43,16 +43,12 @@ export function SegmentedControl({
   disabled,
   className,
   onBlur,
-  onFocus,
-  onKeyDown,
   ...props
 }: Pick<
   ComponentProps<'div'>,
   | 'id'
   | 'ref'
   | 'onBlur'
-  | 'onFocus'
-  | 'onKeyDown'
   | 'aria-label'
   | 'aria-labelledby'
   | 'aria-describedby'
@@ -77,7 +73,6 @@ export function SegmentedControl({
   };
 
   const handleFocus = (event: FocusEvent<HTMLDivElement>) => {
-    onFocus?.(event);
     if (event.target !== event.currentTarget) return;
     const radios = radiosOf(event.currentTarget);
     (radios.find((radio) => radio.value === value) ?? radios[0])?.focus();
@@ -89,7 +84,6 @@ export function SegmentedControl({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    onKeyDown?.(event);
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
       return;
     if (event.key === 'Enter') return event.preventDefault();
