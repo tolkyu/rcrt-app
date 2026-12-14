@@ -526,6 +526,31 @@ describe('delete dialog loses access [ARCH-03, N1]', () => {
     expectNoProtectedData(queryClient);
   });
 
+  it('stays closable when the deletion succeeds after the preview was refused', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    let denied = false;
+    const api = stubApi({
+      [PREVIEW]: () => (denied ? problem(404, 'NOT_FOUND') : json(preview())),
+      [DELETE]: () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    const { queryClient, onClose } = mount();
+    await screen.findByTestId('delete-count');
+    await userEvent.click(confirm());
+    await waitFor(() => expect(posts(api)).toHaveLength(1));
+    denied = true;
+    await refetchPreview(queryClient);
+    expect(await screen.findByText(t.error.gone)).toBeTruthy();
+    answer(json({ id: ID }));
+    await waitFor(() => expect(confirm().getAttribute('aria-busy')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: t.keep }));
+    expect(onClose).toHaveBeenCalledWith(null);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
   it('shows no late toast and does not navigate after the access changed', async () => {
     let answer: (response: Response) => void = () => undefined;
     const api = stubApi({

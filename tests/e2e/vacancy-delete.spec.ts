@@ -127,11 +127,13 @@ test.describe('delete a vacancy with active applications [STORY-ARCH-03-1, ARCH-
     await openDelete(page, world, isMobile);
     await dialog(page).getByRole('radio', { name: t.reject }).click();
     await expect(confirm(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(confirm(page)).toHaveAccessibleDescription(t.blocker.reason);
     const reason = dialog(page).getByRole('combobox', {
       name: new RegExp(`^${t.reasonLabel}`),
     });
     await chooseOption(page, reason, OTHER_REASON);
     await expect(confirm(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(confirm(page)).toHaveAccessibleDescription(t.blocker.comment);
     await confirm(page).click({ force: true });
     expect(sent).toHaveLength(0);
     await dialog(page)
