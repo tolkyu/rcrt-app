@@ -6,6 +6,15 @@
 - The card shows «Видалити» by the server permission (`canDelete`); after success the list opens with the same filters. Vacancy rows show no name and no link for the deleted record; stage counters do not change.
 - Gap: restore and the Deleted archive are Phase 5.
 
+## ROLE-06-2 applications are open work — 2026-12-14
+
+- `GET /api/v1/users/{userId}/open-applications` (first 50 by age, total, eligible replacements) and `POST /api/v1/applications/reassign-owner` (1–50 items, one transaction, Idempotency-Key): owner only, `sourcer_id` never, version +1, event `application.owner_reassigned {from,to}`, reason on the purgeable side row and in the audit. Admin and the Head Recruiter of the vertical; self-benefit refused.
+- Deactivation, role removal and reactivation with fewer roles are refused by the server while an active application is owned (`server/repositories/open-work.ts`). Add-to-vacancy and reassignment serialise with them on the user row; lock order candidate (`FOR NO KEY UPDATE`, sorted) then application.
+- UI: section «Кандидатури» in the Admin deactivation dialog and role dialog; the action stays disabled while the list is not empty.
+- Migration 0032: `GRANT UPDATE (owner_id)` only.
+- With the vacancy delete: reassignment takes candidate then application, a subsequence of candidates → vacancy → applications; an owner change after the delete preview gives 409 `STALE_STATE`. The open-work list hides the name of a candidate the caller may not read and keeps the row.
+- Gap: no Head Recruiter UI for changing the application owner (API only).
+
 ## PR55 reconciliation and verification — 2026-12-14
 
 - Main `d085a887` is true-merged into PR55; candidate merge, D161 and global search stay present. The two Team Lead API reads use the Team Lead's own V-0001. Candidate-card and vacancy read access closes on verified `/me` actor or grant changes and session loss.

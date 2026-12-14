@@ -6,6 +6,7 @@ import { candidateListQuerySchema } from '../../lib/schemas/candidate';
 import { loadAuthContext } from '../../server/context/request-context';
 import * as schema from '../../server/db/schema';
 import { createApplication } from '../../server/services/application-create';
+import { listOpenApplicationsOfUser } from '../../server/services/application-reassign';
 import {
   getCandidateCard,
   getCandidateHistory,
@@ -306,6 +307,8 @@ describe('delete a candidate [STORY-CAND-DEL-1, D65, D144, D158]', () => {
         },
       ]);
       await deleteCandidate(ctx, closed, input(), randomUUID());
+      const openWork = await listOpenApplicationsOfUser(ctx, args.user.id, {});
+      expect(openWork.items.map((item) => item.candidateId)).toEqual([busy]);
       expect(await rows()).toEqual([
         { id: null, number: expect.any(String) as string, fullName: null },
       ]);

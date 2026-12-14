@@ -12,7 +12,7 @@ import type { VacancyStatus } from '../../server/authz/types';
 import { vacancyReadWhere } from '../../server/authz/vacancy-scope';
 import * as schema from '../../server/db/schema';
 import { listVacancies } from '../../server/repositories/vacancy';
-import { userHasOpenVacancyWork } from '../../server/repositories/vacancy-work';
+import { userHasOpenVacancyWork } from '../../server/repositories/open-work';
 import { connectTestDatabase, testDatabaseUrls } from './database';
 
 const urls = testDatabaseUrls();
@@ -65,8 +65,6 @@ beforeAll(async () => {
     positionRow(ids.position2, ids.v2, 'Б'),
     positionRow(ids.position3, ids.v3, 'В'),
   ])}`;
-  // A mature company: mostly closed history, two broad verticals and one narrow (2%) one, 4% soft-deleted,
-  // one Team Lead leading ~40 rows and one recruiter holding the 60 oldest live rows.
   await admin`insert into app.vacancy (vertical_id, position_id, title, team_lead_id, recruiter_initiated,
       status, opened_at, closed_at, cancelled_at, created_by, deleted_at, deleted_by, delete_reason, priority_flag)
     select b.vertical, b.position,
@@ -89,7 +87,6 @@ beforeAll(async () => {
       from generate_series(1, ${ROWS}) n
     ) b`;
   await admin`update app.vacancy set position_id = null where status = 'DRAFT' and vertical_id in (${ids.v1}, ${ids.v2}, ${ids.v3})`;
-  // Never-opened cancelled drafts of one author, so the cancelled-list plan runs the author arm on data.
   await admin`insert into app.vacancy (vertical_id, position_id, title, team_lead_id, recruiter_initiated,
       status, opened_at, closed_at, cancelled_at, created_by)
     select ${ids.v1}::uuid, ${ids.position1}::uuid, 'Скасована чернетка ' || n, ${ids.creator}::uuid, false,
@@ -135,7 +132,6 @@ interface PlanNode {
   Plans?: PlanNode[];
 }
 
-/** Runs the repository statement under EXPLAIN ANALYZE with the exact parameters it emitted. */
 async function plan(run: () => Promise<unknown>) {
   captured = null;
   await run();
@@ -204,7 +200,6 @@ describe('vacancy list query plans on 30k rows [PERF-02, PERF-05]', () => {
 
   it('uses a vertical or open-status index for a narrow vertical with a status filter', async () => {
     const result = await plan(list(head(ids.v3, 'OPEN'), { status: 'OPEN' }));
-    // The partial OPEN index (V2b) may beat the vertical ordering index for a narrow vertical; either avoids a table scan.
     expect(
       ['vacancy_vertical_list_idx', 'vacancy_position_open_idx'].some((name) =>
         result.indexes.has(name),

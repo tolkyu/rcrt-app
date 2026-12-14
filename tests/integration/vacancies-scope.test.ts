@@ -31,7 +31,7 @@ import {
   findVacancy,
   listVacancies,
 } from '../../server/repositories/vacancy';
-import { userHasOpenVacancyWork } from '../../server/repositories/vacancy-work';
+import { userHasOpenVacancyWork } from '../../server/repositories/open-work';
 import {
   getVacancyDetail,
   listVacancyPage,
