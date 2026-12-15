@@ -884,9 +884,9 @@ test.describe('admin@demo', () => {
     await expectNumbers(page, isMobile, [14, 12, 7, 3]);
 
     await nav
-      .getByRole('link', { name: messages.nav.profile, exact: true })
+      .getByRole('link', { name: messages.nav.home, exact: true })
       .click();
-    await expect(page).toHaveURL(/\/profile$/);
+    await expect(page).toHaveURL(/\/home$/);
     await nav
       .getByRole('link', { name: messages.nav.vacancies, exact: true })
       .click();
