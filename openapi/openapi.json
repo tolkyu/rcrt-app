@@ -1898,7 +1898,7 @@
           "interviews": {
             "type": ["integer", "null"],
             "minimum": 0,
-            "description": "Visible applications at TL_INTERVIEW. Null when the caller has no candidate.read grant."
+            "description": "Unique candidates with a visible application at TL_INTERVIEW. Null when the caller has no candidate.read grant."
           },
           "startedThisMonth": {
             "type": ["integer", "null"],

@@ -14,7 +14,7 @@ export const dashboardKpiSchema = z
     }),
     interviews: count.meta({
       description:
-        'Visible applications at TL_INTERVIEW. Null when the caller has no candidate.read grant.',
+        'Unique candidates with a visible application at TL_INTERVIEW. Null when the caller has no candidate.read grant.',
     }),
     startedThisMonth: count.meta({
       description:
