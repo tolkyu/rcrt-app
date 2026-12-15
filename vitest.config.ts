@@ -12,6 +12,7 @@ const databaseTestEnv = Object.fromEntries(
 
 const candidateDomTests = [
   'access',
+  'candidate-edit-refresh',
   'card-entry',
   'cells-render',
   'feedback-controls',

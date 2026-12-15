@@ -494,6 +494,10 @@
             "type": "boolean",
             "description": "Same visibility as `status`."
           },
+          "canEdit": {
+            "type": "boolean",
+            "description": "The caller may edit this candidate (D159)."
+          },
           "applications": {
             "type": "array",
             "items": {
@@ -517,6 +521,7 @@
           "owner",
           "lastActivityAt",
           "version",
+          "canEdit",
           "applications"
         ]
       },

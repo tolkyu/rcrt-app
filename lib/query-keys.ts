@@ -51,6 +51,7 @@ export const queryKeys = {
   candidateSearch: (filters: CandidateListFilters, qHash: string) =>
     ['candidates', 'search', { filters, qHash }] as const,
   candidateFilterOptions: () => ['candidates', 'filterOptions'] as const,
+  globalSearchAll: () => ['global-search'] as const,
   globalSearch: (qHash: string) => ['global-search', qHash] as const,
   candidateAll: () => ['candidate'] as const,
   candidate: (id: string) => ['candidate', id.toLowerCase()] as const,

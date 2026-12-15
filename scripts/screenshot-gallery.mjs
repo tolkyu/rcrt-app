@@ -867,7 +867,7 @@ const groups2 = [
         label: 'рекрутер',
         dir: VAC,
         variants: STANDARD,
-        heading: 'Новий кандидат — крок після збереження: «Залишити в резерві»',
+        heading: 'Новий кандидат — крок після збереження: «Відкрити картку»',
       },
       {
         file: '100-recruiter-candidate-create-possible',
@@ -906,6 +906,43 @@ const groups2 = [
         dir: VAC,
         variants: ['desktop-light', 'mobile-light'],
         heading: 'Новий кандидат — адміністратор обирає, хто знайшов кандидата',
+      },
+    ],
+  },
+  {
+    screen: 'Кандидати — редагування кандидата',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '103-recruiter-candidate-edit',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+        heading: 'Редагування кандидата — форма з поточними даними',
+      },
+      {
+        file: '104-recruiter-candidate-edit-stale',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Редагування кандидата — дані вже змінив хтось інший: введене лишається, доки не натиснути «Оновити»',
+      },
+      {
+        file: '107-recruiter-candidate-edit-errors',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: STANDARD,
+        heading: 'Редагування кандидата — помилка поля та перелік угорі',
+      },
+      {
+        file: '108-recruiter-candidate-edit-duplicate',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Редагування кандидата — контакт належить іншому кандидату: відмова з посиланням на картку',
       },
     ],
   },

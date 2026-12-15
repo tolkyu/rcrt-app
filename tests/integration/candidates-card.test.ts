@@ -226,6 +226,7 @@ afterAll(() => db.drop());
 
 const BASE_KEYS = [
   'applications',
+  'canEdit',
   'currentCompany',
   'currentTitle',
   'expectedSalary',
@@ -393,6 +394,20 @@ describe('candidate card: the DTO per role [B-2, D139, N-12, N-13]', () => {
     expect(keysOf(json(await card(email, IHOR)) as object)).toEqual(expected);
   });
 
+  it.each([
+    [ADMIN, true],
+    [HEAD, true],
+    [REC1, true],
+    [HR, false],
+    [HEAD_HR, false],
+    [VASYL, false],
+  ])(
+    '%s gets canEdit=%s on Ігор, the PATCH scope [D159]',
+    async (email, expected) => {
+      expect((await card(email, IHOR)).canEdit).toBe(expected);
+    },
+  );
+
   it('shows contacts to HR and the owner with their values, and never to Team Lead', async () => {
     const owner = await card(REC1, IHOR);
     expect(owner.contacts).toEqual({
@@ -436,6 +451,7 @@ describe('candidate card: the DTO per role [B-2, D139, N-12, N-13]', () => {
     expect(own.status).toBe('ACTIVE');
     expect(own.formerEmployee).toBe(true);
     expect(own.lastActivityAt).toBe('2026-11-20T10:00:00.000Z');
+    expect(viaApplication.canEdit).toBe(false);
   });
 
   it('the former-employee flag goes to Admin, Head Recruiter and the own Recruiter only [N-13]', async () => {
