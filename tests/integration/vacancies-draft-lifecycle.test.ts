@@ -1991,7 +1991,7 @@ describe('Concurrent lifecycle on committed rows [STORY-VAC-01-3 AC4, AC8, SEC-V
     ).toBe('OPEN');
   });
 
-  it('publishes in at most 11 statements, one of them the compare-and-set write [PERF-02]', async () => {
+  it('publishes in at most 12 statements, one of them the compare-and-set write [PERF-02]', async () => {
     const created = await newDraft();
     const logged: string[] = [];
     const counting = drizzle(client, {
@@ -2004,7 +2004,7 @@ describe('Concurrent lifecycle on committed rows [STORY-VAC-01-3 AC4, AC8, SEC-V
       key(),
       created.version,
     );
-    expect(logged.length).toBeLessThanOrEqual(11);
+    expect(logged.length).toBeLessThanOrEqual(12);
     expect(
       logged.filter((query) => /^update "app"."vacancy"/i.test(query)),
     ).toHaveLength(1);

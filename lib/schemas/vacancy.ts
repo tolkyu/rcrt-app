@@ -114,6 +114,7 @@ export const vacancyDetailSchema = vacancySummarySchema
     canSetTeamLead: z.boolean(),
     statusActions: z.array(z.enum(VACANCY_STATUS_ACTIONS)),
     canDelete: z.boolean(),
+    canProposeFromPool: z.boolean(),
     needsMfa: z.boolean(),
     cancelReason: z.string().optional(),
   })

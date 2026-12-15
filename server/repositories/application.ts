@@ -56,22 +56,38 @@ export async function lockReadableCandidate(
   return row ?? null;
 }
 
+const addTargetColumns = {
+  id: vacancy.id,
+  verticalId: vacancy.verticalId,
+  positionId: vacancy.positionId,
+  teamLeadId: vacancy.teamLeadId,
+  status: vacancy.status,
+  createdBy: vacancy.createdBy,
+  recruiterInitiated: vacancy.recruiterInitiated,
+  openedAt: vacancy.openedAt,
+};
+export type AddTarget = NonNullable<Awaited<ReturnType<typeof findAddTarget>>>;
+
+export async function findAddTarget(
+  db: DbExecutor,
+  scope: SQL,
+  vacancyId: string,
+) {
+  const [row] = await db
+    .select(addTargetColumns)
+    .from(vacancy)
+    .where(and(eq(vacancy.id, vacancyId), isNull(vacancy.deletedAt), scope))
+    .limit(1);
+  return row ?? null;
+}
+
 export async function lockReadableVacancy(
   db: DbExecutor,
   scope: SQL,
   vacancyId: string,
 ) {
   const [row] = await db
-    .select({
-      id: vacancy.id,
-      verticalId: vacancy.verticalId,
-      positionId: vacancy.positionId,
-      teamLeadId: vacancy.teamLeadId,
-      status: vacancy.status,
-      createdBy: vacancy.createdBy,
-      recruiterInitiated: vacancy.recruiterInitiated,
-      openedAt: vacancy.openedAt,
-    })
+    .select(addTargetColumns)
     .from(vacancy)
     .where(and(eq(vacancy.id, vacancyId), isNull(vacancy.deletedAt), scope))
     .for('share')

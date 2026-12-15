@@ -38,6 +38,8 @@ const vacancyDomTests = [
   'tests/unit/vacancies/candidates-section.test.ts',
   'tests/unit/vacancies/history-section.test.ts',
   'tests/unit/vacancies/history-chunk.test.ts',
+  'tests/unit/vacancies/pool-picker.test.ts',
+  'tests/unit/vacancies/pool-chunk.test.ts',
   'tests/unit/vacancy-delete/dialog.test.ts',
 ];
 

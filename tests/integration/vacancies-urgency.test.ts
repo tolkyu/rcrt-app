@@ -569,7 +569,7 @@ describe('Urgency change on committed rows [ADR-016 concurrency, PERF-02]', () =
     expect(row).toEqual({ priority_flag: 'NORMAL', version: 1 });
   });
 
-  it('changes in at most 12 statements, one of them the compare-and-set write [PERF-02]', async () => {
+  it('changes in at most 13 statements, one of them the compare-and-set write [PERF-02]', async () => {
     const head = await newHead();
     const id = await newVacancy(head);
     const logged: string[] = [];
@@ -581,7 +581,7 @@ describe('Urgency change on committed rows [ADR-016 concurrency, PERF-02]', () =
       priority: 'URGENT',
       expectedVersion: 1,
     });
-    expect(logged.length).toBeLessThanOrEqual(12);
+    expect(logged.length).toBeLessThanOrEqual(13);
     expect(
       logged.filter((query) => /^update "app"."vacancy"/i.test(query)),
     ).toHaveLength(1);

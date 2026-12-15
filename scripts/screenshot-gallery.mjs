@@ -2239,6 +2239,30 @@ groups2.push({
     }),
 });
 
+groups2.push({
+  screen: 'Запропонувати з резерву',
+  role: 'Керівник рекрутингу',
+  roles: ['Керівник рекрутингу'],
+  states: [
+    [
+      'picker',
+      'Вікно вибору кандидата з резерву на картці вакансії: пошук, ім’я, посада, відповідальний, кнопка «Додати»',
+      ['desktop-light', 'desktop-dark', 'mobile-light'],
+    ],
+    [
+      'picker-empty',
+      'Пошук без результатів: порожній стан',
+      ['desktop-light', 'mobile-light'],
+    ],
+  ].map(([state, heading, variants]) => ({
+    file: `109-head-recruiter-vacancy-pool-${state}`,
+    label: 'Керівник рекрутингу',
+    dir: VAC,
+    heading,
+    variants,
+  })),
+});
+
 mkdirSync('screenshots/latest', { recursive: true });
 const listed = {
   'phase-1': new Set(),

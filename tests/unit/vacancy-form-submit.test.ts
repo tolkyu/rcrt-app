@@ -81,6 +81,7 @@ const detail = {
   canSetTeamLead: false,
   statusActions: [],
   canDelete: false,
+  canProposeFromPool: false,
   needsMfa: false,
 };
 

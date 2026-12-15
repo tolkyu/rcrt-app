@@ -39,6 +39,7 @@ export const shareVacancy = (
   canSetTeamLead: false,
   statusActions: [],
   canDelete: false,
+  canProposeFromPool: false,
   needsMfa: false,
   ...overrides,
 });
