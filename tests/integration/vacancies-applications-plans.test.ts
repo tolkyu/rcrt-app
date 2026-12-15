@@ -3,7 +3,8 @@ import type { ParameterOrJSON } from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   candidateReadWhere,
-  vacancyApplicationReadWhere,
+  candidateRowReadWhere,
+  vacancyApplicationRowReadWhere,
 } from '../../server/authz/candidate-scope';
 import { buildAuthContext } from '../../server/authz/context';
 import type { UserId } from '../../server/authz/types';
@@ -21,8 +22,8 @@ import { createTemporaryDatabase } from './temporary-database';
 const HOT_APPLICATIONS = 5_000;
 const EXPLAIN_RUNS = 3;
 const SHARED_BUFFER_CEILING = {
-  HEAD_RECRUITER: { active: 300, closed: 370 },
-  RECRUITER: { active: 40_200, closed: 3_100 },
+  HEAD_RECRUITER: { active: 245, closed: 310 },
+  RECRUITER: { active: 370, closed: 500 },
 } as const;
 
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
@@ -67,8 +68,8 @@ const authOf = (role: 'HEAD_RECRUITER' | 'RECRUITER') =>
 const scopes = (role: 'HEAD_RECRUITER' | 'RECRUITER') => {
   const auth = authOf(role);
   return {
-    scope: vacancyApplicationReadWhere(auth),
-    candidateReadable: candidateReadWhere(auth),
+    scope: vacancyApplicationRowReadWhere(auth),
+    candidateReadable: candidateRowReadWhere(auth),
   };
 };
 
@@ -176,14 +177,15 @@ describe('vacancy application list plan at PERF-01 volume [STORY-VAC-04-3, PERF-
     for (const state of ['active', 'closed'] as const)
       it(`${role} reads one ${state} page of a vacancy with ${HOT_APPLICATIONS} applications within budget`, async () => {
         const { nodes, ms, buffers } = await explain(() => page(role, state));
-        if (role === 'HEAD_RECRUITER') {
-          const walk = nodes.find(
-            (node) => node['Index Name'] === 'application_vacancy_activity_idx',
-          );
-          expect(walk?.['Node Type']).toBe('Index Scan');
-          expect(walk?.['Actual Rows']).toBe(26);
-          expect(nodes.map((node) => node['Node Type'])).not.toContain('Sort');
-        }
+        const walk = nodes.find(
+          (node) => node['Index Name'] === 'application_vacancy_activity_idx',
+        );
+        expect(walk?.['Node Type']).toBe('Index Scan');
+        expect(walk?.['Actual Rows']).toBe(26);
+        const limit = nodes.find((node) => node['Node Type'] === 'Limit');
+        expect(limit?.Plans?.map((node) => node['Node Type'])).not.toContain(
+          'Sort',
+        );
         expect(ms).toBeLessThan(50);
         expect(buffers).toBeLessThan(SHARED_BUFFER_CEILING[role][state]);
       });

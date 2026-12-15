@@ -2140,6 +2140,11 @@ test('captures role changes and removal confirmation with deterministic state [S
       .getByRole('listitem');
     await expect(removedChip.locator('svg')).toHaveCount(1);
     await expect(removedChip).toHaveCSS('text-decoration-line', 'line-through');
+    const overflow = await dialog
+      .getByRole('table', { name: matrixT.caption })
+      .locator('..')
+      .evaluate((node) => node.scrollWidth - node.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
     await capture('dialog', theme);
     await dialog.getByRole('button', { name: rolesT.submit }).click();
     const confirm = page.getByRole('alertdialog', {

@@ -1,5 +1,12 @@
 # PROGRESS
 
+## PERF-02 vacancy application list for a Recruiter — 2026-12-14
+
+- Causes: the correlated candidate-vertical subquery made the planner expect 86 rows instead of 3751, so it sorted the whole set; candidate visibility hashed all of the caller's applications to label 26 rows.
+- Fix, no index or migration: the page is picked in a subquery joined to `candidate`; visibility uses `candidateRowReadWhere` (per-row lookup). `candidateReadWhere` and the candidate list SQL are unchanged: the per-row form took 490 ms on the two-vertical Recruiter list.
+- 5 000 applications on one vacancy, Recruiter: active page 28 ms / 33 534 shared buffers before, 0.2 ms / 309 after; closed 10 ms / 2 584 before, 0.2 ms / 402 after. Old and new visibility are compared for every role in `vacancies-applications-scope-equivalence.test.ts`.
+- Roles dialog and invite dialog at 390 px: the role matrix fits without horizontal scroll (up to three verticals) and keeps its row borders; desktop is unchanged.
+
 ## VAC-04-5 application events in the vacancy history — 2026-12-14
 
 - One «Історія» block on the vacancy card: `vacancy.*` events (allowlist and readers of `docs/security/review-d137-history-values.md`) plus `application.created`, `application.stage_changed` and `application.owner_reassigned`. API: `GET /api/v1/vacancies/{id}/history`, one cursor query on `(occurred_at, id)`; the application predicate is in SQL and equals the one of the candidate rows. No migration.
