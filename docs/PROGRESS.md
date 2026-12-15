@@ -1,5 +1,15 @@
 # PROGRESS
 
+## VAC-04-5 application events in the vacancy history — 2026-12-14
+
+- One «Історія» block on the vacancy card: `vacancy.*` events (allowlist and readers of `docs/security/review-d137-history-values.md`) plus `application.created`, `application.stage_changed` and `application.owner_reassigned`. API: `GET /api/v1/vacancies/{id}/history`, one cursor query on `(occurred_at, id)`; the application predicate is in SQL and equals the one of the candidate rows. No migration.
+- Team Lead and HR see events only of applications that reached their stage floor; for such an application they see all its stage changes, as on the candidate card.
+- Candidate names resolve at read time; deleted, merged-away and unreadable candidates have no name and no link.
+- No vacancy history existed before this slice (only the candidate history); the feed component is now shared by both.
+- Plan test at PERF-01 volume: under 50 ms for Head Recruiter and Recruiter. Card route 165.59 kB gzip (limit 180).
+- `application.owner_reassigned` (ROLE-06-2) is shown as a bare sentence with the candidate link, as on the candidate card; an unlisted type never reaches the feed.
+- Gaps: no history filters («Усі / Етапи / Поля» of the wireframe, not in the story); `vacancy.cloned` is outside the D137 allowlist; the D137 value display still needs its independent security review.
+
 ## ROLE-06-2 applications are open work — 2026-12-14
 
 - `GET /api/v1/users/{userId}/open-applications` (first 50 by age, total, eligible replacements) and `POST /api/v1/applications/reassign-owner` (1–50 items, one transaction, Idempotency-Key): owner only, `sourcer_id` never, version +1, event `application.owner_reassigned {from,to}`, reason on the purgeable side row and in the audit. Admin and the Head Recruiter of the vertical; self-benefit refused.

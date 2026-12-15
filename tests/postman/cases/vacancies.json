@@ -4805,6 +4805,122 @@
     "code": "VALIDATION_FAILED"
   },
   {
+    "operation": "getVacancyHistory",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "code": "UNAUTHENTICATED",
+    "status": 401
+  },
+  {
+    "operation": "getVacancyHistory",
+    "name": "Finance cannot probe the parent",
+    "as": "finance",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getVacancyHistory",
+    "name": "Admin requires MFA",
+    "as": "admin_aal1",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "code": "MFA_REQUIRED",
+    "status": 401
+  },
+  {
+    "operation": "getVacancyHistory",
+    "name": "another vertical cannot probe the parent",
+    "as": "recruiter_crypto",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getVacancyHistory",
+    "name": "malformed parent",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "not-a-uuid"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getVacancyHistory",
+    "name": "unknown parent",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getVacancyHistory",
+    "name": "Head Recruiter reads the history",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_team_lead_own_id}}"
+    },
+    "status": 200,
+    "script": "vacancy-history-page"
+  },
+  {
+    "operation": "getVacancyHistory",
+    "name": "HR reads the history from the polygraph stage",
+    "as": "hr",
+    "params": {
+      "vacancyId": "{{vacancy_team_lead_own_id}}"
+    },
+    "status": 200,
+    "script": "vacancy-history-page"
+  },
+  {
+    "operation": "getVacancyHistory",
+    "name": "Team Lead reads the history of an own vacancy",
+    "as": "tl_vasyl",
+    "params": {
+      "vacancyId": "{{vacancy_team_lead_own_id}}"
+    },
+    "status": 200,
+    "script": "vacancy-history-page"
+  },
+  {
+    "operation": "getVacancyHistory",
+    "name": "unknown query field",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_team_lead_own_id}}"
+    },
+    "query": {
+      "app": "hidden"
+    },
+    "code": "VALIDATION_FAILED",
+    "status": 400
+  },
+  {
+    "operation": "getVacancyHistory",
+    "name": "invalid sealed cursor",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_team_lead_own_id}}"
+    },
+    "query": {
+      "cursor": "garbage"
+    },
+    "code": "VALIDATION_FAILED",
+    "status": 400
+  },
+  {
     "operation": "deleteVacancy",
     "name": "no token",
     "as": null,

@@ -9,10 +9,22 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
-import { application, vacancy, vacancyRecruiter } from '../db/schema';
+import {
+  APPLICATION_SUBJECT_EVENT_TYPES,
+  VACANCY_SUBJECT_EVENT_TYPES,
+} from '../../lib/vacancy-history-types';
+import {
+  application,
+  entityEvent,
+  vacancy,
+  vacancyRecruiter,
+} from '../db/schema';
 import { NotFoundError } from '../http/errors';
 import type { AuthContext } from './context';
-import { applicationReadWhere } from './candidate-scope';
+import {
+  applicationReadWhere,
+  vacancyApplicationReadWhere,
+} from './candidate-scope';
 import { scopeWhere, type ScopeAdapter, type ScopeArgs } from './scopes';
 import type { VacancyStatus } from './types';
 import { vacancyAuthorVerticals } from './vacancy-author';
@@ -141,6 +153,38 @@ export function vacancyEventReadWhere(ctx: AuthContext): SQL {
   return sql`(${eventColumn('vacancy_id')} is null
     or (${verticalId} is null and ${eventColumn('actor_id')} = ${ctx.userId})
     or (${verticalId} is not null and ${scopeWhere(ctx, 'vacancy.read', eventScope(ctx))}))`;
+}
+
+export function vacancyHistoryWhere(
+  ctx: AuthContext,
+  visible: { readonly id: string; readonly verticalId: string },
+): SQL {
+  return and(
+    eq(entityEvent.vacancyId, visible.id),
+    eq(entityEvent.sensitivity, 'GENERAL'),
+    or(
+      and(
+        inArray(entityEvent.type, [...VACANCY_SUBJECT_EVENT_TYPES]),
+        eq(entityEvent.subjectType, 'vacancy'),
+        eq(entityEvent.subjectId, visible.id),
+        isNull(entityEvent.candidateId),
+        isNull(entityEvent.applicationId),
+        or(
+          isNull(entityEvent.verticalId),
+          eq(entityEvent.verticalId, visible.verticalId),
+        ),
+        vacancyEventReadWhere(ctx),
+      ),
+      and(
+        inArray(entityEvent.type, [...APPLICATION_SUBJECT_EVENT_TYPES]),
+        sql`exists (select 1 from ${application} where ${and(
+          eq(application.id, entityEvent.applicationId),
+          eq(application.vacancyId, visible.id),
+          vacancyApplicationReadWhere(ctx),
+        )})`,
+      ),
+    ),
+  )!;
 }
 
 export async function findVisibleVacancyOrThrow<T>(

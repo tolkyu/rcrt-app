@@ -1,24 +1,23 @@
 import { kyivDate } from '@/lib/kyiv-date';
-import type { CandidateHistoryEvent } from '@/lib/schemas/candidate-card';
 
-export type HistoryDayGroup = {
+export type HistoryDayGroup<T> = {
   key: string;
   at: string;
-  events: CandidateHistoryEvent[];
+  events: T[];
 };
 
-export type HistoryMonthGroup = {
+export type HistoryMonthGroup<T> = {
   key: string;
   at: string;
-  days: HistoryDayGroup[];
+  days: HistoryDayGroup<T>[];
 };
 
-export function groupHistoryEvents(
-  events: readonly CandidateHistoryEvent[],
-): HistoryMonthGroup[] {
+export function groupHistoryEvents<
+  T extends { id: string; occurredAt: string },
+>(events: readonly T[]): HistoryMonthGroup<T>[] {
   const seen = new Set<string>();
-  const months = new Map<string, HistoryMonthGroup>();
-  const days = new Map<string, HistoryDayGroup>();
+  const months = new Map<string, HistoryMonthGroup<T>>();
+  const days = new Map<string, HistoryDayGroup<T>>();
   for (const event of events) {
     if (seen.has(event.id)) continue;
     seen.add(event.id);

@@ -141,7 +141,10 @@ test.describe('candidates on the vacancy card: one reader in detail [STORY-VAC-0
 
   test('opens the candidate card on that application', async ({ page }) => {
     await open(page);
-    const link = page.getByRole('link', { name: 'Олена Шевчук' });
+    const link = page.getByRole('link', {
+      name: 'Олена Шевчук',
+      exact: true,
+    });
     await expect(link).toHaveAttribute('href', CARD_LINK);
     await link.click();
     await expectCardLocation(page);
