@@ -32,6 +32,8 @@ const searchDomTests = [
   'tests/unit/shell/global-search-loading.test.ts',
 ];
 
+const dashboardDomTests = ['tests/unit/dashboard/kpi-row.test.ts'];
+
 const vacancyDomTests = [
   'tests/unit/vacancies/applications-list.test.ts',
   'tests/unit/vacancies/candidates-presentation.test.ts',
@@ -65,6 +67,7 @@ export default defineConfig({
             ...candidateDomTests,
             ...vacancyDomTests,
             ...searchDomTests,
+            ...dashboardDomTests,
           ],
         },
       },
@@ -86,6 +89,7 @@ export default defineConfig({
             ...candidateDomTests,
             ...vacancyDomTests,
             ...searchDomTests,
+            ...dashboardDomTests,
           ],
           setupFiles: ['tests/unit/dom-setup.ts'],
         },

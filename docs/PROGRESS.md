@@ -1,5 +1,15 @@
 # PROGRESS
 
+## STORY-UI-01-1 KPI row on «Головна» — 2026-12-15
+
+- New page `/home` («Головна», D145): only the KPI row, no deltas, no period selector; start pages unchanged (`landing: false`); Finance and roles without `application.read` get 404. `GET /api/v1/dashboard/kpi`, one SQL statement with four scalar subselects, RSC prefetch + hydration.
+- Tiles (D155): «Кандидати» = distinct people with a visible active application; «Відкриті вакансії» = visible OPEN; «На співбесідах» = visible applications at TL_INTERVIEW; «Вийшли на роботу» = visible applications that entered PROBATION in the current Kyiv month (from `application.stage_changed` events). A tile without the read grant is omitted. «Середній час найму» is absent (Phase 4).
+- Plan test at PERF-01 volume, no new index or migration: Admin 73 ms / 15 344 buffers, Head Recruiter 36 / 49 125, Head Recruiter of two verticals 77 / 89 884, Recruiter 64 / 26 419, Head HR 51 / 23 945, HR 43 / 23 945, Team Lead 39 / 73 820 (budget 150 ms). The candidates tile dominates (~36 ms).
+- Counts of every role are compared with hand-written SQL; month boundaries are tested in Europe/Kyiv; Finance, aal1 Admin and a user without roles are denied.
+- Nav: «Головна» is the first item. Admin mobile bar is now «Головна», «Вакансії», «Кандидати» + «Ще» (Профіль, Налаштування): five items do not fit four slots. Needs an owner look.
+- `/home` initial JS 148.3 kB gzip (limit 180). Screenshots `109-*` in phase-2; sidebar changed in the profile, settings-denied and navigation PNGs, which were recaptured.
+- Gaps: «На співбесідах» counts applications but links to the candidate list filtered by stage (one person with two applications at that stage differs); «Кандидати» has no equal list filter, so it is not a link; the live count is not a PERF-05 aggregate.
+
 ## PERF-02 vacancy application list for a Recruiter — 2026-12-14
 
 - Causes: the correlated candidate-vertical subquery made the planner expect 86 rows instead of 3751, so it sorted the whole set; candidate visibility hashed all of the caller's applications to label 26 rows.
