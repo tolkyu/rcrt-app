@@ -10,6 +10,7 @@ import { SectionError } from '@/components/states/section-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { CANDIDATE_SEARCH_MAX } from '@/lib/candidate-search';
 import { vacancyPoolQuery } from '@/lib/queries/vacancy-pool';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
 import type { VacancyPoolItem } from '@/lib/schemas/vacancy-pool';
@@ -181,7 +182,7 @@ export default function VacancyPoolDialog({
           aria-label={t('searchLabel')}
           placeholder={t('searchPlaceholder')}
           autoComplete="off"
-          maxLength={200}
+          maxLength={CANDIDATE_SEARCH_MAX}
         />
       </div>
       {body}

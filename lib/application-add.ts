@@ -1,6 +1,6 @@
 import { ApiError, apiRequest, isSessionLoss } from '@/lib/api-client';
 
-export type PoolAddFailure =
+export type AddFailure =
   | 'inGroup'
   | 'notOpen'
   | 'ownerRequired'
@@ -11,7 +11,7 @@ export type PoolAddFailure =
   | 'network'
   | 'failed';
 
-export const addFromPoolRequest = (
+export const addToVacancyRequest = (
   vacancyId: string,
   candidateId: string,
   key: string,
@@ -24,7 +24,7 @@ export const addFromPoolRequest = (
       (await import('@/lib/schemas/application')).applicationSchema,
   });
 
-export function classifyPoolAddFailure(error: unknown): PoolAddFailure {
+export function classifyAddFailure(error: unknown): AddFailure {
   if (!(error instanceof ApiError)) return 'network';
   if (isSessionLoss(error)) return 'failed';
   if (error.status === 409) {

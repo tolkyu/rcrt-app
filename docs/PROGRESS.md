@@ -1,5 +1,13 @@
 # PROGRESS
 
+## CAND-01-1/02-2 form gaps: add to vacancy after save, exact duplicate before the panel — 2026-12-15
+
+- After-save step: «Додати до вакансії» next to «Відкрити картку» (D165, C4 delivered). A lazy dialog (`components/applications/add-to-vacancy-dialog.tsx`, load-failure toast) lists OPEN vacancies of the candidate's vertical from `GET /api/v1/vacancies` (search from 3 characters, «Показати ще», urgent rows highlighted) and adds through `POST /api/v1/applications` with an Idempotency-Key (kept on a lost connection). Success opens the card; 409 in-group refreshes the list; not-open, forbidden and gone close the dialog.
+- The add hook is generic now (`use-add-application.ts`, `lib/application-add.ts`); the vacancy pool picker is a thin wrapper over it. The pool search box uses `CANDIDATE_SEARCH_MAX` (100) instead of 200.
+- Exact duplicate before the panel: `POST /api/v1/candidates/possible-duplicates` also answers `exact` (`VISIBLE` with the id, or neutral `HIDDEN`) for the four exact keys (telegram added to the lookup). Same slot accounting, daily hidden cap and `candidate.duplicate_blocked` audit as create; the form shows the refusal and never the partial panel. A create still enforces the block server-side.
+- Tests: integration (exact visible/hidden/none, edited candidate, audit), unit (schema, request, submit order), DOM (dialog states and failures), E2E (after-save step, chunk failure, exact beats similar name), Postman (two exact cases).
+- Gaps: no owner chooser in the picker (400 `OWNER_NOT_ELIGIBLE` shows a message); the picker lists vacancies the actor can read, so a read-only vacancy answers 403 and closes the dialog; no entry from the candidate card (after-save step only); «Подати на посаду» not offered.
+
 ## CAND-03-3 propose from the pool on the vacancy card — 2026-12-15
 
 - `POST /api/v1/vacancies/{vacancyId}/pool-candidates` (search text and cursor in the body, B-6): one SQL query, 20 per page, newest activity first; candidates of the vacancy vertical inside `candidateReadWhere` and `candidatePoolVisibleWhere` that are in the pool by the D160 rule (`inTalentPool`, now exported from the candidate repository). 403 for a reader who may not add (D53 read-only Recruiter, HR, Head HR, TL of the vacancy), 404 out of scope and for Finance, 409 `VACANCY_NOT_OPEN`, 400 `SEARCH_QUERY_TOO_SHORT`, 429 on the search limit.

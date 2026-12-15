@@ -61163,8 +61163,11 @@
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
-                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"currentTitle\":{\"type\":[\"string\",\"null\"]},\"currentCompany\":{\"type\":[\"string\",\"null\"]},\"matchedOn\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"PHONE\",\"EMAIL\",\"LINKEDIN\"]},\"minItems\":1}},\"required\":[\"id\",\"fullName\",\"currentTitle\",\"currentCompany\",\"matchedOn\"]},\"maxItems\":5}},\"required\":[\"items\"]}));",
-                  "const { items } = pm.response.json();",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"currentTitle\":{\"type\":[\"string\",\"null\"]},\"currentCompany\":{\"type\":[\"string\",\"null\"]},\"matchedOn\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"PHONE\",\"EMAIL\",\"LINKEDIN\"]},\"minItems\":1}},\"required\":[\"id\",\"fullName\",\"currentTitle\",\"currentCompany\",\"matchedOn\"]},\"maxItems\":5},\"exact\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"match\":{\"type\":\"string\",\"enum\":[\"VISIBLE\"]},\"candidateId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"match\",\"candidateId\"]},{\"type\":\"object\",\"properties\":{\"match\":{\"type\":\"string\",\"enum\":[\"HIDDEN\"]}},\"required\":[\"match\"]},{\"type\":\"null\"}]}},\"required\":[\"items\",\"exact\"]}));",
+                  "const { items, exact } = pm.response.json();",
+                  "pm.test('a partial match is no exact duplicate', () => {",
+                  "  pm.expect(exact).to.equal(null);",
+                  "});",
                   "pm.test(",
                   "  'the readable candidate is listed once, matched on the email local part',",
                   "  () => {",
@@ -61238,11 +61241,144 @@
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
-                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"currentTitle\":{\"type\":[\"string\",\"null\"]},\"currentCompany\":{\"type\":[\"string\",\"null\"]},\"matchedOn\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"PHONE\",\"EMAIL\",\"LINKEDIN\"]},\"minItems\":1}},\"required\":[\"id\",\"fullName\",\"currentTitle\",\"currentCompany\",\"matchedOn\"]},\"maxItems\":5}},\"required\":[\"items\"]}));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"currentTitle\":{\"type\":[\"string\",\"null\"]},\"currentCompany\":{\"type\":[\"string\",\"null\"]},\"matchedOn\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"PHONE\",\"EMAIL\",\"LINKEDIN\"]},\"minItems\":1}},\"required\":[\"id\",\"fullName\",\"currentTitle\",\"currentCompany\",\"matchedOn\"]},\"maxItems\":5},\"exact\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"match\":{\"type\":\"string\",\"enum\":[\"VISIBLE\"]},\"candidateId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"match\",\"candidateId\"]},{\"type\":\"object\",\"properties\":{\"match\":{\"type\":\"string\",\"enum\":[\"HIDDEN\"]}},\"required\":[\"match\"]},{\"type\":\"null\"}]}},\"required\":[\"items\",\"exact\"]}));",
                   "pm.test(",
                   "  'a match the caller may not read is the same empty answer as no match',",
                   "  () => {",
-                  "    pm.expect(pm.response.json()).to.deep.equal({ items: [] });",
+                  "    pm.expect(pm.response.json()).to.deep.equal({ items: [], exact: null });",
+                  "  },",
+                  ");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "lookupPossibleDuplicates — Head Recruiter gets the readable exact duplicate before any panel",
+          "request": {
+            "name": "lookupPossibleDuplicates — Head Recruiter gets the readable exact duplicate before any panel",
+            "description": {},
+            "url": {
+              "path": ["candidates", "possible-duplicates"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "X-CSRF-Protection", "value": "1" }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_head_recruiter_gambling}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\":\"Ігор Бондаренко\",\"email\":\"demo.candidate.0001@example.com\"}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"currentTitle\":{\"type\":[\"string\",\"null\"]},\"currentCompany\":{\"type\":[\"string\",\"null\"]},\"matchedOn\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"PHONE\",\"EMAIL\",\"LINKEDIN\"]},\"minItems\":1}},\"required\":[\"id\",\"fullName\",\"currentTitle\",\"currentCompany\",\"matchedOn\"]},\"maxItems\":5},\"exact\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"match\":{\"type\":\"string\",\"enum\":[\"VISIBLE\"]},\"candidateId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"match\",\"candidateId\"]},{\"type\":\"object\",\"properties\":{\"match\":{\"type\":\"string\",\"enum\":[\"HIDDEN\"]}},\"required\":[\"match\"]},{\"type\":\"null\"}]}},\"required\":[\"items\",\"exact\"]}));",
+                  "const body = pm.response.json();",
+                  "pm.test(",
+                  "  'an exact key answers first, with the readable holder and no panel items',",
+                  "  () => {",
+                  "    pm.expect(body.items).to.deep.equal([]);",
+                  "    pm.expect(body.exact.match).to.equal('VISIBLE');",
+                  "    pm.expect(body.exact.candidateId).to.match(/^[0-9a-f-]{36}$/);",
+                  "  },",
+                  ");",
+                  "pm.test('no contact field is returned', () => {",
+                  "  pm.expect(pm.response.text()).to.not.match(/example\\.com|@/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "lookupPossibleDuplicates — a Recruiter of another vertical gets the neutral hidden exact duplicate",
+          "request": {
+            "name": "lookupPossibleDuplicates — a Recruiter of another vertical gets the neutral hidden exact duplicate",
+            "description": {},
+            "url": {
+              "path": ["candidates", "possible-duplicates"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "X-CSRF-Protection", "value": "1" }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_recruiter_crypto}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\":\"Ігор Бондаренко\",\"email\":\"demo.candidate.0001@example.com\"}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"currentTitle\":{\"type\":[\"string\",\"null\"]},\"currentCompany\":{\"type\":[\"string\",\"null\"]},\"matchedOn\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"PHONE\",\"EMAIL\",\"LINKEDIN\"]},\"minItems\":1}},\"required\":[\"id\",\"fullName\",\"currentTitle\",\"currentCompany\",\"matchedOn\"]},\"maxItems\":5},\"exact\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"match\":{\"type\":\"string\",\"enum\":[\"VISIBLE\"]},\"candidateId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"match\",\"candidateId\"]},{\"type\":\"object\",\"properties\":{\"match\":{\"type\":\"string\",\"enum\":[\"HIDDEN\"]}},\"required\":[\"match\"]},{\"type\":\"null\"}]}},\"required\":[\"items\",\"exact\"]}));",
+                  "pm.test(",
+                  "  'a holder the caller may not read is the neutral HIDDEN answer without an id',",
+                  "  () => {",
+                  "    pm.expect(pm.response.json()).to.deep.equal({",
+                  "      items: [],",
+                  "      exact: { match: 'HIDDEN' },",
+                  "    });",
                   "  },",
                   ");"
                 ]

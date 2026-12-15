@@ -174,7 +174,10 @@ test.describe('recruiter1 adds a candidate [STORY-CAND-01-1]', () => {
       '105-recruiter-candidate-create-visible-duplicate',
     );
     await expect(createdStep(page)).toHaveCount(0);
-    expect(sent).toHaveLength(1);
+    await expect(
+      page.getByRole('region', { name: t.dedupe.possible }),
+    ).toHaveCount(0);
+    expect(sent).toHaveLength(0);
     await expect(field(page, f.email)).toHaveValue(email.toUpperCase());
   });
 
@@ -207,6 +210,129 @@ test.describe('recruiter1 adds a candidate [STORY-CAND-01-1]', () => {
     await panel.getByRole('button', { name: t.dedupe.createAnyway }).click();
     await expect(createdStep(page)).toBeVisible();
     expect(sent).toHaveLength(1);
+  });
+
+  test('an exact key wins over a similar name: no panel, no create [STORY-CAND-02-2]', async ({
+    page,
+  }) => {
+    const fullName = 'Назар Коваленко';
+    const email = address('nazar');
+    await createByApi({ fullName, email, phone: '+380671112233' });
+    const sent = posts(page);
+    await open(page);
+    await nameBox(page).fill(fullName);
+    await field(page, f.email).fill(email);
+    await field(page, f.phone).fill('+380501112233');
+    await submit(page).click();
+    await expect(
+      page.getByRole('alert').filter({ hasText: t.dedupe.visible }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: t.dedupe.possible }),
+    ).toHaveCount(0);
+    expect(sent).toHaveLength(0);
+  });
+
+  test('after saving, «Додати до вакансії» picks an open vacancy and opens the card [STORY-CAND-01-1, CAND-03]', async ({
+    page,
+  }, testInfo) => {
+    const fullName = 'Левко Мартинюк';
+    const applications: Request[] = [];
+    await page.route(/\/api\/v1\/applications$/, async (route) => {
+      applications.push(route.request());
+      const body = route.request().postDataJSON() as {
+        candidateId: string;
+        vacancyId: string;
+      };
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: '00000000-0000-4000-8000-000000000501',
+          candidateId: body.candidateId,
+          vacancyId: body.vacancyId,
+          verticalId: '00000000-0000-4000-8000-000000000502',
+          positionId: null,
+          stage: 'NEW',
+          ownerId: '00000000-0000-4000-8000-000000000503',
+          sourcerId: '00000000-0000-4000-8000-000000000503',
+          sourceType: 'DIRECT',
+          version: 1,
+          stageEnteredAt: '2026-11-20T08:00:00.000Z',
+          createdAt: '2026-11-20T08:00:00.000Z',
+        }),
+      });
+    });
+    await open(page);
+    await nameBox(page).fill(fullName);
+    await field(page, f.email).fill(address('levko'));
+    await submit(page).click();
+    await expect(createdStep(page)).toBeVisible();
+    const add = page.getByRole('button', { name: t.create.addToVacancy });
+    await expect(add).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: t.create.openCard }),
+    ).toBeVisible();
+    await expectTouchTarget(testInfo, add);
+    await shotBothThemes(page, testInfo, '99-recruiter-candidate-created');
+
+    await add.click();
+    const dialog = page.getByRole('dialog', {
+      name: messages.applications.add.title,
+    });
+    await expect(dialog).toBeVisible();
+    const rows = dialog.getByRole('list', {
+      name: messages.applications.add.listLabel,
+    });
+    await expect(rows.getByRole('listitem').first()).toBeVisible();
+    await checkAccessibility(page, testInfo);
+    await shotBothThemes(
+      page,
+      testInfo,
+      '110-recruiter-candidate-add-to-vacancy-dialog',
+    );
+
+    await dialog
+      .getByRole('searchbox', { name: messages.applications.add.search })
+      .fill('zzzzzz');
+    await expect(
+      dialog.getByText(messages.applications.add.emptySearch),
+    ).toBeVisible();
+    await shot(page, testInfo, '111-recruiter-candidate-add-to-vacancy-empty');
+    await dialog
+      .getByRole('searchbox', { name: messages.applications.add.search })
+      .fill('');
+
+    await rows
+      .getByRole('button', { name: /^Додати кандидата до вакансії/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/candidates\/[0-9a-f-]{36}$/);
+    expect(applications).toHaveLength(1);
+    expect(await applications[0]!.headerValue('idempotency-key')).toMatch(
+      IDEMPOTENCY_KEY,
+    );
+  });
+
+  test('a dialog chunk that cannot load tells the user and keeps the step [STORY-CAND-01-1]', async ({
+    page,
+  }) => {
+    await open(page);
+    await nameBox(page).fill('Остап Гнатюк');
+    await field(page, f.email).fill(address('ostap'));
+    await submit(page).click();
+    await expect(createdStep(page)).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    const chunks = '**/_next/static/chunks/**';
+    await page.route(chunks, (route) => route.abort('connectionfailed'));
+    await page.getByRole('button', { name: t.create.addToVacancy }).click();
+    await expect(
+      page.getByText(messages.applications.add.loadFailed).first(),
+    ).toBeVisible();
+    await expect(createdStep(page)).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: t.create.openCard }),
+    ).toBeVisible();
   });
 
   test('shows the submitting state and confirms after the user left', async ({
@@ -319,6 +445,7 @@ test.describe('recruiter2 meets another owner’s candidate [STORY-CAND-02-1]', 
   }, testInfo) => {
     const email = address('hidden');
     await createByApi({ fullName: 'Прихований Кандидат', email });
+    const sent = posts(page);
     await open(page);
     await nameBox(page).fill('Нова Людина');
     await field(page, f.email).fill(email);
@@ -327,6 +454,7 @@ test.describe('recruiter2 meets another owner’s candidate [STORY-CAND-02-1]', 
     await expect(alert).toBeVisible();
     await expect(alert.getByRole('link')).toHaveCount(0);
     await expect(page.getByText('Прихований Кандидат')).toHaveCount(0);
+    expect(sent).toHaveLength(0);
     await checkAccessibility(page, testInfo);
     await shotBothThemes(
       page,

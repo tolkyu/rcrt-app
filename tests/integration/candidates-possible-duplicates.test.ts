@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { candidateCardSchema } from '../../lib/schemas/candidate-card';
 import { createCandidateSchema } from '../../lib/schemas/candidate-create';
@@ -177,7 +177,10 @@ async function seed(
 async function lookup(args: Args, identity: Identity, body: unknown) {
   const response = await routes(args, identity).lookup(body);
   expect(response.status).toBe(200);
-  return (await response.json()) as { items: Found[] };
+  return (await response.json()) as {
+    items: Found[];
+    exact: { match: 'VISIBLE' | 'HIDDEN'; candidateId?: string } | null;
+  };
 }
 
 describe('POST /api/v1/candidates/possible-duplicates [STORY-CAND-02-2, CAND-02, D143, D32]', () => {
@@ -293,6 +296,98 @@ describe('POST /api/v1/candidates/possible-duplicates [STORY-CAND-02-2, CAND-02,
     });
   });
 
+  it('answers the exact duplicate first: a readable holder of an exact key comes back as exact with its id and no partial items', async () => {
+    await fixture.run(async (args) => {
+      const stored = await seed(args, args.identity, args.user.verticalId, {
+        email: 'olena@example.com',
+        telegram: '@olena_shevchuk',
+      });
+      for (const body of [
+        { fullName: NAME, phone: PHONE },
+        { fullName: NAME, email: 'Olena@Example.com' },
+        { fullName: NAME, telegram: '@Olena_Shevchuk' },
+        { fullName: NAME, phone: PHONE, email: 'other@example.com' },
+      ]) {
+        const result = await lookup(args, args.identity, body);
+        expect(result).toEqual({
+          items: [],
+          exact: { match: 'VISIBLE', candidateId: stored.id },
+        });
+      }
+    });
+  });
+
+  it('answers a hidden exact holder with the neutral HIDDEN shape and no id', async () => {
+    await fixture.run(async (args) => {
+      const vertical = args.user.verticalId;
+      const rival = await addUser(args, 'RECRUITER', vertical);
+      const rivals = await seed(args, rival.identity, vertical);
+      const response = await routes(args, args.identity).lookup({
+        fullName: NAME,
+        phone: PHONE,
+      });
+      expect(response.status).toBe(200);
+      const text = await response.text();
+      expect(JSON.parse(text)).toEqual({
+        items: [],
+        exact: { match: 'HIDDEN' },
+      });
+      expect(text).not.toContain(rivals.id);
+    });
+  });
+
+  it('reports no exact match for partial keys, for a lookup that excludes a candidate and for a name alone', async () => {
+    await fixture.run(async (args) => {
+      const stored = await seed(args, args.identity, args.user.verticalId);
+      expect(
+        (
+          await lookup(args, args.identity, {
+            fullName: NAME,
+            phone: SAME_SUFFIX_PHONE,
+          })
+        ).exact,
+      ).toBeNull();
+      expect(
+        (await lookup(args, args.identity, { fullName: NAME })).exact,
+      ).toBeNull();
+      expect(
+        (
+          await lookup(args, args.identity, {
+            fullName: NAME,
+            phone: PHONE,
+            candidateId: stored.id,
+          })
+        ).exact,
+      ).toBeNull();
+    });
+  });
+
+  it('writes a denied audit row for an exact match and none for a partial one', async () => {
+    await fixture.run(async (args) => {
+      await seed(args, args.identity, args.user.verticalId);
+      const count = async () =>
+        (
+          await args.ctx.db
+            .select()
+            .from(schema.auditLog)
+            .where(
+              and(
+                eq(schema.auditLog.action, 'candidate.duplicate_blocked'),
+                eq(schema.auditLog.actorId, args.user.id),
+              ),
+            )
+        ).length;
+      const before = await count();
+      await lookup(args, args.identity, {
+        fullName: NAME,
+        phone: SAME_SUFFIX_PHONE,
+      });
+      expect(await count()).toBe(before);
+      await lookup(args, args.identity, { fullName: NAME, phone: PHONE });
+      expect(await count()).toBe(before + 1);
+    });
+  });
+
   it('never lists the candidate being edited, a soft-deleted or a merged-away one', async () => {
     await privileged.run(async (args) => {
       const vertical = args.user.verticalId;
@@ -345,7 +440,7 @@ describe('POST /api/v1/candidates/possible-duplicates [STORY-CAND-02-2, CAND-02,
       expect(hidden.status).toBe(none.status);
       const hiddenText = await hidden.text();
       expect(hiddenText).toBe(await none.text());
-      expect(hiddenText).toBe('{"items":[]}');
+      expect(hiddenText).toBe('{"items":[],"exact":null}');
       expect(hiddenText).not.toContain(rivals.id);
       expect(hiddenText).not.toContain(abroad.id);
       expect(hidden.headers.get('content-length')).toBe(
