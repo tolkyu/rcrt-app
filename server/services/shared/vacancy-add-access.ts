@@ -3,7 +3,7 @@ import { can } from '../../authz/can';
 import type { AuthContext } from '../../authz/context';
 import type { UserId, VacancyRef, VerticalId } from '../../authz/types';
 import type { DbExecutor } from '../../db';
-import { type AddTarget } from '../../repositories/application';
+import { findAddTarget, type AddTarget } from '../../repositories/application';
 import { findVacancyHead } from '../../repositories/vacancy';
 
 export const vacancyRef = (row: AddTarget): VacancyRef => ({
@@ -29,4 +29,14 @@ export async function mayAddToVacancy(
     can(auth, 'application.create', vacancyRef(row)) &&
     (await findVacancyHead(db, workScope, row.id)) !== null
   );
+}
+
+export async function canAddToVacancy(
+  db: DbExecutor,
+  auth: AuthContext,
+  vacancyId: string,
+  workScope: SQL,
+): Promise<boolean> {
+  const row = await findAddTarget(db, workScope, vacancyId);
+  return row !== null && can(auth, 'application.create', vacancyRef(row));
 }

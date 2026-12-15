@@ -60,7 +60,6 @@ import {
   ValidationError,
 } from '../http/errors';
 import { uuidOf } from '../http/params';
-import { findAddTarget } from '../repositories/application';
 import { claimIdempotencyKey } from '../repositories/idempotency';
 import {
   findMaxStageRank,
@@ -88,7 +87,7 @@ import {
 import { assertPositionUsable } from './position';
 import { assertDraftCapacity } from './shared/draft-capacity';
 import { lockAuthors } from './shared/lock-authors';
-import { mayAddToVacancy } from './shared/vacancy-add-access';
+import { canAddToVacancy } from './shared/vacancy-add-access';
 
 export { lockAuthors };
 
@@ -179,11 +178,7 @@ async function canProposeFromPool(
 ): Promise<boolean> {
   if (detail.status !== 'OPEN' || !hasAnyGrant(ctx.auth, 'application.create'))
     return false;
-  const target = await findAddTarget(db, sql`true`, detail.id);
-  return (
-    target !== null &&
-    (await mayAddToVacancy(db, ctx.auth, target, vacancyWorkWhere(ctx.auth)))
-  );
+  return canAddToVacancy(db, ctx.auth, detail.id, vacancyWorkWhere(ctx.auth));
 }
 
 export async function readVacancy(
