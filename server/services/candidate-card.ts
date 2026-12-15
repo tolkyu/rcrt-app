@@ -122,6 +122,7 @@ function presentCard(
         }
       : {}),
     canEdit: row.canEdit,
+    canDelete: row.canDelete,
     ...(row.status === null ? {} : { status: row.status }),
     ...(row.formerEmployee === null
       ? {}

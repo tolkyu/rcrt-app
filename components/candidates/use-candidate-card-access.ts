@@ -107,7 +107,10 @@ class ReadScope {
     }
   }
   readonly enabled = () =>
-    this.active && !this.closed && this.desired === this.committed;
+    this.active &&
+    !this.closed &&
+    !closedClients.get(this.client)?.has(this.id) &&
+    this.desired === this.committed;
   capture(stamp: string) {
     const generation = this.generation;
     return {
@@ -205,6 +208,7 @@ class ReadScope {
   }
   private scan() {
     if (!this.active || this.purging) return;
+    this.closed ??= closedClients.get(this.client)?.get(this.id);
     if (this.closed) {
       this.purge();
       this.publishClosed();
@@ -307,6 +311,20 @@ class ReadScope {
   matches(stamp: string) {
     return this.committed === stamp;
   }
+}
+
+export function closeDeletedCandidateRead(
+  client: QueryClient,
+  candidateId: string,
+) {
+  const records = closedClients.get(client) ?? new Map<string, Closed>();
+  closedClients.set(client, records);
+  records.set(hashKey(queryKeys.candidate(candidateId)), {
+    reason: 'read',
+    clearFailed: false,
+    refreshFailed: false,
+    refreshRequested: true,
+  });
 }
 
 export function useCandidateCardAccess(options: Options) {

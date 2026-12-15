@@ -54,6 +54,7 @@ const card = (version: number) =>
     lastActivityAt: '2026-12-07T10:00:00.000Z',
     version,
     canEdit: true,
+    canDelete: false,
     applications: [],
   });
 

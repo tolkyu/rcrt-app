@@ -115,6 +115,9 @@ export const candidateCardSchema = z
     canEdit: z.boolean().meta({
       description: 'The caller may edit this candidate (D159).',
     }),
+    canDelete: z.boolean().meta({
+      description: 'The caller may soft-delete this candidate (D65).',
+    }),
     applications: z.array(candidateCardApplicationSchema).meta({
       description:
         'Only the applications the caller may open: open ones first, then newest stage change; at most 100.',

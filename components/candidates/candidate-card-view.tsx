@@ -7,9 +7,10 @@ import {
 } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { LazyDialog } from '@/components/vacancies/lazy-dialog';
 import {
   MAX_SELECTABLE_APPLICATIONS,
   selectApplication,
@@ -35,6 +36,8 @@ import { CandidateHistoryFeed } from './candidate-history-feed';
 import { CandidateReadonlyStepper } from './candidate-readonly-stepper';
 import { useCandidateCardAccess } from './use-candidate-card-access';
 
+const DeleteCandidateDialog = lazy(() => import('./delete-candidate-dialog'));
+
 type CardTab = 'info' | 'history';
 const TABS = ['info', 'history'] as const;
 
@@ -47,10 +50,15 @@ function CandidateCardBody({
   grants,
   requestedApplication,
   onApplicationChange,
+  onDeleted,
   refresh,
 }: CandidateCardViewProps) {
   const t = useTranslations('candidates.card');
   const tActions = useTranslations('candidates.actions');
+  const tDelete = useTranslations('candidates.delete');
+  const [deleting, setDeleting] = useState(false);
+  const [deleted, setDeleted] = useState(false);
+  const deleteTrigger = useRef<HTMLButtonElement>(null);
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [tab, setTab] = useState<CardTab>('info');
   const [chosen, setChosen] = useState<string | null>(null);
@@ -69,6 +77,7 @@ function CandidateCardBody({
       setTab('info');
       setChosen(null);
       setKept(null);
+      setDeleting(false);
     },
     refresh,
   });
@@ -102,6 +111,7 @@ function CandidateCardBody({
     root.current?.querySelector<HTMLElement>('h1')?.focus();
   }, [data]);
 
+  if (deleted) return <CandidateCardSkeleton />;
   if (closed) return <CandidateCardUnavailable reason={closed.reason} />;
   if (!data) {
     return access.state.kind === 'checking' && access.state.card === 'error' ? (
@@ -136,15 +146,50 @@ function CandidateCardBody({
       <CandidateCardHeader
         card={capped}
         actions={
-          data.canEdit && (
-            <Button asChild variant="outline" className="h-11">
-              <Link href={`/candidates/${data.id}/edit`}>
-                {tActions('edit')}
-              </Link>
-            </Button>
+          (data.canEdit || data.canDelete) && (
+            <>
+              {data.canEdit && (
+                <Button asChild variant="outline" className="h-11">
+                  <Link href={`/candidates/${data.id}/edit`}>
+                    {tActions('edit')}
+                  </Link>
+                </Button>
+              )}
+              {data.canDelete && (
+                <Button
+                  ref={deleteTrigger}
+                  type="button"
+                  variant="destructive-soft"
+                  className="h-11"
+                  onClick={() => {
+                    if (access.enabled()) setDeleting(true);
+                  }}
+                >
+                  {tActions('delete')}
+                </Button>
+              )}
+            </>
           )
         }
       />
+      <LazyDialog
+        open={deleting}
+        failedMessage={tDelete('loadFailed')}
+        onFailed={() => setDeleting(false)}
+      >
+        <DeleteCandidateDialog
+          candidate={data}
+          onClose={() => setDeleting(false)}
+          onDeleted={() => {
+            setDeleted(true);
+            onDeleted();
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            deleteTrigger.current?.focus();
+          }}
+        />
+      </LazyDialog>
       <SegmentedControl
         aria-label={t('title')}
         className="lg:hidden"
@@ -184,6 +229,7 @@ export interface CandidateCardViewProps {
   grants: Me['grants'];
   requestedApplication?: string | readonly string[] | null;
   onApplicationChange?: (applicationId: string) => void;
+  onDeleted: () => void;
   refresh: () => void | Promise<void>;
 }
 

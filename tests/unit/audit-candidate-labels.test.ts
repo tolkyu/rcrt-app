@@ -24,6 +24,7 @@ describe('audit viewer labels for candidate actions [AUD, STORY-CAND-01-1]', () 
   it('the services write the actions this suite expects, so the scan cannot go blind', () => {
     expect(written).toEqual([
       'candidate.created',
+      'candidate.deleted',
       'candidate.duplicate_blocked',
       'candidate.duplicate_capped',
       'candidate.file_rejected',

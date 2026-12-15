@@ -6,5 +6,6 @@ export const candidatesClientMessages = ({
   candidates,
   common,
   errors,
+  form,
   states,
-}: Messages) => ({ candidates, common, errors, states });
+}: Messages) => ({ candidates, common, errors, form, states });

@@ -21,6 +21,10 @@ export function CandidateCardRoute({
         candidateId={candidateId}
         grants={grants}
         requestedApplication={params.getAll('app')}
+        onDeleted={() => {
+          router.replace(candidateListHref(params));
+          router.refresh();
+        }}
         refresh={() => router.refresh()}
       />
     </CandidateCardFrame>
