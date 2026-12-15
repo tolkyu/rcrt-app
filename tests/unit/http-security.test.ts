@@ -79,6 +79,33 @@ describe('CSP', () => {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
   });
+  it('lets the browser reach only the storage origin for signed uploads and the PDF frame', () => {
+    const csp = contentSecurityPolicy(
+      'test-nonce',
+      false,
+      'https://project.supabase.co',
+    );
+    expect(csp).toContain("connect-src 'self' https://project.supabase.co;");
+    expect(csp).toContain('frame-src https://project.supabase.co;');
+    expect(csp).toContain("object-src 'none'");
+  });
+  it.each([undefined, '', 'not a url', 'javascript:alert(1)', 'ftp://host'])(
+    'adds no storage origin for %j',
+    (value) => {
+      const csp = contentSecurityPolicy('test-nonce', false, value);
+      expect(csp).toContain("connect-src 'self';");
+      expect(csp).not.toContain('frame-src');
+    },
+  );
+  it('keeps the storage origin without a path or credentials', () => {
+    expect(
+      contentSecurityPolicy(
+        'n',
+        false,
+        'https://user:pass@project.supabase.co/storage/v1?x=1',
+      ),
+    ).toContain("connect-src 'self' https://project.supabase.co;");
+  });
   it('permits eval only during local Next development', () => {
     expect(contentSecurityPolicy('test-nonce', true)).toContain('unsafe-eval');
   });

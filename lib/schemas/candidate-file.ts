@@ -114,3 +114,29 @@ export const fileUrlResponseSchema = z
     description:
       'Bearer URL valid for 60 seconds, minted on demand. `scanned` is false until antivirus lands (Phase 7).',
   });
+
+export const candidateFilesSchema = z
+  .object({
+    canUpload: z.boolean().meta({
+      description:
+        'The caller may upload a CV for this candidate (`candidate.file.upload` in scope).',
+    }),
+    cvVersions: z
+      .array(
+        z.object({
+          fileId: z.uuid(),
+          version: z.int().positive(),
+          mime: z.string(),
+          size: z.int().nonnegative(),
+          previewable: z.boolean(),
+          createdAt: z.iso.datetime(),
+        }),
+      )
+      .max(200)
+      .meta({
+        description:
+          'Ready CV versions, current (highest version) first; never removed. No URL: one is minted per file by `GET /files/{fileId}/url`.',
+      }),
+  })
+  .meta({ id: 'CandidateFiles' });
+export type CandidateFiles = z.output<typeof candidateFilesSchema>;
