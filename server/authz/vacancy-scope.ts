@@ -100,6 +100,19 @@ export function vacancyReadWhere(
   return readWhere(ctx, vacancyReadScope(ctx), status);
 }
 
+export function addsApplicationsIn(
+  ctx: AuthContext,
+  verticalId: string,
+): boolean {
+  return (ctx.grants.get('application.create') ?? []).some(
+    ({ scope, verticalIds }) =>
+      scope.kind === 'GLOBAL' ||
+      (scope.kind === 'VERTICAL' &&
+        verticalIds !== 'ALL' &&
+        verticalIds.some((id) => id === verticalId)),
+  );
+}
+
 export function vacancyWorkWhere(ctx: AuthContext): SQL {
   return readWhere(ctx, vacancyScope);
 }

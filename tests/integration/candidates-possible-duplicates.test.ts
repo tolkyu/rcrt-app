@@ -8,6 +8,7 @@ import {
   possibleDuplicatesSchema,
 } from '../../lib/schemas/candidate-possible-duplicate';
 import * as schema from '../../server/db/schema';
+import { DUPLICATE_HIDDEN_DAILY_LIMIT } from '../../server/security/rate-limit';
 import { createRouteFactory } from '../../server/http/define-route';
 import { createApiRegistry } from '../../server/http/openapi';
 import { possibleDuplicateQuery } from '../../server/repositories/candidate-possible-duplicate';
@@ -385,6 +386,46 @@ describe('POST /api/v1/candidates/possible-duplicates [STORY-CAND-02-2, CAND-02,
       expect(await count()).toBe(before);
       await lookup(args, args.identity, { fullName: NAME, phone: PHONE });
       expect(await count()).toBe(before + 1);
+    });
+  });
+
+  it('counts a hidden exact probe against the daily cap, gives the slot back for a visible or absent one, and answers 429 at the cap', async () => {
+    await fixture.run(async (args) => {
+      const vertical = args.user.verticalId;
+      const rival = await addUser(args, 'RECRUITER', vertical);
+      await seed(args, rival.identity, vertical);
+      await seed(args, args.identity, vertical, {
+        phone: '+380931112233',
+        email: 'own.probe@example.com',
+      });
+      const probe = (body: unknown) => routes(args, args.identity).lookup(body);
+      const hidden = { fullName: NAME, phone: PHONE };
+      const own = { fullName: 'Інша Людина', email: 'own.probe@example.com' };
+      const absent = { fullName: 'Нікого Немає', phone: '+380509998877' };
+
+      for (let round = 0; round < 5; round += 1) {
+        expect((await probe(own)).status).toBe(200);
+        expect((await probe(absent)).status).toBe(200);
+      }
+      for (let kept = 0; kept < DUPLICATE_HIDDEN_DAILY_LIMIT; kept += 1) {
+        const response = await probe(hidden);
+        expect(response.status).toBe(200);
+        expect((await response.json()).exact).toEqual({ match: 'HIDDEN' });
+      }
+      const capped = await probe(hidden);
+      expect(capped.status).toBe(429);
+      expect(capped.headers.get('retry-after')).toBeTruthy();
+      expect((await probe(absent)).status).toBe(429);
+      const audits = await args.ctx.db
+        .select()
+        .from(schema.auditLog)
+        .where(
+          and(
+            eq(schema.auditLog.action, 'candidate.duplicate_capped'),
+            eq(schema.auditLog.actorId, args.user.id),
+          ),
+        );
+      expect(audits).toHaveLength(1);
     });
   });
 

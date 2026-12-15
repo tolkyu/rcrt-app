@@ -48,6 +48,10 @@ export const vacancyListQuerySchema = z
     vertical: uuid.optional(),
     status: z.enum(VACANCY_STATUSES).optional(),
     priority: z.enum(VACANCY_PRIORITIES).optional(),
+    addable: z.literal('true').optional().meta({
+      description:
+        'Only vacancies the caller may add a candidate to (application.create and the work scope of POST /applications); needs `vertical` and `status=OPEN`.',
+    }),
     cursor: cursor.optional(),
     direction: z.enum(['older', 'newer']).optional(),
     limit: z.coerce
@@ -59,6 +63,10 @@ export const vacancyListQuerySchema = z
     path: ['direction'],
     message: 'cursor_required',
   })
+  .refine(
+    (value) => !value.addable || (!!value.vertical && value.status === 'OPEN'),
+    { path: ['addable'], message: 'vertical_and_open_required' },
+  )
   .meta({ id: 'VacancyListQuery' });
 export type ResolvedVacancyListQuery = z.output<typeof vacancyListQuerySchema>;
 export type VacancyListQuery = Omit<ResolvedVacancyListQuery, 'limit'> & {

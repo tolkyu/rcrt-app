@@ -20,6 +20,7 @@ export const vacancyPickerQuery = (verticalId: string, q: string | null) =>
       const search = new URLSearchParams({
         vertical: verticalId,
         status: 'OPEN',
+        addable: 'true',
       });
       if (q !== null) search.set('q', q);
       if (pageParam) search.set('cursor', pageParam);
