@@ -1,8 +1,11 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
+import { parseCandidateSearch } from '../../lib/candidate-search';
 import type { ParameterOrJSON } from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  candidatePoolVisibleWhere,
   candidateReadWhere,
+  candidateSearchWhere,
   vacancyApplicationReadWhere,
 } from '../../server/authz/candidate-scope';
 import { buildAuthContext } from '../../server/authz/context';
@@ -15,6 +18,7 @@ import {
 } from '../../server/db/seed/perf';
 import { vacancyHistoryWhere } from '../../server/authz/vacancy-scope';
 import { listVacancyApplications } from '../../server/repositories/vacancy-application';
+import { listVacancyPoolCandidates } from '../../server/repositories/vacancy-pool';
 import { vacancyHistoryQuery } from '../../server/repositories/vacancy-history';
 import { createTemporaryDatabase } from './temporary-database';
 
@@ -25,6 +29,7 @@ const SHARED_BUFFER_CEILING = {
   RECRUITER: { active: 40_200, closed: 3_100 },
 } as const;
 
+const POOL_BUFFER_CEILING = 4_500;
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
 let hotVacancyId: string;
 let captured: { query: string; params: unknown[] } | null = null;
@@ -156,6 +161,43 @@ const history = (role: 'HEAD_RECRUITER' | 'RECRUITER') => {
     },
   );
 };
+
+const pool = (role: 'HEAD_RECRUITER' | 'RECRUITER', q: string | null) => {
+  const auth = authOf(role);
+  const parsed = q ? parseCandidateSearch(q) : null;
+  return listVacancyPoolCandidates(
+    drizzle(db.runtime, {
+      schema,
+      logger: {
+        logQuery: (query, params) => {
+          captured = { query, params };
+        },
+      },
+    }),
+    {
+      verticalId: perfVerticalId(0),
+      readable: candidateReadWhere(auth),
+      poolVisible: candidatePoolVisibleWhere(auth),
+      search:
+        parsed && parsed.kind !== 'TOO_SHORT'
+          ? candidateSearchWhere(auth, parsed)
+          : null,
+      cursor: null,
+      limit: 21,
+    },
+  );
+};
+
+describe('vacancy pool picker plan at PERF-01 volume [STORY-CAND-03-3, PERF-02]', () => {
+  for (const role of ['HEAD_RECRUITER', 'RECRUITER'] as const)
+    for (const q of [null, 'Олекс'])
+      it(`${role} reads one pool page${q ? ' with a search' : ''} within budget`, async () => {
+        const { ms, buffers } = await explain(() => pool(role, q));
+        expect(ms).toBeLessThan(50);
+        expect(buffers).toBeLessThan(POOL_BUFFER_CEILING);
+        expect(ms).toBeLessThan(50);
+      });
+});
 
 describe('vacancy history plan at PERF-01 volume [STORY-VAC-04-5, PERF-02]', () => {
   for (const role of ['HEAD_RECRUITER', 'RECRUITER'] as const)

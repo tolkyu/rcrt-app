@@ -45,6 +45,20 @@ export const queryKeys = {
     'applications',
     state,
   ],
+  vacancyPool: (
+    id: string,
+    qHash: string,
+  ): readonly [string, string, string, string] => [
+    'vacancy',
+    id.toLowerCase(),
+    'pool',
+    qHash,
+  ],
+  vacancyPoolAll: (id: string): readonly [string, string, string] => [
+    'vacancy',
+    id.toLowerCase(),
+    'pool',
+  ],
   vacancyHistory: (id: string): readonly [string, string, string] => [
     'vacancy',
     id.toLowerCase(),

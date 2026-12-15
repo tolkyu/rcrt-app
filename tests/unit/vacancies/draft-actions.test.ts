@@ -46,6 +46,7 @@ const draft = (changes: Partial<VacancyDetail> = {}): VacancyDetail => ({
   canSetTeamLead: false,
   statusActions: [],
   canDelete: false,
+  canProposeFromPool: false,
   needsMfa: false,
   ...changes,
 });

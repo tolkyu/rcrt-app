@@ -63,6 +63,7 @@ const created = (): VacancyDetail => ({
   canSetTeamLead: false,
   statusActions: [],
   canDelete: false,
+  canProposeFromPool: false,
   needsMfa: false,
 });
 const json = (status: number, body: unknown) =>

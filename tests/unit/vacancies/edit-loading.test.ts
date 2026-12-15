@@ -55,6 +55,7 @@ const draft = (): VacancyDetail => ({
   canSetTeamLead: false,
   statusActions: [],
   canDelete: false,
+  canProposeFromPool: false,
   needsMfa: false,
 });
 

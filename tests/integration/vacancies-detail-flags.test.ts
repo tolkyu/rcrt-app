@@ -166,6 +166,29 @@ describe('Assignment and status flags on the detail [STORY-VAC-03-1, VAC-03-2, V
   });
 });
 
+describe('canProposeFromPool on the detail [STORY-CAND-03-3, CAND-03]', () => {
+  it.each([
+    ['head', 'assignedOpen', true],
+    ['admin', 'assignedOpen', true],
+    ['admin', 'unassignedOpen', true],
+    ['recA', 'assignedOpen', true],
+    ['recA', 'unassignedOpen', true],
+    ['head', 'unassignedOnHold', false],
+    ['head', 'cancelled', false],
+    ['hr', 'assignedOpen', false],
+    ['tlA', 'assignedOpen', false],
+    ['tlB', 'unassignedOnHold', false],
+  ] as const)('%s reads %s: %s', async (who, key, expected) => {
+    await scenario(async (s) => {
+      const userId = userFor(who);
+      const ctx = await s.as(rolesFor(who), userId ? { userId } : {});
+      expect(
+        (await getVacancyDetail(ctx, world.v[key])).canProposeFromPool,
+      ).toBe(expected);
+    });
+  });
+});
+
 describe('needsMfa on the detail [D63, STORY-VAC-02-1, VAC-03-2]', () => {
   const adminAnd = (extra: Roles) => [...rolesOf(world).admin, ...extra];
 

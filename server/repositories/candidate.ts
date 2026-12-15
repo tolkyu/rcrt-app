@@ -64,7 +64,7 @@ const rowSchema = z.object({
 export type CandidateListRow = z.infer<typeof rowSchema>;
 
 const newer = sql.raw('newer_application');
-const inTalentPool = sql`(not exists (select 1 from ${application} where ${application.candidateId} = ${candidate.id} and ${isNull(application.deletedAt)} and ${inArray(application.stage, [...ACTIVE_APPLICATION_STAGES])}) and not exists (select 1 from ${application} where ${application.candidateId} = ${candidate.id} and ${isNull(application.deletedAt)} and ${application.stage} = 'PROBATION_PASSED' and not exists (select 1 from ${application} as ${newer} where ${newer}.candidate_id = ${application.candidateId} and ${newer}.deleted_at is null and (${newer}.created_at, ${newer}.id) > (${application.createdAt}, ${application.id}))))`;
+export const inTalentPool = sql`(not exists (select 1 from ${application} where ${application.candidateId} = ${candidate.id} and ${isNull(application.deletedAt)} and ${inArray(application.stage, [...ACTIVE_APPLICATION_STAGES])}) and not exists (select 1 from ${application} where ${application.candidateId} = ${candidate.id} and ${isNull(application.deletedAt)} and ${application.stage} = 'PROBATION_PASSED' and not exists (select 1 from ${application} as ${newer} where ${newer}.candidate_id = ${application.candidateId} and ${newer}.deleted_at is null and (${newer}.created_at, ${newer}.id) > (${application.createdAt}, ${application.id}))))`;
 
 function filtersWhere(
   filters: CandidateFilters,

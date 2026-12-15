@@ -47,6 +47,7 @@ import {
   vacancyEventReadWhere,
   vacancyListWhere,
   vacancyReadWhere,
+  vacancyWorkWhere,
 } from '../authz/vacancy-scope';
 import { appEnv, rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
@@ -59,6 +60,7 @@ import {
   ValidationError,
 } from '../http/errors';
 import { uuidOf } from '../http/params';
+import { findAddTarget } from '../repositories/application';
 import { claimIdempotencyKey } from '../repositories/idempotency';
 import {
   findMaxStageRank,
@@ -86,6 +88,7 @@ import {
 import { assertPositionUsable } from './position';
 import { assertDraftCapacity } from './shared/draft-capacity';
 import { lockAuthors } from './shared/lock-authors';
+import { mayAddToVacancy } from './shared/vacancy-add-access';
 
 export { lockAuthors };
 
@@ -169,6 +172,20 @@ async function canDeleteVacancy(
   );
 }
 
+async function canProposeFromPool(
+  ctx: RequestContext,
+  db: DbExecutor,
+  detail: { readonly id: string; readonly status: VacancyStatus },
+): Promise<boolean> {
+  if (detail.status !== 'OPEN' || !hasAnyGrant(ctx.auth, 'application.create'))
+    return false;
+  const target = await findAddTarget(db, sql`true`, detail.id);
+  return (
+    target !== null &&
+    (await mayAddToVacancy(db, ctx.auth, target, vacancyWorkWhere(ctx.auth)))
+  );
+}
+
 export async function readVacancy(
   ctx: RequestContext,
   db: DbExecutor,
@@ -207,6 +224,7 @@ export async function readVacancy(
       teamLeadId: detail.teamLead?.id ?? null,
     }),
     canDelete: await canDeleteVacancy(ctx, db, detail),
+    canProposeFromPool: await canProposeFromPool(ctx, db, detail),
     needsMfa: needsMfa(ctx.auth, {
       verticalId,
       status: detail.status,
