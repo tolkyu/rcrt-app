@@ -121,6 +121,8 @@ function presentCard(
           },
         }
       : {}),
+    verticalId: row.verticalId,
+    canAddToVacancy: canAddCandidateToVacancy(ctx.auth, row.verticalId),
     canEdit: row.canEdit,
     canDelete: row.canDelete,
     ...(row.status === null ? {} : { status: row.status }),
