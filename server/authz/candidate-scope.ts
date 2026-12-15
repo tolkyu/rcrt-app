@@ -270,19 +270,6 @@ export function readsWholeVacancyApplications(
   );
 }
 
-export function canAddCandidateToVacancy(
-  ctx: AuthContext,
-  verticalId: string,
-): boolean {
-  return (ctx.grants.get('application.create') ?? []).some(
-    ({ scope, verticalIds }) =>
-      scope.kind === 'GLOBAL' ||
-      (scope.kind === 'VERTICAL' &&
-        verticalIds !== 'ALL' &&
-        verticalIds.some((id) => id === verticalId)),
-  );
-}
-
 export function applicationWriteWhere(
   ctx: AuthContext,
   permission: 'application.reject.recruiting' | 'application.withdraw',

@@ -116,10 +116,12 @@ export const candidateCardSchema = z
       description: 'The caller may edit this candidate (D159).',
     }),
     verticalId: z.uuid().meta({
-      description: 'The vertical of the candidate; the vacancy picker offers only its open vacancies.',
+      description:
+        'The vertical of the candidate; the vacancy picker offers only its open vacancies.',
     }),
     canAddToVacancy: z.boolean().meta({
-      description: 'The caller may add this candidate to a vacancy (application.create in the candidate vertical, CAND-03).',
+      description:
+        'The caller may add this candidate to a vacancy (application.create in the candidate vertical, CAND-03).',
     }),
     canDelete: z.boolean().meta({
       description: 'The caller may soft-delete this candidate (D65).',
