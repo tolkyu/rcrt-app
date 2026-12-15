@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { DetailHeader } from '@/components/ui/detail-header';
 import { Input } from '@/components/ui/input';
 import { Tooltip } from '@/components/ui/tooltip';
+import { salaryRange } from '@/lib/salary-range';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
 import {
   coversCloneVertical,
@@ -60,6 +61,7 @@ function VacancyOverviewContent({
   onClaimLost,
   applications,
   content,
+  history,
 }: {
   vacancy: VacancyDetail;
   preview?: boolean;
@@ -68,6 +70,7 @@ function VacancyOverviewContent({
   onClaimLost?: () => void;
   applications?: ReactNode;
   content?: ReactNode;
+  history?: ReactNode;
 }) {
   const t = useTranslations('vacancies');
   const common = useTranslations('common');
@@ -148,20 +151,17 @@ function VacancyOverviewContent({
   const salary = (() => {
     const currency = vacancy.salaryCurrency;
     if (!currency) return absent;
-    const min = vacancy.salaryMinMinor;
-    const max = vacancy.salaryMaxMinor;
-    if (min !== null && max !== null)
-      return min === max
-        ? formatVacancyMoney(min, currency)
-        : t('salaryRange', {
-            min: formatVacancyMoney(min, currency),
-            max: formatVacancyMoney(max, currency),
-          });
-    if (min !== null)
-      return t('salaryFrom', { amount: formatVacancyMoney(min, currency) });
-    if (max !== null)
-      return t('salaryTo', { amount: formatVacancyMoney(max, currency) });
-    return absent;
+    return (
+      salaryRange(
+        { min: vacancy.salaryMinMinor, max: vacancy.salaryMaxMinor },
+        {
+          format: (amount) => formatVacancyMoney(amount, currency),
+          range: (values) => t('salaryRange', values),
+          from: (values) => t('salaryFrom', values),
+          to: (values) => t('salaryTo', values),
+        },
+      ) ?? absent
+    );
   })();
   return (
     <div
@@ -391,6 +391,7 @@ function VacancyOverviewContent({
       </div>
       {!privateDraft && applications}
       {!privateDraft && content}
+      {!privateDraft && history}
     </div>
   );
 }

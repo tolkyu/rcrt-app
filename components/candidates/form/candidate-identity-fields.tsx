@@ -66,6 +66,7 @@ export function CandidateIdentityFields({
           id={candidateFieldId('sourcerId')}
           label={t('sourcer')}
           required
+          hint={verticalId === '' ? t('sourcerNeedsVertical') : undefined}
           error={errorText(errors.sourcerId?.message)}
         >
           {(field) => (

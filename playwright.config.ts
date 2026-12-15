@@ -7,6 +7,7 @@ const MOBILE = { width: 390, height: 844 };
 const ADMIN_MUTATION_SPECS = 'e2e/settings-*.spec.ts';
 const OPEN_LIST_SPECS = [
   'e2e/candidates-create.spec.ts',
+  'e2e/candidates-edit.spec.ts',
   'e2e/vacancies-create-draft-count.spec.ts',
   'e2e/vacancies-draft-actions.spec.ts',
   'e2e/vacancy-content-*.spec.ts',

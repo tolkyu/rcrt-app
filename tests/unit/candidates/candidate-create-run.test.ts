@@ -3,6 +3,10 @@ import {
   submitCandidate,
   type CandidateCreateRun,
 } from '@/components/candidates/form/candidate-create-run';
+import {
+  submitCandidateEdit,
+  type CandidateEditRun,
+} from '@/components/candidates/form/candidate-edit-run';
 import { isSameActor } from '@/lib/candidate-form-send';
 import { toast } from '@/lib/toast';
 
@@ -81,6 +85,40 @@ describe('a create that answers after the form is gone [STORY-CAND-01-1]', () =>
 
   it('stays silent after a session loss or an actor change', async () => {
     await submit(run({ mounted: false, sameActor: false }));
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+});
+
+describe('an edit that answers after the form is gone [STORY-CAND-01-2]', () => {
+  const edit = async (mounted: boolean, sameActor: boolean) => {
+    const base = run({ mounted, sameActor });
+    const input = {
+      ...base,
+      lib: {
+        ...base.lib,
+        parseCandidateEdit: () => ({ ok: true, body: {} }),
+        updateCandidate: vi.fn().mockResolvedValue(undefined),
+      },
+      id: OTHER,
+      baseline: {},
+      saved: vi.fn(),
+    };
+    await submitCandidateEdit(input as unknown as CandidateEditRun);
+    return input;
+  };
+
+  it('finishes on the card while the form is mounted', async () => {
+    const input = await edit(true, true);
+    expect(input.saved).toHaveBeenCalledOnce();
+    expect(input.lib.isSameActor).not.toHaveBeenCalled();
+  });
+
+  it('confirms by toast to the same actor only', async () => {
+    const input = await edit(false, true);
+    expect(input.saved).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith('edit.saved');
+    vi.mocked(toast.success).mockClear();
+    await edit(false, false);
     expect(toast.success).not.toHaveBeenCalled();
   });
 });

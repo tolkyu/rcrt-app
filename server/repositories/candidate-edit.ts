@@ -32,12 +32,12 @@ export type CandidateEditChanges = Partial<
   >
 >;
 
-export async function lockCandidateForEdit(
+function selectCandidateForEdit(
   db: DbExecutor,
   candidateId: string,
   scopes: { readonly read: SQL; readonly edit: SQL },
 ) {
-  const [row] = await db
+  return db
     .select({
       id: candidate.id,
       verticalId: candidate.verticalId,
@@ -68,8 +68,20 @@ export async function lockCandidateForEdit(
       canEdit: sql<boolean>`coalesce(${scopes.edit}, false)`,
     })
     .from(candidate)
-    .where(and(eq(candidate.id, candidateId), scopes.read))
-    .for('update');
+    .where(and(eq(candidate.id, candidateId), scopes.read));
+}
+
+export async function lockCandidateForEdit(
+  ...args: Parameters<typeof selectCandidateForEdit>
+) {
+  const [row] = await selectCandidateForEdit(...args).for('update');
+  return row ?? null;
+}
+
+export async function readCandidateForEdit(
+  ...args: Parameters<typeof selectCandidateForEdit>
+) {
+  const [row] = await selectCandidateForEdit(...args);
   return row ?? null;
 }
 

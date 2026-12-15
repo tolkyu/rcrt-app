@@ -13,7 +13,9 @@ import {
   perfVerticalId,
   seedPerf,
 } from '../../server/db/seed/perf';
+import { vacancyHistoryWhere } from '../../server/authz/vacancy-scope';
 import { listVacancyApplications } from '../../server/repositories/vacancy-application';
+import { vacancyHistoryQuery } from '../../server/repositories/vacancy-history';
 import { createTemporaryDatabase } from './temporary-database';
 
 const HOT_APPLICATIONS = 5_000;
@@ -44,17 +46,26 @@ beforeAll(async () => {
     from (select id, vertical_id, row_number() over (order by public_no) as n from app.candidate
       where vertical_id = ${perfVerticalId(0)} and deleted_at is null and purged_at is null
       order by public_no limit ${HOT_APPLICATIONS}) c`;
-  await db.admin`vacuum (analyze) app.application`;
+  await db.admin`insert into app.entity_event (occurred_at, actor_id, actor_kind, type, vertical_id, vacancy_id,
+      candidate_id, application_id, subject_type, subject_id, payload)
+    select a.last_activity_at - (n.n * interval '1 minute'), a.owner_id, 'USER',
+      case when n.n = 0 then 'application.stage_changed' else 'application.created' end,
+      a.vertical_id, a.vacancy_id, a.candidate_id, a.id, 'application', a.id::text, '{"v":1}'::jsonb
+    from app.application a cross join generate_series(0, 1) as n(n) where a.vacancy_id = ${hotVacancyId}::uuid`;
+  await db.admin`vacuum (analyze) app.application, app.entity_event`;
 }, 300_000);
 afterAll(() => db.drop());
 
-const scopes = (role: 'HEAD_RECRUITER' | 'RECRUITER') => {
-  const auth = buildAuthContext({
+const authOf = (role: 'HEAD_RECRUITER' | 'RECRUITER') =>
+  buildAuthContext({
     userId: perfUserId(0, 'RECRUITER', 0) as UserId,
     roles: [{ role, verticalId: perfVerticalId(0) }],
     aal: 'aal2',
     timezone: 'Europe/Kyiv',
   });
+
+const scopes = (role: 'HEAD_RECRUITER' | 'RECRUITER') => {
+  const auth = authOf(role);
   return {
     scope: vacancyApplicationReadWhere(auth),
     candidateReadable: candidateRowReadWhere(auth),
@@ -122,6 +133,43 @@ const page = (
       limit: 26,
     },
   );
+
+const history = (role: 'HEAD_RECRUITER' | 'RECRUITER') => {
+  const auth = authOf(role);
+  return vacancyHistoryQuery(
+    drizzle(db.runtime, {
+      schema,
+      logger: {
+        logQuery: (query, params) => {
+          captured = { query, params };
+        },
+      },
+    }),
+    {
+      scope: vacancyHistoryWhere(auth, {
+        id: hotVacancyId,
+        verticalId: perfVerticalId(0),
+      }),
+      candidateReadable: candidateReadWhere(auth),
+      cursor: null,
+      limit: 31,
+    },
+  );
+};
+
+describe('vacancy history plan at PERF-01 volume [STORY-VAC-04-5, PERF-02]', () => {
+  for (const role of ['HEAD_RECRUITER', 'RECRUITER'] as const)
+    it(`${role} reads one page of the history of a vacancy with ${HOT_APPLICATIONS} applications within budget`, async () => {
+      const { nodes, ms } = await explain(() => history(role));
+      if (role === 'HEAD_RECRUITER')
+        expect(
+          nodes.find(
+            (node) => node['Index Name'] === 'entity_event_vacancy_idx',
+          )?.['Node Type'],
+        ).toBe('Index Scan');
+      expect(ms).toBeLessThan(50);
+    });
+});
 
 describe('vacancy application list plan at PERF-01 volume [STORY-VAC-04-3, PERF-02]', () => {
   for (const role of ['HEAD_RECRUITER', 'RECRUITER'] as const)

@@ -1,6 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FeedSkeleton } from './candidate-history-feed';
+import { FeedSkeleton } from '@/components/history/history-skeleton';
 
 const STEPS = 8;
 const CELLS = 5;

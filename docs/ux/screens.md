@@ -131,7 +131,7 @@
 
 - Fields per CAND-01; CV dropzone (PDF/DOC/DOCX ≤ 10 MB); consent checkbox (date auto); «Колишній працівник».
 - **Dedupe:** debounced check on email/phone/Telegram/LinkedIn blur → inline panel «Можливий дублікат: [card]» (visible) or neutral notice «Цей кандидат уже є в системі. Зверніться до керівника рекрутингу.» (hidden). Save stays enabled for visible match? ⚠ OPEN-S11.
-- **After save:** «Додати до вакансії / Подати на посаду / Залишити в резерві».
+- **After save:** «Додати до вакансії / Подати на посаду / Відкрити картку (D165)».
 
 ### S-09 Картка кандидата [CAND-04, HIST-01..03, PIPE, BONUS-14]
 

@@ -19,7 +19,10 @@ import {
   type CandidateFormValues,
   type CandidateSummaryState,
 } from '@/lib/candidate-form';
-import { loadCandidateSend } from '@/lib/candidate-form-load';
+import {
+  loadCandidateSend,
+  type CandidateSendModule,
+} from '@/lib/candidate-form-load';
 import type { EditorDocumentResult } from '@/lib/rich-text-editor-document';
 import type { RichTextDoc } from '@/lib/schemas/rich-text';
 
@@ -32,10 +35,16 @@ export function useCandidateForm({
   defaultValues,
   initialSummary,
   sourcer,
+  resolve,
 }: {
   defaultValues: CandidateFormValues;
   initialSummary: RichTextDoc | null;
   sourcer: boolean;
+  resolve?: (
+    lib: CandidateSendModule,
+    values: CandidateFormValues,
+    summary: CandidateSummaryState,
+  ) => ReturnType<CandidateSendModule['resolveCandidateForm']>;
 }) {
   const [summaryState, setSummaryState] = useState<CandidateSummaryState>({
     document: initialSummary,
@@ -52,7 +61,9 @@ export function useCandidateForm({
   const resolver: Resolver<CandidateFormValues> = async (values) => {
     try {
       const loaded = await loadCandidateSend();
-      return loaded.resolveCandidateForm(values, summaryRef.current, sourcer);
+      return resolve
+        ? resolve(loaded, values, summaryRef.current)
+        : loaded.resolveCandidateForm(values, summaryRef.current, sourcer);
     } catch {
       return { values, errors: {} };
     }

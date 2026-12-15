@@ -6,20 +6,20 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormAlert } from '@/components/vacancies/form-alert';
 
-/** Persistent warning of a 409 `STALE_STATE`: the typed values stay, and the author decides whether to drop them for the stored version; loaded only when it appears (PERF-04). */
 export function StaleAlert({
   dirty,
   busy,
   onReload,
+  namespace = 'vacancyForm.edit',
 }: {
   dirty: boolean;
   busy: boolean;
   onReload: () => void;
+  namespace?: 'vacancyForm.edit' | 'candidates.edit';
 }) {
-  const t = useTranslations('vacancyForm.edit');
+  const t = useTranslations(namespace);
   const [asking, setAsking] = useState(false);
   const alert = useRef<HTMLDivElement>(null);
-  // The press that failed was on the footer: the warning above the form must come into view.
   useEffect(() => {
     alert.current?.scrollIntoView({ block: 'nearest' });
   }, []);

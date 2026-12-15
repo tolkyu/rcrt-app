@@ -31,7 +31,7 @@ import {
   sealApplicationCursor,
 } from '../security/candidate-cursor';
 
-async function readableVacancy(ctx: RequestContext, rawId: string) {
+export async function readableVacancy(ctx: RequestContext, rawId: string) {
   requirePermission(ctx.auth, 'vacancy.read');
   const id = uuidOf(rawId);
   if (!id) throw new NotFoundError();

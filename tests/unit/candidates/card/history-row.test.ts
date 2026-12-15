@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { groupHistoryEvents } from '@/components/candidates/candidate-history-groups';
+import { groupHistoryEvents } from '@/lib/history-groups';
 import { CandidateHistoryRow } from '@/components/candidates/candidate-history-row';
 import {
   candidateHistoryEventSchema,

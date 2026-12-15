@@ -55,12 +55,21 @@ async function ready(page: Page, vacancyId: string, search = '') {
     page.getByRole('heading', { level: 2, name: c.title }),
   ).toBeVisible();
   await expect(page.getByRole('list', { name: c.funnelLabel })).toBeVisible();
+  const history = page.getByRole('region', {
+    name: messages.vacancies.history.title,
+  });
+  await expect(
+    history
+      .locator('[data-event-id]')
+      .or(history.getByText(messages.vacancies.history.empty))
+      .first(),
+  ).toBeVisible();
 }
 
 test.describe('head.recruiter.gambling@demo', () => {
   test.use({ storageState: sessionFile('head.recruiter.gambling@demo') });
 
-  test('captures candidates on the vacancy card [SHOT-01..03, STORY-VAC-04-3]', async ({
+  test('captures candidates on the vacancy card [SHOT-01..03, STORY-VAC-04-3, STORY-VAC-04-5]', async ({
     page,
     isMobile,
   }, testInfo) => {
@@ -102,7 +111,7 @@ test.describe('head.recruiter.gambling@demo', () => {
 test.describe('vasyl.tl@demo', () => {
   test.use({ storageState: sessionFile('vasyl.tl@demo') });
 
-  test('captures the Team Lead view of the candidates on a phone [SHOT-01..03, STORY-VAC-04-3, VIS-02]', async ({
+  test('captures the Team Lead view of the candidates on a phone [SHOT-01..03, STORY-VAC-04-3, STORY-VAC-04-5, VIS-02]', async ({
     page,
     isMobile,
   }, testInfo) => {

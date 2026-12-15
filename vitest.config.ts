@@ -12,6 +12,7 @@ const databaseTestEnv = Object.fromEntries(
 
 const candidateDomTests = [
   'access',
+  'candidate-edit-refresh',
   'card-entry',
   'cells-render',
   'feedback-controls',
@@ -35,6 +36,8 @@ const vacancyDomTests = [
   'tests/unit/vacancies/applications-list.test.ts',
   'tests/unit/vacancies/candidates-presentation.test.ts',
   'tests/unit/vacancies/candidates-section.test.ts',
+  'tests/unit/vacancies/history-section.test.ts',
+  'tests/unit/vacancies/history-chunk.test.ts',
   'tests/unit/vacancy-delete/dialog.test.ts',
 ];
 

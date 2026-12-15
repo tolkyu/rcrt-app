@@ -8,3 +8,6 @@ pm.test('the application that reached Polygraph is visible', () => {
   pm.expect(card.applications).to.have.length(1);
   pm.expect(card.applications[0].stage).to.equal('PROBATION');
 });
+pm.test('HR may not edit (D159)', () => {
+  pm.expect(card.canEdit).to.equal(false);
+});

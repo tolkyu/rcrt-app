@@ -10,6 +10,7 @@ export type CandidateFailure =
   | { readonly type: 'fields'; readonly errors: CandidateFormErrors }
   | { readonly type: 'duplicate'; readonly candidateId: string | null }
   | { readonly type: 'keyReused' }
+  | { readonly type: 'stale' }
   | { readonly type: 'gone' }
   | { readonly type: 'session' }
   | { readonly type: 'rateLimited' }
@@ -34,6 +35,7 @@ export function classifyCandidateFailure(error: unknown): CandidateFailure {
           : null,
     };
   if (error.code === 'IDEMPOTENCY_KEY_REUSED') return { type: 'keyReused' };
+  if (error.code === 'STALE_STATE') return { type: 'stale' };
   if (error.status === 401) return { type: 'session' };
   if (error.status === 403) return { type: 'forbidden' };
   if (error.status === 404) return { type: 'gone' };

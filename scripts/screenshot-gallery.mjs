@@ -867,7 +867,7 @@ const groups2 = [
         label: 'рекрутер',
         dir: VAC,
         variants: STANDARD,
-        heading: 'Новий кандидат — крок після збереження: «Залишити в резерві»',
+        heading: 'Новий кандидат — крок після збереження: «Відкрити картку»',
       },
       {
         file: '100-recruiter-candidate-create-possible',
@@ -906,6 +906,43 @@ const groups2 = [
         dir: VAC,
         variants: ['desktop-light', 'mobile-light'],
         heading: 'Новий кандидат — адміністратор обирає, хто знайшов кандидата',
+      },
+    ],
+  },
+  {
+    screen: 'Кандидати — редагування кандидата',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '103-recruiter-candidate-edit',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+        heading: 'Редагування кандидата — форма з поточними даними',
+      },
+      {
+        file: '104-recruiter-candidate-edit-stale',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Редагування кандидата — дані вже змінив хтось інший: введене лишається, доки не натиснути «Оновити»',
+      },
+      {
+        file: '107-recruiter-candidate-edit-errors',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: STANDARD,
+        heading: 'Редагування кандидата — помилка поля та перелік угорі',
+      },
+      {
+        file: '108-recruiter-candidate-edit-duplicate',
+        label: 'рекрутер',
+        dir: VAC,
+        variants: STANDARD,
+        heading:
+          'Редагування кандидата — контакт належить іншому кандидату: відмова з посиланням на картку',
       },
     ],
   },
@@ -2108,7 +2145,7 @@ groups2.push({
   states: [
     [
       'candidates',
-      'Міні-воронка за етапами й активні кандидатури',
+      'Міні-воронка за етапами, активні кандидатури та історія подій вакансії з посиланням на кандидата',
       ['desktop-light', 'desktop-dark', 'mobile-light'],
     ],
     [
@@ -2118,7 +2155,7 @@ groups2.push({
     ],
     [
       'candidates-empty',
-      'Кандидатур немає: порожній стан і воронка без чисел',
+      'Кандидатур немає: порожній стан, воронка без чисел, історія без подій',
       ['desktop-light', 'mobile-light'],
     ],
   ]
@@ -2133,7 +2170,8 @@ groups2.push({
       file: '97-team-lead-vacancy-card-candidates',
       label: 'Тімлід',
       dir: VAC,
-      heading: 'Власна вакансія на телефоні: кандидатури з етапу «У тімліда»',
+      heading:
+        'Власна вакансія на телефоні: кандидатури та історія лише з етапу «У тімліда»',
       variants: ['mobile-light', 'mobile-dark'],
     }),
 });

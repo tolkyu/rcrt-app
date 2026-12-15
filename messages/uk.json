@@ -720,6 +720,74 @@
       "shown": "{count, plural, one {Показано: # кандидат} few {Показано: # кандидати} many {Показано: # кандидатів} other {Показано: # кандидата}}",
       "loadMore": "Показати ще",
       "loadingMore": "Завантажуємо…"
+    },
+    "history": {
+      "title": "Історія",
+      "loading": "Завантажуємо історію…",
+      "chunkFailed": "Не вдалося завантажити історію вакансії. Оновіть сторінку.",
+      "unavailable": "Доступ до історії змінився. Оновіть сторінку.",
+      "empty": "Подій ще немає.",
+      "error": "Не вдалося завантажити історію.",
+      "pageError": "Не вдалося завантажити наступні події.",
+      "retry": "Спробувати ще раз",
+      "reset": "Показати історію спочатку",
+      "loadMore": "Показати ще",
+      "loadingMore": "Завантажуємо…",
+      "shown": "Показано {count, plural, one {# подію} few {# події} many {# подій} other {# події}}",
+      "system": "Система",
+      "actorName": "{name}",
+      "actorWithStatus": "{name} {status}",
+      "time": "{at, date, ::HH:mm}",
+      "month": "{at, date, ::LLLL yyyy}",
+      "day": "{at, date, ::d MMMM}",
+      "candidateLink": "Картка кандидата: {name}",
+      "change": "{field}: {old} → {new}",
+      "reason": "Причина: «{reason}»",
+      "notSet": "Не задано",
+      "positionUnavailable": "Посада недоступна",
+      "fields": {
+        "title": "Назва",
+        "positionId": "Посада",
+        "teamLeadId": "Тімлід",
+        "headcount": "Кількість місць",
+        "seniority": "Рівень",
+        "workFormat": "Формат роботи",
+        "employmentType": "Зайнятість",
+        "location": "Локація",
+        "salary": "Зарплата",
+        "priority": "Терміновість",
+        "probationDays": "Випробувальний термін",
+        "descriptionDoc": "Опис",
+        "requirementsDoc": "Вимоги",
+        "unknown": "Інше поле"
+      },
+      "events": {
+        "created": "Вакансію створено",
+        "updated": "Змінено: {fields}",
+        "updatedBare": "Вакансію змінено",
+        "published": "Вакансію опубліковано",
+        "paused": "Вакансію призупинено",
+        "resumed": "Вакансію відновлено",
+        "cancelled": "Вакансію скасовано",
+        "reopened": "Вакансію відкрито знову",
+        "statusChanged": "Статус змінено: {from} → {to}",
+        "statusChangedBare": "Статус вакансії змінено",
+        "urgencyChanged": "Терміновість змінено: {from} → {to}",
+        "urgencyChangedBare": "Терміновість змінено",
+        "teamLeadAssigned": "Тімліда призначено: {name}",
+        "teamLeadAssignedBare": "Тімліда призначено",
+        "recruiterAssigned": "Рекрутера призначено: {name}",
+        "recruiterClaimed": "Вакансію взято в роботу: {name}",
+        "recruiterAtCreation": "Рекрутера призначено при створенні: {name}",
+        "recruiterAssignedBare": "Рекрутера призначено",
+        "recruiterUnassigned": "Рекрутера прибрано: {name}",
+        "recruiterUnassignedBare": "Рекрутера прибрано",
+        "deleted": "Вакансію видалено",
+        "applicationCreated": "Кандидата додано до вакансії",
+        "stageChanged": "Етап змінено: {from} → {to}",
+        "stageChangedBare": "Етап кандидатури змінено",
+        "ownerReassigned": "Змінено відповідального за кандидатуру"
+      }
     }
   },
   "vacancyForm": {
@@ -1853,7 +1921,9 @@
       "applicationOption": "{number} · {title}",
       "applicationWithStage": "{number} · {title} · {stage}",
       "noApplications": "Немає доступних кандидатур",
-      "pool": { "empty": "Кандидат у кадровому резерві" },
+      "pool": {
+        "empty": "Кандидат у кадровому резерві"
+      },
       "vacancy": "Вакансія",
       "source": "Джерело",
       "owner": "Відповідальний",
@@ -1920,7 +1990,10 @@
         "summary": "Опис",
         "unknown": "Інше поле"
       },
-      "fileKinds": { "CV": "Резюме", "OTHER": "Інший файл" },
+      "fileKinds": {
+        "CV": "Резюме",
+        "OTHER": "Інший файл"
+      },
       "events": {
         "applicationCreated": "Створено кандидатуру",
         "applicationCreatedDIRECT": "Кандидатуру створено напряму",
@@ -2060,7 +2133,7 @@
       "submit": "Створити кандидата",
       "created": "Кандидата створено",
       "createdDescription": "Додано до кадрового резерву: {name}",
-      "keepInPool": "Залишити в резерві"
+      "openCard": "Відкрити картку"
     },
     "form": {
       "leave": "Вийти без збереження",
@@ -2075,6 +2148,7 @@
       "verticalPlaceholder": "Оберіть вертикаль",
       "verticalUnavailable": "Ця вертикаль більше недоступна. Оберіть іншу.",
       "verticalSingle": "Вашій ролі доступна лише ця вертикаль.",
+      "sourcerNeedsVertical": "Спочатку оберіть вертикаль",
       "sourcer": "Хто знайшов",
       "sourcerPlaceholder": "Оберіть рекрутера",
       "fullName": "ПІБ",
@@ -2141,7 +2215,26 @@
       "createAnyway": "Створити все одно"
     },
     "actions": {
-      "create": "Новий кандидат"
+      "create": "Новий кандидат",
+      "edit": "Редагувати"
+    },
+    "edit": {
+      "title": "Редагування кандидата",
+      "back": "Назад до картки",
+      "submit": "Зберегти",
+      "saved": "Зміни збережено",
+      "toast": {
+        "stale": "Кандидата вже змінили",
+        "staleDescription": "Ваші правки ще не збережено. Оновіть дані й внесіть їх знову."
+      },
+      "stale": {
+        "reload": "Оновити",
+        "saveReason": "Спочатку оновіть дані кандидата.",
+        "confirmTitle": "Оновити дані?",
+        "confirmDescription": "Ваші незбережені правки буде втрачено.",
+        "confirmAction": "Оновити",
+        "confirmStay": "Залишити мої правки"
+      }
     }
   },
   "devUi": {

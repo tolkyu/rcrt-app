@@ -118,3 +118,26 @@ export function isEmptyDocument(document: RichTextDoc | null): boolean {
     )
   );
 }
+
+export interface StoredCandidate {
+  readonly id: string;
+  readonly version: number;
+  readonly verticalId: string;
+  readonly fullName: string;
+  readonly email: string | null;
+  readonly phone: string | null;
+  readonly telegram: string | null;
+  readonly linkedinUrl: string | null;
+  readonly portfolioUrls: readonly string[];
+  readonly location: string | null;
+  readonly currentCompany: string | null;
+  readonly currentTitle: string | null;
+  readonly expectedSalary: {
+    readonly amountMinor: string;
+    readonly currency: string;
+  } | null;
+  readonly summaryDoc: RichTextDoc | null;
+  readonly tags: readonly string[];
+  readonly sourceChannel: string | null;
+  readonly consentGivenOn: string | null;
+}

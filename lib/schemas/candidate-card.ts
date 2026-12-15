@@ -112,6 +112,9 @@ export const candidateCardSchema = z
     formerEmployee: z.boolean().optional().meta({
       description: 'Same visibility as `status`.',
     }),
+    canEdit: z.boolean().meta({
+      description: 'The caller may edit this candidate (D159).',
+    }),
     applications: z.array(candidateCardApplicationSchema).meta({
       description:
         'Only the applications the caller may open: open ones first, then newest stage change; at most 100.',

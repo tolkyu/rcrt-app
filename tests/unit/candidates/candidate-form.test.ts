@@ -7,14 +7,20 @@ import {
   splitLinks,
   splitTags,
   type CandidateFormValues,
+  type StoredCandidate,
 } from '@/lib/candidate-form';
 import { classifyCandidateFailure } from '@/lib/candidate-form-failure';
-import { parseCandidateForm } from '@/lib/candidate-form-parse';
+import {
+  parseCandidateEdit,
+  parseCandidateForm,
+} from '@/lib/candidate-form-parse';
 import {
   createCandidate,
   lookupPossibleDuplicates,
+  patchIsStored,
   resolveCandidateForm,
 } from '@/lib/candidate-form-send';
+import { storedFormValues } from '@/lib/candidate-stored';
 import { queryKeys } from '@/lib/query-keys';
 
 const VERTICAL = '8b1f5a0e-0c2d-4f6e-9d7a-2b3c4d5e6f70';
@@ -238,6 +244,7 @@ describe('classifyCandidateFailure [CAND-01, CAND-02]', () => {
       { type: 'duplicate', candidateId: null },
     ],
     [error(409, 'IDEMPOTENCY_KEY_REUSED'), { type: 'keyReused' }],
+    [error(409, 'STALE_STATE'), { type: 'stale' }],
     [error(401, 'UNAUTHENTICATED'), { type: 'session' }],
     [error(403, 'FORBIDDEN'), { type: 'forbidden' }],
     [error(404, 'NOT_FOUND'), { type: 'gone' }],
@@ -334,5 +341,127 @@ describe('candidate form text helpers', () => {
         ],
       }),
     ).toBe(false);
+  });
+});
+
+const STORED: StoredCandidate = {
+  id: SOURCER,
+  version: 3,
+  verticalId: VERTICAL,
+  fullName: 'Олена Шевчук',
+  email: 'Olena@example.com',
+  phone: '+380671234567',
+  telegram: 'olena_dev',
+  linkedinUrl: null,
+  portfolioUrls: ['https://a.example', 'https://b.example'],
+  location: 'Київ',
+  currentCompany: null,
+  currentTitle: null,
+  expectedSalary: { amountMinor: '250000', currency: 'USD' },
+  summaryDoc: null,
+  tags: ['fb', 'google'],
+  sourceChannel: 'LINKEDIN',
+  consentGivenOn: '2026-12-01',
+};
+const baseline = {
+  version: STORED.version,
+  values: storedFormValues(STORED, 'USD'),
+  summary: STORED.summaryDoc,
+};
+const edit = (patch: Partial<CandidateFormValues>) =>
+  parseCandidateEdit({ ...baseline.values, ...patch }, SUMMARY, baseline, NOW);
+
+describe('parseCandidateEdit sends only what changed [STORY-CAND-01-2]', () => {
+  it('sends nothing for an untouched or re-spaced form', () => {
+    expect(edit({})).toEqual({ ok: true, body: null });
+    expect(edit({ location: ' Київ ' })).toEqual({ ok: true, body: null });
+  });
+
+  it.each([
+    [{ location: '' }, { location: null }],
+    [{ email: '' }, { email: null }],
+    [{ tags: '' }, { tags: [] }],
+    [{ portfolio: '' }, { portfolioUrls: [] }],
+    [{ sourceChannel: '' }, { sourceChannel: null }],
+    [{ salaryAmount: '' }, { expectedSalary: null }],
+    [{ consent: false }, { consentGivenOn: null }],
+    [
+      { salaryCurrency: 'EUR' },
+      { expectedSalary: { amountMinor: '250000', currency: 'EUR' } },
+    ],
+    [{ phone: '067 765 43 21' }, { phone: '067 765 43 21' }],
+  ] as const)('patches %o', (patch, body) => {
+    expect(edit(patch)).toEqual({
+      ok: true,
+      body: { expectedVersion: 3, ...body },
+    });
+  });
+
+  it('sends a changed summary', () => {
+    const document = {
+      type: 'doc' as const,
+      content: [
+        {
+          type: 'paragraph' as const,
+          content: [{ type: 'text' as const, text: 'a' }],
+        },
+      ],
+    };
+    expect(
+      parseCandidateEdit(
+        baseline.values,
+        { document, invalid: false },
+        baseline,
+        NOW,
+      ),
+    ).toEqual({ ok: true, body: { expectedVersion: 3, summaryDoc: document } });
+  });
+
+  it('refuses an invalid changed field and ignores an untouched one', () => {
+    expect(edit({ fullName: '' })).toEqual({
+      ok: false,
+      errors: { fullName: 'required' },
+    });
+    const legacy = {
+      ...baseline,
+      values: { ...baseline.values, phone: 'старий номер' },
+    };
+    expect(
+      parseCandidateEdit(
+        { ...legacy.values, location: 'Львів' },
+        SUMMARY,
+        legacy,
+        NOW,
+      ),
+    ).toEqual({ ok: true, body: { expectedVersion: 3, location: 'Львів' } });
+  });
+});
+
+describe('patchIsStored tells whether an unanswered save reached the server', () => {
+  it('compares contacts in their stored form', () => {
+    expect(
+      patchIsStored(
+        {
+          expectedVersion: 2,
+          phone: '067 123 45 67',
+          telegram: '@olena_dev',
+          tags: ['fb', 'google'],
+          expectedSalary: { amountMinor: '250000', currency: 'USD' },
+          location: 'Київ',
+        },
+        STORED,
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    { location: 'Львів' },
+    { tags: ['fb'] },
+    { email: null },
+    { phone: '067 765 43 21' },
+  ])('answers no for %o', (change) => {
+    expect(patchIsStored({ expectedVersion: 2, ...change }, STORED)).toBe(
+      false,
+    );
   });
 });
