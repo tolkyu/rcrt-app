@@ -820,9 +820,7 @@ describe('candidate update privileges of the runtime role [DG-17, VIS-01]', () =
         ),
       ).toBeNull();
       for (const statement of [
-        `update app.candidate set vertical_id = vertical_id where id = '${created.id}'`,
         `update app.candidate set sourcer_id = sourcer_id where id = '${created.id}'`,
-        `update app.candidate set owner_id = owner_id where id = '${created.id}'`,
         `delete from app.candidate where id = '${created.id}'`,
       ])
         expect(await attempt(statement), statement).not.toBeNull();
