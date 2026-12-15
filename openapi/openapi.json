@@ -2859,6 +2859,7 @@
             }
           },
           "canDelete": { "type": "boolean" },
+          "canProposeFromPool": { "type": "boolean" },
           "needsMfa": { "type": "boolean" },
           "cancelReason": { "type": "string" }
         },
@@ -2893,6 +2894,7 @@
           "canSetTeamLead",
           "statusActions",
           "canDelete",
+          "canProposeFromPool",
           "needsMfa"
         ]
       },
@@ -3748,6 +3750,61 @@
             "required": ["id", "occurredAt", "actor", "type", "candidate"]
           }
         ]
+      },
+      "VacancyPoolPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/VacancyPoolItem" },
+            "maxItems": 20
+          },
+          "nextCursor": { "type": ["string", "null"] }
+        },
+        "required": ["items", "nextCursor"]
+      },
+      "VacancyPoolItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "fullName": { "type": "string" },
+          "currentTitle": { "type": ["string", "null"] },
+          "currentCompany": { "type": ["string", "null"] },
+          "owner": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "fullName": { "type": "string" },
+              "isActive": { "type": "boolean" }
+            },
+            "required": ["id", "fullName", "isActive"]
+          },
+          "lastActivityAt": { "type": "string", "format": "date-time" }
+        },
+        "required": [
+          "id",
+          "fullName",
+          "currentTitle",
+          "currentCompany",
+          "owner",
+          "lastActivityAt"
+        ]
+      },
+      "VacancyPoolBody": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Optional name text (3+ characters) or phone number (5+ digits); contacts match only for callers who may read them. 400 `SEARCH_QUERY_TOO_SHORT` below the minimum. Sent in the body, never in a URL."
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Opaque, server-sealed `nextCursor` from the previous page; reuse it only with the same filters. Anything else is a 400."
+          }
+        },
+        "additionalProperties": false
       },
       "PublishDraft": {
         "type": "object",
@@ -10756,6 +10813,109 @@
           },
           "404": {
             "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vacancies/{vacancyId}/pool-candidates": {
+      "post": {
+        "operationId": "listVacancyPoolCandidates",
+        "summary": "List the talent-pool candidates the caller may add to this vacancy (CAND-03, D160): same vertical, in the caller’s pool scope, no active application, latest application not a passed probation; 20 per page, newest activity first. The optional search text travels in the body, never in a URL; 400 `SEARCH_QUERY_TOO_SHORT` below 3 characters (5 digits for a phone); 429 after 120 searches per user per minute. 404 for a vacancy the caller cannot read; 403 when the caller may read but not add; 409 `VACANCY_NOT_OPEN`",
+        "tags": ["Vacancies"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "vacancyId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/VacancyPoolBody" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VacancyPoolPage" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

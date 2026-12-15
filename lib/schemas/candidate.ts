@@ -14,7 +14,6 @@ const TAGS_MAX = 20;
 
 const toList = <T>(value: T | T[]): T[] =>
   Array.isArray(value) ? value : [value];
-/** Query strings carry one value or a repeated key; bodies carry an array. */
 const oneOrMany = <S extends z.ZodType>(item: S, max: number) =>
   z.union([item, z.array(item).min(1).max(max)]).transform(toList);
 const flag = z
@@ -27,7 +26,7 @@ export interface CandidateCursor {
 }
 
 const CURSOR_TEXT = /^[A-Za-z0-9_-]{1,160}$/;
-const cursor = z
+export const candidateCursorSchema = z
   .string()
   .max(160)
   .refine((value) => CURSOR_TEXT.test(value), 'invalid_cursor')
@@ -68,7 +67,7 @@ export const candidateFiltersSchema = z
 export type CandidateFilters = z.output<typeof candidateFiltersSchema>;
 
 export const candidateListQuerySchema = z
-  .object({ ...filterFields, cursor: cursor.optional() })
+  .object({ ...filterFields, cursor: candidateCursorSchema.optional() })
   .meta({ id: 'CandidateListQuery' });
 export type CandidateListQuery = z.output<typeof candidateListQuerySchema>;
 
@@ -84,7 +83,7 @@ export const candidateSearchBodySchema = z
           'Name text (3+ characters) or a phone number (5+ digits). Contacts match only for callers who may read them; 400 `SEARCH_QUERY_TOO_SHORT` below the minimum.',
       }),
     filters: candidateFiltersSchema.default({}),
-    cursor: cursor.optional(),
+    cursor: candidateCursorSchema.optional(),
   })
   .strict()
   .meta({ id: 'CandidateSearchBody' });
