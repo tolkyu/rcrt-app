@@ -23,6 +23,7 @@ const card = candidateCardSchema.parse({
   id: ID,
   publicNo: '9007199254740993',
   version: 1,
+  canEdit: false,
   fullName: 'Ірина Коваль',
   currentTitle: null,
   currentCompany: null,

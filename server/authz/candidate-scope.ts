@@ -303,6 +303,7 @@ export interface CandidateCardScopes {
   readonly pool: SQL;
   readonly contacts: SQL | null;
   readonly delete: SQL;
+  readonly edit: SQL;
 }
 
 export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
@@ -312,6 +313,7 @@ export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
     pool: candidatePoolVisibleWhere(ctx),
     contacts: candidateContactsWhere(ctx),
     delete: candidateDeleteScopes(ctx).delete,
+    edit: candidateUpdateWhere(ctx),
   };
 }
 

@@ -61,6 +61,7 @@ const buildCard = (id: string, fullName: string, applications: unknown[]) =>
     id,
     publicNo: '1',
     version: 1,
+    canEdit: false,
     fullName,
     currentTitle: 'Медіабаєр',
     currentCompany: 'Тестова компанія',
@@ -217,6 +218,36 @@ afterEach(async () => {
 });
 
 describe('candidate card view [CAND-04-2]', () => {
+  it('offers «Редагувати» only with canEdit and follows a refetch [D159]', async () => {
+    const card = (canEdit: boolean) =>
+      ok({ ...buildCard(ID, NAME, twoApps), canEdit });
+    const link = () => screen.queryByRole('link', { name: copy.actions.edit });
+    cards.set(ID, card(true));
+    mount();
+    await ready(NAME);
+    expect(link()?.getAttribute('href')).toBe(`/candidates/${ID}/edit`);
+    cards.set(ID, card(false));
+    await act(async () => {
+      await client.refetchQueries();
+    });
+    await waitFor(() => expect(link()).toBeNull());
+  });
+
+  it('puts «Редагувати» before «Видалити» in the header actions [D159, D65]', async () => {
+    cards.set(
+      ID,
+      ok({ ...buildCard(ID, NAME, twoApps), canEdit: true, canDelete: true }),
+    );
+    mount();
+    await ready(NAME);
+    const edit = screen.getByRole('link', { name: copy.actions.edit });
+    const remove = screen.getByRole('button', { name: copy.actions.delete });
+    expect(edit.parentElement).toBe(remove.parentElement);
+    expect(
+      edit.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('renders header, strip, selector, stepper, feed and profile with no placeholder controls', async () => {
     const { container } = mount();
     await ready(NAME);

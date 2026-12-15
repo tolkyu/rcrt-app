@@ -7,6 +7,7 @@ import {
   type CandidateFormValues,
   type CandidateSummaryState,
 } from './candidate-form';
+import type { RichTextDoc } from './schemas/rich-text';
 import { kyivDate } from './kyiv-date';
 import { createCandidateSchema } from './schemas/candidate-create';
 import { parseSalaryAmount } from './vacancy-salary';
@@ -119,11 +120,11 @@ export type CandidateParse =
   | { readonly ok: true; readonly body: CandidateCreateBody }
   | { readonly ok: false; readonly errors: CandidateFormErrors };
 
-export function parseCandidateForm(
+function readCandidateForm(
   values: CandidateFormValues,
   summary: CandidateSummaryState,
   { sourcer, now }: CandidateFormContext,
-): CandidateParse {
+) {
   const errors: CandidateFormErrors = {};
   const salaryText = values.salaryAmount.trim();
   const salary = salaryText === '' ? null : parseSalaryAmount(salaryText);
@@ -148,7 +149,92 @@ export function parseCandidateForm(
       const field = PATH_FIELDS[String(issue.path[0])];
       if (field) errors[field] ??= codeFor(field, issue);
     }
+  return { body, errors };
+}
+
+export function parseCandidateForm(
+  values: CandidateFormValues,
+  summary: CandidateSummaryState,
+  context: CandidateFormContext,
+): CandidateParse {
+  const { body, errors } = readCandidateForm(values, summary, context);
   return Object.keys(errors).length > 0
     ? { ok: false, errors }
     : { ok: true, body };
+}
+
+const EDIT_KEYS = {
+  fullName: ['fullName'],
+  email: ['email'],
+  phone: ['phone'],
+  telegram: ['telegram'],
+  linkedinUrl: ['linkedinUrl'],
+  portfolioUrls: ['portfolio'],
+  location: ['location'],
+  currentCompany: ['currentCompany'],
+  currentTitle: ['currentTitle'],
+  expectedSalary: ['salaryAmount', 'salaryCurrency'],
+  tags: ['tags'],
+  sourceChannel: ['sourceChannel'],
+  consentGivenOn: ['consent', 'consentGivenOn'],
+} as const satisfies Partial<
+  Record<keyof CandidateProfileBody, readonly (keyof CandidateFormValues)[]>
+>;
+
+export type CandidatePatch = Partial<CandidateProfileBody> & {
+  expectedVersion: number;
+};
+
+export interface CandidateBaseline {
+  readonly version: number;
+  readonly values: CandidateFormValues;
+  readonly summary: RichTextDoc | null;
+}
+
+export type CandidateEditParse =
+  | { readonly ok: true; readonly body: CandidatePatch | null }
+  | { readonly ok: false; readonly errors: CandidateFormErrors };
+
+const comparable = (value: string | boolean) =>
+  typeof value === 'string' ? value.trim() : value;
+
+export function parseCandidateEdit(
+  values: CandidateFormValues,
+  summary: CandidateSummaryState,
+  baseline: CandidateBaseline,
+  now: Date,
+): CandidateEditParse {
+  const read = readCandidateForm(values, summary, { sourcer: false, now });
+  const keys: (keyof CandidateProfileBody)[] = [];
+  const fields = new Set<string>();
+  for (const [key, names] of Object.entries(EDIT_KEYS)) {
+    if (
+      names.every(
+        (name) =>
+          comparable(values[name]) === comparable(baseline.values[name]),
+      )
+    )
+      continue;
+    keys.push(key as keyof typeof EDIT_KEYS);
+    for (const name of names) fields.add(name);
+  }
+  if (
+    summary.invalid ||
+    JSON.stringify(summary.document) !== JSON.stringify(baseline.summary)
+  ) {
+    keys.push('summaryDoc');
+    fields.add('summary');
+  }
+  const errors: CandidateFormErrors = Object.fromEntries(
+    Object.entries(read.errors).filter(([field]) => fields.has(field)),
+  );
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  if (keys.length === 0) return { ok: true, body: null };
+  return {
+    ok: true,
+    body: {
+      expectedVersion: baseline.version,
+      ...Object.fromEntries(keys.map((key) => [key, read.body[key]])),
+    },
+  };
 }

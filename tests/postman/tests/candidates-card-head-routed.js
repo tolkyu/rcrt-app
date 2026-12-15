@@ -15,3 +15,6 @@ pm.test('status, flag and contacts are sent to the Head Recruiter', () => {
   pm.expect(card.formerEmployee).to.equal(false);
   pm.expect(card.contacts).to.have.all.keys('email', 'phone', 'telegram');
 });
+pm.test('the Head Recruiter may edit (D159)', () => {
+  pm.expect(card.canEdit).to.equal(true);
+});

@@ -517,6 +517,10 @@
             "type": "boolean",
             "description": "Same visibility as `status`."
           },
+          "canEdit": {
+            "type": "boolean",
+            "description": "The caller may edit this candidate (D159)."
+          },
           "canDelete": {
             "type": "boolean",
             "description": "The caller may soft-delete this candidate (D65)."
@@ -544,6 +548,7 @@
           "owner",
           "lastActivityAt",
           "version",
+          "canEdit",
           "canDelete",
           "applications"
         ]

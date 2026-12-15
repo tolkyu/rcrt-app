@@ -5,6 +5,7 @@ import {
   useQuery,
   type QueryKey,
 } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -145,18 +146,29 @@ function CandidateCardBody({
       <CandidateCardHeader
         card={capped}
         actions={
-          data.canDelete && (
-            <Button
-              ref={deleteTrigger}
-              type="button"
-              variant="destructive-soft"
-              size="sm"
-              onClick={() => {
-                if (access.enabled()) setDeleting(true);
-              }}
-            >
-              {tActions('delete')}
-            </Button>
+          (data.canEdit || data.canDelete) && (
+            <>
+              {data.canEdit && (
+                <Button asChild variant="outline" className="h-11">
+                  <Link href={`/candidates/${data.id}/edit`}>
+                    {tActions('edit')}
+                  </Link>
+                </Button>
+              )}
+              {data.canDelete && (
+                <Button
+                  ref={deleteTrigger}
+                  type="button"
+                  variant="destructive-soft"
+                  className="h-11"
+                  onClick={() => {
+                    if (access.enabled()) setDeleting(true);
+                  }}
+                >
+                  {tActions('delete')}
+                </Button>
+              )}
+            </>
           )
         }
       />
