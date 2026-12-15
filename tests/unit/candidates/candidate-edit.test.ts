@@ -40,7 +40,6 @@ const row: CandidateEditRow = {
   sourceChannel: 'LINKEDIN',
   consentGivenOn: '2026-11-20',
   canEdit: true,
-  canDelete: false,
 };
 
 describe('edit candidate contract [CAND-01-2]', () => {
