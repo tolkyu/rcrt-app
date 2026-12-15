@@ -9,17 +9,12 @@ import type {
   CreateApplicationInput,
 } from '../../lib/schemas/application';
 import { writeAudit } from '../audit';
-import { can, hasAnyGrant, requirePermission } from '../authz/can';
+import { hasAnyGrant, requirePermission } from '../authz/can';
 import {
   candidatePoolVisibleWhere,
   candidateReadWhere,
 } from '../authz/candidate-scope';
-import {
-  stageOrdinal,
-  type UserId,
-  type VacancyRef,
-  type VerticalId,
-} from '../authz/types';
+import { stageOrdinal, type VerticalId } from '../authz/types';
 import { vacancyReadWhere, vacancyWorkWhere } from '../authz/vacancy-scope';
 import type { RequestContext } from '../context/request-context';
 import {
@@ -47,28 +42,14 @@ import {
   touchCandidateActivity,
 } from '../repositories/application';
 import { claimIdempotencyKey } from '../repositories/idempotency';
-import { findVacancy, findVacancyHead } from '../repositories/vacancy';
+import { findVacancy } from '../repositories/vacancy';
 import { incrementStageCount } from '../repositories/vacancy-stage-count';
 import { requestHash } from '../security/idempotency';
 import { toApplicationDto } from './shared/application-dto';
+import { mayAddToVacancy } from './shared/vacancy-add-access';
 import { lockAuthors } from './shared/lock-authors';
 
 const CREATE_OPERATION = 'application.create';
-
-const vacancyRef = (
-  row: NonNullable<Awaited<ReturnType<typeof lockReadableVacancy>>>,
-): VacancyRef => ({
-  type: 'vacancy',
-  id: row.id,
-  verticalId: row.verticalId as VerticalId,
-  status: row.status,
-  teamLeadId: row.teamLeadId as UserId | null,
-  createdBy: row.createdBy as UserId,
-  neverOpened: row.openedAt === null,
-  recruiterInitiated: row.recruiterInitiated,
-  assignedRecruiterIds: [],
-  maxApplicationStage: null,
-});
 
 export async function createApplication(
   ctx: RequestContext,
@@ -131,11 +112,11 @@ export async function createApplication(
     );
     if (!vacancyRow) throw new NotFoundError();
     if (
-      !can(authors.auth, 'application.create', vacancyRef(vacancyRow)) ||
-      !(await findVacancyHead(
+      !(await mayAddToVacancy(
         tx,
+        authors.auth,
+        vacancyRow,
         vacancyWorkWhere(authors.auth),
-        vacancyRow.id,
       ))
     )
       throw new ForbiddenError();

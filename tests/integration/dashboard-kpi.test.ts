@@ -51,6 +51,18 @@ beforeAll(async () => {
       values (${at}, 'USER', ${perfUserId(0, 'HEAD_RECRUITER')}, 'application.stage_changed', ${row!.vertical_id as string},
         ${row!.vacancy_id as string}, ${row!.candidate_id as string}, ${row!.id as string}, 'application',
         ${row!.id as string}, ${db.admin.json({ v: 1, from: 'OFFER', to: 'PROBATION' })})`;
+  await db.admin`create table app.twin as
+    select a.* from app.application a
+    where a.stage = 'TL_INTERVIEW' and a.deleted_at is null order by a.id limit 1`;
+  await db.admin`update app.twin set id = gen_random_uuid(), vacancy_id = o.id, position_id = o.position_id
+    from (
+      select v.id, v.position_id from app.vacancy v, app.twin t
+      where v.vertical_id = t.vertical_id and v.position_id <> t.position_id and v.deleted_at is null
+      order by v.id limit 1) o`;
+  const twin =
+    await db.admin`insert into app.application select * from app.twin returning id`;
+  await db.admin`drop table app.twin`;
+  expect(twin.length).toBe(1);
   await db.admin`vacuum (analyze) app.entity_event`;
 }, 300_000);
 afterAll(() => db.drop());
@@ -197,7 +209,7 @@ async function expected(who: Case): Promise<DashboardKpi> {
   const [row] = await db.admin.unsafe(`select
     (select count(distinct a.candidate_id)::int ${visible} and a.stage in ${ACTIVE}) as "candidates",
     (select count(*)::int from app.vacancy v where v.deleted_at is null and v.status = 'OPEN' and (${who.vacancy})) as "openVacancies",
-    (select count(*)::int ${visible} and a.stage = 'TL_INTERVIEW') as "interviews",
+    (select count(distinct a.candidate_id)::int ${visible} and a.stage = 'TL_INTERVIEW') as "interviews",
     (select count(distinct e.application_id)::int from app.entity_event e
       join app.application a on a.id = e.application_id join app.candidate c on c.id = a.candidate_id
       where e.type = 'application.stage_changed' and e.payload->>'to' = 'PROBATION' and ${MONTH}
@@ -232,6 +244,15 @@ describe('dashboard KPI counts stay inside the viewer scope [STORY-UI-01-1, D155
     );
     expect(results.get('Head Recruiter')!.startedThisMonth).toBeGreaterThan(0);
     expect(admin.startedThisMonth).toBeGreaterThanOrEqual(2);
+  });
+
+  it('counts the people at the interview, not their applications [D168]', async () => {
+    const [row] = await db.admin
+      .unsafe(`select count(*)::int as applications, count(distinct a.candidate_id)::int as people
+      from app.application a join app.candidate c on c.id = a.candidate_id
+      where a.deleted_at is null and ${liveCandidate} and a.stage = 'TL_INTERVIEW'`);
+    expect(row!.applications).toBeGreaterThan(row!.people as number);
+    expect(results.get('Admin')!.interviews).toBe(row!.people);
   });
 
   it('counts the Kyiv month by its first and last minute and nothing around it', async () => {

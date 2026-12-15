@@ -47,7 +47,7 @@ export async function readDashboardKpi(
     } as "openVacancies",
     ${
       visible
-        ? sql`(select count(*)::integer ${visible} and ${application.stage} = 'TL_INTERVIEW')`
+        ? sql`(select count(distinct ${application.candidateId})::integer ${visible} and ${application.stage} = 'TL_INTERVIEW')`
         : none
     } as "interviews",
     ${

@@ -5277,5 +5277,83 @@
     },
     "status": 404,
     "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listVacancyPoolCandidates",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "body": {},
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "listVacancyPoolCandidates",
+    "name": "Head Recruiter lists the pool",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "body": {},
+    "status": 200
+  },
+  {
+    "operation": "listVacancyPoolCandidates",
+    "name": "search under 3 characters",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "body": {
+      "q": "ол"
+    },
+    "status": 400,
+    "code": "SEARCH_QUERY_TOO_SHORT"
+  },
+  {
+    "operation": "listVacancyPoolCandidates",
+    "name": "HR may read the vacancy but not add",
+    "as": "hr",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "body": {},
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listVacancyPoolCandidates",
+    "name": "Finance cannot probe the vacancy",
+    "as": "finance",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listVacancyPoolCandidates",
+    "name": "another vertical cannot probe the vacancy",
+    "as": "recruiter_crypto",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listVacancyPoolCandidates",
+    "name": "unknown vacancy",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
   }
 ]
