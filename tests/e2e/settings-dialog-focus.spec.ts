@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { sessionFile } from '../support/e2e-session';
+import { openHydrated } from '../support/hydration';
 
 const t = messages.settings;
 const close = messages.common.close;
@@ -119,7 +120,7 @@ for (const [label, viewport] of [
     test('audit record sheet returns focus to the row it was opened from, by Escape and by the close icon', async ({
       page,
     }) => {
-      await page.goto('/settings/audit');
+      await openHydrated(page, '/settings/audit');
       const opener = page.locator('[data-row-open]:visible').first();
       await expect(opener).toBeVisible();
       const sheet = page.getByRole('dialog');

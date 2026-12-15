@@ -6,6 +6,7 @@ import type {
   AuditPage,
   AuditRecord,
 } from '../../lib/schemas/audit';
+import { openHydrated } from '../support/hydration';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import {
   isSecurityAction,
@@ -65,7 +66,8 @@ test('Admin investigates a real rename, before/after and entity history [STORY-A
       },
     );
     expect(renamed.status()).toBe(200);
-    await page.goto(
+    await openHydrated(
+      page,
       `/settings/audit?entityType=vertical&entityId=${original.id}&action=vertical.renamed`,
     );
     await expect(
@@ -1194,7 +1196,7 @@ test('the custom-date draft follows Back and Forward like a fresh load, while ap
     await expect(periodError).toHaveCount(0);
   };
 
-  await page.goto('/settings/audit?period=30d');
+  await openHydrated(page, '/settings/audit?period=30d');
   // A full reload would drop this marker, so it proves Back/Forward stayed client-side.
   await page.evaluate(() => (document.documentElement.dataset.softNav = '1'));
   const softNav = page.locator('html[data-soft-nav="1"]');
