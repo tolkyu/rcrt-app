@@ -1,0 +1,230 @@
+import { salaryRange } from './salary-range';
+import type { createTranslator } from 'next-intl';
+import type messages from '../messages/uk.json';
+import type { VacancyHistoryChange } from './schemas/vacancy-history';
+import type { VacancyHistoryEvent } from './schemas/vacancy-history-page';
+
+type Messages = typeof messages;
+type Translate = ReturnType<typeof createTranslator<Messages, 'vacancies'>>;
+type StageTranslate = ReturnType<
+  typeof createTranslator<Messages, 'candidates.stages'>
+>;
+type Status = Messages['vacancies']['status'];
+
+export interface VacancyHistoryText {
+  sentence: string;
+  details: string[];
+}
+
+export interface VacancyHistoryTranslators {
+  t: Translate;
+  stages: StageTranslate;
+  money: (minor: string, currency: string) => string;
+}
+
+type UpdatedData = NonNullable<
+  Extract<VacancyHistoryEvent, { type: 'vacancy.updated' }>['data']
+>;
+type SalaryChange = Extract<VacancyHistoryChange, { field: 'salary' }>;
+type SalaryValue = SalaryChange['old' | 'new'];
+
+const only = (sentence: string): VacancyHistoryText => ({
+  sentence,
+  details: [],
+});
+
+function fieldLabel(field: string, t: Translate): string {
+  const labels: Record<string, () => string> = {
+    title: () => t('history.fields.title'),
+    positionId: () => t('history.fields.positionId'),
+    teamLeadId: () => t('history.fields.teamLeadId'),
+    headcount: () => t('history.fields.headcount'),
+    seniority: () => t('history.fields.seniority'),
+    workFormat: () => t('history.fields.workFormat'),
+    employmentType: () => t('history.fields.employmentType'),
+    location: () => t('history.fields.location'),
+    salary: () => t('history.fields.salary'),
+    priority: () => t('history.fields.priority'),
+    probationDays: () => t('history.fields.probationDays'),
+    descriptionDoc: () => t('history.fields.descriptionDoc'),
+    requirementsDoc: () => t('history.fields.requirementsDoc'),
+  };
+  return (labels[field] ?? (() => t('history.fields.unknown')))();
+}
+
+function salaryValue(
+  value: SalaryValue,
+  { t, money }: VacancyHistoryTranslators,
+): string {
+  const { minMinor, maxMinor, currency } = value;
+  if (!currency) return t('history.notSet');
+  return (
+    salaryRange<string | number>(
+      { min: minMinor, max: maxMinor },
+      {
+        format: (minor) => money(String(minor), currency),
+        range: (values) => t('salaryRange', values),
+        from: (values) => t('salaryFrom', values),
+        to: (values) => t('salaryTo', values),
+      },
+    ) ?? t('history.notSet')
+  );
+}
+
+function changeValues(
+  change: VacancyHistoryChange,
+  positions: UpdatedData['positions'],
+  translators: VacancyHistoryTranslators,
+): [string, string] {
+  const { t } = translators;
+  const plain = (value: string | number | null) =>
+    value === null ? t('history.notSet') : String(value);
+  switch (change.field) {
+    case 'salary':
+      return [
+        salaryValue(change.old, translators),
+        salaryValue(change.new, translators),
+      ];
+    case 'positionId': {
+      const name = (id: string | null) =>
+        id === null
+          ? t('history.notSet')
+          : (positions?.[id] ?? t('history.positionUnavailable'));
+      return [name(change.old), name(change.new)];
+    }
+    case 'workFormat': {
+      const name = (value: typeof change.new) =>
+        value === null ? t('history.notSet') : t(`workFormat.${value}`);
+      return [name(change.old), name(change.new)];
+    }
+    case 'probationDays':
+      return [
+        t('probationDays', { count: change.old }),
+        t('probationDays', { count: change.new }),
+      ];
+    case 'title':
+    case 'headcount':
+    case 'seniority':
+    case 'employmentType':
+    case 'location':
+      return [plain(change.old), plain(change.new)];
+    default: {
+      const unreachable: never = change;
+      throw new Error(`Unhandled change ${String(unreachable)}`);
+    }
+  }
+}
+
+function updated(
+  data: UpdatedData | undefined,
+  translators: VacancyHistoryTranslators,
+): VacancyHistoryText {
+  const { t } = translators;
+  if (!data?.fields.length) return only(t('history.events.updatedBare'));
+  const fields = [
+    ...new Set(data.fields.map((field) => fieldLabel(field, t))),
+  ].join(', ');
+  return {
+    sentence: t('history.events.updated', { fields }),
+    details: (data.changes ?? []).map((change) => {
+      const [before, after] = changeValues(change, data.positions, translators);
+      return t('history.change', {
+        field: fieldLabel(change.field, t),
+        old: before,
+        new: after,
+      });
+    }),
+  };
+}
+
+function statusSentence(
+  from: keyof Status,
+  to: keyof Status,
+  t: Translate,
+): string {
+  if (to === 'CANCELLED') return t('history.events.cancelled');
+  if (to === 'ON_HOLD' && from === 'OPEN') return t('history.events.paused');
+  if (to === 'OPEN') {
+    if (from === 'DRAFT') return t('history.events.published');
+    if (from === 'ON_HOLD') return t('history.events.resumed');
+    return t('history.events.reopened');
+  }
+  return t('history.events.statusChanged', {
+    from: t(`status.${from}`),
+    to: t(`status.${to}`),
+  });
+}
+
+export function describeVacancyHistoryEvent(
+  event: VacancyHistoryEvent,
+  translators: VacancyHistoryTranslators,
+): VacancyHistoryText {
+  const { t, stages } = translators;
+  switch (event.type) {
+    case 'vacancy.created':
+      return only(t('history.events.created'));
+    case 'vacancy.deleted':
+      return only(t('history.events.deleted'));
+    case 'vacancy.updated':
+      return updated(event.data, translators);
+    case 'vacancy.status_changed':
+      return event.data
+        ? {
+            sentence: statusSentence(event.data.from, event.data.to, t),
+            details: event.data.reason
+              ? [t('history.reason', { reason: event.data.reason })]
+              : [],
+          }
+        : only(t('history.events.statusChangedBare'));
+    case 'vacancy.urgency_changed':
+      return only(
+        event.data
+          ? t('history.events.urgencyChanged', {
+              from: t(`urgency.${event.data.from}`),
+              to: t(`urgency.${event.data.to}`),
+            })
+          : t('history.events.urgencyChangedBare'),
+      );
+    case 'vacancy.team_lead_assigned':
+      return only(
+        event.data?.user
+          ? t('history.events.teamLeadAssigned', { name: event.data.user })
+          : t('history.events.teamLeadAssignedBare'),
+      );
+    case 'vacancy.recruiter_unassigned':
+      return only(
+        event.data?.user
+          ? t('history.events.recruiterUnassigned', { name: event.data.user })
+          : t('history.events.recruiterUnassignedBare'),
+      );
+    case 'vacancy.recruiter_assigned': {
+      if (!event.data?.user)
+        return only(t('history.events.recruiterAssignedBare'));
+      const key = (
+        {
+          SELF: 'history.events.recruiterClaimed',
+          MANAGER: 'history.events.recruiterAssigned',
+          CREATOR: 'history.events.recruiterAtCreation',
+        } as const
+      )[event.data.how];
+      return only(t(key, { name: event.data.user }));
+    }
+    case 'application.created':
+      return only(t('history.events.applicationCreated'));
+    case 'application.stage_changed':
+      return only(
+        event.data
+          ? t('history.events.stageChanged', {
+              from: stages(event.data.from),
+              to: stages(event.data.to),
+            })
+          : t('history.events.stageChangedBare'),
+      );
+    case 'application.owner_reassigned':
+      return only(t('history.events.ownerReassigned'));
+    default: {
+      const unreachable: never = event;
+      throw new Error(`Unhandled history event ${String(unreachable)}`);
+    }
+  }
+}

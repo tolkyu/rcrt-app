@@ -142,6 +142,7 @@ export const vacancyHistoryDataSchema = z
       ctx.addIssue({ code: 'custom', message: 'noncanonical_fields' });
   });
 export type VacancyHistoryData = z.infer<typeof vacancyHistoryDataSchema>;
+export type VacancyHistoryChange = z.infer<typeof vacancyHistoryChangeSchema>;
 const beforeSnapshot = z
   .object(oldValues)
   .partial()

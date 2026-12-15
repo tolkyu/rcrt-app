@@ -28,11 +28,13 @@ export function VacancyDetailView({
   canAuthorDrafts,
   cloneVerticals = [],
   applications,
+  history,
 }: {
   id: string;
   canAuthorDrafts: boolean;
   cloneVerticals?: CloneVerticals;
   applications?: ReactNode;
+  history?: ReactNode;
 }) {
   const t = useTranslations('vacancies');
   const router = useRouter();
@@ -64,6 +66,7 @@ export function VacancyDetailView({
                 if (!denialReloadStarted(queryClient)) router.replace(listHref);
               }}
               applications={applications}
+              history={history}
               content={
                 <VacancyContentPanel
                   id={id}

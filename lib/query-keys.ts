@@ -45,6 +45,11 @@ export const queryKeys = {
     'applications',
     state,
   ],
+  vacancyHistory: (id: string): readonly [string, string, string] => [
+    'vacancy',
+    id.toLowerCase(),
+    'history',
+  ],
   candidatesAll: () => ['candidates'] as const,
   candidates: (filters: CandidateListFilters) =>
     ['candidates', 'list', filters] as const,

@@ -17,13 +17,37 @@ export async function listVacancyApplications(
   },
 ) {
   const { vacancyId, scope, candidateReadable, state, cursor, limit } = args;
-  return db
+  const page = db
     .select({
       id: application.id,
+      candidateId: application.candidateId,
+      ownerId: application.ownerId,
       stage: application.stage,
       stageEnteredAt: application.stageEnteredAt,
       lastActivityAt: application.lastActivityAt,
-      cursorTime: sql<string>`to_char(${application.lastActivityAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+    })
+    .from(application)
+    .innerJoin(candidate, eq(candidate.id, application.candidateId))
+    .where(
+      and(
+        eq(application.vacancyId, vacancyId),
+        vacancyApplicationStateWhere(state),
+        scope,
+        cursor
+          ? sql`(${application.lastActivityAt}, ${application.id}) < (${cursor.lastActivityAt}::text::timestamptz, ${cursor.id}::uuid)`
+          : undefined,
+      ),
+    )
+    .orderBy(desc(application.lastActivityAt), desc(application.id))
+    .limit(limit)
+    .as('page');
+  return db
+    .select({
+      id: page.id,
+      stage: page.stage,
+      stageEnteredAt: page.stageEnteredAt,
+      lastActivityAt: page.lastActivityAt,
+      cursorTime: sql<string>`to_char(${page.lastActivityAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       candidate: {
         id: sql<
           string | null
@@ -39,21 +63,10 @@ export async function listVacancyApplications(
         isActive: appUser.isActive,
       },
     })
-    .from(application)
-    .innerJoin(candidate, eq(candidate.id, application.candidateId))
-    .innerJoin(appUser, eq(appUser.id, application.ownerId))
-    .where(
-      and(
-        eq(application.vacancyId, vacancyId),
-        vacancyApplicationStateWhere(state),
-        scope,
-        cursor
-          ? sql`(${application.lastActivityAt}, ${application.id}) < (${cursor.lastActivityAt}::text::timestamptz, ${cursor.id}::uuid)`
-          : undefined,
-      ),
-    )
-    .orderBy(desc(application.lastActivityAt), desc(application.id))
-    .limit(limit);
+    .from(page)
+    .innerJoin(candidate, eq(candidate.id, page.candidateId))
+    .innerJoin(appUser, eq(appUser.id, page.ownerId))
+    .orderBy(desc(page.lastActivityAt), desc(page.id));
 }
 
 export type VacancyApplicationRow = Awaited<

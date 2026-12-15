@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applicationReadWhere,
   vacancyApplicationReadWhere,
+  vacancyApplicationRowReadWhere,
   readsWholeVacancyApplications,
   candidateCardScopes,
   candidateEventReadWhere,
@@ -51,6 +52,12 @@ describe('vacancy-only closed application reach [STORY-VAC-04-3]', () => {
       expect(vacancy.params).toEqual(canonical.params);
       expect(vacancy.sql).toContain('"application"."deleted_at" is null');
       expect(vacancy.sql).toContain('cv.vertical_id');
+      const row = render(vacancyApplicationRowReadWhere(roleContext(role)));
+      expect(row.params).toEqual(vacancy.params);
+      expect(row.sql).toContain(
+        '"application"."vertical_id" = "app"."candidate"."vertical_id"',
+      );
+      expect(row.sql).not.toContain('cv.vertical_id');
       expect(vacancy.sql).toContain('"application"."closed_at" is not null');
       expect(canonical.sql).not.toContain('closed_at');
       if (role === 'RECRUITER') {

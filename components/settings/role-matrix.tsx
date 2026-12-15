@@ -3,7 +3,7 @@
 import { Check, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useId, type Ref } from 'react';
+import { useId, type CSSProperties, type Ref } from 'react';
 import { useRoleLabel } from '@/components/auth/use-role-label';
 import { Button } from '@/components/ui/button';
 import { roleAssignmentKey } from '@/lib/role-diff';
@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 export const isGlobalRole = (role: string) =>
   (GLOBAL_ROLE_CODES as readonly string[]).includes(role);
 const VERTICAL_ROLES = ROLE_DISPLAY_ORDER.filter((role) => !isGlobalRole(role));
+const PHONE_FIT_COLUMNS = 3;
 
 export const roleKey = (role: string, verticalId: string | null) =>
   roleAssignmentKey({ role, verticalId });
@@ -114,6 +115,12 @@ export function RoleMatrix({
     a.name.localeCompare(b.name, 'uk'),
   );
   const span = Math.max(columns.length, 1);
+  const pinned =
+    span > PHONE_FIT_COLUMNS ? 'sticky left-0' : 'md:sticky md:left-0';
+  const rowHeader = cn(
+    'bg-surface text-foreground px-3 py-1 text-left font-medium md:whitespace-nowrap',
+    pinned,
+  );
 
   return (
     <div
@@ -124,11 +131,16 @@ export function RoleMatrix({
       )}
     >
       <table
-        className="w-full table-fixed text-sm"
-        style={{ minWidth: `${12 + span * 5}rem` }}
+        className="w-full min-w-(--phone-width) table-fixed text-sm md:min-w-(--desktop-width)"
+        style={
+          {
+            '--phone-width': `${8.5 + span * 4}rem`,
+            '--desktop-width': `${12 + span * 5}rem`,
+          } as CSSProperties
+        }
       >
         <colgroup>
-          <col className="w-48" />
+          <col className="w-36 md:w-48" />
           <col span={span} />
         </colgroup>
         <caption className="sr-only">{t('caption')}</caption>
@@ -136,7 +148,10 @@ export function RoleMatrix({
           <tr className="bg-surface-muted text-muted-foreground text-xs">
             <th
               scope="col"
-              className="bg-surface-muted sticky left-0 px-3 py-2 text-left font-medium"
+              className={cn(
+                'bg-surface-muted px-3 py-2 text-left font-medium',
+                pinned,
+              )}
             >
               {t('roleColumn')}
             </th>
@@ -145,7 +160,7 @@ export function RoleMatrix({
               <th
                 key={vertical.id}
                 scope="col"
-                className="min-w-20 px-2 py-2 text-center font-medium [overflow-wrap:anywhere]"
+                className="px-2 py-2 text-center font-medium [overflow-wrap:anywhere] md:min-w-20"
               >
                 {vertical.name}
               </th>
@@ -191,10 +206,7 @@ export function RoleMatrix({
           ) : (
             VERTICAL_ROLES.map((role) => (
               <tr key={role} className="border-border border-t">
-                <th
-                  scope="row"
-                  className="bg-surface text-foreground sticky left-0 px-3 py-1 text-left font-medium whitespace-nowrap"
-                >
+                <th scope="row" className={rowHeader}>
                   {tRoles(role)}
                 </th>
                 {columns.map((vertical) => {
@@ -227,10 +239,7 @@ export function RoleMatrix({
             const reasonId = `${reasonPrefix}-${role}`;
             return (
               <tr key={role} className="border-border border-t">
-                <th
-                  scope="row"
-                  className="bg-surface text-foreground sticky left-0 px-3 py-1 text-left font-medium whitespace-nowrap"
-                >
+                <th scope="row" className={rowHeader}>
                   {tRoles(role)}
                 </th>
                 <td colSpan={span} className="py-1">
@@ -246,7 +255,7 @@ export function RoleMatrix({
                         onChange={(on) => onToggle(key, on)}
                       />
                     </span>
-                    <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pr-2">
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pr-1 md:pr-2">
                       <span className="text-foreground text-sm">
                         {t('allVerticals')}
                       </span>

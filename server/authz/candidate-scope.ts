@@ -75,6 +75,10 @@ const vacancyApplicationScope = applicationScopeWhen(
   sql`(${inCandidateVertical} or ${application.closedAt} is not null)`,
 );
 
+const vacancyApplicationRowScope = applicationScopeWhen(
+  sql`(${application.verticalId} = ${candidate.verticalId} or ${application.closedAt} is not null)`,
+);
+
 const applicationWriteScope = {
   ...applicationScope,
   OWN: (args) =>
@@ -85,37 +89,45 @@ const applicationWriteScope = {
     )!,
 } satisfies ScopeAdapter<'application'>;
 
-const throughApplication = (
-  args: ScopeArgs,
-  rule: SQL,
-  candidateOwn?: SQL,
-): SQL =>
-  or(
-    ...verticalsOf(args).map((verticalId) =>
-      and(
-        eq(candidate.verticalId, verticalId),
-        or(
-          candidateOwn,
-          sql`${candidate.id} in (select ${application.candidateId} from ${application} where ${isNull(application.deletedAt)} and ${eq(application.verticalId, verticalId)} and ${rule})`,
-        ),
-      )!,
-    ),
-  ) ?? sql`false`;
+type ApplicationReach = (verticalId: string, rule: SQL) => SQL;
 
-const candidateScope = {
-  resource: 'candidate',
-  VERTICAL: (args) => inArray(candidate.verticalId, verticalsOf(args)),
-  OWN: (args) =>
-    throughApplication(
-      args,
-      applicationRule.OWN(args),
-      or(eq(candidate.sourcerId, args.me), eq(candidate.ownerId, args.me)),
-    ),
-  VERTICAL_FROM_STAGE: (args) =>
-    throughApplication(args, applicationRule.VERTICAL_FROM_STAGE(args)),
-  SUBMITTED_TO_ME: (args) =>
-    throughApplication(args, applicationRule.SUBMITTED_TO_ME(args)),
-} satisfies ScopeAdapter<'candidate'>;
+const applicationsOf = (verticalId: string, rule: SQL) =>
+  sql`from ${application} where ${isNull(application.deletedAt)} and ${eq(application.verticalId, verticalId)} and ${rule}`;
+
+const amongAllApplications: ApplicationReach = (verticalId, rule) =>
+  sql`${candidate.id} in (select ${application.candidateId} ${applicationsOf(verticalId, rule)})`;
+
+const byCandidateLookup: ApplicationReach = (verticalId, rule) =>
+  sql`exists (select 1 ${applicationsOf(verticalId, rule)} and ${application.candidateId} = ${candidate.id})`;
+
+const candidateScopeReaching = (reach: ApplicationReach) => {
+  const through = (args: ScopeArgs, rule: SQL, candidateOwn?: SQL): SQL =>
+    or(
+      ...verticalsOf(args).map((verticalId) =>
+        and(
+          eq(candidate.verticalId, verticalId),
+          or(candidateOwn, reach(verticalId, rule)),
+        )!,
+      ),
+    ) ?? sql`false`;
+  return {
+    resource: 'candidate',
+    VERTICAL: (args) => inArray(candidate.verticalId, verticalsOf(args)),
+    OWN: (args) =>
+      through(
+        args,
+        applicationRule.OWN(args),
+        or(eq(candidate.sourcerId, args.me), eq(candidate.ownerId, args.me)),
+      ),
+    VERTICAL_FROM_STAGE: (args) =>
+      through(args, applicationRule.VERTICAL_FROM_STAGE(args)),
+    SUBMITTED_TO_ME: (args) =>
+      through(args, applicationRule.SUBMITTED_TO_ME(args)),
+  } satisfies ScopeAdapter<'candidate'>;
+};
+
+const candidateScope = candidateScopeReaching(amongAllApplications);
+const candidateRowScope = candidateScopeReaching(byCandidateLookup);
 
 const poolScope = {
   resource: 'candidate',
@@ -137,13 +149,23 @@ const verticalOptionScope = {
   SUBMITTED_TO_ME: (args) => inArray(vertical.id, verticalsOf(args)),
 } satisfies ScopeAdapter<'candidate'>;
 
-export function candidateReadWhere(ctx: AuthContext): SQL {
-  return and(
+const readableCandidate = (
+  ctx: AuthContext,
+  adapter: ScopeAdapter<'candidate'>,
+): SQL =>
+  and(
     isNull(candidate.deletedAt),
     isNull(candidate.mergedIntoId),
     isNull(candidate.purgedAt),
-    scopeWhere(ctx, 'candidate.read', candidateScope),
+    scopeWhere(ctx, 'candidate.read', adapter),
   )!;
+
+export function candidateReadWhere(ctx: AuthContext): SQL {
+  return readableCandidate(ctx, candidateScope);
+}
+
+export function candidateRowReadWhere(ctx: AuthContext): SQL {
+  return readableCandidate(ctx, candidateRowScope);
 }
 
 const candidateEditScope = {
@@ -217,6 +239,13 @@ export function vacancyApplicationReadWhere(ctx: AuthContext): SQL {
   return and(
     isNull(application.deletedAt),
     scopeWhere(ctx, 'application.read', vacancyApplicationScope),
+  )!;
+}
+
+export function vacancyApplicationRowReadWhere(ctx: AuthContext): SQL {
+  return and(
+    isNull(application.deletedAt),
+    scopeWhere(ctx, 'application.read', vacancyApplicationRowScope),
   )!;
 }
 
