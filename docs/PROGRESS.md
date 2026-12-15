@@ -27,6 +27,12 @@
 - `application.owner_reassigned` (ROLE-06-2) is shown as a bare sentence with the candidate link, as on the candidate card; an unlisted type never reaches the feed.
 - Gaps: no history filters («Усі / Етапи / Поля» of the wireframe, not in the story); `vacancy.cloned` is outside the D137 allowlist; the D137 value display still needs its independent security review.
 
+## CAND-DEL-1 delete a candidate — 2026-12-14
+
+- `POST /api/v1/candidates/{candidateId}/delete` (STORY-CAND-DEL-1, D65, D158): Head Recruiter of the vertical and Admin at aal2; mandatory multi-line reason kept in the purgeable places only; `expectedVersion`; `Idempotency-Key` replay checks the current rights again. An active application gives 409 `CANDIDATE_HAS_ACTIVE_APPLICATIONS`, checked under the candidate lock. No migration.
+- The card shows «Видалити» by the server permission (`canDelete`); after success the list opens with the same filters. Vacancy rows show no name and no link for the deleted record; stage counters do not change.
+- Gap: restore and the Deleted archive are Phase 5.
+
 ## ROLE-06-2 applications are open work — 2026-12-14
 
 - `GET /api/v1/users/{userId}/open-applications` (first 50 by age, total, eligible replacements) and `POST /api/v1/applications/reassign-owner` (1–50 items, one transaction, Idempotency-Key): owner only, `sourcer_id` never, version +1, event `application.owner_reassigned {from,to}`, reason on the purgeable side row and in the audit. Admin and the Head Recruiter of the vertical; self-benefit refused.

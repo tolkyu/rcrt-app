@@ -4,6 +4,7 @@ pm.test(
   () => {
     pm.expect(Object.keys(card).sort()).to.deep.equal([
       'applications',
+      'canDelete',
       'canEdit',
       'currentCompany',
       'currentTitle',

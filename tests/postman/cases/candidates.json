@@ -1438,5 +1438,261 @@
     },
     "status": 404,
     "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "a throwaway record for the delete cases",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-delete"
+    },
+    "body": {
+      "verticalId": "642fca3c-ce33-4a80-a5e4-159390faf912",
+      "fullName": "Тест API — на видалення",
+      "email": "newman-delete@fixture.test"
+    },
+    "status": 201,
+    "script": "candidates-delete-subject"
+  },
+  {
+    "operation": "deleteCandidate",
+    "params": {
+      "candidateId": "{{candidate_delete_id}}"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-delete-candidate-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reason": "Помилковий запис"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "deleteCandidate",
+    "params": {
+      "candidateId": "{{candidate_delete_id}}"
+    },
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-delete-candidate-0002"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reason": "Помилковий запис"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "deleteCandidate",
+    "params": {
+      "candidateId": "{{candidate_delete_id}}"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-delete-candidate-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reason": "Помилковий запис"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "deleteCandidate",
+    "params": {
+      "candidateId": "{{candidate_delete_id}}"
+    },
+    "name": "HR may read but not delete",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-delete-candidate-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reason": "Помилковий запис"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "deleteCandidate",
+    "params": {
+      "candidateId": "{{candidate_delete_id}}"
+    },
+    "name": "Team Lead may read but not delete",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-delete-candidate-0005"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reason": "Помилковий запис"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "deleteCandidate",
+    "params": {
+      "candidateId": "{{candidate_delete_id}}"
+    },
+    "name": "a Recruiter may not delete",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-delete-candidate-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reason": "Помилковий запис"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "deleteCandidate",
+    "params": {
+      "candidateId": "{{candidate_delete_id}}"
+    },
+    "name": "the reason is mandatory",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-delete-candidate-0007"
+    },
+    "body": {
+      "expectedVersion": 1
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.reason",
+        "code": "invalid_type"
+      }
+    ]
+  },
+  {
+    "operation": "deleteCandidate",
+    "params": {
+      "candidateId": "{{candidate_delete_id}}"
+    },
+    "name": "a stale version is refused",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-delete-candidate-0008"
+    },
+    "body": {
+      "expectedVersion": 9,
+      "reason": "Помилковий запис"
+    },
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "getCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "the card carries the delete permission",
+    "as": "head_recruiter_gambling",
+    "status": 200,
+    "script": "candidates-delete-busy"
+  },
+  {
+    "operation": "deleteCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "an active application blocks the delete",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-delete-candidate-0009"
+    },
+    "body": "{\"expectedVersion\": {{candidate_busy_version}}, \"reason\": \"Помилковий запис\"}",
+    "status": 409,
+    "code": "CANDIDATE_HAS_ACTIVE_APPLICATIONS"
+  },
+  {
+    "operation": "deleteCandidate",
+    "params": {
+      "candidateId": "{{candidate_delete_id}}"
+    },
+    "name": "the Head Recruiter deletes the record",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-delete-candidate-done"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reason": "Помилковий запис"
+    },
+    "status": 200
+  },
+  {
+    "operation": "deleteCandidate",
+    "params": {
+      "candidateId": "{{candidate_delete_id}}"
+    },
+    "name": "the same key replays the answer",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-delete-candidate-done"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reason": "Помилковий запис"
+    },
+    "status": 200
+  },
+  {
+    "operation": "deleteCandidate",
+    "params": {
+      "candidateId": "{{candidate_delete_id}}"
+    },
+    "name": "the same key with another reason is refused",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-delete-candidate-done"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reason": "Інша причина"
+    },
+    "status": 409,
+    "code": "IDEMPOTENCY_KEY_REUSED"
+  },
+  {
+    "operation": "deleteCandidate",
+    "params": {
+      "candidateId": "{{candidate_delete_id}}"
+    },
+    "name": "a deleted record cannot be deleted again",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-delete-candidate-0013"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reason": "Помилковий запис"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getCandidate",
+    "params": {
+      "candidateId": "{{candidate_delete_id}}"
+    },
+    "name": "the card of a deleted candidate is 404",
+    "as": "head_recruiter_gambling",
+    "status": 404,
+    "code": "NOT_FOUND"
   }
 ]

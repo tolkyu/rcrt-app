@@ -18,11 +18,11 @@ import { queryKeys } from './query-keys';
 import { candidateCardSchema } from './schemas/candidate-card';
 import { updateCandidateSchema } from './schemas/candidate-edit';
 import { possibleDuplicatesSchema } from './schemas/candidate-possible-duplicate';
-import { meSchema } from './schemas/me';
 
 export { parseCandidateEdit, parseCandidateForm };
 export { classifyCandidateFailure } from './candidate-form-failure';
 export { createAttemptKeys } from './vacancy-create-result';
+export { isSameActor } from './same-actor';
 
 export function resolveCandidateForm(
   values: CandidateFormValues,
@@ -58,12 +58,6 @@ function resolved(
   );
   return { values: {}, errors };
 }
-
-export const isSameActor = (actorId: string) =>
-  apiRequest('/me', { schema: meSchema, background: true }).then(
-    (me) => me.user.id === actorId,
-    () => false,
-  );
 
 export async function lookupPossibleDuplicates(body: CandidateCreateBody) {
   const { fullName, email, phone, linkedinUrl } = body;
