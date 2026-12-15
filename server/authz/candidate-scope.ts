@@ -72,6 +72,10 @@ const applicationScopeWhen = (reach: SQL) =>
 const applicationScope = applicationScopeWhen(inCandidateVertical);
 
 const vacancyApplicationScope = applicationScopeWhen(
+  sql`(${inCandidateVertical} or ${application.closedAt} is not null)`,
+);
+
+const vacancyApplicationRowScope = applicationScopeWhen(
   sql`(${application.verticalId} = ${candidate.verticalId} or ${application.closedAt} is not null)`,
 );
 
@@ -216,6 +220,13 @@ export function vacancyApplicationReadWhere(ctx: AuthContext): SQL {
   return and(
     isNull(application.deletedAt),
     scopeWhere(ctx, 'application.read', vacancyApplicationScope),
+  )!;
+}
+
+export function vacancyApplicationRowReadWhere(ctx: AuthContext): SQL {
+  return and(
+    isNull(application.deletedAt),
+    scopeWhere(ctx, 'application.read', vacancyApplicationRowScope),
   )!;
 }
 

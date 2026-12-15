@@ -2,8 +2,9 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import type { ParameterOrJSON } from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  candidateReadWhere,
   candidateRowReadWhere,
-  vacancyApplicationReadWhere,
+  vacancyApplicationRowReadWhere,
 } from '../../server/authz/candidate-scope';
 import { buildAuthContext } from '../../server/authz/context';
 import type { UserId } from '../../server/authz/types';
@@ -67,7 +68,7 @@ const authOf = (role: 'HEAD_RECRUITER' | 'RECRUITER') =>
 const scopes = (role: 'HEAD_RECRUITER' | 'RECRUITER') => {
   const auth = authOf(role);
   return {
-    scope: vacancyApplicationReadWhere(auth),
+    scope: vacancyApplicationRowReadWhere(auth),
     candidateReadable: candidateRowReadWhere(auth),
   };
 };

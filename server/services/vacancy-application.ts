@@ -9,7 +9,7 @@ import { requirePermission } from '../authz/can';
 import {
   candidateRowReadWhere,
   readsWholeVacancyApplications,
-  vacancyApplicationReadWhere,
+  vacancyApplicationRowReadWhere,
 } from '../authz/candidate-scope';
 import { findVisibleVacancyOrThrow } from '../authz/vacancy-scope';
 import { rateLimitSecret } from '../config/runtime';
@@ -50,7 +50,7 @@ export async function getVacancyStageCounts(
     : await countVisibleByStage(
         ctx.db,
         id,
-        vacancyApplicationReadWhere(ctx.auth),
+        vacancyApplicationRowReadWhere(ctx.auth),
       );
   const counts = new Map(rows.map(({ stage, count }) => [stage, count]));
   const active = new Set<string>(ACTIVE_APPLICATION_STAGES);
@@ -103,7 +103,7 @@ export async function listVacancyApplicationPage(
     throw new ValidationError([{ path: 'query.cursor', code: 'custom' }]);
   const rows = await listVacancyApplications(ctx.db, {
     vacancyId: vacancy.id,
-    scope: vacancyApplicationReadWhere(ctx.auth),
+    scope: vacancyApplicationRowReadWhere(ctx.auth),
     candidateReadable: candidateRowReadWhere(ctx.auth),
     state,
     cursor,

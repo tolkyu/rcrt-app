@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   candidateReadWhere,
   candidateRowReadWhere,
-  vacancyApplicationReadWhere,
+  vacancyApplicationRowReadWhere,
 } from '../../server/authz/candidate-scope';
 import { buildAuthContext } from '../../server/authz/context';
 import type { BuiltinRole, UserId } from '../../server/authz/types';
@@ -189,7 +189,7 @@ async function currentPages(who: Caller, state: 'active' | 'closed') {
     const page: Awaited<ReturnType<typeof listVacancyApplications>> =
       await listVacancyApplications(orm(), {
         vacancyId: hotVacancyId,
-        scope: vacancyApplicationReadWhere(auth),
+        scope: vacancyApplicationRowReadWhere(auth),
         candidateReadable: candidateRowReadWhere(auth),
         state,
         cursor,
@@ -216,7 +216,7 @@ describe('vacancy application visibility is unchanged by the faster query [PERF-
       const counts = await countVisibleByStage(
         orm(),
         hotVacancyId,
-        vacancyApplicationReadWhere(authOf(who)),
+        vacancyApplicationRowReadWhere(authOf(who)),
       );
       const previous = await db.runtime.unsafe(
         `select a.stage, count(*)::integer as count from app.application a
