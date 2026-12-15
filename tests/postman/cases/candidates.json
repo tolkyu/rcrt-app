@@ -1694,5 +1694,55 @@
     "as": "head_recruiter_gambling",
     "status": 404,
     "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getCandidateFiles",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "code": "UNAUTHENTICATED",
+    "status": 401
+  },
+  {
+    "operation": "getCandidateFiles",
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getCandidateFiles",
+    "name": "an unknown candidate",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "00000000-0000-4000-8000-000000000000"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getCandidateFiles",
+    "name": "the Head Recruiter may upload and sees the empty list",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "script": "candidates-files-head",
+    "status": 200
+  },
+  {
+    "operation": "getCandidateFiles",
+    "name": "HR may read but not upload",
+    "as": "hr",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "script": "candidates-files-hr",
+    "status": 200
   }
 ]
