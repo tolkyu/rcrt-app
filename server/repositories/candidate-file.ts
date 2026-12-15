@@ -210,6 +210,7 @@ export function listReadyCvVersions(db: DbExecutor, candidateId: string) {
       version: candidateFile.version,
       mime: fileObject.mimeType,
       size: fileObject.sizeBytes,
+      filename: fileObject.originalFilename,
       createdAt: candidateFile.createdAt,
     })
     .from(candidateFile)

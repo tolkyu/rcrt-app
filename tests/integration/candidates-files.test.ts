@@ -1085,7 +1085,7 @@ describe('CV versions of a candidate [STORY-CAND-01-3, CAND-01, D48]', () => {
     await uploaded(REC1, ownCandidate);
   });
 
-  it('lists the ready versions newest first with no URL, key or name', async () => {
+  it('lists the ready versions newest first with the file name and no URL or key', async () => {
     const result = await getCandidateFiles(context(REC1), ownCandidate);
     expect(result).toEqual({
       canUpload: true,
@@ -1095,6 +1095,7 @@ describe('CV versions of a candidate [STORY-CAND-01-3, CAND-01, D48]', () => {
           version: 2,
           mime: CV_TYPES.doc.mime,
           size: DOC.length,
+          filename: 'Резюме.pdf',
           previewable: false,
           createdAt: expect.stringMatching(/^\d{4}-/) as string,
         },
@@ -1103,12 +1104,13 @@ describe('CV versions of a candidate [STORY-CAND-01-3, CAND-01, D48]', () => {
           version: 1,
           mime: CV_TYPES.pdf.mime,
           size: PDF.length,
+          filename: 'Резюме.pdf',
           previewable: true,
           createdAt: expect.stringMatching(/^\d{4}-/) as string,
         },
       ],
     });
-    expect(text(result)).not.toMatch(/Резюме|storage|https?:|token/i);
+    expect(text(result)).not.toMatch(/storage|https?:|token/i);
   });
 
   it('answers an empty list with the upload right for a candidate without a CV', async () => {

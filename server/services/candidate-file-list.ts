@@ -1,4 +1,8 @@
-import { CV_TYPES } from '../../lib/file-content';
+import {
+  CV_TYPES,
+  cvExtension,
+  downloadFilename,
+} from '../../lib/file-content';
 import type { CandidateFiles } from '../../lib/schemas/candidate-file';
 import { requirePermission } from '../authz/can';
 import { candidateFileScopes } from '../authz/candidate-scope';
@@ -31,6 +35,9 @@ export async function getCandidateFiles(
       version: row.version,
       mime: row.mime,
       size: Number(row.size),
+      filename:
+        downloadFilename(row.filename ?? '') ||
+        `cv-${row.version}.${cvExtension(row.filename ?? '') ?? 'pdf'}`,
       previewable: row.mime === CV_TYPES.pdf.mime,
       createdAt: row.createdAt.toISOString(),
     })),

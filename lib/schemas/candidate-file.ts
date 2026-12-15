@@ -128,6 +128,7 @@ export const candidateFilesSchema = z
           version: z.int().positive(),
           mime: z.string(),
           size: z.int().nonnegative(),
+          filename: z.string().max(200),
           previewable: z.boolean(),
           createdAt: z.iso.datetime(),
         }),
