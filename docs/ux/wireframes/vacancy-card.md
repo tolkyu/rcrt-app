@@ -93,6 +93,13 @@
 - FILLED/CANCELLED: banner «Вакансію закрито 20.11.2026 — Заповнена» + [Клонувати]; all edits hidden.
 - Deleted (opened from Archive): banner «Вакансію видалено 21.11 · Оксана Кравець · Причина: …» + [Відновити].
 
+## Запропонувати з резерву (STORY-CAND-03-3, CAND-03)
+
+- Button «Запропонувати з резерву» sits in the «Кандидати» header row, right of the title. It renders only when the card DTO says `canProposeFromPool`: vacancy OPEN, viewer holds the add right (Admin, Head Recruiter, Recruiter assigned or on an unassigned open vacancy; not a D53 read-only Recruiter, TL, HR, Head HR, Finance).
+- Dialog (desktop 480 wide, bottom sheet below 768 px): title, one-line vacancy header, search field (≥3 characters, server search, 300 ms debounce), list of up to 20 rows, «Показати ще», footer «Закрити».
+- Row: full name, «посада · компанія», «Відповідальний: …» (+ «неактивний»), button «Додати». One request per press; the dialog stays open so several can be added; the card list, counts and history refresh.
+- States: loading (3 skeleton rows of the real height), empty «У резерві немає підходящих кандидатів», empty search «Нічого не знайдено», short query hint, error with retry. A refusal (already in work in the group, vacancy not open, no right) is a toast; the first refreshes the list, the others close the dialog.
+
 ## ⚠ OPEN
 
 V1 routing-group panel visibility · V2 days-open with ON_HOLD · V3 per-candidate choice on vacancy delete · V4 recruiter edit rights on vacancy · V5 TL visibility of pre-submission candidates on own vacancy (matrix: "submitted to them").

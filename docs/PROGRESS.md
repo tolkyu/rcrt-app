@@ -1,5 +1,13 @@
 # PROGRESS
 
+## CAND-03-3 propose from the pool on the vacancy card — 2026-12-15
+
+- `POST /api/v1/vacancies/{vacancyId}/pool-candidates` (search text and cursor in the body, B-6): one SQL query, 20 per page, newest activity first; candidates of the vacancy vertical inside `candidateReadWhere` and `candidatePoolVisibleWhere` that are in the pool by the D160 rule (`inTalentPool`, now exported from the candidate repository). 403 for a reader who may not add (D53 read-only Recruiter, HR, Head HR, TL of the vacancy), 404 out of scope and for Finance, 409 `VACANCY_NOT_OPEN`, 400 `SEARCH_QUERY_TOO_SHORT`, 429 on the search limit.
+- The add action reuses `POST /api/v1/applications` (D142, D148, Idempotency-Key). One predicate `mayAddToVacancy` (`server/services/shared/vacancy-add-access.ts`) serves the picker, the new detail flag `canProposeFromPool` and `createApplication`.
+- UI: «Запропонувати з резерву» in the «Кандидати» header, lazy dialog (chunk failure toast), debounced server search from 3 characters, «Показати ще», the dialog stays open after an add; the card list, counts, history, detail and candidate lists are invalidated; a 409 in-group race refreshes the picker. Vacancy card route 165.86 kB gzip (limit 180).
+- Plan test at PERF-01 volume: 3.6–9.3 ms and under 3 400 buffers for Head Recruiter and Recruiter, with and without a search.
+- Gaps: no owner chooser in the picker — when the sourcer and the candidate owner are both ineligible the server asks for an explicit owner (400 `OWNER_NOT_ELIGIBLE`) and the picker shows a message; no browser E2E of the add itself (it would change the shared seed; unit and integration tests cover it); the detail read does one more query when the vacancy is open and the viewer holds the add right.
+
 ## PERF-02 vacancy application list for a Recruiter — 2026-12-14
 
 - Causes: the correlated candidate-vertical subquery made the planner expect 86 rows instead of 3751, so it sorted the whole set; candidate visibility hashed all of the caller's applications to label 26 rows.

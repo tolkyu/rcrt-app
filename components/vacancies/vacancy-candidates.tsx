@@ -25,6 +25,7 @@ import {
 } from '@/lib/vacancy-application-state';
 import { VacancyApplicationsList } from './vacancy-applications-list';
 import { VacancyCandidatesFrame } from './vacancy-candidates-frame';
+import { VacancyPoolAction } from './vacancy-pool-action';
 import { VacancyCandidatesSkeleton } from './vacancy-candidates-skeleton';
 import {
   VacancyFunnel,
@@ -149,7 +150,7 @@ export function VacancyCandidates({
     );
 
   return (
-    <VacancyCandidatesFrame>
+    <VacancyCandidatesFrame action={<VacancyPoolAction id={id} />}>
       {counts.data ? (
         <VacancyFunnel counts={counts.data} />
       ) : counts.isError ? (
