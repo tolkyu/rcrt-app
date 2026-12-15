@@ -192,6 +192,8 @@ beforeEach(() => {
     const url = new URL(String(input), 'https://example.org');
     requests.push(url.pathname);
     if (url.pathname.endsWith('/delete')) return json({ id: ID });
+    if (url.pathname.endsWith('/files'))
+      return json({ canUpload: false, cvVersions: [] });
     if (url.pathname.endsWith('/history'))
       return historyStatus === 200
         ? json(history)
@@ -270,9 +272,12 @@ describe('candidate card view [CAND-04-2]', () => {
       screen.getByRole('heading', { level: 2, name: copy.card.tabs.profile }),
     ).toBeTruthy();
     expect(
+      screen.getByRole('heading', { level: 2, name: copy.cv.title }),
+    ).toBeTruthy();
+    expect(
       container.querySelector('[role="tab"], [role="tablist"]'),
     ).toBeNull();
-    for (const text of ['Резюме', 'Редагувати', 'Поділитися'])
+    for (const text of ['Редагувати', 'Поділитися'])
       expect(container.textContent).not.toContain(text);
     const named = [
       ...container.querySelectorAll('button, [role="radio"], select, a'),

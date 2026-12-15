@@ -76,7 +76,7 @@ export default function CandidateCvUpload({
     if (input.current) input.current.value = '';
     if (!enabled() || !files || !tryLock()) return;
     setFailure(null);
-    const only = files.length === 1 ? files.item(0) : null;
+    const only = files.length === 1 ? files[0] : undefined;
     if (!only) {
       setFailure('oneFile');
       busyRef.current = false;
