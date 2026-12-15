@@ -12189,6 +12189,17 @@
             "in": "query"
           },
           {
+            "schema": {
+              "type": "string",
+              "enum": ["true"],
+              "description": "Only vacancies the caller may add a candidate to (application.create and the work scope of POST /applications); needs `vertical` and `status=OPEN`."
+            },
+            "required": false,
+            "description": "Only vacancies the caller may add a candidate to (application.create and the work scope of POST /applications); needs `vertical` and `status=OPEN`.",
+            "name": "addable",
+            "in": "query"
+          },
+          {
             "schema": { "type": "string", "maxLength": 19 },
             "required": false,
             "name": "cursor",

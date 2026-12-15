@@ -138,6 +138,7 @@ describe('add to vacancy dialog [STORY-CAND-03-1, CAND-03, D81, D97]', () => {
     const url = new URL(listCalls()[0]?.path ?? '', 'http://x');
     expect(url.searchParams.get('vertical')).toBe(VERTICAL_ID.toLowerCase());
     expect(url.searchParams.get('status')).toBe('OPEN');
+    expect(url.searchParams.get('addable')).toBe('true');
     expect(url.searchParams.has('q')).toBe(false);
   });
 
