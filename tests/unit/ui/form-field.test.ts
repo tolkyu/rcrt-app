@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -103,7 +103,7 @@ describe('FormField [UI foundation F5]', () => {
     ).toBe(false);
   });
 
-  it('inline layout names a real Radix checkbox inside a form by its label', () => {
+  it('inline layout names a checkbox inside a form by its label and toggles it on label click', () => {
     render(
       provider(
         createElement(
@@ -121,7 +121,8 @@ describe('FormField [UI foundation F5]', () => {
     const box = screen.getByLabelText('Згода');
     expect(box.getAttribute('role')).toBe('checkbox');
     expect(box.id).toBe('c');
-    expect(box.nextElementSibling?.tagName).not.toBe('LABEL');
+    fireEvent.click(screen.getByText('Згода'));
+    expect(box.getAttribute('aria-checked')).toBe('true');
   });
 
   it('can silence the live region while keeping the error linked', () => {
