@@ -7,7 +7,7 @@
 - CSP: `connect-src` and `frame-src` now include the Supabase origin (needed for the signed upload and the preview); security review needed.
 - Download names: the signed URL now encodes the name once, so Storage sends `filename` (ASCII, percent-encoded) and `filename*=UTF-8''` (RFC 6266); a non-ASCII name saves as is.
 - Security review of the branch: APPROVED, no blocking findings. `SUPABASE_URL` must be set in every Vercel environment, else CSP blocks upload and preview.
-- Open item (owner decision pending): STORY-CAND-01-3 line 220 «scripting off» is not enforced. The iframe is cross-origin with a 60 s signed URL, so residual risk is low. Fix options: CSP `sandbox` on the signed response through a proxy, or pdf.js with `enableScripting: false`. A bare `sandbox` attribute breaks the Chrome, Firefox and Safari PDF viewers.
+- Deferred to Phase 5 (D170): STORY-CAND-01-3 «scripting off» is not enforced. The preview stays a cross-origin iframe with a 60 s signed URL; fix there with CSP `sandbox` on the signed response or pdf.js with `enableScripting: false`. A bare `sandbox` attribute breaks the Chrome, Firefox and Safari PDF viewers.
 - Gaps: attachments and photo UI are out of scope; copy other than the story strings is proposed.
 
 ## CAND-01-1/02-2 form gaps: add to vacancy after save, exact duplicate before the panel — 2026-12-15

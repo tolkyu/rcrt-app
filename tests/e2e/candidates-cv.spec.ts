@@ -103,7 +103,8 @@ const versions = (page: Page) => page.getByTestId('cv-version');
 
 const OLD = '22222222-2222-4222-8222-222222222222';
 const NEW = '33333333-3333-4333-8333-333333333333';
-const STORAGE = 'http://127.0.0.1:57321';
+const STORAGE = new URL(process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321')
+  .origin;
 const listing = {
   canUpload: true,
   cvVersions: [
@@ -217,7 +218,9 @@ test.describe('CV block: head recruiter, real upload [STORY-CAND-01-3]', () => {
     await page.getByRole('button', { name: cv.previewClose }).click();
     await expect(page.getByTestId('cv-preview')).toHaveCount(0);
 
-    const download = page.waitForEvent('download');
+    const download = page.waitForEvent('download', (event) =>
+      event.url().includes('download='),
+    );
     await page
       .getByRole('button', { name: cv.downloadLabel.replace('{n}', '2') })
       .click();
@@ -464,7 +467,12 @@ test.describe('CV block: team lead preview [STORY-CAND-01-3, D48]', () => {
     expect(inline.status()).toBe(200);
     expect(inline.headers()['content-type']).toBe(PDF_TYPE);
 
-    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: cv.previewClose }).click();
+    await expect(page.getByTestId('cv-preview')).toHaveCount(0);
+
+    const download = page.waitForEvent('download', (event) =>
+      event.url().includes('download='),
+    );
     await versions(page)
       .first()
       .getByRole('button', { name: /Завантажити/ })
