@@ -29,6 +29,7 @@ import {
   seedDemo,
 } from '../../server/db/seed/index';
 import { seedDemoVacancies } from '../../server/db/seed/vacancies';
+import { getCandidateFiles } from '../../server/services/candidate-file-list';
 import { mergeCandidates } from '../../server/services/candidate-merge';
 import {
   completeUpload,
@@ -1065,5 +1066,100 @@ describe('a CV upload that finishes while its record is merged away [STORY-CAND-
     expect(await pending).toBeInstanceOf(NotFoundError);
     expect(await linksOf(loser)).toHaveLength(0);
     expect(await linksOf(winner)).toHaveLength(0);
+  });
+});
+
+describe('CV versions of a candidate [STORY-CAND-01-3, CAND-01, D48]', () => {
+  let ownCandidate: string;
+  let first: string;
+  let second: string;
+  beforeAll(async () => {
+    storage = new FakeFileStorage();
+    ownCandidate = await newCandidate();
+    first = await readyCv(ownCandidate);
+    second = await readyCv(ownCandidate, DOC);
+    await adminDb()
+      .update(schema.fileObject)
+      .set({ mimeType: CV_TYPES.doc.mime })
+      .where(eq(schema.fileObject.id, second));
+    await uploaded(REC1, ownCandidate);
+  });
+
+  it('lists the ready versions newest first with the file name and no URL or key', async () => {
+    const result = await getCandidateFiles(context(REC1), ownCandidate);
+    expect(result).toEqual({
+      canUpload: true,
+      cvVersions: [
+        {
+          fileId: second,
+          version: 2,
+          mime: CV_TYPES.doc.mime,
+          size: DOC.length,
+          filename: 'Резюме.pdf',
+          previewable: false,
+          createdAt: expect.stringMatching(/^\d{4}-/) as string,
+        },
+        {
+          fileId: first,
+          version: 1,
+          mime: CV_TYPES.pdf.mime,
+          size: PDF.length,
+          filename: 'Резюме.pdf',
+          previewable: true,
+          createdAt: expect.stringMatching(/^\d{4}-/) as string,
+        },
+      ],
+    });
+    expect(text(result)).not.toMatch(/storage|https?:|token/i);
+  });
+
+  it('answers an empty list with the upload right for a candidate without a CV', async () => {
+    await expect(
+      getCandidateFiles(context(REC1), await newCandidate()),
+    ).resolves.toEqual({ canUpload: true, cvVersions: [] });
+  });
+
+  it.each([
+    [ADMIN, true],
+    [HEAD, true],
+    [REC1, true],
+    [HEAD_HR, false],
+    [HR, false],
+    [VASYL, false],
+  ])(
+    'shows %s the CV of Ihor with upload right %s (TL as is, D48)',
+    async (email, canUpload) => {
+      const result = await getCandidateFiles(context(email), IHOR);
+      expect(result.canUpload).toBe(canUpload);
+      expect(result.cvVersions.length).toBeGreaterThan(0);
+    },
+  );
+
+  it.each([
+    ['a Team Lead of another vertical', TL_CRYPTO],
+    ['a Team Lead the candidate was not submitted to', TARAS],
+    ['a recruiter of another vertical', RECC],
+    ['Finance', FINANCE],
+    ['another recruiter of the vertical', REC2],
+    ['HR before the candidate reaches their stage', HR],
+    ['Head HR before the candidate reaches their stage', HEAD_HR],
+    ['a Team Lead before the candidate is submitted', VASYL],
+  ])('answers 404 to %s', async (_name, email) => {
+    await expect(
+      getCandidateFiles(context(email), ownCandidate),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('answers 404 for an unknown, a malformed and a deleted candidate', async () => {
+    const gone = await newCandidate();
+    await readyCv(gone);
+    await adminDb()
+      .update(schema.candidate)
+      .set(deletedFields())
+      .where(eq(schema.candidate.id, gone));
+    for (const id of [randomUUID(), 'not-a-uuid', gone])
+      await expect(
+        getCandidateFiles(context(ADMIN), id),
+      ).rejects.toBeInstanceOf(NotFoundError);
   });
 });

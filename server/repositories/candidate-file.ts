@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { cvStorageKey } from '../../lib/file-content';
 import type { DbExecutor } from '../db';
 import { candidate, candidateFile, fileObject } from '../db/schema';
@@ -181,4 +181,49 @@ export async function findReadableCv(
     )
     .limit(1);
   return row ?? null;
+}
+
+export async function findCandidateFilesTarget(
+  db: DbExecutor,
+  scopes: {
+    readonly read: SQL;
+    readonly fileRead: SQL;
+    readonly upload: SQL;
+  },
+  candidateId: string,
+) {
+  const [row] = await db
+    .select({
+      id: candidate.id,
+      canUpload: sql<boolean>`coalesce(${scopes.upload}, false)`,
+    })
+    .from(candidate)
+    .where(and(eq(candidate.id, candidateId), scopes.read, scopes.fileRead))
+    .limit(1);
+  return row ?? null;
+}
+
+export function listReadyCvVersions(db: DbExecutor, candidateId: string) {
+  return db
+    .select({
+      fileId: fileObject.id,
+      version: candidateFile.version,
+      mime: fileObject.mimeType,
+      size: fileObject.sizeBytes,
+      filename: fileObject.originalFilename,
+      createdAt: candidateFile.createdAt,
+    })
+    .from(candidateFile)
+    .innerJoin(fileObject, eq(fileObject.id, candidateFile.fileObjectId))
+    .where(
+      and(
+        eq(candidateFile.candidateId, candidateId),
+        eq(candidateFile.kind, 'CV'),
+        isNull(candidateFile.deletedAt),
+        eq(fileObject.bucket, 'cv'),
+        eq(fileObject.status, 'READY'),
+      ),
+    )
+    .orderBy(desc(candidateFile.version))
+    .limit(200);
 }

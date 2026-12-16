@@ -1716,5 +1716,384 @@
     "as": "head_recruiter_gambling",
     "status": 404,
     "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createCandidate",
+    "name": "a throwaway record for the transfer cases",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-create-candidate-transfer"
+    },
+    "body": {
+      "verticalId": "642fca3c-ce33-4a80-a5e4-159390faf912",
+      "fullName": "Тест API — на перенесення",
+      "email": "newman-transfer@fixture.test"
+    },
+    "status": 201,
+    "script": "candidates-transfer-subject"
+  },
+  {
+    "operation": "transferCandidate",
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-transfer-candidate-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "toVerticalId": "80f8259e-9952-4cc8-a673-aab0d0f77919",
+      "newOwnerId": "fd36a2f7-d372-43dd-ab39-96267b860eff",
+      "reason": "Кандидат переходить до Крипто"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "transferCandidate",
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-transfer-candidate-0002"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "toVerticalId": "80f8259e-9952-4cc8-a673-aab0d0f77919",
+      "newOwnerId": "fd36a2f7-d372-43dd-ab39-96267b860eff",
+      "reason": "Кандидат переходить до Крипто"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "transferCandidate",
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-transfer-candidate-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "toVerticalId": "80f8259e-9952-4cc8-a673-aab0d0f77919",
+      "newOwnerId": "fd36a2f7-d372-43dd-ab39-96267b860eff",
+      "reason": "Кандидат переходить до Крипто"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "transferCandidate",
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
+    "name": "HR may read but not transfer",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-transfer-candidate-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "toVerticalId": "80f8259e-9952-4cc8-a673-aab0d0f77919",
+      "newOwnerId": "fd36a2f7-d372-43dd-ab39-96267b860eff",
+      "reason": "Кандидат переходить до Крипто"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "transferCandidate",
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
+    "name": "Team Lead may read but not transfer",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-transfer-candidate-0005"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "toVerticalId": "80f8259e-9952-4cc8-a673-aab0d0f77919",
+      "newOwnerId": "fd36a2f7-d372-43dd-ab39-96267b860eff",
+      "reason": "Кандидат переходить до Крипто"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "transferCandidate",
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
+    "name": "a Recruiter may not transfer",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-transfer-candidate-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "toVerticalId": "80f8259e-9952-4cc8-a673-aab0d0f77919",
+      "newOwnerId": "fd36a2f7-d372-43dd-ab39-96267b860eff",
+      "reason": "Кандидат переходить до Крипто"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "transferCandidate",
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
+    "name": "the reason is mandatory",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-transfer-candidate-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "toVerticalId": "80f8259e-9952-4cc8-a673-aab0d0f77919",
+      "newOwnerId": "fd36a2f7-d372-43dd-ab39-96267b860eff"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.reason",
+        "code": "invalid_type"
+      }
+    ]
+  },
+  {
+    "operation": "transferCandidate",
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
+    "name": "the target must differ from the current vertical",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-transfer-candidate-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "toVerticalId": "642fca3c-ce33-4a80-a5e4-159390faf912",
+      "newOwnerId": "fd36a2f7-d372-43dd-ab39-96267b860eff",
+      "reason": "Кандидат переходить до Крипто"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.toVerticalId",
+        "code": "same_vertical"
+      }
+    ]
+  },
+  {
+    "operation": "transferCandidate",
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
+    "name": "the new owner must belong to the target vertical",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-transfer-candidate-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "toVerticalId": "80f8259e-9952-4cc8-a673-aab0d0f77919",
+      "newOwnerId": "56fc41bc-8a96-4312-a8f4-2fd091d14986",
+      "reason": "Кандидат переходить до Крипто"
+    },
+    "status": 400,
+    "code": "OWNER_NOT_ELIGIBLE",
+    "errors": [
+      {
+        "path": "body.newOwnerId",
+        "code": "not_eligible"
+      }
+    ]
+  },
+  {
+    "operation": "transferCandidate",
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
+    "name": "a stale version is refused",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-transfer-candidate-0010"
+    },
+    "body": {
+      "expectedVersion": 9,
+      "toVerticalId": "80f8259e-9952-4cc8-a673-aab0d0f77919",
+      "newOwnerId": "fd36a2f7-d372-43dd-ab39-96267b860eff",
+      "reason": "Кандидат переходить до Крипто"
+    },
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "transferCandidate",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "name": "an active application blocks the transfer",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-transfer-candidate-0011"
+    },
+    "body": "{\"expectedVersion\": {{candidate_busy_version}}, \"toVerticalId\": \"80f8259e-9952-4cc8-a673-aab0d0f77919\", \"newOwnerId\": \"fd36a2f7-d372-43dd-ab39-96267b860eff\", \"reason\": \"Кандидат переходить до Крипто\"}",
+    "status": 409,
+    "code": "CANDIDATE_HAS_ACTIVE_APPLICATIONS"
+  },
+  {
+    "operation": "transferCandidate",
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
+    "name": "the Head Recruiter transfers the record",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-transfer-candidate-done"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "toVerticalId": "80f8259e-9952-4cc8-a673-aab0d0f77919",
+      "newOwnerId": "fd36a2f7-d372-43dd-ab39-96267b860eff",
+      "reason": "Кандидат переходить до Крипто"
+    },
+    "status": 200,
+    "script": "candidates-transfer-done"
+  },
+  {
+    "operation": "transferCandidate",
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
+    "name": "the same key replays the answer",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-transfer-candidate-done"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "toVerticalId": "80f8259e-9952-4cc8-a673-aab0d0f77919",
+      "newOwnerId": "fd36a2f7-d372-43dd-ab39-96267b860eff",
+      "reason": "Кандидат переходить до Крипто"
+    },
+    "status": 200,
+    "script": "candidates-transfer-done"
+  },
+  {
+    "operation": "transferCandidate",
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
+    "name": "the same key with another reason is refused",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-transfer-candidate-done"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "toVerticalId": "80f8259e-9952-4cc8-a673-aab0d0f77919",
+      "newOwnerId": "fd36a2f7-d372-43dd-ab39-96267b860eff",
+      "reason": "Інша причина"
+    },
+    "status": 409,
+    "code": "IDEMPOTENCY_KEY_REUSED"
+  },
+  {
+    "operation": "getCandidate",
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
+    "name": "the old vertical no longer opens the card",
+    "as": "head_recruiter_gambling",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getCandidate",
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
+    "name": "the new owner opens the card of the target vertical",
+    "as": "recruiter_crypto",
+    "status": 200,
+    "script": "candidates-transfer-card"
+  },
+  {
+    "operation": "deleteCandidate",
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
+    "name": "Admin removes the throwaway record",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-transfer-candidate-cleanup"
+    },
+    "body": {
+      "expectedVersion": 2,
+      "reason": "Тестовий запис"
+    },
+    "status": 200
+  },
+  {
+    "operation": "getCandidateFiles",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "code": "UNAUTHENTICATED",
+    "status": 401
+  },
+  {
+    "operation": "getCandidateFiles",
+    "name": "Finance has no candidate access",
+    "as": "finance",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getCandidateFiles",
+    "name": "an unknown candidate",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "00000000-0000-4000-8000-000000000000"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getCandidateFiles",
+    "name": "the Head Recruiter may upload and sees the empty list",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "script": "candidates-files-head",
+    "status": 200
+  },
+  {
+    "operation": "getCandidateFiles",
+    "name": "HR may read but not upload",
+    "as": "hr",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}"
+    },
+    "script": "candidates-files-hr",
+    "status": 200
   }
 ]
