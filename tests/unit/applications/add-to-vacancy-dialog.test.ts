@@ -207,6 +207,8 @@ describe('add to vacancy dialog [STORY-CAND-03-1, CAND-03, D81, D97]', () => {
       body: { candidateId: CANDIDATE.id, vacancyId: uuid(1) },
     });
     expect(addCalls()[0]?.key).toMatch(/^[0-9a-f-]{36}$/);
+    await userEvent.click(addButton('V-1002', 'Дизайнер'));
+    expect(addCalls()).toHaveLength(1);
   });
 
   it('refreshes the list when the candidate already has an active application in the group', async () => {
