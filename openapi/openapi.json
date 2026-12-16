@@ -1519,6 +1519,46 @@
         "required": ["type", "content"],
         "additionalProperties": false
       },
+      "CandidateTransferred": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "verticalId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The target vertical."
+          }
+        },
+        "required": ["id", "verticalId"]
+      },
+      "TransferCandidate": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Card `version` of the candidate."
+          },
+          "toVerticalId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Target vertical; must differ from the current one."
+          },
+          "newOwnerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "New owner: an active Recruiter or Head Recruiter of the target vertical."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Mandatory multi-line reason (D113); kept only in the purgeable side row of the event and in the audit row."
+          }
+        },
+        "required": ["expectedVersion", "toVerticalId", "newOwnerId", "reason"],
+        "additionalProperties": false
+      },
       "CandidateFilterOptions": {
         "type": "object",
         "properties": {
@@ -7199,6 +7239,122 @@
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/CandidateCard" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{candidateId}/transfer": {
+      "post": {
+        "operationId": "transferCandidate",
+        "summary": "Move a candidate to another vertical (CAND-06, D50, D144): Admin at aal2, Head Recruiter of the current vertical, and Head HR of the current vertical when the candidate reached Polygraph there. Admin at aal1 answers 401 `MFA_REQUIRED`; every other role with candidate access (Recruiter, HR, Team Lead) answers 403; a role without it and a record the caller may not open (other vertical, a Head HR before Polygraph, unknown, merged or deleted) answers 404. The sourcer stays; the new owner must be an active Recruiter or Head Recruiter of the target vertical (400 `OWNER_NOT_ELIGIBLE`); a target equal to the current vertical answers 400. A stale `expectedVersion` answers 409 `STALE_STATE`; any active application answers 409 `CANDIDATE_HAS_ACTIVE_APPLICATIONS`, checked under the candidate lock. One transaction writes the vertical and owner change (version +1), one `candidate_vertical_transfer` row, the `candidate.vertical_transferred` event stamped with the target vertical and one audit row. The mandatory multi-line `reason` is kept only in the purgeable side row of the event and in the audit row. Afterwards the old vertical roles get 404 on the card; files, search columns and tags are unchanged. A repeat with the same `Idempotency-Key` and body within 24 hours writes nothing, checks the current session and rights again and answers 200; the same key with another body answers 409 `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` after 30 candidate writes per user per minute",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "candidateId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TransferCandidate" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateTransferred"
+                }
               }
             }
           },
