@@ -16,6 +16,7 @@ export interface CandidateDuplicate {
 export interface CreatedCandidate {
   readonly id: string;
   readonly fullName: string;
+  readonly verticalId: string;
 }
 
 export interface CandidateCreateRun {
@@ -52,7 +53,11 @@ async function send(
       run.attempts.current.keyFor(body),
     );
     if (handle.lock.mountedRef.current) {
-      run.setCreated({ id: card.id, fullName: card.fullName });
+      run.setCreated({
+        id: card.id,
+        fullName: card.fullName,
+        verticalId: body.verticalId,
+      });
       run.setPending(false);
     } else if (await lib.isSameActor(run.actorId)) {
       toast.success(t('create.created'), { description: card.fullName });
@@ -122,11 +127,20 @@ export async function submitCandidate(
   if (!confirmed) {
     const found = await lib
       .lookupPossibleDuplicates(parsed.body)
-      .catch(() => []);
+      .catch(() => null);
     if (!handle.lock.mountedRef.current) return;
-    if (found.length > 0) {
+    if (found?.exact) {
       run.unlock();
-      run.setMatches(found);
+      const { exact } = found;
+      run.setDuplicate((current) => ({
+        candidateId: exact.match === 'VISIBLE' ? exact.candidateId : null,
+        attempt: (current?.attempt ?? 0) + 1,
+      }));
+      return;
+    }
+    if (found && found.items.length > 0) {
+      run.unlock();
+      run.setMatches(found.items);
       return;
     }
   }

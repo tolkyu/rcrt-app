@@ -287,13 +287,16 @@ describe('candidate requests [CAND-01, CAND-02]', () => {
   };
 
   it('skips the possible-duplicate lookup without a contact', async () => {
-    const fetch = respond({ items: [] });
-    await expect(lookupPossibleDuplicates(bodyOf())).resolves.toEqual([]);
+    const fetch = respond({ items: [], exact: null });
+    await expect(lookupPossibleDuplicates(bodyOf())).resolves.toEqual({
+      items: [],
+      exact: null,
+    });
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('looks up with the name and the three contact keys only, in the body', async () => {
-    const fetch = respond({ items: [] });
+  it('looks up with the name and the four contact keys only, in the body', async () => {
+    const fetch = respond({ items: [], exact: null });
     await lookupPossibleDuplicates(
       bodyOf({ email: 'a@example.com', location: 'Київ' }),
     );
@@ -303,6 +306,7 @@ describe('candidate requests [CAND-01, CAND-02]', () => {
       fullName: 'Олена Шевчук',
       email: 'a@example.com',
       phone: null,
+      telegram: null,
       linkedinUrl: null,
     });
   });

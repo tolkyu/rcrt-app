@@ -867,7 +867,8 @@ const groups2 = [
         label: 'рекрутер',
         dir: VAC,
         variants: STANDARD,
-        heading: 'Новий кандидат — крок після збереження: «Відкрити картку»',
+        heading:
+          'Новий кандидат — крок після збереження: «Додати до вакансії» і «Відкрити картку»',
       },
       {
         file: '100-recruiter-candidate-create-possible',
@@ -2280,6 +2281,30 @@ groups2.push({
   ].map(([state, heading, variants]) => ({
     file: `109-head-recruiter-vacancy-pool-${state}`,
     label: 'Керівник рекрутингу',
+    dir: VAC,
+    heading,
+    variants,
+  })),
+});
+
+groups2.push({
+  screen: 'Додати до вакансії після збереження',
+  role: 'Рекрутер',
+  roles: ['Рекрутер'],
+  states: [
+    [
+      'dialog',
+      'Вікно вибору відкритої вакансії вертикалі кандидата: номер, назва, тімлід, позначка термінової, кнопка «Додати»',
+      STANDARD,
+    ],
+    [
+      'empty',
+      'Пошук без результатів: порожній стан',
+      ['desktop-light', 'mobile-light'],
+    ],
+  ].map(([state, heading, variants]) => ({
+    file: `${state === 'dialog' ? '110' : '111'}-recruiter-candidate-add-to-vacancy-${state}`,
+    label: 'рекрутер',
     dir: VAC,
     heading,
     variants,

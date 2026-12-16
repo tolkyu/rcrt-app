@@ -123,3 +123,25 @@ export async function refuseFailedWrite(
   await releaseSlot(slot);
   throw error;
 }
+
+export async function checkExactDuplicate(
+  ctx: RequestContext,
+  keys: CandidateKeys,
+): Promise<DuplicateMatch | null> {
+  const slot = await reserveDuplicateSlot(ctx, keys);
+  let outcome: DuplicateMatch | null;
+  try {
+    outcome = await findDuplicate(ctx, ctx.db, keys);
+  } catch (error) {
+    await releaseSlot(slot);
+    throw error;
+  }
+  if (!outcome || outcome.match === 'VISIBLE') await releaseSlot(slot);
+  if (outcome)
+    await writeAudit(ctx.db, ctx, {
+      action: 'candidate.duplicate_blocked',
+      result: 'DENIED',
+      details: { match: outcome.match },
+    });
+  return outcome;
+}
