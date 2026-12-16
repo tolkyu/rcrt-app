@@ -218,6 +218,13 @@
       "when": 1797270709504,
       "tag": "0032_application_reassign_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797270710504,
+      "tag": "0033_candidate_transfer",
+      "breakpoints": true
     }
   ]
 }
