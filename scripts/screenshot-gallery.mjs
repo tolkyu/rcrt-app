@@ -1560,6 +1560,81 @@ groups2.push({
   ],
 });
 
+groups2.push({
+  screen: 'Кандидати — блок «Резюме» на картці',
+  role: 'Керівник рекрутингу',
+  roles: ['Керівник рекрутингу', 'Адміністратор', 'Рекрутер'],
+  states: [
+    {
+      file: '97-candidate-cv-empty-upload',
+      dir: VAC,
+      heading: 'Картка кандидата — блок «Резюме» без файлів, зона завантаження',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '97-candidate-cv-uploading',
+      dir: VAC,
+      heading: 'Картка кандидата — файл завантажується, кнопка заблокована',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '97-candidate-cv-versions',
+      dir: VAC,
+      heading:
+        'Картка кандидата — версії резюме, поточна перша; PDF можна переглянути, DOCX лише завантажити',
+      variants: [
+        'desktop-light',
+        'desktop-dark',
+        'mobile-light',
+        'mobile-dark',
+      ],
+    },
+    {
+      file: '97-candidate-cv-preview',
+      dir: VAC,
+      heading: 'Картка кандидата — перегляд PDF у блоці «Резюме»',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '97-candidate-cv-preview-error',
+      dir: VAC,
+      heading: 'Картка кандидата — не вдалося відкрити файл',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '97-candidate-cv-error-type',
+      dir: VAC,
+      heading: 'Завантаження резюме — тип файлу не підтримується',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '97-candidate-cv-error-network',
+      dir: VAC,
+      heading: 'Завантаження резюме — немає зʼєднання',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '97-candidate-cv-load-error',
+      dir: VAC,
+      heading: 'Картка кандидата — не вдалося завантажити резюме, повтор',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '97-candidate-cv-hr-no-upload',
+      dir: VAC,
+      heading: 'Картка кандидата — HR бачить блок «Резюме» без завантаження',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '97-candidate-cv-team-lead-no-upload',
+      dir: VAC,
+      heading:
+        'Картка кандидата — Team Lead бачить блок «Резюме» без завантаження',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+  ],
+});
+
 groups2.push(
   {
     screen: 'Довідник посад — список',
