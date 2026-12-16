@@ -69,7 +69,6 @@ export async function readCandidateTransferOptions(
   const owners = await findEligibleSourcers(
     ctx.db,
     verticals.map((item) => item.id),
-    null,
   );
   return {
     verticals: verticals.map((item) => ({

@@ -22,7 +22,7 @@ const sourcerRowSchema = z.object({
 export async function findEligibleSourcers(
   db: DbExecutor,
   verticalIds: readonly string[],
-  excludedUserId: string | null,
+  excludedUserId?: string,
 ) {
   if (verticalIds.length === 0) return [];
   const rows = await db.execute(sql`
@@ -30,7 +30,7 @@ export async function findEligibleSourcers(
     from ${userRole} r
     join ${appUser} u on u.id = r.user_id
     where ${inArray(sql`r.vertical_id`, [...verticalIds])}
-      and u.id is distinct from ${excludedUserId}::uuid
+      ${excludedUserId ? sql`and u.id <> ${excludedUserId}::uuid` : sql``}
       and ${eligibleSourcerSql}
     group by r.vertical_id, u.id, u.full_name
     order by u.full_name collate "uk-UA-x-icu", u.id

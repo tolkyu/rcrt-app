@@ -4,6 +4,8 @@ export type AddFailure =
   | 'inGroup'
   | 'notOpen'
   | 'ownerRequired'
+  | 'ownerNotEligible'
+  | 'ownerNotAllowed'
   | 'mismatch'
   | 'rateLimited'
   | 'forbidden'
@@ -15,10 +17,11 @@ export const addToVacancyRequest = (
   vacancyId: string,
   candidateId: string,
   key: string,
+  ownerId?: string,
 ) =>
   apiRequest('/applications', {
     method: 'POST',
-    body: { candidateId, vacancyId },
+    body: { candidateId, vacancyId, ...(ownerId ? { ownerId } : {}) },
     headers: { 'Idempotency-Key': key },
     schema: async () =>
       (await import('@/lib/schemas/application')).applicationSchema,
@@ -33,8 +36,12 @@ export function classifyAddFailure(error: unknown): AddFailure {
     if (error.code === 'CANDIDATE_VERTICAL_MISMATCH') return 'mismatch';
     return 'failed';
   }
-  if (error.status === 400 && error.code === 'OWNER_NOT_ELIGIBLE')
-    return 'ownerRequired';
+  if (error.status === 400) {
+    if (error.code === 'OWNER_NOT_ELIGIBLE') return 'ownerNotEligible';
+    const owner = error.fieldErrors.find(({ path }) => path === 'body.ownerId');
+    if (owner?.code === 'required') return 'ownerRequired';
+    if (owner?.code === 'not_allowed') return 'ownerNotAllowed';
+  }
   if (error.status === 429) return 'rateLimited';
   if (error.status === 403) return 'forbidden';
   if (error.status === 404) return 'gone';
