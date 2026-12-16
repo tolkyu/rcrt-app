@@ -5,6 +5,7 @@ import { Camera, LoaderCircle, Trash2, Upload } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -46,6 +47,7 @@ export default function CandidatePhotoControl({
   const { mountedRef, busyRef, tryLock } = useSubmissionLock();
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const key = queryKeys.candidate(card.id);
 
   const refresh = () =>
@@ -74,13 +76,15 @@ export default function CandidatePhotoControl({
       return 'saved';
     });
 
-  const remove = () =>
-    run(async () => {
+  const remove = async () => {
+    await run(async () => {
       const next = await removePhoto(card.id, card.version);
       queryClient.setQueryData(candidateCardQuery(card.id).queryKey, next);
       await refresh();
       return 'removed';
     });
+    if (mountedRef.current) setConfirming(false);
+  };
 
   const pick = (files: FileList | null) => {
     const file = files?.[0];
@@ -128,7 +132,7 @@ export default function CandidatePhotoControl({
           {card.photoFileId && (
             <DropdownMenuItem
               variant="destructive"
-              onSelect={() => void remove()}
+              onSelect={() => setConfirming(true)}
             >
               <Trash2 aria-hidden="true" />
               {t('remove')}
@@ -139,6 +143,15 @@ export default function CandidatePhotoControl({
           </p>
         </DropdownMenuContent>
       </DropdownMenu>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t('removeTitle')}
+        tone="destructive"
+        confirmLabel={t('removeConfirm')}
+        pending={pending}
+        onConfirm={() => void remove()}
+      />
       <p role="status" className="sr-only">
         {pending ? t('pending') : ''}
       </p>

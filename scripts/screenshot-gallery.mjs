@@ -2422,6 +2422,12 @@ groups2.push({
       variants: ['desktop-light', 'mobile-light'],
     },
     {
+      file: '113-candidate-photo-remove-confirm',
+      dir: VAC,
+      heading: 'Картка кандидата — підтвердження видалення фото',
+      variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+    },
+    {
       file: '113-candidate-photo-team-lead',
       dir: VAC,
       heading: 'Картка кандидата очима тімліда — фото без керування',

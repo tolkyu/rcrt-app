@@ -118,6 +118,8 @@ const photo = (page: Page) => page.getByTestId('candidate-photo');
 const input = (page: Page) => page.getByTestId('photo-file-input');
 const trigger = (page: Page) => page.getByRole('button', { name: t.menu });
 const item = (page: Page, name: string) => page.getByRole('menuitem', { name });
+const confirmation = (page: Page) =>
+  page.getByRole('alertdialog', { name: t.removeTitle });
 const loaded = (page: Page) =>
   expect
     .poll(() =>
@@ -176,6 +178,17 @@ test.describe('candidate photo: editor [STORY-CAND-01-4, D57, D141]', () => {
 
     await trigger(page).click();
     await item(page, t.remove).click();
+    const dialog = confirmation(page);
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: messages.common.cancel }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger(page)).toBeFocused();
+    await loaded(page);
+
+    await trigger(page).click();
+    await item(page, t.remove).click();
+    await dialog.getByRole('button', { name: t.removeConfirm }).click();
+    await expect(dialog).toHaveCount(0);
     await expect(page.getByText(t.removed)).toBeVisible();
     await expect(photo(page)).toHaveCount(0);
   });
@@ -238,11 +251,21 @@ test.describe('candidate photo: editor [STORY-CAND-01-4, D57, D141]', () => {
     await trigger(page).click();
     await expect(item(page, t.remove)).toBeVisible();
     await shot(page, info, 'menu-replace');
+    await item(page, t.remove).click();
+    await expect(confirmation(page)).toBeVisible();
+    await checkAccessibility(page, info);
+    await shot(page, info, 'remove-confirm');
 
     await darkTheme(page);
     await openHydrated(page, `/candidates/${candidate}`);
     await loaded(page);
     await shot(page, info, 'shown', 'dark');
+    if (viewportOf(info) === 'desktop') {
+      await trigger(page).click();
+      await item(page, t.remove).click();
+      await expect(confirmation(page)).toBeVisible();
+      await shot(page, info, 'remove-confirm', 'dark');
+    }
   });
 });
 

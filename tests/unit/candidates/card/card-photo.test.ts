@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
@@ -100,6 +101,13 @@ const openMenu = async () => {
   const trigger = await screen.findByRole('button', { name: copy.menu });
   fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
   return screen.findByRole('menu');
+};
+
+const confirmRemoval = async (button: string) => {
+  const dialog = await screen.findByRole('alertdialog', {
+    name: copy.removeTitle,
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: button }));
 };
 
 beforeAll(async () => {
@@ -238,12 +246,24 @@ describe('candidate photo on the card [STORY-CAND-01-4, D57, D141]', () => {
     mount(card({ photoFileId: PHOTO }));
     await openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: copy.remove }));
+    await confirmRemoval(copy.removeConfirm);
     await waitFor(() =>
       expect(toasts.success).toHaveBeenCalledWith(copy.removed),
     );
     expect(urls()).toContain(
       `/api/v1/candidates/${ID}/photo?expectedVersion=3`,
     );
+  });
+
+  it('asks before it removes and sends nothing on cancel [D171]', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(minted()));
+    mount(card({ photoFileId: PHOTO }));
+    await openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: copy.remove }));
+    await confirmRemoval(messages.common.cancel);
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(urls().filter((url) => url.includes('expectedVersion'))).toEqual([]);
+    expect(toasts.success).not.toHaveBeenCalled();
   });
 
   it('does nothing when the card may no longer be read', async () => {
