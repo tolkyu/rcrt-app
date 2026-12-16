@@ -10,6 +10,15 @@
 - Open item (owner decision pending): STORY-CAND-01-3 line 220 «scripting off» is not enforced. The iframe is cross-origin with a 60 s signed URL, so residual risk is low. Fix options: CSP `sandbox` on the signed response through a proxy, or pdf.js with `enableScripting: false`. A bare `sandbox` attribute breaks the Chrome, Firefox and Safari PDF viewers.
 - Gaps: attachments and photo UI are out of scope; copy other than the story strings is proposed.
 
+## CAND-01-1/02-2 form gaps: add to vacancy after save, exact duplicate before the panel — 2026-12-15
+
+- After-save step: «Додати до вакансії» next to «Відкрити картку» (D165, C4 delivered). A lazy dialog (`components/applications/add-to-vacancy-dialog.tsx`, load-failure toast) lists OPEN vacancies of the candidate's vertical from `GET /api/v1/vacancies` (search from 3 characters, «Показати ще», urgent rows highlighted) and adds through `POST /api/v1/applications` with an Idempotency-Key (kept on a lost connection). Success opens the card; 409 in-group refreshes the list; not-open, forbidden and gone close the dialog.
+- The add hook is generic now (`use-add-application.ts`, `lib/application-add.ts`); the vacancy pool picker is a thin wrapper over it. The pool search box uses `CANDIDATE_SEARCH_MAX` (100) instead of 200.
+- Exact duplicate before the panel: `POST /api/v1/candidates/possible-duplicates` also answers `exact` (`VISIBLE` with the id, or neutral `HIDDEN`) for the four exact keys (telegram added to the lookup). Same slot accounting, daily hidden cap and `candidate.duplicate_blocked` audit as create; the form shows the refusal and never the partial panel. A create still enforces the block server-side.
+- The picker asks `GET /vacancies?vertical=&status=OPEN&addable=true`: one query on `vacancyWorkWhere` plus the `application.create` grant of the vertical (same predicate as `POST /applications`), so every row can be added.
+- Tests: integration (addable filter per role, hidden probe slot kept/released/429 at the cap, exact visible/hidden/none, edited candidate, audit), unit (schema, request, submit order), DOM (dialog states and failures), E2E (after-save step, chunk failure, exact beats similar name), Postman (two exact cases).
+- Gaps: no owner chooser in the picker (400 `OWNER_NOT_ELIGIBLE` shows a message); no entry from the candidate card (after-save step only); «Подати на посаду» not offered.
+
 ## STORY-UI-01-1 KPI row on «Головна» — 2026-12-15
 
 - New page `/home` («Головна», D145): only the KPI row, no deltas, no period selector; start pages unchanged (`landing: false`); Finance and roles without `application.read` get 404. `GET /api/v1/dashboard/kpi`, one SQL statement with four scalar subselects, RSC prefetch + hydration.
