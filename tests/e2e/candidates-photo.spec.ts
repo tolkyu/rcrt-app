@@ -23,6 +23,8 @@ const t = messages.candidates.photo;
 const HEAD = 'head.recruiter.gambling@demo';
 const ROUTED = demoCandidateId('routed-chain');
 const SHOT_NAME = 'Петро Іваненко';
+const STORAGE = new URL(process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321')
+  .origin;
 
 const png = (background: string) =>
   sharp({ create: { width: 240, height: 240, channels: 3, background } })
@@ -215,6 +217,9 @@ test.describe('candidate photo: editor [STORY-CAND-01-4, D57, D141]', () => {
           body: (await response.text()).replaceAll(name, SHOT_NAME),
         });
       },
+    );
+    await page.route(`${STORAGE}/**`, async (route) =>
+      route.fulfill({ response: await route.fetch() }),
     );
     candidate = await createCandidate(page.request, name);
     await openHydrated(page, `/candidates/${candidate}`);
