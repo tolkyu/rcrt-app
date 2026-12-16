@@ -61,6 +61,7 @@ const buildCard = (id: string, fullName: string, applications: unknown[]) =>
     id,
     publicNo: '1',
     version: 1,
+    photoFileId: null,
     canEdit: false,
     fullName,
     currentTitle: 'Медіабаєр',

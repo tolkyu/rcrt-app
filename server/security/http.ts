@@ -32,7 +32,7 @@ export function contentSecurityPolicy(
     "style-src 'self' 'unsafe-inline'",
     `connect-src 'self'${storage ? ` ${storage}` : ''}${development ? ' ws://localhost:* ws://127.0.0.1:*' : ''}`,
     ...(storage ? [`frame-src ${storage}`] : []),
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob:${storage ? ` ${storage}` : ''}`,
     "font-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",

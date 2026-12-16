@@ -9,9 +9,11 @@ import type { CandidateCard } from '@/lib/schemas/candidate-card';
 export function CandidateCardHeader({
   card,
   actions,
+  photo,
 }: {
   card: CandidateCard;
   actions?: ReactNode;
+  photo?: ReactNode;
 }) {
   const t = useTranslations('candidates');
   const role =
@@ -24,7 +26,9 @@ export function CandidateCardHeader({
   const linkedin = card.linkedinUrl ? safeWebUrl(card.linkedinUrl) : null;
   return (
     <header className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 md:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
-      <Avatar name={card.fullName} className="size-16 text-xl sm:size-20" />
+      {photo ?? (
+        <Avatar name={card.fullName} className="size-16 text-xl sm:size-20" />
+      )}
       <div className="min-w-0 space-y-3">
         <div className="space-y-1">
           <h1

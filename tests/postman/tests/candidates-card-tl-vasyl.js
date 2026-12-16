@@ -16,6 +16,7 @@ pm.test(
       'linkedinUrl',
       'location',
       'owner',
+      'photoFileId',
       'portfolioUrls',
       'publicNo',
       'sourceChannel',

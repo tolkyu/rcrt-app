@@ -2406,6 +2406,55 @@ groups2.push({
 });
 
 mkdirSync('screenshots/latest', { recursive: true });
+groups2.push({
+  screen: 'Кандидати — фото на картці',
+  role: 'Керівник рекрутингу',
+  roles: ['Керівник рекрутингу', 'Адміністратор', 'Рекрутер', 'Тімлід'],
+  states: [
+    {
+      file: '113-candidate-photo-initials',
+      dir: VAC,
+      heading: 'Картка кандидата без фото — ініціали та кнопка керування фото',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '113-candidate-photo-menu-add',
+      dir: VAC,
+      heading: 'Картка кандидата — меню «Фото» без фото',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '113-candidate-photo-shown',
+      dir: VAC,
+      heading: 'Картка кандидата — фото в шапці',
+      variants: [
+        'desktop-light',
+        'desktop-dark',
+        'mobile-light',
+        'mobile-dark',
+      ],
+    },
+    {
+      file: '113-candidate-photo-menu-replace',
+      dir: VAC,
+      heading: 'Картка кандидата — меню «Фото» із заміною та видаленням',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '113-candidate-photo-remove-confirm',
+      dir: VAC,
+      heading: 'Картка кандидата — підтвердження видалення фото',
+      variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+    },
+    {
+      file: '113-candidate-photo-team-lead',
+      dir: VAC,
+      heading: 'Картка кандидата очима тімліда — фото без керування',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+  ],
+});
+
 const listed = {
   'phase-1': new Set(),
   'phase-2': new Set(),

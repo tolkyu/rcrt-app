@@ -74,6 +74,13 @@ const classGroups: Table['classGroups'] = {
   ]),
   'container-named': [is.isNamedContainerQuery],
   box: prefixed('box', ['border', 'content']),
+  'object-fit': prefixed('object', [
+    'contain',
+    'cover',
+    'fill',
+    'none',
+    'scale-down',
+  ]),
   display: [
     'block',
     'inline-block',

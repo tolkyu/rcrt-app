@@ -22,6 +22,7 @@ function build(overrides: Record<string, unknown> = {}): CandidateCard {
     id: ID,
     publicNo: '7',
     version: 1,
+    photoFileId: null,
     canEdit: false,
     fullName: 'Ігор Бондаренко',
     currentTitle: 'Медіабаєр',

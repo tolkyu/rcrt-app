@@ -1,5 +1,13 @@
 # PROGRESS
 
+## STORY-CAND-01-4 photo on the candidate card header — 2026-12-16
+
+- Profile editors (D141) add, replace and remove the photo from the header avatar; a team lead sees it without a control. Lists keep initials.
+- Removing asks «Видалити фото?» first, because the old photo is not kept (D171).
+- Missing or failed load shows initials. The signed URL is minted after `candidate.read` and lives only while the card is open.
+- The card response now returns `photoFileId`; CSP `img-src` allows the storage origin.
+- Gaps: menu and error copy beyond the story needs the owner's review.
+
 ## PERF-04 vacancy early taps — 2026-12-16
 
 - Vacancy header actions (draft and published), urgency, conditions and description fields render a same-size placeholder on the server and until their code is loaded (`lib/use-loaded-component.ts`, shared with the header vertical selector); no control can be visible without a handler. Salvaged from closed PR 28, without its perf sample files.

@@ -113,6 +113,7 @@ function presentCard(
     owner: row.owner,
     lastActivityAt: activity.toISOString(),
     version: row.version,
+    photoFileId: row.photoFileId,
     ...(row.seesContacts
       ? {
           contacts: {

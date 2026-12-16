@@ -36,6 +36,7 @@ import {
   createUploadIntent,
   issueFileUrl,
 } from '../../server/services/candidate-file';
+import { getCandidateCard } from '../../server/services/candidate-card';
 import { removeCandidatePhoto } from '../../server/services/candidate-photo';
 import { FakeFileStorage } from '../support/file-storage-fake';
 import { createTemporaryDatabase } from './temporary-database';
@@ -1339,5 +1340,48 @@ describe('the database guards photo rows [ADR-021 §Photo, DG-12]', () => {
       code: '23514',
       constraint_name: 'file_object_expected_version_chk',
     });
+  });
+});
+
+describe('photo on the card read [STORY-CAND-01-4, D141]', () => {
+  let candidate: string;
+  let photo: string;
+  beforeAll(async () => {
+    storage = new FakeFileStorage();
+    candidate = await newCandidate();
+    const linked = await completeUpload(
+      context(REC1, nextCompleteTime()),
+      await uploaded(REC1, candidate),
+      storage,
+    );
+    photo = linked.fileId;
+  });
+
+  it('gives every reader of the card the current photo id and no URL', async () => {
+    for (const email of [ADMIN, HEAD, REC1]) {
+      const card = await getCandidateCard(context(email), candidate);
+      expect(card.photoFileId, email).toBe(photo);
+      expect(JSON.stringify(card), email).not.toMatch(/https?:\/\/storage/);
+    }
+  });
+
+  it('gives no card, so no photo id, to a role that may not open the candidate', async () => {
+    for (const email of [FINANCE, RECC, TL_CRYPTO, TARAS, REC2])
+      await expect(
+        getCandidateCard(context(email), candidate),
+        email,
+      ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('gives null before a photo and after its removal', async () => {
+    const other = await newCandidate();
+    expect((await getCandidateCard(context(HEAD), other)).photoFileId).toBe(
+      null,
+    );
+    const version = (await candidateRow(candidate)).version;
+    const card = await removeCandidatePhoto(context(HEAD), candidate, {
+      expectedVersion: version,
+    });
+    expect(card.photoFileId).toBe(null);
   });
 });

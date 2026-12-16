@@ -53,6 +53,7 @@ const card = (version: number) =>
     owner: { id: OTHER, fullName: 'Марія', isActive: true },
     lastActivityAt: '2026-12-07T10:00:00.000Z',
     version,
+    photoFileId: null,
     canEdit: true,
     canDelete: false,
     verticalId: '00000000-0000-4000-8000-000000000002',

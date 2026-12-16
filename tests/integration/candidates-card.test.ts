@@ -227,6 +227,7 @@ afterAll(() => db.drop());
 const BASE_KEYS = [
   'applications',
   'canEdit',
+  'photoFileId',
   'canDelete',
   'canAddToVacancy',
   'verticalId',

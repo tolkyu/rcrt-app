@@ -112,6 +112,10 @@ export const candidateCardSchema = z
     formerEmployee: z.boolean().optional().meta({
       description: 'Same visibility as `status`.',
     }),
+    photoFileId: z.uuid().nullable().meta({
+      description:
+        'The current photo, or `null`. Mint a 60 s URL with `GET /files/{fileId}/url` (D57, D141).',
+    }),
     canEdit: z.boolean().meta({
       description: 'The caller may edit this candidate (D159).',
     }),

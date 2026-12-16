@@ -228,6 +228,7 @@ export function candidateCardRowQuery(
       salaryCurrency: candidate.expectedSalaryCurrency,
       lastActivityAt: candidate.lastActivityAt,
       version: candidate.version,
+      photoFileId: candidate.photoFileId,
       owner: {
         id: appUser.id,
         fullName: appUser.fullName,
