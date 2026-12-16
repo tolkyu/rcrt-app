@@ -148,20 +148,32 @@ describe('migration 0017 reference data and metadata [ADR-021, DG-20, VIS-01]', 
     );
   });
 
-  it.each(['candidate_vertical_transfer', 'rejection_reason'])(
-    'lets the runtime read but not write %s until its slice [C1]',
-    async (table) => {
-      await db.runtime.unsafe(`select * from app.${table} limit 1`);
-      for (const statement of [
-        `insert into app.${table} default values`,
-        `delete from app.${table}`,
-        `truncate app.${table}`,
-      ])
-        await expect(db.runtime.unsafe(statement)).rejects.toMatchObject({
-          code: '42501',
-        });
-    },
-  );
+  it('lets the runtime read but not write rejection_reason until its slice [C1]', async () => {
+    await db.runtime.unsafe('select * from app.rejection_reason limit 1');
+    for (const statement of [
+      'insert into app.rejection_reason default values',
+      'delete from app.rejection_reason',
+      'truncate app.rejection_reason',
+    ])
+      await expect(db.runtime.unsafe(statement)).rejects.toMatchObject({
+        code: '42501',
+      });
+  });
+
+  it('lets the runtime read and insert candidate_vertical_transfer but never update, delete or truncate it [C1, CAND-06-1, 0033]', async () => {
+    await db.runtime`select * from app.candidate_vertical_transfer limit 1`;
+    await expect(
+      db.runtime`insert into app.candidate_vertical_transfer default values`,
+    ).rejects.toMatchObject({ code: '23502' });
+    for (const statement of [
+      'update app.candidate_vertical_transfer set to_vertical_id = to_vertical_id',
+      'delete from app.candidate_vertical_transfer',
+      'truncate app.candidate_vertical_transfer',
+    ])
+      await expect(db.runtime.unsafe(statement)).rejects.toMatchObject({
+        code: '42501',
+      });
+  });
 
   it('lets the runtime read and insert application and update only the closing, merge and owner columns, never delete or truncate it [C4, C6, CAND-03-1, CAND-03-4, CAND-02, ROLE-06, 0023, 0027, 0029, 0032]', async () => {
     await db.runtime`select * from app.application limit 1`;
@@ -198,20 +210,18 @@ describe('migration 0017 reference data and metadata [ADR-021, DG-20, VIS-01]', 
       });
   });
 
-  it('lets the runtime read, insert and update the edited columns of candidate and its activity time but the merge columns, never other columns, delete or truncate [C1, C6, CAND-01, CAND-02, CAND-03, CAND-05, 0018, 0019, 0022, 0023, 0029]', async () => {
+  it('lets the runtime read, insert and update the edited columns of candidate and its activity time but the merge columns, never other columns, delete or truncate [C1, C6, CAND-01, CAND-02, CAND-03, CAND-05, 0018, 0019, 0022, 0023, 0029, 0033]', async () => {
     await db.runtime`select * from app.candidate limit 1`;
     await expect(
       db.runtime`insert into app.candidate default values`,
     ).rejects.toMatchObject({ code: '23502' });
-    await db.runtime`update app.candidate set full_name = full_name, version = version, updated_at = updated_at, former_employee = former_employee, former_employee_left_on = former_employee_left_on`;
+    await db.runtime`update app.candidate set full_name = full_name, version = version, updated_at = updated_at, former_employee = former_employee, former_employee_left_on = former_employee_left_on, vertical_id = vertical_id, owner_id = owner_id`;
     await db.runtime`update app.candidate set last_activity_at = last_activity_at`;
     await db.runtime`update app.candidate set merged_into_id = merged_into_id, deleted_at = deleted_at, deleted_by = deleted_by, delete_reason = delete_reason`;
     for (const statement of [
-      `update app.candidate set vertical_id = vertical_id`,
       `update app.candidate set sourcer_id = sourcer_id`,
-      `update app.candidate set owner_id = owner_id`,
       `update app.candidate set purged_at = purged_at`,
-      `update app.candidate set full_name = full_name, vertical_id = vertical_id`,
+      `update app.candidate set full_name = full_name, created_by = created_by`,
       `delete from app.candidate`,
       `truncate app.candidate`,
     ])

@@ -34,6 +34,14 @@
 - Plan test at PERF-01 volume: 3.6–9.3 ms and under 3 400 buffers for Head Recruiter and Recruiter, with and without a search.
 - Gaps: no owner chooser in the picker — when the sourcer and the candidate owner are both ineligible the server asks for an explicit owner (400 `OWNER_NOT_ELIGIBLE`) and the picker shows a message; no browser E2E of the add itself (it would change the shared seed; unit and integration tests cover it); the detail read does one more query when the vacancy is open and the viewer holds the add right.
 
+## CAND-06-1 transfer a candidate to another vertical — 2026-12-15
+
+- `POST /api/v1/candidates/{candidateId}/transfer` (STORY-CAND-06-1, D50, D144, D148): Admin at aal2, Head Recruiter of the current vertical, Head HR of the current vertical when the candidate reached Polygraph there (scope `V≥P`, a live application with `max_stage_reached ≥ POLYGRAPH`). Body `expectedVersion`, `toVerticalId`, `newOwnerId`, mandatory multi-line `reason`; `Idempotency-Key` replay checks the current rights again. No UI (readiness row 21).
+- One transaction under the candidate lock: vertical and owner change (sourcer unchanged, version +1), one `candidate_vertical_transfer` row, `candidate.vertical_transferred` stamped with the target vertical (reason in `entity_event_pii`) and one audit row. The event type joins `EVENT_PAYLOADS` (`fromVerticalId`, `toVerticalId`, `newOwnerId`).
+- Refusals: 403 Recruiter, HR and Team Lead; 404 Finance, the target vertical's heads, a Head HR before Polygraph; 401 `MFA_REQUIRED` for Admin at aal1; 400 same vertical, unknown vertical and `OWNER_NOT_ELIGIBLE` (the one `isEligibleSourcer` predicate); 409 `STALE_STATE` and `CANDIDATE_HAS_ACTIVE_APPLICATIONS`.
+- Migration `0033_candidate_transfer`: grants only (`INSERT` on `candidate_vertical_transfer`, `UPDATE (vertical_id, owner_id)` on `candidate`); the append-only trigger and the active-application guard from 0017 stay. Two grant-pinning tests were updated.
+- Gaps: the transfer dialog and the owner picker for Head HR (ADR-021 N-11: `id` and `name` of active Recruiters and Head Recruiters of the target vertical) are not built; the reason is stored but no reader renders it yet (ADR-021 N-2: Admin and heads of the new vertical); the D148 owner default for the next application is covered by the existing `chooseApplicationOwner` tests only.
+
 ## PERF-02 vacancy application list for a Recruiter — 2026-12-14
 
 - Causes: the correlated candidate-vertical subquery made the planner expect 86 rows instead of 3751, so it sorted the whole set; candidate visibility hashed all of the caller's applications to label 26 rows.
