@@ -14,6 +14,7 @@ const candidateDomTests = [
   'access',
   'candidate-edit-refresh',
   'card-entry',
+  'checkbox',
   'cells-render',
   'feedback-controls',
   'filters-render',

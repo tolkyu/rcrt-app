@@ -7,6 +7,12 @@
 - Tests: integration (flag per role, raw key sets), card view DOM, E2E (add from the card, focus, HR without the action).
 - Gaps: no owner chooser; «Подати на посаду» is not offered.
 
+## PERF-04: candidate new and edit bundles — 2026-12-16
+
+- `components/ui/checkbox.tsx` is a plain `button role="checkbox"` with the same DOM; the Radix checkbox chunk left both routes.
+- First-load gzip: `candidates/new` 178.53 → 173.73 kB, `candidates/[id]/edit` 179.07 → 174.28 kB (budget 180).
+- Gap: the 170 kB target is not met. About 148 kB is the shared framework of every route; the rest is mostly react-hook-form and the form itself, which the first paint needs. Deferring them delays hydration or shifts layout.
+
 ## STORY-CAND-01-3 «Резюме» block on the candidate card — 2026-12-16
 
 - New `GET /api/v1/candidates/{candidateId}/files` (read scope + `candidate.file.read`, 404 outside it): ready CV versions, current first, `canUpload`, and the sanitized original file name (D169). No URL and no storage key.
