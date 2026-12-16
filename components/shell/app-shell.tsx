@@ -19,6 +19,7 @@ import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { mobileNav, navItemsByIds, type NavItemId } from '@/lib/nav';
 import { PREFERENCE_COOKIES, writePreference } from '@/lib/preference-cookie';
+import { useHydrated } from '@/lib/use-hydrated';
 import { cn } from '@/lib/utils';
 import type { VerticalOption } from '@/lib/vertical-filter';
 import { ApiError } from '@/lib/api-client';
@@ -60,6 +61,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const t = useTranslations('shell');
+  const hydrated = useHydrated();
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const items = useMemo(() => navItemsByIds(navIds), [navIds]);
@@ -121,111 +123,115 @@ export function AppShell({
   };
 
   return (
-    <div className="min-h-dvh">
-      <a
-        href="#main"
-        className="bg-primary text-primary-foreground sr-only z-60 rounded-lg px-4 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
-      >
-        {t('skipToContent')}
-      </a>
-      <Sidebar items={items} collapsed={collapsed} />
-      <div
-        className={cn(
-          'flex min-h-dvh min-w-0 flex-col',
-          collapsed ? 'lg:pl-(--shell-rail)' : 'lg:pl-(--shell-sidebar)',
-        )}
-      >
-        <header
-          data-app-header=""
-          className="border-border bg-surface sticky top-0 z-20 flex h-(--shell-header) shrink-0 items-center gap-2 border-b px-3 md:gap-3 md:px-6"
+    <fieldset disabled={!hydrated} data-hydration-gate="" className="contents">
+      <div className="min-h-dvh">
+        <a
+          href="#main"
+          className="bg-primary text-primary-foreground sr-only z-60 rounded-lg px-4 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
         >
-          <Button
-            variant="ghost"
-            size="icon"
-            className="hidden lg:inline-flex"
-            aria-label={collapsed ? t('expandSidebar') : t('collapseSidebar')}
-            aria-expanded={!collapsed}
-            onClick={toggleCollapsed}
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="size-5" aria-hidden="true" />
-            ) : (
-              <PanelLeftClose className="size-5" aria-hidden="true" />
-            )}
-          </Button>
-          <Button
-            ref={menuTrigger}
-            variant="ghost"
-            size="icon"
-            className="hidden md:inline-flex lg:hidden"
-            aria-label={t('openMenu')}
-            aria-haspopup="dialog"
-            aria-expanded={sheetOpen}
-            onPointerEnter={() => void loadTabletMenu().catch(() => undefined)}
-            onFocus={() => void loadTabletMenu().catch(() => undefined)}
-            onClick={() => setSheetOpen(true)}
-          >
-            <Menu className="size-5" aria-hidden="true" />
-          </Button>
-          {sheetOpen && (
-            <Suspense fallback={null}>
-              <TabletMenu
-                items={items}
-                onClose={() => setSheetOpen(false)}
-                onFocusTrigger={() => menuTrigger.current?.focus()}
-              />
-            </Suspense>
+          {t('skipToContent')}
+        </a>
+        <Sidebar items={items} collapsed={collapsed} />
+        <div
+          className={cn(
+            'flex min-h-dvh min-w-0 flex-col',
+            collapsed ? 'lg:pl-(--shell-rail)' : 'lg:pl-(--shell-sidebar)',
           )}
-          <Link
-            href="/"
-            aria-label={t('homeLink')}
-            className={cn(
-              'flex min-h-11 items-center rounded-md md:hidden',
-              mobileVertical && 'w-11 shrink-0 justify-center',
-            )}
+        >
+          <header
+            data-app-header=""
+            className="border-border bg-surface sticky top-0 z-20 flex h-(--shell-header) shrink-0 items-center gap-2 border-b px-3 md:gap-3 md:px-6"
           >
-            <BrandMark withWordmark={!mobileVertical} />
-          </Link>
-          {switcherKind && (
-            <div
+            <Button
+              variant="ghost"
+              size="icon"
+              className="hidden lg:inline-flex"
+              aria-label={collapsed ? t('expandSidebar') : t('collapseSidebar')}
+              aria-expanded={!collapsed}
+              onClick={toggleCollapsed}
+            >
+              {collapsed ? (
+                <PanelLeftOpen className="size-5" aria-hidden="true" />
+              ) : (
+                <PanelLeftClose className="size-5" aria-hidden="true" />
+              )}
+            </Button>
+            <Button
+              ref={menuTrigger}
+              variant="ghost"
+              size="icon"
+              className="hidden md:inline-flex lg:hidden"
+              aria-label={t('openMenu')}
+              aria-haspopup="dialog"
+              aria-expanded={sheetOpen}
+              onPointerEnter={() =>
+                void loadTabletMenu().catch(() => undefined)
+              }
+              onFocus={() => void loadTabletMenu().catch(() => undefined)}
+              onClick={() => setSheetOpen(true)}
+            >
+              <Menu className="size-5" aria-hidden="true" />
+            </Button>
+            {sheetOpen && (
+              <Suspense fallback={null}>
+                <TabletMenu
+                  items={items}
+                  onClose={() => setSheetOpen(false)}
+                  onFocusTrigger={() => menuTrigger.current?.focus()}
+                />
+              </Suspense>
+            )}
+            <Link
+              href="/"
+              aria-label={t('homeLink')}
               className={cn(
-                'hidden min-w-0 md:block',
-                mobileVertical && 'flex flex-1 items-center md:flex-none',
+                'flex min-h-11 items-center rounded-md md:hidden',
+                mobileVertical && 'w-11 shrink-0 justify-center',
               )}
             >
-              <HeaderSwitcher
-                kind={switcherKind}
-                verticals={verticals}
-                value={vertical}
-                onChange={changeVertical}
-              />
+              <BrandMark withWordmark={!mobileVertical} />
+            </Link>
+            {switcherKind && (
+              <div
+                className={cn(
+                  'hidden min-w-0 md:block',
+                  mobileVertical && 'flex flex-1 items-center md:flex-none',
+                )}
+              >
+                <HeaderSwitcher
+                  kind={switcherKind}
+                  verticals={verticals}
+                  value={vertical}
+                  onChange={changeVertical}
+                />
+              </div>
+            )}
+            <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-2">
+              {search && <GlobalSearch grants={searchGrants} />}
+              <ThemeToggle />
+              <UserMenu />
             </div>
-          )}
-          <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-2">
-            {search && <GlobalSearch grants={searchGrants} />}
-            <ThemeToggle />
-            <UserMenu />
-          </div>
-        </header>
-        <main
-          id="main"
-          tabIndex={-1}
-          className={cn(
-            'mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 outline-none md:px-6 md:py-8',
-            mobile
-              ? 'pb-[calc(7rem+var(--sticky-bar-bottom))] md:pb-8'
-              : 'pb-[calc(1.5rem+var(--sticky-bar-bottom))] md:pb-8',
-          )}
-        >
-          {mfaAt && (
-            <Suspense fallback={null}>
-              <MfaRecovery key={mfaAt.submittedAt} next={mfaAt.next} />
-            </Suspense>
-          )}
-          {children}
-        </main>
+          </header>
+          <main
+            id="main"
+            tabIndex={-1}
+            className={cn(
+              'mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 outline-none md:px-6 md:py-8',
+              mobile
+                ? 'pb-[calc(7rem+var(--sticky-bar-bottom))] md:pb-8'
+                : 'pb-[calc(1.5rem+var(--sticky-bar-bottom))] md:pb-8',
+            )}
+          >
+            {mfaAt && (
+              <Suspense fallback={null}>
+                <MfaRecovery key={mfaAt.submittedAt} next={mfaAt.next} />
+              </Suspense>
+            )}
+            {children}
+          </main>
+        </div>
+        {mobile && <BottomNav nav={mobile} />}
       </div>
-      {mobile && <BottomNav nav={mobile} />}
-    </div>
+    </fieldset>
   );
 }

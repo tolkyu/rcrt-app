@@ -102,12 +102,22 @@ describe('shell controls with lazy code have no live button in the server HTML [
     );
   });
 
-  it('bottom nav «Ще»: a label without a button', async () => {
+  it('bottom nav «Ще»: a disabled button', async () => {
     const out = await html(
       createElement(BottomNav, { nav: mobileNav(sections)! }),
     );
-    expect(out).not.toContain('<button');
+    expect(out).toMatch(
+      /<button type="button" disabled="" aria-haspopup="dialog"/,
+    );
     expect(out).toContain(`>${messages.shell.more}<`);
     expect(out.match(/<a /g)).toHaveLength(4);
+  });
+
+  it('gates every shell control until hydration, links stay outside the button rule', async () => {
+    const out = await html(shell());
+    expect(out).toMatch(
+      /^(<link[^>]*>)*<fieldset disabled="" data-hydration-gate=""/,
+    );
+    expect(out.endsWith('</fieldset>')).toBe(true);
   });
 });
