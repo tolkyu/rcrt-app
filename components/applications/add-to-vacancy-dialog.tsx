@@ -3,7 +3,7 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Briefcase, Search, UserPlus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { EmptyState } from '@/components/states/empty-state';
 import { SectionError } from '@/components/states/section-error';
 import { Button } from '@/components/ui/button';
@@ -97,6 +97,7 @@ export default function AddToVacancyDialog({
   const tErrors = useTranslations('applications.errors');
   const tCommon = useTranslations('common');
   const queryClient = useQueryClient();
+  const [added, setAdded] = useState(false);
   const { text, setText, search } = useVacancyPickerSearch();
   const q = search.kind === 'READY' ? search.q : null;
   const browsing = search.kind !== 'TOO_SHORT';
@@ -139,8 +140,10 @@ export default function AddToVacancyDialog({
       { vacancyId: vacancy.id, candidateId: candidate.id },
       `${vacancy.number} · ${vacancy.title}`,
     );
-    if (result === 'added') onAdded();
-    else if (result === 'closed') onClose();
+    if (result === 'added') {
+      setAdded(true);
+      onAdded();
+    } else if (result === 'closed') onClose();
     else if (result) void list.refetch();
   };
 
@@ -182,7 +185,7 @@ export default function AddToVacancyDialog({
               key={vacancy.id}
               vacancy={vacancy}
               pending={pending?.vacancyId === vacancy.id}
-              locked={pending !== null}
+              locked={added || pending !== null}
               onAdd={() => void pick(vacancy).catch(() => undefined)}
             />
           ))}

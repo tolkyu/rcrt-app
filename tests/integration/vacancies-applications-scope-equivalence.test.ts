@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   candidateReadWhere,
   candidateRowReadWhere,
+  vacancyApplicationReadWhere,
   vacancyApplicationRowReadWhere,
 } from '../../server/authz/candidate-scope';
 import { buildAuthContext } from '../../server/authz/context';
@@ -64,6 +65,12 @@ beforeAll(async () => {
       where p.id = c.id and p.n % 29 = 0`;
     await tx`update app.candidate c set owner_id = ${recruiters[0]!}::uuid from picked p
       where p.id = c.id and p.n % 7 = 0`;
+    await tx`insert into app.application (candidate_id, vacancy_id, vertical_id, stage, max_stage_reached,
+        owner_id, sourcer_id, source_type, stage_entered_at, last_activity_at, closed_at)
+      select c.id, ${hotVacancyId}::uuid, c.vertical_id, 'WITHDRAWN', 1, ${recruiters[0]!}::uuid,
+        ${recruiters[0]!}::uuid, 'DIRECT', now(), now(), now()
+      from app.candidate c where c.vertical_id = ${perfVerticalId(0)} and c.purged_at is not null
+      order by c.public_no limit 1`;
     await tx`update app.candidate c set sourcer_id = ${recruiters[1]!}::uuid from picked p
       where p.id = c.id and p.n % 9 = 0`;
   });
@@ -181,7 +188,24 @@ async function previousPage(who: Caller, state: 'active' | 'closed') {
 
 const orm = () => drizzle(db.runtime, { schema });
 
-async function currentPages(who: Caller, state: 'active' | 'closed') {
+const PREDICATES = [
+  {
+    label: 'shared',
+    application: vacancyApplicationReadWhere,
+    candidate: candidateReadWhere,
+  },
+  {
+    label: 'row',
+    application: vacancyApplicationRowReadWhere,
+    candidate: candidateRowReadWhere,
+  },
+] as const;
+
+async function currentPages(
+  who: Caller,
+  state: 'active' | 'closed',
+  predicates: (typeof PREDICATES)[number],
+) {
   const auth = authOf(who);
   const rows: [string, string | null][] = [];
   let cursor: { lastActivityAt: string; id: string } | null = null;
@@ -189,8 +213,8 @@ async function currentPages(who: Caller, state: 'active' | 'closed') {
     const page: Awaited<ReturnType<typeof listVacancyApplications>> =
       await listVacancyApplications(orm(), {
         vacancyId: hotVacancyId,
-        scope: vacancyApplicationRowReadWhere(auth),
-        candidateReadable: candidateRowReadWhere(auth),
+        scope: predicates.application(auth),
+        candidateReadable: predicates.candidate(auth),
         state,
         cursor,
         limit: PAGE,
@@ -208,16 +232,6 @@ describe('vacancy application visibility is unchanged by the faster query [PERF-
   it.each(CALLERS)(
     '$label: both lists, the stage counts and the readable candidates match the previous predicates',
     async (who) => {
-      for (const state of ['active', 'closed'] as const) {
-        const expected = await previousPage(who, state);
-        expect(await currentPages(who, state)).toEqual(expected);
-        expect(expected.length > 0).toBe(who.role !== 'FINANCE');
-      }
-      const counts = await countVisibleByStage(
-        orm(),
-        hotVacancyId,
-        vacancyApplicationRowReadWhere(authOf(who)),
-      );
       const previous = await db.runtime.unsafe(
         `select a.stage, count(*)::integer as count from app.application a
          where a.vacancy_id = $1 and ${previousApplicationScope(who)} group by a.stage`,
@@ -225,11 +239,26 @@ describe('vacancy application visibility is unchanged by the faster query [PERF-
       );
       const sorted = (rows: readonly Record<string, unknown>[]) =>
         rows.map(({ stage, count }) => `${stage}:${count}`).sort();
-      expect(sorted(counts)).toEqual(sorted([...previous]));
+      for (const predicates of PREDICATES) {
+        for (const state of ['active', 'closed'] as const) {
+          const expected = await previousPage(who, state);
+          expect(
+            await currentPages(who, state, predicates),
+            predicates.label,
+          ).toEqual(expected);
+          expect(expected.length > 0).toBe(who.role !== 'FINANCE');
+        }
+        const counts = await countVisibleByStage(
+          orm(),
+          hotVacancyId,
+          predicates.application(authOf(who)),
+        );
+        expect(sorted(counts), predicates.label).toEqual(sorted([...previous]));
+      }
       const before = await db.runtime.unsafe(
         `select c.id from app.candidate c where ${readable(who)} order by c.id`,
       );
-      for (const predicate of [candidateReadWhere, candidateRowReadWhere]) {
+      for (const { candidate: predicate } of PREDICATES) {
         const current = await orm()
           .select({ id: schema.candidate.id })
           .from(schema.candidate)

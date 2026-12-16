@@ -325,6 +325,7 @@ test('navigation follows the viewport: sidebar rail on desktop, bottom nav on mo
   });
   if (isMobile) {
     await expect(bottomNav.getByRole('link')).toHaveText([
+      t.nav.home,
       t.nav.vacancies,
       t.nav.candidates,
       t.nav.profile,
