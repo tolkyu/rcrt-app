@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import type { DbExecutor } from '../db';
 import { candidate, candidateVerticalTransfer, vertical } from '../db/schema';
 
@@ -32,6 +32,29 @@ export async function verticalExists(db: DbExecutor, verticalId: string) {
     .where(eq(vertical.id, verticalId))
     .limit(1);
   return row !== undefined;
+}
+
+export async function findCandidateTransferState(
+  db: DbExecutor,
+  candidateId: string,
+  scopes: CandidateTransferScopes,
+) {
+  const [row] = await db
+    .select({
+      verticalId: candidate.verticalId,
+      canTransfer: sql<boolean>`coalesce(${scopes.transfer}, false)`,
+    })
+    .from(candidate)
+    .where(and(eq(candidate.id, candidateId), scopes.read));
+  return row ?? null;
+}
+
+export async function findOtherVerticals(db: DbExecutor, verticalId: string) {
+  return db
+    .select({ id: vertical.id, name: vertical.name })
+    .from(vertical)
+    .where(ne(vertical.id, verticalId))
+    .orderBy(sql`${vertical.name} collate "uk-UA-x-icu"`, vertical.id);
 }
 
 export async function moveCandidateToVertical(

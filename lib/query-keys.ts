@@ -90,6 +90,8 @@ export const queryKeys = {
     ['candidate', candidateId.toLowerCase(), 'application-owners'] as const,
   candidateFiles: (id: string) =>
     ['candidate', id.toLowerCase(), 'files'] as const,
+  candidateTransferOptions: (id: string) =>
+    ['candidate', id.toLowerCase(), 'transfer-options'] as const,
   candidatePhoto: (id: string, fileId: string) =>
     ['candidatePhoto', id.toLowerCase(), fileId] as const,
   settingsVerticals: () => ['settings', 'verticals'] as const,

@@ -43,6 +43,7 @@ function build(overrides: Record<string, unknown> = {}): CandidateCard {
     status: 'ACTIVE',
     formerEmployee: true,
     canDelete: false,
+    canTransfer: false,
     verticalId: '00000000-0000-4000-8000-000000000002',
     canAddToVacancy: false,
     applications: [

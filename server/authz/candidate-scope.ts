@@ -340,6 +340,7 @@ export interface CandidateCardScopes {
   readonly contacts: SQL | null;
   readonly delete: SQL;
   readonly edit: SQL;
+  readonly transfer: SQL;
 }
 
 export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
@@ -350,6 +351,7 @@ export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
     contacts: candidateContactsWhere(ctx),
     delete: candidateDeleteScopes(ctx).delete,
     edit: candidateUpdateWhere(ctx),
+    transfer: candidateTransferScopes(ctx).transfer,
   };
 }
 

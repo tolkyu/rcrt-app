@@ -6,6 +6,11 @@ import { checkAccessibility } from '../support/accessibility';
 import { MUTATION_HEADERS, sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
 import { captureScreen, installFixedClock, viewportOf } from './screens';
+import {
+  collapsedActionTarget,
+  moreActions,
+  openCollapsedAction,
+} from './support/card-actions';
 import { freezeGalleryClock } from './support/vacancy-gallery';
 
 const t = messages.candidates.delete;
@@ -24,8 +29,7 @@ const shot = (page: Page, info: TestInfo, state: string, theme: string) =>
     'phase-2',
   );
 
-const trigger = (page: Page) =>
-  page.getByRole('button', { name: action, exact: true });
+const trigger = (page: Page) => collapsedActionTarget(page, action);
 const dialogOf = (page: Page) => page.getByRole('alertdialog');
 
 async function darkTheme(page: Page) {
@@ -37,7 +41,7 @@ async function darkTheme(page: Page) {
 }
 
 async function openDialog(page: Page) {
-  await trigger(page).click();
+  await openCollapsedAction(page, action);
   await expect(
     dialogOf(page).getByRole('heading', { name: t.title }),
   ).toBeVisible();
@@ -194,6 +198,9 @@ test.describe('delete a candidate: recruiter [STORY-CAND-DEL-1]', () => {
   test('gets no delete action on an own candidate', async ({ page }) => {
     await openHydrated(page, `/candidates/${IHOR}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(trigger(page)).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: action, exact: true }),
+    ).toHaveCount(0);
+    await expect(moreActions(page)).toHaveCount(0);
   });
 });

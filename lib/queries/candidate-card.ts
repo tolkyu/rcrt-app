@@ -9,17 +9,19 @@ import { queryKeys } from '@/lib/query-keys';
 import type { CandidateHistoryPage } from '@/lib/schemas/candidate-card';
 import { retryServerErrors } from './vacancy-detail';
 
+export const requestCandidateCard = (id: string, signal?: AbortSignal) =>
+  apiRequest(`/candidates/${encodeURIComponent(id)}`, {
+    schema: async () =>
+      (await import('@/lib/schemas/candidate-card')).candidateCardSchema,
+    ...(signal ? { signal } : {}),
+    background: true,
+  });
+
 export const candidateCardQuery = (id: string) =>
   queryOptions({
     queryKey: queryKeys.candidate(id),
     retry: retryServerErrors,
-    queryFn: ({ signal }) =>
-      apiRequest(`/candidates/${encodeURIComponent(id)}`, {
-        schema: async () =>
-          (await import('@/lib/schemas/candidate-card')).candidateCardSchema,
-        signal,
-        background: true,
-      }),
+    queryFn: ({ signal }) => requestCandidateCard(id, signal),
   });
 
 export const candidateHistoryQuery = (id: string, filter: HistoryFilter) =>

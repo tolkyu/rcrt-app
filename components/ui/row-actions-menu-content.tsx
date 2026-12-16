@@ -22,6 +22,7 @@ function ActionItem({
   isOpen: () => boolean;
 }) {
   const reason = action.disabledReason;
+  const Icon = action.icon;
   return (
     <DropdownMenuItem
       variant={action.destructive ? 'destructive' : 'default'}
@@ -40,6 +41,7 @@ function ActionItem({
           : undefined
       }
     >
+      {Icon && <Icon aria-hidden="true" />}
       {reason ? (
         <>
           <span className="text-muted-foreground">{action.label}</span>
@@ -61,10 +63,12 @@ export default function RowActionsMenuContent({
   trigger,
   openedBy,
   actions,
+  align,
 }: {
   trigger: ReactElement;
   openedBy: MenuOpenedBy;
   actions: readonly RowAction[];
+  align: 'start' | 'end';
 }) {
   const [open, setOpen] = useState(true);
   const openRef = useRef(true);
@@ -80,7 +84,7 @@ export default function RowActionsMenuContent({
     <DropdownMenu open={open} onOpenChange={change}>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent
-        align="end"
+        align={align}
         className="max-w-72"
         {...menuAutoFocus(openedBy)}
       >
