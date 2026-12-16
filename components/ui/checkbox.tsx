@@ -1,39 +1,57 @@
 'use client';
 
 import { Check } from 'lucide-react';
-import { Checkbox as CheckboxPrimitive } from 'radix-ui';
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps, type KeyboardEvent } from 'react';
 import { cn } from '@/lib/utils';
 
-/**
- * 20 px box with a true 44 px touch target (the `after` layer is inset from the padding box, so -13 px, not -12);
- * two states only. Name it through `FormField layout="inline"` or `<Label htmlFor>`. No colour transition: a state change must be instant.
- */
 export function Checkbox({
   className,
+  checked,
+  defaultChecked = false,
   onCheckedChange,
+  onClick,
+  onKeyDown,
   ...props
 }: Omit<
-  ComponentProps<typeof CheckboxPrimitive.Root>,
-  'checked' | 'defaultChecked' | 'onCheckedChange'
+  ComponentProps<'button'>,
+  'type' | 'role' | 'defaultChecked' | 'onChange' | 'value' | 'children'
 > & {
   checked?: boolean;
   defaultChecked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
+  value?: unknown;
 }) {
+  const [own, setOwn] = useState(defaultChecked);
+  const on = checked ?? own;
   return (
-    <CheckboxPrimitive.Root
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={on}
+      data-state={on ? 'checked' : 'unchecked'}
       data-slot="checkbox"
       className={cn(
         'border-input bg-surface data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground aria-invalid:border-error relative flex size-5 shrink-0 items-center justify-center rounded-[4px] border after:absolute after:-inset-[13px] disabled:cursor-not-allowed disabled:opacity-60',
         className,
       )}
-      onCheckedChange={(next) => onCheckedChange?.(next === true)}
+      onClick={(event) => {
+        onClick?.(event);
+        if (event.defaultPrevented) return;
+        setOwn(!on);
+        onCheckedChange?.(!on);
+      }}
+      onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
+        onKeyDown?.(event);
+        if (event.key === 'Enter') event.preventDefault();
+      }}
       {...props}
+      value={undefined}
     >
-      <CheckboxPrimitive.Indicator>
-        <Check aria-hidden="true" className="size-3.5" strokeWidth={3} />
-      </CheckboxPrimitive.Indicator>
-    </CheckboxPrimitive.Root>
+      {on && (
+        <span data-state="checked" className="pointer-events-none">
+          <Check aria-hidden="true" className="size-3.5" strokeWidth={3} />
+        </span>
+      )}
+    </button>
   );
 }

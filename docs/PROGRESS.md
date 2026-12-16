@@ -3,9 +3,16 @@
 ## STORY-CAND-01-4 photo on the candidate card header — 2026-12-16
 
 - Profile editors (D141) add, replace and remove the photo from the header avatar; a team lead sees it without a control. Lists keep initials.
+- Removing asks «Видалити фото?» first, because the old photo is not kept (D171).
 - Missing or failed load shows initials. The signed URL is minted after `candidate.read` and lives only while the card is open.
 - The card response now returns `photoFileId`; CSP `img-src` allows the storage origin.
-- Gaps: remove has no confirmation (the story has no copy for it); menu and error copy beyond the story needs the owner's review; CSP change needs the security review.
+- Gaps: menu and error copy beyond the story needs the owner's review.
+
+## PERF-04: candidate new and edit bundles — 2026-12-16
+
+- `components/ui/checkbox.tsx` is a plain `button role="checkbox"` with the same DOM; the Radix checkbox chunk left both routes.
+- First-load gzip: `candidates/new` 178.53 → 173.73 kB, `candidates/[id]/edit` 179.07 → 174.28 kB (budget 180).
+- Gap: the 170 kB target is not met. About 148 kB is the shared framework of every route; the rest is mostly react-hook-form and the form itself, which the first paint needs. Deferring them delays hydration or shifts layout.
 
 ## STORY-CAND-01-3 «Резюме» block on the candidate card — 2026-12-16
 
