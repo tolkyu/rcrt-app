@@ -13,6 +13,12 @@
 - Phone 390×844, CPU 4x, median of 7, two rounds, same machine, «Ще» usable, ms (before → after): Профіль 1255 → 959; Користувачі 1336 → 1106; Журнал 1348 → 1041; Вакансії 1288 → 950. JS and bundle limits unchanged.
 - Gaps: server-rendered controls inside lazy boundaries are fixed for the vacancy screens (entry above); click targets that are not form controls (table rows) are not gated; about 1 s to usable at 4x is the root hydration of ~217–270 kB of JS.
 
+## PERF-04: candidate new and edit bundles — 2026-12-16
+
+- `components/ui/checkbox.tsx` is a plain `button role="checkbox"` with the same DOM; the Radix checkbox chunk left both routes.
+- First-load gzip: `candidates/new` 178.53 → 173.73 kB, `candidates/[id]/edit` 179.07 → 174.28 kB (budget 180).
+- Gap: the 170 kB target is not met. About 148 kB is the shared framework of every route; the rest is mostly react-hook-form and the form itself, which the first paint needs. Deferring them delays hydration or shifts layout.
+
 ## STORY-CAND-01-3 «Резюме» block on the candidate card — 2026-12-16
 
 - New `GET /api/v1/candidates/{candidateId}/files` (read scope + `candidate.file.read`, 404 outside it): ready CV versions, current first, `canUpload`, and the sanitized original file name (D169). No URL and no storage key.
