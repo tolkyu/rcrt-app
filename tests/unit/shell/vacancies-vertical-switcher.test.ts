@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { VacanciesVerticalSwitcher } from '@/components/shell/vacancies-vertical-switcher';
 import { VerticalSwitcher } from '@/components/shell/vertical-switcher';
 import messages from '@/messages/uk.json';
@@ -32,6 +32,7 @@ const renderSwitcher = (options = verticals) => {
   );
   return onChange;
 };
+beforeAll(() => import('@/components/shell/vertical-switcher-menu'));
 afterEach(cleanup);
 
 describe('the sole vacancy vertical filter [D150, D83]', () => {

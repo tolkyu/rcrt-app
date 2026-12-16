@@ -42,6 +42,16 @@ const shot = (page: Page, info: TestInfo, state: string, theme = 'light') =>
 
 const SHOT_NAME = 'Петро Іваненко';
 
+const pdfViewer = (page: Page, enabled: boolean) =>
+  page.addInitScript((value) => {
+    Object.defineProperty(Navigator.prototype, 'pdfViewerEnabled', {
+      configurable: true,
+      get: () => value,
+    });
+  }, enabled);
+
+test.beforeEach(({ page }) => pdfViewer(page, true));
+
 async function createCandidate(request: APIRequestContext, name?: string) {
   const verticals = (await (await request.get('/api/v1/verticals')).json()) as {
     items: { id: string; name: string }[];
@@ -467,6 +477,22 @@ test.describe('CV block: team lead preview [STORY-CAND-01-3, D48]', () => {
     expect(inline.status()).toBe(200);
     expect(inline.headers()['content-type']).toBe(PDF_TYPE);
 
+    await pdfViewer(page, false);
+    await openHydrated(page, `/candidates/${ROUTED}`);
+    await versions(page)
+      .first()
+      .getByRole('button', { name: /Переглянути/ })
+      .click();
+    const open = page.getByRole('link', {
+      name: cv.previewOpenLabel.replace(
+        '{n}',
+        String(await versions(page).count()),
+      ),
+    });
+    const linked = await page.request.get((await open.getAttribute('href'))!);
+    expect(linked.status()).toBe(200);
+    expect(linked.headers()['content-type']).toBe(PDF_TYPE);
+
     await page.getByRole('button', { name: cv.previewClose }).click();
     await expect(page.getByTestId('cv-preview')).toHaveCount(0);
 
@@ -483,6 +509,97 @@ test.describe('CV block: team lead preview [STORY-CAND-01-3, D48]', () => {
     expect(attachment.headers()['content-disposition']).toContain(
       `filename*=UTF-8''${encodeURIComponent(TL_FILE)}`,
     );
+  });
+});
+
+test.describe('CV block: browser without inline PDF [STORY-CAND-01-3, D170]', () => {
+  test.use({ storageState: sessionFile('vasyl.tl@demo') });
+
+  test.beforeEach(async ({ page }) => {
+    await pdfViewer(page, false);
+    await useListing(page, { ...listing, canUpload: false });
+  });
+
+  test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
+  const openPreview = async (page: Page) => {
+    await openHydrated(page, `/candidates/${ROUTED}`);
+    await page
+      .getByRole('button', { name: cv.previewLabel.replace('{n}', '1') })
+      .click();
+  };
+  const link = (page: Page) =>
+    page.getByRole('link', {
+      name: cv.previewOpenLabel.replace('{n}', '1'),
+    });
+
+  test('offers the signed link in a new tab instead of a frame and renews an expired one', async ({
+    page,
+    context,
+  }, info) => {
+    await freezeGalleryClock(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    let minted = 0;
+    const signed = () =>
+      `${STORAGE}/storage/v1/object/sign/cv/fixture-${minted}`;
+    await page.route(`**/api/v1/files/${OLD}/url?*`, (route) => {
+      minted += 1;
+      return route.fulfill({
+        json: {
+          url: signed(),
+          expiresAt: '2026-12-15T10:00:00.000Z',
+          disposition: 'inline',
+          scanned: false,
+        },
+      });
+    });
+    await context.route(`${STORAGE}/storage/v1/object/sign/cv/*`, (route) =>
+      route.fulfill({ contentType: 'text/html', body: 'CV' }),
+    );
+    await openPreview(page);
+
+    await expect(page.getByText(cv.previewUnsupported)).toBeVisible();
+    await expect(page.getByTestId('cv-preview').locator('iframe')).toHaveCount(
+      0,
+    );
+    await expect(link(page)).toHaveText(cv.previewOpen);
+    await expect(link(page)).toHaveAttribute('href', signed());
+    await expect(link(page)).toHaveAttribute('rel', 'noopener noreferrer');
+    await checkAccessibility(page, info);
+    if (viewportOf(info) === 'mobile') {
+      await shot(page, info, 'preview-unsupported');
+      await darkTheme(page);
+      await openPreview(page);
+      await expect(link(page)).toBeVisible();
+      await shot(page, info, 'preview-unsupported', 'dark');
+    }
+
+    const first = signed();
+    const opened = context.waitForEvent('page');
+    await link(page).click();
+    const tab = await opened;
+    await tab.waitForLoadState();
+    expect(tab.url()).toBe(first);
+    await tab.close();
+
+    const before = minted;
+    await page.evaluate(() => {
+      const later = Date.now() + 60_000;
+      Date.now = () => later;
+    });
+    await link(page).click();
+    await expect.poll(() => minted).toBe(before + 1);
+    await expect(link(page)).toHaveAttribute('href', signed());
+    expect(context.pages()).toHaveLength(1);
+  });
+
+  test('offers no link when the signed URL is refused', async ({ page }) => {
+    await page.route(`**/api/v1/files/${OLD}/url?*`, (route) =>
+      route.fulfill({ status: 404, json: { code: 'NOT_FOUND' } }),
+    );
+    await openPreview(page);
+    await expect(page.getByText(cv.previewError)).toBeVisible();
+    await expect(link(page)).toHaveCount(0);
   });
 });
 

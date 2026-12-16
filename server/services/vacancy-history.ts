@@ -10,7 +10,7 @@ import {
   VACANCY_HISTORY_PAGE_SIZE,
   type VacancyHistoryEventType,
 } from '../../lib/vacancy-history-types';
-import { candidateReadWhere } from '../authz/candidate-scope';
+import { candidateRowReadWhere } from '../authz/candidate-scope';
 import { vacancyHistoryWhere } from '../authz/vacancy-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
@@ -193,7 +193,7 @@ export async function listVacancyHistoryPage(
     throw new ValidationError([{ path: 'query.cursor', code: 'custom' }]);
   const rows = await vacancyHistoryQuery(ctx.db, {
     scope: vacancyHistoryWhere(ctx.auth, vacancy),
-    candidateReadable: candidateReadWhere(ctx.auth),
+    candidateReadable: candidateRowReadWhere(ctx.auth),
     cursor,
     limit: VACANCY_HISTORY_PAGE_SIZE + 1,
   });

@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { lazy, Suspense } from 'react';
 import { FeedSkeleton } from '@/components/history/history-skeleton';
+import { HydrationGate } from '@/components/ui/hydration-gate';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import type { Me } from '@/lib/schemas/me';
 import { VacancyHistoryFrame } from './vacancy-history-frame';
@@ -42,7 +43,9 @@ export function VacancyHistorySection({
           </VacancyHistoryFrame>
         }
       >
-        <VacancyHistory key={id} id={id} grants={grants} />
+        <HydrationGate>
+          <VacancyHistory key={id} id={id} grants={grants} />
+        </HydrationGate>
       </Suspense>
     </LoadBoundary>
   );

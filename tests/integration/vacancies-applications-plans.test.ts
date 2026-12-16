@@ -31,6 +31,7 @@ const SHARED_BUFFER_CEILING = {
 } as const;
 
 const POOL_BUFFER_CEILING = 4_500;
+const HISTORY_BUFFER_CEILING = 19_000;
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
 let hotVacancyId: string;
 let captured: { query: string; params: unknown[] } | null = null;
@@ -62,9 +63,9 @@ beforeAll(async () => {
 }, 300_000);
 afterAll(() => db.drop());
 
-const authOf = (role: 'HEAD_RECRUITER' | 'RECRUITER') =>
+const authOf = (role: 'HEAD_RECRUITER' | 'RECRUITER', member = 0) =>
   buildAuthContext({
-    userId: perfUserId(0, 'RECRUITER', 0) as UserId,
+    userId: perfUserId(0, 'RECRUITER', member) as UserId,
     roles: [{ role, verticalId: perfVerticalId(0) }],
     aal: 'aal2',
     timezone: 'Europe/Kyiv',
@@ -140,8 +141,8 @@ const page = (
     },
   );
 
-const history = (role: 'HEAD_RECRUITER' | 'RECRUITER') => {
-  const auth = authOf(role);
+const history = (role: 'HEAD_RECRUITER' | 'RECRUITER', member = 0) => {
+  const auth = authOf(role, member);
   return vacancyHistoryQuery(
     drizzle(db.runtime, {
       schema,
@@ -156,7 +157,7 @@ const history = (role: 'HEAD_RECRUITER' | 'RECRUITER') => {
         id: hotVacancyId,
         verticalId: perfVerticalId(0),
       }),
-      candidateReadable: candidateReadWhere(auth),
+      candidateReadable: candidateRowReadWhere(auth),
       cursor: null,
       limit: 31,
     },
@@ -203,7 +204,8 @@ describe('vacancy pool picker plan at PERF-01 volume [STORY-CAND-03-3, PERF-02]'
 describe('vacancy history plan at PERF-01 volume [STORY-VAC-04-5, PERF-02]', () => {
   for (const role of ['HEAD_RECRUITER', 'RECRUITER'] as const)
     it(`${role} reads one page of the history of a vacancy with ${HOT_APPLICATIONS} applications within budget`, async () => {
-      const { nodes, ms } = await explain(() => history(role));
+      const { nodes, ms, buffers } = await explain(() => history(role));
+      expect(buffers).toBeLessThan(HISTORY_BUFFER_CEILING);
       if (role === 'HEAD_RECRUITER')
         expect(
           nodes.find(
@@ -212,6 +214,11 @@ describe('vacancy history plan at PERF-01 volume [STORY-VAC-04-5, PERF-02]', () 
         ).toBe('Index Scan');
       expect(ms).toBeLessThan(50);
     });
+
+  it('a recruiter who owns none of the applications reads the history without a set-wide visibility check', async () => {
+    const { ms } = await explain(() => history('RECRUITER', 1));
+    expect(ms).toBeLessThan(50);
+  });
 });
 
 describe('vacancy application list plan at PERF-01 volume [STORY-VAC-04-3, PERF-02]', () => {
