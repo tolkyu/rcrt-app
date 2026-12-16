@@ -137,6 +137,7 @@
 ### S-09 Картка кандидата [CAND-04, HIST-01..03, PIPE, BONUS-14]
 
 - **Layout (`04-candidate-card.webp`, wireframe `wireframes/candidate-card.md`):** breadcrumb → header (photo/initials ✅ A-04, name, current role, person status A-36, contacts row role-gated A-37; actions ⋯ · «Поділитися» ✅ A-05 · «Перемістити до… ▾» primary) → **info strip** (Вакансія · Джерело · Відповідальний · Зарплатні очікування · Теги) → application switcher (if > 1) → **stepper** (8 steps ⏳ A-18) → stage action panel → tabs Історія · Профіль · Резюме · Файли · Коментарі · Бонус (8/12) + **right column** (4/12): «Наступна подія» card, «Приватні нотатки» (author-only, ✅ A-03, Phase 3). Mobile: header with contact icon buttons, tabs Інфо · Історія · Резюме · Коментарі, compact stepper, sticky «Дії з кандидатом» (A-45).
+- **Header action (built):** «Додати до вакансії» before «Редагувати» and «Видалити» for roles with `application.create` in the candidate vertical; opens the vacancy picker and re-reads the card on success.
 - **Role diff:** Bonus tab — Admin, HRec (vertical), Rec (own) only; polygraph PDF — Admin/HHR/HR only (others see outcome) [POLY-04]; salary per matrix; TL sees only application(s) on their vacancies ⚠ OPEN-S12 (other applications / routing history visibility).
 - **States:** skeleton = header + stepper + 6 feed rows; purged candidate «Кандидат #1234 (видалено)» read-only stub.
 

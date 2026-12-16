@@ -240,6 +240,7 @@ export function candidateCardRowQuery(
         boolean | null
       >`case when ${scopes.pool} then ${candidate.formerEmployee} end`,
       seesContacts: sql<boolean>`${contacts}`,
+      verticalId: candidate.verticalId,
       canEdit: sql<boolean>`coalesce(${scopes.edit}, false)`,
       canDelete: sql<boolean>`coalesce(${scopes.delete}, false)`,
       email: sql<

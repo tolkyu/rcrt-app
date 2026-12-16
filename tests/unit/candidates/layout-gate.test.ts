@@ -93,11 +93,18 @@ describe('the candidates layout gate [VIS-02, D63]', () => {
       props: { messages: Record<string, unknown>; children: string };
     };
     expect(Object.keys(element.props.messages).sort()).toEqual([
+      'applications',
       'candidates',
       'common',
       'errors',
       'form',
       'states',
+      'vacancies',
+    ]);
+    expect(Object.keys(element.props.messages.vacancies as object)).toEqual([
+      'urgent',
+      'urgentClosed',
+      'fromBot',
     ]);
     expect(element.props.children).toBe('page');
     expect(nav.notFound).not.toHaveBeenCalled();

@@ -13,6 +13,13 @@
 - Phone 390×844, CPU 4x, median of 7, two rounds, same machine, «Ще» usable, ms (before → after): Профіль 1255 → 959; Користувачі 1336 → 1106; Журнал 1348 → 1041; Вакансії 1288 → 950. JS and bundle limits unchanged.
 - Gaps: server-rendered controls inside lazy boundaries are fixed for the vacancy screens (entry above); click targets that are not form controls (table rows) are not gated; about 1 s to usable at 4x is the root hydration of ~217–270 kB of JS.
 
+## CAND-03-1 «Додати до вакансії» on the candidate card — 2026-12-16
+
+- Header action «Додати до вакансії» (before «Редагувати» and «Видалити»), shown on the server flag `canAddToVacancy` (`application.create` grant in the candidate vertical; Admin, Head Recruiter, Recruiter with a readable card). The card also returns `verticalId` for the picker.
+- Same lazy picker and add hook as the after-save step (addable vacancies only); success closes the dialog and re-reads the card, so the application appears; focus returns to the button.
+- Tests: integration (flag per role, raw key sets), card view DOM, E2E (add from the card, focus, HR without the action).
+- Gaps: no owner chooser; «Подати на посаду» is not offered.
+
 ## PERF-04: candidate new and edit bundles — 2026-12-16
 
 - `components/ui/checkbox.tsx` is a plain `button role="checkbox"` with the same DOM; the Radix checkbox chunk left both routes.
@@ -36,7 +43,7 @@
 - Exact duplicate before the panel: `POST /api/v1/candidates/possible-duplicates` also answers `exact` (`VISIBLE` with the id, or neutral `HIDDEN`) for the four exact keys (telegram added to the lookup). Same slot accounting, daily hidden cap and `candidate.duplicate_blocked` audit as create; the form shows the refusal and never the partial panel. A create still enforces the block server-side.
 - The picker asks `GET /vacancies?vertical=&status=OPEN&addable=true`: one query on `vacancyWorkWhere` plus the `application.create` grant of the vertical (same predicate as `POST /applications`), so every row can be added.
 - Tests: integration (addable filter per role, hidden probe slot kept/released/429 at the cap, exact visible/hidden/none, edited candidate, audit), unit (schema, request, submit order), DOM (dialog states and failures), E2E (after-save step, chunk failure, exact beats similar name), Postman (two exact cases).
-- Gaps: no owner chooser in the picker (400 `OWNER_NOT_ELIGIBLE` shows a message); no entry from the candidate card (after-save step only); «Подати на посаду» not offered.
+- Gaps: no owner chooser in the picker (400 `OWNER_NOT_ELIGIBLE` shows a message); «Подати на посаду» not offered.
 
 ## STORY-UI-01-1 KPI row on «Головна» — 2026-12-15
 

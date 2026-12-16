@@ -2386,6 +2386,25 @@ groups2.push({
   })),
 });
 
+groups2.push({
+  screen: 'Додати до вакансії з картки',
+  role: 'Рекрутер',
+  roles: ['Рекрутер'],
+  states: [
+    [
+      'action',
+      'Картка кандидата: дія «Додати до вакансії» перед «Редагувати» і «Видалити»',
+      ['desktop-light', 'desktop-dark', 'mobile-light', 'mobile-dark'],
+    ],
+  ].map(([, heading, variants]) => ({
+    file: '112-recruiter-candidate-card-add-to-vacancy',
+    label: 'рекрутер',
+    dir: VAC,
+    heading,
+    variants,
+  })),
+});
+
 mkdirSync('screenshots/latest', { recursive: true });
 const listed = {
   'phase-1': new Set(),
