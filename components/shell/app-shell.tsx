@@ -17,9 +17,9 @@ import { usePathname } from 'next/navigation';
 import { GlobalSearch } from '@/components/search/global-search';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { Button } from '@/components/ui/button';
+import { HydrationGate } from '@/components/ui/hydration-gate';
 import { mobileNav, navItemsByIds, type NavItemId } from '@/lib/nav';
 import { PREFERENCE_COOKIES, writePreference } from '@/lib/preference-cookie';
-import { useHydrated } from '@/lib/use-hydrated';
 import { cn } from '@/lib/utils';
 import type { VerticalOption } from '@/lib/vertical-filter';
 import { ApiError } from '@/lib/api-client';
@@ -61,7 +61,6 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const t = useTranslations('shell');
-  const hydrated = useHydrated();
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const items = useMemo(() => navItemsByIds(navIds), [navIds]);
@@ -123,7 +122,7 @@ export function AppShell({
   };
 
   return (
-    <fieldset disabled={!hydrated} data-hydration-gate="" className="contents">
+    <HydrationGate>
       <div className="min-h-dvh">
         <a
           href="#main"
@@ -232,6 +231,6 @@ export function AppShell({
         </div>
         {mobile && <BottomNav nav={mobile} />}
       </div>
-    </fieldset>
+    </HydrationGate>
   );
 }

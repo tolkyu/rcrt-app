@@ -64,6 +64,7 @@ const markers = {
   ],
   status: ['h-11 max-md:basis-full', 'vacancies.statusMenu'],
   content: ['captureReadiness:', 'requirementsDoc:!1'],
+  candidates: ['tabWithCount', 'emptyClosedDescription'],
 };
 
 async function holdChunk(page: Page, keys: string[]) {
@@ -316,6 +317,45 @@ test.describe('published vacancy', () => {
         'ON_HOLD',
       );
       expect(writes()).toBe(1);
+    } finally {
+      held.release();
+    }
+  });
+
+  test('candidate controls stay disabled until their section can act on a press', async ({
+    page,
+    published,
+  }) => {
+    const held = await holdChunk(page, markers.candidates);
+    try {
+      await page.goto(`/vacancies/${published.id}`, { waitUntil: 'commit' });
+      await held.waiting();
+      const section = page.getByRole('region', {
+        name: messages.vacancies.candidates.title,
+        exact: true,
+      });
+      const closed = section.getByRole('radio', {
+        name: new RegExp(`^${messages.vacancies.candidates.tabClosed}`),
+      });
+      const propose = section.getByRole('button', {
+        name: messages.vacancies.actions.proposeFromPool,
+        exact: true,
+      });
+      await expect(
+        page.locator('fieldset[data-hydration-gate]').first(),
+      ).toHaveJSProperty('disabled', false);
+      await expect(closed).toBeDisabled();
+      await expect(propose).toBeDisabled();
+      held.release();
+      await closed.click();
+      await expect(page).toHaveURL(/applications=closed/);
+      await propose.click();
+      await expect(
+        page.getByRole('dialog', {
+          name: messages.vacancies.pool.title,
+          exact: true,
+        }),
+      ).toBeVisible();
     } finally {
       held.release();
     }
