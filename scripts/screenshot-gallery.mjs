@@ -1620,6 +1620,13 @@ groups2.push({
       variants: ['desktop-light', 'mobile-light'],
     },
     {
+      file: '97-candidate-cv-preview-unsupported',
+      dir: VAC,
+      heading:
+        'Картка кандидата — браузер не показує PDF на сторінці, дія «Відкрити»',
+      variants: ['mobile-light', 'mobile-dark'],
+    },
+    {
       file: '97-candidate-cv-preview-error',
       dir: VAC,
       heading: 'Картка кандидата — не вдалося відкрити файл',
