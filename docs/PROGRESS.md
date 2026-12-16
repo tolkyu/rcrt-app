@@ -1,5 +1,12 @@
 # PROGRESS
 
+## STORY-CAND-01-4 photo on the candidate card header — 2026-12-16
+
+- Profile editors (D141) add, replace and remove the photo from the header avatar; a team lead sees it without a control. Lists keep initials.
+- Missing or failed load shows initials. The signed URL is minted after `candidate.read` and lives only while the card is open.
+- The card response now returns `photoFileId`; CSP `img-src` allows the storage origin.
+- Gaps: remove has no confirmation (the story has no copy for it); menu and error copy beyond the story needs the owner's review; CSP change needs the security review.
+
 ## STORY-CAND-01-3 «Резюме» block on the candidate card — 2026-12-16
 
 - New `GET /api/v1/candidates/{candidateId}/files` (read scope + `candidate.file.read`, 404 outside it): ready CV versions, current first, `canUpload`, and the sanitized original file name (D169). No URL and no storage key.

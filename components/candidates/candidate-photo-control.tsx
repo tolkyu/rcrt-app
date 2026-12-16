@@ -105,17 +105,19 @@ export default function CandidatePhotoControl({
         <DropdownMenuTrigger asChild>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="icon-sm"
             disabled={pending}
             aria-label={t('menu')}
-            className="absolute -right-2 -bottom-2 rounded-full"
+            className="group absolute -right-2 -bottom-2 rounded-full hover:bg-transparent disabled:bg-transparent pointer-coarse:-right-3.5 pointer-coarse:-bottom-3.5"
           >
-            {pending ? (
-              <LoaderCircle aria-hidden="true" className="animate-spin" />
-            ) : (
-              <Camera aria-hidden="true" />
-            )}
+            <span className="border-border bg-surface group-hover:bg-surface-muted flex size-7 items-center justify-center rounded-full border">
+              {pending ? (
+                <LoaderCircle aria-hidden="true" className="animate-spin" />
+              ) : (
+                <Camera aria-hidden="true" />
+              )}
+            </span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
