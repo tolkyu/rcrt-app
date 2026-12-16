@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { lazy, Suspense } from 'react';
+import { HydrationGate } from '@/components/ui/hydration-gate';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Me } from '@/lib/schemas/me';
@@ -48,7 +49,9 @@ export function VacancyCandidatesSection({
   return (
     <LoadBoundary fallback={<Unavailable />}>
       <Suspense fallback={<Placeholder />}>
-        <VacancyCandidates key={id} id={id} grants={grants} />
+        <HydrationGate>
+          <VacancyCandidates key={id} id={id} grants={grants} />
+        </HydrationGate>
       </Suspense>
     </LoadBoundary>
   );
