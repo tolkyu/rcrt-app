@@ -21,6 +21,7 @@ const CLIENT_NAMESPACES = [
   'nav',
   'theme',
   'states',
+  'dashboard',
   'profile',
   'settings',
   'vacancies',

@@ -59,22 +59,24 @@ describe('BottomNav: 4 slots + «Ще» sheet with the overflow and «Вийти
     expect(nav.hasAttribute('data-bottom-nav')).toBe(true);
   });
 
-  it('shows the Admin destinations directly without an overflow trigger [UX-G-07]', () => {
+  it('shows «Головна», Вакансії and Кандидати directly and keeps Профіль and Налаштування in «Ще» for the Admin [UX-G-07]', async () => {
     const nav = renderNav('/settings/users', NAV_ITEMS);
     expect(hrefs(within(nav).getAllByRole('link'))).toEqual([
+      '/home',
       '/vacancies',
       '/candidates',
-      '/profile',
-      '/settings',
     ]);
+    await userEvent.click(
+      await within(nav).findByRole('button', { name: messages.shell.more }),
+    );
+    const sheet = await screen.findByRole('dialog', {
+      name: messages.shell.moreTitle,
+    });
     expect(
-      within(nav)
+      within(sheet)
         .getByRole('link', { name: messages.nav.settings })
         .getAttribute('aria-current'),
     ).toBe('page');
-    expect(
-      within(nav).queryByRole('button', { name: messages.shell.more }),
-    ).toBeNull();
   });
 
   it('renders four bar links and the «Ще» trigger', async () => {

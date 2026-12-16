@@ -203,6 +203,13 @@ export function candidateDeleteScopes(ctx: AuthContext) {
   };
 }
 
+export function candidateTransferScopes(ctx: AuthContext) {
+  return {
+    read: candidateReadWhere(ctx),
+    transfer: scopeWhere(ctx, 'candidate.transfer_vertical', candidateScope),
+  };
+}
+
 export function deletedCandidateScopes(ctx: AuthContext) {
   return {
     read: scopeWhere(ctx, 'candidate.read', candidateScope),

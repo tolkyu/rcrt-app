@@ -1,4 +1,7 @@
-const { items } = pm.response.json();
+const { items, exact } = pm.response.json();
+pm.test('a partial match is no exact duplicate', () => {
+  pm.expect(exact).to.equal(null);
+});
 pm.test(
   'the readable candidate is listed once, matched on the email local part',
   () => {
