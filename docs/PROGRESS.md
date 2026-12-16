@@ -1,5 +1,12 @@
 # PROGRESS
 
+## PERF-04 phone early taps — 2026-12-16
+
+- Cause: after hydration «Ще» (and the header selector) showed a Suspense fallback; its delayed reveal held back hydration of the rest of the page by about 300 ms. The server HTML also showed buttons that dropped taps.
+- Fix: «Ще» is a real button in the server HTML, its sheet and the header selector load into state without Suspense; a `fieldset` gate keeps every shell and page button, input and select disabled until hydration, without dimming or layout shift. Links work at once.
+- Phone 390×844, CPU 4x, median of 7, two rounds, same machine, «Ще» usable, ms (before → after): Профіль 1255 → 959; Користувачі 1336 → 1106; Журнал 1348 → 1041; Вакансії 1288 → 950. JS and bundle limits unchanged.
+- Gaps: server-rendered controls inside lazy boundaries (vacancy header actions, urgency, conditions) can still be enabled before their chunk arrives (draft PR 28 covers them); click targets that are not form controls (table rows) are not gated; about 1 s to usable at 4x is the root hydration of ~217–270 kB of JS.
+
 ## STORY-UI-01-1 KPI row on «Головна» — 2026-12-15
 
 - New page `/home` («Головна», D145): only the KPI row, no deltas, no period selector; start pages unchanged (`landing: false`); Finance and roles without `application.read` get 404. `GET /api/v1/dashboard/kpi`, one SQL statement with four scalar subselects, RSC prefetch + hydration.

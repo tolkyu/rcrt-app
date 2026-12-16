@@ -10,7 +10,6 @@ const selector = (page: Page) =>
     name: new RegExp(`^${messages.shell.verticalFilter.split('{name}')[0]}`),
   });
 
-// The call form is in the selector code only; the message bundle carries `"verticalFilter":` and the menu chunk `verticalFilterTitle`.
 const SELECTOR_CHUNK = '("verticalFilter",';
 
 test('a transient header chunk failure exposes retry and retry restores the real vacancy filter [D150]', async ({
