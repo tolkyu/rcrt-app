@@ -5,7 +5,7 @@
 - The button follows the server flag `canTransfer` (Admin at aal2, Head Recruiter, Head HR after Polygraph).
 - New read `GET /candidates/{id}/transfer-options`: the other verticals with id and name of their active Recruiters and Head Recruiters (SEC-ADR-021 N-11). No migration.
 - After the transfer the card refreshes and history shows the event; a user who loses access returns to the list.
-- On a phone the card header keeps one primary action («Редагувати», else the first allowed) and puts the rest into «Ще дії»; desktop stays one row. Card route 177.12 kB (PERF-04 ≤180).
+- On a phone up to two card header actions stay inline; from three, one primary action («Редагувати», else the first allowed) stays and the rest go into «Ще дії»; desktop stays one row. Card route 177.12 kB (PERF-04 ≤180).
 - Gaps: dialog and «Ще дії» copy is new and needs the owner's review.
 
 ## STORY-CAND-01-4 photo on the candidate card header — 2026-12-16

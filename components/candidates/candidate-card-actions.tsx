@@ -62,14 +62,17 @@ export function CandidateCardActions({
   );
   const dialogs = [add, transfer, remove].filter((item) => item !== null);
   const primary = card.canEdit ? null : (dialogs[0]?.id ?? null);
-  const collapsed = dialogs.filter((item) => item.id !== primary);
+  const collapsed =
+    dialogs.length + Number(card.canEdit) > 2
+      ? dialogs.filter((item) => item.id !== primary)
+      : [];
   const button = (item: DialogAction | null) =>
     item && (
       <Button
         data-card-action={item.id}
         type="button"
         variant={item.variant}
-        className={cn('h-11', item.id !== primary && 'max-md:hidden')}
+        className={cn('h-11', collapsed.includes(item) && 'max-md:hidden')}
         onClick={() => onOpen(item.id)}
       >
         {item.label}

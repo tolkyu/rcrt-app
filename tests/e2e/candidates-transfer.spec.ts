@@ -305,6 +305,30 @@ test.describe('card header actions on a phone and a desktop [CAND-06, D-mobile]'
   });
 });
 
+test.describe('card header with two actions: Recruiter [CAND-06, D-mobile]', () => {
+  test.use({ storageState: sessionFile('recruiter1.gambling@demo') });
+
+  test('shows both actions inline and no menu', async ({ page }) => {
+    await openHydrated(
+      page,
+      `/candidates/${demoCandidateId('ihor-bondarenko')}`,
+    );
+    await expect(
+      page.getByRole('link', {
+        name: messages.candidates.actions.edit,
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', {
+        name: messages.candidates.actions.addToVacancy,
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(moreActions(page)).toHaveCount(0);
+  });
+});
+
 test.describe('transfer to another vertical: Recruiter [STORY-CAND-06-1, negative]', () => {
   test.use({ storageState: sessionFile('recruiter1.gambling@demo') });
 

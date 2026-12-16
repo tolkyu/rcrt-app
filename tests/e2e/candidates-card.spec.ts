@@ -13,10 +13,6 @@ import {
   expectTouchTarget,
   shotBothThemes,
 } from './support/candidate';
-import {
-  collapsedActionTarget,
-  openCollapsedAction,
-} from './support/card-actions';
 
 const IHOR = {
   id: demoCandidateId('ihor-bondarenko'),
@@ -104,8 +100,10 @@ test.describe('recruiter1.gambling@demo adds to a vacancy from the card [STORY-C
       });
     });
     await openHydrated(page, `/candidates/${id}`);
-    const addName = messages.candidates.actions.addToVacancy;
-    const add = collapsedActionTarget(page, addName);
+    const add = page.getByRole('button', {
+      name: messages.candidates.actions.addToVacancy,
+      exact: true,
+    });
     await expect(add).toBeVisible();
     await expectTouchTarget(testInfo, add);
     await checkAccessibility(page, testInfo);
@@ -115,7 +113,7 @@ test.describe('recruiter1.gambling@demo adds to a vacancy from the card [STORY-C
       '112-recruiter-candidate-card-add-to-vacancy',
     );
 
-    await openCollapsedAction(page, addName);
+    await add.click();
     const dialog = page.getByRole('dialog', {
       name: messages.applications.add.title,
     });
@@ -127,7 +125,7 @@ test.describe('recruiter1.gambling@demo adds to a vacancy from the card [STORY-C
     await expect(dialog).toBeHidden();
     await expect(add).toBeFocused();
 
-    await openCollapsedAction(page, addName);
+    await add.click();
     const reread = page.waitForRequest(
       (request) =>
         request.method() === 'GET' &&
