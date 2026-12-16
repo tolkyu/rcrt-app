@@ -12,12 +12,26 @@ export function isTrustedMutation(request: Request, appUrl: string) {
   );
 }
 
-export function contentSecurityPolicy(nonce: string, development: boolean) {
+function storageOriginOf(value: string | undefined) {
+  if (!value || !URL.canParse(value)) return null;
+  const url = new URL(value);
+  return url.protocol === 'http:' || url.protocol === 'https:'
+    ? url.origin
+    : null;
+}
+
+export function contentSecurityPolicy(
+  nonce: string,
+  development: boolean,
+  storageUrl?: string,
+) {
+  const storage = storageOriginOf(storageUrl);
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
-    `connect-src 'self'${development ? ' ws://localhost:* ws://127.0.0.1:*' : ''}`,
+    `connect-src 'self'${storage ? ` ${storage}` : ''}${development ? ' ws://localhost:* ws://127.0.0.1:*' : ''}`,
+    ...(storage ? [`frame-src ${storage}`] : []),
     "img-src 'self' data: blob:",
     "font-src 'self'",
     "object-src 'none'",

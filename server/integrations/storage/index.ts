@@ -74,10 +74,12 @@ export function createSupabaseFileStorage(): FileStorage {
     ttl: number,
     download?: string,
   ) => {
-    const { data, error } = await client
-      .from(bucket)
-      .createSignedUrl(key, ttl, download ? { download } : undefined);
-    return error || !data ? unavailable() : data.signedUrl;
+    const { data, error } = await client.from(bucket).createSignedUrl(key, ttl);
+    if (error || !data) return unavailable();
+    if (!download) return data.signedUrl;
+    const url = new URL(data.signedUrl);
+    url.searchParams.set('download', download);
+    return url.toString();
   };
 
   return {

@@ -449,6 +449,42 @@
         "required": ["expectedVersion", "reason"],
         "additionalProperties": false
       },
+      "CandidateFiles": {
+        "type": "object",
+        "properties": {
+          "canUpload": {
+            "type": "boolean",
+            "description": "The caller may upload a CV for this candidate (`candidate.file.upload` in scope)."
+          },
+          "cvVersions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fileId": { "type": "string", "format": "uuid" },
+                "version": { "type": "integer", "exclusiveMinimum": 0 },
+                "mime": { "type": "string" },
+                "size": { "type": "integer", "minimum": 0 },
+                "filename": { "type": "string", "maxLength": 200 },
+                "previewable": { "type": "boolean" },
+                "createdAt": { "type": "string", "format": "date-time" }
+              },
+              "required": [
+                "fileId",
+                "version",
+                "mime",
+                "size",
+                "filename",
+                "previewable",
+                "createdAt"
+              ]
+            },
+            "maxItems": 200,
+            "description": "Ready CV versions, current (highest version) first; never removed. No URL: one is minted per file by `GET /files/{fileId}/url`."
+          }
+        },
+        "required": ["canUpload", "cvVersions"]
+      },
       "CandidateCard": {
         "type": "object",
         "properties": {
@@ -6542,6 +6578,63 @@
           },
           "429": {
             "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{candidateId}/files": {
+      "get": {
+        "operationId": "getCandidateFiles",
+        "summary": "The ready CV versions of a candidate, current first, for the «Резюме» block of the card (CAND-01-3, D29, D48) with `canUpload` for the caller. Same read scope as `GET /files/{fileId}/url`: Admin, Head Recruiter in the vertical, the owner or sourcer Recruiter, Head HR and HR from Polygraph, and the Team Lead the candidate was submitted to; a candidate the caller may not open or read files of (including Finance and other verticals) is 404. The response holds the sanitized original file name (D169, same value as the download Content-Disposition), no URL and no storage key; a URL is minted per file on demand and audited",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "candidateId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CandidateFiles" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

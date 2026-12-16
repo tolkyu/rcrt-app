@@ -1,5 +1,15 @@
 # PROGRESS
 
+## STORY-CAND-01-3 «Резюме» block on the candidate card — 2026-12-16
+
+- New `GET /api/v1/candidates/{candidateId}/files` (read scope + `candidate.file.read`, 404 outside it): ready CV versions, current first, `canUpload`, and the sanitized original file name (D169). No URL and no storage key.
+- UI: upload by button or drop (direct signed PUT), version list, «Завантажити» and lazy PDF preview with the URL minted on click, field errors, loading/empty/error states. The upload control shows only with `canUpload`. Candidate card initial JS 168.9 kB gzip (limit 180).
+- CSP: `connect-src` and `frame-src` now include the Supabase origin (needed for the signed upload and the preview); security review needed.
+- Download names: the signed URL now encodes the name once, so Storage sends `filename` (ASCII, percent-encoded) and `filename*=UTF-8''` (RFC 6266); a non-ASCII name saves as is.
+- Security review of the branch: APPROVED, no blocking findings. `SUPABASE_URL` must be set in every Vercel environment, else CSP blocks upload and preview.
+- Deferred to Phase 5 (D170): STORY-CAND-01-3 «scripting off» is not enforced. The preview stays a cross-origin iframe with a 60 s signed URL; fix there with CSP `sandbox` on the signed response or pdf.js with `enableScripting: false`. A bare `sandbox` attribute breaks the Chrome, Firefox and Safari PDF viewers.
+- Gaps: attachments and photo UI are out of scope; copy other than the story strings is proposed.
+
 ## CAND-01-1/02-2 form gaps: add to vacancy after save, exact duplicate before the panel — 2026-12-15
 
 - After-save step: «Додати до вакансії» next to «Відкрити картку» (D165, C4 delivered). A lazy dialog (`components/applications/add-to-vacancy-dialog.tsx`, load-failure toast) lists OPEN vacancies of the candidate's vertical from `GET /api/v1/vacancies` (search from 3 characters, «Показати ще», urgent rows highlighted) and adds through `POST /api/v1/applications` with an Idempotency-Key (kept on a lost connection). Success opens the card; 409 in-group refreshes the list; not-open, forbidden and gone close the dialog.
