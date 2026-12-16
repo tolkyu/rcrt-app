@@ -11,7 +11,26 @@
 - Cause: after hydration «Ще» (and the header selector) showed a Suspense fallback; its delayed reveal held back hydration of the rest of the page by about 300 ms. The server HTML also showed buttons that dropped taps.
 - Fix: «Ще» is a real button in the server HTML, its sheet and the header selector load into state without Suspense; a `fieldset` gate keeps every shell and page button, input and select disabled until hydration, without dimming or layout shift. Links work at once.
 - Phone 390×844, CPU 4x, median of 7, two rounds, same machine, «Ще» usable, ms (before → after): Профіль 1255 → 959; Користувачі 1336 → 1106; Журнал 1348 → 1041; Вакансії 1288 → 950. JS and bundle limits unchanged.
-- Gaps: server-rendered controls inside lazy boundaries (vacancy header actions, urgency, conditions) can still be enabled before their chunk arrives (draft PR 28 covers them); click targets that are not form controls (table rows) are not gated; about 1 s to usable at 4x is the root hydration of ~217–270 kB of JS.
+- Gaps: server-rendered controls inside lazy boundaries are fixed for the vacancy screens (entry above); click targets that are not form controls (table rows) are not gated; about 1 s to usable at 4x is the root hydration of ~217–270 kB of JS.
+
+## STORY-CAND-01-3 «Резюме» block on the candidate card — 2026-12-16
+
+- New `GET /api/v1/candidates/{candidateId}/files` (read scope + `candidate.file.read`, 404 outside it): ready CV versions, current first, `canUpload`, and the sanitized original file name (D169). No URL and no storage key.
+- UI: upload by button or drop (direct signed PUT), version list, «Завантажити» and lazy PDF preview with the URL minted on click, field errors, loading/empty/error states. The upload control shows only with `canUpload`. Candidate card initial JS 168.9 kB gzip (limit 180).
+- CSP: `connect-src` and `frame-src` now include the Supabase origin (needed for the signed upload and the preview); security review needed.
+- Download names: the signed URL now encodes the name once, so Storage sends `filename` (ASCII, percent-encoded) and `filename*=UTF-8''` (RFC 6266); a non-ASCII name saves as is.
+- Security review of the branch: APPROVED, no blocking findings. `SUPABASE_URL` must be set in every Vercel environment, else CSP blocks upload and preview.
+- Deferred to Phase 5 (D170): STORY-CAND-01-3 «scripting off» is not enforced. The preview stays a cross-origin iframe with a 60 s signed URL; fix there with CSP `sandbox` on the signed response or pdf.js with `enableScripting: false`. A bare `sandbox` attribute breaks the Chrome, Firefox and Safari PDF viewers.
+- Gaps: attachments and photo UI are out of scope; copy other than the story strings is proposed.
+
+## CAND-01-1/02-2 form gaps: add to vacancy after save, exact duplicate before the panel — 2026-12-15
+
+- After-save step: «Додати до вакансії» next to «Відкрити картку» (D165, C4 delivered). A lazy dialog (`components/applications/add-to-vacancy-dialog.tsx`, load-failure toast) lists OPEN vacancies of the candidate's vertical from `GET /api/v1/vacancies` (search from 3 characters, «Показати ще», urgent rows highlighted) and adds through `POST /api/v1/applications` with an Idempotency-Key (kept on a lost connection). Success opens the card; 409 in-group refreshes the list; not-open, forbidden and gone close the dialog.
+- The add hook is generic now (`use-add-application.ts`, `lib/application-add.ts`); the vacancy pool picker is a thin wrapper over it. The pool search box uses `CANDIDATE_SEARCH_MAX` (100) instead of 200.
+- Exact duplicate before the panel: `POST /api/v1/candidates/possible-duplicates` also answers `exact` (`VISIBLE` with the id, or neutral `HIDDEN`) for the four exact keys (telegram added to the lookup). Same slot accounting, daily hidden cap and `candidate.duplicate_blocked` audit as create; the form shows the refusal and never the partial panel. A create still enforces the block server-side.
+- The picker asks `GET /vacancies?vertical=&status=OPEN&addable=true`: one query on `vacancyWorkWhere` plus the `application.create` grant of the vertical (same predicate as `POST /applications`), so every row can be added.
+- Tests: integration (addable filter per role, hidden probe slot kept/released/429 at the cap, exact visible/hidden/none, edited candidate, audit), unit (schema, request, submit order), DOM (dialog states and failures), E2E (after-save step, chunk failure, exact beats similar name), Postman (two exact cases).
+- Gaps: no owner chooser in the picker (400 `OWNER_NOT_ELIGIBLE` shows a message); no entry from the candidate card (after-save step only); «Подати на посаду» not offered.
 
 ## STORY-UI-01-1 KPI row on «Головна» — 2026-12-15
 
@@ -30,6 +49,14 @@
 - UI: «Запропонувати з резерву» in the «Кандидати» header, lazy dialog (chunk failure toast), debounced server search from 3 characters, «Показати ще», the dialog stays open after an add; the card list, counts, history, detail and candidate lists are invalidated; a 409 in-group race refreshes the picker. Vacancy card route 165.86 kB gzip (limit 180).
 - Plan test at PERF-01 volume: 3.6–9.3 ms and under 3 400 buffers for Head Recruiter and Recruiter, with and without a search.
 - Gaps: no owner chooser in the picker — when the sourcer and the candidate owner are both ineligible the server asks for an explicit owner (400 `OWNER_NOT_ELIGIBLE`) and the picker shows a message; no browser E2E of the add itself (it would change the shared seed; unit and integration tests cover it); the detail read does one more query when the vacancy is open and the viewer holds the add right.
+
+## CAND-06-1 transfer a candidate to another vertical — 2026-12-15
+
+- `POST /api/v1/candidates/{candidateId}/transfer` (STORY-CAND-06-1, D50, D144, D148): Admin at aal2, Head Recruiter of the current vertical, Head HR of the current vertical when the candidate reached Polygraph there (scope `V≥P`, a live application with `max_stage_reached ≥ POLYGRAPH`). Body `expectedVersion`, `toVerticalId`, `newOwnerId`, mandatory multi-line `reason`; `Idempotency-Key` replay checks the current rights again. No UI (readiness row 21).
+- One transaction under the candidate lock: vertical and owner change (sourcer unchanged, version +1), one `candidate_vertical_transfer` row, `candidate.vertical_transferred` stamped with the target vertical (reason in `entity_event_pii`) and one audit row. The event type joins `EVENT_PAYLOADS` (`fromVerticalId`, `toVerticalId`, `newOwnerId`).
+- Refusals: 403 Recruiter, HR and Team Lead; 404 Finance, the target vertical's heads, a Head HR before Polygraph; 401 `MFA_REQUIRED` for Admin at aal1; 400 same vertical, unknown vertical and `OWNER_NOT_ELIGIBLE` (the one `isEligibleSourcer` predicate); 409 `STALE_STATE` and `CANDIDATE_HAS_ACTIVE_APPLICATIONS`.
+- Migration `0033_candidate_transfer`: grants only (`INSERT` on `candidate_vertical_transfer`, `UPDATE (vertical_id, owner_id)` on `candidate`); the append-only trigger and the active-application guard from 0017 stay. Two grant-pinning tests were updated.
+- Gaps: the transfer dialog and the owner picker for Head HR (ADR-021 N-11: `id` and `name` of active Recruiters and Head Recruiters of the target vertical) are not built; the reason is stored but no reader renders it yet (ADR-021 N-2: Admin and heads of the new vertical); the D148 owner default for the next application is covered by the existing `chooseApplicationOwner` tests only.
 
 ## PERF-02 vacancy application list for a Recruiter — 2026-12-14
 

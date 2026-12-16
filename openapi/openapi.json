@@ -449,6 +449,42 @@
         "required": ["expectedVersion", "reason"],
         "additionalProperties": false
       },
+      "CandidateFiles": {
+        "type": "object",
+        "properties": {
+          "canUpload": {
+            "type": "boolean",
+            "description": "The caller may upload a CV for this candidate (`candidate.file.upload` in scope)."
+          },
+          "cvVersions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fileId": { "type": "string", "format": "uuid" },
+                "version": { "type": "integer", "exclusiveMinimum": 0 },
+                "mime": { "type": "string" },
+                "size": { "type": "integer", "minimum": 0 },
+                "filename": { "type": "string", "maxLength": 200 },
+                "previewable": { "type": "boolean" },
+                "createdAt": { "type": "string", "format": "date-time" }
+              },
+              "required": [
+                "fileId",
+                "version",
+                "mime",
+                "size",
+                "filename",
+                "previewable",
+                "createdAt"
+              ]
+            },
+            "maxItems": 200,
+            "description": "Ready CV versions, current (highest version) first; never removed. No URL: one is minted per file by `GET /files/{fileId}/url`."
+          }
+        },
+        "required": ["canUpload", "cvVersions"]
+      },
       "CandidateCard": {
         "type": "object",
         "properties": {
@@ -1483,6 +1519,46 @@
         "required": ["type", "content"],
         "additionalProperties": false
       },
+      "CandidateTransferred": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "verticalId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The target vertical."
+          }
+        },
+        "required": ["id", "verticalId"]
+      },
+      "TransferCandidate": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Card `version` of the candidate."
+          },
+          "toVerticalId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Target vertical; must differ from the current one."
+          },
+          "newOwnerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "New owner: an active Recruiter or Head Recruiter of the target vertical."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Mandatory multi-line reason (D113); kept only in the purgeable side row of the event and in the audit row."
+          }
+        },
+        "required": ["expectedVersion", "toVerticalId", "newOwnerId", "reason"],
+        "additionalProperties": false
+      },
       "CandidateFilterOptions": {
         "type": "object",
         "properties": {
@@ -1533,9 +1609,30 @@
             "type": "array",
             "items": { "$ref": "#/components/schemas/PossibleDuplicate" },
             "maxItems": 5
+          },
+          "exact": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "match": { "type": "string", "enum": ["VISIBLE"] },
+                  "candidateId": { "type": "string", "format": "uuid" }
+                },
+                "required": ["match", "candidateId"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "match": { "type": "string", "enum": ["HIDDEN"] }
+                },
+                "required": ["match"]
+              },
+              { "type": "null" }
+            ],
+            "description": "Set only for a draft (no candidateId) whose phone, email, Telegram or LinkedIn key is already held by another candidate: the same neutral answer create gives with 409 DUPLICATE_CANDIDATE. Then items is empty and nothing is created."
           }
         },
-        "required": ["items"]
+        "required": ["items", "exact"]
       },
       "PossibleDuplicate": {
         "type": "object",
@@ -1571,6 +1668,7 @@
             "maxLength": 40,
             "description": "A number without a country code is Ukrainian (+380, D140); stored as E.164."
           },
+          "telegram": { "type": ["string", "null"], "maxLength": 100 },
           "linkedinUrl": { "type": ["string", "null"], "maxLength": 2048 },
           "candidateId": {
             "type": "string",
@@ -6497,6 +6595,63 @@
         }
       }
     },
+    "/candidates/{candidateId}/files": {
+      "get": {
+        "operationId": "getCandidateFiles",
+        "summary": "The ready CV versions of a candidate, current first, for the «Резюме» block of the card (CAND-01-3, D29, D48) with `canUpload` for the caller. Same read scope as `GET /files/{fileId}/url`: Admin, Head Recruiter in the vertical, the owner or sourcer Recruiter, Head HR and HR from Polygraph, and the Team Lead the candidate was submitted to; a candidate the caller may not open or read files of (including Finance and other verticals) is 404. The response holds the sanitized original file name (D169, same value as the download Content-Disposition), no URL and no storage key; a URL is minted per file on demand and audited",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "candidateId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CandidateFiles" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/candidates/{candidateId}/former-employee": {
       "put": {
         "operationId": "setCandidateFormerEmployee",
@@ -7154,6 +7309,122 @@
         }
       }
     },
+    "/candidates/{candidateId}/transfer": {
+      "post": {
+        "operationId": "transferCandidate",
+        "summary": "Move a candidate to another vertical (CAND-06, D50, D144): Admin at aal2, Head Recruiter of the current vertical, and Head HR of the current vertical when the candidate reached Polygraph there. Admin at aal1 answers 401 `MFA_REQUIRED`; every other role with candidate access (Recruiter, HR, Team Lead) answers 403; a role without it and a record the caller may not open (other vertical, a Head HR before Polygraph, unknown, merged or deleted) answers 404. The sourcer stays; the new owner must be an active Recruiter or Head Recruiter of the target vertical (400 `OWNER_NOT_ELIGIBLE`); a target equal to the current vertical answers 400. A stale `expectedVersion` answers 409 `STALE_STATE`; any active application answers 409 `CANDIDATE_HAS_ACTIVE_APPLICATIONS`, checked under the candidate lock. One transaction writes the vertical and owner change (version +1), one `candidate_vertical_transfer` row, the `candidate.vertical_transferred` event stamped with the target vertical and one audit row. The mandatory multi-line `reason` is kept only in the purgeable side row of the event and in the audit row. Afterwards the old vertical roles get 404 on the card; files, search columns and tags are unchanged. A repeat with the same `Idempotency-Key` and body within 24 hours writes nothing, checks the current session and rights again and answers 200; the same key with another body answers 409 `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` after 30 candidate writes per user per minute",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "candidateId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TransferCandidate" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateTransferred"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/candidates/filter-options": {
       "get": {
         "operationId": "getCandidateFilterOptions",
@@ -7200,7 +7471,7 @@
     "/candidates/possible-duplicates": {
       "post": {
         "operationId": "lookupPossibleDuplicates",
-        "summary": "Possible duplicates of a draft or of the candidate being edited (CAND-02-2, D143), meant for the submit step; saving stays allowed. A match needs name trigram similarity of at least 0.6 and at least one partial key: the last 7 digits of the phone, the email local part, or a LinkedIn slug with similarity of at least 0.6. A candidate holding the same exact phone, email or LinkedIn key is left out (create answers 409 for it). Only candidates the caller may read, and whose contacts the caller may read, are listed: any other match is omitted, so «no match» and «hidden match» are the same empty answer. At most 5 items, best name match first; contacts are never returned. The caller needs a create grant (403 otherwise); 429 `RATE_LIMITED` after 60 lookups per user per minute",
+        "summary": "Possible duplicates of a draft or of the candidate being edited (CAND-02-2, D143), meant for the submit step; saving stays allowed. A match needs name trigram similarity of at least 0.6 and at least one partial key: the last 7 digits of the phone, the email local part, or a LinkedIn slug with similarity of at least 0.6. A candidate holding the same exact phone, email, Telegram or LinkedIn key is left out of items; for a draft (no candidateId) it comes back as `exact` with the same neutral VISIBLE or HIDDEN answer create gives with 409, and items is empty, so the exact refusal always comes before the panel (CAND-02-2). Only candidates the caller may read, and whose contacts the caller may read, are listed: any other match is omitted, so «no match» and «hidden match» are the same empty answer. At most 5 items, best name match first; contacts are never returned. The caller needs a create grant (403 otherwise); 429 `RATE_LIMITED` after 60 lookups per user per minute",
         "tags": ["Candidates"],
         "parameters": [
           {
@@ -12237,6 +12508,17 @@
             "schema": { "type": "string", "enum": ["NORMAL", "URGENT"] },
             "required": false,
             "name": "priority",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["true"],
+              "description": "Only vacancies the caller may add a candidate to (application.create and the work scope of POST /applications); needs `vertical` and `status=OPEN`."
+            },
+            "required": false,
+            "description": "Only vacancies the caller may add a candidate to (application.create and the work scope of POST /applications); needs `vertical` and `status=OPEN`.",
+            "name": "addable",
             "in": "query"
           },
           {

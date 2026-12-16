@@ -17,7 +17,10 @@ import {
 import { queryKeys } from './query-keys';
 import { candidateCardSchema } from './schemas/candidate-card';
 import { updateCandidateSchema } from './schemas/candidate-edit';
-import { possibleDuplicatesSchema } from './schemas/candidate-possible-duplicate';
+import {
+  possibleDuplicatesSchema,
+  type PossibleDuplicates,
+} from './schemas/candidate-possible-duplicate';
 
 export { parseCandidateEdit, parseCandidateForm };
 export { classifyCandidateFailure } from './candidate-form-failure';
@@ -59,15 +62,17 @@ function resolved(
   return { values: {}, errors };
 }
 
-export async function lookupPossibleDuplicates(body: CandidateCreateBody) {
-  const { fullName, email, phone, linkedinUrl } = body;
-  if (!email && !phone && !linkedinUrl) return [];
-  const result = await apiRequest('/candidates/possible-duplicates', {
+export async function lookupPossibleDuplicates(
+  body: CandidateCreateBody,
+): Promise<PossibleDuplicates> {
+  const { fullName, email, phone, telegram, linkedinUrl } = body;
+  if (!email && !phone && !telegram && !linkedinUrl)
+    return { items: [], exact: null };
+  return apiRequest('/candidates/possible-duplicates', {
     method: 'POST',
-    body: { fullName, email, phone, linkedinUrl },
+    body: { fullName, email, phone, telegram, linkedinUrl },
     schema: possibleDuplicatesSchema,
   });
-  return result.items;
 }
 
 export async function createCandidate(

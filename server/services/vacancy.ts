@@ -44,6 +44,7 @@ import { permittedStatusActions } from '../authz/vacancy-status';
 import { canChangeUrgency } from '../authz/vacancy-urgency';
 import {
   findVisibleVacancyOrThrow,
+  addsApplicationsIn,
   vacancyEventReadWhere,
   vacancyListWhere,
   vacancyReadWhere,
@@ -114,9 +115,13 @@ export async function listVacancyPage(
   requirePermission(ctx.auth, 'vacancy.read');
   const filters = vacancyListQuerySchema.parse(input);
   if (filters.q) await consumeSearchRateLimit(ctx, rateLimitSecret());
+  if (filters.addable && !addsApplicationsIn(ctx.auth, filters.vertical!))
+    return { items: [], nextCursor: null, prevCursor: null };
   const result = await listVacancies(
     ctx.db,
-    vacancyListWhere(ctx.auth, filters.status),
+    filters.addable
+      ? vacancyWorkWhere(ctx.auth)
+      : vacancyListWhere(ctx.auth, filters.status),
     filters,
   );
   const first = result.items[0];

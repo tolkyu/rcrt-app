@@ -15,6 +15,15 @@ export const queryKeys = {
   vacanciesAll: () => ['vacancies'] as const,
   vacancies: (filters: Readonly<Record<string, unknown>>) =>
     ['vacancies', filters] as const,
+  vacancyPicker: (
+    verticalId: string,
+    qHash: string,
+  ): readonly [string, string, string, string] => [
+    'vacancies',
+    'picker',
+    verticalId.toLowerCase(),
+    qHash,
+  ],
   vacancyDraftCount: () => ['vacancies', 'draft-count'] as const,
   vacancyAll: () => ['vacancy'] as const,
   vacancy: (id: string) => ['vacancy', id.toLowerCase()] as const,
@@ -77,6 +86,8 @@ export const queryKeys = {
   candidate: (id: string) => ['candidate', id.toLowerCase()] as const,
   candidateHistory: (id: string, filter: HistoryFilter) =>
     ['candidate', id.toLowerCase(), 'history', filter] as const,
+  candidateFiles: (id: string) =>
+    ['candidate', id.toLowerCase(), 'files'] as const,
   settingsVerticals: () => ['settings', 'verticals'] as const,
   settingsAudit: (filters: Readonly<Record<string, string | undefined>>) =>
     ['settings', 'audit', filters] as const,

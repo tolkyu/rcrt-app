@@ -22,6 +22,7 @@ const OPEN_LIST_SPECS = [
   'e2e/vacancy-delete.spec.ts',
   'e2e/vacancy-delete-screens.spec.ts',
   'e2e/candidates-delete.spec.ts',
+  'e2e/candidates-cv.spec.ts',
 ];
 
 export default defineConfig({
