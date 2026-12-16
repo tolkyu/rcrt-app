@@ -5,6 +5,14 @@ import { demoCandidateId } from '../../server/db/seed/candidates';
 import { checkAccessibility } from '../support/accessibility';
 import { sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
+import { removeCandidates } from '../support/candidate-db';
+import {
+  address,
+  createByApi,
+  domain,
+  expectTouchTarget,
+  shotBothThemes,
+} from './support/candidate';
 
 const IHOR = {
   id: demoCandidateId('ihor-bondarenko'),
@@ -44,6 +52,109 @@ test.describe('recruiter1.gambling@demo opens an own candidate by URL [CAND-04-2
         name: messages.candidates.history.title,
       }),
     ).toBeVisible();
+  });
+});
+
+test.describe('recruiter1.gambling@demo adds to a vacancy from the card [STORY-CAND-03-1, CAND-03]', () => {
+  test.use({ storageState: sessionFile('recruiter1.gambling@demo') });
+
+  test.beforeEach(async () => {
+    await removeCandidates(domain());
+  });
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await removeCandidates(domain());
+  });
+
+  test('picks a vacancy, stays on the card, refreshes it and returns focus on close', async ({
+    page,
+  }, testInfo) => {
+    const id = await createByApi({
+      fullName: 'Дарина Поліщук',
+      email: address('daryna'),
+    });
+    const applications: string[] = [];
+    await page.route(/\/api\/v1\/applications$/, async (route) => {
+      const body = route.request().postDataJSON() as {
+        candidateId: string;
+        vacancyId: string;
+      };
+      applications.push(body.candidateId);
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: '00000000-0000-4000-8000-000000000501',
+          candidateId: body.candidateId,
+          vacancyId: body.vacancyId,
+          verticalId: '00000000-0000-4000-8000-000000000502',
+          positionId: null,
+          stage: 'NEW',
+          ownerId: '00000000-0000-4000-8000-000000000503',
+          sourcerId: '00000000-0000-4000-8000-000000000503',
+          sourceType: 'DIRECT',
+          version: 1,
+          stageEnteredAt: '2026-11-20T08:00:00.000Z',
+          createdAt: '2026-11-20T08:00:00.000Z',
+        }),
+      });
+    });
+    await openHydrated(page, `/candidates/${id}`);
+    const add = page.getByRole('button', {
+      name: messages.candidates.actions.addToVacancy,
+      exact: true,
+    });
+    await expect(add).toBeVisible();
+    await expectTouchTarget(testInfo, add);
+    await checkAccessibility(page, testInfo);
+    await shotBothThemes(
+      page,
+      testInfo,
+      '112-recruiter-candidate-card-add-to-vacancy',
+    );
+
+    await add.click();
+    const dialog = page.getByRole('dialog', {
+      name: messages.applications.add.title,
+    });
+    await expect(dialog).toBeVisible();
+    await dialog
+      .getByRole('button', { name: messages.common.close, exact: true })
+      .last()
+      .click();
+    await expect(dialog).toBeHidden();
+    await expect(add).toBeFocused();
+
+    await add.click();
+    const reread = page.waitForRequest(
+      (request) =>
+        request.method() === 'GET' &&
+        request.url().endsWith(`/api/v1/candidates/${id}`),
+    );
+    await dialog
+      .getByRole('button', { name: /^Додати кандидата до вакансії/ })
+      .first()
+      .click();
+    await expect(dialog).toBeHidden();
+    await reread;
+    await expect(page).toHaveURL(new RegExp(`/candidates/${id}$`));
+    expect(applications).toEqual([id]);
+  });
+});
+
+test.describe('hr@demo sees no add action on a card [STORY-CAND-03-1]', () => {
+  test.use({ storageState: sessionFile('hr@demo') });
+
+  test('shows the card without «Додати до вакансії»', async ({ page }) => {
+    await openHydrated(page, `/candidates/${IHOR.id}`);
+    await expect(
+      page.getByRole('heading', { level: 1, name: IHOR.name }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', {
+        name: messages.candidates.actions.addToVacancy,
+      }),
+    ).toHaveCount(0);
   });
 });
 

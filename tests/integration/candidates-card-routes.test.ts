@@ -317,6 +317,8 @@ describe('candidate card routes over HTTP: output rules [SEC-ADR-021 F]', () => 
           'canEdit',
           'photoFileId',
           'canDelete',
+          'canAddToVacancy',
+          'verticalId',
           'contacts',
           'currentCompany',
           'currentTitle',

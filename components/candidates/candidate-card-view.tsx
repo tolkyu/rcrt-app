@@ -40,6 +40,9 @@ import { CandidateReadonlyStepper } from './candidate-readonly-stepper';
 import { useCandidateCardAccess } from './use-candidate-card-access';
 
 const DeleteCandidateDialog = lazy(() => import('./delete-candidate-dialog'));
+const AddToVacancyDialog = lazy(
+  () => import('@/components/applications/add-to-vacancy-dialog'),
+);
 
 type CardTab = 'info' | 'history';
 const TABS = ['info', 'history'] as const;
@@ -59,9 +62,12 @@ function CandidateCardBody({
   const t = useTranslations('candidates.card');
   const tActions = useTranslations('candidates.actions');
   const tDelete = useTranslations('candidates.delete');
+  const tAdd = useTranslations('applications.add');
   const [deleting, setDeleting] = useState(false);
   const [deleted, setDeleted] = useState(false);
+  const [adding, setAdding] = useState(false);
   const deleteTrigger = useRef<HTMLButtonElement>(null);
+  const addTrigger = useRef<HTMLButtonElement>(null);
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [tab, setTab] = useState<CardTab>('info');
   const [chosen, setChosen] = useState<string | null>(null);
@@ -85,6 +91,7 @@ function CandidateCardBody({
       setChosen(null);
       setKept(null);
       setDeleting(false);
+      setAdding(false);
     },
     refresh,
   });
@@ -154,8 +161,21 @@ function CandidateCardBody({
         card={capped}
         photo={<CandidateCardPhoto card={capped} enabled={access.enabled} />}
         actions={
-          (data.canEdit || data.canDelete) && (
+          (data.canEdit || data.canDelete || data.canAddToVacancy) && (
             <>
+              {data.canAddToVacancy && (
+                <Button
+                  ref={addTrigger}
+                  type="button"
+                  variant="outline"
+                  className="h-11"
+                  onClick={() => {
+                    if (access.enabled()) setAdding(true);
+                  }}
+                >
+                  {tActions('addToVacancy')}
+                </Button>
+              )}
               {data.canEdit && (
                 <Button asChild variant="outline" className="h-11">
                   <Link href={`/candidates/${data.id}/edit`}>
@@ -180,6 +200,21 @@ function CandidateCardBody({
           )
         }
       />
+      <LazyDialog
+        open={adding}
+        failedMessage={tAdd('loadFailed')}
+        onFailed={() => setAdding(false)}
+      >
+        <AddToVacancyDialog
+          candidate={data}
+          onClose={() => setAdding(false)}
+          onAdded={() => setAdding(false)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            addTrigger.current?.focus();
+          }}
+        />
+      </LazyDialog>
       <LazyDialog
         open={deleting}
         failedMessage={tDelete('loadFailed')}

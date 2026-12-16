@@ -97,6 +97,8 @@ const card = candidateCardSchema.parse({
   owner: { id: OTHER, fullName: 'Owner', isActive: true },
   lastActivityAt: '2026-12-07T10:00:00.000Z',
   canDelete: false,
+  verticalId: '00000000-0000-4000-8000-000000000002',
+  canAddToVacancy: false,
   applications: [],
 });
 const page = candidateHistoryPageSchema.parse({

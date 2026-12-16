@@ -562,6 +562,15 @@
             "type": "boolean",
             "description": "The caller may edit this candidate (D159)."
           },
+          "verticalId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The vertical of the candidate; the vacancy picker offers only its open vacancies."
+          },
+          "canAddToVacancy": {
+            "type": "boolean",
+            "description": "The caller may add this candidate to a vacancy (application.create in the candidate vertical, CAND-03)."
+          },
           "canDelete": {
             "type": "boolean",
             "description": "The caller may soft-delete this candidate (D65)."
@@ -591,6 +600,8 @@
           "version",
           "photoFileId",
           "canEdit",
+          "verticalId",
+          "canAddToVacancy",
           "canDelete",
           "applications"
         ]

@@ -4,6 +4,7 @@ pm.test(
   () => {
     pm.expect(Object.keys(card).sort()).to.deep.equal([
       'applications',
+      'canAddToVacancy',
       'canDelete',
       'photoFileId',
       'canEdit',
@@ -21,6 +22,7 @@ pm.test(
       'sourceChannel',
       'tags',
       'version',
+      'verticalId',
     ]);
     pm.expect(pm.response.text()).to.not.match(
       /example\.com|\+38000|demo_cand_|"contacts"|"email"|"phone"|"telegram"|"status"|"formerEmployee"/,
@@ -45,6 +47,7 @@ pm.test('his one application, on probation', () => {
   pm.expect(card.applications[0].probation.length).to.equal(90);
   pm.expect(card.applications[0].probation.day).to.be.a('number');
 });
-pm.test('a Team Lead may not edit (D159)', () => {
+pm.test('a Team Lead may not edit (D159) or add to a vacancy', () => {
   pm.expect(card.canEdit).to.equal(false);
+  pm.expect(card.canAddToVacancy).to.equal(false);
 });
