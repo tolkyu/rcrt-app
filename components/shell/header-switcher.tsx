@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useState, type ComponentType } from 'react';
+import type { ComponentType } from 'react';
+import { useLoadedComponent } from '@/lib/use-loaded-component';
 import type { VerticalOption } from '@/lib/vertical-filter';
 
 export type SwitcherKind = 'dashboard' | 'vacancies';
@@ -45,35 +46,20 @@ export function HeaderSwitcher({
 }) {
   const t = useTranslations('shell');
   const common = useTranslations('common');
-  const [attempt, setAttempt] = useState(0);
-  const [loaded, setLoaded] = useState<{
-    key: string;
-    Switcher: ComponentType<SwitcherProps> | null;
-  } | null>(null);
-  const key = `${kind}:${attempt}`;
-  useEffect(() => {
-    let current = true;
-    const settle = (Switcher: ComponentType<SwitcherProps> | null) => {
-      if (current) setLoaded({ key: `${kind}:${attempt}`, Switcher });
-    };
-    switchers[kind]().then(settle, (error: unknown) => {
-      console.error(error);
-      settle(null);
-    });
-    return () => {
-      current = false;
-    };
-  }, [kind, attempt]);
-  if (loaded?.key !== key) return <SlotPlaceholder />;
-  const { Switcher } = loaded;
+  const {
+    Component: Switcher,
+    failed,
+    retry,
+  } = useLoadedComponent(switchers[kind]);
   if (Switcher)
     return <Switcher verticals={verticals} value={value} onChange={onChange} />;
+  if (!failed) return <SlotPlaceholder />;
   return kind === 'vacancies' ? (
     <button
       type="button"
       aria-label={t('verticalFilterRetry')}
       className="border-border flex h-11 min-w-0 items-center rounded-lg border px-3 text-sm md:h-10 pointer-coarse:h-11"
-      onClick={() => setAttempt((previous) => previous + 1)}
+      onClick={retry}
     >
       {common('retry')}
     </button>

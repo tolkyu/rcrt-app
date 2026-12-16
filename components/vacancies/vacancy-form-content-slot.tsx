@@ -2,12 +2,11 @@
 
 import { useTranslations } from 'next-intl';
 import {
-  lazy,
   Suspense,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
-  useState,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -23,10 +22,11 @@ import type {
   ContentDocs,
   FormContentHandle,
 } from '@/lib/vacancy-content-form';
+import { useLoadedComponent } from '@/lib/use-loaded-component';
 
-const createContent = () => lazy(() => import('./vacancy-form-content'));
+const loadContent = () =>
+  import('./vacancy-form-content').then((module) => module.default);
 
-/** Group «Опис і вимоги» of the create and draft forms (D117): the fields arrive in their own chunk, outside the route's initial JavaScript (PERF-04); while it loads, and when it fails, each field keeps its label and final height. */
 export function VacancyFormContentSlot(props: {
   baseline: ContentDocs;
   disabled: boolean;
@@ -37,10 +37,12 @@ export function VacancyFormContentSlot(props: {
   const { onAvailabilityChange } = props;
   const t = useTranslations('vacancyForm');
   const tContent = useTranslations('vacancies.contentEdit');
-  const [attempt, setAttempt] = useState(() => ({
-    Content: createContent(),
-    key: 0,
-  }));
+  const {
+    Component: Content,
+    failed,
+    attempt,
+    retry: reload,
+  } = useLoadedComponent(loadContent);
   const generation = useRef(0);
   const active = useRef(true);
   useLayoutEffect(() => {
@@ -51,16 +53,19 @@ export function VacancyFormContentSlot(props: {
   }, []);
   const report = useCallback(
     (status: RichTextAvailability) => {
-      if (active.current && generation.current === attempt.key)
+      if (active.current && generation.current === attempt)
         onAvailabilityChange?.(status);
     },
-    [attempt.key, onAvailabilityChange],
+    [attempt, onAvailabilityChange],
   );
   const retry = () => {
     generation.current += 1;
     onAvailabilityChange?.('loading');
-    setAttempt({ Content: createContent(), key: generation.current });
+    reload();
   };
+  useEffect(() => {
+    if (failed) onAvailabilityChange?.('failed');
+  }, [failed, onAvailabilityChange]);
   const placeholder = (failed: boolean) =>
     (['description', 'requirements'] as const).map((label) => (
       <div key={label} className="flex flex-col">
@@ -83,27 +88,29 @@ export function VacancyFormContentSlot(props: {
         <div className="mt-2 h-11 md:h-8" />
       </div>
     ));
-  const { Content } = attempt;
+  const loading = (
+    <ContentLoading report={report}>{placeholder(false)}</ContentLoading>
+  );
   return (
     <FormGroup id="vacancy-form-content" title={t('content')}>
-      <LoadBoundary
-        key={attempt.key}
-        onError={() => {
-          generation.current += 1;
-          onAvailabilityChange?.('failed');
-        }}
-        fallback={placeholder(true)}
-      >
-        <Suspense
-          fallback={
-            <ContentLoading report={report}>
-              {placeholder(false)}
-            </ContentLoading>
-          }
+      {Content ? (
+        <LoadBoundary
+          key={attempt}
+          onError={() => {
+            generation.current += 1;
+            onAvailabilityChange?.('failed');
+          }}
+          fallback={placeholder(true)}
         >
-          <Content {...props} onAvailabilityChange={report} />
-        </Suspense>
-      </LoadBoundary>
+          <Suspense fallback={loading}>
+            <Content {...props} onAvailabilityChange={report} />
+          </Suspense>
+        </LoadBoundary>
+      ) : failed ? (
+        placeholder(true)
+      ) : (
+        loading
+      )}
     </FormGroup>
   );
 }

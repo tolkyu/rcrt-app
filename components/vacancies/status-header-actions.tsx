@@ -1,11 +1,13 @@
 'use client';
 
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
+import { useLoadedComponent } from '@/lib/use-loaded-component';
 import { MenuPlaceholder } from './draft-row-menu';
 
-const StatusActions = lazy(() => import('./status-actions'));
+const loadActions = () =>
+  import('./status-actions').then((module) => module.default);
 
 const Placeholder = ({ preview }: { preview: boolean }) => (
   <>
@@ -33,6 +35,19 @@ export function StatusHeaderActions({
   )
     setActionable(true);
   if (!actionable) return null;
+  return <LoadedStatusActions vacancy={vacancy} preview={preview} />;
+}
+
+function LoadedStatusActions({
+  vacancy,
+  preview,
+}: {
+  vacancy: VacancyDetail;
+  preview: boolean;
+}) {
+  const { Component: StatusActions, failed } = useLoadedComponent(loadActions);
+  if (failed) return null;
+  if (!StatusActions) return <Placeholder preview={preview} />;
   return (
     <LoadBoundary fallback={null}>
       <Suspense fallback={<Placeholder preview={preview} />}>

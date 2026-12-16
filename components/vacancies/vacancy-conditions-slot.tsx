@@ -2,16 +2,16 @@
 
 import { useTranslations } from 'next-intl';
 import {
-  lazy,
   Suspense,
   useCallback,
+  useEffect,
   useLayoutEffect,
-  useState,
   type ReactNode,
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { FormGroup } from '@/components/ui/form-group';
 import { LoadBoundary } from '@/components/ui/load-boundary';
+import { useLoadedComponent } from '@/lib/use-loaded-component';
 import type { VacancyConditionsProps } from './vacancy-conditions-group';
 import type { ConditionsStatus } from './use-conditions-readiness';
 
@@ -20,11 +20,9 @@ export type ConditionsFrames = {
   withoutProbation: ReactNode;
 };
 
-const createBody = () =>
-  lazy(() =>
-    import('./vacancy-conditions-group').then(({ VacancyConditionsBody }) => ({
-      default: VacancyConditionsBody,
-    })),
+const loadBody = () =>
+  import('./vacancy-conditions-group').then(
+    (module) => module.VacancyConditionsBody,
   );
 
 export function VacancyConditionsSlot({
@@ -38,18 +36,23 @@ export function VacancyConditionsSlot({
   const t = useTranslations('vacancyForm');
   const states = useTranslations('states');
   const common = useTranslations('common');
-  const [attempt, setAttempt] = useState(() => ({
-    Body: createBody(),
-    key: 0,
-  }));
+  const {
+    Component: Body,
+    failed,
+    attempt,
+    retry: reload,
+  } = useLoadedComponent(loadBody);
   const ready = useCallback(
     (value: boolean) => onStatusChange(value ? 'ready' : 'loading'),
     [onStatusChange],
   );
   useLayoutEffect(() => () => onStatusChange('loading'), [onStatusChange]);
+  useEffect(() => {
+    if (failed) onStatusChange('failed');
+  }, [failed, onStatusChange]);
   const retry = () => {
     onStatusChange('loading');
-    setAttempt(({ key }) => ({ Body: createBody(), key: key + 1 }));
+    reload();
   };
   const frame = (failed: boolean) => (
     <>
@@ -69,19 +72,22 @@ export function VacancyConditionsSlot({
       </div>
     </>
   );
-  const { Body } = attempt;
   return (
     <FormGroup id="vacancy-form-conditions" title={t('conditions')}>
       <div className="relative flex flex-col gap-6">
-        <LoadBoundary
-          key={attempt.key}
-          onError={() => onStatusChange('failed')}
-          fallback={frame(true)}
-        >
-          <Suspense fallback={frame(false)}>
-            <Body {...props} onReadyChange={ready} />
-          </Suspense>
-        </LoadBoundary>
+        {Body ? (
+          <LoadBoundary
+            key={attempt}
+            onError={() => onStatusChange('failed')}
+            fallback={frame(true)}
+          >
+            <Suspense fallback={frame(false)}>
+              <Body {...props} onReadyChange={ready} />
+            </Suspense>
+          </LoadBoundary>
+        ) : (
+          frame(failed)
+        )}
       </div>
     </FormGroup>
   );
