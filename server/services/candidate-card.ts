@@ -127,6 +127,7 @@ function presentCard(
     canAddToVacancy: addsApplicationsIn(ctx.auth, row.verticalId),
     canEdit: row.canEdit,
     canDelete: row.canDelete,
+    canTransfer: row.canTransfer,
     ...(row.status === null ? {} : { status: row.status }),
     ...(row.formerEmployee === null
       ? {}

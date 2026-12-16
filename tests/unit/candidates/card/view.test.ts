@@ -77,6 +77,7 @@ const buildCard = (id: string, fullName: string, applications: unknown[]) =>
     contacts: { email: 'a@example.com', phone: null, telegram: null },
     status: 'ACTIVE',
     canDelete: false,
+    canTransfer: false,
     verticalId: '00000000-0000-4000-8000-000000000002',
     canAddToVacancy: false,
     applications,

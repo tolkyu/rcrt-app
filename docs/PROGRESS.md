@@ -1,5 +1,13 @@
 # PROGRESS
 
+## CAND-06-1 «Перенести в іншу вертикаль» dialog on the candidate card — 2026-12-16
+
+- The button follows the server flag `canTransfer` (Admin at aal2, Head Recruiter, Head HR after Polygraph).
+- New read `GET /candidates/{id}/transfer-options`: the other verticals with id and name of their active Recruiters and Head Recruiters (SEC-ADR-021 N-11). No migration.
+- After the transfer the card refreshes and history shows the event; a user who loses access returns to the list.
+- On a phone up to two card header actions stay inline; from three, one primary action («Редагувати», else the first allowed) stays and the rest go into «Ще дії»; desktop stays one row. Card route 177.22 kB (PERF-04 ≤180).
+- The owner approved the dialog and «Ще дії» copy.
+
 ## Stable flakes and CV preview without inline PDF — 2026-12-16
 
 - Dead first press (cause of the `vacancy-candidates.spec` and `vacancy-pool.spec` flakes): the server-rendered candidates section was enabled before its lazy boundary hydrated. Candidates and history now stay disabled until then (`components/ui/hydration-gate.tsx`, also used by the shell). Both specs: before 5 of 108 failed (`--repeat-each=3`, desktop + mobile), after 0 of 216 (two rounds).

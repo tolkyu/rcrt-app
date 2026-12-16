@@ -7,6 +7,7 @@ pm.test(
       'canAddToVacancy',
       'canDelete',
       'canEdit',
+      'canTransfer',
       'currentCompany',
       'currentTitle',
       'expectedSalary',

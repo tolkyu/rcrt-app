@@ -5,10 +5,8 @@ import {
   useQuery,
   type QueryKey,
 } from '@tanstack/react-query';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { LazyDialog } from '@/components/vacancies/lazy-dialog';
 import {
@@ -24,6 +22,10 @@ import {
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import type { Me } from '@/lib/schemas/me';
 import { cn } from '@/lib/utils';
+import {
+  CandidateCardActions,
+  focusCardAction,
+} from './candidate-card-actions';
 import { CandidateApplicationSelector } from './candidate-application-selector';
 import { CandidateCardHeader } from './candidate-card-header';
 import { CandidateCardInfo } from './candidate-card-info';
@@ -40,6 +42,9 @@ import { CandidateReadonlyStepper } from './candidate-readonly-stepper';
 import { useCandidateCardAccess } from './use-candidate-card-access';
 
 const DeleteCandidateDialog = lazy(() => import('./delete-candidate-dialog'));
+const TransferCandidateDialog = lazy(
+  () => import('./transfer-candidate-dialog'),
+);
 const AddToVacancyDialog = lazy(
   () => import('@/components/applications/add-to-vacancy-dialog'),
 );
@@ -60,14 +65,18 @@ function CandidateCardBody({
   refresh,
 }: CandidateCardViewProps) {
   const t = useTranslations('candidates.card');
-  const tActions = useTranslations('candidates.actions');
   const tDelete = useTranslations('candidates.delete');
   const tAdd = useTranslations('applications.add');
+  const tTransfer = useTranslations('candidates.transfer');
   const [deleting, setDeleting] = useState(false);
-  const [deleted, setDeleted] = useState(false);
+  const [left, setLeft] = useState(false);
   const [adding, setAdding] = useState(false);
-  const deleteTrigger = useRef<HTMLButtonElement>(null);
-  const addTrigger = useRef<HTMLButtonElement>(null);
+  const [transferring, setTransferring] = useState(false);
+  const openDialog = {
+    add: setAdding,
+    transfer: setTransferring,
+    delete: setDeleting,
+  };
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [tab, setTab] = useState<CardTab>('info');
   const [chosen, setChosen] = useState<string | null>(null);
@@ -92,6 +101,7 @@ function CandidateCardBody({
       setKept(null);
       setDeleting(false);
       setAdding(false);
+      setTransferring(false);
     },
     refresh,
   });
@@ -125,7 +135,7 @@ function CandidateCardBody({
     root.current?.querySelector<HTMLElement>('h1')?.focus();
   }, [data]);
 
-  if (deleted) return <CandidateCardSkeleton />;
+  if (left) return <CandidateCardSkeleton />;
   if (closed) return <CandidateCardUnavailable reason={closed.reason} />;
   if (!data) {
     return access.state.kind === 'checking' && access.state.card === 'error' ? (
@@ -161,42 +171,16 @@ function CandidateCardBody({
         card={capped}
         photo={<CandidateCardPhoto card={capped} enabled={access.enabled} />}
         actions={
-          (data.canEdit || data.canDelete || data.canAddToVacancy) && (
-            <>
-              {data.canAddToVacancy && (
-                <Button
-                  ref={addTrigger}
-                  type="button"
-                  variant="outline"
-                  className="h-11"
-                  onClick={() => {
-                    if (access.enabled()) setAdding(true);
-                  }}
-                >
-                  {tActions('addToVacancy')}
-                </Button>
-              )}
-              {data.canEdit && (
-                <Button asChild variant="outline" className="h-11">
-                  <Link href={`/candidates/${data.id}/edit`}>
-                    {tActions('edit')}
-                  </Link>
-                </Button>
-              )}
-              {data.canDelete && (
-                <Button
-                  ref={deleteTrigger}
-                  type="button"
-                  variant="destructive-soft"
-                  className="h-11"
-                  onClick={() => {
-                    if (access.enabled()) setDeleting(true);
-                  }}
-                >
-                  {tActions('delete')}
-                </Button>
-              )}
-            </>
+          (data.canEdit ||
+            data.canDelete ||
+            data.canTransfer ||
+            data.canAddToVacancy) && (
+            <CandidateCardActions
+              card={data}
+              onOpen={(dialog) => {
+                if (access.enabled()) openDialog[dialog](true);
+              }}
+            />
           )
         }
       />
@@ -211,7 +195,25 @@ function CandidateCardBody({
           onAdded={() => setAdding(false)}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            addTrigger.current?.focus();
+            focusCardAction(root.current, 'add');
+          }}
+        />
+      </LazyDialog>
+      <LazyDialog
+        open={transferring}
+        failedMessage={tTransfer('loadFailed')}
+        onFailed={() => setTransferring(false)}
+      >
+        <TransferCandidateDialog
+          candidate={data}
+          onClose={() => setTransferring(false)}
+          onLeft={() => {
+            setLeft(true);
+            onDeleted();
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            focusCardAction(root.current, 'transfer');
           }}
         />
       </LazyDialog>
@@ -224,12 +226,12 @@ function CandidateCardBody({
           candidate={data}
           onClose={() => setDeleting(false)}
           onDeleted={() => {
-            setDeleted(true);
+            setLeft(true);
             onDeleted();
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            deleteTrigger.current?.focus();
+            focusCardAction(root.current, 'delete');
           }}
         />
       </LazyDialog>

@@ -3,6 +3,7 @@ import {
   idempotencyKeySchema,
 } from '../../lib/idempotency';
 import type {
+  CandidateTransferOptions,
   CandidateTransferred,
   TransferCandidateInput,
 } from '../../lib/schemas/candidate-transfer';
@@ -26,12 +27,15 @@ import { uuidOf } from '../http/params';
 import { hasActiveApplication } from '../repositories/candidate-delete';
 import {
   findCandidateTransferReplay,
+  findCandidateTransferState,
+  findOtherVerticals,
   insertCandidateTransfer,
   lockCandidateForTransfer,
   moveCandidateToVertical,
   verticalExists,
 } from '../repositories/candidate-transfer';
 import { claimIdempotencyKey } from '../repositories/idempotency';
+import { findEligibleSourcers } from '../repositories/sourcer-eligibility';
 import { requestHash } from '../security/idempotency';
 import { consumeCandidateWriteLimit } from './shared/candidate-write';
 import { lockAuthors } from './shared/lock-authors';
@@ -45,6 +49,35 @@ function requireTransferAccess(auth: RequestContext['auth']) {
       throw new UnauthenticatedError('MFA_REQUIRED');
     throw new ForbiddenError();
   }
+}
+
+export async function readCandidateTransferOptions(
+  ctx: RequestContext,
+  rawId: string,
+): Promise<CandidateTransferOptions> {
+  requireTransferAccess(ctx.auth);
+  const id = uuidOf(rawId);
+  if (!id) throw new NotFoundError();
+  const row = await findCandidateTransferState(
+    ctx.db,
+    id,
+    candidateTransferScopes(ctx.auth),
+  );
+  if (!row) throw new NotFoundError();
+  if (!row.canTransfer) throw new ForbiddenError();
+  const verticals = await findOtherVerticals(ctx.db, row.verticalId);
+  const owners = await findEligibleSourcers(
+    ctx.db,
+    verticals.map((item) => item.id),
+  );
+  return {
+    verticals: verticals.map((item) => ({
+      ...item,
+      owners: owners
+        .filter((owner) => owner.verticalId === item.id)
+        .map(({ id: ownerId, fullName }) => ({ id: ownerId, fullName })),
+    })),
+  };
 }
 
 export async function transferCandidate(
