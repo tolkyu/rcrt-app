@@ -56,6 +56,7 @@ test.describe('Select [UI-F3]', () => {
     await openGallery(page);
     await tabAfter(page, section(page).getByRole('heading', { level: 2 }));
     const first = field(page, t.placeholderLabel);
+    await expect(first).toHaveAttribute('data-state', 'closed');
     await expect(first).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(popup(page)).toBeVisible();
@@ -75,6 +76,33 @@ test.describe('Select [UI-F3]', () => {
     await expect(popup(page)).toHaveCount(0);
     await expect(first).toBeFocused();
     await expect(first).toContainText(t.crypto);
+  });
+
+  test('keyboard: Enter pressed while the list chunk is still loading opens the list once it arrives', async ({
+    page,
+  }) => {
+    await openGallery(page);
+    let requested = false;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      (url) => url.pathname.includes('select-content'),
+      async (route) => {
+        requested = true;
+        await gate;
+        await route.continue();
+      },
+    );
+    await tabAfter(page, section(page).getByRole('heading', { level: 2 }));
+    const first = field(page, t.placeholderLabel);
+    await expect.poll(() => requested).toBe(true);
+    await expect(first).toBeFocused();
+    await expect(first).not.toHaveAttribute('data-state', /.*/);
+    await page.keyboard.press('Enter');
+    release();
+    await expect(popup(page)).toBeVisible();
   });
 
   test('«Усі» selects the empty value and the trigger shows it', async ({
