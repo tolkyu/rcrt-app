@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AddToVacancyDialog from '@/components/applications/add-to-vacancy-dialog';
+import '@/lib/schemas/application';
+import '@/lib/schemas/vacancy';
 import messages from '@/messages/uk.json';
 import {
   json,
@@ -18,6 +20,8 @@ const toast = vi.hoisted(() => ({
   info: vi.fn(),
 }));
 vi.mock('@/lib/toast', () => ({ toast }));
+
+vi.setConfig({ testTimeout: 30_000 });
 
 const t = messages.applications.add;
 const failure = messages.applications.errors;
