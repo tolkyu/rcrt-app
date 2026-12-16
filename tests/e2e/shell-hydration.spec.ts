@@ -10,7 +10,6 @@ const selector = (page: Page) =>
     name: new RegExp(`^${messages.shell.verticalFilter.split('{name}')[0]}`),
   });
 
-// The call form is in the selector code only; the message bundle carries `"verticalFilter":` and the menu chunk `verticalFilterTitle`.
 const SELECTOR_CHUNK = '("verticalFilter",';
 
 test('a transient header chunk failure exposes retry and retry restores the real vacancy filter [D150]', async ({
@@ -115,4 +114,51 @@ test('the header vertical selector is a button only once its code can answer a p
   } finally {
     release();
   }
+});
+
+test.describe('phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('shell controls are disabled, undimmed and in place until scripts hydrate, then answer the first press [PERF-04]', async ({
+    page,
+  }) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/_next/static/chunks/**', async (route) => {
+      if (route.request().resourceType() === 'script') await gate;
+      await route.continue().catch(() => undefined);
+    });
+    try {
+      await page.goto('/profile', { waitUntil: 'commit' });
+      const more = page.getByRole('button', {
+        name: messages.shell.more,
+        exact: true,
+      });
+      const userMenu = page.getByRole('button', {
+        name: messages.shell.userMenu,
+      });
+      await expect(more).toBeVisible();
+      await expect(more).toBeDisabled();
+      await expect(userMenu).toBeDisabled();
+      await expect(userMenu).toHaveCSS('opacity', '1');
+      await expect(more).toHaveCSS('display', 'flex');
+      const before = await more.boundingBox();
+      release();
+      await expect(more).toBeEnabled();
+      expect(await more.boundingBox()).toEqual(before);
+      await more.click();
+      const sheet = page.getByRole('dialog', {
+        name: messages.shell.moreTitle,
+      });
+      await expect(sheet).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(sheet).toHaveCount(0);
+      await expect(more).toBeFocused();
+    } finally {
+      release();
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+    }
+  });
 });

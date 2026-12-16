@@ -1,44 +1,45 @@
 'use client';
 
-import { Ellipsis, LogOut } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetTitle,
-  SheetTrigger,
 } from '@/components/ui/sheet';
 import { isActivePath, type NavItem } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 import { useLogout } from './use-logout';
 
-const slotClass =
-  'active:bg-surface-muted flex min-h-11 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 text-xs font-medium';
-
-export function MoreNavigation({ items }: { items: readonly NavItem[] }) {
+export function MoreSheet({
+  items,
+  open,
+  onOpenChange,
+  onFocusTrigger,
+}: {
+  items: readonly NavItem[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onFocusTrigger: () => void;
+}) {
   const t = useTranslations('shell');
   const tNav = useTranslations('nav');
   const tCommon = useTranslations('common');
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
   const logout = useLogout();
-  const moreActive = items.some((item) => isActivePath(pathname, item.href));
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger
-        className={cn(
-          slotClass,
-          moreActive ? 'text-link' : 'text-muted-foreground',
-        )}
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="bottom"
+        closeLabel={tCommon('close')}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          onFocusTrigger();
+        }}
       >
-        <Ellipsis className="size-5" aria-hidden="true" />
-        <span>{t('more')}</span>
-      </SheetTrigger>
-      <SheetContent side="bottom" closeLabel={tCommon('close')}>
         <div className="bg-border mx-auto mt-2 h-1 w-10 rounded-full" />
         <div className="px-5 pt-2">
           <SheetTitle>{t('moreTitle')}</SheetTitle>
@@ -55,7 +56,7 @@ export function MoreNavigation({ items }: { items: readonly NavItem[] }) {
                 <Link
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
-                  onClick={() => setOpen(false)}
+                  onClick={() => onOpenChange(false)}
                   className={cn(
                     'flex min-h-12 items-center gap-3 rounded-lg px-3 text-base font-medium',
                     active

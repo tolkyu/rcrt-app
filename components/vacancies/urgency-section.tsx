@@ -1,22 +1,23 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
+import { Suspense, useLayoutEffect, useRef, type ComponentProps } from 'react';
 import { FormField } from '@/components/ui/form-field';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
+import { useLoadedComponent } from '@/lib/use-loaded-component';
+import type UrgencyToggleComponent from './urgency-toggle';
 
-const UrgencyToggle = lazy(() => import('./urgency-toggle'));
+const loadToggle = () =>
+  import('./urgency-toggle').then((module) => module.default);
 
-/** Same outer size as the real control (4 px padding around a 44 px, md 40 px, item), so the section does not jump when the chunk arrives. */
 const ControlPlaceholder = () => (
   <span
     aria-hidden="true"
-    className="bg-surface-muted block h-13 rounded-xl md:h-12"
+    className="bg-surface-muted box-content block h-13 rounded-xl border border-transparent md:h-12"
   />
 );
 
-/** Without the chunk the section still says why there is no control. */
 function Unavailable() {
   const t = useTranslations('vacancies.urgency');
   return (
@@ -26,11 +27,19 @@ function Unavailable() {
   );
 }
 
-/**
- * «Терміновість» of the card and the preview (VAC-08-2). The caller renders it only when `canChangeUrgency` is true, a synchronous
- * server decision, so nothing loads for anyone else. Heading, label and helper are static; only the control is lazy.
- * `onRemoved` (stable) fires when the section unmounts while focus is inside it, so the caller can place focus instead of leaving it on `<body>`.
- */
+function UrgencyControl(props: ComponentProps<typeof UrgencyToggleComponent>) {
+  const { Component: UrgencyToggle, failed } = useLoadedComponent(loadToggle);
+  if (failed) return <Unavailable />;
+  if (!UrgencyToggle) return <ControlPlaceholder />;
+  return (
+    <LoadBoundary fallback={<Unavailable />}>
+      <Suspense fallback={<ControlPlaceholder />}>
+        <UrgencyToggle {...props} />
+      </Suspense>
+    </LoadBoundary>
+  );
+}
+
 export function UrgencySection({
   vacancy,
   preview,
@@ -44,7 +53,6 @@ export function UrgencySection({
 }) {
   const t = useTranslations('vacancies.urgency');
   const sectionRef = useRef<HTMLElement>(null);
-  // A layout cleanup runs before the node leaves the DOM, so the focus is still readable.
   useLayoutEffect(() => {
     const section = sectionRef.current;
     return () => {
@@ -67,11 +75,7 @@ export function UrgencySection({
         hint={t('hint')}
       >
         {(controlProps) => (
-          <LoadBoundary fallback={<Unavailable />}>
-            <Suspense fallback={<ControlPlaceholder />}>
-              <UrgencyToggle vacancy={vacancy} controlProps={controlProps} />
-            </Suspense>
-          </LoadBoundary>
+          <UrgencyControl vacancy={vacancy} controlProps={controlProps} />
         )}
       </FormField>
     </section>
