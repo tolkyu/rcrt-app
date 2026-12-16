@@ -1,6 +1,12 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
+@custom-variant disabled {
+  &:is([disabled], :disabled:not([data-hydration-gate]:disabled *)) {
+    @slot;
+  }
+}
+
 @custom-variant positions-pane {
   @media (width < 48rem) and (height >= 20rem) {
     @slot;

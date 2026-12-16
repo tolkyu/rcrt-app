@@ -19,6 +19,8 @@ import {
   useState,
 } from 'react';
 import type * as ReactModule from 'react';
+import type { ComponentType } from 'react';
+import type * as LoadedComponentModule from '@/lib/use-loaded-component';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RichTextEditorProps } from '@/components/rich-text/rich-text-editor';
 import { RichTextEditor } from '@/components/rich-text/rich-text-editor';
@@ -39,6 +41,7 @@ const state = vi.hoisted(() => ({
   failRuntimeImports: false,
   runtimeImport: null as Promise<void> | null,
   outerPromise: null as Promise<void> | null,
+  wrappers: new Map<unknown, unknown>(),
   runtime: {} as Record<string, Availability>,
   promises: {} as Record<string, Promise<void>>,
   invalidInitial: false,
@@ -48,10 +51,6 @@ vi.mock('react', async (original) => {
   const actual = await original<typeof ReactModule>();
   const lazy: typeof actual.lazy = (load) =>
     actual.lazy(async () => {
-      if (String(load).includes('vacancy-form-content')) {
-        if (state.outerPromise) await state.outerPromise;
-        if (state.outer === 'failed') throw new Error('Outer chunk failed');
-      }
       if (String(load).includes('rich-text-editor-runtime')) {
         if (state.runtimeImport) await state.runtimeImport;
         if (state.failRuntimeImports) throw new Error('Runtime import failed');
@@ -59,6 +58,26 @@ vi.mock('react', async (original) => {
       return load();
     });
   return { ...actual, lazy };
+});
+vi.mock('@/lib/use-loaded-component', async (original) => {
+  const actual = await original<typeof LoadedComponentModule>();
+  const useLoadedComponent: typeof actual.useLoadedComponent = <Props>(
+    load: () => Promise<ComponentType<Props>>,
+  ) => {
+    if (!String(load).includes('vacancy-form-content'))
+      return actual.useLoadedComponent(load);
+    let held = state.wrappers.get(load) as typeof load | undefined;
+    if (!held) {
+      held = async () => {
+        if (state.outerPromise) await state.outerPromise;
+        if (state.outer === 'failed') throw new Error('Outer chunk failed');
+        return load();
+      };
+      state.wrappers.set(load, held);
+    }
+    return actual.useLoadedComponent(held);
+  };
+  return { useLoadedComponent };
 });
 vi.mock('next/navigation', () => ({
   useRouter: () => state.router,
@@ -215,6 +234,7 @@ beforeEach(() => {
   state.runtimeImport = null;
   state.outer = 'available';
   state.outerPromise = null;
+  state.wrappers.clear();
   state.runtime = {};
   state.promises = {};
   state.invalidInitial = false;
