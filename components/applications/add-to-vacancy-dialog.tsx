@@ -26,6 +26,7 @@ import { queryKeys } from '@/lib/query-keys';
 import type { VacancySummary } from '@/lib/schemas/vacancy';
 import { VACANCY_SEARCH_MAX } from '@/lib/vacancy-filters';
 import { cn } from '@/lib/utils';
+import { OwnerPicker } from './owner-picker';
 import { useVacancyPickerSearch } from './use-vacancy-picker-search';
 
 export interface AddToVacancyCandidate {
@@ -98,6 +99,7 @@ export default function AddToVacancyDialog({
   const tCommon = useTranslations('common');
   const queryClient = useQueryClient();
   const [added, setAdded] = useState(false);
+  const [choosing, setChoosing] = useState<VacancySummary | null>(null);
   const { text, setText, search } = useVacancyPickerSearch();
   const q = search.kind === 'READY' ? search.q : null;
   const browsing = search.kind !== 'TOO_SHORT';
@@ -135,20 +137,40 @@ export default function AddToVacancyDialog({
       ]),
   });
 
-  const pick = async (vacancy: VacancySummary) => {
+  const pick = async (vacancy: VacancySummary, ownerId?: string) => {
     const result = await add(
-      { vacancyId: vacancy.id, candidateId: candidate.id },
+      {
+        vacancyId: vacancy.id,
+        candidateId: candidate.id,
+        ...(ownerId ? { ownerId } : {}),
+      },
       `${vacancy.number} · ${vacancy.title}`,
     );
     if (result === 'added') {
       setAdded(true);
       onAdded();
     } else if (result === 'closed') onClose();
-    else if (result) void list.refetch();
+    else if (result === 'owner') setChoosing(vacancy);
+    else if (result) {
+      if (result === 'refresh') setChoosing(null);
+      void list.refetch();
+    }
   };
 
   let body;
-  if (!browsing)
+  if (choosing)
+    body = (
+      <OwnerPicker
+        candidateId={candidate.id}
+        pendingOwnerId={pending?.ownerId ?? null}
+        locked={added || pending !== null}
+        onPick={(ownerId) =>
+          void pick(choosing, ownerId).catch(() => undefined)
+        }
+        onBack={() => setChoosing(null)}
+      />
+    );
+  else if (!browsing)
     body = (
       <p role="status" className="text-muted-foreground text-sm">
         {t('hint')}
@@ -231,15 +253,17 @@ export default function AddToVacancyDialog({
           </DialogDescription>
         </div>
         <div className="-m-1 flex min-h-0 flex-col gap-4 overflow-y-auto p-1">
-          <Input
-            type="search"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            aria-label={t('search')}
-            placeholder={t('search')}
-            autoComplete="off"
-            maxLength={VACANCY_SEARCH_MAX}
-          />
+          {!choosing && (
+            <Input
+              type="search"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              aria-label={t('search')}
+              placeholder={t('search')}
+              autoComplete="off"
+              maxLength={VACANCY_SEARCH_MAX}
+            />
+          )}
           {body}
         </div>
         <DialogFooter>

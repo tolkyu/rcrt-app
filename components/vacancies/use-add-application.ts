@@ -1,27 +1,34 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import {
   addToVacancyRequest,
   classifyAddFailure,
   type AddFailure,
 } from '@/lib/application-add';
+import { queryKeys } from '@/lib/query-keys';
 import { toast } from '@/lib/toast';
 import { useSubmissionLock } from './use-submission-lock';
 
-export type AddResult = 'added' | 'refresh' | 'closed' | 'stay';
+export type AddResult = 'added' | 'refresh' | 'closed' | 'owner' | 'stay';
 
-const REFRESH: readonly AddFailure[] = ['inGroup', 'mismatch'];
+const REFRESH: readonly AddFailure[] = [
+  'inGroup',
+  'mismatch',
+  'ownerNotAllowed',
+];
 const CLOSED: readonly AddFailure[] = ['notOpen', 'forbidden', 'gone'];
 
 export interface AddApplicationTexts {
   readonly added: string;
-  readonly failure: (failure: AddFailure) => string;
+  readonly failure: (failure: Exclude<AddFailure, 'ownerRequired'>) => string;
 }
 
 export interface AddTarget {
   readonly vacancyId: string;
   readonly candidateId: string;
+  readonly ownerId?: string;
 }
 
 export function useAddApplication({
@@ -35,6 +42,7 @@ export function useAddApplication({
 }) {
   const { mountedRef, busyRef, tryLock } = useSubmissionLock();
   const keys = useRef(new Map<string, string>());
+  const queryClient = useQueryClient();
   const [pending, setPending] = useState<AddTarget | null>(null);
 
   const add = async (
@@ -43,11 +51,16 @@ export function useAddApplication({
   ): Promise<AddResult | null> => {
     if (!tryLock()) return null;
     setPending(target);
-    const slot = `${target.vacancyId}:${target.candidateId}`;
+    const slot = `${target.vacancyId}:${target.candidateId}:${target.ownerId ?? ''}`;
     const key = keys.current.get(slot) ?? crypto.randomUUID();
     keys.current.set(slot, key);
     try {
-      await addToVacancyRequest(target.vacancyId, target.candidateId, key);
+      await addToVacancyRequest(
+        target.vacancyId,
+        target.candidateId,
+        key,
+        target.ownerId,
+      );
       keys.current.delete(slot);
       if (mountedRef.current)
         toast.success(texts.added, { description: label, id: toastId });
@@ -56,8 +69,15 @@ export function useAddApplication({
     } catch (error) {
       const failure = classifyAddFailure(error);
       if (failure !== 'network') keys.current.delete(slot);
+      if (failure === 'ownerRequired') return 'owner';
       if (mountedRef.current)
         toast.error(texts.failure(failure), { id: toastId });
+      if (failure === 'ownerNotEligible') {
+        await queryClient.invalidateQueries({
+          queryKey: queryKeys.applicationOwners(target.candidateId),
+        });
+        return 'owner';
+      }
       if (CLOSED.includes(failure)) {
         await refresh(target);
         return 'closed';

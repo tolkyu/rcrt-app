@@ -3,7 +3,8 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Search, UserPlus, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { OwnerPicker } from '@/components/applications/owner-picker';
 import { useCandidateSearch } from '@/components/candidates/use-candidate-search';
 import { EmptyState } from '@/components/states/empty-state';
 import { SectionError } from '@/components/states/section-error';
@@ -78,20 +79,37 @@ export default function VacancyPoolDialog({
     ...vacancyPoolQuery(vacancy.id, q),
     enabled: browsing,
   });
-  const { pendingId, add } = useAddFromPool(vacancy.id);
+  const { pendingId, pendingOwnerId, add } = useAddFromPool(vacancy.id);
+  const [choosing, setChoosing] = useState<VacancyPoolItem | null>(null);
   const items = useMemo(
     () => list.data?.pages.flatMap((page) => page.items),
     [list.data],
   );
 
-  const pick = async (item: VacancyPoolItem) => {
-    const result = await add(item.id, item.fullName);
+  const pick = async (item: VacancyPoolItem, ownerId?: string) => {
+    const result = await add(item.id, item.fullName, ownerId);
     if (result === 'closed') onClose('closed');
-    else if (result) void list.refetch();
+    else if (result === 'owner') setChoosing(item);
+    else if (result) {
+      if (result !== 'stay') setChoosing(null);
+      void list.refetch();
+    }
   };
 
   let body;
-  if (!browsing)
+  if (choosing)
+    body = (
+      <OwnerPicker
+        candidateId={choosing.id}
+        pendingOwnerId={pendingOwnerId}
+        locked={pendingId !== null}
+        onPick={(ownerId) =>
+          void pick(choosing, ownerId).catch(() => undefined)
+        }
+        onBack={() => setChoosing(null)}
+      />
+    );
+  else if (!browsing)
     body = (
       <p role="status" className="text-muted-foreground text-sm">
         {t('hint')}
@@ -174,7 +192,9 @@ export default function VacancyPoolDialog({
         </Button>
       }
     >
-      <div className="flex flex-col gap-1">
+      {choosing ? (
+        <p className="text-sm font-medium">{choosing.fullName}</p>
+      ) : (
         <Input
           type="search"
           value={search.text}
@@ -184,7 +204,7 @@ export default function VacancyPoolDialog({
           autoComplete="off"
           maxLength={CANDIDATE_SEARCH_MAX}
         />
-      </div>
+      )}
       {body}
     </TeamDialogShell>
   );

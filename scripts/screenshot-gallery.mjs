@@ -2405,6 +2405,26 @@ groups2.push({
   })),
 });
 
+groups2.push({
+  screen: 'Додати до вакансії — вибір відповідального',
+  role: 'Рекрутер',
+  roles: ['Рекрутер'],
+  states: [
+    {
+      file: '114-recruiter-candidate-card-add-to-vacancy-owner',
+      label: 'рекрутер',
+      dir: VAC,
+      heading: 'Вибір рекрутера, коли відповідального не визначено',
+      variants: [
+        'desktop-light',
+        'desktop-dark',
+        'mobile-light',
+        'mobile-dark',
+      ],
+    },
+  ],
+});
+
 mkdirSync('screenshots/latest', { recursive: true });
 groups2.push({
   screen: 'Кандидати — фото на картці',

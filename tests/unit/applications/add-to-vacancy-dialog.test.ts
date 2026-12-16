@@ -24,6 +24,7 @@ vi.mock('@/lib/toast', () => ({ toast }));
 vi.setConfig({ testTimeout: 30_000 });
 
 const t = messages.applications.add;
+const ownerText = messages.applications.owner;
 const failure = messages.applications.errors;
 const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -71,6 +72,7 @@ interface Sent {
 let sent: Sent[];
 let onList: (path: string) => Response;
 let onAdd: () => Response;
+let onOwners: () => Response;
 const onClose = vi.fn();
 const onAdded = vi.fn();
 
@@ -86,6 +88,13 @@ beforeEach(() => {
       prevCursor: null,
     });
   onAdd = () => json(created, 201);
+  onOwners = () =>
+    json({
+      items: [
+        { id: uuid(901), fullName: 'Андрій Бондар' },
+        { id: uuid(902), fullName: 'Марія Коваль' },
+      ],
+    });
   vi.stubGlobal(
     'fetch',
     vi.fn<typeof fetch>((input, init) => {
@@ -102,6 +111,8 @@ beforeEach(() => {
       });
       if (path.startsWith('/vacancies?')) return Promise.resolve(onList(path));
       if (path === '/applications') return Promise.resolve(onAdd());
+      if (path === `/candidates/${CANDIDATE.id}/application-owners`)
+        return Promise.resolve(onOwners());
       return Promise.resolve(problem(500, 'INTERNAL'));
     }),
   );
@@ -240,7 +251,6 @@ describe('add to vacancy dialog [STORY-CAND-03-1, CAND-03, D81, D97]', () => {
   });
 
   it.each([
-    [400, 'OWNER_NOT_ELIGIBLE', 'ownerRequired'],
     [429, 'RATE_LIMITED', 'rateLimited'],
     [500, 'INTERNAL', 'failed'],
   ] as const)('stays open on %s', async (status, code, key) => {
@@ -279,5 +289,99 @@ describe('add to vacancy dialog [STORY-CAND-03-1, CAND-03, D81, D97]', () => {
     onList = () => problem(500, 'INTERNAL');
     mount();
     await screen.findByRole('alert');
+  });
+});
+
+const ownerNeeded = () =>
+  problem(400, 'VALIDATION_FAILED', [
+    { path: 'body.ownerId', code: 'required' },
+  ]);
+const pickButton = (name: string) =>
+  screen.getByRole('button', {
+    name: ownerText.pickLabel.replace('{name}', name),
+  });
+const openPicker = async () => {
+  onAdd = ownerNeeded;
+  await addFirst();
+  await screen.findByText('Андрій Бондар');
+};
+
+describe('owner choice in the add dialog [STORY-CAND-03-1, D142, D148]', () => {
+  it('asks for the owner without an error toast and adds with the chosen one under a new key', async () => {
+    await openPicker();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    onAdd = () => json(created, 201);
+    await userEvent.click(pickButton('Марія Коваль'));
+    await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
+    expect(addCalls()[1]?.body).toEqual({
+      candidateId: CANDIDATE.id,
+      vacancyId: uuid(1),
+      ownerId: uuid(902),
+    });
+    expect(addCalls()[1]?.key).not.toBe(addCalls()[0]?.key);
+  });
+
+  it('reloads the recruiters when the chosen one is no longer eligible', async () => {
+    await openPicker();
+    onAdd = () => problem(400, 'OWNER_NOT_ELIGIBLE');
+    onOwners = () =>
+      json({ items: [{ id: uuid(901), fullName: 'Андрій Бондар' }] });
+    await userEvent.click(pickButton('Марія Коваль'));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        failure.ownerNotEligible,
+        expect.anything(),
+      ),
+    );
+    await waitFor(() => expect(screen.queryByText('Марія Коваль')).toBeNull());
+    expect(screen.getByText('Андрій Бондар')).toBeTruthy();
+    expect(onAdded).not.toHaveBeenCalled();
+  });
+
+  it('returns to the vacancies when an owner is already determined', async () => {
+    await openPicker();
+    onAdd = () =>
+      problem(400, 'VALIDATION_FAILED', [
+        { path: 'body.ownerId', code: 'not_allowed' },
+      ]);
+    await userEvent.click(pickButton('Марія Коваль'));
+    await screen.findByText('Дизайнер');
+    expect(toast.error).toHaveBeenCalledWith(
+      failure.ownerNotAllowed,
+      expect.anything(),
+    );
+  });
+
+  it('keeps the choice and the key on a lost connection', async () => {
+    await openPicker();
+    onAdd = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    await userEvent.click(pickButton('Марія Коваль'));
+    await waitFor(() => expect(addCalls()).toHaveLength(2));
+    onAdd = () => json(created, 201);
+    await userEvent.click(pickButton('Марія Коваль'));
+    await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
+    expect(addCalls()[2]?.key).toBe(addCalls()[1]?.key);
+  });
+
+  it('goes back without a second request', async () => {
+    await openPicker();
+    await userEvent.click(screen.getByRole('button', { name: ownerText.back }));
+    await screen.findByText('Дизайнер');
+    expect(addCalls()).toHaveLength(1);
+  });
+
+  it('shows the empty and the failed recruiter list', async () => {
+    onAdd = ownerNeeded;
+    onOwners = () => problem(403, 'FORBIDDEN');
+    await addFirst();
+    await screen.findByRole('alert');
+    onOwners = () => json({ items: [] });
+    await userEvent.click(
+      screen.getByRole('button', { name: messages.common.retry }),
+    );
+    await screen.findByText(ownerText.empty);
   });
 });

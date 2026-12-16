@@ -2,12 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { asc, eq } from 'drizzle-orm';
 import * as schema from '../../server/db/schema';
 import {
+  applicationOwnersSchema,
   applicationSchema,
   createApplicationSchema,
 } from '../../lib/schemas/application';
 import { createRouteFactory } from '../../server/http/define-route';
 import { createApiRegistry } from '../../server/http/openapi';
+import { candidateIdParamsSchema } from '../../lib/schemas/candidate-card';
 import { createApplication } from '../../server/services/application-create';
+import { listApplicationOwners } from '../../server/services/application-owners';
 import { TEST_APP_URL } from './auth-fakes';
 import type { createAuthFixture } from './auth-fixture';
 
@@ -251,5 +254,37 @@ export function createRoute(args: Args, identity: Identity) {
         body: JSON.stringify(body),
       }),
       { params: Promise.resolve({}) },
+    );
+}
+
+export function ownersRoute(args: Args, identity: Identity) {
+  const defineRoute = createRouteFactory({
+    db: () => args.ctx.db,
+    clock: args.ctx.clock,
+    appUrl: () => TEST_APP_URL,
+    registry: createApiRegistry(),
+    verifyIdentity: async () => identity,
+  });
+  const get = defineRoute(
+    {
+      method: 'GET',
+      path: '/candidates/{candidateId}/application-owners',
+      operationId: 'listApplicationOwners',
+      permission: 'application.read',
+      requireGrant: 'application.create',
+      summary: 'Owners',
+      tags: ['Applications'],
+      params: candidateIdParamsSchema,
+      response: applicationOwnersSchema,
+      errors: [404],
+    },
+    (ctx, { params }) => listApplicationOwners(ctx, params.candidateId),
+  );
+  return (candidateId: string) =>
+    get(
+      new Request(
+        `${TEST_APP_URL}/api/v1/candidates/${candidateId}/application-owners`,
+      ),
+      { params: Promise.resolve({ candidateId }) },
     );
 }

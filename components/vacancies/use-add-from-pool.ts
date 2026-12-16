@@ -29,7 +29,11 @@ export function useAddFromPool(vacancyId: string) {
   });
   return {
     pendingId: pending?.candidateId ?? null,
-    add: (candidateId: string, fullName: string) =>
-      add({ vacancyId, candidateId }, fullName),
+    pendingOwnerId: pending?.ownerId ?? null,
+    add: (candidateId: string, fullName: string, ownerId?: string) =>
+      add(
+        { vacancyId, candidateId, ...(ownerId ? { ownerId } : {}) },
+        fullName,
+      ),
   };
 }

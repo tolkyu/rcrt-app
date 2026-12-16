@@ -56,6 +56,19 @@ export async function lockReadableCandidate(
   return row ?? null;
 }
 
+export async function findReadableCandidateVertical(
+  db: DbExecutor,
+  scope: SQL,
+  candidateId: string,
+) {
+  const [row] = await db
+    .select({ verticalId: candidate.verticalId })
+    .from(candidate)
+    .where(and(eq(candidate.id, candidateId), scope))
+    .limit(1);
+  return row?.verticalId ?? null;
+}
+
 const addTargetColumns = {
   id: vacancy.id,
   verticalId: vacancy.verticalId,
