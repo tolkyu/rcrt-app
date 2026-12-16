@@ -670,5 +670,54 @@
         "code": "unrecognized_keys"
       }
     ]
+  },
+  {
+    "operation": "listApplicationOwners",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "listApplicationOwners",
+    "name": "Finance has no application access",
+    "as": "finance",
+    "params": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listApplicationOwners",
+    "name": "HR cannot add a candidate, so gets no recruiter list",
+    "as": "hr",
+    "params": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listApplicationOwners",
+    "name": "a candidate of another vertical is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "params": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listApplicationOwners",
+    "name": "the Head Recruiter gets the recruiters of the vertical",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c"
+    },
+    "status": 200
   }
 ]

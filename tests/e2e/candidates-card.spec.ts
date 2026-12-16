@@ -142,6 +142,86 @@ test.describe('recruiter1.gambling@demo adds to a vacancy from the card [STORY-C
   });
 });
 
+test.describe('recruiter1.gambling@demo chooses the owner when none is determined [STORY-CAND-03-1, D142]', () => {
+  test.use({ storageState: sessionFile('recruiter1.gambling@demo') });
+
+  test('lists the recruiters of the vertical and adds with the chosen one', async ({
+    page,
+  }, testInfo) => {
+    const sent: (string | undefined)[] = [];
+    await page.route(/\/api\/v1\/applications$/, async (route) => {
+      const body = route.request().postDataJSON() as {
+        candidateId: string;
+        vacancyId: string;
+        ownerId?: string;
+      };
+      sent.push(body.ownerId);
+      if (!body.ownerId)
+        return route.fulfill({
+          status: 400,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({
+            code: 'VALIDATION_FAILED',
+            errors: [{ path: 'body.ownerId', code: 'required' }],
+          }),
+        });
+      return route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: '00000000-0000-4000-8000-000000000501',
+          candidateId: body.candidateId,
+          vacancyId: body.vacancyId,
+          verticalId: '00000000-0000-4000-8000-000000000502',
+          positionId: null,
+          stage: 'NEW',
+          ownerId: body.ownerId,
+          sourcerId: '00000000-0000-4000-8000-000000000503',
+          sourceType: 'DIRECT',
+          version: 1,
+          stageEnteredAt: '2026-11-20T08:00:00.000Z',
+          createdAt: '2026-11-20T08:00:00.000Z',
+        }),
+      });
+    });
+    await openHydrated(page, `/candidates/${IHOR.id}`);
+    await page
+      .getByRole('button', {
+        name: messages.candidates.actions.addToVacancy,
+        exact: true,
+      })
+      .click();
+    const dialog = page.getByRole('dialog', {
+      name: messages.applications.add.title,
+    });
+    await dialog
+      .getByRole('button', { name: /^Додати кандидата до вакансії/ })
+      .first()
+      .click();
+    await expect(
+      dialog.getByRole('heading', { name: messages.applications.owner.title }),
+    ).toBeFocused();
+    await expect(
+      dialog.getByRole('radio', { name: 'Марія Шевченко' }),
+    ).toBeChecked();
+    const pick = dialog.getByRole('button', {
+      name: messages.applications.owner.pick,
+    });
+    await expect(pick).toBeVisible();
+    await expectTouchTarget(testInfo, pick);
+    await checkAccessibility(page, testInfo);
+    await shotBothThemes(
+      page,
+      testInfo,
+      '114-recruiter-candidate-card-add-to-vacancy-owner',
+    );
+    await pick.click();
+    await expect(dialog).toBeHidden();
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+});
+
 test.describe('hr@demo sees no add action on a card [STORY-CAND-03-1]', () => {
   test.use({ storageState: sessionFile('hr@demo') });
 

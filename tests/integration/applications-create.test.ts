@@ -17,6 +17,7 @@ import {
   applicationsOf,
   counts,
   createRoute,
+  ownersRoute,
   problem,
   world,
 } from '../support/application-world';
@@ -766,6 +767,64 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
         errors: [{ path: 'body.ownerId', code: 'not_allowed' }],
       });
       expect(await applicationsOf(args, plain)).toHaveLength(0);
+    });
+  });
+
+  it('lists exactly the recruiters the create accepts as owner, only to a role that may add in the vertical [D142, D148]', async () => {
+    await fixture.run(async (args) => {
+      const w = await world(args);
+      const verticalId = w.verticalId;
+      const named = await addUser(args, 'RECRUITER', verticalId);
+      const refused = [
+        await addUser(args, 'RECRUITER', verticalId, { activated: false }),
+        await addUser(args, 'RECRUITER', verticalId, { active: false }),
+        await addUser(args, 'HR', verticalId),
+        await addUser(args, 'RECRUITER', await addVertical(args)),
+      ];
+
+      const listed = await ownersRoute(args, w.head.identity)(w.candidateId);
+      expect(listed.status).toBe(200);
+      const { items, defaultOwnerId } = (await listed.json()) as {
+        items: { id: string; fullName: string }[];
+        defaultOwnerId: string | null;
+      };
+      expect(defaultOwnerId).toBe(w.head.id);
+      const admin = await addUser(args, 'ADMIN', null, { aal: 'aal2' });
+      const byAdmin = await ownersRoute(args, admin.identity)(w.candidateId);
+      expect(await byAdmin.json()).toMatchObject({ defaultOwnerId: null });
+      const ids = items.map((item) => item.id);
+      expect(ids).toEqual(
+        expect.arrayContaining([args.user.id, w.head.id, named.id]),
+      );
+      for (const user of refused) expect(ids).not.toContain(user.id);
+      expect(items.map((item) => Object.keys(item).sort())).toEqual(
+        items.map(() => ['fullName', 'id']),
+      );
+
+      for (const role of ['HR', 'TEAM_LEAD', 'HEAD_HR'] as const) {
+        const user = await addUser(args, role, verticalId);
+        const response = await ownersRoute(args, user.identity)(w.candidateId);
+        expect(response.status, role).toBe(403);
+        expect((await problem(response)).code).toBe('FORBIDDEN');
+      }
+      const finance = await addUser(args, 'FINANCE', null, { aal: 'aal2' });
+      expect(
+        (await ownersRoute(args, finance.identity)(w.candidateId)).status,
+      ).toBe(404);
+      const withoutTotp = await addUser(args, 'ADMIN', null);
+      const withheld = await ownersRoute(
+        args,
+        withoutTotp.identity,
+      )(w.candidateId);
+      expect(withheld.status).toBe(401);
+      expect((await problem(withheld)).code).toBe('MFA_REQUIRED');
+      const stranger = await addUser(args, 'RECRUITER', verticalId);
+      const hidden = await ownersRoute(args, stranger.identity)(w.candidateId);
+      expect(hidden.status).toBe(404);
+      expect((await problem(hidden)).code).toBe('NOT_FOUND');
+      expect(
+        (await ownersRoute(args, w.head.identity)(randomUUID())).status,
+      ).toBe(404);
     });
   });
 

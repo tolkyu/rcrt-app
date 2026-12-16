@@ -83,6 +83,13 @@ beforeEach(() => {
       if (path.endsWith('/pool-candidates'))
         return Promise.resolve(onPool(body as Record<string, unknown>));
       if (path === '/applications') return Promise.resolve(onAdd());
+      if (path.endsWith('/application-owners'))
+        return Promise.resolve(
+          json({
+            defaultOwnerId: uuid(902),
+            items: [{ id: uuid(902), fullName: 'Марія Коваль' }],
+          }),
+        );
       return Promise.resolve(problem(500, 'INTERNAL'));
     }),
   );
@@ -240,8 +247,11 @@ describe('pool picker on the vacancy card [STORY-CAND-03-3, CAND-03]', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('keeps the dialog and tells about the owner problem', async () => {
-    onAdd = () => problem(400, 'OWNER_NOT_ELIGIBLE');
+  it('asks for the owner and adds the pool candidate with the chosen one', async () => {
+    onAdd = () =>
+      problem(400, 'VALIDATION_FAILED', [
+        { path: 'body.ownerId', code: 'required' },
+      ]);
     mount(true);
     await open();
     await screen.findByText('Олена Шевчук');
@@ -250,13 +260,16 @@ describe('pool picker on the vacancy card [STORY-CAND-03-3, CAND-03]', () => {
         name: t.addLabel.replace('{name}', 'Олена Шевчук'),
       }),
     );
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(
-        t.failure.ownerRequired,
-        expect.anything(),
-      ),
-    );
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    const pick = await screen.findByRole('button', {
+      name: messages.applications.owner.pick,
+    });
+    expect(toast.error).not.toHaveBeenCalled();
+    onAdd = () => json(created(uuid(1)), 201);
+    await userEvent.click(pick);
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(
+      sent.filter((call) => call.path === '/applications')[1]?.body,
+    ).toEqual({ candidateId: uuid(1), vacancyId: ID, ownerId: uuid(902) });
   });
 
   it.each([

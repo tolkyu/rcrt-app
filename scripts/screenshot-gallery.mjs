@@ -2370,6 +2370,21 @@ groups2.push({
 });
 
 groups2.push({
+  screen: 'Запропонувати з резерву — вибір відповідального',
+  role: 'Керівник рекрутингу',
+  roles: ['Керівник рекрутингу'],
+  states: [
+    {
+      file: '115-head-recruiter-vacancy-pool-owner',
+      label: 'Керівник рекрутингу',
+      dir: VAC,
+      heading: 'Вибір рекрутера для кандидата з резерву',
+      variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+    },
+  ],
+});
+
+groups2.push({
   screen: 'Додати до вакансії після збереження',
   role: 'Рекрутер',
   roles: ['Рекрутер'],
@@ -2410,6 +2425,26 @@ groups2.push({
     heading,
     variants,
   })),
+});
+
+groups2.push({
+  screen: 'Додати до вакансії — вибір відповідального',
+  role: 'Рекрутер',
+  roles: ['Рекрутер'],
+  states: [
+    {
+      file: '114-recruiter-candidate-card-add-to-vacancy-owner',
+      label: 'рекрутер',
+      dir: VAC,
+      heading: 'Вибір рекрутера, коли відповідального не визначено',
+      variants: [
+        'desktop-light',
+        'desktop-dark',
+        'mobile-light',
+        'mobile-dark',
+      ],
+    },
+  ],
 });
 
 mkdirSync('screenshots/latest', { recursive: true });

@@ -8,6 +8,14 @@
 - CV preview (D170 unchanged): when `navigator.pdfViewerEnabled` is false (Chrome on Android), «Відкрити» opens the same signed URL in a new tab; a link older than 55 s is minted again and needs a second press.
 - Gaps: not checked on a real Android or iOS device; the pool spec failure was not reproduced in this session, the fix covers its first press; in one full local run of `tests/unit/shell` + `tests/unit/vacancies`, `applications-list` (2 cases, 5 s timeout) and `status-row-menu` «Admin on OPEN» failed under load and are not fixed; other lazy server-rendered sections (candidate card) are not gated.
 
+## CAND-03-1 owner choice in the add flows — 2026-12-16
+
+- When the sourcer and the «Відповідальний» are both not eligible, the card dialog, the after-save step and the pool picker show one shared recruiter picker (`components/applications/owner-picker.tsx`) and add with the chosen `ownerId`.
+- New read `GET /api/v1/candidates/{candidateId}/application-owners` (same readable-candidate scope and `application.create` grant as the create; 403 without the grant, 404 outside the scope). It uses the eligibility rule of the create.
+- The first answer without an owner is `VALIDATION_FAILED` with `body.ownerId: required`, not `OWNER_NOT_ELIGIBLE`; the client handles both and `not_allowed`.
+- Copy of the picker is proposed, the story has none.
+- D172: the acting user is preselected when eligible (`defaultOwnerId`), otherwise nobody. D173: a Recruiter who picks a colleague may not see that application afterwards. D174: the choice does not change the candidate «Відповідальний».
+
 ## STORY-CAND-01-4 photo on the candidate card header — 2026-12-16
 
 - Profile editors (D141) add, replace and remove the photo from the header avatar; a team lead sees it without a control. Lists keep initials.
