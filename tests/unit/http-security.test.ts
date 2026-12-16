@@ -87,6 +87,9 @@ describe('CSP', () => {
     );
     expect(csp).toContain("connect-src 'self' https://project.supabase.co;");
     expect(csp).toContain('frame-src https://project.supabase.co;');
+    expect(csp).toContain(
+      "img-src 'self' data: blob: https://project.supabase.co;",
+    );
     expect(csp).toContain("object-src 'none'");
   });
   it.each([undefined, '', 'not a url', 'javascript:alert(1)', 'ftp://host'])(

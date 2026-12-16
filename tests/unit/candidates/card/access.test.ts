@@ -83,6 +83,7 @@ const card = candidateCardSchema.parse({
   id: ID,
   publicNo: '1',
   version: 1,
+  photoFileId: null,
   canEdit: false,
   fullName: 'Private candidate',
   currentTitle: null,
