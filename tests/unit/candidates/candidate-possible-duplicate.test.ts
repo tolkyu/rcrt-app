@@ -70,16 +70,37 @@ describe('possible-duplicates request contract [CAND-02-2, D143]', () => {
     expect(
       possibleDuplicatesSchema.safeParse({
         items: Array.from({ length: POSSIBLE_DUPLICATE_LIMIT }, () => item),
+        exact: null,
       }).success,
     ).toBe(true);
     expect(
       possibleDuplicatesSchema.safeParse({
         items: Array.from({ length: POSSIBLE_DUPLICATE_LIMIT + 1 }, () => item),
+        exact: null,
       }).success,
     ).toBe(false);
     expect(
       possibleDuplicatesSchema.safeParse({
         items: [{ ...item, matchedOn: [] }],
+        exact: null,
+      }).success,
+    ).toBe(false);
+    expect(
+      possibleDuplicatesSchema.safeParse({
+        items: [],
+        exact: { match: 'VISIBLE', candidateId: item.id },
+      }).success,
+    ).toBe(true);
+    expect(
+      possibleDuplicatesSchema.safeParse({
+        items: [],
+        exact: { match: 'HIDDEN' },
+      }).success,
+    ).toBe(true);
+    expect(
+      possibleDuplicatesSchema.safeParse({
+        items: [],
+        exact: { match: 'VISIBLE' },
       }).success,
     ).toBe(false);
   });
