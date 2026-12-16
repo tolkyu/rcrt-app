@@ -1,5 +1,11 @@
 # PROGRESS
 
+## Dev-UI select keyboard flake and test database image — 2026-12-17
+
+- `select.spec.ts` keyboard case waits for the keyboard-focus swap to the Radix trigger before Enter; a new case holds the list chunk and pins Enter on the static trigger.
+- `docker-compose.test.yml` uses the same postgres image and digest as CI.
+- Gap: the CI failure (run 49905776006, both attempts, popup never visible) did not reproduce locally and the private reporter omits the error, so its cause is not proven.
+
 ## Stable flakes and CV preview without inline PDF — 2026-12-16
 
 - Dead first press (cause of the `vacancy-candidates.spec` and `vacancy-pool.spec` flakes): the server-rendered candidates section was enabled before its lazy boundary hydrated. Candidates and history now stay disabled until then (`components/ui/hydration-gate.tsx`, also used by the shell). Both specs: before 5 of 108 failed (`--repeat-each=3`, desktop + mobile), after 0 of 216 (two rounds).
