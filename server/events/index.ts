@@ -160,6 +160,10 @@ export const EVENT_PAYLOADS = {
     z.object({ mergedCandidateId: id }).strict(),
     z.object({ intoCandidateId: id }).strict(),
   ]),
+  'candidate.vertical_transferred': z
+    .object({ fromVerticalId: id, toVerticalId: id, newOwnerId: id })
+    .strict()
+    .refine((value) => value.fromVerticalId !== value.toVerticalId),
   'candidate.deleted': empty,
   'vacancy.deleted': empty,
   'position.created': empty,

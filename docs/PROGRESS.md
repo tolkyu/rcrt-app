@@ -7,7 +7,7 @@
 - CSP: `connect-src` and `frame-src` now include the Supabase origin (needed for the signed upload and the preview); security review needed.
 - Download names: the signed URL now encodes the name once, so Storage sends `filename` (ASCII, percent-encoded) and `filename*=UTF-8''` (RFC 6266); a non-ASCII name saves as is.
 - Security review of the branch: APPROVED, no blocking findings. `SUPABASE_URL` must be set in every Vercel environment, else CSP blocks upload and preview.
-- Open item (owner decision pending): STORY-CAND-01-3 line 220 «scripting off» is not enforced. The iframe is cross-origin with a 60 s signed URL, so residual risk is low. Fix options: CSP `sandbox` on the signed response through a proxy, or pdf.js with `enableScripting: false`. A bare `sandbox` attribute breaks the Chrome, Firefox and Safari PDF viewers.
+- Deferred to Phase 5 (D170): STORY-CAND-01-3 «scripting off» is not enforced. The preview stays a cross-origin iframe with a 60 s signed URL; fix there with CSP `sandbox` on the signed response or pdf.js with `enableScripting: false`. A bare `sandbox` attribute breaks the Chrome, Firefox and Safari PDF viewers.
 - Gaps: attachments and photo UI are out of scope; copy other than the story strings is proposed.
 
 ## CAND-01-1/02-2 form gaps: add to vacancy after save, exact duplicate before the panel — 2026-12-15
@@ -36,6 +36,14 @@
 - UI: «Запропонувати з резерву» in the «Кандидати» header, lazy dialog (chunk failure toast), debounced server search from 3 characters, «Показати ще», the dialog stays open after an add; the card list, counts, history, detail and candidate lists are invalidated; a 409 in-group race refreshes the picker. Vacancy card route 165.86 kB gzip (limit 180).
 - Plan test at PERF-01 volume: 3.6–9.3 ms and under 3 400 buffers for Head Recruiter and Recruiter, with and without a search.
 - Gaps: no owner chooser in the picker — when the sourcer and the candidate owner are both ineligible the server asks for an explicit owner (400 `OWNER_NOT_ELIGIBLE`) and the picker shows a message; no browser E2E of the add itself (it would change the shared seed; unit and integration tests cover it); the detail read does one more query when the vacancy is open and the viewer holds the add right.
+
+## CAND-06-1 transfer a candidate to another vertical — 2026-12-15
+
+- `POST /api/v1/candidates/{candidateId}/transfer` (STORY-CAND-06-1, D50, D144, D148): Admin at aal2, Head Recruiter of the current vertical, Head HR of the current vertical when the candidate reached Polygraph there (scope `V≥P`, a live application with `max_stage_reached ≥ POLYGRAPH`). Body `expectedVersion`, `toVerticalId`, `newOwnerId`, mandatory multi-line `reason`; `Idempotency-Key` replay checks the current rights again. No UI (readiness row 21).
+- One transaction under the candidate lock: vertical and owner change (sourcer unchanged, version +1), one `candidate_vertical_transfer` row, `candidate.vertical_transferred` stamped with the target vertical (reason in `entity_event_pii`) and one audit row. The event type joins `EVENT_PAYLOADS` (`fromVerticalId`, `toVerticalId`, `newOwnerId`).
+- Refusals: 403 Recruiter, HR and Team Lead; 404 Finance, the target vertical's heads, a Head HR before Polygraph; 401 `MFA_REQUIRED` for Admin at aal1; 400 same vertical, unknown vertical and `OWNER_NOT_ELIGIBLE` (the one `isEligibleSourcer` predicate); 409 `STALE_STATE` and `CANDIDATE_HAS_ACTIVE_APPLICATIONS`.
+- Migration `0033_candidate_transfer`: grants only (`INSERT` on `candidate_vertical_transfer`, `UPDATE (vertical_id, owner_id)` on `candidate`); the append-only trigger and the active-application guard from 0017 stay. Two grant-pinning tests were updated.
+- Gaps: the transfer dialog and the owner picker for Head HR (ADR-021 N-11: `id` and `name` of active Recruiters and Head Recruiters of the target vertical) are not built; the reason is stored but no reader renders it yet (ADR-021 N-2: Admin and heads of the new vertical); the D148 owner default for the next application is covered by the existing `chooseApplicationOwner` tests only.
 
 ## PERF-02 vacancy application list for a Recruiter — 2026-12-14
 
