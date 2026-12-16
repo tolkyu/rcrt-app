@@ -109,7 +109,6 @@ const DESCRIPTION = 'vacancy-content-description';
 const REQUIREMENTS = 'vacancy-content-requirements';
 const t = messages.vacancies.contentEdit;
 
-// Warm the lazy chunk so the first test does not race the default find timeout on a busy runner.
 beforeAll(() => import('@/components/vacancies/vacancy-form-content'));
 afterEach(cleanup);
 
@@ -130,6 +129,7 @@ async function mount(baseline: ContentDocs, disabled = false) {
     });
   const result = render(view(baseline));
   await screen.findByTestId(`type-${DESCRIPTION}`);
+  await act(async () => {});
   return {
     handleRef,
     onDirtyChange,

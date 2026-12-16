@@ -52,12 +52,14 @@ describe('delete baseline [ARCH-03, D164]', () => {
     ).toBe(false);
   });
 
-  it.each(['', 'forged', `${token}A`, `A${token.slice(1)}`])(
-    'refuses the malformed or tampered token %j',
-    (value) => {
-      expect(matchesDeleteBaseline(value, stored, binding, secret)).toBe(false);
-    },
-  );
+  it.each([
+    '',
+    'forged',
+    `${token}A`,
+    `${token.startsWith('A') ? 'B' : 'A'}${token.slice(1)}`,
+  ])('refuses the malformed or tampered token %j', (value) => {
+    expect(matchesDeleteBaseline(value, stored, binding, secret)).toBe(false);
+  });
 
   it('keeps one length and never repeats a token', () => {
     const empty = sealDeleteBaseline([], binding, secret);
