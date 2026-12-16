@@ -77,9 +77,12 @@ test.describe('head.recruiter.gambling@demo', () => {
     await expect(
       dialog.getByRole('heading', { name: messages.applications.owner.title }),
     ).toBeFocused();
-    const pick = dialog
-      .getByRole('button', { name: /^Обрати відповідальним/ })
-      .first();
+    await expect(
+      dialog.getByRole('radio', { name: 'Олена Мельник' }),
+    ).toBeChecked();
+    const pick = dialog.getByRole('button', {
+      name: messages.applications.owner.pick,
+    });
     await expect(pick).toBeVisible();
     await checkAccessibility(page, testInfo);
     await pick.click();

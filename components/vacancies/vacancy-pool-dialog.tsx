@@ -79,7 +79,7 @@ export default function VacancyPoolDialog({
     ...vacancyPoolQuery(vacancy.id, q),
     enabled: browsing,
   });
-  const { pendingId, pendingOwnerId, add } = useAddFromPool(vacancy.id);
+  const { pendingId, add } = useAddFromPool(vacancy.id);
   const [choosing, setChoosing] = useState<VacancyPoolItem | null>(null);
   const items = useMemo(
     () => list.data?.pages.flatMap((page) => page.items),
@@ -101,7 +101,7 @@ export default function VacancyPoolDialog({
     body = (
       <OwnerPicker
         candidateId={choosing.id}
-        pendingOwnerId={pendingOwnerId}
+        pending={pendingId !== null}
         locked={pendingId !== null}
         onPick={(ownerId) =>
           void pick(choosing, ownerId).catch(() => undefined)

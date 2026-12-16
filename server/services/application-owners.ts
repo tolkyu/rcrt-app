@@ -25,5 +25,9 @@ export async function listApplicationOwners(
   if (!verticalId) throw new NotFoundError();
   if (!addsApplicationsIn(ctx.auth, verticalId)) throw new ForbiddenError();
   const rows = await findEligibleSourcers(ctx.db, [verticalId]);
-  return { items: rows.map(({ id, fullName }) => ({ id, fullName })) };
+  const actorId = ctx.auth.userId;
+  return {
+    items: rows.map(({ id, fullName }) => ({ id, fullName })),
+    defaultOwnerId: rows.some((row) => row.id === actorId) ? actorId : null,
+  };
 }

@@ -90,6 +90,7 @@ beforeEach(() => {
   onAdd = () => json(created, 201);
   onOwners = () =>
     json({
+      defaultOwnerId: null,
       items: [
         { id: uuid(901), fullName: 'Андрій Бондар' },
         { id: uuid(902), fullName: 'Марія Коваль' },
@@ -296,10 +297,12 @@ const ownerNeeded = () =>
   problem(400, 'VALIDATION_FAILED', [
     { path: 'body.ownerId', code: 'required' },
   ]);
-const pickButton = (name: string) =>
-  screen.getByRole('button', {
-    name: ownerText.pickLabel.replace('{name}', name),
-  });
+const confirm = () => screen.getByRole('button', { name: ownerText.pick });
+const radio = (name: string) => screen.getByRole('radio', { name });
+const pickOwner = async (name: string) => {
+  await userEvent.click(radio(name));
+  await userEvent.click(confirm());
+};
 const openPicker = async () => {
   onAdd = ownerNeeded;
   await addFirst();
@@ -312,7 +315,7 @@ describe('owner choice in the add dialog [STORY-CAND-03-1, D142, D148]', () => {
     expect(toast.error).not.toHaveBeenCalled();
     expect(screen.queryByRole('searchbox')).toBeNull();
     onAdd = () => json(created, 201);
-    await userEvent.click(pickButton('Марія Коваль'));
+    await pickOwner('Марія Коваль');
     await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
     expect(addCalls()[1]?.body).toEqual({
       candidateId: CANDIDATE.id,
@@ -322,12 +325,43 @@ describe('owner choice in the add dialog [STORY-CAND-03-1, D142, D148]', () => {
     expect(addCalls()[1]?.key).not.toBe(addCalls()[0]?.key);
   });
 
+  it('preselects nobody when the acting user is not eligible [D172]', async () => {
+    await openPicker();
+    for (const owner of screen.getAllByRole('radio'))
+      expect(owner.getAttribute('aria-checked')).toBe('false');
+    expect(confirm().hasAttribute('disabled')).toBe(true);
+    await userEvent.click(confirm());
+    expect(addCalls()).toHaveLength(1);
+  });
+
+  it('preselects the acting user and keeps another choice over it [D172]', async () => {
+    onOwners = () =>
+      json({
+        defaultOwnerId: uuid(902),
+        items: [
+          { id: uuid(901), fullName: 'Андрій Бондар' },
+          { id: uuid(902), fullName: 'Марія Коваль' },
+        ],
+      });
+    onAdd = ownerNeeded;
+    await addFirst();
+    await screen.findByText('Андрій Бондар');
+    expect(radio('Марія Коваль').getAttribute('aria-checked')).toBe('true');
+    onAdd = () => json(created, 201);
+    await userEvent.click(confirm());
+    await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
+    expect(addCalls()[1]?.body).toMatchObject({ ownerId: uuid(902) });
+  });
+
   it('reloads the recruiters when the chosen one is no longer eligible', async () => {
     await openPicker();
     onAdd = () => problem(400, 'OWNER_NOT_ELIGIBLE');
     onOwners = () =>
-      json({ items: [{ id: uuid(901), fullName: 'Андрій Бондар' }] });
-    await userEvent.click(pickButton('Марія Коваль'));
+      json({
+        defaultOwnerId: null,
+        items: [{ id: uuid(901), fullName: 'Андрій Бондар' }],
+      });
+    await pickOwner('Марія Коваль');
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
         failure.ownerNotEligible,
@@ -345,7 +379,7 @@ describe('owner choice in the add dialog [STORY-CAND-03-1, D142, D148]', () => {
       problem(400, 'VALIDATION_FAILED', [
         { path: 'body.ownerId', code: 'not_allowed' },
       ]);
-    await userEvent.click(pickButton('Марія Коваль'));
+    await pickOwner('Марія Коваль');
     await screen.findByText('Дизайнер');
     expect(toast.error).toHaveBeenCalledWith(
       failure.ownerNotAllowed,
@@ -358,10 +392,10 @@ describe('owner choice in the add dialog [STORY-CAND-03-1, D142, D148]', () => {
     onAdd = () => {
       throw new TypeError('Failed to fetch');
     };
-    await userEvent.click(pickButton('Марія Коваль'));
+    await pickOwner('Марія Коваль');
     await waitFor(() => expect(addCalls()).toHaveLength(2));
     onAdd = () => json(created, 201);
-    await userEvent.click(pickButton('Марія Коваль'));
+    await pickOwner('Марія Коваль');
     await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
     expect(addCalls()[2]?.key).toBe(addCalls()[1]?.key);
   });
@@ -378,7 +412,7 @@ describe('owner choice in the add dialog [STORY-CAND-03-1, D142, D148]', () => {
     onOwners = () => problem(403, 'FORBIDDEN');
     await addFirst();
     await screen.findByRole('alert');
-    onOwners = () => json({ items: [] });
+    onOwners = () => json({ items: [], defaultOwnerId: null });
     await userEvent.click(
       screen.getByRole('button', { name: messages.common.retry }),
     );

@@ -75,11 +75,8 @@ test('captures the owner choice of the pool picker [SHOT-01..03, STORY-CAND-03-1
       })
       .click();
     await expect(
-      dialog
-        .getByRole('list', { name: messages.applications.owner.listLabel })
-        .getByRole('listitem')
-        .first(),
-    ).toBeVisible();
+      dialog.getByRole('radio', { name: 'Олена Мельник' }),
+    ).toBeChecked();
     await checkAccessibility(page, testInfo);
     await captureScreen(
       page,

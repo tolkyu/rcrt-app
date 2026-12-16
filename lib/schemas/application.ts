@@ -19,6 +19,7 @@ export type CreateApplicationInput = z.output<typeof createApplicationSchema>;
 export const applicationOwnersSchema = z
   .object({
     items: z.array(z.object({ id: z.uuid(), fullName: z.string() }).strict()),
+    defaultOwnerId: z.uuid().nullable(),
   })
   .strict();
 export type ApplicationOwners = z.output<typeof applicationOwnersSchema>;

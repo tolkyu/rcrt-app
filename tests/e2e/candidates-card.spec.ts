@@ -201,9 +201,12 @@ test.describe('recruiter1.gambling@demo chooses the owner when none is determine
     await expect(
       dialog.getByRole('heading', { name: messages.applications.owner.title }),
     ).toBeFocused();
-    const pick = dialog
-      .getByRole('button', { name: /^Обрати відповідальним/ })
-      .first();
+    await expect(
+      dialog.getByRole('radio', { name: 'Марія Шевченко' }),
+    ).toBeChecked();
+    const pick = dialog.getByRole('button', {
+      name: messages.applications.owner.pick,
+    });
     await expect(pick).toBeVisible();
     await expectTouchTarget(testInfo, pick);
     await checkAccessibility(page, testInfo);

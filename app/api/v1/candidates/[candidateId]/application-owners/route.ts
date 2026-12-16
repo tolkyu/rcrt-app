@@ -12,7 +12,7 @@ export const GET = defineRoute(
     permission: 'application.read',
     requireGrant: 'application.create',
     summary:
-      'Recruiters who may own a new application of the candidate: active, activated Recruiters and Head Recruiters of the candidate vertical, by name (D142, D148). 403 without the right to add in that vertical, 404 for a candidate the caller may not open',
+      'Recruiters who may own a new application of the candidate: active, activated Recruiters and Head Recruiters of the candidate vertical, by name (D142, D148); `defaultOwnerId` is the caller when the caller is in that list, else null (D172). 403 without the right to add in that vertical, 404 for a candidate the caller may not open',
     tags: ['Applications'],
     params: candidateIdParamsSchema,
     response: applicationOwnersSchema,

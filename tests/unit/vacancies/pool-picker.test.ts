@@ -85,7 +85,10 @@ beforeEach(() => {
       if (path === '/applications') return Promise.resolve(onAdd());
       if (path.endsWith('/application-owners'))
         return Promise.resolve(
-          json({ items: [{ id: uuid(902), fullName: 'Марія Коваль' }] }),
+          json({
+            defaultOwnerId: uuid(902),
+            items: [{ id: uuid(902), fullName: 'Марія Коваль' }],
+          }),
         );
       return Promise.resolve(problem(500, 'INTERNAL'));
     }),
@@ -258,10 +261,7 @@ describe('pool picker on the vacancy card [STORY-CAND-03-3, CAND-03]', () => {
       }),
     );
     const pick = await screen.findByRole('button', {
-      name: messages.applications.owner.pickLabel.replace(
-        '{name}',
-        'Марія Коваль',
-      ),
+      name: messages.applications.owner.pick,
     });
     expect(toast.error).not.toHaveBeenCalled();
     onAdd = () => json(created(uuid(1)), 201);

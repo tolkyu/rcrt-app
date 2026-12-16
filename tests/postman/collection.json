@@ -54860,7 +54860,7 @@
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
-                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"fullName\"],\"additionalProperties\":false}}},\"required\":[\"items\"],\"additionalProperties\":false}));"
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"fullName\"],\"additionalProperties\":false}},\"defaultOwnerId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"}},\"required\":[\"items\",\"defaultOwnerId\"],\"additionalProperties\":false}));"
                 ]
               }
             }

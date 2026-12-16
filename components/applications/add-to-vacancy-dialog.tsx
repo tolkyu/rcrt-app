@@ -162,7 +162,7 @@ export default function AddToVacancyDialog({
     body = (
       <OwnerPicker
         candidateId={candidate.id}
-        pendingOwnerId={pending?.ownerId ?? null}
+        pending={pending !== null}
         locked={added || pending !== null}
         onPick={(ownerId) =>
           void pick(choosing, ownerId).catch(() => undefined)

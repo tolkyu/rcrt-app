@@ -784,9 +784,14 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
 
       const listed = await ownersRoute(args, w.head.identity)(w.candidateId);
       expect(listed.status).toBe(200);
-      const { items } = (await listed.json()) as {
+      const { items, defaultOwnerId } = (await listed.json()) as {
         items: { id: string; fullName: string }[];
+        defaultOwnerId: string | null;
       };
+      expect(defaultOwnerId).toBe(w.head.id);
+      const admin = await addUser(args, 'ADMIN', null, { aal: 'aal2' });
+      const byAdmin = await ownersRoute(args, admin.identity)(w.candidateId);
+      expect(await byAdmin.json()).toMatchObject({ defaultOwnerId: null });
       const ids = items.map((item) => item.id);
       expect(ids).toEqual(
         expect.arrayContaining([args.user.id, w.head.id, named.id]),

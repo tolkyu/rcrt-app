@@ -6,6 +6,7 @@
 - New read `GET /api/v1/candidates/{candidateId}/application-owners` (same readable-candidate scope and `application.create` grant as the create; 403 without the grant, 404 outside the scope). It uses the eligibility rule of the create.
 - The first answer without an owner is `VALIDATION_FAILED` with `body.ownerId: required`, not `OWNER_NOT_ELIGIBLE`; the client handles both and `not_allowed`.
 - Copy of the picker is proposed, the story has none.
+- D172: the acting user is preselected when eligible (`defaultOwnerId`), otherwise nobody. D173: a Recruiter who picks a colleague may not see that application afterwards. D174: the choice does not change the candidate «Відповідальний».
 
 ## STORY-CAND-01-4 photo on the candidate card header — 2026-12-16
 

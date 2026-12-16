@@ -1,24 +1,25 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { UserCheck, Users } from 'lucide-react';
+import { UserPlus, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { EmptyState } from '@/components/states/empty-state';
 import { SectionError } from '@/components/states/section-error';
 import { Button } from '@/components/ui/button';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { applicationOwnersQuery } from '@/lib/queries/application-owners';
 
 export function OwnerPicker({
   candidateId,
-  pendingOwnerId,
+  pending,
   locked,
   onPick,
   onBack,
 }: {
   candidateId: string;
-  pendingOwnerId: string | null;
+  pending: boolean;
   locked: boolean;
   onPick: (ownerId: string) => void;
   onBack: () => void;
@@ -27,6 +28,12 @@ export function OwnerPicker({
   const heading = useRef<HTMLHeadingElement>(null);
   const owners = useQuery(applicationOwnersQuery(candidateId));
   useEffect(() => heading.current?.focus(), []);
+  const idPrefix = useId();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const eligible = (id: string | null) =>
+    owners.data?.items.some((owner) => owner.id === id) ? id : null;
+  const selected =
+    eligible(chosen) ?? eligible(owners.data?.defaultOwnerId ?? null);
 
   let body;
   if (!owners.data)
@@ -52,28 +59,33 @@ export function OwnerPicker({
     );
   else
     body = (
-      <ul aria-label={t('listLabel')} className="flex flex-col">
-        {owners.data.items.map((owner) => (
-          <li
-            key={owner.id}
-            className="border-border flex items-center gap-3 border-b py-2 last:border-b-0"
-          >
-            <span className="min-w-0 flex-1 truncate text-sm font-medium">
-              {owner.fullName}
-            </span>
-            <Button
-              variant="outline"
-              className="h-11 shrink-0"
-              disabled={locked}
-              aria-label={t('pickLabel', { name: owner.fullName })}
-              onClick={() => onPick(owner.id)}
-            >
-              <UserCheck aria-hidden="true" />
-              {pendingOwnerId === owner.id ? t('picking') : t('pick')}
-            </Button>
-          </li>
-        ))}
-      </ul>
+      <>
+        <RadioGroup
+          aria-label={t('listLabel')}
+          value={selected ?? ''}
+          onValueChange={setChosen}
+          disabled={locked}
+        >
+          {owners.data.items.map((owner) => (
+            <RadioGroupItem
+              key={owner.id}
+              id={`${idPrefix}-${owner.id}`}
+              value={owner.id}
+              label={owner.fullName}
+            />
+          ))}
+        </RadioGroup>
+        <Button
+          className="h-11 self-stretch"
+          disabled={locked || selected === null}
+          onClick={() => {
+            if (selected) onPick(selected);
+          }}
+        >
+          <UserPlus aria-hidden="true" />
+          {pending ? t('picking') : t('pick')}
+        </Button>
+      </>
     );
 
   return (
