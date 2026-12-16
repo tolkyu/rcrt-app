@@ -1,5 +1,13 @@
 # PROGRESS
 
+## Stable flakes and CV preview without inline PDF — 2026-12-16
+
+- Dead first press (cause of the `vacancy-candidates.spec` and `vacancy-pool.spec` flakes): the server-rendered candidates section was enabled before its lazy boundary hydrated. Candidates and history now stay disabled until then (`components/ui/hydration-gate.tsx`, also used by the shell). Both specs: before 5 of 108 failed (`--repeat-each=3`, desktop + mobile), after 0 of 216 (two rounds).
+- History page plan (PERF-02): candidate names are checked per row, not through a set over every application. 4 fresh databases: 54–121 ms → 18–31 ms, 21475 → 17079 shared buffers.
+- `vacancies-vertical-switcher` unit: the menu module loads before the cases. Under CPU load: 4 of 8 runs failed before, 0 of 8 after.
+- CV preview (D170 unchanged): when `navigator.pdfViewerEnabled` is false (Chrome on Android), «Відкрити» opens the same signed URL in a new tab; a link older than 55 s is minted again and needs a second press.
+- Gaps: not checked on a real Android or iOS device; the pool spec failure was not reproduced in this session, the fix covers its first press; in one full local run of `tests/unit/shell` + `tests/unit/vacancies`, `applications-list` (2 cases, 5 s timeout) and `status-row-menu` «Admin on OPEN» failed under load and are not fixed; other lazy server-rendered sections (candidate card) are not gated.
+
 ## STORY-CAND-01-4 photo on the candidate card header — 2026-12-16
 
 - Profile editors (D141) add, replace and remove the photo from the header avatar; a team lead sees it without a control. Lists keep initials.
