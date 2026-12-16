@@ -33,7 +33,7 @@ const shot = (page: Page, info: TestInfo, state: string, theme = 'light') =>
   captureScreen(
     page,
     info,
-    `96-candidate-photo-${state}-${viewportOf(info)}-${theme}.png`,
+    `113-candidate-photo-${state}-${viewportOf(info)}-${theme}.png`,
     'phase-2',
   );
 
