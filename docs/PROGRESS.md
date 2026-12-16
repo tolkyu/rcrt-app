@@ -1,5 +1,12 @@
 # PROGRESS
 
+## STORY-CAND-01-3 «Резюме» block on the candidate card — 2026-12-16
+
+- New `GET /api/v1/candidates/{candidateId}/files` (read scope + `candidate.file.read`, 404 outside it): ready CV versions, current first, `canUpload`, and the sanitized original file name (D169). No URL and no storage key.
+- UI: upload by button or drop (direct signed PUT), version list, «Завантажити» and lazy PDF preview with the URL minted on click, field errors, loading/empty/error states. The upload control shows only with `canUpload`. Candidate card initial JS 168.9 kB gzip (limit 180).
+- CSP: `connect-src` and `frame-src` now include the Supabase origin (needed for the signed upload and the preview); security review needed.
+- Gaps: the preview iframe is not sandboxed (Chrome blocks its PDF viewer in a sandbox), so «scripting off» is not enforced by the app; a non-ASCII download name arrives percent-encoded from Storage (existing URL endpoint); a Team Lead preview has no browser E2E (integration and unit tests cover the right); attachments and photo UI are out of scope; copy other than the story strings is proposed.
+
 ## STORY-UI-01-1 KPI row on «Головна» — 2026-12-15
 
 - New page `/home` («Головна», D145): only the KPI row, no deltas, no period selector; start pages unchanged (`landing: false`); Finance and roles without `application.read` get 404. `GET /api/v1/dashboard/kpi`, one SQL statement with four scalar subselects, RSC prefetch + hydration.

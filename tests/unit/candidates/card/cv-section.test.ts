@@ -296,11 +296,11 @@ describe('CV block of the candidate card [STORY-CAND-01-3]', () => {
     fireEvent.drop(screen.getByTestId('cv-dropzone'), {
       dataTransfer: { files: [pdf('c.pdf')] },
     });
-    expect(
-      fetchMock.mock.calls.filter(([url]) =>
-        String(url).includes('/upload-intents'),
-      ),
-    ).toHaveLength(1);
+    await waitFor(() =>
+      expect(
+        urls().filter((url) => url.includes('/upload-intents')),
+      ).toHaveLength(1),
+    );
     expect(
       (
         screen.getByRole('button', {

@@ -1,10 +1,7 @@
 import { ApiError, apiRequest } from '@/lib/api-client';
 import { CV_MAX_BYTES, CV_TYPES, cvExtension } from '@/lib/file-content';
-import {
-  fileCompleteResponseSchema,
-  fileUrlResponseSchema,
-  uploadIntentResponseSchema,
-} from '@/lib/schemas/candidate-file';
+
+const schemas = () => import('@/lib/schemas/candidate-file');
 
 export type CvFailure =
   | 'oneFile'
@@ -68,7 +65,7 @@ export async function uploadCv(candidateId: string, file: File) {
       size: file.size,
       mime,
     },
-    schema: uploadIntentResponseSchema,
+    schema: async () => (await schemas()).uploadIntentResponseSchema,
   });
   const sent = await fetch(intent.uploadUrl, {
     method: 'PUT',
@@ -80,7 +77,7 @@ export async function uploadCv(candidateId: string, file: File) {
   if (!sent.ok) throw new CvUploadError('failed');
   return apiRequest(`/files/${intent.fileId}/complete`, {
     method: 'POST',
-    schema: fileCompleteResponseSchema,
+    schema: async () => (await schemas()).fileCompleteResponseSchema,
   });
 }
 
@@ -90,6 +87,6 @@ export const mintCvUrl = (
   signal?: AbortSignal,
 ) =>
   apiRequest(`/files/${fileId}/url?disposition=${disposition}`, {
-    schema: fileUrlResponseSchema,
+    schema: async () => (await schemas()).fileUrlResponseSchema,
     ...(signal ? { signal } : {}),
   });
