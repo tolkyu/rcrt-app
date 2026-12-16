@@ -76,6 +76,8 @@ const buildCard = (id: string, fullName: string, applications: unknown[]) =>
     contacts: { email: 'a@example.com', phone: null, telegram: null },
     status: 'ACTIVE',
     canDelete: false,
+    verticalId: '00000000-0000-4000-8000-000000000002',
+    canAddToVacancy: false,
     applications,
   });
 const twoApps = [
@@ -155,6 +157,12 @@ function tree({
         states: messages.states,
         errors: messages.errors,
         form: messages.form,
+        applications: messages.applications,
+        vacancies: {
+          urgent: messages.vacancies.urgent,
+          urgentClosed: messages.vacancies.urgentClosed,
+          fromBot: messages.vacancies.fromBot,
+        },
       },
       children,
     }),
@@ -231,6 +239,43 @@ describe('candidate card view [CAND-04-2]', () => {
       await client.refetchQueries();
     });
     await waitFor(() => expect(link()).toBeNull());
+  });
+
+  it('offers «Додати до вакансії» only with canAddToVacancy, before the other actions, and opens the picker of the candidate vertical [STORY-CAND-03-1]', async () => {
+    const name = copy.actions.addToVacancy;
+    cards.set(
+      ID,
+      ok({
+        ...buildCard(ID, NAME, twoApps),
+        canEdit: true,
+        canDelete: true,
+        canAddToVacancy: true,
+      }),
+    );
+    mount();
+    await ready(NAME);
+    const add = screen.getByRole('button', { name });
+    const edit = screen.getByRole('link', { name: copy.actions.edit });
+    expect(add.parentElement).toBe(edit.parentElement);
+    expect(
+      add.compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(add);
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByRole('heading', {
+        name: messages.applications.add.title,
+      }),
+    ).toBeDefined();
+    await waitFor(() => expect(requests).toContain('/api/v1/vacancies'));
+  });
+
+  it('shows no add action without the server permission [STORY-CAND-03-1]', async () => {
+    mount();
+    await ready(NAME);
+    expect(
+      screen.queryByRole('button', { name: copy.actions.addToVacancy }),
+    ).toBeNull();
   });
 
   it('puts «Редагувати» before «Видалити» in the header actions [D159, D65]', async () => {
