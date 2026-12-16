@@ -130,7 +130,12 @@ async function addCandidate(
   return id;
 }
 
-async function addApplication(args: Args, candidateId: string, stage: Stage) {
+async function addApplication(
+  args: Args,
+  candidateId: string,
+  stage: Stage,
+  teamLeadId?: string,
+) {
   const now = args.ctx.clock.now();
   const [position] = await args.ctx.db
     .insert(schema.position)
@@ -151,6 +156,7 @@ async function addApplication(args: Args, candidateId: string, stage: Stage) {
       openedAt: now,
       createdBy: args.user.id,
       recruiterInitiated: true,
+      teamLeadId,
     })
     .returning({ id: schema.vacancy.id });
   const closed = stage === 'REJECTED';
@@ -164,6 +170,7 @@ async function addApplication(args: Args, candidateId: string, stage: Stage) {
     ownerId: args.user.id,
     sourcerId: args.user.id,
     sourceType: 'DIRECT',
+    teamLeadId,
     stageEnteredAt: now,
     lastActivityAt: now,
     ...(closed
@@ -570,6 +577,43 @@ describe('transfer options and the card flag [STORY-CAND-06-1, SEC-ADR-021 N-11]
       ).rejects.toMatchObject({ status: 404 });
       await expect(
         readCandidateTransferOptions(await as(args, lowAdmin), id),
+      ).rejects.toMatchObject({ status: 401, code: 'MFA_REQUIRED' });
+    });
+  });
+
+  it('gives no flag to the Team Lead who reads the card, and refuses the options', async () => {
+    await fixture.run(async (args) => {
+      const lead = await addUser(args, 'TEAM_LEAD', args.user.verticalId);
+      const id = await addCandidate(args);
+      await addApplication(args, id, 'REJECTED', lead.id);
+      const ctx = await as(args, lead);
+      expect((await getCandidateCard(ctx, id)).canTransfer).toBe(false);
+      await expect(readCandidateTransferOptions(ctx, id)).rejects.toMatchObject(
+        { status: 403 },
+      );
+    });
+  });
+
+  it.each(['TEAM_LEAD', 'FINANCE'] as const)(
+    'answers %s without a submitted candidate 404 on the card, so there is no flag',
+    async (role) => {
+      await fixture.run(async (args) => {
+        const actor = await addUser(args, role, args.user.verticalId);
+        const id = await addCandidate(args);
+        const ctx = await as(args, actor);
+        await expect(getCandidateCard(ctx, id)).rejects.toMatchObject({
+          status: 404,
+        });
+      });
+    },
+  );
+
+  it('gives Admin at aal1 no card and so no flag', async () => {
+    await fixture.run(async (args) => {
+      const actor = await addUser(args, 'ADMIN', args.user.verticalId);
+      const id = await addCandidate(args);
+      await expect(
+        getCandidateCard(await as(args, actor), id),
       ).rejects.toMatchObject({ status: 401, code: 'MFA_REQUIRED' });
     });
   });

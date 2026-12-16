@@ -237,6 +237,35 @@ describe('transfer dialog [STORY-CAND-06-1, CAND-06, D50]', () => {
     expect(screen.getByText(copy.incomplete)).toBeDefined();
   }, 20_000);
 
+  it('rereads the options after a refused owner and offers the new list', async () => {
+    let reads = 0;
+    respond([() => problem(400, 'OWNER_NOT_ELIGIBLE')], undefined, () => {
+      reads += 1;
+      return Response.json(
+        reads === 1
+          ? offered
+          : {
+              verticals: [
+                {
+                  id: TARGET,
+                  name: 'Крипто',
+                  owners: [{ id: ID, fullName: 'Марко Новий' }],
+                },
+              ],
+            },
+      );
+    });
+    mount();
+    await fill();
+    await confirm();
+    await waitFor(() => expect(reads).toBe(2));
+    await userEvent.click(
+      screen.getByRole('combobox', { name: new RegExp(copy.owner) }),
+    );
+    await screen.findByRole('option', { name: 'Марко Новий' });
+    expect(screen.queryByRole('option', { name: 'Ірина Коваль' })).toBeNull();
+  }, 20_000);
+
   it('reuses the key when a lost answer is retried', async () => {
     respond([() => Promise.reject(new TypeError('offline'))]);
     mount();

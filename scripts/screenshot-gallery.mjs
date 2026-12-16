@@ -2461,6 +2461,18 @@ groups2.push({
   roles: ['Адміністратор', 'Керівник рекрутингу', 'Керівник HR'],
   states: [
     {
+      file: '114-candidate-transfer-header',
+      dir: VAC,
+      heading: 'Картка кандидата на телефоні — головна дія та «Ще дії»',
+      variants: ['mobile-light', 'mobile-dark'],
+    },
+    {
+      file: '114-candidate-transfer-actions-menu',
+      dir: VAC,
+      heading: 'Картка кандидата на телефоні — меню «Ще дії»',
+      variants: ['mobile-light', 'mobile-dark'],
+    },
+    {
       file: '114-candidate-transfer-empty',
       dir: VAC,
       heading: 'Картка кандидата — вікно перенесення без вибору',

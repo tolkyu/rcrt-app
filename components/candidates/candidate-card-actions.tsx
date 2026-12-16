@@ -1,0 +1,105 @@
+'use client';
+
+import {
+  ArrowRightLeft,
+  Trash2,
+  UserPlus,
+  type LucideIcon,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import { Button } from '@/components/ui/button';
+import { RowActionsMenu } from '@/components/ui/row-actions-menu';
+import type { CandidateCard } from '@/lib/schemas/candidate-card';
+import { cn } from '@/lib/utils';
+
+export type CardDialog = 'add' | 'transfer' | 'delete';
+
+export function focusCardAction(root: HTMLElement | null, dialog: CardDialog) {
+  const own = root?.querySelector<HTMLElement>(
+    `[data-card-action="${dialog}"]`,
+  );
+  if (own?.checkVisibility?.() === false)
+    root?.querySelector<HTMLElement>('[data-card-more] button')?.focus();
+  else own?.focus();
+}
+
+interface DialogAction {
+  id: CardDialog;
+  label: string;
+  icon: LucideIcon;
+  variant: 'outline' | 'destructive-soft';
+}
+
+export function CandidateCardActions({
+  card,
+  onOpen,
+}: {
+  card: CandidateCard;
+  onOpen: (dialog: CardDialog) => void;
+}) {
+  const t = useTranslations('candidates.actions');
+  const action = (
+    allowed: boolean,
+    id: CardDialog,
+    label: string,
+    icon: LucideIcon,
+    variant: DialogAction['variant'] = 'outline',
+  ): DialogAction | null => (allowed ? { id, label, icon, variant } : null);
+  const add = action(card.canAddToVacancy, 'add', t('addToVacancy'), UserPlus);
+  const transfer = action(
+    card.canTransfer,
+    'transfer',
+    t('transfer'),
+    ArrowRightLeft,
+  );
+  const remove = action(
+    card.canDelete,
+    'delete',
+    t('delete'),
+    Trash2,
+    'destructive-soft',
+  );
+  const dialogs = [add, transfer, remove].filter((item) => item !== null);
+  const primary = card.canEdit ? null : (dialogs[0]?.id ?? null);
+  const collapsed = dialogs.filter((item) => item.id !== primary);
+  const button = (item: DialogAction | null) =>
+    item && (
+      <Button
+        data-card-action={item.id}
+        type="button"
+        variant={item.variant}
+        className={cn('h-11', item.id !== primary && 'max-md:hidden')}
+        onClick={() => onOpen(item.id)}
+      >
+        {item.label}
+      </Button>
+    );
+  return (
+    <>
+      {button(add)}
+      {card.canEdit && (
+        <Button asChild variant="outline" className="h-11">
+          <Link href={`/candidates/${card.id}/edit`}>{t('edit')}</Link>
+        </Button>
+      )}
+      {button(transfer)}
+      {button(remove)}
+      {collapsed.length > 0 && (
+        <span data-card-more className="md:hidden">
+          <RowActionsMenu
+            showLabel
+            label={t('more')}
+            actions={collapsed.map((item) => ({
+              id: item.id,
+              label: item.label,
+              icon: item.icon,
+              destructive: item.variant === 'destructive-soft',
+              onSelect: () => onOpen(item.id),
+            }))}
+          />
+        </span>
+      )}
+    </>
+  );
+}

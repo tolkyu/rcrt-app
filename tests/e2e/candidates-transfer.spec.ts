@@ -17,6 +17,11 @@ import {
 } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
 import { captureScreen, installFixedClock, viewportOf } from './screens';
+import {
+  collapsedActionTarget,
+  moreActions,
+  openCollapsedAction,
+} from './support/card-actions';
 
 const t = messages.candidates.transfer;
 const SHOT_NAME = 'Петро Іваненко';
@@ -94,8 +99,9 @@ const removeCandidate = (id: string) =>
     expect(removed.ok(), await removed.text()).toBe(true);
   });
 
-const action = (page: Page) =>
-  page.getByRole('button', { name: messages.candidates.actions.transfer });
+const label = messages.candidates.actions.transfer;
+const action = (page: Page) => collapsedActionTarget(page, label);
+const openTransfer = (page: Page) => openCollapsedAction(page, label);
 const dialog = (page: Page) => page.getByRole('alertdialog', { name: t.title });
 
 async function fill(page: Page) {
@@ -151,14 +157,14 @@ test.describe('transfer to another vertical: Admin [STORY-CAND-06-1, CAND-06, D5
     await darkTheme(page);
     if (viewportOf(info) === 'desktop') {
       await openHydrated(page, `/candidates/${candidate}`);
-      await action(page).click();
+      await openTransfer(page);
       await fill(page);
       await shot(page, info, 'filled', 'dark');
     }
     await page.context().clearCookies({ name: 'theme' });
 
     await openHydrated(page, `/candidates/${candidate}`);
-    await action(page).click();
+    await openTransfer(page);
     await expect(dialog(page)).toBeVisible();
     await expect(
       dialog(page).getByRole('combobox', { name: new RegExp(t.vertical) }),
@@ -198,7 +204,7 @@ test.describe('transfer to another vertical: Head Recruiter [STORY-CAND-06-1, D1
       `Перенесення ${randomUUID().slice(0, 8)}`,
     );
     await openHydrated(page, `/candidates/${candidate}`);
-    await action(page).click();
+    await openTransfer(page);
     await fill(page);
     await dialog(page).getByRole('button', { name: t.confirm }).click();
     await expect(page).toHaveURL(/\/candidates(\?|$)/);
@@ -214,7 +220,7 @@ test.describe('transfer to another vertical: Head Recruiter [STORY-CAND-06-1, D1
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const busy = demoCandidateId('ihor-bondarenko');
     await openHydrated(page, `/candidates/${busy}`);
-    await action(page).click();
+    await openTransfer(page);
     await fill(page);
     await dialog(page).getByRole('button', { name: t.confirm }).click();
     await expect(dialog(page).getByRole('alert')).toContainText(t.error.active);
@@ -226,6 +232,79 @@ test.describe('transfer to another vertical: Head Recruiter [STORY-CAND-06-1, D1
   });
 });
 
+test.describe('card header actions on a phone and a desktop [CAND-06, D-mobile]', () => {
+  test.use({ storageState: sessionFile('admin@demo') });
+
+  test('keeps one primary action and one menu on a phone, one row on a desktop', async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    await installFixedClock(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const actions = messages.candidates.actions;
+    const collapsed = [actions.addToVacancy, label, actions.delete];
+    const url = `/candidates/${demoCandidateId('ihor-bondarenko')}`;
+    const edit = page.getByRole('link', { name: actions.edit, exact: true });
+    await openHydrated(page, url);
+    await expect(edit).toBeVisible();
+    if (viewportOf(info) === 'desktop') {
+      await expect(moreActions(page)).toBeHidden();
+      const tops = [(await edit.boundingBox())!.y];
+      for (const name of collapsed)
+        tops.push(
+          (await page.getByRole('button', { name, exact: true }).boundingBox())!
+            .y,
+        );
+      expect(new Set(tops.map(Math.round)).size).toBe(1);
+      return;
+    }
+    for (const name of collapsed)
+      await expect(
+        page.getByRole('button', { name, exact: true }),
+      ).toBeHidden();
+    const more = moreActions(page);
+    expect(Math.round((await more.boundingBox())!.y)).toBe(
+      Math.round((await edit.boundingBox())!.y),
+    );
+    expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await checkAccessibility(page, info);
+    await expect(
+      page.getByRole('button', { name: messages.candidates.cv.upload }),
+    ).toBeVisible();
+    await shot(page, info, 'header');
+
+    await more.focus();
+    await page.keyboard.press('Enter');
+    const items = page.getByRole('menuitem');
+    await expect(items).toHaveText(collapsed);
+    await expect(items.first()).toBeFocused();
+    await shot(page, info, 'actions-menu');
+    await page.keyboard.press('Escape');
+    await expect(more).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(items.nth(1)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(dialog(page)).toBeVisible();
+    await dialog(page)
+      .getByRole('button', { name: messages.common.cancel })
+      .click();
+    await expect(more).toBeFocused();
+
+    await darkTheme(page);
+    await openHydrated(page, url);
+    await expect(
+      page.getByRole('button', { name: messages.candidates.cv.upload }),
+    ).toBeVisible();
+    await shot(page, info, 'header', 'dark');
+    await moreActions(page).click();
+    await expect(items.first()).toBeVisible();
+    await shot(page, info, 'actions-menu', 'dark');
+  });
+});
+
 test.describe('transfer to another vertical: Recruiter [STORY-CAND-06-1, negative]', () => {
   test.use({ storageState: sessionFile('recruiter1.gambling@demo') });
 
@@ -233,7 +312,9 @@ test.describe('transfer to another vertical: Recruiter [STORY-CAND-06-1, negativ
     const busy = demoCandidateId('ihor-bondarenko');
     await openHydrated(page, `/candidates/${busy}`);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-    await expect(action(page)).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: label, exact: true }),
+    ).toHaveCount(0);
     const refused = await page.request.get(
       `/api/v1/candidates/${busy}/transfer-options`,
     );

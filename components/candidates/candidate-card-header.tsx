@@ -60,7 +60,7 @@ export function CandidateCardHeader({
         )}
       </div>
       {actions && (
-        <div className="col-span-2 col-start-2 row-start-2 flex flex-wrap gap-2 md:col-span-1 md:col-start-3 md:row-start-1 md:justify-end">
+        <div className="col-span-3 col-start-1 row-start-2 flex flex-wrap gap-2 md:col-span-3 md:col-start-2 xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:flex-nowrap xl:justify-end">
           {actions}
         </div>
       )}

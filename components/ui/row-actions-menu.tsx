@@ -1,6 +1,6 @@
 'use client';
 
-import { Ellipsis } from 'lucide-react';
+import { Ellipsis, type LucideIcon } from 'lucide-react';
 import { lazy, type ComponentProps } from 'react';
 import { Button } from './button';
 import { DeferredMenu, useDeferredMenu } from './deferred-menu';
@@ -16,6 +16,7 @@ export interface RowMenuHandle {
 export interface RowAction {
   id: string;
   label: string;
+  icon?: LucideIcon;
   onSelect: (menu: RowMenuHandle) => void;
   destructive?: boolean;
   /** Waiting for data: a spinner after 150 ms, so a press is never a dead click. */
@@ -31,23 +32,30 @@ const RowActionsMenuContent = lazy(loadMenu);
 export function RowActionsMenu({
   label,
   actions,
+  showLabel = false,
 }: {
   label: string;
   actions: readonly RowAction[];
+  showLabel?: boolean;
 }) {
   const menu = useDeferredMenu(loadMenu);
   if (!actions.length) return null;
   const trigger = (props: ComponentProps<'button'>) => (
     <Button
       type="button"
-      variant="ghost"
-      size="icon-sm"
-      aria-label={label}
+      {...(showLabel
+        ? { variant: 'outline' as const, className: 'h-11' }
+        : {
+            variant: 'ghost' as const,
+            size: 'icon-sm' as const,
+            'aria-label': label,
+            className: 'text-muted-foreground pointer-coarse:size-11',
+          })}
       data-slot="row-actions-trigger"
-      className="text-muted-foreground pointer-coarse:size-11"
       {...props}
     >
       <Ellipsis aria-hidden="true" />
+      {showLabel && label}
     </Button>
   );
   return (
@@ -57,6 +65,7 @@ export function RowActionsMenu({
           trigger={menuTrigger}
           openedBy={openedBy}
           actions={actions}
+          align={showLabel ? 'start' : 'end'}
         />
       )}
     </DeferredMenu>
