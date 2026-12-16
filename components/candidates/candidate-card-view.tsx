@@ -16,6 +16,7 @@ import {
   selectApplication,
 } from '@/lib/candidate-card-view';
 import type { HistoryFilter } from '@/lib/candidate-history';
+import { candidateFilesQuery } from '@/lib/queries/candidate-files';
 import {
   candidateCardQuery,
   candidateHistoryQuery,
@@ -28,6 +29,7 @@ import { CandidateCardHeader } from './candidate-card-header';
 import { CandidateCardInfo } from './candidate-card-info';
 import { CandidateCardProfile } from './candidate-card-profile';
 import { CandidateCardSkeleton } from './candidate-card-skeleton';
+import { CandidateCvSection } from './candidate-cv-section';
 import {
   CandidateCardLoadError,
   CandidateCardUnavailable,
@@ -73,7 +75,11 @@ function CandidateCardBody({
   const refocus = useRef(false);
   const cardOptions = candidateCardQuery(candidateId);
   const historyOptions = candidateHistoryQuery(candidateId, filter);
-  const readKeys: QueryKey[] = [cardOptions.queryKey, historyOptions.queryKey];
+  const readKeys: QueryKey[] = [
+    cardOptions.queryKey,
+    historyOptions.queryKey,
+    candidateFilesQuery(candidateId).queryKey,
+  ];
   const access = useCandidateCardAccess({
     candidateId,
     grants,
@@ -245,7 +251,10 @@ function CandidateCardBody({
         {selected && <CandidateReadonlyStepper application={selected} />}
       </div>
       <div className={cn('lg:order-last', paneClass(tab === 'info'))}>
-        <CandidateCardProfile card={capped} />
+        <div className="flex flex-col gap-6">
+          <CandidateCardProfile card={capped} />
+          <CandidateCvSection candidateId={candidateId} access={access} />
+        </div>
       </div>
       <div className={paneClass(tab === 'history')}>
         <CandidateHistoryFeed

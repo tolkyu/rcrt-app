@@ -86,6 +86,8 @@ export const queryKeys = {
   candidate: (id: string) => ['candidate', id.toLowerCase()] as const,
   candidateHistory: (id: string, filter: HistoryFilter) =>
     ['candidate', id.toLowerCase(), 'history', filter] as const,
+  candidateFiles: (id: string) =>
+    ['candidate', id.toLowerCase(), 'files'] as const,
   settingsVerticals: () => ['settings', 'verticals'] as const,
   settingsAudit: (filters: Readonly<Record<string, string | undefined>>) =>
     ['settings', 'audit', filters] as const,

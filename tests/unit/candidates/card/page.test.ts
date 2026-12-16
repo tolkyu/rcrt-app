@@ -197,7 +197,11 @@ beforeEach(() => {
   mocks.server.setQueryData(['me'], { passport: 'decoy-private' });
   mocks.server.setQueryData(queryKeys.candidate(OTHER), { decoy: 'private' });
   mocks.server.setQueryData(['candidates', 'list', {}], { decoy: 'private' });
-  mocks.fetch.mockRejectedValue(new Error('unexpected client request'));
+  mocks.fetch.mockImplementation((input: unknown) =>
+    String(input).endsWith('/files')
+      ? Promise.resolve(Response.json({ canUpload: false, cvVersions: [] }))
+      : Promise.reject(new Error('unexpected client request')),
+  );
   vi.stubGlobal('fetch', mocks.fetch);
 });
 afterEach(() => {
@@ -373,7 +377,7 @@ describe('candidate card route [CAND-04-2, VIS-02, D144]', () => {
       expect(candidateCardReturnPath(value)).toBeNull();
   });
 
-  it('renders hydrated card, history and profile through layout, provider and view with zero client fetch', async () => {
+  it('renders hydrated card, history and profile through layout, provider and view with only the lazy CV list fetched by the client', async () => {
     const page = await decide();
     const tree = await CandidatesLayout({ children: page });
     const client = makeQueryClient(null);
@@ -388,7 +392,10 @@ describe('candidate card route [CAND-04-2, VIS-02, D144]', () => {
         name: messages.candidates.card.tabs.profile,
       }),
     ).toBeTruthy();
-    expect(mocks.fetch).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.fetch).toHaveBeenCalledTimes(1));
+    expect(String(mocks.fetch.mock.calls[0]?.[0])).toBe(
+      `/api/v1/candidates/${ID}/files`,
+    );
     expect(mocks.refresh).not.toHaveBeenCalled();
     client.clear();
   });

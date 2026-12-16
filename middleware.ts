@@ -14,6 +14,7 @@ export async function middleware(request: NextRequest) {
   const csp = contentSecurityPolicy(
     nonce,
     process.env.NODE_ENV === 'development',
+    process.env.SUPABASE_URL,
   );
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
