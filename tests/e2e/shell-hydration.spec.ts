@@ -143,6 +143,7 @@ test.describe('phone', () => {
       await expect(more).toBeDisabled();
       await expect(userMenu).toBeDisabled();
       await expect(userMenu).toHaveCSS('opacity', '1');
+      await expect(more).toHaveCSS('display', 'flex');
       const before = await more.boundingBox();
       release();
       await expect(more).toBeEnabled();
