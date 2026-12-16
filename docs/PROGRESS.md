@@ -5,7 +5,10 @@
 - New `GET /api/v1/candidates/{candidateId}/files` (read scope + `candidate.file.read`, 404 outside it): ready CV versions, current first, `canUpload`, and the sanitized original file name (D169). No URL and no storage key.
 - UI: upload by button or drop (direct signed PUT), version list, «Завантажити» and lazy PDF preview with the URL minted on click, field errors, loading/empty/error states. The upload control shows only with `canUpload`. Candidate card initial JS 168.9 kB gzip (limit 180).
 - CSP: `connect-src` and `frame-src` now include the Supabase origin (needed for the signed upload and the preview); security review needed.
-- Gaps: the preview iframe is not sandboxed (Chrome blocks its PDF viewer in a sandbox), so «scripting off» is not enforced by the app; a non-ASCII download name arrives percent-encoded from Storage (existing URL endpoint); a Team Lead preview has no browser E2E (integration and unit tests cover the right); attachments and photo UI are out of scope; copy other than the story strings is proposed.
+- Download names: the signed URL now encodes the name once, so Storage sends `filename` (ASCII, percent-encoded) and `filename*=UTF-8''` (RFC 6266); a non-ASCII name saves as is.
+- Security review of the branch: APPROVED, no blocking findings. `SUPABASE_URL` must be set in every Vercel environment, else CSP blocks upload and preview.
+- Open item (owner decision pending): STORY-CAND-01-3 line 220 «scripting off» is not enforced. The iframe is cross-origin with a 60 s signed URL, so residual risk is low. Fix options: CSP `sandbox` on the signed response through a proxy, or pdf.js with `enableScripting: false`. A bare `sandbox` attribute breaks the Chrome, Firefox and Safari PDF viewers.
+- Gaps: attachments and photo UI are out of scope; copy other than the story strings is proposed.
 
 ## STORY-UI-01-1 KPI row on «Головна» — 2026-12-15
 

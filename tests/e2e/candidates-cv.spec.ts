@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   expect,
+  request as apiRequests,
   test,
   type APIRequestContext,
   type Page,
@@ -9,7 +10,11 @@ import {
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { demoCandidateId } from '../../server/db/seed/candidates';
 import { checkAccessibility } from '../support/accessibility';
-import { MUTATION_HEADERS, sessionFile } from '../support/e2e-session';
+import {
+  E2E_ORIGIN,
+  MUTATION_HEADERS,
+  sessionFile,
+} from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
 import { buildZip, DOCX_ENTRIES } from '../support/zip-fixture';
 import { captureScreen, installFixedClock, viewportOf } from './screens';
@@ -19,6 +24,8 @@ const cv = messages.candidates.cv;
 const files = messages.candidates.files;
 const HEAD = 'head.recruiter.gambling@demo';
 const IHOR = demoCandidateId('ihor-bondarenko');
+const ROUTED = demoCandidateId('routed-chain');
+const TL_FILE = 'Шевчук_CV.pdf';
 const PDF = Buffer.from('%PDF-1.7\n1 0 obj<<>>endobj\n%%EOF');
 const DOCX = Buffer.from(buildZip(DOCX_ENTRIES));
 const PDF_TYPE = 'application/pdf';
@@ -214,9 +221,7 @@ test.describe('CV block: head recruiter, real upload [STORY-CAND-01-3]', () => {
     await page
       .getByRole('button', { name: cv.downloadLabel.replace('{n}', '2') })
       .click();
-    expect(decodeURIComponent((await download).suggestedFilename())).toBe(
-      'Іваненко Петро.docx',
-    );
+    expect((await download).suggestedFilename()).toBe('Іваненко Петро.docx');
     expect(urlRequests).toHaveLength(2);
     expect(urlRequests[1]).toContain('disposition=attachment');
   });
@@ -398,6 +403,79 @@ test.describe('CV block: roles without upload [STORY-CAND-01-3, D48]', () => {
       });
     });
   }
+});
+
+async function uploadAsHead(candidateId: string) {
+  const head = await apiRequests.newContext({
+    baseURL: E2E_ORIGIN,
+    storageState: sessionFile(HEAD),
+    extraHTTPHeaders: MUTATION_HEADERS,
+  });
+  try {
+    const intent = await head.post('/api/v1/files/upload-intents', {
+      data: {
+        purpose: 'cv',
+        entityType: 'candidate',
+        entityId: candidateId,
+        filename: TL_FILE,
+        size: PDF.length,
+        mime: PDF_TYPE,
+      },
+    });
+    expect(intent.status(), await intent.text()).toBe(201);
+    const { fileId, uploadUrl } = (await intent.json()) as {
+      fileId: string;
+      uploadUrl: string;
+    };
+    const sent = await head.put(uploadUrl, {
+      headers: { 'content-type': PDF_TYPE },
+      data: PDF,
+    });
+    expect(sent.ok(), `put ${sent.status()} ${await sent.text()}`).toBe(true);
+    const done = await head.post(`/api/v1/files/${fileId}/complete`, {
+      headers: { 'content-type': 'application/json' },
+    });
+    expect(done.ok(), `complete ${done.status()} ${await done.text()}`).toBe(
+      true,
+    );
+  } finally {
+    await head.dispose();
+  }
+}
+
+test.describe('CV block: team lead preview [STORY-CAND-01-3, D48]', () => {
+  test.use({ storageState: sessionFile('vasyl.tl@demo') });
+
+  test('previews and downloads the CV of a candidate submitted to the team lead', async ({
+    page,
+  }) => {
+    await uploadAsHead(ROUTED);
+    await openHydrated(page, `/candidates/${ROUTED}`);
+    await expect(page.getByTestId('cv-dropzone')).toHaveCount(0);
+    await expect(page.getByTestId('cv-filename').first()).toHaveText(TL_FILE);
+
+    await versions(page)
+      .first()
+      .getByRole('button', { name: /Переглянути/ })
+      .click();
+    const frame = page.getByTestId('cv-preview').locator('iframe');
+    await expect(frame).toHaveAttribute('src', /\/object\/sign\/cv\//);
+    const inline = await page.request.get((await frame.getAttribute('src'))!);
+    expect(inline.status()).toBe(200);
+    expect(inline.headers()['content-type']).toBe(PDF_TYPE);
+
+    const download = page.waitForEvent('download');
+    await versions(page)
+      .first()
+      .getByRole('button', { name: /Завантажити/ })
+      .click();
+    const saved = await download;
+    expect(saved.suggestedFilename()).toBe(TL_FILE);
+    const attachment = await page.request.get(saved.url());
+    expect(attachment.headers()['content-disposition']).toContain(
+      `filename*=UTF-8''${encodeURIComponent(TL_FILE)}`,
+    );
+  });
 });
 
 test.describe('CV block: other recruiter [STORY-CAND-01-3]', () => {
