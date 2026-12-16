@@ -1,0 +1,242 @@
+import { randomUUID } from 'node:crypto';
+import {
+  expect,
+  request as apiRequests,
+  test,
+  type APIRequestContext,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
+import messages from '../../messages/uk.json' with { type: 'json' };
+import { demoCandidateId } from '../../server/db/seed/candidates';
+import { checkAccessibility } from '../support/accessibility';
+import {
+  E2E_ORIGIN,
+  MUTATION_HEADERS,
+  sessionFile,
+} from '../support/e2e-session';
+import { openHydrated } from '../support/hydration';
+import { captureScreen, installFixedClock, viewportOf } from './screens';
+
+const t = messages.candidates.transfer;
+const SHOT_NAME = 'Петро Іваненко';
+
+const shot = (page: Page, info: TestInfo, state: string, theme = 'light') =>
+  captureScreen(
+    page,
+    info,
+    `114-candidate-transfer-${state}-${viewportOf(info)}-${theme}.png`,
+    'phase-2',
+  );
+
+async function asAdmin<T>(run: (admin: APIRequestContext) => Promise<T>) {
+  const admin = await apiRequests.newContext({
+    baseURL: E2E_ORIGIN,
+    storageState: sessionFile('admin@demo'),
+    extraHTTPHeaders: MUTATION_HEADERS,
+  });
+  try {
+    return await run(admin);
+  } finally {
+    await admin.dispose();
+  }
+}
+
+async function createCandidate(name: string) {
+  return asAdmin(async (admin) => {
+    const verticals = (await (await admin.get('/api/v1/verticals')).json()) as {
+      items: { id: string; name: string }[];
+    };
+    const response = await admin.post('/api/v1/candidates', {
+      headers: { 'idempotency-key': randomUUID() },
+      data: {
+        verticalId: verticals.items.find((item) => item.name === 'Гемблінг')!
+          .id,
+        fullName: name,
+        sourceChannel: 'DJINNI',
+        sourcerId: await headId(),
+      },
+    });
+    expect(response.status(), await response.text()).toBe(201);
+    return ((await response.json()) as { id: string }).id;
+  });
+}
+
+async function headId() {
+  const head = await apiRequests.newContext({
+    baseURL: E2E_ORIGIN,
+    storageState: sessionFile('head.recruiter.gambling@demo'),
+  });
+  try {
+    const me = (await (await head.get('/api/v1/me')).json()) as {
+      user: { id: string };
+    };
+    return me.user.id;
+  } finally {
+    await head.dispose();
+  }
+}
+
+const removeCandidate = (id: string) =>
+  asAdmin(async (admin) => {
+    const card = (await (
+      await admin.get(`/api/v1/candidates/${id}`)
+    ).json()) as {
+      version: number;
+    };
+    const removed = await admin.post(`/api/v1/candidates/${id}/delete`, {
+      headers: { 'idempotency-key': randomUUID() },
+      data: {
+        expectedVersion: card.version,
+        reason: 'Прибирання після тесту',
+      },
+    });
+    expect(removed.ok(), await removed.text()).toBe(true);
+  });
+
+const action = (page: Page) =>
+  page.getByRole('button', { name: messages.candidates.actions.transfer });
+const dialog = (page: Page) => page.getByRole('alertdialog', { name: t.title });
+
+async function fill(page: Page) {
+  const form = dialog(page);
+  await form.getByRole('combobox', { name: new RegExp(t.vertical) }).click();
+  await page.getByRole('option', { name: 'Крипто' }).click();
+  await form.getByRole('combobox', { name: new RegExp(t.owner) }).click();
+  await page.getByRole('option').first().click();
+  await form
+    .getByRole('textbox', { name: new RegExp(t.reason) })
+    .fill('Кандидат переходить до Крипто, де є відповідна вакансія');
+}
+
+async function darkTheme(page: Page) {
+  await page
+    .context()
+    .addCookies([
+      { name: 'theme', value: 'dark', url: new URL(page.url()).origin },
+    ]);
+}
+
+test.describe('transfer to another vertical: Admin [STORY-CAND-06-1, CAND-06, D50]', () => {
+  test.use({ storageState: sessionFile('admin@demo') });
+
+  let candidate: string | undefined;
+
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    if (candidate) await removeCandidate(candidate);
+    candidate = undefined;
+  });
+
+  test('transfers, keeps the card and shows the history row [SHOT-01..03]', async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    const name = `Перенесення ${randomUUID().slice(0, 8)}`;
+    await installFixedClock(page, [[name, SHOT_NAME]]);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route(
+      (url) => url.pathname.startsWith('/api/v1/candidates/'),
+      async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+          response,
+          body: (await response.text()).replaceAll(name, SHOT_NAME),
+        });
+      },
+    );
+    candidate = await createCandidate(name);
+
+    await openHydrated(page, `/candidates/${candidate}`);
+    await darkTheme(page);
+    if (viewportOf(info) === 'desktop') {
+      await openHydrated(page, `/candidates/${candidate}`);
+      await action(page).click();
+      await fill(page);
+      await shot(page, info, 'filled', 'dark');
+    }
+    await page.context().clearCookies({ name: 'theme' });
+
+    await openHydrated(page, `/candidates/${candidate}`);
+    await action(page).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(
+      dialog(page).getByRole('combobox', { name: new RegExp(t.vertical) }),
+    ).toBeVisible();
+    await checkAccessibility(page, info);
+    await shot(page, info, 'empty');
+    await fill(page);
+    await shot(page, info, 'filled');
+    await dialog(page).getByRole('button', { name: t.confirm }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(page.getByText(t.done)).toBeVisible();
+    if (viewportOf(info) === 'mobile')
+      await page
+        .getByRole('radio', { name: messages.candidates.card.tabs.history })
+        .click();
+    await expect(
+      page.getByText(messages.candidates.history.events.verticalTransferred),
+    ).toBeVisible();
+    await shot(page, info, 'history');
+  });
+});
+
+test.describe('transfer to another vertical: Head Recruiter [STORY-CAND-06-1, D144]', () => {
+  test.use({ storageState: sessionFile('head.recruiter.gambling@demo') });
+
+  let candidate: string | undefined;
+
+  test.afterEach(async () => {
+    if (candidate) await removeCandidate(candidate);
+    candidate = undefined;
+  });
+
+  test('returns to the list once the card is out of reach', async ({
+    page,
+  }) => {
+    candidate = await createCandidate(
+      `Перенесення ${randomUUID().slice(0, 8)}`,
+    );
+    await openHydrated(page, `/candidates/${candidate}`);
+    await action(page).click();
+    await fill(page);
+    await dialog(page).getByRole('button', { name: t.confirm }).click();
+    await expect(page).toHaveURL(/\/candidates(\?|$)/);
+    await expect(page.getByText(t.done)).toBeVisible();
+    const gone = await page.request.get(`/api/v1/candidates/${candidate}`);
+    expect(gone.status()).toBe(404);
+  });
+
+  test('shows the refusal for an active application and writes nothing', async ({
+    page,
+  }, info) => {
+    await installFixedClock(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const busy = demoCandidateId('ihor-bondarenko');
+    await openHydrated(page, `/candidates/${busy}`);
+    await action(page).click();
+    await fill(page);
+    await dialog(page).getByRole('button', { name: t.confirm }).click();
+    await expect(dialog(page).getByRole('alert')).toContainText(t.error.active);
+    await shot(page, info, 'active-application');
+    await dialog(page)
+      .getByRole('button', { name: messages.common.cancel })
+      .click();
+    await expect(action(page)).toBeFocused();
+  });
+});
+
+test.describe('transfer to another vertical: Recruiter [STORY-CAND-06-1, negative]', () => {
+  test.use({ storageState: sessionFile('recruiter1.gambling@demo') });
+
+  test('has no action and the server refuses', async ({ page }) => {
+    const busy = demoCandidateId('ihor-bondarenko');
+    await openHydrated(page, `/candidates/${busy}`);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    await expect(action(page)).toHaveCount(0);
+    const refused = await page.request.get(
+      `/api/v1/candidates/${busy}/transfer-options`,
+    );
+    expect(refused.status()).toBe(403);
+  });
+});

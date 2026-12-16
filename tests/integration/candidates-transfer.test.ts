@@ -8,7 +8,10 @@ import {
   getCandidateCard,
   getCandidateHistory,
 } from '../../server/services/candidate-card';
-import { transferCandidate } from '../../server/services/candidate-transfer';
+import {
+  readCandidateTransferOptions,
+  transferCandidate,
+} from '../../server/services/candidate-transfer';
 import { createAuthFixture } from '../support/auth-fixture';
 import { FakeAuthServer } from '../support/auth-fakes';
 import {
@@ -488,6 +491,86 @@ describe('transfer a candidate to another vertical [STORY-CAND-06-1, D50, D144, 
       await expect(
         transferCandidate(ctx, id, input, key),
       ).rejects.toMatchObject({ status: 403 });
+    });
+  });
+});
+
+describe('transfer options and the card flag [STORY-CAND-06-1, SEC-ADR-021 N-11]', () => {
+  it.each([
+    ['HEAD_RECRUITER', 'aal1'],
+    ['ADMIN', 'aal2'],
+    ['HEAD_HR', 'aal1'],
+  ] as const)(
+    'gives %s (%s) the flag and the other verticals with their eligible owners only',
+    async (role, aal) => {
+      await fixture.run(async (args) => {
+        const actor = await addUser(args, role, args.user.verticalId, aal);
+        const to = await target(args);
+        const head = await addUser(args, 'HEAD_RECRUITER', to.verticalId);
+        await addUser(args, 'HR', to.verticalId);
+        await addUser(args, 'TEAM_LEAD', to.verticalId);
+        const inactive = await addUser(args, 'RECRUITER', to.verticalId);
+        await args.ctx.db
+          .update(schema.appUser)
+          .set({ activatedAt: null })
+          .where(eq(schema.appUser.id, inactive.id));
+        const id = await addCandidate(args);
+        await addApplication(args, id, 'REJECTED');
+        const ctx = await as(args, actor);
+        expect((await getCandidateCard(ctx, id)).canTransfer).toBe(true);
+        const { verticals } = await readCandidateTransferOptions(ctx, id);
+        expect(verticals.map((item) => item.id)).not.toContain(
+          args.user.verticalId,
+        );
+        const offered = verticals.find((item) => item.id === to.verticalId)!;
+        expect(offered.owners.map((owner) => owner.id).sort()).toEqual(
+          [to.owner.id, head.id].sort(),
+        );
+        expect(Object.keys(offered.owners[0]!).sort()).toEqual([
+          'fullName',
+          'id',
+        ]);
+      });
+    },
+  );
+
+  it.each(['RECRUITER', 'HR'] as const)(
+    'gives %s no flag and answers 403',
+    async (role) => {
+      await fixture.run(async (args) => {
+        const actor = await addUser(args, role, args.user.verticalId);
+        const id = await addCandidate(args, {
+          sourcerId: actor.id,
+          ownerId: actor.id,
+          createdBy: actor.id,
+        });
+        await addApplication(args, id, 'REJECTED');
+        const ctx = await as(args, actor);
+        if (role === 'RECRUITER')
+          expect((await getCandidateCard(ctx, id)).canTransfer).toBe(false);
+        await expect(
+          readCandidateTransferOptions(ctx, id),
+        ).rejects.toMatchObject({ status: 403 });
+      });
+    },
+  );
+
+  it('answers 404 to a Head Recruiter of another vertical and to Head HR before Polygraph, and MFA_REQUIRED to Admin at aal1', async () => {
+    await fixture.run(async (args) => {
+      const to = await target(args);
+      const stranger = await addUser(args, 'HEAD_RECRUITER', to.verticalId);
+      const headHr = await addUser(args, 'HEAD_HR', args.user.verticalId);
+      const lowAdmin = await addUser(args, 'ADMIN', args.user.verticalId);
+      const id = await addCandidate(args);
+      await expect(
+        readCandidateTransferOptions(await as(args, stranger), id),
+      ).rejects.toMatchObject({ status: 404 });
+      await expect(
+        readCandidateTransferOptions(await as(args, headHr), id),
+      ).rejects.toMatchObject({ status: 404 });
+      await expect(
+        readCandidateTransferOptions(await as(args, lowAdmin), id),
+      ).rejects.toMatchObject({ status: 401, code: 'MFA_REQUIRED' });
     });
   });
 });

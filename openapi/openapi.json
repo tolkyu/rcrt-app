@@ -575,6 +575,10 @@
             "type": "boolean",
             "description": "The caller may soft-delete this candidate (D65)."
           },
+          "canTransfer": {
+            "type": "boolean",
+            "description": "The caller may move this candidate to another vertical (CAND-06, D50, D144)."
+          },
           "applications": {
             "type": "array",
             "items": {
@@ -603,6 +607,7 @@
           "verticalId",
           "canAddToVacancy",
           "canDelete",
+          "canTransfer",
           "applications"
         ]
       },
@@ -1535,6 +1540,34 @@
         },
         "required": ["type", "content"],
         "additionalProperties": false
+      },
+      "CandidateTransferOptions": {
+        "type": "object",
+        "properties": {
+          "verticals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "name": { "type": "string" },
+                "owners": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": { "type": "string", "format": "uuid" },
+                      "fullName": { "type": "string" }
+                    },
+                    "required": ["id", "fullName"]
+                  }
+                }
+              },
+              "required": ["id", "name", "owners"]
+            }
+          }
+        },
+        "required": ["verticals"]
       },
       "CandidateTransferred": {
         "type": "object",
@@ -7309,6 +7342,73 @@
           },
           "429": {
             "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{candidateId}/transfer-options": {
+      "get": {
+        "operationId": "getCandidateTransferOptions",
+        "summary": "Target verticals of a transfer (every vertical but the current one), each with the id and name of its active Recruiters and Head Recruiters (CAND-06, SEC-ADR-021 N-11). Same access as the transfer itself: Admin at aal1 answers 401 `MFA_REQUIRED`, a role without the transfer right 403, a candidate the caller may not open 404",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "candidateId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateTransferOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

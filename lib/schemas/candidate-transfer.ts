@@ -25,6 +25,21 @@ export const transferCandidateSchema = z
   .meta({ id: 'TransferCandidate' });
 export type TransferCandidateInput = z.output<typeof transferCandidateSchema>;
 
+export const candidateTransferOptionsSchema = z
+  .object({
+    verticals: z.array(
+      z.object({
+        id: z.uuid(),
+        name: z.string(),
+        owners: z.array(z.object({ id: z.uuid(), fullName: z.string() })),
+      }),
+    ),
+  })
+  .meta({ id: 'CandidateTransferOptions' });
+export type CandidateTransferOptions = z.output<
+  typeof candidateTransferOptionsSchema
+>;
+
 export const candidateTransferredSchema = z
   .object({
     id: z.uuid(),

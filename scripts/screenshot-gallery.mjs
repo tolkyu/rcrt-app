@@ -2455,6 +2455,38 @@ groups2.push({
   ],
 });
 
+groups2.push({
+  screen: 'Кандидати — перенесення в іншу вертикаль',
+  role: 'Адміністратор, Керівник рекрутингу',
+  roles: ['Адміністратор', 'Керівник рекрутингу', 'Керівник HR'],
+  states: [
+    {
+      file: '114-candidate-transfer-empty',
+      dir: VAC,
+      heading: 'Картка кандидата — вікно перенесення без вибору',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '114-candidate-transfer-filled',
+      dir: VAC,
+      heading: 'Картка кандидата — вікно перенесення заповнене',
+      variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+    },
+    {
+      file: '114-candidate-transfer-history',
+      dir: VAC,
+      heading: 'Картка кандидата після перенесення — подія в історії',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '114-candidate-transfer-active-application',
+      dir: VAC,
+      heading: 'Картка кандидата — відмова через активну заявку',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+  ],
+});
+
 const listed = {
   'phase-1': new Set(),
   'phase-2': new Set(),

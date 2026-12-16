@@ -130,6 +130,10 @@ export const candidateCardSchema = z
     canDelete: z.boolean().meta({
       description: 'The caller may soft-delete this candidate (D65).',
     }),
+    canTransfer: z.boolean().meta({
+      description:
+        'The caller may move this candidate to another vertical (CAND-06, D50, D144).',
+    }),
     applications: z.array(candidateCardApplicationSchema).meta({
       description:
         'Only the applications the caller may open: open ones first, then newest stage change; at most 100.',

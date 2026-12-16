@@ -40,6 +40,9 @@ import { CandidateReadonlyStepper } from './candidate-readonly-stepper';
 import { useCandidateCardAccess } from './use-candidate-card-access';
 
 const DeleteCandidateDialog = lazy(() => import('./delete-candidate-dialog'));
+const TransferCandidateDialog = lazy(
+  () => import('./transfer-candidate-dialog'),
+);
 const AddToVacancyDialog = lazy(
   () => import('@/components/applications/add-to-vacancy-dialog'),
 );
@@ -63,11 +66,14 @@ function CandidateCardBody({
   const tActions = useTranslations('candidates.actions');
   const tDelete = useTranslations('candidates.delete');
   const tAdd = useTranslations('applications.add');
+  const tTransfer = useTranslations('candidates.transfer');
   const [deleting, setDeleting] = useState(false);
-  const [deleted, setDeleted] = useState(false);
+  const [left, setLeft] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [transferring, setTransferring] = useState(false);
   const deleteTrigger = useRef<HTMLButtonElement>(null);
   const addTrigger = useRef<HTMLButtonElement>(null);
+  const transferTrigger = useRef<HTMLButtonElement>(null);
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [tab, setTab] = useState<CardTab>('info');
   const [chosen, setChosen] = useState<string | null>(null);
@@ -92,6 +98,7 @@ function CandidateCardBody({
       setKept(null);
       setDeleting(false);
       setAdding(false);
+      setTransferring(false);
     },
     refresh,
   });
@@ -125,7 +132,7 @@ function CandidateCardBody({
     root.current?.querySelector<HTMLElement>('h1')?.focus();
   }, [data]);
 
-  if (deleted) return <CandidateCardSkeleton />;
+  if (left) return <CandidateCardSkeleton />;
   if (closed) return <CandidateCardUnavailable reason={closed.reason} />;
   if (!data) {
     return access.state.kind === 'checking' && access.state.card === 'error' ? (
@@ -161,7 +168,10 @@ function CandidateCardBody({
         card={capped}
         photo={<CandidateCardPhoto card={capped} enabled={access.enabled} />}
         actions={
-          (data.canEdit || data.canDelete || data.canAddToVacancy) && (
+          (data.canEdit ||
+            data.canDelete ||
+            data.canTransfer ||
+            data.canAddToVacancy) && (
             <>
               {data.canAddToVacancy && (
                 <Button
@@ -181,6 +191,19 @@ function CandidateCardBody({
                   <Link href={`/candidates/${data.id}/edit`}>
                     {tActions('edit')}
                   </Link>
+                </Button>
+              )}
+              {data.canTransfer && (
+                <Button
+                  ref={transferTrigger}
+                  type="button"
+                  variant="outline"
+                  className="h-11"
+                  onClick={() => {
+                    if (access.enabled()) setTransferring(true);
+                  }}
+                >
+                  {tActions('transfer')}
                 </Button>
               )}
               {data.canDelete && (
@@ -216,6 +239,24 @@ function CandidateCardBody({
         />
       </LazyDialog>
       <LazyDialog
+        open={transferring}
+        failedMessage={tTransfer('loadFailed')}
+        onFailed={() => setTransferring(false)}
+      >
+        <TransferCandidateDialog
+          candidate={data}
+          onClose={() => setTransferring(false)}
+          onLeft={() => {
+            setLeft(true);
+            onDeleted();
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            transferTrigger.current?.focus();
+          }}
+        />
+      </LazyDialog>
+      <LazyDialog
         open={deleting}
         failedMessage={tDelete('loadFailed')}
         onFailed={() => setDeleting(false)}
@@ -224,7 +265,7 @@ function CandidateCardBody({
           candidate={data}
           onClose={() => setDeleting(false)}
           onDeleted={() => {
-            setDeleted(true);
+            setLeft(true);
             onDeleted();
           }}
           onCloseAutoFocus={(event) => {

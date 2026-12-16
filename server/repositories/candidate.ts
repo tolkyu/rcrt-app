@@ -244,6 +244,7 @@ export function candidateCardRowQuery(
       verticalId: candidate.verticalId,
       canEdit: sql<boolean>`coalesce(${scopes.edit}, false)`,
       canDelete: sql<boolean>`coalesce(${scopes.delete}, false)`,
+      canTransfer: sql<boolean>`coalesce(${scopes.transfer}, false)`,
       email: sql<
         string | null
       >`case when ${contacts} then ${candidate.email} end`,
