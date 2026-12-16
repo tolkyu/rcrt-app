@@ -169,7 +169,7 @@ test.describe('transfer to another vertical: Admin [STORY-CAND-06-1, CAND-06, D5
     await shot(page, info, 'filled');
     await dialog(page).getByRole('button', { name: t.confirm }).click();
     await expect(dialog(page)).toHaveCount(0);
-    await expect(page.getByText(t.done)).toBeVisible();
+    await expect(page.getByText(t.done, { exact: true })).toBeVisible();
     if (viewportOf(info) === 'mobile')
       await page
         .getByRole('radio', { name: messages.candidates.card.tabs.history })
@@ -202,7 +202,7 @@ test.describe('transfer to another vertical: Head Recruiter [STORY-CAND-06-1, D1
     await fill(page);
     await dialog(page).getByRole('button', { name: t.confirm }).click();
     await expect(page).toHaveURL(/\/candidates(\?|$)/);
-    await expect(page.getByText(t.done)).toBeVisible();
+    await expect(page.getByText(t.done, { exact: true })).toBeVisible();
     const gone = await page.request.get(`/api/v1/candidates/${candidate}`);
     expect(gone.status()).toBe(404);
   });

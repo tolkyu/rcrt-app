@@ -1,5 +1,12 @@
 # PROGRESS
 
+## CAND-06-1 «Перенести в іншу вертикаль» dialog on the candidate card — 2026-12-16
+
+- The button follows the server flag `canTransfer` (Admin at aal2, Head Recruiter, Head HR after Polygraph).
+- New read `GET /candidates/{id}/transfer-options`: the other verticals with id and name of their active Recruiters and Head Recruiters (SEC-ADR-021 N-11). No migration.
+- After the transfer the card refreshes and history shows the event; a user who loses access returns to the list.
+- Gaps: dialog copy is new and needs the owner's review; on a phone the four header actions stack in a column.
+
 ## STORY-CAND-01-4 photo on the candidate card header — 2026-12-16
 
 - Profile editors (D141) add, replace and remove the photo from the header avatar; a team lead sees it without a control. Lists keep initials.
