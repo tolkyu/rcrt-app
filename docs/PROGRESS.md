@@ -1,5 +1,13 @@
 # PROGRESS
 
+## Phase 2 close, step 1: screenshot gallery — 2026-12-17
+
+- Full capture run (e2e, admin, request, screens and dev-ui projects) on fresh seed; gallery `screenshots/phase-2/index.html`, 1000 PNGs for 309 screen states, copied to `screenshots/latest/`.
+- Removed 5 PNGs no spec produces (`95-team-lead-vacancy-request-form` ×3, head recruiter `51-…-content-card-loading/error`); added the unlisted `95-recruiter-d117-draft-content-clear`.
+- Variants (D125 lean matrix, no new specs): 203 states have light and dark on 1440×900 and 390×844; 43 light only; 10 without one dark; 31 desktop only; 22 phone only.
+- Capture defects: `97-candidate-cv-empty-upload` desktop shows the CV block still loading; `33-admin-positions-empty-group` phone shows only the first screen; d117 draft titles contain a random test id; some candidate shots show the wall clock.
+- UI to review: the phone header vertical selector truncates to «Усі мої вертик...»; a very long candidate name breaks mid-word on a phone.
+
 ## CAND-06-1 «Перенести в іншу вертикаль» dialog on the candidate card — 2026-12-16
 
 - The button follows the server flag `canTransfer` (Admin at aal2, Head Recruiter, Head HR after Polygraph).
