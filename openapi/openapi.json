@@ -553,6 +553,11 @@
             "type": "boolean",
             "description": "Same visibility as `status`."
           },
+          "photoFileId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The current photo, or `null`. Mint a 60 s URL with `GET /files/{fileId}/url` (D57, D141)."
+          },
           "canEdit": {
             "type": "boolean",
             "description": "The caller may edit this candidate (D159)."
@@ -584,6 +589,7 @@
           "owner",
           "lastActivityAt",
           "version",
+          "photoFileId",
           "canEdit",
           "canDelete",
           "applications"

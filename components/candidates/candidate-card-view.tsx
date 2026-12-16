@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils';
 import { CandidateApplicationSelector } from './candidate-application-selector';
 import { CandidateCardHeader } from './candidate-card-header';
 import { CandidateCardInfo } from './candidate-card-info';
+import { CandidateCardPhoto } from './candidate-card-photo';
 import { CandidateCardProfile } from './candidate-card-profile';
 import { CandidateCardSkeleton } from './candidate-card-skeleton';
 import { CandidateCvSection } from './candidate-cv-section';
@@ -151,6 +152,7 @@ function CandidateCardBody({
     <div ref={root} className="flex min-w-0 flex-col gap-6">
       <CandidateCardHeader
         card={capped}
+        photo={<CandidateCardPhoto card={capped} enabled={access.enabled} />}
         actions={
           (data.canEdit || data.canDelete) && (
             <>

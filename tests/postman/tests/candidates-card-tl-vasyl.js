@@ -5,6 +5,7 @@ pm.test(
     pm.expect(Object.keys(card).sort()).to.deep.equal([
       'applications',
       'canDelete',
+      'photoFileId',
       'canEdit',
       'currentCompany',
       'currentTitle',
