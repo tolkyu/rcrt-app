@@ -18,21 +18,19 @@ test('keyboard opening moves focus into navigation, Escape restores its trigger,
   if (isMobile) {
     const nav = page.getByRole('navigation', { name: t.mobileNav });
     await expect(nav.getByRole('link')).toHaveText([
+      messages.nav.home,
       messages.nav.vacancies,
       messages.nav.candidates,
-      messages.nav.profile,
-      messages.nav.settings,
     ]);
-    await expect(nav.getByRole('button', { name: t.more })).toHaveCount(0);
-    const profile = nav.getByRole('link', {
-      name: messages.nav.profile,
-      exact: true,
-    });
-    await profile.focus();
-    await profile.press('Enter');
+    const more = nav.getByRole('button', { name: t.more });
+    await more.click();
+    const sheet = page.getByRole('dialog', { name: t.moreTitle });
+    await sheet
+      .getByRole('link', { name: messages.nav.profile, exact: true })
+      .click();
     await expect(page).toHaveURL(/\/profile$/);
-    await expect(profile).toHaveAttribute('aria-current', 'page');
-    const settings = nav.getByRole('link', {
+    await more.click();
+    const settings = sheet.getByRole('link', {
       name: messages.nav.settings,
       exact: true,
     });
@@ -77,6 +75,7 @@ test('keyboard opening moves focus into navigation, Escape restores its trigger,
   });
   await expect(dialog.locator(':focus')).toHaveCount(1);
   await expect(dialog.getByRole('link')).toHaveText([
+    messages.nav.home,
     messages.nav.vacancies,
     messages.nav.candidates,
     messages.nav.profile,

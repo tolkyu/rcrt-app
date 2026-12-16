@@ -1,0 +1,30 @@
+[
+  {
+    "operation": "getDashboardKpi",
+    "name": "Admin reads all four tiles",
+    "as": "admin",
+    "status": 200,
+    "script": "dashboard-kpi-admin"
+  },
+  {
+    "operation": "getDashboardKpi",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "getDashboardKpi",
+    "name": "Finance has no dashboard",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getDashboardKpi",
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  }
+]

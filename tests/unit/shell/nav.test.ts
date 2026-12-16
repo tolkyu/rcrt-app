@@ -158,6 +158,7 @@ describe('visibleNavItems: sections follow permission codes, never role names [U
       'profile',
     ]);
     expect(ids(roleContext('ADMIN', 'aal2'))).toEqual([
+      'home',
       'vacancies',
       'candidates',
       'profile',
@@ -172,6 +173,7 @@ describe('visibleNavItems: sections follow permission codes, never role names [U
       'TEAM_LEAD',
     ] as const)
       expect(ids(roleContext(role, 'aal1')), role).toEqual([
+        'home',
         'vacancies',
         'candidates',
         'profile',
@@ -256,8 +258,25 @@ describe('mobileNav: up to 4 bar slots + «Ще» (screens.md §1, A-46)', () =>
     expect(mobileNav([NAV_ITEMS[0]!])).toBeNull();
   });
 
-  it('gives the aal2 Admin direct Профіль and Налаштування slots', () => {
-    expect(mobileNav(NAV_ITEMS)).toEqual({ bar: [...NAV_ITEMS], more: [] });
+  it('gives the aal2 Admin three bar slots and «Ще» for Профіль and Налаштування once «Головна» is built', () => {
+    const [main, vacanciesItem, candidatesItem, profileItem, settingsItem] =
+      NAV_ITEMS;
+    expect(mobileNav(NAV_ITEMS)).toEqual({
+      bar: [main, vacanciesItem, candidatesItem],
+      more: [profileItem, settingsItem],
+    });
+  });
+
+  it('never makes «Головна» the landing section [D84, D145]', () => {
+    expect(landingPath(NAV_ITEMS)).toBe('/settings');
+    expect(
+      landingPath(
+        visibleNavItems(new Set(['application.read', 'vacancy.read'])),
+      ),
+    ).toBe('/vacancies');
+    expect(landingPath(visibleNavItems(new Set(['application.read'])))).toBe(
+      '/profile',
+    );
   });
 
   it('promotes all four destinations without a More sheet', () => {

@@ -1918,6 +1918,38 @@
         "default": {},
         "additionalProperties": false
       },
+      "DashboardKpi": {
+        "type": "object",
+        "properties": {
+          "candidates": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "description": "Distinct people the caller may open who have a visible application in an active stage. Null when the caller has no candidate.read grant."
+          },
+          "openVacancies": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "description": "Visible vacancies in status OPEN. Null when the caller has no vacancy.read grant."
+          },
+          "interviews": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "description": "Unique candidates with a visible application at TL_INTERVIEW. Null when the caller has no candidate.read grant."
+          },
+          "startedThisMonth": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "description": "Visible applications that entered PROBATION in the current Europe/Kyiv calendar month. Null when the caller has no candidate.read grant."
+          }
+        },
+        "required": [
+          "candidates",
+          "openVacancies",
+          "interviews",
+          "startedThisMonth"
+        ],
+        "additionalProperties": false
+      },
       "FileComplete": {
         "oneOf": [
           {
@@ -7729,6 +7761,47 @@
           },
           "429": {
             "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dashboard/kpi": {
+      "get": {
+        "operationId": "getDashboardKpi",
+        "summary": "Count the four dashboard tiles (D155) inside what the caller may see",
+        "tags": ["Dashboard"],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DashboardKpi" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
