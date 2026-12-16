@@ -1,5 +1,11 @@
 # PROGRESS
 
+## PERF-04: candidate new and edit bundles — 2026-12-16
+
+- `components/ui/checkbox.tsx` is a plain `button role="checkbox"` with the same DOM; the Radix checkbox chunk left both routes.
+- First-load gzip: `candidates/new` 178.53 → 173.73 kB, `candidates/[id]/edit` 179.07 → 174.28 kB (budget 180).
+- Gap: the 170 kB target is not met. About 148 kB is the shared framework of every route; the rest is mostly react-hook-form and the form itself, which the first paint needs. Deferring them delays hydration or shifts layout.
+
 ## CAND-01-1/02-2 form gaps: add to vacancy after save, exact duplicate before the panel — 2026-12-15
 
 - After-save step: «Додати до вакансії» next to «Відкрити картку» (D165, C4 delivered). A lazy dialog (`components/applications/add-to-vacancy-dialog.tsx`, load-failure toast) lists OPEN vacancies of the candidate's vertical from `GET /api/v1/vacancies` (search from 3 characters, «Показати ще», urgent rows highlighted) and adds through `POST /api/v1/applications` with an Idempotency-Key (kept on a lost connection). Success opens the card; 409 in-group refreshes the list; not-open, forbidden and gone close the dialog.
