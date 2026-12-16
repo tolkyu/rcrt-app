@@ -6,6 +6,11 @@ import { sessionFile, type E2EUser } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
 import { E2E_ORIGIN } from '../support/origins';
 import { demoVacancy } from '../support/vacancy-demo';
+import {
+  openPoolPicker,
+  POOL_CANDIDATE,
+  requireOwnerChoice,
+} from './support/vacancy-pool';
 
 const p = messages.vacancies.pool;
 const action = messages.vacancies.actions.proposeFromPool;
@@ -39,22 +44,50 @@ test.describe('head.recruiter.gambling@demo', () => {
       bodies.push(route.request().postDataJSON());
       return route.fallback();
     });
-    await page.getByRole('button', { name: action }).click();
-    const dialog = page.getByRole('dialog', { name: p.title });
+    const dialog = await openPoolPicker(page);
     const rows = dialog
       .getByRole('list', { name: p.listLabel })
       .getByRole('listitem');
     await expect(rows.first()).toBeVisible();
     await checkAccessibility(page, testInfo);
-    const first = (await rows.first().locator('span').first().textContent())!;
     await dialog
       .getByRole('searchbox', { name: p.searchLabel })
-      .fill(first.slice(0, 4));
-    await expect.poll(() => bodies.at(-1)).toEqual({ q: first.slice(0, 4) });
-    await expect(rows.filter({ hasText: first })).toHaveCount(1);
+      .fill(POOL_CANDIDATE.name);
+    await expect.poll(() => bodies.at(-1)).toEqual({ q: POOL_CANDIDATE.name });
+    await expect(rows.filter({ hasText: POOL_CANDIDATE.name })).toHaveCount(1);
     await dialog.getByRole('searchbox', { name: p.searchLabel }).fill('яяяяяя');
     await expect(dialog.getByText(p.emptySearch)).toBeVisible();
     expect(page.url()).not.toContain('яяя');
+  });
+
+  test('asks for the owner and adds the pool candidate with the chosen recruiter [STORY-CAND-03-1, D142]', async ({
+    page,
+  }, testInfo) => {
+    const owners = await requireOwnerChoice(page);
+    await open(page);
+    const dialog = await openPoolPicker(page);
+    await dialog
+      .getByRole('searchbox', { name: p.searchLabel })
+      .fill(POOL_CANDIDATE.name);
+    await dialog
+      .getByRole('button', {
+        name: p.addLabel.replace('{name}', POOL_CANDIDATE.name),
+      })
+      .click();
+    await expect(
+      dialog.getByRole('heading', { name: messages.applications.owner.title }),
+    ).toBeFocused();
+    const pick = dialog
+      .getByRole('button', { name: /^Обрати відповідальним/ })
+      .first();
+    await expect(pick).toBeVisible();
+    await checkAccessibility(page, testInfo);
+    await pick.click();
+    await expect(
+      dialog.getByRole('searchbox', { name: p.searchLabel }),
+    ).toBeVisible();
+    expect(owners).toHaveLength(2);
+    expect(owners[1]).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   test('answers 20 per page at most and never lists a candidate with an active application [D160]', async ({

@@ -2363,6 +2363,21 @@ groups2.push({
 });
 
 groups2.push({
+  screen: 'Запропонувати з резерву — вибір відповідального',
+  role: 'Керівник рекрутингу',
+  roles: ['Керівник рекрутингу'],
+  states: [
+    {
+      file: '115-head-recruiter-vacancy-pool-owner',
+      label: 'Керівник рекрутингу',
+      dir: VAC,
+      heading: 'Вибір рекрутера для кандидата з резерву',
+      variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+    },
+  ],
+});
+
+groups2.push({
   screen: 'Додати до вакансії після збереження',
   role: 'Рекрутер',
   roles: ['Рекрутер'],

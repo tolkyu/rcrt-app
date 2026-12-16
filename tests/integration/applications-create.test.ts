@@ -806,6 +806,13 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
       expect(
         (await ownersRoute(args, finance.identity)(w.candidateId)).status,
       ).toBe(404);
+      const withoutTotp = await addUser(args, 'ADMIN', null);
+      const withheld = await ownersRoute(
+        args,
+        withoutTotp.identity,
+      )(w.candidateId);
+      expect(withheld.status).toBe(401);
+      expect((await problem(withheld)).code).toBe('MFA_REQUIRED');
       const stranger = await addUser(args, 'RECRUITER', verticalId);
       const hidden = await ownersRoute(args, stranger.identity)(w.candidateId);
       expect(hidden.status).toBe(404);
