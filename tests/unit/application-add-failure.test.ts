@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/lib/api-client';
-import { classifyPoolAddFailure } from '@/lib/vacancy-pool-add';
+import { classifyAddFailure } from '@/lib/application-add';
 
-describe('classifyPoolAddFailure [STORY-CAND-03-3]', () => {
+describe('classifyAddFailure [STORY-CAND-03-3]', () => {
   it.each([
     [new ApiError(409, 'ACTIVE_APPLICATION_IN_GROUP'), 'inGroup'],
     [new ApiError(409, 'VACANCY_NOT_OPEN'), 'notOpen'],
@@ -17,6 +17,6 @@ describe('classifyPoolAddFailure [STORY-CAND-03-3]', () => {
     [new ApiError(500, 'INTERNAL'), 'failed'],
     [new TypeError('Failed to fetch'), 'network'],
   ])('%s -> %s', (error, expected) => {
-    expect(classifyPoolAddFailure(error)).toBe(expected);
+    expect(classifyAddFailure(error)).toBe(expected);
   });
 });

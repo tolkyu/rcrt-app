@@ -1,5 +1,24 @@
 # PROGRESS
 
+## CAND-01-1/02-2 form gaps: add to vacancy after save, exact duplicate before the panel — 2026-12-15
+
+- After-save step: «Додати до вакансії» next to «Відкрити картку» (D165, C4 delivered). A lazy dialog (`components/applications/add-to-vacancy-dialog.tsx`, load-failure toast) lists OPEN vacancies of the candidate's vertical from `GET /api/v1/vacancies` (search from 3 characters, «Показати ще», urgent rows highlighted) and adds through `POST /api/v1/applications` with an Idempotency-Key (kept on a lost connection). Success opens the card; 409 in-group refreshes the list; not-open, forbidden and gone close the dialog.
+- The add hook is generic now (`use-add-application.ts`, `lib/application-add.ts`); the vacancy pool picker is a thin wrapper over it. The pool search box uses `CANDIDATE_SEARCH_MAX` (100) instead of 200.
+- Exact duplicate before the panel: `POST /api/v1/candidates/possible-duplicates` also answers `exact` (`VISIBLE` with the id, or neutral `HIDDEN`) for the four exact keys (telegram added to the lookup). Same slot accounting, daily hidden cap and `candidate.duplicate_blocked` audit as create; the form shows the refusal and never the partial panel. A create still enforces the block server-side.
+- The picker asks `GET /vacancies?vertical=&status=OPEN&addable=true`: one query on `vacancyWorkWhere` plus the `application.create` grant of the vertical (same predicate as `POST /applications`), so every row can be added.
+- Tests: integration (addable filter per role, hidden probe slot kept/released/429 at the cap, exact visible/hidden/none, edited candidate, audit), unit (schema, request, submit order), DOM (dialog states and failures), E2E (after-save step, chunk failure, exact beats similar name), Postman (two exact cases).
+- Gaps: no owner chooser in the picker (400 `OWNER_NOT_ELIGIBLE` shows a message); no entry from the candidate card (after-save step only); «Подати на посаду» not offered.
+
+## STORY-UI-01-1 KPI row on «Головна» — 2026-12-15
+
+- New page `/home` («Головна», D145): only the KPI row, no deltas, no period selector; start pages unchanged (`landing: false`); Finance and roles without `application.read` get 404. `GET /api/v1/dashboard/kpi`, one SQL statement with four scalar subselects, RSC prefetch + hydration.
+- Tiles (D155): «Кандидати» = distinct people with a visible active application; «Відкриті вакансії» = visible OPEN; «На співбесідах» = unique people with a visible application at TL_INTERVIEW (D168); «Вийшли на роботу» = visible applications that entered PROBATION in the current Kyiv month (from `application.stage_changed` events). A tile without the read grant is omitted. «Середній час найму» is absent (Phase 4).
+- Plan test at PERF-01 volume, no new index or migration: Admin 73 ms / 15 344 buffers, Head Recruiter 36 / 49 125, Head Recruiter of two verticals 77 / 89 884, Recruiter 64 / 26 419, Head HR 51 / 23 945, HR 43 / 23 945, Team Lead 39 / 73 820 (budget 150 ms). The candidates tile dominates (~36 ms).
+- Counts of every role are compared with hand-written SQL; month boundaries are tested in Europe/Kyiv; Finance, aal1 Admin and a user without roles are denied.
+- Nav: «Головна» is the first item. Admin mobile bar is «Головна», «Вакансії», «Кандидати» + «Ще» (Профіль, Налаштування): owner decision D167.
+- `/home` initial JS 148.3 kB gzip (limit 180). Screenshots `109-*` in phase-2; sidebar changed in the profile, settings-denied and navigation PNGs, which were recaptured.
+- Gaps: «Кандидати» has no equal list filter, so it is not a link; the live count is not a PERF-05 aggregate.
+
 ## CAND-03-3 propose from the pool on the vacancy card — 2026-12-15
 
 - `POST /api/v1/vacancies/{vacancyId}/pool-candidates` (search text and cursor in the body, B-6): one SQL query, 20 per page, newest activity first; candidates of the vacancy vertical inside `candidateReadWhere` and `candidatePoolVisibleWhere` that are in the pool by the D160 rule (`inTalentPool`, now exported from the candidate repository). 403 for a reader who may not add (D53 read-only Recruiter, HR, Head HR, TL of the vacancy), 404 out of scope and for Finance, 409 `VACANCY_NOT_OPEN`, 400 `SEARCH_QUERY_TOO_SHORT`, 429 on the search limit.

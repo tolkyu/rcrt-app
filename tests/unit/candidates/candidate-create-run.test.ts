@@ -31,6 +31,9 @@ const run = ({
       .fn()
       .mockResolvedValue({ id: OTHER, fullName: 'Олена Тимошенко' }),
     isSameActor: vi.fn().mockResolvedValue(sameActor),
+    lookupPossibleDuplicates: vi
+      .fn()
+      .mockResolvedValue({ items: [], exact: null }),
   };
   const handle = {
     form: { getValues: () => ({}) },
@@ -50,11 +53,91 @@ const run = ({
     setMatches: vi.fn(),
     setCreated: vi.fn(),
     setPending: vi.fn(),
+    unlock: vi.fn(),
   };
 };
 
 const submit = (input: ReturnType<typeof run>) =>
   submitCandidate(input as unknown as CandidateCreateRun, true);
+
+const MATCH = {
+  id: ACTOR,
+  fullName: 'Олена Шевчук',
+  currentTitle: null,
+  currentCompany: null,
+  matchedOn: ['PHONE'],
+};
+
+describe('the lookup before a create [STORY-CAND-02-2, CAND-02-1]', () => {
+  const unconfirmed = (input: ReturnType<typeof run>) =>
+    submitCandidate(input as unknown as CandidateCreateRun, false);
+
+  it('shows the exact duplicate and neither the panel nor a create', async () => {
+    const input = run({ mounted: true });
+    input.lib.lookupPossibleDuplicates.mockResolvedValue({
+      items: [],
+      exact: { match: 'VISIBLE', candidateId: OTHER },
+    });
+    await unconfirmed(input);
+    expect(input.unlock).toHaveBeenCalledTimes(1);
+    expect(input.setDuplicate).toHaveBeenLastCalledWith(expect.any(Function));
+    const update = input.setDuplicate.mock.calls.at(-1)?.[0] as (
+      current: { attempt: number } | null,
+    ) => unknown;
+    expect(update(null)).toEqual({ candidateId: OTHER, attempt: 1 });
+    expect(update({ attempt: 2 })).toEqual({ candidateId: OTHER, attempt: 3 });
+    expect(input.setMatches).toHaveBeenCalledTimes(1);
+    expect(input.setMatches).toHaveBeenCalledWith([]);
+    expect(input.lib.createCandidate).not.toHaveBeenCalled();
+  });
+
+  it('hides the holder of a hidden exact duplicate', async () => {
+    const input = run({ mounted: true });
+    input.lib.lookupPossibleDuplicates.mockResolvedValue({
+      items: [],
+      exact: { match: 'HIDDEN' },
+    });
+    await unconfirmed(input);
+    const update = input.setDuplicate.mock.calls.at(-1)?.[0] as (
+      current: null,
+    ) => unknown;
+    expect(update(null)).toEqual({ candidateId: null, attempt: 1 });
+    expect(input.lib.createCandidate).not.toHaveBeenCalled();
+  });
+
+  it('shows the panel for partial matches and creates nothing yet', async () => {
+    const input = run({ mounted: true });
+    input.lib.lookupPossibleDuplicates.mockResolvedValue({
+      items: [MATCH],
+      exact: null,
+    });
+    await unconfirmed(input);
+    expect(input.setMatches).toHaveBeenLastCalledWith([MATCH]);
+    expect(input.unlock).toHaveBeenCalledTimes(1);
+    expect(input.lib.createCandidate).not.toHaveBeenCalled();
+  });
+
+  it('creates when nothing matches or the lookup fails', async () => {
+    const none = run({ mounted: true });
+    await unconfirmed(none);
+    expect(none.lib.createCandidate).toHaveBeenCalledTimes(1);
+    const failed = run({ mounted: true });
+    failed.lib.lookupPossibleDuplicates.mockRejectedValue(new Error('x'));
+    await unconfirmed(failed);
+    expect(failed.lib.createCandidate).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing once the form is gone', async () => {
+    const input = run({ mounted: false });
+    input.lib.lookupPossibleDuplicates.mockResolvedValue({
+      items: [],
+      exact: { match: 'HIDDEN' },
+    });
+    await unconfirmed(input);
+    expect(input.unlock).not.toHaveBeenCalled();
+    expect(input.lib.createCandidate).not.toHaveBeenCalled();
+  });
+});
 
 afterEach(() => {
   vi.clearAllMocks();

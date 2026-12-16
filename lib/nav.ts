@@ -1,5 +1,6 @@
 import {
   BriefcaseBusiness,
+  House,
   Settings,
   UserRound,
   UsersRound,
@@ -7,7 +8,8 @@ import {
 } from 'lucide-react';
 import type { PermissionCode } from '@/server/authz/permissions';
 
-export type NavItemId = 'vacancies' | 'candidates' | 'profile' | 'settings';
+export type NavItemId =
+  'home' | 'vacancies' | 'candidates' | 'profile' | 'settings';
 
 export interface NavItem {
   readonly id: NavItemId;
@@ -17,6 +19,7 @@ export interface NavItem {
   readonly mobile: 'bar' | 'more';
   readonly anyOf: readonly PermissionCode[] | null;
   readonly landingRank?: number;
+  readonly landing?: false;
 }
 
 export type SettingsSectionId = 'users' | 'verticals' | 'priorities' | 'audit';
@@ -51,6 +54,15 @@ export function visibleSettingsSections(permissions: ReadonlySet<string>) {
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
+  {
+    id: 'home',
+    href: '/home',
+    icon: House,
+    zone: 'main',
+    mobile: 'bar',
+    anyOf: ['application.read'],
+    landing: false,
+  },
   {
     id: 'vacancies',
     href: '/vacancies',
@@ -104,7 +116,8 @@ export function navItemsByIds(
   return items.filter((item) => ids.includes(item.id));
 }
 
-export function landingPath(items: readonly NavItem[]): string {
+export function landingPath(allItems: readonly NavItem[]): string {
+  const items = allItems.filter((item) => item.landing !== false);
   const ranked = items
     .filter((item) => item.landingRank !== undefined)
     .sort((a, b) => a.landingRank! - b.landingRank!);

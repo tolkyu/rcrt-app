@@ -4,6 +4,7 @@ import type { VacancyApplicationState } from './schemas/vacancy-application';
 
 export const queryKeys = {
   me: () => ['me'] as const,
+  dashboardKpi: () => ['dashboard', 'kpi'] as const,
   mySessions: () => ['me', 'sessions'] as const,
   myMfa: () => ['me', 'mfa'] as const,
   myLoginHistory: () => ['me', 'login-history'] as const,
@@ -14,6 +15,15 @@ export const queryKeys = {
   vacanciesAll: () => ['vacancies'] as const,
   vacancies: (filters: Readonly<Record<string, unknown>>) =>
     ['vacancies', filters] as const,
+  vacancyPicker: (
+    verticalId: string,
+    qHash: string,
+  ): readonly [string, string, string, string] => [
+    'vacancies',
+    'picker',
+    verticalId.toLowerCase(),
+    qHash,
+  ],
   vacancyDraftCount: () => ['vacancies', 'draft-count'] as const,
   vacancyAll: () => ['vacancy'] as const,
   vacancy: (id: string) => ['vacancy', id.toLowerCase()] as const,

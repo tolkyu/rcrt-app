@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { lazy, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { LazyDialog } from '@/components/vacancies/lazy-dialog';
 import { FormPageLayout } from '@/components/ui/form-page-layout';
 import { FORM_COLUMN_WIDTH } from '@/components/ui/form-rail';
 import { emptyCandidateForm } from '@/lib/candidate-form';
@@ -14,6 +16,10 @@ import { CandidateFormFooter } from './candidate-form-footer';
 import { CandidateIdentityFields } from './candidate-identity-fields';
 import { useCandidateCreate } from './use-candidate-create';
 import { candidateKeyDown, useCandidateForm } from './use-candidate-form';
+
+const AddToVacancyDialog = lazy(
+  () => import('@/components/applications/add-to-vacancy-dialog'),
+);
 
 export function CandidateCreateForm({
   verticals,
@@ -27,6 +33,9 @@ export function CandidateCreateForm({
   actorId: string;
 }) {
   const t = useTranslations('candidates');
+  const tAdd = useTranslations('applications.add');
+  const router = useRouter();
+  const [adding, setAdding] = useState(false);
   const [defaults] = useState(() =>
     emptyCandidateForm(initialVerticalId, VACANCY_SALARY_CURRENCIES[0]),
   );
@@ -50,11 +59,20 @@ export function CandidateCreateForm({
         onKeyDown={candidateKeyDown(submit)}
         footer={
           created ? (
-            <Button asChild className="h-11 md:h-10">
-              <Link href={`/candidates/${created.id}`}>
-                {t('create.openCard')}
-              </Link>
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                className="h-11 md:h-10"
+                onClick={() => setAdding(true)}
+              >
+                {t('create.addToVacancy')}
+              </Button>
+              <Button asChild className="h-11 md:h-10">
+                <Link href={`/candidates/${created.id}`}>
+                  {t('create.openCard')}
+                </Link>
+              </Button>
+            </>
           ) : (
             <CandidateFormFooter
               leaveHref="/candidates"
@@ -66,7 +84,20 @@ export function CandidateCreateForm({
         }
       >
         {created ? (
-          results && <results.CreatedStep fullName={created.fullName} />
+          <>
+            {results && <results.CreatedStep fullName={created.fullName} />}
+            <LazyDialog
+              open={adding}
+              onFailed={() => setAdding(false)}
+              failedMessage={tAdd('loadFailed')}
+            >
+              <AddToVacancyDialog
+                candidate={created}
+                onClose={() => setAdding(false)}
+                onAdded={() => router.push(`/candidates/${created.id}`)}
+              />
+            </LazyDialog>
+          </>
         ) : (
           <>
             {results && (

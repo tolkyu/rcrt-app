@@ -13,6 +13,7 @@ import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import { findPossibleDuplicates } from '../repositories/candidate-possible-duplicate';
 import { consumeRateLimit } from '../security/rate-limit';
+import { checkExactDuplicate } from './candidate-duplicate';
 
 export async function lookupPossibleDuplicates(
   ctx: RequestContext,
@@ -32,8 +33,17 @@ export async function lookupPossibleDuplicates(
     ],
     POSSIBLE_DUPLICATE_RATE_LIMIT.windowSeconds,
   );
+  if (!body.candidateId) {
+    const exact = await checkExactDuplicate(ctx, {
+      emailNormalized: body.email?.key ?? null,
+      phoneE164: body.phone?.key ?? null,
+      telegramNormalized: body.telegram?.key ?? null,
+      linkedinNormalized: body.linkedinUrl?.key ?? null,
+    });
+    if (exact) return { items: [], exact };
+  }
   const contacts = candidateContactsWhere(ctx.auth);
-  if (!contacts) return { items: [] };
+  if (!contacts) return { items: [], exact: null };
   const items = await findPossibleDuplicates(ctx.db, {
     foldedName: foldSearch(body.fullName),
     keys: {
@@ -45,5 +55,5 @@ export async function lookupPossibleDuplicates(
     readable: candidateReadWhere(ctx.auth),
     contacts,
   });
-  return { items };
+  return { items, exact: null };
 }

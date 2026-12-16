@@ -1264,6 +1264,28 @@
     "script": "candidates-possible-duplicates-empty"
   },
   {
+    "operation": "lookupPossibleDuplicates",
+    "name": "Head Recruiter gets the readable exact duplicate before any panel",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "fullName": "Ігор Бондаренко",
+      "email": "demo.candidate.0001@example.com"
+    },
+    "status": 200,
+    "script": "candidates-possible-duplicates-exact-visible"
+  },
+  {
+    "operation": "lookupPossibleDuplicates",
+    "name": "a Recruiter of another vertical gets the neutral hidden exact duplicate",
+    "as": "recruiter_crypto",
+    "body": {
+      "fullName": "Ігор Бондаренко",
+      "email": "demo.candidate.0001@example.com"
+    },
+    "status": 200,
+    "script": "candidates-possible-duplicates-exact-hidden"
+  },
+  {
     "operation": "mergeCandidates",
     "params": {
       "candidateId": "{{candidate_flag_id}}"
