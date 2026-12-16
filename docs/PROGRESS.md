@@ -1,5 +1,11 @@
 # PROGRESS
 
+## PERF-04 vacancy early taps — 2026-12-16
+
+- Vacancy header actions (draft and published), urgency, conditions and description fields render a same-size placeholder on the server and until their code is loaded (`lib/use-loaded-component.ts`, shared with the header vertical selector); no control can be visible without a handler. Salvaged from closed PR 28, without its perf sample files.
+- Desktop 1440×900 «Створити вакансію», 15 visits × 2 rounds, before → after: CLS median 0.00373 → 0.00373 (CPU 1x and 4x), max 1x 0.00515 → 0.00515, max 4x 0.00524–0.00657 → 0.00515; form ready median 1x 977–1032 → 872–926 ms, 4x 2086–3295 → 1757–1978 ms. `/vacancies/new` initial JS 180.43 kB (limit 185).
+- Gaps: `vacancy-pool.spec.ts:33` and `vacancy-candidates.spec.ts:100` are flaky under parallel load on main too (6 of 108 on each build with `--repeat-each=2`); table rows and other non-form click targets are still not gated.
+
 ## PERF-04 phone early taps — 2026-12-16
 
 - Cause: after hydration «Ще» (and the header selector) showed a Suspense fallback; its delayed reveal held back hydration of the rest of the page by about 300 ms. The server HTML also showed buttons that dropped taps.
