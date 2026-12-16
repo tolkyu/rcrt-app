@@ -228,6 +228,8 @@ const BASE_KEYS = [
   'applications',
   'canEdit',
   'canDelete',
+  'canAddToVacancy',
+  'verticalId',
   'currentCompany',
   'currentTitle',
   'expectedSalary',
@@ -349,6 +351,24 @@ describe('candidate card: read scope per role [VIS-01, CAND-04, D52, D144]', () 
       { role: 'RECRUITER', verticalId: C },
     ];
     expect((await card(REC1, TRANSFERRED, roles)).id).toBe(TRANSFERRED);
+  });
+});
+
+describe('candidate card: «Додати до вакансії» flag [STORY-CAND-03-1, CAND-03]', () => {
+  it('is set for Admin, Head Recruiter and Recruiter of the candidate vertical and clear for HR, Head HR and Team Lead', async () => {
+    for (const email of [ADMIN, HEAD, REC1]) {
+      const result = await card(email, IHOR);
+      expect([email, result.canAddToVacancy, result.verticalId]).toEqual([
+        email,
+        true,
+        G,
+      ]);
+    }
+    for (const email of [HEAD_HR, HR, VASYL])
+      expect([email, (await card(email, IHOR)).canAddToVacancy]).toEqual([
+        email,
+        false,
+      ]);
   });
 });
 

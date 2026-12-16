@@ -20,6 +20,7 @@ import {
   seesCandidatePool,
 } from '../authz/candidate-scope';
 import { STAGES } from '../authz/types';
+import { addsApplicationsIn } from '../authz/vacancy-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
@@ -121,6 +122,8 @@ function presentCard(
           },
         }
       : {}),
+    verticalId: row.verticalId,
+    canAddToVacancy: addsApplicationsIn(ctx.auth, row.verticalId),
     canEdit: row.canEdit,
     canDelete: row.canDelete,
     ...(row.status === null ? {} : { status: row.status }),
