@@ -716,7 +716,7 @@ describe('C1-API-2 card and history at PERF-01 volume [ADR-021 gate: card < 100 
       const statements = {
         row: await explain(candidateCardRowQuery(ctx.db, id!, scopes)),
         applications: await explain(
-          candidateCardApplicationsQuery(ctx.db, id!, scopes.application),
+          candidateCardApplicationsQuery(ctx.db, id!, scopes),
         ),
         events: await explain(
           candidateEventsQuery(ctx.db, {

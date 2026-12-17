@@ -8,13 +8,13 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
   type ComponentProps,
   type ReactNode,
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { DetailHeader } from '@/components/ui/detail-header';
-import { Input } from '@/components/ui/input';
+import ShareLinkFallback from '@/components/share/share-link-fallback';
+import { useShareLink } from '@/components/share/use-share-link';
 import { Tooltip } from '@/components/ui/tooltip';
 import { salaryRange } from '@/lib/salary-range';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
@@ -23,7 +23,6 @@ import {
   type CloneVerticals,
 } from '@/lib/vacancy-clone-gate';
 import { isPrivateDraft, ownDraftActions } from '@/lib/vacancy-draft-actions';
-import { toast } from '@/lib/toast';
 import { CloneHeaderAction } from './clone-header-action';
 import { DraftHeaderActions } from './draft-header-actions';
 import { formatVacancyMoney } from './money';
@@ -73,18 +72,6 @@ function VacancyOverviewContent({
   history?: ReactNode;
 }) {
   const t = useTranslations('vacancies');
-  const common = useTranslations('common');
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const [copying, setCopying] = useState(false);
-  const copyPending = useRef(false);
-  const mounted = useRef(false);
-  const shareRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
   const actionsRef = useRef<HTMLDivElement>(null);
   const publishRef = useRef<HTMLButtonElement>(null);
   const focusRequest = useRef<'header' | 'publish' | null>(null);
@@ -130,23 +117,11 @@ function VacancyOverviewContent({
     : holdNote;
   const draftPlan = ownDraftActions(vacancy, canAuthorDrafts);
   const path = `/vacancies/${vacancy.id}`;
+  const { shareRef, copying, failedUrl, copy, dismiss } = useShareLink(
+    path,
+    t('shareCopied'),
+  );
   const Heading = preview ? 'h3' : 'h2';
-  const copy = async () => {
-    if (copyPending.current) return;
-    copyPending.current = true;
-    setCopying(true);
-    setFailedUrl(null);
-    const url = new URL(path, window.location.origin).href;
-    try {
-      await navigator.clipboard.writeText(url);
-      if (mounted.current) toast.success(t('shareCopied'));
-    } catch {
-      if (mounted.current) setFailedUrl(url);
-    } finally {
-      copyPending.current = false;
-      if (mounted.current) setCopying(false);
-    }
-  };
   const absent = t('notSpecified');
   const salary = (() => {
     const currency = vacancy.salaryCurrency;
@@ -248,36 +223,12 @@ function VacancyOverviewContent({
       />
       {!privateDraft && <StatusBanner vacancy={vacancy} />}
       {failedUrl && !privateDraft && (
-        <div
-          role="alert"
-          className="border-warning/30 bg-warning-subtle rounded-lg border p-3 text-sm"
-        >
-          <p>{t('shareFailed')}</p>
-          <Input
-            className="mt-2 md:pointer-fine:text-base"
-            aria-label={t('shareLinkLabel')}
-            readOnly
-            value={failedUrl}
-            ref={(input) => {
-              if (!input) return;
-              const focused = document.activeElement;
-              input.select();
-              if (focused instanceof HTMLElement)
-                focused.focus({ preventScroll: true });
-            }}
-          />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mt-2 -ml-3 h-11"
-            onClick={() => {
-              setFailedUrl(null);
-              shareRef.current?.focus();
-            }}
-          >
-            {common('close')}
-          </Button>
-        </div>
+        <ShareLinkFallback
+          url={failedUrl}
+          message={t('shareFailed')}
+          label={t('shareLinkLabel')}
+          onClose={dismiss}
+        />
       )}
       {vacancy.cancelReason && (
         <section

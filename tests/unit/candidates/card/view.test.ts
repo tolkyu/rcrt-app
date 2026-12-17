@@ -51,6 +51,9 @@ const application = (n: number, stage: string, number: string) => ({
   id: appId(n),
   stage,
   reachedStage: stage,
+  version: 1,
+  canReject: false,
+  canWithdraw: false,
   stageEnteredAt: '2026-11-01T09:00:00.000Z',
   closedAt: null,
   vacancy: { id: VACANCY, number, title: `Вакансія ${n}` },
@@ -324,8 +327,8 @@ describe('candidate card view [CAND-04-2]', () => {
     expect(
       container.querySelector('[role="tab"], [role="tablist"]'),
     ).toBeNull();
-    for (const text of ['Редагувати', 'Поділитися'])
-      expect(container.textContent).not.toContain(text);
+    expect(container.textContent).not.toContain('Редагувати');
+    expect(screen.getByRole('button', { name: 'Поділитися' })).toBeTruthy();
     const named = [
       ...container.querySelectorAll('button, [role="radio"], select, a'),
     ];

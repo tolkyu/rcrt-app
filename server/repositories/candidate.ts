@@ -276,12 +276,15 @@ export type CandidateCardRow = NonNullable<
 export function candidateCardApplicationsQuery(
   db: DbExecutor,
   candidateId: string,
-  applicationScope: SQL,
+  scopes: CandidateCardScopes,
 ) {
   const owner = alias(appUser, 'application_owner');
   return db
     .select({
       id: application.id,
+      version: application.version,
+      canReject: sql<boolean>`coalesce(${scopes.reject}, false)`,
+      canWithdraw: sql<boolean>`coalesce(${scopes.withdraw}, false)`,
       stage: application.stage,
       maxStageReached: application.maxStageReached,
       stageEnteredAt: application.stageEnteredAt,
@@ -303,7 +306,7 @@ export function candidateCardApplicationsQuery(
     .from(application)
     .innerJoin(vacancy, eq(vacancy.id, application.vacancyId))
     .innerJoin(owner, eq(owner.id, application.ownerId))
-    .where(and(eq(application.candidateId, candidateId), applicationScope))
+    .where(and(eq(application.candidateId, candidateId), scopes.application))
     .orderBy(
       sql`${application.closedAt} is null desc`,
       desc(application.stageEnteredAt),

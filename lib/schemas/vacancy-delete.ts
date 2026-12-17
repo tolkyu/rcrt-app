@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { APPLICATION_CLOSE_COMMENT_MAX } from './application';
+import {
+  rejectionReasonOptionSchema,
+  APPLICATION_CLOSE_COMMENT_MAX,
+} from './application';
 import { multilineText } from './reason';
 import { uuid } from './uuid';
 import { expectedVersion } from './vacancy';
@@ -77,15 +80,7 @@ export const vacancyDeletePreviewSchema = z
   .object({
     vacancyVersion: z.number().int().positive(),
     baseline,
-    rejectionReasons: z.array(
-      z
-        .object({
-          code: z.string(),
-          label: z.string(),
-          requiresComment: z.boolean(),
-        })
-        .strict(),
-    ),
+    rejectionReasons: z.array(rejectionReasonOptionSchema),
     applications: z.array(
       z
         .object({
