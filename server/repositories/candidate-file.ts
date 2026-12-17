@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
-import { cvStorageKey } from '../../lib/file-content';
+import { fileStorageKey } from '../../lib/file-content';
 import type { DbExecutor } from '../db';
 import { candidate, candidateFile, fileObject } from '../db/schema';
 
@@ -30,10 +30,14 @@ export async function findUploadTarget(
   return row ?? null;
 }
 
-export function insertPendingCv(
+export type CandidateFileBucket = 'cv' | 'attachment';
+export type CandidateFileKind = 'CV' | 'ATTACHMENT';
+
+export function insertPendingFile(
   db: DbExecutor,
   row: {
     readonly id: string;
+    readonly bucket: CandidateFileBucket;
     readonly verticalId: string;
     readonly candidateId: string;
     readonly filename: string;
@@ -44,8 +48,8 @@ export function insertPendingCv(
 ) {
   return db.insert(fileObject).values({
     id: row.id,
-    bucket: 'cv',
-    storageKey: cvStorageKey(row.verticalId, row.id),
+    bucket: row.bucket,
+    storageKey: fileStorageKey(row.verticalId, row.id),
     verticalId: row.verticalId,
     ownerType: 'candidate',
     ownerId: row.candidateId,
@@ -59,7 +63,7 @@ export function insertPendingCv(
 const ownUpload = (fileId: string, userId: string) =>
   and(
     eq(fileObject.id, fileId),
-    inArray(fileObject.bucket, ['cv', 'photo']),
+    inArray(fileObject.bucket, ['cv', 'attachment', 'photo']),
     eq(fileObject.ownerType, 'candidate'),
     eq(fileObject.uploadedBy, userId),
   );
@@ -120,18 +124,26 @@ export async function markFileRejected(
   return rows.length === 1;
 }
 
-export async function appendCvVersion(
+export async function lockCandidateFiles(
+  db: DbExecutor,
+  candidateId: string,
+): Promise<void> {
+  await db.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`candidate_file:${candidateId}`}, 0))`,
+  );
+}
+
+export async function appendFileVersion(
   db: DbExecutor,
   row: {
+    readonly kind: CandidateFileKind;
     readonly candidateId: string;
     readonly fileObjectId: string;
     readonly createdBy: string;
     readonly createdAt: Date;
   },
 ): Promise<number> {
-  await db.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`candidate_file:${row.candidateId}`}, 0))`,
-  );
+  await lockCandidateFiles(db, row.candidateId);
   const [latest] = await db
     .select({
       version: sql<number>`coalesce(max(${candidateFile.version}), 0)::int`,
@@ -140,15 +152,15 @@ export async function appendCvVersion(
     .where(
       and(
         eq(candidateFile.candidateId, row.candidateId),
-        eq(candidateFile.kind, 'CV'),
+        eq(candidateFile.kind, row.kind),
       ),
     );
   const version = (latest?.version ?? 0) + 1;
-  await db.insert(candidateFile).values({ ...row, kind: 'CV', version });
+  await db.insert(candidateFile).values({ ...row, version });
   return version;
 }
 
-export async function findReadableCv(
+export async function findReadableFile(
   db: DbExecutor,
   scopes: { readonly read: SQL; readonly fileRead: SQL },
   fileId: string,
@@ -164,6 +176,8 @@ export async function findReadableCv(
       size: fileObject.sizeBytes,
       etag: fileObject.etag,
       version: candidateFile.version,
+      bucket: sql<CandidateFileBucket>`${fileObject.bucket}`,
+      kind: candidateFile.kind,
     })
     .from(fileObject)
     .innerJoin(candidateFile, eq(candidateFile.fileObjectId, fileObject.id))
@@ -171,10 +185,9 @@ export async function findReadableCv(
     .where(
       and(
         eq(fileObject.id, fileId),
-        eq(fileObject.bucket, 'cv'),
+        inArray(fileObject.bucket, ['cv', 'attachment']),
         eq(fileObject.status, 'READY'),
         isNull(candidateFile.deletedAt),
-        eq(candidateFile.kind, 'CV'),
         scopes.read,
         scopes.fileRead,
       ),
@@ -189,6 +202,7 @@ export async function findCandidateFilesTarget(
     readonly read: SQL;
     readonly fileRead: SQL;
     readonly upload: SQL;
+    readonly removeAny: SQL;
   },
   candidateId: string,
 ) {
@@ -196,6 +210,7 @@ export async function findCandidateFilesTarget(
     .select({
       id: candidate.id,
       canUpload: sql<boolean>`coalesce(${scopes.upload}, false)`,
+      canRemoveAny: sql<boolean>`coalesce(${scopes.removeAny}, false)`,
     })
     .from(candidate)
     .where(and(eq(candidate.id, candidateId), scopes.read, scopes.fileRead))
@@ -226,4 +241,91 @@ export function listReadyCvVersions(db: DbExecutor, candidateId: string) {
     )
     .orderBy(desc(candidateFile.version))
     .limit(200);
+}
+
+export function listReadyAttachments(db: DbExecutor, candidateId: string) {
+  return db
+    .select({
+      fileId: fileObject.id,
+      mime: fileObject.mimeType,
+      size: fileObject.sizeBytes,
+      filename: fileObject.originalFilename,
+      createdAt: candidateFile.createdAt,
+      createdBy: candidateFile.createdBy,
+    })
+    .from(candidateFile)
+    .innerJoin(fileObject, eq(fileObject.id, candidateFile.fileObjectId))
+    .where(
+      and(
+        eq(candidateFile.candidateId, candidateId),
+        eq(candidateFile.kind, 'ATTACHMENT'),
+        isNull(candidateFile.deletedAt),
+        eq(fileObject.bucket, 'attachment'),
+        eq(fileObject.status, 'READY'),
+      ),
+    )
+    .orderBy(desc(candidateFile.createdAt), desc(candidateFile.version))
+    .limit(200);
+}
+
+export async function findFileForRemoval(
+  db: DbExecutor,
+  scopes: {
+    readonly read: SQL;
+    readonly fileRead: SQL;
+    readonly removeAny: SQL;
+  },
+  target: { readonly candidateId: string; readonly fileId: string },
+) {
+  const [row] = await db
+    .select({
+      id: candidateFile.id,
+      kind: candidateFile.kind,
+      version: candidateFile.version,
+      createdBy: candidateFile.createdBy,
+      deletedAt: candidateFile.deletedAt,
+      filename: fileObject.originalFilename,
+      verticalId: candidate.verticalId,
+      canRemoveAny: sql<boolean>`coalesce(${scopes.removeAny}, false)`,
+    })
+    .from(candidateFile)
+    .innerJoin(fileObject, eq(fileObject.id, candidateFile.fileObjectId))
+    .innerJoin(candidate, eq(candidate.id, candidateFile.candidateId))
+    .where(
+      and(
+        eq(candidate.id, target.candidateId),
+        eq(candidateFile.fileObjectId, target.fileId),
+        eq(fileObject.status, 'READY'),
+        scopes.read,
+        scopes.fileRead,
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+export async function softRemoveAttachment(
+  db: DbExecutor,
+  change: {
+    readonly id: string;
+    readonly removedBy: string;
+    readonly removedAt: Date;
+  },
+): Promise<boolean> {
+  const rows = await db
+    .update(candidateFile)
+    .set({
+      deletedAt: change.removedAt,
+      deletedBy: change.removedBy,
+      deleteReason: 'REMOVED_BY_USER',
+    })
+    .where(
+      and(
+        eq(candidateFile.id, change.id),
+        eq(candidateFile.kind, 'ATTACHMENT'),
+        isNull(candidateFile.deletedAt),
+      ),
+    )
+    .returning({ id: candidateFile.id });
+  return rows.length === 1;
 }

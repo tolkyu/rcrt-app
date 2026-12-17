@@ -6,7 +6,8 @@ import {
   type QueryKey,
 } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { LoadBoundary } from '@/components/ui/load-boundary';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { LazyDialog } from '@/components/vacancies/lazy-dialog';
 import {
@@ -45,12 +46,24 @@ const DeleteCandidateDialog = lazy(() => import('./delete-candidate-dialog'));
 const TransferCandidateDialog = lazy(
   () => import('./transfer-candidate-dialog'),
 );
+const CandidateAttachmentsSection = lazy(
+  () => import('./candidate-attachments-section'),
+);
 const AddToVacancyDialog = lazy(
   () => import('@/components/applications/add-to-vacancy-dialog'),
 );
 
 type CardTab = 'info' | 'history';
 const TABS = ['info', 'history'] as const;
+
+function AttachmentsChunkFailed() {
+  const t = useTranslations('candidates.files');
+  return (
+    <p role="alert" className="text-error-text text-sm">
+      {t('loadError')}
+    </p>
+  );
+}
 
 function paneClass(active: boolean) {
   return active ? undefined : 'hidden lg:block';
@@ -258,6 +271,14 @@ function CandidateCardBody({
         <div className="flex flex-col gap-6">
           <CandidateCardProfile card={capped} />
           <CandidateCvSection candidateId={candidateId} access={access} />
+          <LoadBoundary fallback={<AttachmentsChunkFailed />}>
+            <Suspense fallback={null}>
+              <CandidateAttachmentsSection
+                candidateId={candidateId}
+                access={access}
+              />
+            </Suspense>
+          </LoadBoundary>
         </div>
       </div>
       <div className={paneClass(tab === 'history')}>

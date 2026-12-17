@@ -1,21 +1,18 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Download, Eye, TriangleAlert } from 'lucide-react';
-import { useFormatter, useTranslations } from 'next-intl';
-import { lazy, Suspense, useCallback, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { lazy, Suspense, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ApiError } from '@/lib/api-client';
-import { mintCvUrl } from '@/lib/candidate-cv';
-import { CV_TYPES } from '@/lib/file-content';
-import { DATE_TIME } from '@/lib/format';
 import { candidateFilesQuery } from '@/lib/queries/candidate-files';
-import { queryKeys } from '@/lib/query-keys';
 import type { CandidateFiles } from '@/lib/schemas/candidate-file';
 import type { useCandidateCardAccess } from './use-candidate-card-access';
+import { useFileDownload } from './use-file-download';
+import { useFileMeta } from './use-file-meta';
 
 const CandidateCvUpload = lazy(() => import('./candidate-cv-upload'));
 const CandidateCvPreview = lazy(() => import('./candidate-cv-preview'));
@@ -25,10 +22,6 @@ type Access = Pick<
   'state' | 'enabled'
 >;
 type Version = CandidateFiles['cvVersions'][number];
-
-const KINDS = ['pdf', 'doc', 'docx'] as const;
-const kindOf = (mime: string) =>
-  KINDS.find((kind) => CV_TYPES[kind].mime === mime) ?? 'pdf';
 
 function ChunkFailed() {
   const t = useTranslations('candidates.cv');
@@ -53,18 +46,7 @@ function CvRow({
   onDownload: () => void;
 }) {
   const t = useTranslations('candidates.cv');
-  const format = useFormatter();
-  const kind = kindOf(item.mime);
-  const size =
-    item.size < 1024 * 1024
-      ? t('size.kb', {
-          value: format.number(Math.max(1, Math.round(item.size / 1024))),
-        })
-      : t('size.mb', {
-          value: format.number(item.size / (1024 * 1024), {
-            maximumFractionDigits: 1,
-          }),
-        });
+  const meta = useFileMeta();
   return (
     <li
       data-testid="cv-version"
@@ -83,13 +65,7 @@ function CvRow({
         >
           {item.filename}
         </p>
-        <p className="text-muted-foreground text-xs">
-          {[
-            t(`kinds.${kind}`),
-            size,
-            format.dateTime(new Date(item.createdAt), DATE_TIME),
-          ].join(' · ')}
-        </p>
+        <p className="text-muted-foreground text-xs">{meta(item)}</p>
         {!item.previewable && (
           <p className="text-warning-text flex items-start gap-1.5 text-xs">
             <TriangleAlert
@@ -138,7 +114,6 @@ export function CandidateCvSection({
   access: Access;
 }) {
   const t = useTranslations('candidates.cv');
-  const queryClient = useQueryClient();
   const closed = access.state.kind === 'unavailable';
   const files = useQuery({
     ...candidateFilesQuery(candidateId),
@@ -146,33 +121,11 @@ export function CandidateCvSection({
     subscribed: !closed,
   });
   const [previewing, setPreviewing] = useState<Version | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [failure, setFailure] = useState<
-    'previewError' | 'downloadError' | null
-  >(null);
-  const filesKey = queryKeys.candidateFiles(candidateId);
-  const recheck = useCallback(() => {
-    queryClient
-      .invalidateQueries({ queryKey: filesKey })
-      .catch(() => undefined);
-  }, [queryClient, filesKey]);
+  const { busyId, failed, clearFailure, download, recheck } = useFileDownload(
+    candidateId,
+    access.enabled,
+  );
   if (closed) return null;
-
-  const download = async (item: Version) => {
-    if (!access.enabled() || busyId) return;
-    setBusyId(item.fileId);
-    setFailure(null);
-    try {
-      const minted = await mintCvUrl(item.fileId, 'attachment');
-      if (access.enabled()) window.location.assign(minted.url);
-    } catch (error) {
-      setFailure('downloadError');
-      if (error instanceof ApiError && [403, 404].includes(error.status))
-        recheck();
-    } finally {
-      setBusyId(null);
-    }
-  };
 
   const data = access.state.kind === 'readable' ? files.data : undefined;
 
@@ -215,6 +168,7 @@ export function CandidateCvSection({
             <LoadBoundary fallback={<ChunkFailed />}>
               <Suspense fallback={<Skeleton className="h-28 w-full" />}>
                 <CandidateCvUpload
+                  purpose="cv"
                   candidateId={candidateId}
                   enabled={access.enabled}
                 />
@@ -235,17 +189,17 @@ export function CandidateCvSection({
                   busy={busyId !== null}
                   onPreview={() => {
                     if (!access.enabled()) return;
-                    setFailure(null);
+                    clearFailure();
                     setPreviewing(item);
                   }}
-                  onDownload={() => void download(item)}
+                  onDownload={() => void download(item.fileId)}
                 />
               ))}
             </ul>
           )}
-          {failure && (
+          {failed && (
             <p role="alert" className="text-error-text text-sm">
-              {t(failure)}
+              {t('downloadError')}
             </p>
           )}
           {previewing && (
@@ -257,7 +211,8 @@ export function CandidateCvSection({
                 <CandidateCvPreview
                   key={previewing.fileId}
                   fileId={previewing.fileId}
-                  version={previewing.version}
+                  title={t('previewTitle', { n: previewing.version })}
+                  openLabel={t('previewOpenLabel', { n: previewing.version })}
                   onClose={() => setPreviewing(null)}
                   onDenied={recheck}
                 />

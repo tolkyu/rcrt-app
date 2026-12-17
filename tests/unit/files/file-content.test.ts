@@ -3,7 +3,7 @@ import {
   CV_MAX_BYTES,
   CV_TYPES,
   cvExtension,
-  cvStorageKey,
+  fileStorageKey,
   downloadFilename,
   judgeDocxDirectory,
   locateZipDirectory,
@@ -69,7 +69,7 @@ describe('CV file rules [CAND-01-3, D158]', () => {
 
 describe('file names and storage keys [T-F06]', () => {
   it('builds the key from ids only, without the file name', () => {
-    expect(cvStorageKey('v-1', 'f-1')).toBe('v-1/f-1');
+    expect(fileStorageKey('v-1', 'f-1')).toBe('v-1/f-1');
   });
 
   it('removes path separators, control and bidi characters', () => {

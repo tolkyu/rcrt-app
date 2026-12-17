@@ -2143,5 +2143,65 @@
     },
     "script": "candidates-files-hr",
     "status": 200
+  },
+  {
+    "operation": "removeCandidateFile",
+    "body": {},
+    "name": "no token",
+    "as": null,
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}",
+      "fileId": "00000000-0000-4000-8000-000000000000"
+    },
+    "code": "UNAUTHENTICATED",
+    "status": 401
+  },
+  {
+    "operation": "removeCandidateFile",
+    "body": {},
+    "name": "HR may not remove files",
+    "as": "hr",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}",
+      "fileId": "00000000-0000-4000-8000-000000000000"
+    },
+    "code": "FORBIDDEN",
+    "status": 403
+  },
+  {
+    "operation": "removeCandidateFile",
+    "body": {},
+    "name": "Finance may not remove files",
+    "as": "finance",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}",
+      "fileId": "00000000-0000-4000-8000-000000000000"
+    },
+    "code": "FORBIDDEN",
+    "status": 403
+  },
+  {
+    "operation": "removeCandidateFile",
+    "body": {},
+    "name": "an unknown file",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}",
+      "fileId": "00000000-0000-4000-8000-000000000000"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "removeCandidateFile",
+    "body": {},
+    "name": "another vertical does not open the candidate",
+    "as": "recruiter_crypto",
+    "params": {
+      "candidateId": "{{candidate_ihor_id}}",
+      "fileId": "00000000-0000-4000-8000-000000000000"
+    },
+    "code": "NOT_FOUND",
+    "status": 404
   }
 ]

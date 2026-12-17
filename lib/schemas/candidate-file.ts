@@ -29,6 +29,15 @@ const cvIntentSchema = z
       'Declared name, size and type of one CV. PDF, DOC or DOCX up to 10 MiB; the declared type must match the extension.',
   });
 
+const attachmentIntentSchema = z
+  .object({ purpose: z.literal('attachment'), ...intentFields })
+  .strict()
+  .meta({
+    id: 'FileUploadIntentAttachment',
+    description:
+      'Declared name, size and type of one candidate attachment. PDF, DOC, DOCX, PNG or JPEG up to 10 MiB; the declared type must match the extension.',
+  });
+
 const photoIntentSchema = z
   .object({
     purpose: z.literal('photo'),
@@ -43,10 +52,15 @@ const photoIntentSchema = z
   });
 
 export const uploadIntentSchema = z
-  .discriminatedUnion('purpose', [cvIntentSchema, photoIntentSchema])
+  .discriminatedUnion('purpose', [
+    cvIntentSchema,
+    attachmentIntentSchema,
+    photoIntentSchema,
+  ])
   .meta({ id: 'FileUploadIntentInput' });
 export type UploadIntentInput = z.output<typeof uploadIntentSchema>;
 export type CvIntentInput = z.output<typeof cvIntentSchema>;
+export type AttachmentIntentInput = z.output<typeof attachmentIntentSchema>;
 export type PhotoIntentInput = z.output<typeof photoIntentSchema>;
 
 export const uploadIntentResponseSchema = z
@@ -67,7 +81,7 @@ export const fileCompleteResponseSchema = z
   .discriminatedUnion('kind', [
     z.object({
       fileId: z.uuid(),
-      kind: z.literal('CV'),
+      kind: z.enum(['CV', 'ATTACHMENT']),
       version: z.int().positive(),
       previewable: z.boolean(),
     }),
@@ -80,7 +94,7 @@ export const fileCompleteResponseSchema = z
   .meta({
     id: 'FileComplete',
     description:
-      'A CV answers with its version number; a photo answers with the new candidate card version it was linked at.',
+      'A CV or attachment answers with its version number; a photo answers with the new candidate card version it was linked at.',
   });
 
 export const photoRemoveQuerySchema = z
@@ -98,7 +112,7 @@ export const fileUrlQuerySchema = z
   .meta({
     id: 'FileUrlQuery',
     description:
-      '`inline` is honoured for PDF only; DOC and DOCX are always downloaded.',
+      '`inline` is honoured for PDF only; every other type is always downloaded.',
   });
 export type FileUrlQuery = z.output<typeof fileUrlQuerySchema>;
 
@@ -115,28 +129,47 @@ export const fileUrlResponseSchema = z
       'Bearer URL valid for 60 seconds, minted on demand. `scanned` is false until antivirus lands (Phase 7).',
   });
 
+const fileEntry = {
+  fileId: z.uuid(),
+  mime: z.string(),
+  size: z.int().nonnegative(),
+  filename: z.string().max(200),
+  previewable: z.boolean(),
+  createdAt: z.iso.datetime(),
+};
+
+export const candidateFileRemoveParamsSchema = z.object({
+  candidateId: uuid,
+  fileId: uuid,
+});
+
 export const candidateFilesSchema = z
   .object({
     canUpload: z.boolean().meta({
       description:
-        'The caller may upload a CV for this candidate (`candidate.file.upload` in scope).',
+        'The caller may upload a CV or an attachment for this candidate (`candidate.file.upload` in scope).',
     }),
     cvVersions: z
+      .array(z.object({ ...fileEntry, version: z.int().positive() }))
+      .max(200)
+      .meta({
+        description:
+          'Ready CV versions, current (highest version) first; never removed. No URL: one is minted per file by `GET /files/{fileId}/url`.',
+      }),
+    attachments: z
       .array(
         z.object({
-          fileId: z.uuid(),
-          version: z.int().positive(),
-          mime: z.string(),
-          size: z.int().nonnegative(),
-          filename: z.string().max(200),
-          previewable: z.boolean(),
-          createdAt: z.iso.datetime(),
+          ...fileEntry,
+          canRemove: z.boolean().meta({
+            description:
+              'The caller uploaded it, or is a Head Recruiter of the vertical or an Admin.',
+          }),
         }),
       )
       .max(200)
       .meta({
         description:
-          'Ready CV versions, current (highest version) first; never removed. No URL: one is minted per file by `GET /files/{fileId}/url`.',
+          'Ready attachments that are not removed, newest first. No URL and no storage key.',
       }),
   })
   .meta({ id: 'CandidateFiles' });

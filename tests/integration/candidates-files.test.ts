@@ -1109,6 +1109,7 @@ describe('CV versions of a candidate [STORY-CAND-01-3, CAND-01, D48]', () => {
           createdAt: expect.stringMatching(/^\d{4}-/) as string,
         },
       ],
+      attachments: [],
     });
     expect(text(result)).not.toMatch(/storage|https?:|token/i);
   });
@@ -1116,7 +1117,11 @@ describe('CV versions of a candidate [STORY-CAND-01-3, CAND-01, D48]', () => {
   it('answers an empty list with the upload right for a candidate without a CV', async () => {
     await expect(
       getCandidateFiles(context(REC1), await newCandidate()),
-    ).resolves.toEqual({ canUpload: true, cvVersions: [] });
+    ).resolves.toEqual({
+      canUpload: true,
+      cvVersions: [],
+      attachments: [],
+    });
   });
 
   it.each([

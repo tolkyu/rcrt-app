@@ -225,6 +225,13 @@
       "when": 1797270710504,
       "tag": "0033_candidate_transfer",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797502992246,
+      "tag": "0034_candidate_attachment_remove",
+      "breakpoints": true
     }
   ]
 }

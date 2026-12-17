@@ -56,6 +56,7 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
     'candidate.bonus_flags.set',
     'candidate.file.read',
     'candidate.file.upload',
+    'candidate.file.remove_any',
     'candidate.merge',
     'candidate.delete',
     'archive.deleted.read',

@@ -1,5 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
-import { CV_MAX_BYTES, CV_TYPES } from '../lib/file-content';
+import {
+  ATTACHMENT_MAX_BYTES,
+  ATTACHMENT_TYPES,
+  CV_MAX_BYTES,
+  CV_TYPES,
+} from '../lib/file-content';
 import { PHOTO_MAX_BYTES, PHOTO_TYPES } from '../lib/photo-content';
 
 const url = process.env.SUPABASE_URL;
@@ -19,6 +24,17 @@ const buckets = [
       public: false,
       fileSizeLimit: CV_MAX_BYTES,
       allowedMimeTypes: Object.values(CV_TYPES).map(({ mime }) => mime),
+    },
+  },
+  {
+    name: 'attachment',
+    description: 'private, 10 MiB, PDF/DOC/DOCX/PNG/JPEG only',
+    options: {
+      public: false,
+      fileSizeLimit: ATTACHMENT_MAX_BYTES,
+      allowedMimeTypes: Array.from(
+        new Set(Object.values(ATTACHMENT_TYPES).map(({ mime }) => mime)),
+      ),
     },
   },
   {

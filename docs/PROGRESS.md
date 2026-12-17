@@ -1,5 +1,15 @@
 # PROGRESS
 
+## STORY-CAND-01-3 attachments «Файли» on the candidate card — 2026-12-17
+
+- PDF, DOC, DOCX, PNG, JPG up to 10 MB (D158) through the CV flow: intent, direct signed upload, complete with size, magic bytes and extension checks, macro documents refused, object removed. New private bucket `attachment`.
+- `GET /candidates/{id}/files` now returns `attachments` with `canRemove`. New `DELETE /candidates/{id}/files/{fileId}`: soft removal by the uploader, Head Recruiter or Admin (D141); CV versions answer 409. Event `candidate.file_removed` and audit row; the file name stays in the PII store.
+- New permission `candidate.file.remove_any` (Admin, Head Recruiter). Migration `0034`: `app_rw` may update only the three soft-removal columns of `candidate_file`.
+- Inline preview for PDF only; every other type is a download with the unscanned-file warning. Images have no preview.
+- Merge of duplicates moves attachments, removed ones too.
+- Deploy: run `pnpm storage:ensure` to create the `attachment` bucket before the release.
+- Proposed copy (not in the story): every `candidates.files.*` string except `tooLarge` and `typeNotAllowed`; audit labels «Завантажено файл кандидата», «Видано посилання на файл кандидата», «Файл відхилено після перевірки вмісту», «Вилучено вкладення».
+
 ## Phase 2 close, step 3: final gallery capture — 2026-12-17
 
 - After the first CI run of PR 78: the Select keeps its enabled colours while it waits for hydration (no flash), the phone row skeleton has the recruiters line, and the candidates 404 capture waits for the list refresh to end. The full dev-ui suite passes locally (455).

@@ -201,7 +201,9 @@ beforeEach(() => {
   mocks.server.setQueryData(['candidates', 'list', {}], { decoy: 'private' });
   mocks.fetch.mockImplementation((input: unknown) =>
     String(input).endsWith('/files')
-      ? Promise.resolve(Response.json({ canUpload: false, cvVersions: [] }))
+      ? Promise.resolve(
+          Response.json({ canUpload: false, cvVersions: [], attachments: [] }),
+        )
       : Promise.reject(new Error('unexpected client request')),
   );
   vi.stubGlobal('fetch', mocks.fetch);

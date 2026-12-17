@@ -194,13 +194,13 @@ describe('migration 0017 reference data and metadata [ADR-021, DG-20, VIS-01]', 
       });
   });
 
-  it('lets the runtime read and insert candidate_file and update only its owner and version, never delete or truncate it [C3, C6, CAND-02, 0024, 0029]', async () => {
+  it('lets the runtime read and insert candidate_file and update only its owner, version and soft removal, never delete or truncate it [C3, C6, CAND-02, D141, 0024, 0029, 0034]', async () => {
     await db.runtime`select * from app.candidate_file limit 1`;
     await db.runtime`update app.candidate_file set candidate_id = candidate_id, version = version`;
+    await db.runtime`update app.candidate_file set deleted_at = deleted_at, deleted_by = deleted_by, delete_reason = delete_reason`;
     for (const statement of [
       `update app.candidate_file set kind = kind`,
       `update app.candidate_file set created_at = created_at`,
-      `update app.candidate_file set deleted_at = deleted_at`,
       `update app.candidate_file set file_object_id = file_object_id`,
       `delete from app.candidate_file`,
       `truncate app.candidate_file`,

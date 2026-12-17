@@ -12,14 +12,16 @@ const LINK_LIFETIME_MS = 55_000;
 
 export interface CandidateCvPreviewProps {
   fileId: string;
-  version: number;
+  title: string;
+  openLabel: string;
   onClose: () => void;
   onDenied: () => void;
 }
 
 export default function CandidateCvPreview({
   fileId,
-  version,
+  title,
+  openLabel,
   onClose,
   onDenied,
 }: CandidateCvPreviewProps) {
@@ -63,9 +65,7 @@ export default function CandidateCvPreview({
       className="border-border bg-surface space-y-3 rounded-lg border p-3"
     >
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-foreground font-medium">
-          {t('previewTitle', { n: version })}
-        </h3>
+        <h3 className="text-foreground font-medium">{title}</h3>
         <Button
           type="button"
           variant="ghost"
@@ -108,7 +108,7 @@ export default function CandidateCvPreview({
               target="_blank"
               rel="noopener noreferrer"
               referrerPolicy="no-referrer"
-              aria-label={t('previewOpenLabel', { n: version })}
+              aria-label={openLabel}
               onClick={(event) => {
                 if (Date.now() < state.staleAt) return;
                 event.preventDefault();
@@ -123,7 +123,7 @@ export default function CandidateCvPreview({
       )}
       {state.kind === 'ready' && inline && (
         <iframe
-          title={t('previewTitle', { n: version })}
+          title={title}
           src={state.url}
           referrerPolicy="no-referrer"
           className="border-border h-[60vh] w-full rounded-md border"
