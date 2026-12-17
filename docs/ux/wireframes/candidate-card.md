@@ -158,7 +158,7 @@ Disabled examples (tooltip; helper text on mobile):
 ## States
 
 - Loading: header (circle 96 + 3 lines), info strip 5 cells, stepper 8 circles, action panel 1 line, feed 6 rows, right column 2 blocks.
-- No applications (резерв): stepper replaced by «Кандидат у кадровому резерві» + [Подати на посаду] [Додати до вакансії].
+- No applications (резерв): stepper replaced by «Без вакансії (резерв)» + [Подати на посаду] [Додати до вакансії].
 - No next event: right column shows only «Приватні нотатки».
 - Feed empty for filter: «Подій такого типу немає».
 - CV preview error: «Не вдалося відкрити файл» [Завантажити].

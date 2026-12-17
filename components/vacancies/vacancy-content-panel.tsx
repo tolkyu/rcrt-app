@@ -37,15 +37,11 @@ export function VacancyContentEditLink({
   )
     return null;
   return (
-    <Button
-      asChild
-      size="sm"
-      variant="outline"
-      className="h-auto min-h-11 min-w-0 shrink py-0 whitespace-normal"
-    >
+    <Button asChild size="sm" variant="outline" className="min-h-11 shrink-0 py-0">
       <Link href={`/vacancies/${id}/content/edit`}>
         <Pencil aria-hidden="true" />
-        {t('editAction')}
+        <span aria-hidden="true">{t('editShort')}</span>
+        <span className="sr-only">{t('editAction')}</span>
       </Link>
     </Button>
   );

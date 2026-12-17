@@ -51,7 +51,6 @@ export function StaleAlert({
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
-        tone="destructive"
         title={t('stale.confirmTitle')}
         description={t('stale.confirmDescription')}
         confirmLabel={t('stale.confirmAction')}

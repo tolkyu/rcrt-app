@@ -41,6 +41,7 @@
   --muted-foreground: light-dark(#526078, #aab4c7);
   --border: light-dark(#e1e5ed, #303a4b);
   --input: light-dark(#78859a, #738199);
+  --border-strong: light-dark(#e1e5ed, #738199);
   --skeleton: light-dark(#e9eef4, #1c2433);
   --ring: light-dark(#5145cd, #b5b1ff);
 
@@ -178,6 +179,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-border-strong: var(--border-strong);
   --color-skeleton: var(--skeleton);
   --color-ring: var(--ring);
   --color-primary: var(--primary);
