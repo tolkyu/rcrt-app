@@ -19,6 +19,12 @@ Review: `docs/ux/phase-2-gallery-review.md`. Items 1–6, 12 and 18 are fixed; i
 - Capture defects: `97-candidate-cv-empty-upload` desktop shows the CV block still loading; `33-admin-positions-empty-group` phone shows only the first screen; d117 draft titles contain a random test id; some candidate shots show the wall clock.
 - UI to review: the phone header vertical selector truncates to «Усі мої вертик...»; a very long candidate name breaks mid-word on a phone.
 
+## Dev-UI select keyboard flake and test database image — 2026-12-17
+
+- `select.spec.ts` keyboard case waits for the keyboard-focus swap to the Radix trigger before Enter; a new case holds the list chunk and pins Enter on the static trigger.
+- `docker-compose.test.yml` uses the same postgres image and digest as CI.
+- Gap: the CI failure (run 49905776006, both attempts, popup never visible) did not reproduce locally and the private reporter omits the error, so its cause is not proven.
+
 ## CAND-06-1 «Перенести в іншу вертикаль» dialog on the candidate card — 2026-12-16
 
 - The button follows the server flag `canTransfer` (Admin at aal2, Head Recruiter, Head HR after Polygraph).
