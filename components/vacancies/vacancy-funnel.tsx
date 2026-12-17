@@ -6,7 +6,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StageChip } from '@/components/ui/stage-chip';
 import { ACTIVE_APPLICATION_STAGES } from '@/lib/candidate-options';
 import type { VacancyStageCounts } from '@/lib/schemas/vacancy-application';
-import { activeApplicationTotal } from '@/lib/vacancy-application-counts';
 import { FUNNEL_GRID_CLASS } from './vacancy-candidates-geometry';
 
 export function VacancyFunnelSkeleton() {
@@ -51,7 +50,6 @@ export function VacancyFunnelError({
 export function VacancyFunnel({ counts }: { counts: VacancyStageCounts }) {
   const t = useTranslations('vacancies.candidates');
   const stages = useTranslations('candidates.stages');
-  const showCounts = activeApplicationTotal(counts) > 0;
   return (
     <ul
       aria-label={t('funnelLabel')}
@@ -67,11 +65,9 @@ export function VacancyFunnel({ counts }: { counts: VacancyStageCounts }) {
             label={stages(stage)}
             className="h-auto min-h-5.5 max-w-full gap-1 px-1.5 [overflow-wrap:anywhere] whitespace-normal"
           />
-          {showCounts && (
-            <span className="text-foreground text-xl leading-none font-semibold tabular-nums">
-              {count}
-            </span>
-          )}
+          <span className="text-foreground text-xl leading-none font-semibold tabular-nums">
+            {count}
+          </span>
         </li>
       ))}
     </ul>

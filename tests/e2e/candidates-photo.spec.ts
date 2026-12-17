@@ -132,7 +132,12 @@ async function uploadPhoto(request: APIRequestContext, candidateId: string) {
 const photo = (page: Page) => page.getByTestId('candidate-photo');
 const input = (page: Page) => page.getByTestId('photo-file-input');
 const trigger = (page: Page) => page.getByRole('button', { name: t.menu });
-const item = (page: Page, name: string) => page.getByRole('menuitem', { name });
+const item = (page: Page, name: string) =>
+  page
+    .getByRole('menuitem', { name })
+    .or(
+      page.getByRole('dialog', { name: t.menu }).getByRole('button', { name }),
+    );
 const confirmation = (page: Page) =>
   page.getByRole('alertdialog', { name: t.removeTitle });
 const loaded = (page: Page) =>
@@ -170,6 +175,9 @@ test.describe('candidate photo: editor [STORY-CAND-01-4, D57, D141]', () => {
     await openHydrated(page, `/candidates/${candidate}`);
     await expect(photo(page)).toHaveCount(0);
 
+    const target = await trigger(page).boundingBox();
+    expect(target!.width).toBeGreaterThanOrEqual(64);
+    expect(target!.height).toBeGreaterThanOrEqual(64);
     await trigger(page).click();
     await expect(item(page, t.add)).toBeVisible();
     await expect(item(page, t.remove)).toHaveCount(0);

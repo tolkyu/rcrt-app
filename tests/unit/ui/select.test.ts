@@ -2,7 +2,9 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import { createElement, useState, type ReactElement } from 'react';
+import { act, createElement, useState, type ReactElement } from 'react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FilterSelectField } from '@/components/ui/filter-select-field';
 import { Select, type SelectOption } from '@/components/ui/select';
@@ -294,5 +296,25 @@ describe('Select opening and value contract [UI foundation F3]', () => {
     );
     expect(input?.type).toBe('hidden');
     expect(input?.value).toBe('crypto');
+  });
+});
+
+describe('Select trigger in server HTML [UI foundation F3, PERF-04]', () => {
+  const tree = () => provider(createElement(Controlled, { initial: 'crypto' }));
+
+  it('is disabled until it hydrates, then enabled on the same node and size', async () => {
+    const host = document.createElement('div');
+    host.innerHTML = renderToString(tree());
+    document.body.append(host);
+    const before = host.querySelector('button')!;
+    expect(before.disabled).toBe(true);
+    expect(before.textContent).toBe('Крипто');
+    const classes = before.className;
+    const root = await act(async () => hydrateRoot(host, tree()));
+    await waitFor(() => expect(before.disabled).toBe(false));
+    expect(host.querySelector('button')).toBe(before);
+    expect(before.className).toBe(classes);
+    act(() => root.unmount());
+    host.remove();
   });
 });

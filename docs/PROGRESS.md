@@ -17,6 +17,15 @@ Review: `docs/ux/phase-2-gallery-review.md`. Items 1–6, 12 and 18 are fixed; i
 - 16: the card button reads «Редагувати» (accessible name unchanged). 19: «Без вакансії (резерв)». 20: warning icon and consequence on an unscanned CV. 21: stronger claim button border in dark (`--border-strong`).
 - Item 17 stays as is (D155). The new copy is proposed.
 
+## Gallery review fixes A (items 7-11) — 2026-12-17
+
+- Funnel tiles always show the count, zero included; on a phone the seventh tile spans the row.
+- The positions vertical filter is the shared `Select`; `chooseOption` waits for the field to hydrate.
+- The whole avatar opens the photo menu; on a phone it is a bottom sheet.
+- «Система» came from the demo seed (events older than the invite), not from the mapper; POLYGRAPH and OFFER stay system steps (PRD §6.1).
+- Item 9 is not reproducible: at the end of the list nothing lies under the bar (`tests/e2e/sticky-bar-clearance.spec.ts`).
+- Gap: a `Select` rendered by the server ignores a click until its own boundary hydrates.
+
 ## Phase 2 close, step 1: screenshot gallery — 2026-12-17
 
 - Full capture run (e2e, admin, request, screens and dev-ui projects) on fresh seed; gallery `screenshots/phase-2/index.html`, 1000 PNGs for 309 screen states, copied to `screenshots/latest/`.

@@ -179,7 +179,7 @@ it('uses the same row geometry for passive skeletons without live regions or key
   ).toBeNull();
 });
 
-it('keeps every canonical stage but omits every number when no scoped active applications exist', () => {
+it('keeps every canonical stage and shows zero for every stage when no scoped active applications exist', () => {
   render(tree(createElement(VacancyFunnel, { counts: counts(0, 987) })));
   const list = screen.getByRole('list', { name: text.funnelLabel });
   expect(within(list).getAllByRole('listitem')).toHaveLength(
@@ -192,7 +192,9 @@ it('keeps every canonical stage but omits every number when no scoped active app
     expect(
       within(list).getByText(messages.candidates.stages[stage]),
     ).toBeTruthy();
-  expect(list.querySelectorAll('.tabular-nums').length).toBe(0);
+  expect(within(list).getAllByText('0')).toHaveLength(
+    ACTIVE_APPLICATION_STAGES.length,
+  );
   expect(list.textContent).not.toContain('987');
 });
 
