@@ -1,5 +1,4 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import {
@@ -22,12 +21,13 @@ import {
   forEachTheme,
   installFixedClock,
   viewportOf,
+  expectNoWallClock,
 } from './screens';
 
 test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
 
 async function freezeClock(page: Page) {
-  await page.clock.install({ time: new Date(FIXED_CLOCK_ISO) });
+  await installFixedClock(page, [], { wallClock: true });
   await page.emulateMedia({ reducedMotion: 'reduce' });
 }
 
@@ -63,6 +63,7 @@ for (const { user, role } of LIST_ROLES) {
       await forEachTheme(page, async (theme) => {
         await openList(page, isMobile);
         await checkAccessibility(page, testInfo);
+        await expectNoWallClock(page);
         await captureScreen(
           page,
           testInfo,

@@ -280,15 +280,19 @@ test.describe('admin@demo states', () => {
       await expect(rowCount(page, isMobile)).toHaveCount(
         VISIBLE_VACANCIES['admin@demo'].length,
       );
-      await page
-        .getByRole('button', {
-          name: messages.shell.verticalFilter.replace(
-            '{name}',
-            messages.shell.allVerticals,
-          ),
-          exact: true,
-        })
-        .click();
+      const switcher = page.getByRole('button', {
+        name: messages.shell.verticalFilter.replace(
+          '{name}',
+          messages.shell.allVerticals,
+        ),
+        exact: true,
+      });
+      expect(
+        await switcher
+          .locator('span')
+          .evaluate((label) => label.scrollWidth <= label.clientWidth),
+      ).toBe(true);
+      await switcher.click();
       await page
         .getByRole('menuitemradio', { name: 'Крипто', exact: true })
         .click();

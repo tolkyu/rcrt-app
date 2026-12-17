@@ -1,5 +1,16 @@
 # PROGRESS
 
+## Phase 2 close, step 2: gallery review fixes — 2026-12-17
+
+Review: `docs/ux/phase-2-gallery-review.md`. Items 1–6, 12 and 18 are fixed; items 7–11 and 13–17, 19–21 are not part of this change.
+
+- Captures: the CV block is waited for on candidate card shots; the empty vertical group is scrolled into view on a phone; d117 drafts have fixed titles and timestamps.
+- Fixed clock in shots: `installFixedClock(…, { wallClock: true })` rewrites later API timestamps and the probation day in the browser; `expectNoWallClock` fails a shot that still shows today.
+- Phone header: tighter gaps and padding, «Усі мої вертикалі» is shown in full at 390 px. Copy did not change.
+- Candidate card on a phone: a name with a word over 14 letters takes the full width, so it breaks at spaces and hyphens. A single word longer than the line still wraps.
+- Vacancy search field is wider on desktop; the create-form skeleton sample in the dev gallery is titled «Нова вакансія».
+- 159 PNGs recaptured. Card route 177.27 kB, vacancy list 172.38 kB (PERF-04 ≤180).
+
 ## Phase 2 close, step 1: screenshot gallery — 2026-12-17
 
 - Full capture run (e2e, admin, request, screens and dev-ui projects) on fresh seed; gallery `screenshots/phase-2/index.html`, 1000 PNGs for 309 screen states, copied to `screenshots/latest/`.

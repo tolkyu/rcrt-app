@@ -17,7 +17,14 @@ import {
 } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
 import { buildZip, DOCX_ENTRIES } from '../support/zip-fixture';
-import { captureScreen, installFixedClock, viewportOf } from './screens';
+import {
+  captureScreen,
+  installFixedClock,
+  viewportOf,
+  expectNoWallClock,
+  freezeWallClockValues,
+  expectCvSettled,
+} from './screens';
 import { freezeGalleryClock } from './support/vacancy-gallery';
 
 const cv = messages.candidates.cv;
@@ -32,13 +39,21 @@ const PDF_TYPE = 'application/pdf';
 const DOCX_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-const shot = (page: Page, info: TestInfo, state: string, theme = 'light') =>
-  captureScreen(
+const shot = async (
+  page: Page,
+  info: TestInfo,
+  state: string,
+  theme = 'light',
+) => {
+  await expectNoWallClock(page);
+  await expectCvSettled(page);
+  await captureScreen(
     page,
     info,
     `97-candidate-cv-${state}-${viewportOf(info)}-${theme}.png`,
     'phase-2',
   );
+};
 
 const SHOT_NAME = 'Петро Іваненко';
 
@@ -70,7 +85,7 @@ async function createCandidate(request: APIRequestContext, name?: string) {
 
 async function shotCandidate(page: Page) {
   const name = `Резюме ${randomUUID().slice(0, 8)}`;
-  await installFixedClock(page, [[name, SHOT_NAME]]);
+  await installFixedClock(page, [[name, SHOT_NAME]], { wallClock: true });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route(
     (url) =>
@@ -80,7 +95,10 @@ async function shotCandidate(page: Page) {
       const response = await route.fetch();
       await route.fulfill({
         response,
-        body: (await response.text()).replaceAll(name, SHOT_NAME),
+        body: freezeWallClockValues(await response.text()).replaceAll(
+          name,
+          SHOT_NAME,
+        ),
       });
     },
   );
@@ -278,6 +296,9 @@ test.describe('CV block: head recruiter, screens [STORY-CAND-01-3, SHOT-01..03]'
     });
     await openHydrated(page, `/candidates/${candidate}`);
     await expect(page.getByTestId('cv-empty')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: cv.upload, exact: true }),
+    ).toBeVisible();
     await shot(page, info, 'empty-upload');
     const alert = page.getByTestId('cv-dropzone').getByRole('alert');
 
@@ -404,7 +425,7 @@ test.describe('CV block: roles without upload [STORY-CAND-01-3, D48]', () => {
       test.use({ storageState: sessionFile(email) });
 
       test('sees the block with no upload control', async ({ page }, info) => {
-        await freezeGalleryClock(page);
+        await freezeGalleryClock(page, { wallClock: true });
         await openHydrated(page, `/candidates/${IHOR}`);
         await expect(
           section(page).getByRole('heading', { name: cv.title }),
@@ -537,7 +558,8 @@ test.describe('CV block: browser without inline PDF [STORY-CAND-01-3, D170]', ()
     page,
     context,
   }, info) => {
-    await freezeGalleryClock(page);
+    await freezeGalleryClock(page, { wallClock: true });
+    await useListing(page, { ...listing, canUpload: false });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     let minted = 0;
     const signed = () =>

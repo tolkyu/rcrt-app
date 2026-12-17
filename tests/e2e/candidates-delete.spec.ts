@@ -5,7 +5,14 @@ import { demoCandidateId } from '../../server/db/seed/candidates';
 import { checkAccessibility } from '../support/accessibility';
 import { MUTATION_HEADERS, sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
-import { captureScreen, installFixedClock, viewportOf } from './screens';
+import {
+  captureScreen,
+  installFixedClock,
+  viewportOf,
+  expectNoWallClock,
+  freezeWallClockValues,
+  expectCvSettled,
+} from './screens';
 import {
   collapsedActionTarget,
   moreActions,
@@ -21,13 +28,21 @@ const IHOR_NAME = 'Ігор Бондаренко';
 const LONG_NAME =
   'Олександра-Вікторія Константинопольська-Різдвяно-Задунайська Довгопрізвищенкоперебийніспідкаблуцька';
 
-const shot = (page: Page, info: TestInfo, state: string, theme: string) =>
-  captureScreen(
+const shot = async (
+  page: Page,
+  info: TestInfo,
+  state: string,
+  theme: string,
+) => {
+  await expectNoWallClock(page);
+  await expectCvSettled(page);
+  await captureScreen(
     page,
     info,
     `98-head-recruiter-candidate-${state}-${viewportOf(info)}-${theme}.png`,
     'phase-2',
   );
+};
 
 const trigger = (page: Page) => collapsedActionTarget(page, action);
 const dialogOf = (page: Page) => page.getByRole('alertdialog');
@@ -65,7 +80,7 @@ test.describe('delete a candidate: head recruiter [STORY-CAND-DEL-1, SHOT-01..03
     page,
   }, info) => {
     test.setTimeout(120_000);
-    await freezeGalleryClock(page);
+    await freezeGalleryClock(page, { wallClock: true });
     await openHydrated(page, `/candidates/${IHOR}`);
     await expect(trigger(page)).toBeVisible();
     await checkAccessibility(page, info);
@@ -100,7 +115,7 @@ test.describe('delete a candidate: head recruiter [STORY-CAND-DEL-1, SHOT-01..03
   }, info) => {
     test.setTimeout(120_000);
     let drop: () => Promise<void> = () => Promise.resolve();
-    await freezeGalleryClock(page);
+    await freezeGalleryClock(page, { wallClock: true });
     await page.route(`**/api/v1/candidates/${IHOR}/delete`, (route) => {
       drop = () => route.abort('failed');
     });
@@ -126,19 +141,30 @@ test.describe('delete a candidate: head recruiter [STORY-CAND-DEL-1, SHOT-01..03
   test('keeps the header and the dialog usable with a very long name', async ({
     page,
   }, info) => {
-    await installFixedClock(page, [[IHOR_NAME, LONG_NAME]]);
+    await installFixedClock(page, [[IHOR_NAME, LONG_NAME]], {
+      wallClock: true,
+    });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.route(`**/api/v1/candidates/${IHOR}`, async (route) => {
       const response = await route.fetch();
       await route.fulfill({
         response,
-        body: (await response.text()).replaceAll(IHOR_NAME, LONG_NAME),
+        body: freezeWallClockValues(await response.text()).replaceAll(
+          IHOR_NAME,
+          LONG_NAME,
+        ),
       });
     });
     await openHydrated(page, `/candidates/${IHOR}`);
     await expect(
       page.getByRole('heading', { level: 1, name: LONG_NAME }),
     ).toBeVisible();
+    if (viewportOf(info) === 'mobile')
+      expect(
+        (await page
+          .getByRole('heading', { level: 1, name: LONG_NAME })
+          .boundingBox())!.width,
+      ).toBeGreaterThan(300);
     await shot(page, info, 'delete-long-name-card', 'light');
     await openDialog(page);
     await shot(page, info, 'delete-long-name-dialog', 'light');

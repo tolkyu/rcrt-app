@@ -2628,6 +2628,8 @@
       "conditionsAdminLoadedLabel": "Група «Умови», Адмін — завантажено",
       "conditionsRecruiterSkeletonLabel": "Група «Умови», рекрутер — скелет",
       "conditionsRecruiterLoadedLabel": "Група «Умови», рекрутер — завантажено",
+      "createSampleTitle": "Нова вакансія",
+      "createSampleSubtitle": "Для чернетки достатньо вертикалі й назви",
       "sampleTitle": "Редагування вакансії",
       "sampleSubtitle": "Зміни застосуються після збереження",
       "sampleFieldPosition": "Посада",

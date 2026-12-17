@@ -16,7 +16,14 @@ import {
   sessionFile,
 } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
-import { captureScreen, installFixedClock, viewportOf } from './screens';
+import {
+  captureScreen,
+  installFixedClock,
+  viewportOf,
+  expectNoWallClock,
+  freezeWallClockValues,
+  expectCvSettled,
+} from './screens';
 import {
   collapsedActionTarget,
   moreActions,
@@ -26,13 +33,21 @@ import {
 const t = messages.candidates.transfer;
 const SHOT_NAME = 'Петро Іваненко';
 
-const shot = (page: Page, info: TestInfo, state: string, theme = 'light') =>
-  captureScreen(
+const shot = async (
+  page: Page,
+  info: TestInfo,
+  state: string,
+  theme = 'light',
+) => {
+  await expectNoWallClock(page);
+  await expectCvSettled(page);
+  await captureScreen(
     page,
     info,
     `114-candidate-transfer-${state}-${viewportOf(info)}-${theme}.png`,
     'phase-2',
   );
+};
 
 async function asAdmin<T>(run: (admin: APIRequestContext) => Promise<T>) {
   const admin = await apiRequests.newContext({
@@ -139,7 +154,7 @@ test.describe('transfer to another vertical: Admin [STORY-CAND-06-1, CAND-06, D5
   }, info) => {
     test.setTimeout(120_000);
     const name = `Перенесення ${randomUUID().slice(0, 8)}`;
-    await installFixedClock(page, [[name, SHOT_NAME]]);
+    await installFixedClock(page, [[name, SHOT_NAME]], { wallClock: true });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.route(
       (url) => url.pathname.startsWith('/api/v1/candidates/'),
@@ -147,7 +162,10 @@ test.describe('transfer to another vertical: Admin [STORY-CAND-06-1, CAND-06, D5
         const response = await route.fetch();
         await route.fulfill({
           response,
-          body: (await response.text()).replaceAll(name, SHOT_NAME),
+          body: freezeWallClockValues(await response.text()).replaceAll(
+            name,
+            SHOT_NAME,
+          ),
         });
       },
     );
@@ -216,7 +234,7 @@ test.describe('transfer to another vertical: Head Recruiter [STORY-CAND-06-1, D1
   test('shows the refusal for an active application and writes nothing', async ({
     page,
   }, info) => {
-    await installFixedClock(page);
+    await installFixedClock(page, [], { wallClock: true });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const busy = demoCandidateId('ihor-bondarenko');
     await openHydrated(page, `/candidates/${busy}`);

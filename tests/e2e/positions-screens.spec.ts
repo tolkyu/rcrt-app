@@ -544,9 +544,12 @@ test.describe('admin@demo only', () => {
           ),
       },
       async (theme) => {
-        await expect(
-          page.getByText(t.groupEmpty).filter({ visible: true }),
-        ).toBeVisible();
+        const empty = page.getByText(t.groupEmpty).filter({ visible: true });
+        await expect(empty).toBeVisible();
+        await empty.evaluate((element) =>
+          element.scrollIntoView({ block: 'center' }),
+        );
+        await expect(empty).toBeInViewport();
         await capture(page, testInfo, 'admin', 'empty-group', theme);
       },
     );

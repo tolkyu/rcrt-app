@@ -56,8 +56,11 @@ export async function holdNavigation(page: Page, path: RegExp) {
   return release;
 }
 
-export async function freezeGalleryClock(page: Page) {
-  await installFixedClock(page);
+export async function freezeGalleryClock(
+  page: Page,
+  options?: Parameters<typeof installFixedClock>[2],
+) {
+  await installFixedClock(page, [], options);
   await page.emulateMedia({ reducedMotion: 'reduce' });
 }
 

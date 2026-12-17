@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
 import { demoId } from '../../server/db/seed';
@@ -82,7 +81,7 @@ for (const theme of ['light', 'dark'] as const) {
       isMobile && theme === 'dark',
       'D125: dark is one desktop capture per screen',
     );
-    const title = `E2E-D117-SCREEN-${randomUUID()}`;
+    const title = 'E2E-D117-SCREEN-0001';
     const id = await seedDraft({ author: AUTHOR, title, location: 'Київ' });
     try {
       await withOwner(
@@ -146,8 +145,13 @@ test('native footer explains real editor loading, failure and partial recovery [
   page,
   isMobile,
 }, info) => {
-  const title = `E2E-D117-SCREEN-${randomUUID()}`;
+  const title = 'E2E-D117-SCREEN-0002';
   const id = await seedDraft({ author: AUTHOR, title });
+  await withOwner(
+    (sql) => sql`
+    update app.vacancy set created_at = ${FIXED_CLOCK_ISO}, updated_at = ${FIXED_CLOCK_ISO}
+    where id = ${id} and title = ${title}`,
+  );
   const runtime = await editorRuntimePath();
   let release = () => {};
   const initialLoad = new Promise<void>((resolve) => {

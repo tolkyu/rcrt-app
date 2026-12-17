@@ -288,7 +288,7 @@ export function VacanciesView({
         data-slot="filter-bar"
         className="mb-4 flex min-w-0 flex-wrap items-end gap-3"
       >
-        <div className="flex w-full min-w-0 flex-col gap-1 lg:w-72 lg:shrink-0">
+        <div className="flex w-full min-w-0 flex-col gap-1 lg:w-80 lg:shrink-0">
           <Label htmlFor="vacancies-search" className="text-xs">
             {t('searchLabel')}
           </Label>
