@@ -66,10 +66,14 @@ const setTheme = (page: Page, theme: 'light' | 'dark') =>
 
 /** The fixture shows a fixed number whatever identity value the database handed out, and Ukrainian text in place of its cleanup marker. */
 async function stage(page: Page, fixed?: readonly [TeamFixture, string]) {
-  await installFixedClock(page, [
-    [TEAM_MARKER, DESCRIPTION],
-    ...(fixed ? [[fixed[0].number, fixed[1]] as const] : []),
-  ]);
+  await installFixedClock(
+    page,
+    [
+      [TEAM_MARKER, DESCRIPTION],
+      ...(fixed ? [[fixed[0].number, fixed[1]] as const] : []),
+    ],
+    { wallClock: true },
+  );
   await page.emulateMedia({ reducedMotion: 'reduce' });
 }
 

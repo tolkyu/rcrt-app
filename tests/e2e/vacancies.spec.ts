@@ -1109,6 +1109,7 @@ test.describe('admin@demo', () => {
       // The row menu joins the tab order once its code has loaded.
       for (const row of [0, 1])
         await expect(rowMenu(rowsOf(page, false).nth(row))).toBeVisible();
+    await expect(urgencyFilter(page)).toBeEnabled();
     await search(page).focus();
     await page.keyboard.press('Tab');
     await expect(urgencyFilter(page)).toBeFocused();

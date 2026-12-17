@@ -62,8 +62,9 @@ for (const { user, role } of LIST_ROLES) {
       await freezeClock(page);
       await forEachTheme(page, async (theme) => {
         await openList(page, isMobile);
-        await checkAccessibility(page, testInfo);
         await expectNoWallClock(page);
+        await expect(page.locator('section[aria-busy="true"]')).toHaveCount(0);
+        await checkAccessibility(page, testInfo);
         await captureScreen(
           page,
           testInfo,

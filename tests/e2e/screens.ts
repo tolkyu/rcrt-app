@@ -1,5 +1,5 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Page, type Route, type TestInfo } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
 import { E2E_ORIGIN } from '../support/origins';
@@ -56,28 +56,27 @@ export async function installFixedClock(
     },
   );
   /** A row a spec inserts gets the next identity number, which differs per database; the capture shows a fixed one. */
-  if (masks.length || wallClock)
-    await page.route(
-      (url) =>
-        url.pathname.startsWith(wallClock ? '/api/v1/' : '/api/v1/vacancies'),
-      async (route) => {
-        if (route.request().method() !== 'GET') {
-          await route.fallback();
-          return;
-        }
-        try {
-          const response = await route.fetch();
-          const body = mask(await response.text());
-          await route.fulfill({
-            response,
-            body: wallClock ? freezeWallClockValues(body) : body,
-          });
-        } catch (error) {
-          if (!isRouteTeardownError(error))
-            throw safeNetworkError('fixed-clock masked API', error);
-        }
-      },
-    );
+  if (!masks.length && !wallClock) return;
+  const rewrite = async (route: Route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+    try {
+      const response = await route.fetch();
+      const body = mask(await response.text());
+      await route.fulfill({
+        response,
+        body: wallClock ? freezeWallClockValues(body) : body,
+      });
+    } catch (error) {
+      if (!isRouteTeardownError(error))
+        throw safeNetworkError('fixed-clock masked API', error);
+    }
+  };
+  const api = (prefix: string) => (url: URL) => url.pathname.startsWith(prefix);
+  if (wallClock) await page.context().route(api('/api/v1/'), rewrite);
+  else await page.route(api('/api/v1/vacancies'), rewrite);
 }
 
 const kyivDay = (date: Date) =>

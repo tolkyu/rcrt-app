@@ -257,7 +257,7 @@ test.describe('card header actions on a phone and a desktop [CAND-06, D-mobile]'
     page,
   }, info) => {
     test.setTimeout(120_000);
-    await installFixedClock(page);
+    await installFixedClock(page, [], { wallClock: true });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const actions = messages.candidates.actions;
     const collapsed = [actions.addToVacancy, label, actions.delete];

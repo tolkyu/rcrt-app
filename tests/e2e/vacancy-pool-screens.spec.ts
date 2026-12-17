@@ -4,7 +4,12 @@ import { checkAccessibility } from '../support/accessibility';
 import { sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
 import { demoVacancy } from '../support/vacancy-demo';
-import { captureScreen, forEachTheme, viewportOf } from './screens';
+import {
+  captureScreen,
+  forEachTheme,
+  viewportOf,
+  installFixedClock,
+} from './screens';
 import {
   openPoolPicker,
   POOL_CANDIDATE,
@@ -27,6 +32,7 @@ test('captures the pool picker [SHOT-01..03, STORY-CAND-03-3]', async ({
   page,
   isMobile,
 }, testInfo) => {
+  await installFixedClock(page, [], { wallClock: true });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await showSeededPoolOnly(page);
   const viewport = viewportOf(testInfo);
@@ -62,6 +68,7 @@ test('captures the owner choice of the pool picker [SHOT-01..03, STORY-CAND-03-1
   page,
   isMobile,
 }, testInfo) => {
+  await installFixedClock(page, [], { wallClock: true });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await showSeededPoolOnly(page);
   await requireOwnerChoice(page);

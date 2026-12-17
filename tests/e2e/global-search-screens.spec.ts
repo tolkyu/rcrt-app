@@ -45,7 +45,7 @@ async function capture(
 }
 
 async function prepare(page: Page) {
-  await installFixedClock(page);
+  await installFixedClock(page, [], { wallClock: true });
   await page.emulateMedia({ reducedMotion: 'reduce' });
 }
 

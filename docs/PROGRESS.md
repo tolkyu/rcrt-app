@@ -1,5 +1,11 @@
 # PROGRESS
 
+## Phase 2 close, step 3: final gallery capture — 2026-12-17
+
+- Full suite on a fresh seed after both fix branches; 1000 PNGs, none added or removed. Review items 1–16 and 18–21 are checked in the shots; 17 stays (D155). «Система» remains on POLYGRAPH and OFFER moves, which are system steps (PRD §6.1).
+- A temporary log in the capture helper found shots with the wall clock in the pool, search, delete, status and card specs; they now use the fixed clock. A repeat run of the affected specs logged none; the log code is not committed.
+- Local two-shard runs leave data between specs: `candidates-list`, `vacancies-screens` title search, `vacancies-draft-close` and `positions-target-geometry` failed there and passed alone on a fresh seed.
+
 ## Phase 2 close, step 2: gallery review fixes — 2026-12-17
 
 Review: `docs/ux/phase-2-gallery-review.md`. Items 1–6, 12 and 18 are fixed; items 7–11 and 13–17, 19–21 are not part of this change.

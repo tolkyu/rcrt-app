@@ -559,7 +559,6 @@ test.describe('CV block: browser without inline PDF [STORY-CAND-01-3, D170]', ()
     context,
   }, info) => {
     await freezeGalleryClock(page, { wallClock: true });
-    await useListing(page, { ...listing, canUpload: false });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     let minted = 0;
     const signed = () =>
