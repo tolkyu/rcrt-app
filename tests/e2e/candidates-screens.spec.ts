@@ -387,6 +387,7 @@ test.describe('admin@demo states', () => {
     await freezeClock(page);
     await forEachTheme(page, async (theme) => {
       await openList(page, isMobile);
+      await expect(page.locator('section[aria-busy="true"]')).toHaveCount(0);
       await page.route('**/api/v1/candidates?*', (route) =>
         route.fulfill(problem(404, 'NOT_FOUND')),
       );

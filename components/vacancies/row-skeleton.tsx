@@ -94,6 +94,7 @@ export function RowSkeleton({
                 <Skeleton className="h-6 w-24 rounded-sm" />
               </div>
               {showTeamLead && <Line height="h-5" className="w-2/3" />}
+              <Line height="h-5" className="w-1/2" />
               <Line height="h-4" className="w-1/3" />
             </li>
           ))}

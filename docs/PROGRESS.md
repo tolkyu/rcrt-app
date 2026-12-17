@@ -2,6 +2,7 @@
 
 ## Phase 2 close, step 3: final gallery capture — 2026-12-17
 
+- After the first CI run of PR 78: the Select keeps its enabled colours while it waits for hydration (no flash), the phone row skeleton has the recruiters line, and the candidates 404 capture waits for the list refresh to end. The full dev-ui suite passes locally (455).
 - Full suite on a fresh seed after both fix branches; 1000 PNGs, none added or removed. Review items 1–16 and 18–21 are checked in the shots; 17 stays (D155). «Система» remains on POLYGRAPH and OFFER moves, which are system steps (PRD §6.1).
 - A temporary log in the capture helper found shots with the wall clock in the pool, search, delete, status and card specs; they now use the fixed clock. A repeat run of the affected specs logged none; the log code is not committed.
 - Local two-shard runs leave data between specs: `candidates-list`, `vacancies-screens` title search, `vacancies-draft-close` and `positions-target-geometry` failed there and passed alone on a fresh seed.

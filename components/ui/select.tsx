@@ -44,9 +44,23 @@ interface Failure {
   refocus: boolean;
 }
 
-function StaticTrigger({ disabled, ...props }: ComponentProps<'button'>) {
+const hydratingClass =
+  'disabled:cursor-default disabled:bg-surface disabled:text-foreground data-placeholder:disabled:text-muted-foreground';
+
+function StaticTrigger({
+  disabled,
+  className,
+  ...props
+}: ComponentProps<'button'>) {
   const hydrated = useHydrated();
-  return <button type="button" {...props} disabled={disabled || !hydrated} />;
+  return (
+    <button
+      type="button"
+      {...props}
+      className={cn(className, !hydrated && !disabled && hydratingClass)}
+      disabled={disabled || !hydrated}
+    />
+  );
 }
 
 export function Select(props: SelectFieldProps) {
