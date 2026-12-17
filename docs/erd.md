@@ -39,7 +39,7 @@ Precedence: owner decisions → architect docs → perf plan. Every conflict is 
 | ------------------------ | ------------------------------------------------------------------------------------ |
 | `ACTIVE_STAGES`          | `('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION')` |
 | `ARCHIVE_STAGES`         | `('REJECTED','WITHDRAWN','PROBATION_FAILED')`                                        |
-| `OPEN_POLYGRAPH`         | `('UNASSIGNED','ASSIGNED','SCHEDULED','PENDING_REVIEW')`                             |
+| `OPEN_POLYGRAPH`         | `('UNASSIGNED','ASSIGNED','SCHEDULED','NO_SHOW','PENDING_REVIEW')`                   |
 | **ACTIVE** (application) | `deleted_at IS NULL AND stage IN ACTIVE_STAGES`                                      |
 | **LIVE**                 | `deleted_at IS NULL`                                                                 |
 
@@ -745,8 +745,13 @@ NN = NOT NULL. Defaults left blank = none.
 | owner_id                        | uuid               | NN   |                   | FK, tranche 2 (BONUS-04); may be a Head Recruiter                                                      |
 | sourcer_id                      | uuid               | NN   |                   | FK, tranche 1; never changed by reassignment                                                           |
 | source_type                     | text               | NN   |                   | `DIRECT`, `POSITION`, `ROUTED`                                                                         |
-| tl_decision                     | text               | null |                   | `PENDING`, `ACCEPTED`                                                                                  |
-| tl_decided_at                   | timestamptz        | null |                   | STAT-05 response time                                                                                  |
+| tl_decision                     | text               | null |                   | `PENDING`, `ACCEPTED` (shown «Прийнято тімлідом», D179) |
+| tl_decided_at                   | timestamptz        | null |                   | STAT-05 response time |
+| tl_decided_by                   | uuid               | null |                   | FK; who recorded Accept/Decline; «on behalf of the Team Lead» ⇔ differs from `team_lead_id` (D178) |
+| tl_rejected_at                  | timestamptz        | null |                   | Team Lead declined / rejected after interview (set with the close, cleared by undo); input of the 180-day skip (ROUTE-07, D188) |
+| tl_remind_on / tl_escalate_on   | date               | null |                   | Kyiv dates: submit date + 2 / + 4 working days Mon–Fri (PIPE-09, D179); set at T05, cleared on decision and move-back |
+| closed_from_stage               | text               | null |                   | stage the application was in when it was closed; target of «Скасувати відмову» (D181); CHECK stage in ACTIVE_STAGES |
+| handover_due_at / handover_at   | timestamptz        | null |                   | 5-second undo window and hand-over time of a Team Lead rejection (D179); `handover_at` set once routing/notification ran; `handover_due_at` NN for TL rejections |
 | routed                          | boolean            | NN   | false             | closed as REJECTED and routed on (ROUTE-03)                                                            |
 | routed_from_application_id      | uuid               | null |                   | FK self                                                                                                |
 | reactivated_from_application_id | uuid               | null |                   | FK self (ARCH-01)                                                                                      |
@@ -757,7 +762,7 @@ NN = NOT NULL. Defaults left blank = none.
 | last_activity_at                | timestamptz        | NN   |                   |                                                                                                        |
 | [ts], [by], [sd]                |                    |      |                   |                                                                                                        |
 
-- UQ `(id, vertical_id)` (target for bonus composite FKs). CHECK `application_stage_chk` (11 values). CHECK `application_closed_chk`: `(closed_at IS NULL) = (stage IN ACTIVE_STAGES)`. CHECK `stage <> 'REJECTED' OR closed_reason_code IS NOT NULL`. CHECK `NOT routed OR stage = 'REJECTED'`. CHECK `(source_type = 'ROUTED') = (routed_from_application_id IS NOT NULL)`. CHECK `tl_decision IS NULL OR max_stage_reached >= 3`.
+- UQ `(id, vertical_id)` (target for bonus composite FKs). CHECK `application_stage_chk` (11 values). CHECK `application_closed_chk`: `(closed_at IS NULL) = (stage IN ACTIVE_STAGES)`. CHECK `stage <> 'REJECTED' OR closed_reason_code IS NOT NULL`. CHECK `NOT routed OR stage = 'REJECTED'`. CHECK `(source_type = 'ROUTED') = (routed_from_application_id IS NOT NULL)`. CHECK `tl_decision IS NULL OR max_stage_reached >= 3`. Phase 3.1 CHECKs: `(closed_at IS NULL) = (closed_from_stage IS NULL)`; `handover_at IS NULL OR handover_due_at IS NOT NULL`; `tl_remind_on IS NULL OR tl_decision = 'PENDING'`. Team Lead change (D189): `team_lead_id` of `NEW`/`IN_WORK` applications follows the vacancy; from SUBMITTED_TO_TL it is frozen.
 - ROUTE-06 partial unique index: §3.4.
 - Write scope (ADR-021 B-5): Recruiter writes need `owner_id = me`; `sourcer_id` grants read only. T01 owner eligibility: ADR-021 decision 12 (D148).
 - Phase 2 (D138, D142, ADR-021): the full table ships in C1 (the seed holds later stages as stage + events only); Phase 2 writes are T01 and T23/T24 from `NEW` only. `rejection_reason` ships with it (8 system codes inserted by the migration).
@@ -794,7 +799,7 @@ NN = NOT NULL. Defaults left blank = none.
 | code             | text     | NN   |         | PK, CHECK `^[A-Z][A-Z0-9_]*$`, immutable (stats and events store the code) |
 | label_uk         | text     | NN   |         |                                                                            |
 | requires_comment | boolean  | NN   | false   | `OTHER` = true                                                             |
-| is_system        | boolean  | NN   | false   | the 8 PRD codes; can't be deactivated (Q-69)                               |
+| is_system        | boolean  | NN   | false   | the 8 PRD codes; can't be deactivated (D158)                               |
 | is_active        | boolean  | NN   | true    |                                                                            |
 | sort_order       | smallint | NN   | 0       |                                                                            |
 | [ts]             |          |      |         |                                                                            |
@@ -811,14 +816,15 @@ NN = NOT NULL. Defaults left blank = none.
 | application_id              | uuid        | NN   |                   | FK                                                                                             |
 | kind                        | text        | NN   |                   | `SCREENING`, `TL_INTERVIEW`                                                                    |
 | status                      | text        | NN   | 'SCHEDULED'       | `SCHEDULED`, `RESCHEDULE_PENDING`, `COMPLETED`, `NO_SHOW_CANDIDATE`, `NO_SHOW_TL`, `CANCELLED` |
-| meet_url                    | text        | NN   |                   | CHECK `~ '^https://meet\.google\.com/[a-z]{3}-[a-z]{4}-[a-z]{3}$'` (PIPE-04 backstop)          |
+| meet_url                    | text        | null |                   | CHECK `~ '^https://meet\.google\.com/[a-z]{3}-[a-z]{4}-[a-z]{3}$'` (PIPE-04 backstop); optional on a SCREENING interview until T05, mandatory for TL_INTERVIEW and for COMPLETED (D179) |
 | scheduled_at                | timestamptz | NN   |                   |                                                                                                |
+| duration_minutes            | smallint    | NN   | 45                | CHECK 5..480 (D186); changeable when scheduling |
 | interviewer_id              | uuid        | null |                   | FK; NN for `TL_INTERVIEW`                                                                      |
-| result                      | text        | null |                   | `PASS`, `REJECT`                                                                               |
+| result                      | text        | null |                   | `PASS`, `REJECT`; `result_recorded_by` uuid null FK (differs from the interviewer ⇒ recorded on behalf, D178) |
 | completed_at / cancelled_at | timestamptz | null |                   |                                                                                                |
 | [ts], [by]                  |             |      |                   |                                                                                                |
 
-- CHECK `result IS NULL OR (kind = 'TL_INTERVIEW' AND status = 'COMPLETED')`; `status = 'COMPLETED' ⇒ completed_at`. **No free-text columns**: screening notes, TL summary and feedback go to `entity_event_pii` (state machine §2), so purge covers them (T-D11). ⚠ OPEN Q-95: duration.
+- CHECK `result IS NULL OR (kind = 'TL_INTERVIEW' AND status = 'COMPLETED')`; `status = 'COMPLETED' ⇒ completed_at`. **No free-text columns**: screening notes, TL summary and feedback go to `entity_event_pii` (state machine §2), so purge covers them (T-D11). CHECK `kind = 'SCREENING' OR meet_url IS NOT NULL` and `status <> 'COMPLETED' OR meet_url IS NOT NULL`.
 - Partial UQ: one open interview per application (N08).
 
 #### `reschedule_request`
@@ -845,10 +851,11 @@ NN = NOT NULL. Defaults left blank = none.
 | id                                      | uuid               | NN   | gen_random_uuid() |                                                                                                           |
 | application_id                          | uuid               | NN   |                   | FK                                                                                                        |
 | attempt_no                              | smallint           | NN   |                   | 1, 2, … per application; CHECK ≥ 1. A retake = new row                                                    |
-| status                                  | text               | NN   | 'UNASSIGNED'      | `UNASSIGNED`, `ASSIGNED`, `SCHEDULED`, `PENDING_REVIEW`, `PASSED`, `FAILED`, `NOT_CONFIRMED`, `CANCELLED` |
+| status                                  | text               | NN   | 'UNASSIGNED'      | `UNASSIGNED`, `ASSIGNED`, `SCHEDULED`, `NO_SHOW`, `PENDING_REVIEW`, `PASSED`, `FAILED`, `NOT_CONFIRMED`, `CANCELLED` |
 | hr_user_id                              | uuid               | null |                   | FK (POLY-01)                                                                                              |
-| location_id                             | uuid               | null |                   | FK `polygraph_location`                                                                                   |
-| address                                 | text               | null |                   | free address alternative (POLY-02)                                                                        |
+| location_id                             | uuid               | null |                   | FK `polygraph_location`; optional shortcut that pre-fills `city` and `address` (D184) |
+| address                                 | text               | null |                   | mandatory to schedule (D184) |
+| city                                    | text               | null |                   | mandatory to schedule (D184); no online polygraph |
 | scheduled_at                            | timestamptz        | null |                   |                                                                                                           |
 | result_file_id                          | uuid               | null |                   | FK `file_object` (bucket `polygraph`)                                                                     |
 | hr_outcome                              | text               | null |                   | `PASS`, `FAIL` (HR result)                                                                                |
@@ -859,8 +866,8 @@ NN = NOT NULL. Defaults left blank = none.
 | cancelled_at                            | timestamptz        | null |                   |                                                                                                           |
 | [ts]                                    |                    |      |                   |                                                                                                           |
 
-- Lifecycle: `UNASSIGNED → ASSIGNED → SCHEDULED → PENDING_REVIEW` (HR outcome + PDF) → review `CONFIRMED` ⇒ `PASSED`/`FAILED` (= `hr_outcome`) or `NOT_CONFIRMED` ⇒ `NOT_CONFIRMED`; any open status → `CANCELLED`. A retake (new attempt) follows only `NOT_CONFIRMED`; a confirmed `FAILED` closes the application (`REJECTED`, reason `POLYGRAPH_FAILED`). Retake limit ⚠ OPEN Q-136.
-- CHECK `polygraph_assignee_chk`: status ∉ (`UNASSIGNED`, `CANCELLED`) ⇒ `hr_user_id` NN. CHECK `polygraph_place_time_chk` (POLY-02): status ∈ (`SCHEDULED`, `PENDING_REVIEW`, `PASSED`, `FAILED`, `NOT_CONFIRMED`) ⇒ `scheduled_at` NN and `num_nonnulls(location_id, address) = 1`. CHECK `polygraph_pdf_required_chk` (POLY-03): status ∈ (`PENDING_REVIEW`, `PASSED`, `FAILED`, `NOT_CONFIRMED`) ⇒ `result_file_id`, `hr_outcome`, `result_recorded_at` NN. CHECK `polygraph_review_chk`: `(status = 'PENDING_REVIEW') = (review_status = 'PENDING')`; `PASSED`/`FAILED` ⇒ `review_status = 'CONFIRMED'` and `hr_outcome` = `PASS`/`FAIL`; `NOT_CONFIRMED` ⇒ `review_status = 'NOT_CONFIRMED'`; `review_status` ∈ (`CONFIRMED`, `NOT_CONFIRMED`) ⇒ `reviewed_by`, `reviewed_at` NN.
+- Lifecycle: `UNASSIGNED → ASSIGNED → SCHEDULED → PENDING_REVIEW` (HR outcome + PDF) → review `CONFIRMED` ⇒ `PASSED`/`FAILED` (= `hr_outcome`) or `NOT_CONFIRMED` ⇒ `NOT_CONFIRMED`; `SCHEDULED → NO_SHOW → SCHEDULED` (new date, D184); any open status → `CANCELLED`. After `NOT_CONFIRMED` **or a confirmed `FAILED`** the application stays at POLYGRAPH and Head HR chooses a retake (new attempt) or a rejection (`REJECTED`, `POLYGRAPH_FAILED`, no routing); retakes are unlimited and every attempt keeps its PDF (D183, Q-136).
+- CHECK `polygraph_assignee_chk`: status ∉ (`UNASSIGNED`, `CANCELLED`) ⇒ `hr_user_id` NN. CHECK `polygraph_place_time_chk` (POLY-02): status ∈ (`SCHEDULED`, `NO_SHOW`, `PENDING_REVIEW`, `PASSED`, `FAILED`, `NOT_CONFIRMED`) ⇒ `scheduled_at`, `city` and `address` NN (D184). CHECK `polygraph_pdf_required_chk` (POLY-03): status ∈ (`PENDING_REVIEW`, `PASSED`, `FAILED`, `NOT_CONFIRMED`) ⇒ `result_file_id`, `hr_outcome`, `result_recorded_at` NN. CHECK `polygraph_review_chk`: `(status = 'PENDING_REVIEW') = (review_status = 'PENDING')`; `PASSED`/`FAILED` ⇒ `review_status = 'CONFIRMED'` and `hr_outcome` = `PASS`/`FAIL`; `NOT_CONFIRMED` ⇒ `review_status = 'NOT_CONFIRMED'`; `review_status` ∈ (`CONFIRMED`, `NOT_CONFIRMED`) ⇒ `reviewed_by`, `reviewed_at` NN.
 - UQ `(application_id, attempt_no)`; partial UQ `polygraph_one_open_attempt_uq (application_id) WHERE status IN OPEN_POLYGRAPH`.
 - Trigger `polygraph_closed_immutable`: `UPDATE`/`DELETE` of a row whose `OLD.status` ∈ (`PASSED`, `FAILED`, `NOT_CONFIRMED`, `CANCELLED`) raises `POLYGRAPH_ATTEMPT_CLOSED`. Only `app_purge` may null `review_comment`. A move-back OFFER → POLYGRAPH therefore opens a new attempt (§6 C24).
 - "The result file is a READY PDF" is a cross-table rule → service guard (T13) + the bucket MIME CHECK on `file_object`. PIPE-03 force move ≥ OFFER requires a `PASSED` attempt (service).
@@ -871,7 +878,8 @@ NN = NOT NULL. Defaults left blank = none.
 | ---------- | -------- | ---- | ----------------- | ----- |
 | id         | uuid     | NN   | gen_random_uuid() |       |
 | name       | text     | NN   |                   |       |
-| address    | text     | NN   |                   |       |
+| city       | text     | NN   |                   | pre-fills the polygraph city (D184); Admin-managed list, no «online» place |
+| address    | text     | NN   |                   | pre-fills the polygraph address |
 | is_active  | boolean  | NN   | true              |       |
 | sort_order | smallint | NN   | 0                 |       |
 | [ts]       |          |      |                   |       |
@@ -892,13 +900,13 @@ NN = NOT NULL. Defaults left blank = none.
 | pay_period                                             | text        | NN   |                   | `MONTH`, `YEAR` (⚠ OPEN Q-51: hourly)                                                             |
 | start_date                                             | date        | NN   |                   | proposed start (Kyiv)                                                                             |
 | confirmed_start_date                                   | date        | null |                   | on acceptance                                                                                     |
-| probation_days                                         | smallint    | NN   |                   | CHECK 30..90; ≤ the vacancy value is a service guard (T15)                                        |
+| probation_days                                         | smallint    | NN   |                   | CHECK 30..90; any value in range, the vacancy value is only the default (D136, D190) |
 | additional_terms                                       | text        | null |                   | renders into the PDF; nulled on purge                                                             |
 | template_id                                            | uuid        | NN   |                   | FK `offer_template`                                                                               |
 | letter_file_id                                         | uuid        | null |                   | FK `file_object` (bucket `offer`)                                                                 |
 | sent_at / sent_by                                      |             | null |                   |                                                                                                   |
 | valid_until                                            | timestamptz | null |                   | `sent_at + offer_validity_days` (D11)                                                             |
-| email_status                                           | text        | NN   | 'NOT_SENT'        | `NOT_SENT`, `PENDING`, `SENT`, `DELIVERED`, `FAILED`, `BOUNCED` — denorm of the delivery row (§4) |
+| email_status                                           | text        | NN   | 'NOT_SENT'        | `NOT_SENT`, `PENDING`, `SENT`, `DELIVERED`, `FAILED`, `BOUNCED`, `SENT_MANUALLY` (no email or consent: Head HR sent the PDF, `sent_at` = the date he gives, D187) — denorm of the delivery row (§4) |
 | accepted_at / declined_at / expired_at / superseded_at | timestamptz | null |                   |                                                                                                   |
 | decline_reason_code                                    | text        | null |                   | FK `rejection_reason`                                                                             |
 | outcome_recorded_by                                    | uuid        | null |                   |                                                                                                   |
@@ -929,15 +937,15 @@ NN = NOT NULL. Defaults left blank = none.
 | application_id        | uuid     | NN   |                   | FK, **UQ** (DG-18)                                     |
 | start_date            | date     | NN   |                   | Kyiv; immutable after insert                           |
 | probation_days        | smallint | NN   |                   | CHECK 30..90; immutable after insert                   |
-| planned_end_date      | date     | NN   |                   | never later (PROB-05)                                  |
+| planned_end_date      | date     | NN   |                   | = `start_date + probation_days − 1`; never later (PROB-05, D185) |
 | actual_end_date       | date     | null |                   | set on pass/fail                                       |
 | status                | text     | NN   | 'ACTIVE'          | `ACTIVE`, `PASSED`, `FAILED`                           |
-| fail_reason_code      | text     | null |                   | FK `rejection_reason` (⚠ OPEN T22: coded vs free text) |
+| fail_reason_code      | text     | null |                   | FK `rejection_reason`; the Admin-managed list of D191 («Не відповідає вимогам», «Порушення дисципліни», «Звільнився за власним бажанням», «Інше» + mandatory comment); list flag decided in the 3.6 ADR |
 | closed_at / closed_by |          | null |                   |                                                        |
 | [ts], [by]            |          |      |                   |                                                        |
 
-- CHECK `probation_max_90_chk`: `planned_end_date > start_date AND planned_end_date <= start_date + 90`. CHECK `probation_actual_le_planned_chk`: `actual_end_date IS NULL OR actual_end_date BETWEEN start_date AND planned_end_date`. CHECK `(status = 'ACTIVE') = (actual_end_date IS NULL)` and `(status = 'ACTIVE') = (closed_at IS NULL)`.
-- No equality CHECK `planned_end_date = start_date + probation_days`: day counting is ⚠ OPEN (Q-58, start + N vs start + N − 1). Trigger: §3.2.
+- CHECK `probation_max_90_chk`: `planned_end_date = start_date + probation_days - 1 AND planned_end_date > start_date AND planned_end_date <= start_date + 89`. CHECK `probation_actual_le_planned_chk`: `actual_end_date IS NULL OR actual_end_date BETWEEN start_date AND planned_end_date`. CHECK `(status = 'ACTIVE') = (actual_end_date IS NULL)` and `(status = 'ACTIVE') = (closed_at IS NULL)`.
+- Day counting is decided (D185, Q-58): the first working day is day 1, so the equality CHECK above holds; example: start 01.03.2027, 90 days → end 29.05.2027, early pass from 31.03.2027. Trigger: §3.2.
 
 ### 2.4 Bonuses (5)
 
@@ -1257,7 +1265,7 @@ CREATE TRIGGER probation_no_extension BEFORE UPDATE OR DELETE ON app.probation
 
 - `start_date` and `probation_days` are frozen once the row exists (DG-18). `planned_end_date` may only move earlier (`probation.shortened`, early pass PROB-03). A closed probation is frozen. UQ `probation(application_id)` blocks a second probation; force moves into or out of PROBATION are refused by the service with `PROBATION_IMMUTABLE` (DG-18).
 - Plus CHECKs `probation_max_90_chk` and `probation_actual_le_planned_chk`. The service maps both codes to 409 (architecture §4).
-- ⚠ OPEN: correcting a wrongly confirmed start date (blocked); fail after the planned end (Q-59) — the CHECK forces `actual_end_date ≤ planned_end_date`, so T22 must clamp to `least(today, planned_end_date)`.
+- Correcting a wrongly confirmed `start_date` stays blocked. A pass after `planned_end_date` records `actual_end_date = planned_end_date` (D191); a fail after it is Admin only with a comment, also clamped to `planned_end_date`.
 
 ### 3.3 BONUS-16 — history of the vacancy reward amount
 
@@ -1540,7 +1548,7 @@ Precedence: owner decision → architect → perf plan.
 - `ApplicationState.vertical.offerValidityDays` implies a per-vertical value; architecture §9 puts offer validity in `app_setting` (global). ERD: global only.
 - ADR-005 `archive.read.deleted` vs authz `archive.deleted.read` (permission name).
 - Event type style: ADR-003 dotted lowercase vs Phase-1 stories `USER_INVITED` → dotted (CHECK regex).
-- T22 `actual_end_date = today` vs §7 `actual_end_date ≤ planned_end_date` for an overdue fail (Q-59) → the CHECK enforces ≤ planned.
+- T22 `actual_end_date = today` vs §7 `actual_end_date ≤ planned_end_date` for an overdue fail → resolved by D191: clamped to `least(today, planned_end_date)`, overdue fail Admin only.
 - `change_feed.actor_id` (ADR-007) vs DG-11 "drop actorId" → no actor column, `mutation_id` instead.
 
 ---
@@ -1576,9 +1584,9 @@ From `docs/security/threat-model.md` §7, schema-relevant items only.
 | #   | Gap                                                                                                                | Schema default meanwhile                                                                                                                                                                         |
 | --- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1   | Resolved: D144 (old-vertical roles: vacancy lists only) and D146 (old closed applications on the card: Admin only) | `a.vertical_id = ANY(:V)` on every application arm                                                                                                                                               |
-| 2   | Polygraph retake limit (Q-136); must the reviewer differ from the HR who recorded the result?                      | default: retake (new attempt) only after `NOT_CONFIRMED`; a confirmed FAIL closes the application (`REJECTED`, `POLYGRAPH_FAILED`); attempts unlimited until Q-136; no reviewer ≠ recorder CHECK |
-| 3   | Q-58 end date = start + N or start + N − 1                                                                         | only `≤ start + 90`, no equality CHECK                                                                                                                                                           |
-| 4   | Q-59 fail after the planned end; correcting a wrongly confirmed `start_date`                                       | actual ≤ planned enforced; `start_date` immutable                                                                                                                                                |
+| 2   | Resolved: D183 (confirmed Fail stays at POLYGRAPH, Head HR rejects or retakes, retakes unlimited); open: must the reviewer differ from the HR who recorded the result? | no reviewer ≠ recorder CHECK |
+| 3   | Resolved: D185 (end date = start + N − 1) | equality CHECK `planned_end_date = start_date + probation_days - 1` |
+| 4   | Resolved: D191 (pass date = end date; fail after the end is Admin only); open: correcting a wrongly confirmed `start_date` | actual ≤ planned enforced; `start_date` immutable |
 | 5   | Q-106/107/110 BONUS-16 window rules                                                                                | service rule only, no DB trigger                                                                                                                                                                 |
 | 6   | BONUS-16: may the amount be 0 or cleared to null; Q-112 clone; Q-113 visibility                                    | `≥ 0`, nullable; clone doesn't copy                                                                                                                                                              |
 | 7   | Q-111 urgent multiplier on the vacancy amount                                                                      | `multiplier_bp` stored either way                                                                                                                                                                |
@@ -1677,9 +1685,9 @@ Resolved by the owner on 2026-10-31 and removed from this list: Q-13 (candidate 
 | FKs `entity_event.vacancy_id` / `candidate_id` / `application_id`                                                                                                                                                                                                                 | `vacancy_id` built; the other two in C1 `0017` (ADR-021) | 2                               |
 | `candidate`, `candidate_vertical_transfer`, `application`, `rejection_reason`, `app.stage_rank`, C1 indexes (ADR-021 §Schema delta)                                                                                                                                               | ✅ `0017` (C1)                                           | 2                               |
 | `candidate_file`, `photo` bucket CHECKs · `vacancy_stage_count` (backfill from applications)                                                                                                                                                                                      | C3 · C4 (first writer)                                   | 2                               |
-| Interview, reschedule, polygraph, offer, probation tables; board indexes IDX-01/02/03/51                                                                                                                                                                                          | with the pipeline                                        | 3                               |
+| Interview, reschedule, polygraph, offer, probation tables; board indexes IDX-01/02/03/51 (verified absent from `schema.ts` on 2026-12-17); Phase 3.1 columns on `application` (ADR-024: `tl_decided_by`, `tl_rejected_at`, `tl_remind_on`, `tl_escalate_on`, `closed_from_stage`, `handover_due_at`, `handover_at`) in the next free migration | with the pipeline | 3 |
 | `vertical.default_bonus_scheme_id`, `app_setting.global_bonus_scheme_id` (+ FK `bonus_scheme`)                                                                                                                                                                                    | deferred: columns added with `bonus_scheme`              | 4                               |
-| `change_feed` `AFTER INSERT` trigger → `realtime.send` (ADR-007)                                                                                                                                                                                                                  | deferred: no feature publishes changes yet               | with the first live board (2–3) |
+| `change_feed` `AFTER INSERT` trigger → `realtime.send` (ADR-007); `emitChange` exists but no service calls it yet (verified 2026-12-17) | built with the first live board, part 3.1 (ADR-024) | 3 |
 | `purge_log`, `app.purge_candidate`, `app.reapply_purges`, `app_purge` PII-column grants (§3.8)                                                                                                                                                                                    | deferred: need the candidate PII tables                  | 5                               |
 | Perf seed `pnpm db:seed:perf`                                                                                                                                                                                                                                                     | C1 (50k candidates, ADR-021 §Seed)                       | 2                               |
 

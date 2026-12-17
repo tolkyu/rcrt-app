@@ -1,6 +1,6 @@
 # Authorization matrix — permission codes × roles × scopes
 
-Owner decisions of 2026-10-31 applied: CAND-06 (one vertical per candidate + transfer), no vertical deactivation, Head Recruiter can earn bonuses (actor ≠ beneficiary confirmed), mandatory Head HR polygraph review, MFA for Admin + Finance, Q-15 / Q-17 / Q-23.
+Owner decisions of 2026-10-31 applied: CAND-06 (one vertical per candidate + transfer), no vertical deactivation, Head Recruiter can earn bonuses (actor ≠ beneficiary confirmed), mandatory Head HR polygraph review, MFA for Admin + Finance, Q-15 / Q-17 / Q-23. Phase 3 decisions D177–D192 (2026-12-17) applied: Head Recruiter at any stage for reject/withdraw/move back (D178), `.on_behalf` and `reject.undo` codes (D178, D181), polygraph in person with no-show (D183, D184).
 Source: PRD §2.3 (VIS-01..03), §2.2 (ROLE-01..06), CAND-06, POLY-04, OFFER-01, PROB-02..04, PIPE-06, BONUS-05/12/13, STAT-07/08, ARCH-01..05. Design: ADR-002.
 
 ## 1. Scope legend
@@ -72,7 +72,7 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 | `archive.deleted.read`                                                                                      | G   | V          | —      | —            | —   | —   | —   | ARCH-01                                                                  |
 | `archive.restore`                                                                                           | G   | V          | —      | —            | —   | —   | —   | §2.3                                                                     |
 | `candidate.purge`                                                                                           | G   | —          | —      | —            | —   | —   | —   | ARCH-04/05                                                               |
-| `comment.create`                                                                                            | G   | V          | own    | V≥P          | V≥P | sub | —   | CAND-04 ⚠                                                                |
+| `comment.create` (written and read by everyone who sees the application; @ offers only people with access) | G | V | own | V≥P | V≥P | sub | — | PIPE-08, D178 |
 
 ³ CAND-06: a candidate belongs to exactly one vertical (`candidate.vertical_id`), and all of its applications are in that vertical. Candidate in vertical = `candidate.vertical_id ∈ V`.
 ⁸ D20/D48 (owner): contact fields = email, phone, Telegram only. TL never receives them — not in any DTO, search match (ADR-021 §Search) or history entry; LinkedIn/portfolio URLs and CV files are shown to TL as is. HR/HHR receive contacts from Polygraph on.
@@ -80,6 +80,10 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 ¹⁰ Photo (D57, D141, ADR-021): viewing follows `candidate.read` (card only, signed URL after authz; lists show initials); set/replace/remove follows `candidate.update`. `candidate.bonus_flags.*` covers only the former-employee flag in Phase 2; `referrer_user_id` arrives with Phase 4 bonuses (D140).
 
 ¹¹ Edit scope (D159, owner 2026-12-08): `own` for `candidate.update` and `candidate.bonus_flags.set` means the candidate's owner or sourcer only. A Recruiter who owns or sourced only an application on a colleague's candidate reads the card (`candidate.read` `own` still counts applications) but gets 403 on edit. Head Recruiter (vertical) and Admin edit any candidate in scope. Code: `candidateUpdateWhere` and `candidateFlagSetWhere` (narrow `candidateEditScope`) and the `candidate.update` / `candidate.bonus_flags.set` branch of `evaluate`; tests `tests/integration/candidates-edit.test.ts` («APPLICATION_ONLY_RECRUITER_MAY_EDIT») and `tests/integration/candidates-flag.test.ts`.
+
+¹² Phase 3 (D178, D179, D181): «on behalf» is a flag derived from the data — the actor is not the application's Team Lead (`application.team_lead_id`) — never from the role, and is written to the event and the card. `application.tl_decision` stays Team Lead (+ Admin) only; Recruiter and Head Recruiter use the separate `.on_behalf` code, so each rule has its own allowed and denied test. Undo of a close: the 7-day path needs `application.reject.undo` (Head Recruiter of the vertical or Admin); the 5-second path needs no extra code — it is open to the person who closed the application and still holds the code that allowed the close (`tl_decision` or `tl_decision.on_behalf`), while the hand-over has not run. Both paths are void once the hand-over is done.
+
+¹³ Screening notes and the Team Lead summary (D178): readable by Admin, Head Recruiter, the owner/sourcer Recruiter and the application's Team Lead; **not** by Head HR and HR (⚠ OPEN: recommendation — hidden; PRD names only the Team Lead as a new reader). Rejection and decline comments are not shown in timelines (Phase 2 rule, ADR-021); the decline reason code is shown to Admin, Head Recruiter, owner/sourcer and the declining Team Lead, never to the next Team Lead (D188).
 
 ### 2.3 Applications & pipeline (actions map 1:1 to `docs/pipeline-state-machine.md`)
 
@@ -89,24 +93,27 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 | `application.create` (add / propose / submit to position)                   | G   | V    | V ⁴   | —   | —   | —   | —   | CAND-03, ROUTE-02/08                  |
 | `application.reactivate`                                                    | G   | V    | own ⚠ | —   | —   | —   | —   | ARCH-01                               |
 | `application.move.in_work`                                                  | G   | V    | own   | —   | —   | —   | —   | §6.1                                  |
-| `application.move.submitted_to_tl`                                          | G   | V    | own   | —   | —   | —   | —   | §6.1                                  |
-| `application.tl_decision` (accept/decline)                                  | G   | — ⚠  | —     | —   | —   | sub | —   | §6.1 #3                               |
+| `application.move.submitted_to_tl`                                          | G   | V    | own   | —   | —   | —   | —   | §6.1 ¹³ |
+| `application.tl_decision` (accept/decline) | G | — | — | — | — | sub | — | §6.1 #3 |
+| `application.tl_decision.on_behalf` (accept/decline recorded for the Team Lead, flagged) | G | V | own ᵇ | — | — | — | — | PIPE-08, D178 ¹² |
 | `application.move.tl_interview`                                             | G   | V    | own   | —   | —   | —   | —   | §6.1 #4                               |
 | `application.interview.manage` (edit, confirm/counter reschedule, no-show)  | G   | V    | own   | —   | —   | —   | —   | RESCH-02/04                           |
 | `application.interview.reschedule_request`                                  | G   | —    | —     | —   | —   | sub | —   | RESCH-01                              |
-| `application.move.polygraph` (TL interview Pass)                            | G   | V    | own   | —   | —   | sub | —   | §6.1 #5, §2.3 "up to Polygraph"       |
-| `application.interview.reject` (TL interview Reject)                        | G   | V    | own   | —   | —   | sub | —   | §6.1 #4                               |
+| `application.move.polygraph` (TL interview Pass)                            | G   | V    | own   | —   | —   | sub | —   | §6.1 #5, §2.3 "up to Polygraph" REC/HREC/ADM record it on behalf of the TL ¹² |
+| `application.interview.reject` (TL interview Reject)                        | G   | V    | own   | —   | —   | sub | —   | §6.1 #4 REC/HREC/ADM record it on behalf of the TL ¹² |
 | `application.reject.recruiting` (from NEW…TL_INTERVIEW)                     | G   | V    | own ᵇ | —   | —   | —   | —   | §6.1 ✖                                |
-| `application.reject.hr` (from POLYGRAPH, OFFER)                             | G   | V ⚠  | —     | V   | V   | —   | —   | §6.1 ✖                                |
+| `application.reject.hr` (from POLYGRAPH, OFFER; also «Не вийшов на роботу») | G | V (D178) | — | V | V | — | — | §6.1 ✖, D178 |
 | `application.withdraw` (NEW…OFFER)                                          | G   | V    | own ᵇ | —   | —   | —   | —   | §6.1 ✖                                |
-| `application.move_back.recruiting` (from IN_WORK…TL_INTERVIEW)              | G   | V    | —     | —   | —   | —   | —   | PIPE-06                               |
-| `application.move_back.hr` (from POLYGRAPH, OFFER)                          | G   | V ⚠  | —     | V   | —   | —   | —   | PIPE-06                               |
+| `application.move_back.recruiting` (from SUBMITTED_TO_TL, TL_INTERVIEW; IN_WORK → NEW is open) | G | V | — | — | — | — | — | PIPE-06, D181 |
+| `application.move_back.hr` (from POLYGRAPH, OFFER; never from PROBATION) | G | V (D178) | — | V | — | — | — | PIPE-06, D181 |
+| `application.reject.undo` («Скасувати відмову», 7 days, not yet handed over) | G | V | — | — | — | — | — | PIPE-07, D181 ¹² |
 | `application.force_move`                                                    | G   | —    | —     | —   | —   | —   | —   | PIPE-02                               |
 | `application.reassign_owner`                                                | G   | V ⁷  | —     | —   | —   | —   | —   | BONUS-05, ROLE-06                     |
 | `application.bonus_split.set`                                               | G ⁷ | V ⁷  | —     | —   | —   | —   | —   | BONUS-05                              |
 | `polygraph.assign`                                                          | G   | —    | —     | V   | —   | —   | —   | POLY-01                               |
 | `polygraph.assign.self`                                                     | —   | —    | —     | —   | V   | —   | —   | POLY-01                               |
-| `polygraph.schedule`                                                        | G   | —    | —     | V   | V   | —   | —   | POLY-02                               |
+| `polygraph.schedule` (city + address + time; reschedule) | G | — | — | V | V | — | — | POLY-02, D184 |
+| `polygraph.no_show.record` | G | — | — | V | V | — | — | POLY-02, D184 |
 | `polygraph.result.record`                                                   | G   | — ⚠  | —     | V   | V   | —   | —   | POLY-03                               |
 | `polygraph.review` (confirm / not confirmed / retake / reject after review) | G   | —    | —     | V   | —   | —   | —   | POLY-05 (mandatory, owner 2026-10-31) |
 | `polygraph.file.read`                                                       | G   | —    | —     | V≥P | V≥P | —   | —   | POLY-04, D3                           |
@@ -179,7 +186,7 @@ Finance rows (Q-23, owner): candidate-level rows in payout reports / who-brought
 | stat_*        | V / own         | `s.vertical_id = ANY(:V)` / `s.<subject>_id = :me`                                                                                                                                                                                                           | `(vertical_id, day)`, `(<subject>_id, day)`                                                                                           |
 
 CAND-06 invariant: `application.vertical_id = candidate.vertical_id` (checked at application create → 409 `CANDIDATE_VERTICAL_MISMATCH`; transfer requires no active applications; closed applications keep their historical vertical).
-Denormalised for index-only scoping (kept consistent by the service in the same transaction): `application.vertical_id`, `application.position_id`, `application.team_lead_id` (copied from vacancy; updated when the vacancy's TL changes), `application.max_stage_reached` (monotonic except force/move-back recompute), `bonus_tranche.vertical_id`.
+Denormalised for index-only scoping (kept consistent by the service in the same transaction): `application.vertical_id`, `application.position_id`, `application.team_lead_id` (copied from the vacancy at creation; follows a Team Lead change only while the application is `NEW`/`IN_WORK`, D189; frozen from SUBMITTED_TO_TL, so the `sub` scope and routing history stay stable), `application.max_stage_reached` (monotonic except force/move-back recompute), `bonus_tranche.vertical_id`.
 Soft delete: every predicate is AND-ed with `deleted_at IS NULL` except in `archive.deleted.read` queries.
 
 ## 4. VIS-02 — no leaks, by surface
@@ -288,6 +295,7 @@ export type PermissionCode =
   | 'application.move.in_work'
   | 'application.move.submitted_to_tl'
   | 'application.tl_decision'
+  | 'application.tl_decision.on_behalf'
   | 'application.move.tl_interview'
   | 'application.interview.manage'
   | 'application.interview.reschedule_request'
@@ -298,6 +306,7 @@ export type PermissionCode =
   | 'application.withdraw'
   | 'application.move_back.recruiting'
   | 'application.move_back.hr'
+  | 'application.reject.undo'
   | 'application.force_move'
   | 'application.reassign_owner'
   | 'application.bonus_split.set'
@@ -305,6 +314,7 @@ export type PermissionCode =
   | 'polygraph.assign'
   | 'polygraph.assign.self'
   | 'polygraph.schedule'
+  | 'polygraph.no_show.record'
   | 'polygraph.result.record'
   | 'polygraph.review'
   | 'polygraph.file.read'
