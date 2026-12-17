@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
 import type { Position } from '../../lib/schemas/position';
 import messages from '../../messages/uk.json' with { type: 'json' };
+import { chooseOption } from '../support/select';
 import { checkAccessibility } from '../support/accessibility';
 import {
   E2E_ORIGIN,
@@ -518,9 +519,11 @@ test.describe('admin@demo only', () => {
     page,
   }, testInfo) => {
     await eachTheme(page, ADMIN, {}, async (theme) => {
-      await page
-        .getByLabel(t.filterVertical, { exact: true })
-        .selectOption({ label: 'Крипто' });
+      await chooseOption(
+        page,
+        page.getByLabel(t.filterVertical, { exact: true }),
+        'Крипто',
+      );
       await expect(
         page.getByText(fill(t.subtitleVertical, { vertical: 'Крипто' })),
       ).toBeVisible();

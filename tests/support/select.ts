@@ -9,6 +9,13 @@ export async function chooseOption(
   field: Locator,
   optionName: string,
 ) {
+  await expect
+    .poll(() =>
+      field.evaluate((node) =>
+        Object.keys(node).some((key) => key.startsWith('__reactProps')),
+      ),
+    )
+    .toBe(true);
   await field.click();
   await page.getByRole('option', { name: optionName, exact: true }).click();
   await expect(listboxOf(page)).toHaveCount(0);

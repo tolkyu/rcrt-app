@@ -11,7 +11,7 @@ import { fixedClockNow } from '../../../lib/fixed-clock';
 import { recountStageCounts } from '../../repositories/vacancy-stage-count';
 import * as schema from '../schema';
 import { toolErrorSummary } from '../tool-error';
-import { DEMO_USERS, DEMO_VERTICALS, demoId, kyiv } from './index';
+import { DEMO_VERTICALS, demoId, kyiv } from './index';
 import { demoVacancyId } from './vacancies';
 
 export type Stage = (typeof schema.applicationStages)[number];
@@ -754,20 +754,15 @@ export async function seedDemoCandidates(
       const userIds = new Map(users.map((u) => [u.email, u.id]));
       const vacancyById = new Map(vacancies.map((v) => [v.id, v]));
       const existing = new Set(existingRows.map((row) => row.id));
-      const acceptedAt = new Map(
-        DEMO_USERS.map((u) => [u.email, u.acceptedAt]),
-      );
       const need = (email: string): string => {
         const id = userIds.get(email);
         if (!id) throw new Error(`Demo user ${email} is missing; run db:seed`);
         return id;
       };
-      const actorAt = (email: string | null, at: Date) => {
-        const accepted = email ? acceptedAt.get(email) : null;
-        return email && accepted && accepted <= at
+      const actorOf = (email: string | null) =>
+        email
           ? { actorKind: 'USER' as const, actorId: need(email) }
           : { actorKind: 'SYSTEM' as const, actorId: null };
-      };
       const record = async (
         values: Omit<
           typeof schema.entityEvent.$inferInsert,
@@ -780,7 +775,7 @@ export async function seedDemoCandidates(
           .insert(schema.entityEvent)
           .values({
             ...rest,
-            ...actorAt(actor, values.occurredAt),
+            ...actorOf(actor),
             payload: { v: 1, ...payload },
           })
           .returning({ id: schema.entityEvent.id });
@@ -892,7 +887,7 @@ export async function seedDemoCandidates(
               path.find((step) => step.stage === 'SUBMITTED_TO_TL')?.at ?? null,
             closedReasonCode: a.reason ?? null,
             closedAt: closed ? a.to : null,
-            closedBy: closed ? actorAt(closer, a.to).actorId : null,
+            closedBy: closed ? actorOf(closer).actorId : null,
             stageEnteredAt: a.to,
             lastActivityAt: a.to,
             createdBy: ownerId,

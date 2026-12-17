@@ -7,6 +7,7 @@ import {
 } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import type { Position, PositionList } from '../../lib/schemas/position';
+import { chooseOption } from '../support/select';
 import {
   E2E_ORIGIN,
   MUTATION_HEADERS,
@@ -100,7 +101,7 @@ test.describe('Admin manages the catalog of every vertical [VAC-01, D76]', () =>
     ).toBeVisible();
 
     const filter = page.getByLabel(t.filterVertical, { exact: true });
-    await filter.selectOption({ label: 'Крипто' });
+    await chooseOption(page, filter, 'Крипто');
     const crypto = await verticalId(page.request, 'Крипто');
     await expect(page).toHaveURL(new RegExp(`vertical=${crypto}`));
     await expect(
@@ -111,14 +112,14 @@ test.describe('Admin manages the catalog of every vertical [VAC-01, D76]', () =>
     await expect(page).toHaveURL(/inactive=1/);
 
     await page.reload();
-    await expect(filter).toHaveValue(crypto);
+    await expect(filter).toContainText('Крипто');
     await expect(page.getByLabel(t.showInactive)).toBeChecked();
 
     await context.addCookies([
       { name: 'vertical', value: crypto, url: E2E_ORIGIN },
     ]);
     await openHydrated(page, PAGE);
-    await expect(filter).toHaveValue(crypto);
+    await expect(filter).toContainText('Крипто');
   });
 
   test('counts only OPEN vacancies of a position, not drafts, paused, cancelled or deleted ones [ADR-013]', async ({

@@ -132,6 +132,14 @@ describe('candidate demo seed [STORY-SEED-3, D138]', () => {
     expect(bad).toEqual([]);
   });
 
+  it('names the recruiter on every stage a recruiter moves [CAND-03]', async () => {
+    const unnamed = await db.admin`select e.id from app.entity_event e
+      join app.application a on a.id = e.application_id
+      where a.routed_from_application_id is null and e.actor_id is null
+        and (e.type = 'application.created' or e.payload->>'to' in ('IN_WORK', 'SUBMITTED_TO_TL', 'TL_INTERVIEW'))`;
+    expect(unnamed).toEqual([]);
+  });
+
   it('lets a Team Lead pass probation only after 30 Kyiv days [PROB-03]', async () => {
     const passes =
       await db.admin`select (p.occurred_at at time zone 'Europe/Kyiv')::date
