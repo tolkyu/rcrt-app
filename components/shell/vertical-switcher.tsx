@@ -35,7 +35,7 @@ export function VerticalSwitcher({
       type="button"
       aria-label={t('verticalFilter', { name: label })}
       title={label}
-      className="border-border bg-surface text-foreground hover:bg-surface-muted flex h-11 max-w-full min-w-0 items-center gap-2 rounded-lg border px-3 text-sm font-medium md:h-10 md:max-w-56 pointer-coarse:h-11"
+      className="border-border bg-surface text-foreground hover:bg-surface-muted flex h-11 max-w-full min-w-0 items-center gap-1 rounded-lg border px-2 text-sm font-medium md:h-10 md:max-w-56 md:gap-2 md:px-3 pointer-coarse:h-11"
       {...props}
     >
       <span className="truncate">{label}</span>

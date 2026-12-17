@@ -70,7 +70,7 @@ function ClaimHost({
         <Button
           variant="outline"
           size="sm"
-          className="relative h-8 after:absolute after:-inset-1.5"
+          className="border-border-strong relative h-8 after:absolute after:-inset-1.5"
           aria-label={t('claimRowLabel', {
             number: vacancy.number,
             title: vacancy.title,
@@ -82,7 +82,7 @@ function ClaimHost({
       ) : (
         <Button
           variant="outline"
-          className="relative z-10 h-11 w-full text-base"
+          className="border-border-strong relative z-10 h-11 w-full text-base"
           onClick={openDialog}
         >
           {t('claim')}
@@ -116,6 +116,33 @@ export function ClaimCard({
       anchor={anchor}
       showButton={canClaimRow(vacancy, verticals)}
     />
+  );
+}
+
+export function RecruiterLine({
+  vacancy,
+  verticals,
+}: {
+  vacancy: VacancySummary;
+  verticals: SelfAssignVerticals;
+}) {
+  const t = useTranslations('vacancies');
+  const { recruiters, status } = vacancy;
+  const unassigned =
+    (status === 'OPEN' || status === 'ON_HOLD') &&
+    !canClaimRow(vacancy, verticals);
+  if (recruiters.length === 0 && !unassigned) return null;
+  return (
+    <p className="flex flex-wrap gap-x-1 text-sm">
+      <span className="text-muted-foreground">{t('recruitersLine')}</span>
+      {recruiters.length > 0 ? (
+        <span className="[overflow-wrap:anywhere]">
+          {recruiters.map((person) => person.fullName).join(', ')}
+        </span>
+      ) : (
+        <span className="text-warning-text">{t('unassigned')}</span>
+      )}
+    </p>
   );
 }
 

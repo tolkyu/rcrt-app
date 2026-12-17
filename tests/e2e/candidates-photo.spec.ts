@@ -17,7 +17,14 @@ import {
   sessionFile,
 } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
-import { captureScreen, installFixedClock, viewportOf } from './screens';
+import {
+  captureScreen,
+  installFixedClock,
+  viewportOf,
+  expectNoWallClock,
+  freezeWallClockValues,
+  expectCvSettled,
+} from './screens';
 
 const t = messages.candidates.photo;
 const HEAD = 'head.recruiter.gambling@demo';
@@ -31,13 +38,21 @@ const png = (background: string) =>
     .png()
     .toBuffer();
 
-const shot = (page: Page, info: TestInfo, state: string, theme = 'light') =>
-  captureScreen(
+const shot = async (
+  page: Page,
+  info: TestInfo,
+  state: string,
+  theme = 'light',
+) => {
+  await expectNoWallClock(page);
+  await expectCvSettled(page);
+  await captureScreen(
     page,
     info,
     `113-candidate-photo-${state}-${viewportOf(info)}-${theme}.png`,
     'phase-2',
   );
+};
 
 async function createCandidate(request: APIRequestContext, name: string) {
   const verticals = (await (await request.get('/api/v1/verticals')).json()) as {
@@ -117,7 +132,12 @@ async function uploadPhoto(request: APIRequestContext, candidateId: string) {
 const photo = (page: Page) => page.getByTestId('candidate-photo');
 const input = (page: Page) => page.getByTestId('photo-file-input');
 const trigger = (page: Page) => page.getByRole('button', { name: t.menu });
-const item = (page: Page, name: string) => page.getByRole('menuitem', { name });
+const item = (page: Page, name: string) =>
+  page
+    .getByRole('menuitem', { name })
+    .or(
+      page.getByRole('dialog', { name: t.menu }).getByRole('button', { name }),
+    );
 const confirmation = (page: Page) =>
   page.getByRole('alertdialog', { name: t.removeTitle });
 const loaded = (page: Page) =>
@@ -155,6 +175,9 @@ test.describe('candidate photo: editor [STORY-CAND-01-4, D57, D141]', () => {
     await openHydrated(page, `/candidates/${candidate}`);
     await expect(photo(page)).toHaveCount(0);
 
+    const target = await trigger(page).boundingBox();
+    expect(target!.width).toBeGreaterThanOrEqual(64);
+    expect(target!.height).toBeGreaterThanOrEqual(64);
     await trigger(page).click();
     await expect(item(page, t.add)).toBeVisible();
     await expect(item(page, t.remove)).toHaveCount(0);
@@ -219,7 +242,7 @@ test.describe('candidate photo: editor [STORY-CAND-01-4, D57, D141]', () => {
   }, info) => {
     test.setTimeout(120_000);
     const name = `Фото ${randomUUID().slice(0, 8)}`;
-    await installFixedClock(page, [[name, SHOT_NAME]]);
+    await installFixedClock(page, [[name, SHOT_NAME]], { wallClock: true });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.route(
       (url) => url.pathname.startsWith('/api/v1/candidates/'),
@@ -227,7 +250,10 @@ test.describe('candidate photo: editor [STORY-CAND-01-4, D57, D141]', () => {
         const response = await route.fetch();
         await route.fulfill({
           response,
-          body: (await response.text()).replaceAll(name, SHOT_NAME),
+          body: freezeWallClockValues(await response.text()).replaceAll(
+            name,
+            SHOT_NAME,
+          ),
         });
       },
     );
@@ -285,6 +311,10 @@ test.describe('candidate photo: team lead [STORY-CAND-01-4, D48, D141]', () => {
     page,
   }, info) => {
     await asHead((head) => uploadPhoto(head, ROUTED));
+    await installFixedClock(page, [], { wallClock: true });
+    await page.route(`${STORAGE}/**`, async (route) =>
+      route.fulfill({ response: await route.fetch() }),
+    );
     await openHydrated(page, `/candidates/${ROUTED}`);
     await loaded(page);
     await expect(trigger(page)).toHaveCount(0);

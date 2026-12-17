@@ -76,7 +76,7 @@ test.describe('delete dialog: head recruiter [SHOT-01..03, STORY-ARCH-03-1]', ()
     isMobile,
   }, info) => {
     test.setTimeout(180_000);
-    await freezeGalleryClock(page);
+    await freezeGalleryClock(page, { wallClock: true });
     await forEachTheme(page, async (theme) => {
       await open(page, TWO, HEAD, isMobile);
       await checkAccessibility(page, info);
@@ -117,7 +117,7 @@ test.describe('delete dialog: head recruiter [SHOT-01..03, STORY-ARCH-03-1]', ()
     isMobile,
   }, info) => {
     test.setTimeout(120_000);
-    await freezeGalleryClock(page);
+    await freezeGalleryClock(page, { wallClock: true });
     await page.route('**/api/v1/vacancies/*/delete-preview', (route) =>
       route.fulfill({
         status: 403,
@@ -147,7 +147,7 @@ test.describe('delete dialog: recruiter [SHOT-01..03, STORY-ARCH-03-1, D13]', ()
     page,
     isMobile,
   }, info) => {
-    await freezeGalleryClock(page);
+    await freezeGalleryClock(page, { wallClock: true });
     await open(
       page,
       [TWO[0], { ...TWO[1], sourcer: 'recruiter1.gambling@demo' }],

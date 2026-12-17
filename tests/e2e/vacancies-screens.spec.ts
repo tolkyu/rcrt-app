@@ -9,7 +9,13 @@ import {
   VISIBLE_VACANCIES,
   demoVacancy,
 } from '../support/vacancy-demo';
-import { captureScreen, forEachTheme, viewportOf } from './screens';
+import {
+  captureScreen,
+  forEachTheme,
+  viewportOf,
+  expectNoWallClock,
+  installFixedClock,
+} from './screens';
 
 const t = messages.vacancies;
 
@@ -161,7 +167,8 @@ for (const card of CARDS) {
     test(`captures the read-only card of ${card.title} [SHOT-01..03, STORY-VAC-04-2]`, async ({
       page,
     }, testInfo) => {
-      await freezeClock(page);
+      await installFixedClock(page, [], { wallClock: true });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
       const vacancy = demoVacancy(card.position);
       await forEachTheme(page, async (theme) => {
         await openHydrated(page, `/vacancies/${vacancy.id}`);
@@ -169,6 +176,8 @@ for (const card of CARDS) {
           page.getByRole('heading', { level: 1, name: vacancy.title }),
         ).toBeVisible();
         await checkAccessibility(page, testInfo);
+        await expectNoWallClock(page);
+        await expect(page.getByText(/День 6\d з 90/)).toHaveCount(0);
         await captureScreen(
           page,
           testInfo,
@@ -280,15 +289,19 @@ test.describe('admin@demo states', () => {
       await expect(rowCount(page, isMobile)).toHaveCount(
         VISIBLE_VACANCIES['admin@demo'].length,
       );
-      await page
-        .getByRole('button', {
-          name: messages.shell.verticalFilter.replace(
-            '{name}',
-            messages.shell.allVerticals,
-          ),
-          exact: true,
-        })
-        .click();
+      const switcher = page.getByRole('button', {
+        name: messages.shell.verticalFilter.replace(
+          '{name}',
+          messages.shell.allVerticals,
+        ),
+        exact: true,
+      });
+      expect(
+        await switcher
+          .locator('span')
+          .evaluate((label) => label.scrollWidth <= label.clientWidth),
+      ).toBe(true);
+      await switcher.click();
       await page
         .getByRole('menuitemradio', { name: 'Крипто', exact: true })
         .click();

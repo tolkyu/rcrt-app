@@ -1416,20 +1416,6 @@ const bothRoles = (state, heading) =>
 const POSITION_ACCESS = 'Адміністратор, Керівник рекрутингу';
 
 groups2.push({
-  screen: 'Вакансії — заявка',
-  role: 'Тімлід',
-  roles: ['Тімлід'],
-  states: [
-    {
-      file: '95-team-lead-vacancy-request-form',
-      dir: VAC,
-      heading: 'Заявка на вакансію — форма з діями внизу сторінки (Тімлід)',
-      variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
-    },
-  ],
-});
-
-groups2.push({
   screen: 'Вакансії — картка',
   role: 'Рекрутер',
   roles: ['Рекрутер', 'Керівник рекрутингу', 'Адміністратор'],
@@ -2024,20 +2010,6 @@ groups2.push(
           heading: 'Можна редагувати: керівник рекрутингу',
         },
         {
-          file: '51-head-recruiter-vacancy-content-card-loading',
-          label: 'Керівник рекрутингу',
-          dir: VAC,
-          heading: 'Завантаження блока в широкій картці',
-          variants: ['desktop-light'],
-        },
-        {
-          file: '51-head-recruiter-vacancy-content-card-error',
-          label: 'Керівник рекрутингу',
-          dir: VAC,
-          heading: 'Помилка завантаження блока в широкій картці',
-          variants: ['desktop-light'],
-        },
-        {
           file: '51-admin-vacancy-content-card-editable',
           label: 'Адміністратор',
           dir: VAC,
@@ -2279,6 +2251,13 @@ groups2.push(
           label: 'Рекрутер',
           dir: VAC,
           heading: 'Одне поле відновлено, друге чекає на повтор',
+          variants: ['mobile-light'],
+        },
+        {
+          file: '95-recruiter-d117-draft-content-clear',
+          label: 'Рекрутер',
+          dir: VAC,
+          heading: 'Очищення поля: опис буде прибрано після збереження',
           variants: ['mobile-light'],
         },
       ],

@@ -11,7 +11,9 @@ import {
   type FocusEvent,
   type KeyboardEvent,
   type PointerEvent,
+  type ComponentProps,
 } from 'react';
+import { useHydrated } from '@/lib/use-hydrated';
 import { cn } from '@/lib/utils';
 import { LoadBoundary } from './load-boundary';
 import { NativeSelect } from './native-select';
@@ -42,12 +44,25 @@ interface Failure {
   refocus: boolean;
 }
 
-/**
- * The trigger renders at once and looks like the final one; the Radix chunk loads on hover or keyboard
- * focus (PERF-04) and replaces it when the user opens the list, so the press that asked for it is not lost.
- * The replacement keeps the `id`, so `id` must be the same on the server and the client (never a `useId` value:
- * a streamed page can hydrate it with a different path) for a `<label for>` to keep naming the field.
- */
+const hydratingClass =
+  'disabled:cursor-default disabled:bg-surface disabled:text-foreground data-placeholder:disabled:text-muted-foreground';
+
+function StaticTrigger({
+  disabled,
+  className,
+  ...props
+}: ComponentProps<'button'>) {
+  const hydrated = useHydrated();
+  return (
+    <button
+      type="button"
+      {...props}
+      className={cn(className, !hydrated && !disabled && hydratingClass)}
+      disabled={disabled || !hydrated}
+    />
+  );
+}
+
 export function Select(props: SelectFieldProps) {
   const {
     options,
@@ -81,7 +96,6 @@ export function Select(props: SelectFieldProps) {
     );
   const request = (by: SelectOpenedBy) => {
     if (disabled) return;
-    // A transition keeps the focused trigger on screen until the chunk is ready.
     startTransition(() => setSwap({ open: true, by, refocus: false }));
   };
 
@@ -105,13 +119,10 @@ export function Select(props: SelectFieldProps) {
     );
 
   const trigger = (
-    <button
+    <StaticTrigger
       {...aria}
       id={id}
       ref={track}
-      type="button"
-      // A closed select has no listbox to control; aria-controls appears on the Radix trigger once it is open.
-      // eslint-disable-next-line jsx-a11y/role-has-required-aria-props
       role="combobox"
       aria-expanded={false}
       aria-autocomplete="none"
@@ -125,7 +136,6 @@ export function Select(props: SelectFieldProps) {
       onFocus={(event: FocusEvent<HTMLButtonElement>) => {
         const node = event.currentTarget;
         if (!node.matches(':focus-visible')) return;
-        // Keyboard focus swaps in the Radix trigger so type-ahead works on the closed field.
         void preload(node).then((loaded) => {
           if (!loaded || document.activeElement !== node) return;
           startTransition(() =>
@@ -147,7 +157,6 @@ export function Select(props: SelectFieldProps) {
         touchPress.current = false;
       }}
       onClick={() => {
-        // Touch and pen open on click, as Radix does, so a scroll that starts on the field does not open it.
         if (!touchPress.current) return;
         touchPress.current = false;
         request('pointer');
@@ -164,7 +173,7 @@ export function Select(props: SelectFieldProps) {
         aria-hidden="true"
         className="text-muted-foreground size-4 shrink-0"
       />
-    </button>
+    </StaticTrigger>
   );
 
   return (

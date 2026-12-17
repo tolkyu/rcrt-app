@@ -139,7 +139,7 @@ export function AppShell({
         >
           <header
             data-app-header=""
-            className="border-border bg-surface sticky top-0 z-20 flex h-(--shell-header) shrink-0 items-center gap-2 border-b px-3 md:gap-3 md:px-6"
+            className="border-border bg-surface sticky top-0 z-20 flex h-(--shell-header) shrink-0 items-center gap-1 border-b px-3 md:gap-3 md:px-6"
           >
             <Button
               variant="ghost"

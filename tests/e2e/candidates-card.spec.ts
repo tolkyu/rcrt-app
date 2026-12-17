@@ -13,6 +13,7 @@ import {
   expectTouchTarget,
   shotBothThemes,
 } from './support/candidate';
+import { installFixedClock } from './screens';
 
 const IHOR = {
   id: demoCandidateId('ihor-bondarenko'),
@@ -69,6 +70,7 @@ test.describe('recruiter1.gambling@demo adds to a vacancy from the card [STORY-C
   test('picks a vacancy, stays on the card, refreshes it and returns focus on close', async ({
     page,
   }, testInfo) => {
+    await installFixedClock(page, [], { wallClock: true });
     const id = await createByApi({
       fullName: 'Дарина Поліщук',
       email: address('daryna'),
@@ -148,6 +150,7 @@ test.describe('recruiter1.gambling@demo chooses the owner when none is determine
   test('lists the recruiters of the vertical and adds with the chosen one', async ({
     page,
   }, testInfo) => {
+    await installFixedClock(page, [], { wallClock: true });
     const sent: (string | undefined)[] = [];
     await page.route(/\/api\/v1\/applications$/, async (route) => {
       const body = route.request().postDataJSON() as {

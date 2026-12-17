@@ -103,16 +103,16 @@ export function SkeletonDemos() {
       </Sample>
       <Sample label={t('formSkeletonLabel')} slot="form-skeleton-sample">
         <FormSkeleton
-          title={t('sampleTitle')}
-          subtitle={t('sampleSubtitle')}
+          title={t('createSampleTitle')}
+          subtitle={t('createSampleSubtitle')}
           back={back}
           fields={['input', 'input', 'textarea']}
         />
       </Sample>
       <Sample label={t('formLoadedLabel')} slot="form-loaded-sample">
         <FormPageLayout
-          title={t('sampleTitle')}
-          subtitle={t('sampleSubtitle')}
+          title={t('createSampleTitle')}
+          subtitle={t('createSampleSubtitle')}
           back={back}
           dirty={false}
           onSubmit={(event) => event.preventDefault()}
@@ -138,8 +138,8 @@ export function SkeletonDemos() {
       >
         <div className={FORM_COLUMN_WIDTH}>
           <FormSkeleton
-            title={t('sampleTitle')}
-            subtitle={t('sampleSubtitle')}
+            title={t('createSampleTitle')}
+            subtitle={t('createSampleSubtitle')}
             back={back}
             fields={[{ kind: 'input', hint: TEAM_LEAD_HINT }]}
           />
@@ -148,8 +148,8 @@ export function SkeletonDemos() {
       <Sample label={t('teamLeadLoadedLabel')} slot="team-lead-loaded-sample">
         <div className={FORM_COLUMN_WIDTH}>
           <FormPageLayout
-            title={t('sampleTitle')}
-            subtitle={t('sampleSubtitle')}
+            title={t('createSampleTitle')}
+            subtitle={t('createSampleSubtitle')}
             back={back}
             dirty={false}
             onSubmit={(event) => event.preventDefault()}

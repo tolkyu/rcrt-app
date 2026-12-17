@@ -1,5 +1,6 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Page, type Route, type TestInfo } from '@playwright/test';
+import messages from '../../messages/uk.json' with { type: 'json' };
 import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
 import { E2E_ORIGIN } from '../support/origins';
 import {
@@ -19,6 +20,7 @@ export const viewportOf = (testInfo: TestInfo) =>
 export async function installFixedClock(
   page: Page,
   masks: readonly (readonly [real: string, fixed: string])[] = [],
+  { wallClock = false }: { wallClock?: boolean } = {},
 ) {
   const mask = (body: string) =>
     masks.reduce((text, [real, fixed]) => text.replaceAll(real, fixed), body);
@@ -54,18 +56,78 @@ export async function installFixedClock(
     },
   );
   /** A row a spec inserts gets the next identity number, which differs per database; the capture shows a fixed one. */
-  if (masks.length)
-    await page.route(
-      (url) => url.pathname.startsWith('/api/v1/vacancies'),
-      async (route) => {
-        try {
-          const response = await route.fetch();
-          await route.fulfill({ response, body: mask(await response.text()) });
-        } catch (error) {
-          throw safeNetworkError('fixed-clock masked API', error);
-        }
+  if (!masks.length && !wallClock) return;
+  const rewrite = async (route: Route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+    try {
+      const response = await route.fetch();
+      const body = mask(await response.text());
+      await route.fulfill({
+        response,
+        body: wallClock ? freezeWallClockValues(body) : body,
+      });
+    } catch (error) {
+      if (!isRouteTeardownError(error))
+        throw safeNetworkError('fixed-clock masked API', error);
+    }
+  };
+  const api = (prefix: string) => (url: URL) => url.pathname.startsWith(prefix);
+  if (wallClock) await page.context().route(api('/api/v1/'), rewrite);
+  else await page.route(api('/api/v1/vacancies'), rewrite);
+}
+
+const kyivDay = (date: Date) =>
+  Date.parse(
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(date),
+  );
+
+export function freezeWallClockValues(body: string) {
+  const elapsedDays = Math.round(
+    (kyivDay(new Date()) - kyivDay(new Date(FIXED_CLOCK_ISO))) / 86_400_000,
+  );
+  return body
+    .replace(
+      /(?<!"expiresAt":")\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})/g,
+      (value) =>
+        Date.parse(value) > Date.parse(FIXED_CLOCK_ISO)
+          ? FIXED_CLOCK_ISO
+          : value,
+    )
+    .replace(
+      /("day":)(\d+)(,"length":)(\d+)(,"daysLeft":)\d+/g,
+      (_, dayKey, day, lengthKey, length, leftKey) => {
+        const fixedDay = Math.max(Number(day) - elapsedDays, 1);
+        return `${dayKey}${fixedDay}${lengthKey}${length}${leftKey}${Math.max(Number(length) - fixedDay, 0)}`;
       },
     );
+}
+
+export async function expectNoWallClock(page: Page) {
+  const now = new Date();
+  const format = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat('uk-UA', {
+      timeZone: 'Europe/Kyiv',
+      ...options,
+    }).format(now);
+  const today = [
+    format({ day: '2-digit', month: '2-digit', year: 'numeric' }),
+    format({ day: 'numeric', month: 'long' }),
+  ];
+  for (const text of today)
+    await expect(page.getByText(text).filter({ visible: true })).toHaveCount(0);
+}
+
+export async function expectCvSettled(page: Page) {
+  await expect(
+    page
+      .locator('section')
+      .filter({ hasText: messages.candidates.cv.title })
+      .locator('[data-slot="skeleton"]')
+      .filter({ visible: true }),
+  ).toHaveCount(0);
 }
 
 /** Runs `step` once per theme with the server-rendered theme cookie set (SHOT-01..03). */

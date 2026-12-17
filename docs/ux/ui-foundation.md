@@ -161,18 +161,18 @@ Sonner is already installed, lazy-mounted from `AppProviders` and fed by `lib/to
 
 ### 4.1 Copy (Ukrainian)
 
-| Case                                                   | Tone    | Title                            | Description                                                                  | Action                |
-| ------------------------------------------------------ | ------- | -------------------------------- | ---------------------------------------------------------------------------- | --------------------- |
-| Draft saved                                            | success | Чернетку збережено               | V-0015 · Медіабаєр — Facebook                                                | —                     |
-| Published                                              | success | Вакансію опубліковано            | V-0015 · Медіабаєр — Facebook                                                | Відкрити              |
-| Cancelled                                              | success | Вакансію скасовано               | V-0015 · Причину збережено в історії                                         | —                     |
-| Draft deleted                                          | success | Чернетку видалено                | —                                                                            | —                     |
-| **409 `STALE_STATE`, action on a list/preview/detail** | warning | Дані вже змінилися               | Ми оновили дані. Перевірте актуальний стан і повторіть дію.                  | —                     |
-| **409 `STALE_STATE`, saving the edit form**            | warning | Чернетку змінено в іншій вкладці | Ваші правки ще не збережено. Завантажте актуальну версію й внесіть їх знову. | Завантажити актуальну |
-| Rollback of an optimistic change                       | error   | Зміну не збережено               | Повернули як було.                                                           | Повторити             |
-| Publish refused (position/Team Lead became invalid)    | error   | Не вдалося опублікувати          | Перевірте виділені поля: посада або тімлід більше недоступні.                | Показати поля         |
-| No connection                                          | error   | Немає зʼєднання                  | Зміни не збережено. Перевірте мережу й спробуйте ще раз.                     | Повторити             |
-| Generic failure                                        | error   | Не вдалося зберегти зміни        | Спробуйте ще раз. Якщо помилка повторюється, зверніться до адміністратора.   | Повторити             |
+| Case                                                   | Tone    | Title                            | Description                                                                | Action            |
+| ------------------------------------------------------ | ------- | -------------------------------- | -------------------------------------------------------------------------- | ----------------- |
+| Draft saved                                            | success | Чернетку збережено               | V-0015 · Медіабаєр — Facebook                                              | —                 |
+| Published                                              | success | Вакансію опубліковано            | V-0015 · Медіабаєр — Facebook                                              | Відкрити          |
+| Cancelled                                              | success | Вакансію скасовано               | V-0015 · Причину збережено в історії                                       | —                 |
+| Draft deleted                                          | success | Чернетку видалено                | —                                                                          | —                 |
+| **409 `STALE_STATE`, action on a list/preview/detail** | warning | Дані вже змінилися               | Ми оновили дані. Перевірте актуальний стан і повторіть дію.                | —                 |
+| **409 `STALE_STATE`, saving the edit form**            | warning | Чернетку змінено в іншій вкладці | Ваші правки ще не збережено. Оновіть дані з сервера й внесіть їх знову.    | Оновити з сервера |
+| Rollback of an optimistic change                       | error   | Зміну не збережено               | Повернули як було.                                                         | Повторити         |
+| Publish refused (position/Team Lead became invalid)    | error   | Не вдалося опублікувати          | Перевірте виділені поля: посада або тімлід більше недоступні.              | Показати поля     |
+| No connection                                          | error   | Немає зʼєднання                  | Зміни не збережено. Перевірте мережу й спробуйте ще раз.                   | Повторити         |
+| Generic failure                                        | error   | Не вдалося зберегти зміни        | Спробуйте ще раз. Якщо помилка повторюється, зверніться до адміністратора. | Повторити         |
 
 Conflict rules: the toast **never overwrites a form the user is typing in**; on the edit form the page keeps local values and refetches into a side buffer until the user presses the action. Outside forms the data refetches automatically. Use `id: \`stale:${entity}:${id}\`` to dedupe. Keep the existing inline copy («Чернетку змінено в іншій вкладці. Оновіть сторінку й повторіть.») for dialogs, and align wording to the table when those strings are next edited.
 

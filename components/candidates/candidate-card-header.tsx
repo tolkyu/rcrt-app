@@ -5,6 +5,12 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { safeWebUrl } from '@/lib/candidate-card-view';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
+import { cn } from '@/lib/utils';
+
+const PHONE_TITLE_WORD_MAX = 14;
+
+const needsFullPhoneWidth = (name: string) =>
+  name.split(/[\s-]+/).some((word) => word.length > PHONE_TITLE_WORD_MAX);
 
 export function CandidateCardHeader({
   card,
@@ -24,12 +30,18 @@ export function CandidateCardHeader({
         })
       : (card.currentTitle ?? card.currentCompany);
   const linkedin = card.linkedinUrl ? safeWebUrl(card.linkedinUrl) : null;
+  const wideTitle = needsFullPhoneWidth(card.fullName);
   return (
     <header className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 md:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
       {photo ?? (
         <Avatar name={card.fullName} className="size-16 text-xl sm:size-20" />
       )}
-      <div className="min-w-0 space-y-3">
+      <div
+        className={cn(
+          'min-w-0 space-y-3',
+          wideTitle && 'max-sm:col-span-3 max-sm:row-start-2',
+        )}
+      >
         <div className="space-y-1">
           <h1
             tabIndex={-1}
@@ -60,7 +72,12 @@ export function CandidateCardHeader({
         )}
       </div>
       {actions && (
-        <div className="col-span-3 col-start-1 row-start-2 flex flex-wrap gap-2 md:col-span-3 md:col-start-2 xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:flex-nowrap xl:justify-end">
+        <div
+          className={cn(
+            'col-span-3 col-start-1 row-start-2 flex flex-wrap gap-2 md:col-span-3 md:col-start-2 xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:flex-nowrap xl:justify-end',
+            wideTitle && 'max-sm:row-start-3',
+          )}
+        >
           {actions}
         </div>
       )}

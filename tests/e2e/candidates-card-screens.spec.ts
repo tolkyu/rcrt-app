@@ -10,6 +10,7 @@ import {
   forEachTheme,
   installFixedClock,
   viewportOf,
+  expectCvSettled,
 } from './screens';
 
 const IHOR = demoCandidateId('ihor-bondarenko');
@@ -80,6 +81,7 @@ test.describe('admin@demo', () => {
           }),
         ).toBeVisible();
       await checkAccessibility(page, testInfo);
+      await expectCvSettled(page);
       await captureScreen(
         page,
         testInfo,
@@ -96,6 +98,7 @@ test.describe('admin@demo', () => {
           name: messages.candidates.history.title,
         }),
       ).toBeVisible();
+      await expectCvSettled(page);
       await captureScreen(
         page,
         testInfo,

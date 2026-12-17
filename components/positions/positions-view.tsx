@@ -16,7 +16,7 @@ import { EmptyState } from '@/components/states/empty-state';
 import { MfaRequiredAlert } from '@/components/states/mfa-required-alert';
 import { SectionError } from '@/components/states/section-error';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { FilterSelect } from '@/components/ui/filter-select';
+import { FilterSelectField } from '@/components/ui/filter-select-field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api-client';
 import {
@@ -397,18 +397,19 @@ export function PositionsView({
               >
                 {managedVerticals.length > 1 && (
                   <div className="w-full sm:w-64">
-                    <FilterSelect
+                    <FilterSelectField
+                      id="positions-vertical-filter"
                       label={t('filterVertical')}
                       value={vertical}
                       onChange={(value) => navigate({ vertical: value })}
-                    >
-                      <option value={ALL_VERTICALS}>{t('allVerticals')}</option>
-                      {managedVerticals.map((entry) => (
-                        <option key={entry.id} value={entry.id}>
-                          {entry.name}
-                        </option>
-                      ))}
-                    </FilterSelect>
+                      options={[
+                        { value: ALL_VERTICALS, label: t('allVerticals') },
+                        ...managedVerticals.map((entry) => ({
+                          value: entry.id,
+                          label: entry.name,
+                        })),
+                      ]}
+                    />
                   </div>
                 )}
                 <label className="flex min-h-11 items-center gap-2 text-sm">

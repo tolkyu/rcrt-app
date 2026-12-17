@@ -182,6 +182,25 @@ describe('candidate photo on the card [STORY-CAND-01-4, D57, D141]', () => {
     expect(second.textContent).toContain(copy.remove);
   });
 
+  it('opens a bottom sheet from the avatar on a phone and reaches remove', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    fetchMock.mockImplementation(() => Promise.resolve(minted()));
+    mount(card({ photoFileId: PHOTO }));
+    fireEvent.click(await screen.findByRole('button', { name: copy.menu }));
+    const sheet = await screen.findByRole('dialog', { name: copy.menu });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(sheet.textContent).toContain(copy.replace);
+    fireEvent.click(within(sheet).getByRole('button', { name: copy.remove }));
+    expect(
+      await screen.findByRole('alertdialog', { name: copy.removeTitle }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: copy.menu })).toBeNull();
+  });
+
   it('uploads with the card version and then rereads the card', async () => {
     fetchMock.mockImplementation((input) => {
       const url = String(input);

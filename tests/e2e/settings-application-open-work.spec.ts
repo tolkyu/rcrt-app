@@ -8,7 +8,13 @@ import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import { MUTATION_HEADERS, sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
-import { captureScreen, forEachTheme, viewportOf } from './screens';
+import {
+  captureScreen,
+  expectNoWallClock,
+  forEachTheme,
+  installFixedClock,
+  viewportOf,
+} from './screens';
 
 test.use({ storageState: sessionFile('admin@demo') });
 
@@ -190,6 +196,7 @@ const listing = (verticalId: string, other: string): OpenApplications => {
 test('captures the dialogs with open applications in both themes [STORY-ROLE-06-2, SHOT-01..03]', async ({
   page,
 }, testInfo) => {
+  await installFixedClock(page, [], { wallClock: true });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const owner = await userByName(page, OWNER);
   const verticalId = owner.roles[0]!.vertical!.id;
@@ -205,6 +212,7 @@ test('captures the dialogs with open applications in both themes [STORY-ROLE-06-
       dialog.getByRole('heading', { name: fill(t.title, { count: 3 }) }),
     ).toBeVisible();
     await checkAccessibility(page, testInfo);
+    await expectNoWallClock(page);
     await captureScreen(
       page,
       testInfo,
@@ -231,6 +239,7 @@ test('captures the dialogs with open applications in both themes [STORY-ROLE-06-
       dialog.getByRole('button', { name: drawerT.rolesDialog.submit }),
     ).toBeDisabled();
     await checkAccessibility(page, testInfo);
+    await expectNoWallClock(page);
     await captureScreen(
       page,
       testInfo,

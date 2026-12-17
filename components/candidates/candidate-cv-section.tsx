@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Eye } from 'lucide-react';
+import { Download, Eye, TriangleAlert } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { lazy, Suspense, useCallback, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -91,7 +91,13 @@ function CvRow({
           ].join(' · ')}
         </p>
         {!item.previewable && (
-          <p className="text-muted-foreground text-xs">{t('unscanned')}</p>
+          <p className="text-warning-text flex items-start gap-1.5 text-xs">
+            <TriangleAlert
+              aria-hidden="true"
+              className="mt-0.5 size-3.5 shrink-0"
+            />
+            {t('unscanned')}
+          </p>
         )}
       </div>
       <div className="flex shrink-0 flex-wrap gap-2">

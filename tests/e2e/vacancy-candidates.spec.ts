@@ -166,12 +166,12 @@ test.describe('candidates on the vacancy card: one reader in detail [STORY-VAC-0
     await expect(moved.getByRole('link')).toHaveCount(0);
   });
 
-  test('a vacancy nobody applied to shows the empty state and a funnel with no numbers', async ({
+  test('a vacancy nobody applied to shows the empty state and a funnel of zeros', async ({
     page,
   }) => {
     await open(page, onHold);
     await expect(page.getByText(c.emptyActive)).toBeVisible();
-    await expect(funnel(page)).not.toContainText(/\d/);
+    await expect(funnel(page).getByText('0', { exact: true })).toHaveCount(7);
     await tab(page, c.tabClosed).click();
     await expect(page.getByText(c.emptyClosed)).toBeVisible();
   });

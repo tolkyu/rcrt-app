@@ -1,5 +1,46 @@
 # PROGRESS
 
+## Phase 2 close, step 3: final gallery capture — 2026-12-17
+
+- After the first CI run of PR 78: the Select keeps its enabled colours while it waits for hydration (no flash), the phone row skeleton has the recruiters line, and the candidates 404 capture waits for the list refresh to end. The full dev-ui suite passes locally (455).
+- Full suite on a fresh seed after both fix branches; 1000 PNGs, none added or removed. Review items 1–16 and 18–21 are checked in the shots; 17 stays (D155). «Система» remains on POLYGRAPH and OFFER moves, which are system steps (PRD §6.1).
+- A temporary log in the capture helper found shots with the wall clock in the pool, search, delete, status and card specs; they now use the fixed clock. A repeat run of the affected specs logged none; the log code is not committed.
+- Local two-shard runs leave data between specs: `candidates-list`, `vacancies-screens` title search, `vacancies-draft-close` and `positions-target-geometry` failed there and passed alone on a fresh seed.
+
+## Phase 2 close, step 2: gallery review fixes — 2026-12-17
+
+Review: `docs/ux/phase-2-gallery-review.md`. Items 1–6, 12 and 18 are fixed; items 7–11 and 13–17, 19–21 are not part of this change.
+
+- Captures: the CV block is waited for on candidate card shots; the empty vertical group is scrolled into view on a phone; d117 drafts have fixed titles and timestamps.
+- Fixed clock in shots: `installFixedClock(…, { wallClock: true })` rewrites later API timestamps and the probation day in the browser; `expectNoWallClock` fails a shot that still shows today.
+- Phone header: tighter gaps and padding, «Усі мої вертикалі» is shown in full at 390 px. Copy did not change.
+- Candidate card on a phone: a name with a word over 14 letters takes the full width, so it breaks at spaces and hyphens. A single word longer than the line still wraps.
+- Vacancy search field is wider on desktop; the create-form skeleton sample in the dev gallery is titled «Нова вакансія».
+- 159 PNGs recaptured. Card route 177.27 kB, vacancy list 172.38 kB (PERF-04 ≤180).
+
+## Phase 2 gallery review, items 13–16 and 19–21 — 2026-12-17
+
+- 13: the stale reload dialogs say «Оновити з сервера» / «Ваші правки буде втрачено» and are no longer red. 14: the chip row end fade is 48 px. 15: phone cards show «Рекрутери».
+- 16: the card button reads «Редагувати» (accessible name unchanged). 19: «Без вакансії (резерв)». 20: warning icon and consequence on an unscanned CV. 21: stronger claim button border in dark (`--border-strong`).
+- Item 17 stays as is (D155). The new copy is proposed.
+
+## Gallery review fixes A (items 7-11) — 2026-12-17
+
+- Funnel tiles always show the count, zero included; on a phone the seventh tile spans the row.
+- The positions vertical filter is the shared `Select`; `chooseOption` waits for the field to hydrate.
+- The whole avatar opens the photo menu; on a phone it is a bottom sheet.
+- «Система» came from the demo seed (events older than the invite), not from the mapper; POLYGRAPH and OFFER stay system steps (PRD §6.1).
+- Item 9 is not reproducible: at the end of the list nothing lies under the bar (`tests/e2e/sticky-bar-clearance.spec.ts`).
+- Gap: a `Select` rendered by the server ignores a click until its own boundary hydrates.
+
+## Phase 2 close, step 1: screenshot gallery — 2026-12-17
+
+- Full capture run (e2e, admin, request, screens and dev-ui projects) on fresh seed; gallery `screenshots/phase-2/index.html`, 1000 PNGs for 309 screen states, copied to `screenshots/latest/`.
+- Removed 5 PNGs no spec produces (`95-team-lead-vacancy-request-form` ×3, head recruiter `51-…-content-card-loading/error`); added the unlisted `95-recruiter-d117-draft-content-clear`.
+- Variants (D125 lean matrix, no new specs): 203 states have light and dark on 1440×900 and 390×844; 43 light only; 10 without one dark; 31 desktop only; 22 phone only.
+- Capture defects: `97-candidate-cv-empty-upload` desktop shows the CV block still loading; `33-admin-positions-empty-group` phone shows only the first screen; d117 draft titles contain a random test id; some candidate shots show the wall clock.
+- UI to review: the phone header vertical selector truncates to «Усі мої вертик...»; a very long candidate name breaks mid-word on a phone.
+
 ## Dev-UI select keyboard flake and test database image — 2026-12-17
 
 - `select.spec.ts` keyboard case waits for the keyboard-focus swap to the Radix trigger before Enter; a new case holds the list chunk and pins Enter on the static trigger.

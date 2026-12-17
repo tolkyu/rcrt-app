@@ -1,5 +1,4 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import {
@@ -22,12 +21,13 @@ import {
   forEachTheme,
   installFixedClock,
   viewportOf,
+  expectNoWallClock,
 } from './screens';
 
 test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
 
 async function freezeClock(page: Page) {
-  await page.clock.install({ time: new Date(FIXED_CLOCK_ISO) });
+  await installFixedClock(page, [], { wallClock: true });
   await page.emulateMedia({ reducedMotion: 'reduce' });
 }
 
@@ -62,6 +62,8 @@ for (const { user, role } of LIST_ROLES) {
       await freezeClock(page);
       await forEachTheme(page, async (theme) => {
         await openList(page, isMobile);
+        await expectNoWallClock(page);
+        await expect(page.locator('section[aria-busy="true"]')).toHaveCount(0);
         await checkAccessibility(page, testInfo);
         await captureScreen(
           page,
@@ -385,6 +387,7 @@ test.describe('admin@demo states', () => {
     await freezeClock(page);
     await forEachTheme(page, async (theme) => {
       await openList(page, isMobile);
+      await expect(page.locator('section[aria-busy="true"]')).toHaveCount(0);
       await page.route('**/api/v1/candidates?*', (route) =>
         route.fulfill(problem(404, 'NOT_FOUND')),
       );
