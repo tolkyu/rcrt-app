@@ -2,24 +2,33 @@
 
 > Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub before continuing.
 
-## Checkpoint - 2026-12-16 (owner stop after PR 72)
+## Checkpoint - 2026-12-17 (Phase 2 gallery merged, report sent to the owner)
 
-- Owner: «хай завершують задачі… ти зливай… потім зупинись». All workers finished and hold no work. No open PRs. main = `f7a6f68a`.
-- Merged 2026-12-15..16: PR 58 edit form, 60 candidate delete, 61 vacancy history (VAC-04-5), 62 recruiter list perf, 63 propose from pool (CAND-03-3), 64 «Головна» KPI row (UI-01-1), 65 vertical transfer API (CAND-06-1, migration 0033), 66 new-candidate form gaps + semver pin, 67 «Резюме» CV block (CAND-01-3), 68 ADR-023 Tremor, 69 card «Додати до вакансії», 70 form bundle trim, 71 PERF-04 hydration gating, 72 candidate photo UI (CAND-01-4). PR 28 closed (salvaged in 71).
-- Owner decisions: D166 cancel reason visible in vacancy history; D167 Admin phone bar; D168 «На співбесідах» counts people; D169 CV filename shown; D170 PDF «scripting off» deferred to Phase 5; D171 confirm photo removal; Tremor Raw for charts (ADR-023).
-- Next migration 0034; next decision D172.
+- Merged since PR 72: 73 handoff docs, 74 flaky tests + mobile PDF «Відкрити», 75 application owner picker + vite 8.3.7 + CI Postgres from ECR Public, 76 transfer dialog UI + phone «Ще дії», 77 select keyboard test, 78 Phase 2 gallery (1000 PNGs) and design review fixes (`8fc6688e`).
+- Owner decisions: D172 the picker preselects the acting user if eligible; D173 a Recruiter who picks a colleague may lose sight of the application; D174 the application owner does not change the candidate «Відповідальний».
+- Design review: [phase-2-gallery-review](ux/phase-2-gallery-review.md). Item 17 stays as is (D155); item 9 was not reproducible; the copy of items 13, 16, 19 and 20 waits for the owner.
+- No worker holds work. Next migration 0034; next decision D175.
+- Phase 3 does not start before the owner says so.
 
-## Open items (proposed next work, owner to pick)
+## Phase 2 functions with an API but no UI
 
-| #   | Item                                                                                                                                  | Source                  |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| 1   | Transfer dialog UI + Head HR owner picker                                                                                             | CAND-06-1, ADR-021 N-11 |
-| 2   | Owner chooser when OWNER_NOT_ELIGIBLE on add-to-vacancy                                                                               | CAND-03-1/03-3 gaps     |
-| 3   | Attachments UI (non-CV files)                                                                                                         | CAND-01-3               |
-| 4   | Mobile Chrome does not render inline CV PDF preview                                                                                   | PR 67 gap               |
-| 5   | Flaky tests: vacancy-pool.spec:33, vacancy-candidates.spec:100, vacancies-vertical-switcher unit, vacancies-applications-plans timing | PR 71, PR 70            |
-| 6   | Vacancy history filters; vacancy.cloned outside D137 allowlist                                                                        | VAC-04-5 gaps           |
-| 7   | Hydration gating for table rows and other non-form targets                                                                            | PERF-04                 |
-| 8   | Confirm candidate purge scrubs audit `after` free text (transfer/delete/merge reason)                                                 | security note, Phase 5  |
-| 9   | SUPABASE_URL in every Vercel env (CSP for files)                                                                                      | release checklist       |
-| 10  | Phase 2 close: full screenshot gallery, UX review, owner report                                                                       | CLAUDE.md §6            |
+| #   | Function                                              | Source          |
+| --- | ----------------------------------------------------- | --------------- |
+| 1   | Reject or withdraw an application at `NEW`            | CAND-03-4, D142 |
+| 2   | Merge duplicates                                      | CAND-02-3, D156 |
+| 3   | Set or clear «Колишній працівник»                     | CAND-05-1, D161 |
+| 4   | Attachments other than the CV                         | CAND-01-3       |
+| 5   | «Поділитися» on the candidate card (no API is needed) | UI-09-2         |
+
+## Other open items
+
+| #   | Item                                                                                       | Source                 |
+| --- | ------------------------------------------------------------------------------------------ | ---------------------- |
+| 1   | Vacancy history filters; `vacancy.cloned` outside the D137 allowlist                       | VAC-04-5 gaps          |
+| 2   | Hydration gating for table rows and other non-form targets                                 | PERF-04                |
+| 3   | Candidate card route 177.41 kB and list 177.25 kB of 180 kB: new card UI must load lazily  | PERF-04                |
+| 4   | Not checked on real Android and iOS devices                                                | PR 74 gap              |
+| 5   | CI cause of the select keyboard flake is not proven                                        | PR 77                  |
+| 6   | Confirm that candidate purge scrubs audit `after` free text (transfer/delete/merge reason) | security note, Phase 5 |
+| 7   | `SUPABASE_URL` in every Vercel env (CSP for files)                                         | release checklist      |
+| 8   | Open Phase 3 questions in [OPEN_QUESTIONS](OPEN_QUESTIONS.md), sections Б, Г, Ґ and Д      | CLAUDE.md §6           |
