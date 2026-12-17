@@ -2,7 +2,10 @@
 
 import {
   ArrowRightLeft,
+  Merge,
   Trash2,
+  UserCheck,
+  UserMinus,
   UserPlus,
   type LucideIcon,
 } from 'lucide-react';
@@ -13,15 +16,21 @@ import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import { cn } from '@/lib/utils';
 
-export type CardDialog = 'add' | 'transfer' | 'delete';
+export type CardDialog =
+  'add' | 'transfer' | 'former' | 'unflag' | 'merge' | 'delete';
+
+const shown = (element: HTMLElement) => element.checkVisibility?.() !== false;
 
 export function focusCardAction(root: HTMLElement | null, dialog: CardDialog) {
   const own = root?.querySelector<HTMLElement>(
     `[data-card-action="${dialog}"]`,
   );
-  if (own?.checkVisibility?.() === false)
-    root?.querySelector<HTMLElement>('[data-card-more] button')?.focus();
-  else own?.focus();
+  if (own && shown(own)) return own.focus();
+  const triggers = root?.querySelectorAll<HTMLElement>(
+    '[data-card-more] button',
+  );
+  const trigger = [...(triggers ?? [])].find(shown);
+  (trigger ?? root?.querySelector<HTMLElement>('h1'))?.focus();
 }
 
 interface DialogAction {
@@ -60,12 +69,47 @@ export function CandidateCardActions({
     Trash2,
     'destructive-soft',
   );
-  const dialogs = [add, transfer, remove].filter((item) => item !== null);
-  const primary = card.canEdit ? null : (dialogs[0]?.id ?? null);
+  const rare = [
+    action(
+      card.canSetFormerEmployee && card.formerEmployee === false,
+      'former',
+      t('setFormerEmployee'),
+      UserMinus,
+    ),
+    action(card.canClearFormerEmployee, 'unflag', t('clearFlag'), UserCheck),
+    action(card.canMerge, 'merge', t('merge'), Merge),
+  ].filter((item) => item !== null);
+  const inline = [add, transfer, remove].filter((item) => item !== null);
+  const primary = card.canEdit ? null : (inline[0]?.id ?? null);
   const collapsed =
-    dialogs.length + Number(card.canEdit) > 2
-      ? dialogs.filter((item) => item.id !== primary)
+    inline.length + rare.length + Number(card.canEdit) > 2
+      ? inline.filter((item) => item.id !== primary)
       : [];
+  const onPhone = [
+    ...collapsed.filter((item) => item.id !== 'delete'),
+    ...rare,
+    ...collapsed.filter((item) => item.id === 'delete'),
+  ];
+  const menu = (
+    actions: readonly DialogAction[],
+    className: string,
+    showLabel: boolean,
+  ) =>
+    actions.length > 0 && (
+      <span data-card-more className={className}>
+        <RowActionsMenu
+          showLabel={showLabel}
+          label={t('more')}
+          actions={actions.map((item) => ({
+            id: item.id,
+            label: item.label,
+            icon: item.icon,
+            destructive: item.variant === 'destructive-soft',
+            onSelect: () => onOpen(item.id),
+          }))}
+        />
+      </span>
+    );
   const button = (item: DialogAction | null) =>
     item && (
       <Button
@@ -88,21 +132,8 @@ export function CandidateCardActions({
       )}
       {button(transfer)}
       {button(remove)}
-      {collapsed.length > 0 && (
-        <span data-card-more className="md:hidden">
-          <RowActionsMenu
-            showLabel
-            label={t('more')}
-            actions={collapsed.map((item) => ({
-              id: item.id,
-              label: item.label,
-              icon: item.icon,
-              destructive: item.variant === 'destructive-soft',
-              onSelect: () => onOpen(item.id),
-            }))}
-          />
-        </span>
-      )}
+      {menu(onPhone, 'md:hidden', true)}
+      {menu(rare, 'max-md:hidden [&>button]:size-11', false)}
     </>
   );
 }

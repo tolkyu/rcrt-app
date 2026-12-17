@@ -12,7 +12,7 @@ import type {
   CandidateHistoryQuery,
 } from '../../lib/schemas/candidate-card';
 import { formatVacancyNumber } from '../../lib/schemas/vacancy';
-import { requirePermission } from '../authz/can';
+import { canActOn, hasAnyGrant, requirePermission } from '../authz/can';
 import {
   candidateCardScopes,
   candidateEventReadWhere,
@@ -38,6 +38,7 @@ import {
   openHistoryCursor,
   sealHistoryCursor,
 } from '../security/candidate-cursor';
+import { flagClearTarget } from './shared/flag-clear-target';
 
 type CardApplication = Awaited<
   ReturnType<typeof candidateCardApplicationsQuery>
@@ -82,6 +83,7 @@ function presentCard(
   ctx: RequestContext,
   row: CandidateCardRow & { fullName: string },
   applications: readonly CardApplication[],
+  canClearFormerEmployee: boolean,
 ): CandidateCard {
   if (row.status === null && applications.length === 0)
     throw new NotFoundError();
@@ -128,10 +130,17 @@ function presentCard(
     canEdit: row.canEdit,
     canDelete: row.canDelete,
     canTransfer: row.canTransfer,
+    canSetFormerEmployee: row.canSetFormerEmployee,
+    canClearFormerEmployee,
+    canMerge: row.canMerge,
+    ...(row.canMerge ? { createdAt: row.createdAt.toISOString() } : {}),
     ...(row.status === null ? {} : { status: row.status }),
     ...(row.formerEmployee === null
       ? {}
-      : { formerEmployee: row.formerEmployee }),
+      : {
+          formerEmployee: row.formerEmployee,
+          formerEmployeeLeftOn: row.formerEmployeeLeftOn,
+        }),
     applications: applications.map((app) =>
       presentApplication(ctx, app, visibleIds),
     ),
@@ -149,7 +158,33 @@ export async function readCandidateCard(
     candidateCardApplicationsQuery(db, id, scopes.application),
   ]);
   if (!row || row.fullName === null) throw new NotFoundError();
-  return presentCard(ctx, { ...row, fullName: row.fullName }, applications);
+  const canClear =
+    row.formerEmployee === true && (await mayClearFlag(ctx, db, row));
+  return presentCard(
+    ctx,
+    { ...row, fullName: row.fullName },
+    applications,
+    canClear,
+  );
+}
+
+async function mayClearFlag(
+  ctx: RequestContext,
+  db: DbExecutor,
+  row: CandidateCardRow,
+) {
+  if (!hasAnyGrant(ctx.auth, 'candidate.bonus_flags.clear')) return false;
+  return canActOn(
+    ctx.auth,
+    'candidate.bonus_flags.clear',
+    await flagClearTarget(db, {
+      id: row.id,
+      verticalId: row.verticalId,
+      sourcerId: row.sourcerId,
+      ownerId: row.owner.id,
+    }),
+    [],
+  );
 }
 
 export async function getCandidateCard(

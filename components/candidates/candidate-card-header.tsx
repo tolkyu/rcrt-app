@@ -1,9 +1,10 @@
 import { ExternalLink } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { safeWebUrl } from '@/lib/candidate-card-view';
+import { DATE_ONLY } from '@/lib/format';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import { cn } from '@/lib/utils';
 
@@ -22,6 +23,7 @@ export function CandidateCardHeader({
   photo?: ReactNode;
 }) {
   const t = useTranslations('candidates');
+  const format = useFormatter();
   const role =
     card.currentTitle && card.currentCompany
       ? t('list.roleAtCompany', {
@@ -32,7 +34,7 @@ export function CandidateCardHeader({
   const linkedin = card.linkedinUrl ? safeWebUrl(card.linkedinUrl) : null;
   const wideTitle = needsFullPhoneWidth(card.fullName);
   return (
-    <header className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 md:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
+    <header className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 md:grid-cols-[auto_minmax(0,1fr)_auto_auto] xl:grid-cols-[auto_minmax(16rem,1fr)_minmax(0,auto)_auto]">
       {photo ?? (
         <Avatar name={card.fullName} className="size-16 text-xl sm:size-20" />
       )}
@@ -68,13 +70,23 @@ export function CandidateCardHeader({
             {card.formerEmployee === true && (
               <Badge outline>{t('card.formerEmployee')}</Badge>
             )}
+            {card.formerEmployee === true && card.formerEmployeeLeftOn && (
+              <span className="text-muted-foreground text-sm tabular-nums">
+                {t('card.leftOn', {
+                  date: format.dateTime(
+                    new Date(card.formerEmployeeLeftOn),
+                    DATE_ONLY,
+                  ),
+                })}
+              </span>
+            )}
           </div>
         )}
       </div>
       {actions && (
         <div
           className={cn(
-            'col-span-3 col-start-1 row-start-2 flex flex-wrap gap-2 md:col-span-3 md:col-start-2 xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:flex-nowrap xl:justify-end',
+            'col-span-3 col-start-1 row-start-2 flex flex-wrap gap-2 md:col-span-3 md:col-start-2 xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:justify-end',
             wideTitle && 'max-sm:row-start-3',
           )}
         >

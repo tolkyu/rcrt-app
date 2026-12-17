@@ -29,6 +29,9 @@ const item: CandidateListItem = candidateListItemSchema.parse({
   tags: [],
   canDelete: false,
   canTransfer: false,
+  canSetFormerEmployee: false,
+  canClearFormerEmployee: false,
+  canMerge: false,
   applications: [],
   lastActivityAt: '2026-12-06T09:00:00.000Z',
 });

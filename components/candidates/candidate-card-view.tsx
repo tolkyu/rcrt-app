@@ -45,6 +45,8 @@ const DeleteCandidateDialog = lazy(() => import('./delete-candidate-dialog'));
 const TransferCandidateDialog = lazy(
   () => import('./transfer-candidate-dialog'),
 );
+const FormerEmployeeDialog = lazy(() => import('./former-employee-dialog'));
+const MergeCandidateDialog = lazy(() => import('./merge-candidate-dialog'));
 const AddToVacancyDialog = lazy(
   () => import('@/components/applications/add-to-vacancy-dialog'),
 );
@@ -62,19 +64,34 @@ function CandidateCardBody({
   requestedApplication,
   onApplicationChange,
   onDeleted,
+  onMerged,
   refresh,
 }: CandidateCardViewProps) {
   const t = useTranslations('candidates.card');
   const tDelete = useTranslations('candidates.delete');
   const tAdd = useTranslations('applications.add');
   const tTransfer = useTranslations('candidates.transfer');
+  const tFormer = useTranslations('candidates.former');
+  const tMerge = useTranslations('candidates.merge');
+  const [flagging, setFlagging] = useState<'former' | 'unflag' | null>(null);
+  const [merging, setMerging] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const flagOpener = useRef<'former' | 'unflag'>('former');
   const [left, setLeft] = useState(false);
   const [adding, setAdding] = useState(false);
   const [transferring, setTransferring] = useState(false);
   const openDialog = {
     add: setAdding,
     transfer: setTransferring,
+    former: () => {
+      flagOpener.current = 'former';
+      setFlagging('former');
+    },
+    unflag: () => {
+      flagOpener.current = 'unflag';
+      setFlagging('unflag');
+    },
+    merge: setMerging,
     delete: setDeleting,
   };
   const [filter, setFilter] = useState<HistoryFilter>('all');
@@ -102,6 +119,8 @@ function CandidateCardBody({
       setDeleting(false);
       setAdding(false);
       setTransferring(false);
+      setFlagging(null);
+      setMerging(false);
     },
     refresh,
   });
@@ -174,7 +193,10 @@ function CandidateCardBody({
           (data.canEdit ||
             data.canDelete ||
             data.canTransfer ||
-            data.canAddToVacancy) && (
+            data.canAddToVacancy ||
+            data.canSetFormerEmployee ||
+            data.canClearFormerEmployee ||
+            data.canMerge) && (
             <CandidateCardActions
               card={data}
               onOpen={(dialog) => {
@@ -214,6 +236,39 @@ function CandidateCardBody({
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             focusCardAction(root.current, 'transfer');
+          }}
+        />
+      </LazyDialog>
+      <LazyDialog
+        open={flagging !== null}
+        failedMessage={tFormer('loadFailed')}
+        onFailed={() => setFlagging(null)}
+      >
+        <FormerEmployeeDialog
+          mode={flagging === 'unflag' ? 'clear' : 'set'}
+          candidate={data}
+          onClose={() => setFlagging(null)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            focusCardAction(root.current, flagOpener.current);
+          }}
+        />
+      </LazyDialog>
+      <LazyDialog
+        open={merging}
+        failedMessage={tMerge('loadFailed')}
+        onFailed={() => setMerging(false)}
+      >
+        <MergeCandidateDialog
+          candidate={data}
+          onClose={() => setMerging(false)}
+          onMergedAway={(survivorId) => {
+            setLeft(true);
+            onMerged(survivorId);
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            focusCardAction(root.current, 'merge');
           }}
         />
       </LazyDialog>
@@ -278,6 +333,7 @@ export interface CandidateCardViewProps {
   requestedApplication?: string | readonly string[] | null;
   onApplicationChange?: (applicationId: string) => void;
   onDeleted: () => void;
+  onMerged: (survivorId: string) => void;
   refresh: () => void | Promise<void>;
 }
 

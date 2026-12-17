@@ -7,10 +7,21 @@ import { candidatesClientMessages } from '@/lib/i18n/candidates-messages';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import messages from '../../../../messages/uk.json' with { type: 'json' };
 
-type Flag = 'canEdit' | 'canAddToVacancy' | 'canTransfer' | 'canDelete';
+type Flag =
+  | 'canEdit'
+  | 'canAddToVacancy'
+  | 'canTransfer'
+  | 'canDelete'
+  | 'canSetFormerEmployee'
+  | 'canClearFormerEmployee'
+  | 'canMerge';
 
 function show(...allowed: Flag[]) {
   const card = {
+    formerEmployee: allowed.includes('canClearFormerEmployee'),
+    canSetFormerEmployee: allowed.includes('canSetFormerEmployee'),
+    canClearFormerEmployee: allowed.includes('canClearFormerEmployee'),
+    canMerge: allowed.includes('canMerge'),
     id: 'abcdefab-abcd-4abc-8abc-abcdefabcdef',
     canEdit: allowed.includes('canEdit'),
     canAddToVacancy: allowed.includes('canAddToVacancy'),
@@ -35,6 +46,10 @@ const hiddenOnPhone = (container: HTMLElement) =>
     .map((item) => item.getAttribute('data-card-action'));
 const more = () =>
   screen.queryByRole('button', { name: messages.candidates.actions.more });
+const menus = (container: HTMLElement) =>
+  [...container.querySelectorAll('[data-card-more]')].map(
+    (item) => item.className,
+  );
 
 afterEach(cleanup);
 
@@ -59,5 +74,24 @@ describe('card header actions on a phone [CAND-06]', () => {
     const { container } = show('canAddToVacancy', 'canTransfer', 'canDelete');
     expect(hiddenOnPhone(container)).toEqual(['transfer', 'delete']);
     expect(more()).not.toBeNull();
+  });
+});
+
+describe('rare card actions [CAND-05, CAND-02, D66]', () => {
+  it.each<Flag>(['canSetFormerEmployee', 'canClearFormerEmployee', 'canMerge'])(
+    'keeps %s in the menu on a phone and a desktop',
+    (flag) => {
+      const { container } = show('canEdit', flag);
+      expect(menus(container)).toEqual([
+        'md:hidden',
+        'max-md:hidden [&>button]:size-11',
+      ]);
+      expect(container.querySelectorAll('[data-card-action]')).toHaveLength(0);
+    },
+  );
+
+  it('shows no menu without a right', () => {
+    const { container } = show('canEdit');
+    expect(menus(container)).toEqual([]);
   });
 });

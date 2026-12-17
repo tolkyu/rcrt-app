@@ -1,20 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import {
-  expect,
-  request as apiRequests,
-  test,
-  type APIRequestContext,
-  type Page,
-  type TestInfo,
-} from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { demoCandidateId } from '../../server/db/seed/candidates';
 import { checkAccessibility } from '../support/accessibility';
-import {
-  E2E_ORIGIN,
-  MUTATION_HEADERS,
-  sessionFile,
-} from '../support/e2e-session';
+import { sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
 import {
   captureScreen,
@@ -24,6 +13,7 @@ import {
   freezeWallClockValues,
   expectCvSettled,
 } from './screens';
+import { createCandidate, removeCandidate } from './support/candidates';
 import {
   collapsedActionTarget,
   moreActions,
@@ -48,71 +38,6 @@ const shot = async (
     'phase-2',
   );
 };
-
-async function asAdmin<T>(run: (admin: APIRequestContext) => Promise<T>) {
-  const admin = await apiRequests.newContext({
-    baseURL: E2E_ORIGIN,
-    storageState: sessionFile('admin@demo'),
-    extraHTTPHeaders: MUTATION_HEADERS,
-  });
-  try {
-    return await run(admin);
-  } finally {
-    await admin.dispose();
-  }
-}
-
-async function createCandidate(name: string) {
-  return asAdmin(async (admin) => {
-    const verticals = (await (await admin.get('/api/v1/verticals')).json()) as {
-      items: { id: string; name: string }[];
-    };
-    const response = await admin.post('/api/v1/candidates', {
-      headers: { 'idempotency-key': randomUUID() },
-      data: {
-        verticalId: verticals.items.find((item) => item.name === 'Гемблінг')!
-          .id,
-        fullName: name,
-        sourceChannel: 'DJINNI',
-        sourcerId: await headId(),
-      },
-    });
-    expect(response.status(), await response.text()).toBe(201);
-    return ((await response.json()) as { id: string }).id;
-  });
-}
-
-async function headId() {
-  const head = await apiRequests.newContext({
-    baseURL: E2E_ORIGIN,
-    storageState: sessionFile('head.recruiter.gambling@demo'),
-  });
-  try {
-    const me = (await (await head.get('/api/v1/me')).json()) as {
-      user: { id: string };
-    };
-    return me.user.id;
-  } finally {
-    await head.dispose();
-  }
-}
-
-const removeCandidate = (id: string) =>
-  asAdmin(async (admin) => {
-    const card = (await (
-      await admin.get(`/api/v1/candidates/${id}`)
-    ).json()) as {
-      version: number;
-    };
-    const removed = await admin.post(`/api/v1/candidates/${id}/delete`, {
-      headers: { 'idempotency-key': randomUUID() },
-      data: {
-        expectedVersion: card.version,
-        reason: 'Прибирання після тесту',
-      },
-    });
-    expect(removed.ok(), await removed.text()).toBe(true);
-  });
 
 const label = messages.candidates.actions.transfer;
 const action = (page: Page) => collapsedActionTarget(page, label);
@@ -260,23 +185,29 @@ test.describe('card header actions on a phone and a desktop [CAND-06, D-mobile]'
     await installFixedClock(page, [], { wallClock: true });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const actions = messages.candidates.actions;
-    const collapsed = [actions.addToVacancy, label, actions.delete];
+    const rare = [actions.setFormerEmployee, actions.merge];
+    const inline = [actions.addToVacancy, label, actions.delete];
+    const collapsed = [actions.addToVacancy, label, ...rare, actions.delete];
     const url = `/candidates/${demoCandidateId('ihor-bondarenko')}`;
     const edit = page.getByRole('link', { name: actions.edit, exact: true });
     await openHydrated(page, url);
     await expect(edit).toBeVisible();
     if (viewportOf(info) === 'desktop') {
-      await expect(moreActions(page)).toBeHidden();
-      const tops = [(await edit.boundingBox())!.y];
-      for (const name of collapsed)
+      const tops = [
+        (await edit.boundingBox())!.y,
+        (await moreActions(page).boundingBox())!.y,
+      ];
+      for (const name of inline)
         tops.push(
           (await page.getByRole('button', { name, exact: true }).boundingBox())!
             .y,
         );
       expect(new Set(tops.map(Math.round)).size).toBe(1);
+      await moreActions(page).click();
+      await expect(page.getByRole('menuitem')).toHaveText(rare);
       return;
     }
-    for (const name of collapsed)
+    for (const name of inline)
       await expect(
         page.getByRole('button', { name, exact: true }),
       ).toBeHidden();
@@ -323,27 +254,33 @@ test.describe('card header actions on a phone and a desktop [CAND-06, D-mobile]'
   });
 });
 
-test.describe('card header with two actions: Recruiter [CAND-06, D-mobile]', () => {
+test.describe('card header with rare actions: Recruiter [CAND-06, D-mobile]', () => {
   test.use({ storageState: sessionFile('recruiter1.gambling@demo') });
 
-  test('shows both actions inline and no menu', async ({ page }) => {
+  test('keeps the flag in the menu beside the everyday actions', async ({
+    page,
+  }) => {
     await openHydrated(
       page,
       `/candidates/${demoCandidateId('ihor-bondarenko')}`,
     );
+    const actions = messages.candidates.actions;
     await expect(
-      page.getByRole('link', {
-        name: messages.candidates.actions.edit,
-        exact: true,
-      }),
+      page.getByRole('link', { name: actions.edit, exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByRole('button', {
-        name: messages.candidates.actions.addToVacancy,
-        exact: true,
-      }),
-    ).toBeVisible();
-    await expect(moreActions(page)).toHaveCount(0);
+    const add = page.getByRole('button', {
+      name: actions.addToVacancy,
+      exact: true,
+    });
+    const onPhone = (page.viewportSize()?.width ?? 0) < 768;
+    if (onPhone) await expect(add).toBeHidden();
+    else await expect(add).toBeVisible();
+    await moreActions(page).click();
+    await expect(page.getByRole('menuitem')).toHaveText(
+      onPhone
+        ? [actions.addToVacancy, actions.setFormerEmployee]
+        : [actions.setFormerEmployee],
+    );
   });
 });
 

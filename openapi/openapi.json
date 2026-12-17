@@ -553,6 +553,11 @@
             "type": "boolean",
             "description": "Same visibility as `status`."
           },
+          "formerEmployeeLeftOn": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "Leave date of a former employee (D158); same visibility as `status`."
+          },
           "photoFileId": {
             "type": ["string", "null"],
             "format": "uuid",
@@ -578,6 +583,23 @@
           "canTransfer": {
             "type": "boolean",
             "description": "The caller may move this candidate to another vertical (CAND-06, D50, D144)."
+          },
+          "canSetFormerEmployee": {
+            "type": "boolean",
+            "description": "The caller may mark this candidate as a former employee (D66)."
+          },
+          "canClearFormerEmployee": {
+            "type": "boolean",
+            "description": "The flag is set and the caller may clear it: Admin at aal2 who is not a sourcer or owner (D66, DG-19)."
+          },
+          "canMerge": {
+            "type": "boolean",
+            "description": "The caller may merge this candidate (CAND-02, D143)."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Only with `canMerge`: the earlier-created record survives a merge (D156)."
           },
           "applications": {
             "type": "array",
@@ -608,6 +630,9 @@
           "canAddToVacancy",
           "canDelete",
           "canTransfer",
+          "canSetFormerEmployee",
+          "canClearFormerEmployee",
+          "canMerge",
           "applications"
         ]
       },

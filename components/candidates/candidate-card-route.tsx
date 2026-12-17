@@ -25,6 +25,10 @@ export function CandidateCardRoute({
           router.replace(candidateListHref(params));
           router.refresh();
         }}
+        onMerged={(survivorId) => {
+          router.replace(`/candidates/${survivorId}`);
+          router.refresh();
+        }}
         refresh={() => router.refresh()}
       />
     </CandidateCardFrame>

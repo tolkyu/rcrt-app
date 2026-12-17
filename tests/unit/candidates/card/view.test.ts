@@ -78,6 +78,9 @@ const buildCard = (id: string, fullName: string, applications: unknown[]) =>
     status: 'ACTIVE',
     canDelete: false,
     canTransfer: false,
+    canSetFormerEmployee: false,
+    canClearFormerEmployee: false,
+    canMerge: false,
     verticalId: '00000000-0000-4000-8000-000000000002',
     canAddToVacancy: false,
     applications,
@@ -146,6 +149,7 @@ function tree({
     requestedApplication: requested,
     onApplicationChange,
     onDeleted,
+    onMerged: () => undefined,
     refresh,
   });
   return createElement(QueryClientProvider, {
