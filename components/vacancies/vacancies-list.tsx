@@ -14,7 +14,7 @@ import {
   type StatusGrantMirror,
 } from '@/lib/vacancy-status-menu';
 import { DraftRowMenu } from './draft-row-menu';
-import { ClaimCard, RecruiterCell } from './recruiter-cell';
+import { ClaimCard, RecruiterCell, RecruiterLine } from './recruiter-cell';
 import { StatusRowMenu } from './status-row-menu';
 import { VacanciesTableHead } from './vacancies-table-head';
 import { urgentRow, VacancyFlags, VacancyStatus } from './vacancy-badges';
@@ -260,6 +260,10 @@ export const VacanciesList = memo(function VacanciesList({
                   <TeamLead vacancy={vacancy} />
                 </p>
               )}
+              <RecruiterLine
+                vacancy={vacancy}
+                verticals={selfAssignVerticals}
+              />
               <ClaimCard vacancy={vacancy} verticals={selfAssignVerticals} />
               {vacancy.openedAt ? (
                 <p className="text-muted-foreground text-xs">

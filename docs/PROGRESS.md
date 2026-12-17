@@ -11,6 +11,12 @@ Review: `docs/ux/phase-2-gallery-review.md`. Items 1–6, 12 and 18 are fixed; i
 - Vacancy search field is wider on desktop; the create-form skeleton sample in the dev gallery is titled «Нова вакансія».
 - 159 PNGs recaptured. Card route 177.27 kB, vacancy list 172.38 kB (PERF-04 ≤180).
 
+## Phase 2 gallery review, items 13–16 and 19–21 — 2026-12-17
+
+- 13: the stale reload dialogs say «Оновити з сервера» / «Ваші правки буде втрачено» and are no longer red. 14: the chip row end fade is 48 px. 15: phone cards show «Рекрутери».
+- 16: the card button reads «Редагувати» (accessible name unchanged). 19: «Без вакансії (резерв)». 20: warning icon and consequence on an unscanned CV. 21: stronger claim button border in dark (`--border-strong`).
+- Item 17 stays as is (D155). The new copy is proposed.
+
 ## Phase 2 close, step 1: screenshot gallery — 2026-12-17
 
 - Full capture run (e2e, admin, request, screens and dev-ui projects) on fresh seed; gallery `screenshots/phase-2/index.html`, 1000 PNGs for 309 screen states, copied to `screenshots/latest/`.

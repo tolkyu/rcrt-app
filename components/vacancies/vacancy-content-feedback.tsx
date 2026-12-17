@@ -373,7 +373,6 @@ function StaleAlert({
             <ConfirmDialog
               open={asking}
               onOpenChange={setAsking}
-              tone="destructive"
               title={t('reloadTitle')}
               description={t('reloadDescription')}
               confirmLabel={t('reloadConfirm')}

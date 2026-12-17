@@ -232,7 +232,7 @@ describe('actor labels and read-only card copy', () => {
     expect(t('history.shown', { count })).toBe(expected);
   });
   it('distinguishes pool, no visible applications, fresh-empty, filtered-empty and separate errors', () => {
-    expect(t('card.pool.empty')).toBe('Кандидат у кадровому резерві');
+    expect(t('card.pool.empty')).toBe('Без вакансії (резерв)');
     expect(t('card.noApplications')).toBe('Немає доступних кандидатур');
     expect(t('history.empty')).toBe('Подій ще немає.');
     expect(t('history.filteredEmpty')).toBe('Подій за цим фільтром немає.');

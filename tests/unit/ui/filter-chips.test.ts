@@ -241,7 +241,7 @@ describe('FilterChips edge fade [S3.6, ux 9]', () => {
     expect(row.style.maskImage).toBe('');
     measure(561, 0);
     expect(row.style.maskImage).toContain(
-      'black calc(100% - 32px), transparent',
+      'black calc(100% - 48px), transparent',
     );
     expect(row.style.maskImage).not.toContain('16px');
     measure(561, 100);
