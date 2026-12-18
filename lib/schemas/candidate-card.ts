@@ -46,6 +46,18 @@ const vacancyRef = z.object({
 export const candidateCardApplicationSchema = z
   .object({
     id: z.uuid(),
+    version: z.number().int().positive().meta({
+      description:
+        'Send it back as `expectedVersion` when closing the application.',
+    }),
+    canReject: z.boolean().meta({
+      description:
+        'The caller may reject this application now: NEW stage and a right to write it (D142, D158).',
+    }),
+    canWithdraw: z.boolean().meta({
+      description:
+        'The caller may record a withdrawal now: NEW stage and a right to write it (D142, D158).',
+    }),
     stage,
     reachedStage: stage.meta({
       description:

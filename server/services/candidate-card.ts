@@ -24,6 +24,7 @@ import { addsApplicationsIn } from '../authz/vacancy-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
+import { transitionFor } from '../domain/pipeline/transitions';
 import { probationProgress } from '../domain/probation';
 import { NotFoundError, ValidationError } from '../http/errors';
 import { uuidOf } from '../http/params';
@@ -54,7 +55,11 @@ function presentApplication(
 ): CandidateCard['applications'][number] {
   return {
     id: app.id,
+    version: app.version,
     stage: app.stage,
+    canReject: app.canReject && transitionFor('REJECT', app.stage) !== null,
+    canWithdraw:
+      app.canWithdraw && transitionFor('WITHDRAW', app.stage) !== null,
     reachedStage: reachedStage(app.maxStageReached),
     stageEnteredAt: app.stageEnteredAt.toISOString(),
     closedAt: app.closedAt?.toISOString() ?? null,
@@ -155,7 +160,7 @@ export async function readCandidateCard(
   const scopes = candidateCardScopes(ctx.auth);
   const [row, applications] = await Promise.all([
     findCandidateCardRow(db, id, scopes),
-    candidateCardApplicationsQuery(db, id, scopes.application),
+    candidateCardApplicationsQuery(db, id, scopes),
   ]);
   if (!row || row.fullName === null) throw new NotFoundError();
   const canClear =

@@ -2544,6 +2544,59 @@ groups2.push({
   ],
 });
 
+groups2.push(
+  {
+    screen: 'Картка кандидата',
+    role: 'Керівник рекрутингу',
+    roles: ['Керівник рекрутингу'],
+    states: [
+      {
+        file: '116-head-recruiter-candidate-close-new',
+        dir: 'phase-2',
+        heading: 'Відмова / Самовідвід',
+        variants: ['desktop-light', 'mobile-light'],
+      },
+      {
+        file: '116-head-recruiter-candidate-reject-dialog',
+        dir: 'phase-2',
+        heading: 'Відмова кандидату',
+        variants: [
+          'desktop-light',
+          'desktop-dark',
+          'mobile-light',
+          'mobile-dark',
+        ],
+      },
+      {
+        file: '116-head-recruiter-candidate-withdraw-dialog',
+        dir: 'phase-2',
+        heading: 'Самовідвід кандидата',
+        variants: ['desktop-light', 'mobile-light'],
+      },
+      {
+        file: '116-head-recruiter-candidate-withdraw-stale',
+        dir: 'phase-2',
+        heading:
+          'Кандидатуру вже змінили. Ми оновили картку — перевірте її стадію.',
+        variants: ['desktop-light', 'mobile-light'],
+      },
+    ],
+  },
+  {
+    screen: 'Поділитися',
+    role: 'HR-менеджер',
+    roles: ['HR-менеджер'],
+    states: [
+      {
+        file: '116-hr-candidate-share-failed',
+        dir: 'phase-2',
+        heading: 'Не вдалося скопіювати посилання. Скопіюйте його вручну:',
+        variants: ['desktop-light', 'mobile-light'],
+      },
+    ],
+  },
+);
+
 const listed = {
   'phase-1': new Set(),
   'phase-2': new Set(),

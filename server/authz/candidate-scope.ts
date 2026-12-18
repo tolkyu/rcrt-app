@@ -343,6 +343,8 @@ export interface CandidateCardScopes {
   readonly transfer: SQL;
   readonly flagSet: SQL;
   readonly merge: SQL;
+  readonly reject: SQL;
+  readonly withdraw: SQL;
 }
 
 export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
@@ -356,6 +358,8 @@ export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
     transfer: candidateTransferScopes(ctx).transfer,
     flagSet: candidateFlagSetWhere(ctx),
     merge: candidateMergeWhere(ctx),
+    reject: applicationWriteWhere(ctx, 'application.reject.recruiting'),
+    withdraw: applicationWriteWhere(ctx, 'application.withdraw'),
   };
 }
 

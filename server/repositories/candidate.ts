@@ -185,13 +185,15 @@ export async function listCandidateOwners(
 }
 
 export const candidateVacanciesQuery = (scopes: CandidateListScopes) => sql`
+    with visible_candidate_vacancies as materialized (
+      select distinct ${application.vacancyId} as vacancy_id
+      from ${application} join ${candidate} on ${candidate.id} = ${application.candidateId}
+      where ${scopes.application} and ${scopes.candidate}
+    )
     select ${vacancy.id} as id, ${vacancy.publicNo}::text as "publicNo", ${vacancy.title} as title
     from ${vacancy}
+    join visible_candidate_vacancies on visible_candidate_vacancies.vacancy_id = ${vacancy.id}
     where ${isNull(vacancy.deletedAt)} and ${scopes.vacancy}
-      and exists (
-        select 1 from ${application} join ${candidate} on ${candidate.id} = ${application.candidateId}
-        where ${application.vacancyId} = ${vacancy.id} and ${scopes.application} and ${scopes.candidate}
-      )
     order by ${vacancy.publicNo} desc
     limit ${CANDIDATE_OPTIONS_MAX}
   `;
@@ -283,12 +285,15 @@ export type CandidateCardRow = NonNullable<
 export function candidateCardApplicationsQuery(
   db: DbExecutor,
   candidateId: string,
-  applicationScope: SQL,
+  scopes: CandidateCardScopes,
 ) {
   const owner = alias(appUser, 'application_owner');
   return db
     .select({
       id: application.id,
+      version: application.version,
+      canReject: sql<boolean>`coalesce(${scopes.reject}, false)`,
+      canWithdraw: sql<boolean>`coalesce(${scopes.withdraw}, false)`,
       stage: application.stage,
       maxStageReached: application.maxStageReached,
       stageEnteredAt: application.stageEnteredAt,
@@ -310,7 +315,7 @@ export function candidateCardApplicationsQuery(
     .from(application)
     .innerJoin(vacancy, eq(vacancy.id, application.vacancyId))
     .innerJoin(owner, eq(owner.id, application.ownerId))
-    .where(and(eq(application.candidateId, candidateId), applicationScope))
+    .where(and(eq(application.candidateId, candidateId), scopes.application))
     .orderBy(
       sql`${application.closedAt} is null desc`,
       desc(application.stageEnteredAt),

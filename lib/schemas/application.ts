@@ -44,6 +44,26 @@ export type ApplicationDto = z.output<typeof applicationSchema>;
 
 export const APPLICATION_CLOSE_COMMENT_MAX = 500;
 
+export const rejectionReasonOptionSchema = z
+  .object({
+    code: z.string(),
+    label: z.string(),
+    requiresComment: z.boolean(),
+  })
+  .strict()
+  .meta({ id: 'RejectionReasonOption' });
+export type RejectionReasonOption = z.output<
+  typeof rejectionReasonOptionSchema
+>;
+
+export const rejectionReasonOptionsSchema = z
+  .object({ items: z.array(rejectionReasonOptionSchema) })
+  .strict()
+  .meta({ id: 'RejectionReasonOptions' });
+export type RejectionReasonOptions = z.output<
+  typeof rejectionReasonOptionsSchema
+>;
+
 const closeComment = multilineText(APPLICATION_CLOSE_COMMENT_MAX)
   .transform((value) => value || undefined)
   .optional();

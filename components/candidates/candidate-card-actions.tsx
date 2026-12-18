@@ -3,6 +3,7 @@
 import {
   ArrowRightLeft,
   Merge,
+  Share2,
   Trash2,
   UserCheck,
   UserMinus,
@@ -14,6 +15,7 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
+import type { Ref } from 'react';
 import { cn } from '@/lib/utils';
 
 export type CardDialog =
@@ -43,9 +45,15 @@ interface DialogAction {
 export function CandidateCardActions({
   card,
   onOpen,
+  shareRef,
+  sharing,
+  onShare,
 }: {
   card: CandidateCard;
   onOpen: (dialog: CardDialog) => void;
+  shareRef: Ref<HTMLButtonElement>;
+  sharing: boolean;
+  onShare: () => void;
 }) {
   const t = useTranslations('candidates.actions');
   const action = (
@@ -132,6 +140,22 @@ export function CandidateCardActions({
       )}
       {button(transfer)}
       {button(remove)}
+      <Button
+        ref={shareRef}
+        type="button"
+        variant="outline"
+        className={cn(
+          'h-11',
+          collapsed.length > 0 && 'max-md:w-11 max-md:px-0',
+        )}
+        aria-disabled={sharing}
+        onClick={onShare}
+      >
+        <Share2 aria-hidden="true" />
+        <span className={cn(collapsed.length > 0 && 'max-md:sr-only')}>
+          {t('share')}
+        </span>
+      </Button>
       {menu(onPhone, 'md:hidden', true)}
       {menu(rare, 'max-md:hidden [&>button]:size-11', false)}
     </>

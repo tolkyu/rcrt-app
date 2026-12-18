@@ -7,8 +7,10 @@ import {
 } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { useShareLink } from '@/components/share/use-share-link';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { LazyDialog } from '@/components/vacancies/lazy-dialog';
+import type { CloseKind } from '@/lib/candidate-close';
 import {
   MAX_SELECTABLE_APPLICATIONS,
   selectApplication,
@@ -32,6 +34,7 @@ import { CandidateCardInfo } from './candidate-card-info';
 import { CandidateCardPhoto } from './candidate-card-photo';
 import { CandidateCardProfile } from './candidate-card-profile';
 import { CandidateCardSkeleton } from './candidate-card-skeleton';
+import { CandidateCloseActions } from './candidate-close-actions';
 import { CandidateCvSection } from './candidate-cv-section';
 import {
   CandidateCardLoadError,
@@ -49,6 +52,11 @@ const FormerEmployeeDialog = lazy(() => import('./former-employee-dialog'));
 const MergeCandidateDialog = lazy(() => import('./merge-candidate-dialog'));
 const AddToVacancyDialog = lazy(
   () => import('@/components/applications/add-to-vacancy-dialog'),
+);
+
+const CandidateCloseShell = lazy(() => import('./candidate-close-shell'));
+const ShareLinkFallback = lazy(
+  () => import('@/components/share/share-link-fallback'),
 );
 
 type CardTab = 'info' | 'history';
@@ -75,6 +83,15 @@ function CandidateCardBody({
   const tMerge = useTranslations('candidates.merge');
   const [flagging, setFlagging] = useState<'former' | 'unflag' | null>(null);
   const [merging, setMerging] = useState(false);
+  const tClose = useTranslations('candidates.close');
+  const tShare = useTranslations('candidates.share');
+  const [closing, setClosing] = useState<{
+    kind: CloseKind;
+    applicationId: string;
+    token: string;
+    version: number;
+  } | null>(null);
+  const justClosed = useRef(false);
   const [deleting, setDeleting] = useState(false);
   const flagOpener = useRef<'former' | 'unflag'>('former');
   const [left, setLeft] = useState(false);
@@ -121,9 +138,23 @@ function CandidateCardBody({
       setTransferring(false);
       setFlagging(null);
       setMerging(false);
+      setClosing(null);
+      retireShare();
     },
     refresh,
   });
+  const {
+    shareRef,
+    copying,
+    failedUrl,
+    copy,
+    dismiss,
+    retire: retireShare,
+  } = useShareLink(
+    `/candidates/${candidateId}`,
+    tShare('copied'),
+    access.capture,
+  );
   const closed = access.state.kind === 'unavailable' ? access.state : null;
   const subscribed = !closed;
   const cardRead = useQuery({
@@ -146,8 +177,21 @@ function CandidateCardBody({
     () => data?.applications.slice(0, MAX_SELECTABLE_APPLICATIONS) ?? [],
     [data],
   );
+  const requestedIdentity = JSON.stringify(requestedApplication);
+  const [previousRequest, setPreviousRequest] = useState(requestedIdentity);
+  if (previousRequest !== requestedIdentity) {
+    setPreviousRequest(requestedIdentity);
+    if (chosen !== null) setChosen(null);
+    if (closing !== null) setClosing(null);
+  }
   const requested = chosen ?? requestedApplication;
   const selected = selectApplication(visible, requested);
+  if (
+    closing &&
+    data &&
+    !visible.some((item) => item.id === closing.applicationId)
+  )
+    setClosing(null);
   useEffect(() => {
     if (!data || !refocus.current) return;
     refocus.current = false;
@@ -176,9 +220,14 @@ function CandidateCardBody({
   const capped = { ...data, applications: visible };
   const select = (id: string) => {
     if (!access.enabled()) return;
+    setClosing(null);
     setChosen(id);
     onApplicationChange?.(id);
   };
+  const closingApplication =
+    closing &&
+    selected?.id === closing.applicationId &&
+    visible.find((item) => item.id === closing.applicationId);
   const changeTab = (value: string) => {
     const next = TABS.find((item) => item === value);
     if (next && access.enabled()) setTab(next);
@@ -190,22 +239,62 @@ function CandidateCardBody({
         card={capped}
         photo={<CandidateCardPhoto card={capped} enabled={access.enabled} />}
         actions={
-          (data.canEdit ||
-            data.canDelete ||
-            data.canTransfer ||
-            data.canAddToVacancy ||
-            data.canSetFormerEmployee ||
-            data.canClearFormerEmployee ||
-            data.canMerge) && (
-            <CandidateCardActions
-              card={data}
-              onOpen={(dialog) => {
-                if (access.enabled()) openDialog[dialog](true);
-              }}
-            />
-          )
+          <CandidateCardActions
+            card={data}
+            onOpen={(dialog) => {
+              if (access.enabled()) openDialog[dialog](true);
+            }}
+            shareRef={shareRef}
+            sharing={copying}
+            onShare={() => {
+              if (access.enabled()) void copy();
+            }}
+          />
         }
       />
+      <LazyDialog
+        open={failedUrl !== null}
+        failedMessage={tShare('failed')}
+        onFailed={dismiss}
+      >
+        <ShareLinkFallback
+          url={failedUrl ?? ''}
+          message={tShare('failed')}
+          label={tShare('linkLabel')}
+          onClose={dismiss}
+        />
+      </LazyDialog>
+      {closing && closingApplication && (
+        <LazyDialog
+          open
+          failedMessage={tClose('loadFailed')}
+          onFailed={() => setClosing(null)}
+        >
+          <CandidateCloseShell
+            key={`${candidateId}:${closing.applicationId}:${closing.kind}:${closing.token}`}
+            capture={access.capture}
+            openedVersion={closing.version}
+            candidate={data}
+            application={closingApplication}
+            kind={closing.kind}
+            onClose={() => setClosing(null)}
+            onClosed={() => {
+              justClosed.current = true;
+              setClosing(null);
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              const trigger = justClosed.current
+                ? null
+                : root.current?.querySelector<HTMLElement>(
+                    `[data-close-action="${closing.kind}"]`,
+                  );
+              justClosed.current = false;
+              (trigger ?? root.current?.querySelector('h1'))?.focus();
+            }}
+          />
+        </LazyDialog>
+      )}
       <LazyDialog
         open={adding}
         failedMessage={tAdd('loadFailed')}
@@ -308,6 +397,21 @@ function CandidateCardBody({
           onSelect={select}
         />
         {selected && <CandidateReadonlyStepper application={selected} />}
+        {selected && (
+          <CandidateCloseActions
+            canReject={selected.canReject}
+            canWithdraw={selected.canWithdraw}
+            onSelect={(kind) => {
+              if (!access.enabled()) return;
+              setClosing({
+                kind,
+                applicationId: selected.id,
+                version: selected.version,
+                token: crypto.randomUUID(),
+              });
+            }}
+          />
+        )}
       </div>
       <div className={cn('lg:order-last', paneClass(tab === 'info'))}>
         <div className="flex flex-col gap-6">
