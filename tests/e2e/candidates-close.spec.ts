@@ -170,12 +170,37 @@ test.describe('close an application at NEW: head recruiter [STORY-CAND-03-4, D14
       { headers: mutation(), data: { expectedVersion: 1 } },
     );
     expect(other.status(), await other.text()).toBe(200);
+    const privateDraft = `${NAME} ${t.comment}`;
+    await dialog.getByRole('textbox').fill(privateDraft);
+    const staleResponse = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/applications/${applicationId}/withdraw`) &&
+        response.request().method() === 'POST',
+    );
     await confirm.click();
-    await expect(dialog.getByText(t.error.stale)).toBeVisible();
-    await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    expect((await staleResponse).status()).toBe(409);
+    const feedback = page.getByRole('alertdialog', { name: t.withdrawTitle });
+    await expect(feedback.getByText(t.error.stale)).toBeVisible();
+    await expect(
+      feedback.getByRole('button', { name: t.withdrawConfirm, exact: true }),
+    ).toHaveCount(0);
+    await expect(feedback.getByRole('textbox')).toHaveCount(0);
+    await expect(feedback.getByRole('combobox')).toHaveCount(0);
+    await expect(
+      feedback.getByRole('button', {
+        name: messages.common.retry,
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(feedback).not.toContainText(privateDraft);
     await expect(page.locator('[data-close-action="withdraw"]')).toHaveCount(0);
     await checkAccessibility(page, info);
     await shot(page, info, 'withdraw-stale', 'light');
+    await feedback
+      .getByRole('button', { name: messages.common.close, exact: true })
+      .click();
+    await expect(feedback).toHaveCount(0);
+    await expect(heading(page)).toBeFocused();
   });
 
   test('shows the reject dialog in the dark theme', async ({ page }, info) => {

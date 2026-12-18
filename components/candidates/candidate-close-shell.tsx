@@ -131,7 +131,7 @@ export default function CandidateCloseShell(props: Props) {
     return (
       <ConfirmDialog
         open
-        title={t('reasonsFailed')}
+        title={t(props.kind === 'reject' ? 'rejectTitle' : 'withdrawTitle')}
         error={t(`error.${failure}`)}
         confirmLabel={common('close')}
         onConfirm={props.onClose}

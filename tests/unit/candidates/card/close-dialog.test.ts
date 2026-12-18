@@ -226,8 +226,13 @@ describe('withdraw dialog [STORY-CAND-03-4]', () => {
         status === 404 ||
         status === 409 ||
         code === 'MFA_REQUIRED'
-      )
+      ) {
         expect(screen.queryByRole('textbox')).toBeNull();
+        expect(
+          screen.getByRole('heading', { name: copy.withdrawTitle }),
+        ).not.toBeNull();
+        expect(screen.queryByText(copy.reasonsFailed)).toBeNull();
+      }
       expect(invalidated(queryKeys.candidate(ID))).toBe(refreshed);
       expect(onClosed).not.toHaveBeenCalled();
     },
