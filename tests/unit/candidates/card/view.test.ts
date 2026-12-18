@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useShareLink } from '@/components/share/use-share-link';
 import { CandidateCardView } from '@/components/candidates/candidate-card-view';
 import type * as access from '@/components/candidates/use-candidate-card-access';
+import type * as lazyDialog from '@/components/vacancies/lazy-dialog';
 import { toast } from '@/lib/toast';
 import { ApiError } from '@/lib/api-client';
 import {
@@ -40,6 +41,16 @@ vi.mock('@/components/candidates/use-candidate-card-access', async (load) => {
       captured.options = options;
       return actual.useCandidateCardAccess(options);
     },
+  };
+});
+
+const lazyOpening = vi.hoisted(() => ({ held: false }));
+vi.mock('@/components/vacancies/lazy-dialog', async (load) => {
+  const actual = await load<typeof lazyDialog>();
+  return {
+    ...actual,
+    LazyDialog: (props: Parameters<typeof actual.LazyDialog>[0]) =>
+      lazyOpening.held ? null : createElement(actual.LazyDialog, props),
   };
 });
 
@@ -212,6 +223,7 @@ const hiddenOnMobile = (element: Element) =>
 const NAME = 'Ігор Бондаренко';
 
 beforeEach(() => {
+  lazyOpening.held = false;
   cards.clear();
   heldCards.length = 0;
   requests.length = 0;
@@ -1266,3 +1278,141 @@ it.each(['version', 'eligibility'] as const)(
     cancellation.mockRestore();
   },
 );
+
+it.each([
+  'version',
+  'applicationRemoval',
+  'candidate',
+  'candidate404',
+  'actor',
+  'grants',
+  'selection',
+] as const)(
+  'retains terminal feedback across deferred 409 refetch control %s',
+  async (change) => {
+    const { notifyManager } = await import('@tanstack/react-query');
+    cards.set(ID, ok(closeableCard()));
+    const normal = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((input, init) =>
+      String(input).endsWith('/withdraw')
+        ? Promise.resolve(json({ code: 'STALE_STATE' }, 409))
+        : normal
+          ? normal(input, init)
+          : Promise.reject(new Error('missing transport')),
+    );
+    const view = mount({ requested: appId(1) });
+    await ready(NAME);
+    fireEvent.click(screen.getByRole('button', { name: copy.close.withdraw }));
+    fireEvent.change(await screen.findByRole('textbox'), {
+      target: { value: 'Terminal synthetic private draft' },
+    });
+    cards.set(ID, () => 'hold');
+    fireEvent.click(
+      screen.getByRole('button', { name: copy.close.withdrawConfirm }),
+    );
+    await screen.findByText(copy.close.error.stale);
+    await waitFor(() => expect(heldCards.length).toBeGreaterThan(0));
+    const before = {
+      feedback: !!screen.queryByText(copy.close.error.stale),
+      privateField: !!screen.queryByRole('textbox'),
+    };
+    await act(async () => {
+      if (change === 'candidate') view.update({ id: OTHER });
+      else if (change === 'selection') view.update({ requested: appId(2) });
+      else if (change === 'grants')
+        view.update({ effective: grantsFor([OTHER]) });
+      else if (change === 'actor') {
+        const me = client.getQueryData<Me>(queryKeys.me())!;
+        client.setQueryData(queryKeys.me(), {
+          ...me,
+          user: { ...me.user, id: OTHER },
+        });
+      }
+      const canonical =
+        change === 'applicationRemoval'
+          ? buildCard(ID, NAME, [])
+          : {
+              ...closeableCard(false),
+              applications: closeableCard(false).applications.map((a) => ({
+                ...a,
+                version: a.version + 1,
+              })),
+            };
+      cards.set(
+        ID,
+        change === 'candidate404'
+          ? () => json({ code: 'NOT_FOUND' }, 404)
+          : ok(canonical),
+      );
+      for (const held of heldCards.splice(0))
+        held.resolve(
+          change === 'candidate404'
+            ? json({ code: 'NOT_FOUND' }, 404)
+            : json(canonical),
+        );
+      await new Promise<void>((resolve) => notifyManager.schedule(resolve));
+    });
+    await act(async () => {
+      await new Promise<void>((resolve) => notifyManager.schedule(resolve));
+    });
+    const after = {
+      feedback: !!screen.queryByText(copy.close.error.stale),
+      privateField: !!screen.queryByRole('textbox'),
+      safeClose: !!screen.queryByRole('button', {
+        name: messages.common.close,
+      }),
+    };
+    expect(before).toEqual({ feedback: true, privateField: false });
+    expect(after.privateField).toBe(false);
+    expect(after.feedback).toBe(change === 'version');
+    if (change === 'version') {
+      expect(screen.queryByRole('combobox')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: copy.close.withdrawConfirm }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: messages.common.retry }),
+      ).toBeNull();
+      expect(screen.queryByText('Terminal synthetic private draft')).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: messages.common.close,
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(document.activeElement).toBe(await ready(NAME));
+    }
+  },
+);
+
+it('keeps the opening version when the lazy shell mounts after a refreshed eligible version', async () => {
+  cards.set(ID, ok(closeableCard()));
+  const view = mount({ requested: appId(1) });
+  await ready(NAME);
+  lazyOpening.held = true;
+  fireEvent.click(screen.getByRole('button', { name: copy.close.withdraw }));
+  expect(screen.queryByRole('textbox')).toBeNull();
+  await act(async () => {
+    const fresh = closeableCard();
+    client.setQueryData(queryKeys.candidate(ID), {
+      ...fresh,
+      applications: fresh.applications.map((item) => ({
+        ...item,
+        version: item.version + 1,
+      })),
+    });
+  });
+  lazyOpening.held = false;
+  view.update({ requested: appId(1) });
+  await screen.findByText(copy.close.error.stale);
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: copy.close.withdrawConfirm }),
+  ).toBeNull();
+  expect(
+    screen.getByRole('button', { name: messages.common.close }),
+  ).not.toBeNull();
+  expect(
+    fetchMock.mock.calls.some(([url]) => String(url).endsWith('/withdraw')),
+  ).toBe(false);
+});

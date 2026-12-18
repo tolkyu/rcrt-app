@@ -170,12 +170,7 @@ function CandidateCardBody({
   if (
     closing &&
     data &&
-    !visible.some(
-      (item) =>
-        item.id === closing.applicationId &&
-        item.version === closing.version &&
-        (closing.kind === 'reject' ? item.canReject : item.canWithdraw),
-    )
+    !visible.some((item) => item.id === closing.applicationId)
   )
     setClosing(null);
   useEffect(() => {
@@ -259,6 +254,7 @@ function CandidateCardBody({
           <CandidateCloseShell
             key={`${candidateId}:${closing.applicationId}:${closing.kind}:${closing.token}`}
             capture={access.capture}
+            openedVersion={closing.version}
             candidate={data}
             application={closingApplication}
             kind={closing.kind}

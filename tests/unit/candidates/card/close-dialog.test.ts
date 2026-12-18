@@ -80,6 +80,7 @@ function mount(
   const content = createElement(AccessShell, {
     candidate: { id: ID, fullName: application().owner.fullName },
     application: value,
+    openedVersion: value.version,
     kind,
     onClose,
     onClosed,

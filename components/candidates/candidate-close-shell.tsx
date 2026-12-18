@@ -102,7 +102,9 @@ class CloseLifetime {
   }
 }
 
-type Props = Omit<CloseApplicationDialogProps, 'reasons' | 'retire'>;
+type Props = Omit<CloseApplicationDialogProps, 'reasons' | 'retire'> & {
+  openedVersion: number;
+};
 
 export default function CandidateCloseShell(props: Props) {
   const client = useQueryClient();
@@ -113,7 +115,7 @@ export default function CandidateCloseShell(props: Props) {
         props.kind === 'reject',
         props.candidate.id,
         props.application.id,
-        props.application.version,
+        props.openedVersion,
       ),
   );
   const failure = useSyncExternalStore(
