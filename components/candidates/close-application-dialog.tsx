@@ -1,12 +1,12 @@
 'use client';
 
 import {
-  useQuery,
+  type UseQueryResult,
   useQueryClient,
   type InvalidateQueryFilters,
 } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useSubmissionLock } from '@/components/vacancies/use-submission-lock';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -21,11 +21,9 @@ import {
   type CloseKind,
 } from '@/lib/candidate-close';
 import { queryKeys } from '@/lib/query-keys';
-import { rejectionReasonsQuery } from '@/lib/queries/rejection-reasons';
-import { isSameActor } from '@/lib/same-actor';
+import type { RejectionReasonOptions } from '@/lib/schemas/application';
 import { APPLICATION_CLOSE_COMMENT_MAX } from '@/lib/schemas/application';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
-import type { Me } from '@/lib/schemas/me';
 import { serverTextLength } from '@/lib/text-length';
 import { toast } from '@/lib/toast';
 import { hasVisibleChar } from '@/lib/visible-text';
@@ -37,6 +35,9 @@ export interface CloseApplicationDialogProps {
   candidate: { id: string; fullName: string };
   application: CandidateCard['applications'][number];
   kind: CloseKind;
+  capture: () => { isCurrent: () => boolean };
+  reasons: UseQueryResult<RejectionReasonOptions, Error>;
+  retire: (failure: CloseFailure) => void;
   onClose: () => void;
   onClosed: () => void;
   onCloseAutoFocus: (event: Event) => void;
@@ -46,6 +47,9 @@ export default function CloseApplicationDialog({
   candidate,
   application,
   kind,
+  capture,
+  reasons,
+  retire,
   onClose,
   onClosed,
   onCloseAutoFocus,
@@ -56,16 +60,21 @@ export default function CloseApplicationDialog({
   const reasonId = useId();
   const commentId = useId();
   const rejecting = kind === 'reject';
-  const reasons = useQuery({
-    ...rejectionReasonsQuery(),
-    enabled: rejecting,
-  });
   const { mountedRef, busyRef, tryLock } = useSubmissionLock();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<CloseFailure | null>(null);
   const [reasonCode, setReasonCode] = useState('');
   const [comment, setComment] = useState('');
   const attempt = useRef<{ signature: string; key: string } | null>(null);
+
+  const generation = useRef(0);
+  useLayoutEffect(
+    () => () => {
+      generation.current += 1;
+      attempt.current = null;
+    },
+    [],
+  );
 
   const reason = reasons.data?.items.find((item) => item.code === reasonCode);
   const length = serverTextLength(comment);
@@ -115,27 +124,69 @@ export default function CloseApplicationDialog({
         ? attempt.current
         : { signature, key: crypto.randomUUID() };
     attempt.current = frozen;
-    const actorId = queryClient.getQueryData<Me>(queryKeys.me())?.user.id;
+    const access = capture();
+    const operation = generation.current;
+    const current = () =>
+      mountedRef.current &&
+      operation === generation.current &&
+      access.isCurrent();
     try {
+      if (!current()) {
+        attempt.current = null;
+        release();
+        return;
+      }
       await queryClient.cancelQueries({
         queryKey: queryKeys.candidate(candidate.id),
       });
-      await closeApplicationRequest(application.id, kind, body, frozen.key);
+      if (!current()) {
+        attempt.current = null;
+        release();
+        return;
+      }
+      await closeApplicationRequest(
+        application.id,
+        kind,
+        body,
+        frozen.key,
+        current,
+      );
     } catch (error) {
+      if (!current()) {
+        attempt.current = null;
+        release();
+        return;
+      }
       const next = classifyCloseFailure(error);
       if (next !== 'network' && next !== 'failed') attempt.current = null;
       if (isSessionLoss(error) || changesCard(next)) refresh();
       else if (next === 'invalid' && rejecting) void reasons.refetch();
-      if (mountedRef.current) setFailure(next);
+      if (
+        next === 'forbidden' ||
+        next === 'gone' ||
+        next === 'mfaRequired' ||
+        next === 'stale' ||
+        isSessionLoss(error)
+      ) {
+        retire(next);
+      } else setFailure(next);
       release();
       return;
     }
     attempt.current = null;
-    const mounted = mountedRef.current;
-    if (mounted) onClosed();
-    refresh();
-    if (mounted || (actorId && (await isSameActor(actorId))))
+    let showSuccess = false;
+    try {
+      await queryClient.cancelQueries({
+        queryKey: queryKeys.candidate(candidate.id),
+      });
+      showSuccess = current();
+    } finally {
+      refresh();
+    }
+    if (showSuccess && current()) {
+      onClosed();
       toast.success(t(rejecting ? 'rejected' : 'withdrawn'));
+    }
   };
 
   const submit = () => {

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -7,9 +8,11 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { createElement } from 'react';
+import { createElement, StrictMode, type ComponentProps } from 'react';
+import { ApiError } from '@/lib/api-client';
+import { useCandidateCardAccess } from '@/components/candidates/use-candidate-card-access';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import CloseApplicationDialog from '@/components/candidates/close-application-dialog';
+import CloseApplicationDialog from '@/components/candidates/candidate-close-shell';
 import type { CloseKind } from '@/lib/candidate-close';
 import { candidatesClientMessages } from '@/lib/i18n/candidates-messages';
 import { queryKeys } from '@/lib/query-keys';
@@ -43,15 +46,45 @@ const application = (overrides: Record<string, unknown> = {}) =>
     ...overrides,
   });
 
-function mount(kind: CloseKind, value = application()) {
+function AccessShell(
+  props: Omit<ComponentProps<typeof CloseApplicationDialog>, 'capture'>,
+) {
+  const access = useCandidateCardAccess({
+    candidateId: ID,
+    grants: [],
+    readKeys: [queryKeys.candidate(ID)],
+    clearLocal: onClose,
+    refresh: () => undefined,
+  });
+  return createElement(CloseApplicationDialog, {
+    ...props,
+    capture: access.capture,
+  });
+}
+
+function mount(
+  kind: CloseKind,
+  value = application(),
+  prepare?: (client: QueryClient) => void,
+  strict = false,
+) {
   client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    defaultOptions: { queries: { retry: false, retryDelay: 0 } },
   });
   client.setQueryData(queryKeys.candidate(ID), { fullName: 'Ігор' });
   client.setQueryData(queryKeys.candidatesAll(), { items: [ID] });
   client.setQueryData(queryKeys.dashboardKpi(), {});
   client.setQueryData(queryKeys.vacancyStageCounts(VACANCY), {});
-  client.setQueryData(queryKeys.me(), { user: { id: ACTOR } });
+  client.setQueryData(queryKeys.me(), { user: { id: ACTOR }, grants: [] });
+  prepare?.(client);
+  const content = createElement(AccessShell, {
+    candidate: { id: ID, fullName: application().owner.fullName },
+    application: value,
+    kind,
+    onClose,
+    onClosed,
+    onCloseAutoFocus: () => undefined,
+  });
   return render(
     createElement(QueryClientProvider, {
       client,
@@ -59,14 +92,7 @@ function mount(kind: CloseKind, value = application()) {
         locale: 'uk',
         timeZone: 'Europe/Kyiv',
         messages: candidatesClientMessages(messages),
-        children: createElement(CloseApplicationDialog, {
-          candidate: { id: ID, fullName: 'Ігор Бондаренко' },
-          application: value,
-          kind,
-          onClose,
-          onClosed,
-          onCloseAutoFocus: () => undefined,
-        }),
+        children: strict ? createElement(StrictMode, null, content) : content,
       }),
     }),
   );
@@ -195,6 +221,13 @@ describe('withdraw dialog [STORY-CAND-03-4]', () => {
       mount('withdraw');
       fireEvent.click(confirm('withdraw'));
       await screen.findByText(text);
+      if (
+        status === 403 ||
+        status === 404 ||
+        status === 409 ||
+        code === 'MFA_REQUIRED'
+      )
+        expect(screen.queryByRole('textbox')).toBeNull();
       expect(invalidated(queryKeys.candidate(ID))).toBe(refreshed);
       expect(onClosed).not.toHaveBeenCalled();
     },
@@ -236,7 +269,7 @@ describe('reject dialog [STORY-CAND-03-4, Q-118]', () => {
     fetchMock.mockImplementation(() =>
       Promise.resolve(
         failing
-          ? Response.json({ code: 'FORBIDDEN' }, { status: 403 })
+          ? Response.json({ code: 'INTERNAL' }, { status: 500 })
           : Response.json(REASONS),
       ),
     );
@@ -248,4 +281,72 @@ describe('reject dialog [STORY-CAND-03-4, Q-118]', () => {
     );
     await screen.findByRole('combobox');
   });
+});
+
+it.each([
+  [403, true],
+  [404, true],
+  [401, true],
+  [403, false],
+  [404, false],
+  [401, false],
+] as const)(
+  'never mounts private fields for cached reason denial %i with data %s',
+  async (status, retained) => {
+    serve(closed);
+    mount('reject', application(), (cache) => {
+      if (retained) cache.setQueryData(queryKeys.rejectionReasons(), REASONS);
+      else
+        cache
+          .getQueryCache()
+          .build(cache, { queryKey: queryKeys.rejectionReasons() });
+      cache
+        .getQueryCache()
+        .find({ queryKey: queryKeys.rejectionReasons(), exact: true })
+        ?.setState({
+          error: new ApiError(
+            status,
+            status === 401 ? 'MFA_REQUIRED' : 'DENIED',
+          ),
+          status: 'error',
+        });
+    });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await act(async () => {
+      client.setQueryData(queryKeys.rejectionReasons(), REASONS);
+    });
+    expect(screen.queryByRole('textbox')).toBeNull();
+  },
+);
+
+it.each([403, 404, 401])(
+  'latches intermediate background reason denial %i with retained data',
+  async (status) => {
+    serve(closed);
+    mount('reject');
+    await screen.findByRole('combobox');
+    fireEvent.change(comment(), { target: { value: 'Private draft' } });
+    await act(async () => {
+      const query = client
+        .getQueryCache()
+        .find({ queryKey: queryKeys.rejectionReasons(), exact: true });
+      query?.setState({
+        error: new ApiError(status, status === 401 ? 'MFA_REQUIRED' : 'DENIED'),
+        status: 'error',
+      });
+      client.setQueryData(queryKeys.rejectionReasons(), REASONS);
+    });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(document.body.textContent).not.toContain('Private draft');
+    expect(posts()).toHaveLength(0);
+  },
+);
+
+it('preserves a healthy draft through StrictMode subscription replay', async () => {
+  serve(closed);
+  mount('withdraw', application(), undefined, true);
+  fireEvent.change(comment(), { target: { value: 'Draft' } });
+  fireEvent.click(confirm('withdraw'));
+  await waitFor(() => expect(success).toHaveBeenCalledTimes(1));
+  expect(posts()).toHaveLength(1);
 });

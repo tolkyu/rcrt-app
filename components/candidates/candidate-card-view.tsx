@@ -52,7 +52,7 @@ const AddToVacancyDialog = lazy(
   () => import('@/components/applications/add-to-vacancy-dialog'),
 );
 
-const CloseApplicationDialog = lazy(() => import('./close-application-dialog'));
+const CandidateCloseShell = lazy(() => import('./candidate-close-shell'));
 const ShareLinkFallback = lazy(
   () => import('@/components/share/share-link-fallback'),
 );
@@ -78,13 +78,11 @@ function CandidateCardBody({
   const tTransfer = useTranslations('candidates.transfer');
   const tClose = useTranslations('candidates.close');
   const tShare = useTranslations('candidates.share');
-  const { shareRef, copying, failedUrl, copy, dismiss } = useShareLink(
-    `/candidates/${candidateId}`,
-    tShare('copied'),
-  );
   const [closing, setClosing] = useState<{
     kind: CloseKind;
     applicationId: string;
+    token: string;
+    version: number;
   } | null>(null);
   const justClosed = useRef(false);
   const [deleting, setDeleting] = useState(false);
@@ -122,9 +120,22 @@ function CandidateCardBody({
       setAdding(false);
       setTransferring(false);
       setClosing(null);
+      retireShare();
     },
     refresh,
   });
+  const {
+    shareRef,
+    copying,
+    failedUrl,
+    copy,
+    dismiss,
+    retire: retireShare,
+  } = useShareLink(
+    `/candidates/${candidateId}`,
+    tShare('copied'),
+    access.capture,
+  );
   const closed = access.state.kind === 'unavailable' ? access.state : null;
   const subscribed = !closed;
   const cardRead = useQuery({
@@ -147,8 +158,26 @@ function CandidateCardBody({
     () => data?.applications.slice(0, MAX_SELECTABLE_APPLICATIONS) ?? [],
     [data],
   );
+  const requestedIdentity = JSON.stringify(requestedApplication);
+  const [previousRequest, setPreviousRequest] = useState(requestedIdentity);
+  if (previousRequest !== requestedIdentity) {
+    setPreviousRequest(requestedIdentity);
+    if (chosen !== null) setChosen(null);
+    if (closing !== null) setClosing(null);
+  }
   const requested = chosen ?? requestedApplication;
   const selected = selectApplication(visible, requested);
+  if (
+    closing &&
+    data &&
+    !visible.some(
+      (item) =>
+        item.id === closing.applicationId &&
+        item.version === closing.version &&
+        (closing.kind === 'reject' ? item.canReject : item.canWithdraw),
+    )
+  )
+    setClosing(null);
   useEffect(() => {
     if (!data || !refocus.current) return;
     refocus.current = false;
@@ -177,11 +206,14 @@ function CandidateCardBody({
   const capped = { ...data, applications: visible };
   const select = (id: string) => {
     if (!access.enabled()) return;
+    setClosing(null);
     setChosen(id);
     onApplicationChange?.(id);
   };
   const closingApplication =
-    closing && visible.find((item) => item.id === closing.applicationId);
+    closing &&
+    selected?.id === closing.applicationId &&
+    visible.find((item) => item.id === closing.applicationId);
   const changeTab = (value: string) => {
     const next = TABS.find((item) => item === value);
     if (next && access.enabled()) setTab(next);
@@ -224,7 +256,9 @@ function CandidateCardBody({
           failedMessage={tClose('loadFailed')}
           onFailed={() => setClosing(null)}
         >
-          <CloseApplicationDialog
+          <CandidateCloseShell
+            key={`${candidateId}:${closing.applicationId}:${closing.kind}:${closing.token}`}
+            capture={access.capture}
             candidate={data}
             application={closingApplication}
             kind={closing.kind}
@@ -321,8 +355,12 @@ function CandidateCardBody({
             canWithdraw={selected.canWithdraw}
             onSelect={(kind) => {
               if (!access.enabled()) return;
-              setChosen(selected.id);
-              setClosing({ kind, applicationId: selected.id });
+              setClosing({
+                kind,
+                applicationId: selected.id,
+                version: selected.version,
+                token: crypto.randomUUID(),
+              });
             }}
           />
         )}

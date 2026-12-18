@@ -17,19 +17,25 @@ export type CloseFailure =
   | 'network'
   | 'failed';
 
-export const closeApplicationRequest = (
+export async function closeApplicationRequest(
   applicationId: string,
   kind: CloseKind,
   body: RejectApplicationInput | WithdrawApplicationInput,
   key: string,
-) =>
-  apiRequest(`/applications/${encodeURIComponent(applicationId)}/${kind}`, {
-    method: 'POST',
-    body,
-    headers: { 'Idempotency-Key': key },
-    schema: async () =>
-      (await import('@/lib/schemas/application')).applicationSchema,
-  });
+  current: () => boolean,
+) {
+  const { applicationSchema } = await import('@/lib/schemas/application');
+  if (!current()) throw new DOMException('Retired operation', 'AbortError');
+  return apiRequest(
+    `/applications/${encodeURIComponent(applicationId)}/${kind}`,
+    {
+      method: 'POST',
+      body,
+      headers: { 'Idempotency-Key': key },
+      schema: applicationSchema,
+    },
+  );
+}
 
 export function classifyCloseFailure(error: unknown): CloseFailure {
   if (!(error instanceof ApiError))
