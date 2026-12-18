@@ -30,6 +30,56 @@ const cookieHeader = (jar: Map<string, string>) =>
     .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
     .join('; ');
 
+const problemCodes = new Set([
+  'MFA_CODE_INVALID',
+  'VALIDATION_FAILED',
+  'UNAUTHENTICATED',
+  'SESSION_EXPIRED',
+  'USER_DEACTIVATED',
+  'MFA_REQUIRED',
+  'FORBIDDEN',
+  'CSRF_FORBIDDEN',
+  'NOT_FOUND',
+  'RATE_LIMITED',
+  'INTERNAL',
+]);
+
+async function safeProblemCode(response: Response): Promise<string> {
+  try {
+    const reader = response.clone().body?.getReader();
+    if (!reader) return 'UNKNOWN';
+    let expired = false;
+    const timer = setTimeout(() => {
+      expired = true;
+      reader.cancel().catch(() => undefined);
+    }, 1000);
+    try {
+      const decoder = new TextDecoder();
+      let bytes = 0;
+      let text = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (expired) return 'UNKNOWN';
+        if (done) break;
+        bytes += value.byteLength;
+        if (bytes > 4096) return 'UNKNOWN';
+        text += decoder.decode(value, { stream: true });
+      }
+      const body: unknown = JSON.parse(text + decoder.decode());
+      const code =
+        body && typeof body === 'object' ? Reflect.get(body, 'code') : null;
+      return typeof code === 'string' && problemCodes.has(code)
+        ? code
+        : 'UNKNOWN';
+    } finally {
+      clearTimeout(timer);
+      reader.cancel().catch(() => undefined);
+    }
+  } catch {
+    return 'UNKNOWN';
+  }
+}
+
 async function accessToken(jar: Map<string, string>): Promise<string> {
   const key = [...jar.keys()]
     .map((name) => name.replace(/\.\d+$/, ''))
@@ -65,7 +115,20 @@ export async function signInForApi(
 ): Promise<ApiSession> {
   const jar = new Map<string, string>();
   let retryAfter: number | null = null;
-  const call = async (method: 'GET' | 'POST', path: string, body?: object) => {
+  let generatedOffsetMs: number | null = null;
+  const stages = {
+    '/auth/confirm': 'CONFIRM',
+    '/auth/mfa': 'MFA_STATUS',
+    '/auth/mfa/verify': 'MFA_VERIFY',
+    '/auth/logout': 'LOGOUT',
+  };
+  const call = async (
+    method: 'GET' | 'POST',
+    path: keyof typeof stages,
+    body?: object,
+  ) => {
+    const sendOffsetMs = Date.now() % 30_000;
+    const started = performance.now();
     const response = await fetch(`${origin}/api/v1${path}`, {
       method,
       headers: {
@@ -79,12 +142,21 @@ export async function signInForApi(
       body: body && JSON.stringify(body),
       signal: AbortSignal.timeout(15_000),
     });
+    const receiveOffsetMs = Date.now() % 30_000;
+    const durationMs = Math.max(0, Math.round(performance.now() - started));
     retryAfter =
       response.status === 429
         ? Number(response.headers.get('retry-after')) || 60
         : null;
-    if (!response.ok)
-      throw new Error(`${method} ${path} for ${email} → ${response.status}`);
+    if (!response.ok) {
+      const timing =
+        path === '/auth/mfa/verify' && generatedOffsetMs !== null
+          ? ` generatedOffsetMs=${generatedOffsetMs} sendOffsetMs=${sendOffsetMs} receiveOffsetMs=${receiveOffsetMs} durationMs=${durationMs}`
+          : '';
+      throw new Error(
+        `${method} ${stages[path]} status=${response.status} code=${await safeProblemCode(response)}${timing}`,
+      );
+    }
     storeCookies(jar, response);
     return response.json() as Promise<unknown>;
   };
@@ -96,9 +168,7 @@ export async function signInForApi(
   } catch (error) {
     if (retryAfter === null) throw error;
     const seconds = Math.min(retryAfter, 900) + 1;
-    console.log(
-      `Sign-in limit reached for ${email}; retrying in ${seconds} s.`,
-    );
+    console.log(`Sign-in limit reached; retrying in ${seconds} s.`);
     await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
     await call('POST', '/auth/confirm', { token_hash: tokenHash });
   }
@@ -108,11 +178,10 @@ export async function signInForApi(
       factors: { id: string }[];
     };
     const factorId = factors[0]?.id;
-    if (!factorId) throw new Error(`${email} has no seeded TOTP factor`);
-    await call('POST', '/auth/mfa/verify', {
-      factorId,
-      code: await demoTotpCode(),
-    });
+    if (!factorId) throw new Error('MFA_STATUS has no seeded TOTP factor');
+    const code = await demoTotpCode();
+    generatedOffsetMs = Date.now() % 30_000;
+    await call('POST', '/auth/mfa/verify', { factorId, code });
   }
   const token = totp ? await accessToken(jar) : aal1Token;
   return {
