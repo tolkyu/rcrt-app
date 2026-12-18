@@ -604,11 +604,17 @@ describe('C1 read API statements at PERF-01 volume [ADR-021 gate, PERF-02]', () 
     '%s: the filter option queries stay under budget',
     async (role) => {
       const scopes = candidateListScopes(callers[role]);
+      let option = 0;
       for (const query of [
         candidateOwnersQuery(scopes),
         candidateVacanciesQuery(scopes),
-      ])
-        expect((await run(query)).ms, role).toBeLessThan(150);
+      ]) {
+        const result = await run(query);
+        expect(
+          result.ms,
+          `${role} ${['owners', 'vacancies'][option++]} ${result.ms}ms\n${result.text}`,
+        ).toBeLessThan(150);
+      }
     },
   );
 });

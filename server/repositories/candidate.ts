@@ -185,13 +185,15 @@ export async function listCandidateOwners(
 }
 
 export const candidateVacanciesQuery = (scopes: CandidateListScopes) => sql`
+    with visible_candidate_vacancies as materialized (
+      select distinct ${application.vacancyId} as vacancy_id
+      from ${application} join ${candidate} on ${candidate.id} = ${application.candidateId}
+      where ${scopes.application} and ${scopes.candidate}
+    )
     select ${vacancy.id} as id, ${vacancy.publicNo}::text as "publicNo", ${vacancy.title} as title
     from ${vacancy}
+    join visible_candidate_vacancies on visible_candidate_vacancies.vacancy_id = ${vacancy.id}
     where ${isNull(vacancy.deletedAt)} and ${scopes.vacancy}
-      and exists (
-        select 1 from ${application} join ${candidate} on ${candidate.id} = ${application.candidateId}
-        where ${application.vacancyId} = ${vacancy.id} and ${scopes.application} and ${scopes.candidate}
-      )
     order by ${vacancy.publicNo} desc
     limit ${CANDIDATE_OPTIONS_MAX}
   `;

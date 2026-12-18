@@ -1,6 +1,18 @@
 import { randomUUID } from 'node:crypto';
+import { isNull, sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import { z } from 'zod';
+import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
+import { CANDIDATE_OPTIONS_MAX } from '../../lib/candidate-options';
+import {
+  candidateListScopes,
+  type CandidateListScopes,
+} from '../../server/authz/candidate-scope';
+import * as schema from '../../server/db/schema';
+import { listCandidateVacancies } from '../../server/repositories/candidate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  candidateFilterOptionsSchema,
   candidateListQuerySchema,
   candidateSearchBodySchema,
   type CandidatePage,
@@ -26,7 +38,10 @@ import {
   demoVacancyId,
   seedDemoVacancies,
 } from '../../server/db/seed/vacancies';
-import { candidateContextFactory } from './candidate-context';
+import {
+  candidateContextFactory,
+  type ContextOptions,
+} from './candidate-context';
 import { createTemporaryDatabase } from './temporary-database';
 
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
@@ -964,4 +979,271 @@ describe('candidate reads: deleted, inactive and transferred candidates [G]', ()
       userId('recruiter.crypto@demo'),
     );
   });
+});
+
+describe('vacancy filter materialization parity', () => {
+  let fixture: Awaited<ReturnType<typeof createTemporaryDatabase>>;
+  const viewer = candidateContextFactory(() => fixture.runtime);
+  const orm = () => drizzle(fixture.runtime, { schema });
+  const optionsSchema = candidateFilterOptionsSchema.shape.vacancies.element
+    .omit({ number: true })
+    .extend({ publicNo: z.string().regex(/^[1-9]\d{0,18}$/) })
+    .array();
+  const oldQuery = (scopes: CandidateListScopes) => sql`
+    select ${schema.vacancy.id} as id, ${schema.vacancy.publicNo}::text as "publicNo", ${schema.vacancy.title} as title
+    from ${schema.vacancy}
+    where ${isNull(schema.vacancy.deletedAt)} and ${scopes.vacancy}
+      and exists (
+        select 1 from ${schema.application} join ${schema.candidate} on ${schema.candidate.id} = ${schema.application.candidateId}
+        where ${schema.application.vacancyId} = ${schema.vacancy.id} and ${scopes.application} and ${scopes.candidate}
+      )
+    order by ${schema.vacancy.publicNo} desc
+    limit ${CANDIDATE_OPTIONS_MAX}
+  `;
+  const parity = (ctx: RequestContext) =>
+    orm().transaction(
+      async (tx) => {
+        const scopes = candidateListScopes(ctx.auth);
+        const previous = optionsSchema.parse(
+          await tx.execute(oldQuery(scopes)),
+        );
+        const current = await listCandidateVacancies(tx, scopes);
+        expect(current).toEqual(previous);
+        return current.map((item) => item.id);
+      },
+      { isolationLevel: 'repeatable read', accessMode: 'read only' },
+    );
+  beforeAll(async () => {
+    fixture = await createTemporaryDatabase();
+    await seedDemo(fixture.source);
+    await seedDemoVacancies(fixture.source);
+    await seedDemoCandidates(fixture.source);
+  }, 120_000);
+  afterAll(() => fixture.drop());
+  const viewers = [
+    { label: 'Admin', email: 'admin@demo', options: {} },
+    {
+      label: 'Head Recruiter gambling',
+      email: 'head.recruiter.gambling@demo',
+      options: {},
+    },
+    {
+      label: 'Head Recruiter crypto',
+      email: 'head.recruiter.gambling@demo',
+      options: { roles: [{ role: 'HEAD_RECRUITER', verticalId: C }] },
+    },
+    {
+      label: 'Recruiter owner',
+      email: 'recruiter1.gambling@demo',
+      options: {},
+    },
+    {
+      label: 'Recruiter other',
+      email: 'recruiter2.gambling@demo',
+      options: {},
+    },
+    { label: 'Recruiter crypto', email: 'recruiter.crypto@demo', options: {} },
+    { label: 'HR', email: 'hr@demo', options: {} },
+    { label: 'Head HR', email: 'head.hr@demo', options: {} },
+    { label: 'Team Lead own', email: 'vasyl.tl@demo', options: {} },
+    { label: 'Team Lead other', email: 'taras.tl@demo', options: {} },
+    { label: 'Team Lead crypto', email: 'tl.crypto@demo', options: {} },
+    { label: 'Finance', email: 'finance@demo', options: {} },
+    {
+      label: 'No grant',
+      email: 'recruiter1.gambling@demo',
+      options: { roles: [] },
+    },
+    { label: 'Admin aal1', email: 'admin@demo', options: { aal: 'aal1' } },
+    {
+      label: 'Recruiter and TL',
+      email: 'recruiter1.gambling@demo',
+      options: {
+        roles: [
+          { role: 'RECRUITER', verticalId: G },
+          { role: 'TEAM_LEAD', verticalId: C },
+        ],
+      },
+    },
+    {
+      label: 'Head Recruiter and Recruiter',
+      email: 'head.recruiter.gambling@demo',
+      options: {
+        roles: [
+          { role: 'HEAD_RECRUITER', verticalId: G },
+          { role: 'RECRUITER', verticalId: C },
+        ],
+      },
+    },
+    {
+      label: 'Head Recruiter both',
+      email: 'head.recruiter.gambling@demo',
+      options: {
+        roles: [
+          { role: 'HEAD_RECRUITER', verticalId: G },
+          { role: 'HEAD_RECRUITER', verticalId: C },
+        ],
+      },
+    },
+  ] satisfies { label: string; email: string; options: ContextOptions }[];
+  it.each(viewers)(
+    '$label keeps complete ordered option parity',
+    async ({ email, options, label }) => {
+      const ctx = viewer(email, options);
+      const ids = await parity(ctx);
+      if (
+        label === 'Finance' ||
+        label === 'No grant' ||
+        label === 'Admin aal1'
+      ) {
+        expect(ids).toEqual([]);
+        await expect(getCandidateFilterOptions(ctx)).rejects.toMatchObject({
+          status: label === 'Admin aal1' ? 401 : 404,
+          code: label === 'Admin aal1' ? 'MFA_REQUIRED' : 'NOT_FOUND',
+        });
+      } else expect(ids.length).toBeGreaterThan(0);
+    },
+  );
+  it('an explicitly empty resolved vertical grant yields no option', async () => {
+    const ctx = viewer('head.recruiter.gambling@demo');
+    const grants = new Map(ctx.auth.grants);
+    for (const permission of [
+      'candidate.read',
+      'application.read',
+      'vacancy.read',
+    ] as const)
+      grants.set(permission, [
+        { scope: { kind: 'VERTICAL' }, verticalIds: [] },
+      ]);
+    expect(await parity({ ...ctx, auth: { ...ctx.auth, grants } })).toEqual([]);
+  });
+  const rec1 = userId('recruiter1.gambling@demo');
+  const rec2 = userId('recruiter2.gambling@demo');
+  const adminId = userId('admin@demo');
+  const candidateRow = async (owner = rec1, sourcer = owner) => {
+    const id = randomUUID();
+    await fixture.admin`insert into app.candidate (id, vertical_id, full_name, search_name, owner_id, sourcer_id, sourcer_since, source_channel, last_activity_at) values (${id}, ${G}, 'Scoped option candidate', 'scoped option candidate', ${owner}, ${sourcer}, ${FIXED_CLOCK_ISO}, 'DJINNI', ${FIXED_CLOCK_ISO})`;
+    return id;
+  };
+  const vacancyRow = async (
+    status: 'OPEN' | 'DRAFT' | 'CANCELLED' = 'OPEN',
+    author = rec1,
+    opened = status === 'OPEN',
+  ) => {
+    const id = randomUUID();
+    await fixture.admin`insert into app.vacancy (id, vertical_id, position_id, title, team_lead_id, status, opened_at, closed_at, cancelled_at, created_by) select ${id}, vertical_id, position_id, 'Scoped option vacancy', team_lead_id, ${status}, ${opened ? FIXED_CLOCK_ISO : null}, ${status === 'CANCELLED' ? FIXED_CLOCK_ISO : null}, ${status === 'CANCELLED' ? FIXED_CLOCK_ISO : null}, ${author} from app.vacancy where id = ${demoVacancyId('vasyl-facebook-senior')}`;
+    return id;
+  };
+  const applicationRow = async (
+    candidateId: string,
+    vacancyId: string,
+    owner = rec1,
+    sourcer = owner,
+    reached = 1,
+  ) => {
+    const id = randomUUID();
+    await fixture.admin`insert into app.application (id, candidate_id, vacancy_id, vertical_id, position_id, team_lead_id, stage, max_stage_reached, owner_id, sourcer_id, source_type, stage_entered_at, closed_at, last_activity_at) select ${id}, ${candidateId}, id, vertical_id, position_id, team_lead_id, 'WITHDRAWN', ${reached}, ${owner}, ${sourcer}, 'DIRECT', ${FIXED_CLOCK_ISO}, ${FIXED_CLOCK_ISO}, ${FIXED_CLOCK_ISO} from app.vacancy where id = ${vacancyId}`;
+    return id;
+  };
+  it('requires candidate, application and vacancy visibility through assignment, ownership and sourcing transitions', async () => {
+    const candidateId = await candidateRow(rec2);
+    const vacancyId = await vacancyRow('OPEN', rec2);
+    await fixture.admin`insert into app.vacancy_recruiter (vacancy_id, user_id, assigned_by) values (${vacancyId}, ${rec1}, ${adminId})`;
+    const read = () => parity(viewer('recruiter1.gambling@demo'));
+    expect(await read()).not.toContain(vacancyId);
+    const appId = await applicationRow(candidateId, vacancyId, rec2);
+    expect(await read()).not.toContain(vacancyId);
+    await fixture.admin`update app.candidate set owner_id = ${rec1}, sourcer_id = ${rec1} where id = ${candidateId}`;
+    expect(await read()).not.toContain(vacancyId);
+    await fixture.admin`update app.application set owner_id = ${rec1} where id = ${appId}`;
+    expect(await read()).toContain(vacancyId);
+    await fixture.admin`delete from app.vacancy_recruiter where vacancy_id = ${vacancyId}`;
+    expect(await read()).toContain(vacancyId);
+    await fixture.admin`insert into app.vacancy_recruiter (vacancy_id, user_id, assigned_by) values (${vacancyId}, ${rec2}, ${adminId})`;
+    await fixture.admin`update app.application set owner_id = ${rec2}, sourcer_id = ${rec1} where id = ${appId}`;
+    expect(await read()).not.toContain(vacancyId);
+    await fixture.admin`delete from app.vacancy_recruiter where vacancy_id = ${vacancyId}`;
+    expect(await read()).toContain(vacancyId);
+    await fixture.admin`update app.application set deleted_at = ${FIXED_CLOCK_ISO}, deleted_by = ${adminId}, delete_reason = 'fixture cleanup' where id = ${appId}`;
+    expect(await read()).not.toContain(vacancyId);
+  });
+  it('removes options independently for candidate deletion, merge, purge, application deletion and vacancy deletion', async () => {
+    const candidateId = await candidateRow();
+    const otherCandidate = await candidateRow();
+    const vacancyId = await vacancyRow();
+    const appId = await applicationRow(candidateId, vacancyId);
+    const read = () => parity(viewer('head.recruiter.gambling@demo'));
+    expect(await read()).toContain(vacancyId);
+    await fixture.admin`update app.candidate set deleted_at = ${FIXED_CLOCK_ISO}, deleted_by = ${adminId}, delete_reason = 'fixture cleanup' where id = ${candidateId}`;
+    expect(await read()).not.toContain(vacancyId);
+    await fixture.admin`update app.candidate set deleted_at = null, deleted_by = null, delete_reason = null, merged_into_id = ${otherCandidate} where id = ${candidateId}`;
+    expect(await read()).not.toContain(vacancyId);
+    await fixture.admin`update app.candidate set merged_into_id = null, purged_at = ${FIXED_CLOCK_ISO}, full_name = null, search_name = '', search_contacts = '' where id = ${candidateId}`;
+    expect(await read()).not.toContain(vacancyId);
+    await fixture.admin`update app.candidate set purged_at = null, full_name = 'Scoped option candidate', search_name = 'scoped option candidate' where id = ${candidateId}`;
+    expect(await read()).toContain(vacancyId);
+    await fixture.admin`update app.application set deleted_at = ${FIXED_CLOCK_ISO}, deleted_by = ${adminId}, delete_reason = 'fixture cleanup' where id = ${appId}`;
+    expect(await read()).not.toContain(vacancyId);
+    await fixture.admin`update app.application set deleted_at = null, deleted_by = null, delete_reason = null where id = ${appId}`;
+    await fixture.admin`update app.vacancy set deleted_at = ${FIXED_CLOCK_ISO}, deleted_by = ${adminId}, delete_reason = 'fixture cleanup' where id = ${vacancyId}`;
+    expect(await read()).not.toContain(vacancyId);
+  });
+  it('preserves private author-only drafts and never-opened cancellations versus opened cancellations', async () => {
+    const candidateId = await candidateRow(rec1, rec2);
+    const draft = await vacancyRow('DRAFT');
+    const cancelledDraft = await vacancyRow('CANCELLED');
+    const openedCancelled = await vacancyRow('CANCELLED', rec1, true);
+    for (const id of [draft, cancelledDraft, openedCancelled]) {
+      await applicationRow(candidateId, id, rec1, rec2);
+      await fixture.admin`insert into app.vacancy_recruiter (vacancy_id, user_id, assigned_by) values (${id}, ${rec2}, ${adminId})`;
+    }
+    const owner = viewer('recruiter1.gambling@demo');
+    expect(await parity(owner)).toEqual(
+      expect.arrayContaining([draft, cancelledDraft, openedCancelled]),
+    );
+    for (const id of [draft, cancelledDraft])
+      expect(await parity(viewer('recruiter2.gambling@demo'))).not.toContain(
+        id,
+      );
+    expect(await parity(viewer('recruiter2.gambling@demo'))).toContain(
+      openedCancelled,
+    );
+    const grants = new Map(owner.auth.grants);
+    grants.delete('vacancy.create');
+    const noAuthor = { ...owner, auth: { ...owner.auth, grants } };
+    expect(await parity(noAuthor)).not.toContain(draft);
+    expect(await parity(noAuthor)).not.toContain(cancelledDraft);
+  });
+  it('uses reached-stage and matching Team Lead visibility even for closed applications', async () => {
+    const candidateId = await candidateRow();
+    const vacancyId = await vacancyRow();
+    const appId = await applicationRow(candidateId, vacancyId);
+    expect(await parity(viewer('hr@demo'))).not.toContain(vacancyId);
+    expect(await parity(viewer('vasyl.tl@demo'))).not.toContain(vacancyId);
+    await fixture.admin`update app.application set max_stage_reached = 5 where id = ${appId}`;
+    expect(await parity(viewer('hr@demo'))).toContain(vacancyId);
+    expect(await parity(viewer('head.hr@demo'))).toContain(vacancyId);
+    expect(await parity(viewer('vasyl.tl@demo'))).toContain(vacancyId);
+    await fixture.admin`update app.application set team_lead_id = ${userId('taras.tl@demo')} where id = ${appId}`;
+    expect(await parity(viewer('vasyl.tl@demo'))).not.toContain(vacancyId);
+    expect(await parity(viewer('taras.tl@demo'))).not.toContain(vacancyId);
+    await fixture.admin`update app.vacancy set team_lead_id = ${userId('taras.tl@demo')} where id = ${vacancyId}`;
+    expect(await parity(viewer('taras.tl@demo'))).toContain(vacancyId);
+  });
+  it('deduplicates qualifying applications and applies the500limit after complete visibility and ordering', async () => {
+    const candidateId = await candidateRow();
+    const ids: string[] = [];
+    for (let n = 0; n < CANDIDATE_OPTIONS_MAX + 1; n += 1) {
+      const id = await vacancyRow();
+      ids.push(id);
+      await applicationRow(candidateId, id);
+    }
+    await applicationRow(candidateId, ids[ids.length - 1]!);
+    const hidden = await vacancyRow('DRAFT', rec2);
+    await applicationRow(candidateId, hidden);
+    const actual = await parity(viewer('head.recruiter.gambling@demo'));
+    expect(actual).toEqual(ids.slice(-CANDIDATE_OPTIONS_MAX).reverse());
+    expect(actual).not.toContain(hidden);
+    expect(new Set(actual).size).toBe(CANDIDATE_OPTIONS_MAX);
+  }, 120_000);
 });

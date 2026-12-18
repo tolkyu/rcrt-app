@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { isNull, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { CANDIDATE_OPTIONS_MAX } from '../../lib/candidate-options';
+import { candidateListScopes } from '../../server/authz/candidate-scope';
+import { listCandidateVacancies } from '../../server/repositories/candidate';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
 import {
+  candidateFilterOptionsSchema,
   candidateListQuerySchema,
   candidateSearchBodySchema,
   type CandidatePage,
@@ -290,4 +296,56 @@ describe('the applications and events a card shows follow the candidate vertical
       expect(keys(active), name).toContain('transferred');
     }
   });
+});
+
+it('vacancy filter materialization parity excludes prior-vertical applications whether active or closed', async () => {
+  const rowsSchema = candidateFilterOptionsSchema.shape.vacancies.element
+    .omit({ number: true })
+    .extend({ publicNo: z.string() })
+    .array();
+  const compare = (ctx: RequestContext) =>
+    drizzle(db.runtime, { schema }).transaction(
+      async (tx) => {
+        const scopes = candidateListScopes(ctx.auth);
+        const previous = rowsSchema.parse(
+          await tx.execute(sql`
+      select ${schema.vacancy.id} as id, ${schema.vacancy.publicNo}::text as "publicNo", ${schema.vacancy.title} as title
+      from ${schema.vacancy}
+      where ${isNull(schema.vacancy.deletedAt)} and ${scopes.vacancy}
+        and exists (
+          select 1 from ${schema.application} join ${schema.candidate} on ${schema.candidate.id} = ${schema.application.candidateId}
+          where ${schema.application.vacancyId} = ${schema.vacancy.id} and ${scopes.application} and ${scopes.candidate}
+        )
+      order by ${schema.vacancy.publicNo} desc limit ${CANDIDATE_OPTIONS_MAX}
+    `),
+        );
+        const actual = await listCandidateVacancies(tx, scopes);
+        expect(actual).toEqual(previous);
+        return actual.map((row) => row.id);
+      },
+      { isolationLevel: 'repeatable read', accessMode: 'read only' },
+    );
+  const [previous] =
+    await db.admin`select stage, closed_at, closed_reason_code, routed from app.application where id = ${G_APP}`;
+  try {
+    for (const stage of ['IN_WORK', 'WITHDRAWN']) {
+      await db.admin`update app.application set stage = ${stage}, closed_at = ${stage === 'WITHDRAWN' ? FIXED_CLOCK_ISO : null}, closed_reason_code = null, routed = false where id = ${G_APP}`;
+      expect(await compare(admin())).toContain(lonelyVacancy);
+      for (const role of [
+        'HEAD_RECRUITER',
+        'HR',
+        'HEAD_HR',
+        'TEAM_LEAD',
+        'RECRUITER',
+      ]) {
+        const ctx = context(
+          role === 'TEAM_LEAD' ? 'tl.crypto@demo' : 'recruiter1.gambling@demo',
+          both(role),
+        );
+        expect(await compare(ctx)).not.toContain(lonelyVacancy);
+      }
+    }
+  } finally {
+    await db.admin`update app.application set stage = ${previous!.stage}, closed_at = ${previous!.closed_at}, closed_reason_code = ${previous!.closed_reason_code}, routed = ${previous!.routed} where id = ${G_APP}`;
+  }
 });
