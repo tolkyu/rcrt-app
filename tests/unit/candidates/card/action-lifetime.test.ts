@@ -1,6 +1,7 @@
+import { CandidateActionHistory } from '@/components/candidates/candidate-action-opening';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import { createElement, StrictMode, type ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   useCandidateActionLifetime,
@@ -148,4 +149,89 @@ it('ignores a detached old query and disposes its subscriber at unmount', () => 
 it('detects a newer canonical version on late first mount against frozen opening facts', () => {
   const { hook } = setup({ ...opening, version: 0 });
   expect(hook.result.current.failure).toBe('stale');
+});
+
+it('consumes retained pre-mount transient history without a new baseline', () => {
+  const client = new QueryClient();
+  clients.push(client);
+  client.setQueryData(queryKeys.candidate(ID), card);
+  const history = new CandidateActionHistory(client, opening);
+  client.setQueryData(queryKeys.candidate(ID), { ...card, version: 2 });
+  client.setQueryData(queryKeys.candidate(ID), card);
+  const hook = renderHook(() => useCandidateActionLifetime(opening, history), {
+    wrapper: ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children),
+  });
+  expect(hook.result.current.failure).toBe('stale');
+  hook.unmount();
+  history.dispose();
+});
+it('subscribes synchronously and releases the early observer exactly once', () => {
+  const client = new QueryClient();
+  clients.push(client);
+  client.setQueryData(queryKeys.candidate(ID), card);
+  const cache = client.getQueryCache();
+  const original = cache.subscribe.bind(cache);
+  const stopped = vi.fn();
+  const subscribe = vi
+    .spyOn(cache, 'subscribe')
+    .mockImplementation((listener) => {
+      const stop = original(listener);
+      return () => {
+        stop();
+        stopped();
+      };
+    });
+  const history = new CandidateActionHistory(client, opening);
+  expect(subscribe).toHaveBeenCalledTimes(1);
+  history.dispose();
+  history.dispose();
+  expect(stopped).toHaveBeenCalledTimes(1);
+  client.setQueryData(queryKeys.candidate(ID), { ...card, version: 2 });
+  expect(history.snapshot()).toBeNull();
+  expect(history.capture().isCurrent()).toBe(false);
+});
+it('fails closed on malformed successful scalars before a lazy schema loads', () => {
+  const client = new QueryClient();
+  clients.push(client);
+  client.setQueryData(queryKeys.candidate(ID), card);
+  const history = new CandidateActionHistory(client, opening);
+  client.setQueryData(queryKeys.candidate(ID), {
+    ...card,
+    canSetFormerEmployee: 'true',
+  });
+  client.setQueryData(queryKeys.candidate(ID), card);
+  expect(history.snapshot()).toBe('stale');
+  history.dispose();
+});
+
+it('cleans StrictMode observer retries without orphaning the retained history', () => {
+  const client = new QueryClient();
+  clients.push(client);
+  client.setQueryData(queryKeys.candidate(ID), card);
+  const cache = client.getQueryCache();
+  const original = cache.subscribe.bind(cache);
+  let active = 0;
+  vi.spyOn(cache, 'subscribe').mockImplementation((listener) => {
+    active += 1;
+    const stop = original(listener);
+    return () => {
+      active -= 1;
+      stop();
+    };
+  });
+  const history = new CandidateActionHistory(client, opening);
+  const hook = renderHook(() => useCandidateActionLifetime(opening, history), {
+    wrapper: ({ children }: { children: ReactNode }) =>
+      createElement(
+        StrictMode,
+        null,
+        createElement(QueryClientProvider, { client }, children),
+      ),
+  });
+  expect(history.capture().isCurrent()).toBe(true);
+  hook.unmount();
+  expect(active).toBe(1);
+  history.dispose();
+  expect(active).toBe(0);
 });
