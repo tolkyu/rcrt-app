@@ -1,4 +1,12 @@
 import {
+  formerEmployeeRequest,
+  classifyFormerEmployeeFailure,
+} from '@/lib/candidate-flag-request';
+import {
+  mergeCandidateRequest,
+  classifyCandidateMergeFailure,
+} from '@/lib/candidate-merge-request';
+import {
   dehydrate,
   isCancelledError,
   QueryClient,
@@ -340,4 +348,55 @@ describe('existing bounded retry policy through actual requests', () => {
       expect(fetchMock).toHaveBeenCalledTimes(3);
     },
   );
+});
+
+describe('actual mutation schema dispatch boundary', () => {
+  it.each(['flag', 'merge'])(
+    'retires %s during actual schema resolution before fetch',
+    async (kind) => {
+      let current = true;
+      const request =
+        kind === 'flag'
+          ? formerEmployeeRequest(
+              ID,
+              {
+                method: 'PUT',
+                body: { expectedVersion: 1, leftOn: '2026-10-01' },
+              },
+              () => current,
+            )
+          : mergeCandidateRequest(
+              ID,
+              {
+                intoCandidateId: OTHER,
+                expectedVersion: 1,
+                intoExpectedVersion: 1,
+                reason: 'Duplicate',
+              },
+              'key',
+              () => current,
+            );
+      current = false;
+      await expect(request).rejects.toMatchObject({ name: 'AbortError' });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(() =>
+        classifyFormerEmployeeFailure(
+          new DOMException('Retired', 'AbortError'),
+        ),
+      ).toThrow(DOMException);
+      expect(() =>
+        classifyCandidateMergeFailure(
+          new DOMException('Retired', 'AbortError'),
+        ),
+      ).toThrow(DOMException);
+    },
+  );
+  it('dispatches one live guarded request through the real schema', async () => {
+    await formerEmployeeRequest(
+      ID,
+      { method: 'PUT', body: { expectedVersion: 1, leftOn: '2026-10-01' } },
+      () => true,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

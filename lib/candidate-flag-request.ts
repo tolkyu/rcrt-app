@@ -19,20 +19,27 @@ export type FormerEmployeeChange =
   | { method: 'PUT'; body: SetFormerEmployeeInput }
   | { method: 'DELETE'; body: ClearFormerEmployeeInput };
 
-export const formerEmployeeRequest = (
+export const formerEmployeeRequest = async (
   candidateId: string,
   change: FormerEmployeeChange,
-) =>
-  apiRequest(`/candidates/${encodeURIComponent(candidateId)}/former-employee`, {
-    method: change.method,
-    body: change.body,
-    schema: async () =>
-      (await import('@/lib/schemas/candidate-card')).candidateCardSchema,
-  });
+  current: () => boolean = () => true,
+) => {
+  const { candidateCardSchema } = await import('@/lib/schemas/candidate-card');
+  if (!current()) throw new DOMException('Retired operation', 'AbortError');
+  return apiRequest(
+    `/candidates/${encodeURIComponent(candidateId)}/former-employee`,
+    {
+      method: change.method,
+      body: change.body,
+      schema: candidateCardSchema,
+    },
+  );
+};
 
 export function classifyFormerEmployeeFailure(
   error: unknown,
 ): FormerEmployeeFailure {
+  if (error instanceof DOMException && error.name === 'AbortError') throw error;
   if (!(error instanceof ApiError))
     return error instanceof TypeError ? 'network' : 'failed';
   if (error.status === 409) {

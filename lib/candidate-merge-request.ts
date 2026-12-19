@@ -14,22 +14,26 @@ export type CandidateMergeFailure =
   | 'network'
   | 'failed';
 
-export const mergeCandidateRequest = (
+export const mergeCandidateRequest = async (
   duplicateId: string,
   body: MergeCandidatesInput,
   key: string,
-) =>
-  apiRequest(`/candidates/${encodeURIComponent(duplicateId)}/merge`, {
+  current: () => boolean = () => true,
+) => {
+  const { candidateCardSchema } = await import('@/lib/schemas/candidate-card');
+  if (!current()) throw new DOMException('Retired operation', 'AbortError');
+  return apiRequest(`/candidates/${encodeURIComponent(duplicateId)}/merge`, {
     method: 'POST',
     body,
     headers: { 'Idempotency-Key': key },
-    schema: async () =>
-      (await import('@/lib/schemas/candidate-card')).candidateCardSchema,
+    schema: candidateCardSchema,
   });
+};
 
 export function classifyCandidateMergeFailure(
   error: unknown,
 ): CandidateMergeFailure {
+  if (error instanceof DOMException && error.name === 'AbortError') throw error;
   if (!(error instanceof ApiError))
     return error instanceof TypeError ? 'network' : 'failed';
   if (error.status === 409) {

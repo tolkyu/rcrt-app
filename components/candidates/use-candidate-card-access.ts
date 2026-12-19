@@ -64,6 +64,52 @@ const denialOf = (error: unknown): Closed['reason'] | null =>
       : 'read'
     : null;
 
+const actorStamp = (value: unknown): string | null => {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('user' in value) ||
+    !value.user ||
+    typeof value.user !== 'object' ||
+    !('id' in value.user) ||
+    typeof value.user.id !== 'string' ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      value.user.id,
+    ) ||
+    !('grants' in value) ||
+    !Array.isArray(value.grants)
+  )
+    return null;
+  const grants: Me['grants'] = [];
+  for (const grant of value.grants) {
+    if (
+      !grant ||
+      typeof grant !== 'object' ||
+      typeof grant.permission !== 'string' ||
+      typeof grant.scope !== 'string' ||
+      ![
+        'GLOBAL',
+        'VERTICAL',
+        'VERTICAL_FROM_STAGE',
+        'OWN',
+        'OWN_INITIATED_NEW',
+        'ASSIGNED',
+        'UNASSIGNED_OPEN',
+        'SUBMITTED_TO_ME',
+      ].includes(grant.scope) ||
+      !(grant.stage === null || typeof grant.stage === 'string') ||
+      !(
+        grant.verticalIds === null ||
+        (Array.isArray(grant.verticalIds) &&
+          grant.verticalIds.every((id: unknown) => typeof id === 'string'))
+      )
+    )
+      return null;
+    grants.push(grant);
+  }
+  return JSON.stringify([value.user.id, grantStamp(grants)]);
+};
+
 class ReadScope {
   private active = false;
   private generation = 0;
@@ -91,7 +137,7 @@ class ReadScope {
     this.closed = closedClients.get(client)?.get(this.id);
     if (this.closed) this.state = { kind: 'unavailable', ...this.closed };
     const me = client.getQueryData<Me>(queryKeys.me());
-    if (me) this.meStamp = JSON.stringify([me.user.id, grantStamp(me.grants)]);
+    this.meStamp = actorStamp(me);
   }
   readonly snapshot = () => this.state;
   readonly subscribe = (listener: () => void) => {
@@ -118,6 +164,61 @@ class ReadScope {
         this.enabled() &&
         this.generation === generation &&
         stamp === this.committed,
+    };
+  }
+  captureMutation(stamp: string) {
+    const active = this.capture(stamp);
+    const cache = this.client.getQueryCache();
+    const meKey = hashKey(queryKeys.me());
+    const baseline = actorStamp(this.client.getQueryData(queryKeys.me()));
+    let retired = !active.isCurrent() || baseline === null;
+    let disposed = false;
+    const scan = () => {
+      if (disposed || retired) return;
+      const me = this.client.getQueryState(queryKeys.me());
+      if (
+        !me ||
+        me.status === 'error' ||
+        actorStamp(me.data) !== baseline ||
+        this.closed ||
+        closedClients.get(this.client)?.has(this.id)
+      ) {
+        retired = true;
+        return;
+      }
+      for (const query of cache.findAll({ queryKey: this.root })) {
+        if (query.state.status === 'error' && denialOf(query.state.error)) {
+          retired = true;
+          return;
+        }
+      }
+    };
+    const stop = cache.subscribe((event) => {
+      if (disposed || retired) return;
+      if (
+        event.type === 'updated' &&
+        cache.get(event.query.queryHash) !== event.query
+      )
+        return;
+      if (isSessionLoss(event.query.state.error)) retired = true;
+      if (event.query.queryHash === meKey || this.owned(event.query.queryKey))
+        scan();
+    });
+    scan();
+    return {
+      isCurrent: () => {
+        scan();
+        return !disposed && !retired && active.isCurrent();
+      },
+      canPublish: () => {
+        scan();
+        return !disposed && !retired;
+      },
+      dispose: () => {
+        if (disposed) return;
+        disposed = true;
+        stop();
+      },
     };
   }
   private update(state: CandidateCardAccessState, force = false) {
@@ -221,10 +322,13 @@ class ReadScope {
       return;
     }
     const me = meState?.data;
-    const stamp = me && JSON.stringify([me.user.id, grantStamp(me.grants)]);
+    const stamp = actorStamp(me);
     if (
       (this.meStamp !== null && stamp !== this.meStamp) ||
-      (me && this.grants !== null && grantStamp(me.grants) !== this.grants)
+      (stamp &&
+        me &&
+        this.grants !== null &&
+        grantStamp(me.grants) !== this.grants)
     ) {
       this.deny('scope');
       return;
@@ -371,5 +475,10 @@ export function useReadAccess(root: QueryKey, options: ReadOptions) {
         : !scope.matches(stamp)
           ? { kind: 'checking', card: 'pending' }
           : snapshot;
-  return { state, enabled: scope.enabled, capture: () => scope.capture(stamp) };
+  return {
+    state,
+    enabled: scope.enabled,
+    capture: () => scope.capture(stamp),
+    captureMutation: () => scope.captureMutation(stamp),
+  };
 }

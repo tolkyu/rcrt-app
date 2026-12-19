@@ -9,7 +9,14 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import {
   createElement,
   StrictMode,
@@ -22,6 +29,7 @@ import AppLayout from '@/app/(app)/layout';
 import { useCandidateCardAccess } from '@/components/candidates/use-candidate-card-access';
 import { useCandidatesAccess } from '@/components/candidates/use-candidates-access';
 import { ApiError } from '@/lib/api-client';
+import { formerEmployeeRequest } from '@/lib/candidate-flag-request';
 import { HISTORY_FILTERS, type HistoryFilter } from '@/lib/candidate-history';
 import { denialReloadStarted } from '@/lib/denial-log';
 import {
@@ -806,4 +814,159 @@ describe('established verified provider identity', () => {
       ).toBeUndefined();
     },
   );
+});
+
+describe('retained candidate mutation authority', () => {
+  function setup() {
+    const client = makeQueryClient();
+    const me: Me = {
+      user: {
+        id: ID,
+        email: 'viewer@demo',
+        fullName: 'Viewer',
+        timezone: 'UTC',
+      },
+      roles: [],
+      mfaRequired: false,
+      grants,
+    };
+    client.setQueryData(queryKeys.me(), me);
+    client.setQueryData(queryKeys.candidate(ID), card);
+    const hook = renderHook(
+      () =>
+        useCandidateCardAccess({
+          candidateId: ID,
+          grants,
+          readKeys: [queryKeys.candidate(ID)],
+          clearLocal: () => {},
+          refresh: () => {},
+        }),
+      {
+        wrapper: ({ children }) =>
+          createElement(QueryClientProvider, { client }, children),
+      },
+    );
+    return { client, me, hook };
+  }
+  it('retains ordinary-navigation publication and disposes its subscription', () => {
+    const { client, hook } = setup();
+    const cache = client.getQueryCache();
+    const original = cache.subscribe.bind(cache);
+    const stopped = vi.fn();
+    const subscribe = vi
+      .spyOn(cache, 'subscribe')
+      .mockImplementation((listener) => {
+        const stop = original(listener);
+        return () => {
+          stop();
+          stopped();
+        };
+      });
+    const capture = hook.result.current.captureMutation();
+    hook.unmount();
+    expect(capture.isCurrent()).toBe(false);
+    expect(capture.canPublish()).toBe(true);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    capture.dispose();
+    capture.dispose();
+    expect(stopped).toHaveBeenCalledTimes(1);
+    expect(capture.canPublish()).toBe(false);
+    client.clear();
+  });
+  it.each([
+    'actor',
+    'grants',
+    'missing',
+    'invalid',
+    'error',
+    'read',
+    'mfa',
+    'session',
+  ])('retires permanently after unmount on %s', (kind) => {
+    const { client, me, hook } = setup();
+    const capture = hook.result.current.captureMutation();
+    hook.unmount();
+    if (kind === 'actor')
+      client.setQueryData(queryKeys.me(), {
+        ...me,
+        user: { ...me.user, id: OTHER },
+      });
+    if (kind === 'grants')
+      client.setQueryData(queryKeys.me(), { ...me, grants: [] });
+    if (kind === 'missing') client.removeQueries({ queryKey: queryKeys.me() });
+    if (kind === 'invalid') client.setQueryData(queryKeys.me(), { user: {} });
+    if (kind === 'error')
+      client
+        .getQueryCache()
+        .find({ queryKey: queryKeys.me() })
+        ?.setState({ status: 'error', error: new Error('offline') });
+    if (['read', 'mfa', 'session'].includes(kind)) {
+      client.setQueryData(queryKeys.candidate(ID), card);
+      client
+        .getQueryCache()
+        .find({ queryKey: queryKeys.candidate(ID) })
+        ?.setState({
+          status: 'error',
+          error: new ApiError(
+            kind === 'session' ? 401 : 403,
+            kind === 'mfa'
+              ? 'MFA_REQUIRED'
+              : kind === 'session'
+                ? 'SESSION_EXPIRED'
+                : 'FORBIDDEN',
+          ),
+        });
+    }
+    client.setQueryData(queryKeys.me(), me);
+    client.setQueryData(queryKeys.candidate(ID), card);
+    expect(capture.canPublish()).toBe(false);
+    capture.dispose();
+    client.clear();
+  });
+  it.each(['actor', 'grants', 'unmount', 'live'])(
+    'gates the actual schema await with canonical %s authority',
+    async (kind) => {
+      const { client, me, hook } = setup();
+      const capture = hook.result.current.captureMutation();
+      const fetcher = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(Response.json(card));
+      vi.stubGlobal('fetch', fetcher);
+      try {
+        const request = formerEmployeeRequest(
+          ID,
+          { method: 'PUT', body: { expectedVersion: 1, leftOn: '2026-10-01' } },
+          capture.isCurrent,
+        );
+        act(() => {
+          if (kind === 'actor')
+            client.setQueryData(queryKeys.me(), {
+              ...me,
+              user: { ...me.user, id: OTHER },
+            });
+          if (kind === 'grants')
+            client.setQueryData(queryKeys.me(), { ...me, grants: [] });
+          if (kind === 'unmount') hook.unmount();
+        });
+        if (kind === 'live') await expect(request).resolves.toEqual(card);
+        else
+          await expect(request).rejects.toMatchObject({ name: 'AbortError' });
+        expect(fetcher).toHaveBeenCalledTimes(kind === 'live' ? 1 : 0);
+      } finally {
+        capture.dispose();
+        hook.unmount();
+        client.clear();
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+  it('fails closed when canonical me is unknown at capture', () => {
+    const { client, hook } = setup();
+    act(() => client.removeQueries({ queryKey: queryKeys.me() }));
+    const capture = hook.result.current.captureMutation();
+    expect(capture.canPublish()).toBe(false);
+    capture.dispose();
+    hook.unmount();
+    client.clear();
+  });
 });
