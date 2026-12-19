@@ -1,10 +1,17 @@
 'use client';
 
-import type { CandidateActionLifetimeProps } from './use-candidate-action-lifetime';
+import {
+  useCandidateActionLifetime,
+  type CandidateActionLifetimeProps,
+} from './use-candidate-action-lifetime';
+import {
+  MergeSelectionLifetime,
+  type MergeSelectionState,
+} from './use-merge-selection-lifetime';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useRef, useState, useLayoutEffect, useSyncExternalStore } from 'react';
 import { closeDeletedCandidateRead } from '@/components/candidates/use-candidate-card-access';
 import { SectionError } from '@/components/states/section-error';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -20,13 +27,13 @@ import {
 import { DATE_TIME } from '@/lib/format';
 import { candidateCardQuery } from '@/lib/queries/candidate-card';
 import { queryKeys } from '@/lib/query-keys';
-import { isSameActor } from '@/lib/same-actor';
+
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import {
   CANDIDATE_MERGE_REASON_MAX,
   type MergeCandidatesInput,
 } from '@/lib/schemas/candidate-merge';
-import type { Me } from '@/lib/schemas/me';
+
 import { serverTextLength } from '@/lib/text-length';
 import { toast } from '@/lib/toast';
 import { MergeCandidateSearch } from './merge-candidate-search';
@@ -39,27 +46,104 @@ const BLOCKING: readonly CandidateMergeFailure[] = [
 ];
 const OUTDATED: readonly CandidateMergeFailure[] = [...BLOCKING, 'stale'];
 
-export interface MergeCandidateDialogProps extends CandidateActionLifetimeProps {
+export interface MergeCandidateDialogProps extends Required<CandidateActionLifetimeProps> {
   candidate: CandidateCard;
   onClose: () => void;
   onMergedAway: (survivorId: string) => void;
   onCloseAutoFocus: (event: Event) => void;
 }
 
-export default function MergeCandidateDialog({
+export default function MergeCandidateDialog(props: MergeCandidateDialogProps) {
+  const client = useQueryClient();
+  const lifetime = useCandidateActionLifetime(props.opening, props.history);
+  const [selection] = useState(
+    () => new MergeSelectionLifetime(client, props.authority),
+  );
+  const selected = useSyncExternalStore(
+    selection.subscribe,
+    selection.snapshot,
+    selection.snapshot,
+  );
+  const [terminal, setTerminal] = useState<CandidateMergeFailure | null>(null);
+  const t = useTranslations('candidates.merge');
+  const common = useTranslations('common');
+  const matched =
+    props.opening === props.history.opening &&
+    props.opening.candidateId === props.candidate.id &&
+    props.opening.mode === 'merge' &&
+    props.opening.version === props.candidate.version &&
+    props.opening.createdAt !== undefined;
+  const failure =
+    terminal ??
+    lifetime.failure ??
+    (!matched
+      ? 'stale'
+      : selected.kind === 'retired'
+        ? selected.failure
+        : null);
+  if (selected.kind === 'retired' && terminal === null)
+    setTerminal(selected.failure);
+  useLayoutEffect(() => () => selection.dispose(), [selection]);
+  useLayoutEffect(() => {
+    if (failure !== null) selection.dispose();
+  }, [failure, selection]);
+  if (failure !== null)
+    return (
+      <ConfirmDialog
+        open
+        title={t('title')}
+        error={t(`error.${failure}`)}
+        confirmLabel={common('close')}
+        onConfirm={props.onClose}
+        onOpenChange={(open) => {
+          if (!open) props.onClose();
+        }}
+        onCloseAutoFocus={props.onCloseAutoFocus}
+      />
+    );
+  return (
+    <MergeCandidateForm
+      {...props}
+      selection={selection}
+      selected={selected}
+      semantic={lifetime.capture}
+      retire={(next) => setTerminal((previous) => previous ?? next)}
+    />
+  );
+}
+
+function MergeCandidateForm({
   candidate,
+  opening,
+  authority,
   onClose,
   onMergedAway,
   onCloseAutoFocus,
-}: MergeCandidateDialogProps) {
+  selection,
+  selected,
+  semantic,
+  retire,
+}: MergeCandidateDialogProps & {
+  selection: MergeSelectionLifetime;
+  selected: MergeSelectionState;
+  semantic: () => { isCurrent: () => boolean };
+  retire: (failure: CandidateMergeFailure) => void;
+}) {
   const t = useTranslations('candidates.merge');
   const format = useFormatter();
   const queryClient = useQueryClient();
   const { mountedRef, busyRef, tryLock } = useSubmissionLock();
-  const [otherId, setOtherId] = useState<string | null>(null);
+  const otherId = selected.kind === 'empty' ? null : selected.id;
+
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<CandidateMergeFailure | null>(null);
   const attempt = useRef<{ signature: string; key: string } | null>(null);
+  useLayoutEffect(
+    () => () => {
+      attempt.current = null;
+    },
+    [],
+  );
   const other = useQuery({
     ...candidateCardQuery(otherId ?? ''),
     enabled: otherId !== null,
@@ -67,7 +151,28 @@ export default function MergeCandidateDialog({
     gcTime: 0,
   });
   const second = otherId !== null ? other.data : undefined;
-  const sides = second?.canMerge ? mergeSides(candidate, second) : null;
+  const facts = selected.kind === 'ready' ? selected.facts : null;
+  const eligible =
+    facts &&
+    second &&
+    second.id === facts.id &&
+    second.version === facts.version &&
+    second.canMerge &&
+    Date.parse(second.createdAt ?? '') === Date.parse(facts.createdAt);
+  const sides = eligible
+    ? mergeSides(
+        {
+          ...candidate,
+          version: opening.version,
+          createdAt: new Date(opening.createdAt ?? '').toISOString(),
+        },
+        {
+          ...second,
+          version: facts.version,
+          createdAt: new Date(facts.createdAt).toISOString(),
+        },
+      )
+    : null;
   const blocked = failure !== null && BLOCKING.includes(failure);
 
   const release = () => {
@@ -86,35 +191,73 @@ export default function MergeCandidateDialog({
         ? attempt.current
         : { signature, key: crypto.randomUUID() };
     attempt.current = frozen;
-    const actorId = queryClient.getQueryData<Me>(queryKeys.me())?.user.id;
+    const active = authority.capture();
+    const retained = authority.captureMutation();
+    const intent = semantic();
+    const choice = selection.capture();
+    const current = () =>
+      mountedRef.current &&
+      active.isCurrent() &&
+      retained.isCurrent() &&
+      intent.isCurrent() &&
+      choice.isCurrent();
     const currentKey = queryKeys.candidate(candidate.id);
     const winnerId = body.intoCandidateId;
-    let survivor: CandidateCard;
     try {
+      if (!current()) return;
       await queryClient.cancelQueries({ queryKey: currentKey });
-      survivor = await mergeCandidateRequest(loserId, body, frozen.key);
-    } catch (error) {
-      const next = classifyCandidateMergeFailure(error);
-      if (isSessionLoss(error) || OUTDATED.includes(next))
-        for (const queryKey of [currentKey, queryKeys.candidate(otherCardId)])
-          queryClient.invalidateQueries({ queryKey }).catch(() => undefined);
-      if (mountedRef.current) setFailure(next);
+      if (!current()) return;
+      let survivor: CandidateCard;
+      try {
+        survivor = await mergeCandidateRequest(
+          loserId,
+          body,
+          frozen.key,
+          current,
+        );
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError')
+          return;
+        if (!current()) return;
+        const next = classifyCandidateMergeFailure(error);
+        if (
+          isSessionLoss(error) ||
+          OUTDATED.includes(next) ||
+          next === 'mfaRequired'
+        )
+          retire(isSessionLoss(error) ? 'forbidden' : next);
+        else setFailure(next);
+        if (isSessionLoss(error) || OUTDATED.includes(next))
+          for (const queryKey of [currentKey, queryKeys.candidate(otherCardId)])
+            queryClient.invalidateQueries({ queryKey }).catch(() => undefined);
+        return;
+      }
+      attempt.current = null;
+      const consistent = survivor.id.toLowerCase() === winnerId.toLowerCase();
+      const showSuccess = consistent && current();
+      if (
+        consistent &&
+        retained.canPublish() &&
+        intent.isCurrent() &&
+        choice.isCurrent()
+      )
+        queryClient.setQueryData(
+          candidateCardQuery(winnerId).queryKey,
+          survivor,
+        );
+      if (showSuccess && loserId === candidate.id) onMergedAway(winnerId);
+      closeDeletedCandidateRead(queryClient, loserId);
+      dropDeletedCandidate(queryClient, loserId);
+      queryClient
+        .invalidateQueries({ queryKey: queryKeys.candidate(winnerId) })
+        .catch(() => undefined);
+      if (showSuccess && loserId !== candidate.id) onClose();
+      if (showSuccess) toast.success(t('done'));
+      else if (!consistent && mountedRef.current) retire('stale');
+    } finally {
+      retained.dispose();
       release();
-      return;
     }
-    attempt.current = null;
-    const mounted = mountedRef.current;
-    const leaving = loserId === candidate.id;
-    queryClient.setQueryData(candidateCardQuery(winnerId).queryKey, survivor);
-    if (mounted && leaving) onMergedAway(winnerId);
-    closeDeletedCandidateRead(queryClient, loserId);
-    dropDeletedCandidate(queryClient, loserId);
-    queryClient
-      .invalidateQueries({ queryKey: queryKeys.candidate(winnerId) })
-      .catch(() => undefined);
-    if (mounted && !leaving) onClose();
-    if (mounted || (actorId && (await isSameActor(actorId))))
-      toast.success(t('done'));
   };
 
   const submit = (reason: string) => {
@@ -202,7 +345,12 @@ export default function MergeCandidateDialog({
         selectedId={otherId}
         disabled={pending}
         onSelect={(id) => {
-          setOtherId(id);
+          if (
+            !mountedRef.current ||
+            selection.select(id, selected.token) === null
+          )
+            return;
+          attempt.current = null;
           setFailure(null);
         }}
       />

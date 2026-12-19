@@ -1,8 +1,12 @@
+import { CandidateActionHistory } from '@/components/candidates/candidate-action-opening';
+import { useCandidateCardAccess } from '@/components/candidates/use-candidate-card-access';
+import { meSchema } from '@/lib/schemas/me';
+import { queryKeys } from '@/lib/query-keys';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import { createElement } from 'react';
+import { createElement, useLayoutEffect, useState } from 'react';
 import {
   afterEach,
   beforeAll,
@@ -118,6 +122,58 @@ const calls = (suffix: string) =>
 const merges = () => calls('/merge');
 
 function mount(current = card()) {
+  client.setQueryData(queryKeys.candidate(HERE), current);
+  const me = meSchema.parse({
+    user: {
+      id: VERTICAL,
+      email: 'viewer@demo',
+      fullName: 'Viewer',
+      timezone: 'UTC',
+    },
+    roles: [],
+    grants: [
+      {
+        permission: 'candidate.read',
+        scope: 'GLOBAL',
+        stage: null,
+        verticalIds: null,
+      },
+    ],
+    mfaRequired: false,
+  });
+  client.setQueryData(queryKeys.me(), me);
+  const opening = {
+    candidateId: HERE,
+    version: current.version,
+    mode: 'merge' as const,
+    allowed: true,
+    formerEmployee: current.formerEmployee,
+    createdAt: current.createdAt,
+    token: crypto.randomUUID(),
+  };
+  const history = new CandidateActionHistory(client, opening);
+  function Fixture() {
+    const [closed, setClosed] = useState(false);
+    const authority = useCandidateCardAccess({
+      candidateId: HERE,
+      grants: me.grants,
+      readKeys: [queryKeys.candidate(HERE)],
+      clearLocal: () => setClosed(true),
+      refresh: () => {},
+    });
+    useLayoutEffect(() => () => history.dispose(), []);
+    return closed
+      ? null
+      : createElement(MergeCandidateDialog, {
+          candidate: current,
+          opening,
+          history,
+          authority,
+          onClose,
+          onMergedAway,
+          onCloseAutoFocus: () => undefined,
+        });
+  }
   return render(
     createElement(QueryClientProvider, {
       client,
@@ -125,12 +181,7 @@ function mount(current = card()) {
         locale: 'uk',
         timeZone: 'Europe/Kyiv',
         messages: candidatesClientMessages(messages),
-        children: createElement(MergeCandidateDialog, {
-          candidate: current,
-          onClose,
-          onMergedAway,
-          onCloseAutoFocus: () => undefined,
-        }),
+        children: createElement(Fixture),
       }),
     }),
   );
@@ -340,7 +391,12 @@ describe('merge dialog [STORY-CAND-02-3, CAND-02]', () => {
       await screen.findByText(text);
       expect(onClose).not.toHaveBeenCalled();
       expect(onMergedAway).not.toHaveBeenCalled();
-      expect(reason()).toHaveProperty('value', 'Той самий кандидат');
+      expect(
+        screen.queryByRole('textbox', { name: new RegExp(copy.reason) }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('button', { name: messages.common.close }),
+      ).toBeDefined();
     },
     20_000,
   );
@@ -358,4 +414,210 @@ describe('merge dialog [STORY-CAND-02-3, CAND-02]', () => {
     await screen.findByText(copy.error.forbidden);
     expect(screen.queryByText(copy.stays)).toBeNull();
   }, 20_000);
+});
+
+it('blocks a held cancel after merge dismissal', async () => {
+  respond(other());
+  const view = mount();
+  await fill();
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  vi.spyOn(client, 'cancelQueries').mockImplementationOnce(() => held);
+  await confirm();
+  view.unmount();
+  await act(async () => {
+    release();
+    await held;
+  });
+  expect(merges()).toHaveLength(0);
+});
+it('never publishes held old-actor winner PII after A-B-A retirement', async () => {
+  let release = (response: Response) => {
+    void response;
+  };
+  const held = new Promise<Response>((done) => {
+    release = done;
+  });
+  respond(other(), [() => held]);
+  mount();
+  await fill();
+  await confirm();
+  await waitFor(() => expect(merges()).toHaveLength(1));
+  const me = meSchema.parse(client.getQueryData(queryKeys.me()));
+  act(() => {
+    client.setQueryData(queryKeys.me(), {
+      ...me,
+      user: { ...me.user, id: HERE },
+    });
+    client.setQueryData(queryKeys.me(), me);
+  });
+  const privatePublications: unknown[] = [];
+  const stop = client.getQueryCache().subscribe((event) => {
+    if (
+      event.query.queryHash === JSON.stringify(queryKeys.candidate(OTHER)) &&
+      event.query.state.data &&
+      typeof event.query.state.data === 'object' &&
+      'fullName' in event.query.state.data &&
+      event.query.state.data.fullName === 'PRIVATE OLD ACTOR WINNER'
+    )
+      privatePublications.push(event.query.state.data);
+  });
+  await act(async () => {
+    release(Response.json(other({ fullName: 'PRIVATE OLD ACTOR WINNER' })));
+    await held;
+  });
+  await waitFor(() =>
+    expect(client.getQueryData(queryKeys.candidate(OTHER))).toBeUndefined(),
+  );
+  expect(privatePublications).toEqual([]);
+  stop();
+  expect(onMergedAway).not.toHaveBeenCalled();
+  expect(toasts.success).not.toHaveBeenCalled();
+});
+
+it.each(['version', 'capability', 'ordering'])(
+  'retires second %s transient after typing',
+  async (kind) => {
+    respond(other());
+    mount();
+    await fill();
+    act(() => {
+      client.setQueryData(
+        queryKeys.candidate(OTHER),
+        other(
+          kind === 'version'
+            ? { version: 8 }
+            : kind === 'capability'
+              ? { canMerge: false }
+              : { createdAt: NEW },
+        ),
+      );
+      client.setQueryData(queryKeys.candidate(OTHER), other());
+    });
+    await screen.findByText(
+      kind === 'capability' ? copy.error.forbidden : copy.error.stale,
+    );
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(
+      screen.queryByRole('textbox', { name: new RegExp(copy.reason) }),
+    ).toBeNull();
+    expect(merges()).toHaveLength(0);
+  },
+);
+it.each(['version', 'capability', 'ordering'])(
+  'retires current %s transient after typing',
+  async (kind) => {
+    respond(other());
+    mount();
+    await fill();
+    act(() => {
+      client.setQueryData(
+        queryKeys.candidate(HERE),
+        card(
+          kind === 'version'
+            ? { version: 5 }
+            : kind === 'capability'
+              ? { canMerge: false }
+              : { createdAt: OLD },
+        ),
+      );
+      client.setQueryData(queryKeys.candidate(HERE), card());
+    });
+    await screen.findByText(copy.error.stale);
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(merges()).toHaveLength(0);
+  },
+);
+it('keeps reason on benign selected canonical refresh', async () => {
+  respond(other());
+  mount();
+  await fill();
+  act(() => client.setQueryData(queryKeys.candidate(OTHER), other()));
+  expect(reason()).toHaveProperty('value', 'Той самий кандидат');
+});
+it.each(['grants', 'navigation'])(
+  'retains loser cleanup without late UI after held %s response',
+  async (kind) => {
+    let release = (response: Response) => {
+      void response;
+    };
+    const held = new Promise<Response>((done) => {
+      release = done;
+    });
+    respond(other(), [() => held]);
+    const view = mount();
+    await fill();
+    await confirm();
+    await waitFor(() => expect(merges()).toHaveLength(1));
+    if (kind === 'navigation') view.unmount();
+    else {
+      const me = meSchema.parse(client.getQueryData(queryKeys.me()));
+      act(() => {
+        client.setQueryData(queryKeys.me(), { ...me, grants: [] });
+        client.setQueryData(queryKeys.me(), me);
+      });
+    }
+    const invalidated = vi.spyOn(client, 'invalidateQueries');
+    await act(async () => {
+      release(Response.json(other({ fullName: 'PRIVATE LATE WINNER' })));
+      await held;
+    });
+    await waitFor(() =>
+      expect(invalidated).toHaveBeenCalledWith({
+        queryKey: queryKeys.candidate(OTHER),
+      }),
+    );
+    expect(client.getQueryData(queryKeys.candidate(HERE))).toBeUndefined();
+    expect(onMergedAway).not.toHaveBeenCalled();
+    expect(toasts.success).not.toHaveBeenCalled();
+  },
+);
+
+it.each(['actor', 'grants', 'selection'])(
+  'blocks a held merge cancel after %s retirement',
+  async (kind) => {
+    respond(other());
+    mount();
+    await fill();
+    let release = () => {};
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    vi.spyOn(client, 'cancelQueries').mockImplementationOnce(() => held);
+    await confirm();
+    act(() => {
+      if (kind === 'selection')
+        client.setQueryData(queryKeys.candidate(OTHER), other({ version: 8 }));
+      else {
+        const me = meSchema.parse(client.getQueryData(queryKeys.me()));
+        client.setQueryData(
+          queryKeys.me(),
+          kind === 'actor'
+            ? { ...me, user: { ...me.user, id: HERE } }
+            : { ...me, grants: [] },
+        );
+      }
+    });
+    await act(async () => {
+      release();
+      await held;
+    });
+    expect(merges()).toHaveLength(0);
+  },
+);
+it('submits one frozen merge when the confirm button is activated with Enter', async () => {
+  respond(other());
+  mount();
+  await fill();
+  const button = screen.getByRole('button', { name: copy.confirm });
+  button.focus();
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => expect(merges()).toHaveLength(1));
+  expect(merges()[0]?.body).toMatchObject({
+    expectedVersion: 4,
+    intoExpectedVersion: 7,
+    intoCandidateId: OTHER,
+  });
 });

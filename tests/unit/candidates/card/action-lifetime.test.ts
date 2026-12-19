@@ -235,3 +235,41 @@ it('cleans StrictMode observer retries without orphaning the retained history', 
   history.dispose();
   expect(active).toBe(0);
 });
+
+it('keeps frozen current merge ordering sticky across restoration', () => {
+  const client = new QueryClient();
+  clients.push(client);
+  const initial = { ...card, createdAt: '2026-10-01T08:00:00.000Z' };
+  client.setQueryData(queryKeys.candidate(ID), initial);
+  const history = new CandidateActionHistory(client, {
+    ...opening,
+    mode: 'merge',
+    createdAt: initial.createdAt,
+  });
+  client.setQueryData(queryKeys.candidate(ID), {
+    ...initial,
+    createdAt: '2026-09-01T08:00:00.000Z',
+  });
+  client.setQueryData(queryKeys.candidate(ID), initial);
+  expect(history.snapshot()).toBe('stale');
+  history.dispose();
+});
+it('accepts equal merge instants across timestamp representations and rejects missing order', () => {
+  const client = new QueryClient();
+  clients.push(client);
+  const initial = { ...card, createdAt: '2026-10-01T08:00:00.000Z' };
+  client.setQueryData(queryKeys.candidate(ID), initial);
+  const history = new CandidateActionHistory(client, {
+    ...opening,
+    mode: 'merge',
+    createdAt: initial.createdAt,
+  });
+  client.setQueryData(queryKeys.candidate(ID), {
+    ...initial,
+    createdAt: '2026-10-01T10:00:00+02:00',
+  });
+  expect(history.snapshot()).toBeNull();
+  client.setQueryData(queryKeys.candidate(ID), card);
+  expect(history.snapshot()).toBe('stale');
+  history.dispose();
+});

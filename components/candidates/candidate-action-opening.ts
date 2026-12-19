@@ -8,6 +8,7 @@ type OpeningFacts = {
   token: string;
   allowed: boolean;
   formerEmployee: boolean | undefined;
+  createdAt?: string | undefined;
 };
 export type CandidateActionOpening = {
   [Mode in 'set' | 'clear' | 'merge']: OpeningFacts & { mode: Mode };
@@ -67,6 +68,17 @@ export class CandidateActionHistory {
     const id = 'id' in data ? data.id : undefined;
     const version = 'version' in data ? data.version : undefined;
     const former = 'formerEmployee' in data ? data.formerEmployee : undefined;
+    const created = 'createdAt' in data ? data.createdAt : undefined;
+    if (
+      this.opening.mode === 'merge' &&
+      (typeof created !== 'string' ||
+        !this.opening.createdAt ||
+        !Number.isFinite(Date.parse(created)) ||
+        Date.parse(created) !== Date.parse(this.opening.createdAt))
+    ) {
+      this.retire('stale');
+      return;
+    }
     const allowed =
       this.opening.mode === 'merge'
         ? 'canMerge' in data

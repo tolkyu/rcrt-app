@@ -260,6 +260,7 @@ function CandidateCardBody({
       mode,
       allowed,
       formerEmployee: data.formerEmployee,
+      ...(mode === 'merge' ? { createdAt: data.createdAt } : {}),
       token: crypto.randomUUID(),
     };
     historyRef.current?.dispose();
@@ -399,28 +400,30 @@ function CandidateCardBody({
           />
         </LazyDialog>
       )}
-      <LazyDialog
-        open={opening?.mode === 'merge'}
-        failedMessage={tMerge('loadFailed')}
-        onFailed={() => closeOpening(opening?.token)}
-      >
-        <MergeCandidateDialog
-          key={opening?.token}
-          opening={opening ?? undefined}
-          history={openingHistory ?? undefined}
-          authority={access}
-          candidate={data}
-          onClose={() => closeOpening(opening?.token)}
-          onMergedAway={(survivorId) => {
-            setLeft(true);
-            onMerged(survivorId);
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            focusCardAction(root.current, 'merge');
-          }}
-        />
-      </LazyDialog>
+      {opening?.mode === 'merge' && openingHistory && (
+        <LazyDialog
+          open
+          failedMessage={tMerge('loadFailed')}
+          onFailed={() => closeOpening(opening?.token)}
+        >
+          <MergeCandidateDialog
+            key={opening?.token}
+            opening={opening}
+            history={openingHistory}
+            authority={access}
+            candidate={data}
+            onClose={() => closeOpening(opening?.token)}
+            onMergedAway={(survivorId) => {
+              setLeft(true);
+              onMerged(survivorId);
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              focusCardAction(root.current, 'merge');
+            }}
+          />
+        </LazyDialog>
+      )}
       <LazyDialog
         open={deleting}
         failedMessage={tDelete('loadFailed')}
