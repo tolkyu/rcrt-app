@@ -1,3 +1,4 @@
+import { captureCandidateMutation } from '@/components/candidates/candidate-mutation-capture';
 import {
   type QueryClient,
   QueryClientProvider,
@@ -862,7 +863,9 @@ describe('retained candidate mutation authority', () => {
           stopped();
         };
       });
-    const capture = hook.result.current.captureMutation();
+    const capture = hook.result.current.captureMutation(
+      captureCandidateMutation,
+    );
     hook.unmount();
     expect(capture.isCurrent()).toBe(false);
     expect(capture.canPublish()).toBe(true);
@@ -884,7 +887,9 @@ describe('retained candidate mutation authority', () => {
     'session',
   ])('retires permanently after unmount on %s', (kind) => {
     const { client, me, hook } = setup();
-    const capture = hook.result.current.captureMutation();
+    const capture = hook.result.current.captureMutation(
+      captureCandidateMutation,
+    );
     hook.unmount();
     if (kind === 'actor')
       client.setQueryData(queryKeys.me(), {
@@ -927,7 +932,9 @@ describe('retained candidate mutation authority', () => {
     'gates the actual schema await with canonical %s authority',
     async (kind) => {
       const { client, me, hook } = setup();
-      const capture = hook.result.current.captureMutation();
+      const capture = hook.result.current.captureMutation(
+        captureCandidateMutation,
+      );
       const fetcher = vi
         .fn<typeof fetch>()
         .mockResolvedValue(Response.json(card));
@@ -963,7 +970,9 @@ describe('retained candidate mutation authority', () => {
   it('fails closed when canonical me is unknown at capture', () => {
     const { client, hook } = setup();
     act(() => client.removeQueries({ queryKey: queryKeys.me() }));
-    const capture = hook.result.current.captureMutation();
+    const capture = hook.result.current.captureMutation(
+      captureCandidateMutation,
+    );
     expect(capture.canPublish()).toBe(false);
     capture.dispose();
     hook.unmount();

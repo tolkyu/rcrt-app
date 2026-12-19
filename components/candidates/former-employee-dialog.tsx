@@ -1,5 +1,6 @@
 'use client';
 
+import { captureCandidateMutation } from './candidate-mutation-capture';
 import {
   useCandidateActionLifetime,
   type CandidateActionLifetimeProps,
@@ -113,7 +114,7 @@ function FormerEmployeeForm({
 
   const run = async (change: FormerEmployeeChange) => {
     const active = authority.capture();
-    const retained = authority.captureMutation();
+    const retained = authority.captureMutation(captureCandidateMutation);
     const intent = semantic();
     const current = () =>
       mountedRef.current &&

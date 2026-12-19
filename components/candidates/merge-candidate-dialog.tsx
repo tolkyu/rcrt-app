@@ -1,5 +1,6 @@
 'use client';
 
+import { captureCandidateMutation } from './candidate-mutation-capture';
 import {
   useCandidateActionLifetime,
   type CandidateActionLifetimeProps,
@@ -192,7 +193,7 @@ function MergeCandidateForm({
         : { signature, key: crypto.randomUUID() };
     attempt.current = frozen;
     const active = authority.capture();
-    const retained = authority.captureMutation();
+    const retained = authority.captureMutation(captureCandidateMutation);
     const intent = semantic();
     const choice = selection.capture();
     const current = () =>

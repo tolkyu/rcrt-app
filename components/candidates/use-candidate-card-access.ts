@@ -110,6 +110,24 @@ const actorStamp = (value: unknown): string | null => {
   return JSON.stringify([value.user.id, grantStamp(grants)]);
 };
 
+export type CandidateMutationCapture = {
+  isCurrent: () => boolean;
+  canPublish: () => boolean;
+  dispose: () => void;
+};
+export type CandidateMutationContext = {
+  client: QueryClient;
+  root: QueryKey;
+  active: Pick<CandidateMutationCapture, 'isCurrent'>;
+  actorStamp: typeof actorStamp;
+  denialOf: typeof denialOf;
+  isClosed: () => boolean;
+  owned: (key: QueryKey) => boolean;
+};
+export type CandidateMutationFactory = (
+  context: CandidateMutationContext,
+) => CandidateMutationCapture;
+
 class ReadScope {
   private active = false;
   private generation = 0;
@@ -166,60 +184,17 @@ class ReadScope {
         stamp === this.committed,
     };
   }
-  captureMutation(stamp: string) {
-    const active = this.capture(stamp);
-    const cache = this.client.getQueryCache();
-    const meKey = hashKey(queryKeys.me());
-    const baseline = actorStamp(this.client.getQueryData(queryKeys.me()));
-    let retired = !active.isCurrent() || baseline === null;
-    let disposed = false;
-    const scan = () => {
-      if (disposed || retired) return;
-      const me = this.client.getQueryState(queryKeys.me());
-      if (
-        !me ||
-        me.status === 'error' ||
-        actorStamp(me.data) !== baseline ||
-        this.closed ||
-        closedClients.get(this.client)?.has(this.id)
-      ) {
-        retired = true;
-        return;
-      }
-      for (const query of cache.findAll({ queryKey: this.root })) {
-        if (query.state.status === 'error' && denialOf(query.state.error)) {
-          retired = true;
-          return;
-        }
-      }
-    };
-    const stop = cache.subscribe((event) => {
-      if (disposed || retired) return;
-      if (
-        event.type === 'updated' &&
-        cache.get(event.query.queryHash) !== event.query
-      )
-        return;
-      if (isSessionLoss(event.query.state.error)) retired = true;
-      if (event.query.queryHash === meKey || this.owned(event.query.queryKey))
-        scan();
+  captureMutation(stamp: string, factory: CandidateMutationFactory) {
+    return factory({
+      client: this.client,
+      root: this.root,
+      active: this.capture(stamp),
+      actorStamp,
+      denialOf,
+      isClosed: () =>
+        Boolean(this.closed || closedClients.get(this.client)?.has(this.id)),
+      owned: (key) => this.owned(key),
     });
-    scan();
-    return {
-      isCurrent: () => {
-        scan();
-        return !disposed && !retired && active.isCurrent();
-      },
-      canPublish: () => {
-        scan();
-        return !disposed && !retired;
-      },
-      dispose: () => {
-        if (disposed) return;
-        disposed = true;
-        stop();
-      },
-    };
   }
   private update(state: CandidateCardAccessState, force = false) {
     if (!force && JSON.stringify(state) === JSON.stringify(this.state)) return;
@@ -479,6 +454,7 @@ export function useReadAccess(root: QueryKey, options: ReadOptions) {
     state,
     enabled: scope.enabled,
     capture: () => scope.capture(stamp),
-    captureMutation: () => scope.captureMutation(stamp),
+    captureMutation: (factory: CandidateMutationFactory) =>
+      scope.captureMutation(stamp, factory),
   };
 }

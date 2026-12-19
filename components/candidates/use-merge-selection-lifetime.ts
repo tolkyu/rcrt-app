@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import { captureCandidateMutation } from './candidate-mutation-capture';
 import { hashKey, type QueryClient } from '@tanstack/react-query';
 import { ApiError, isSessionLoss } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
@@ -126,7 +127,7 @@ export class MergeSelectionLifetime {
     this.state =
       id === null ? { kind: 'empty', token } : { kind: 'pending', id, token };
     if (id !== null) {
-      this.authority = this.access.captureMutation();
+      this.authority = this.access.captureMutation(captureCandidateMutation);
       const cache = this.client.getQueryCache();
       const hash = hashKey(queryKeys.candidate(id));
       this.stop = cache.subscribe((event) => {
