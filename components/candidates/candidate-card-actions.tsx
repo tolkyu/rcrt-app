@@ -1,21 +1,12 @@
 'use client';
 
-import {
-  ArrowRightLeft,
-  Merge,
-  Share2,
-  Trash2,
-  UserCheck,
-  UserMinus,
-  UserPlus,
-  type LucideIcon,
-} from 'lucide-react';
+import { Ellipsis, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
-import { RowActionsMenu } from '@/components/ui/row-actions-menu';
+import { DeferredMenu, useDeferredMenu } from '@/components/ui/deferred-menu';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
-import type { Ref } from 'react';
+import { lazy, useState, type Ref, type ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
 export type CardDialog =
@@ -38,7 +29,6 @@ export function focusCardAction(root: HTMLElement | null, dialog: CardDialog) {
 interface DialogAction {
   id: CardDialog;
   label: string;
-  icon: LucideIcon;
   variant: 'outline' | 'destructive-soft';
 }
 
@@ -60,33 +50,22 @@ export function CandidateCardActions({
     allowed: boolean,
     id: CardDialog,
     label: string,
-    icon: LucideIcon,
     variant: DialogAction['variant'] = 'outline',
-  ): DialogAction | null => (allowed ? { id, label, icon, variant } : null);
-  const add = action(card.canAddToVacancy, 'add', t('addToVacancy'), UserPlus);
-  const transfer = action(
-    card.canTransfer,
-    'transfer',
-    t('transfer'),
-    ArrowRightLeft,
-  );
+  ): DialogAction | null => (allowed ? { id, label, variant } : null);
+  const add = action(card.canAddToVacancy, 'add', t('addToVacancy'));
+  const transfer = action(card.canTransfer, 'transfer', t('transfer'));
   const remove = action(
     card.canDelete,
     'delete',
     t('delete'),
-    Trash2,
     'destructive-soft',
   );
-  const rare = [
-    action(
-      card.canSetFormerEmployee && card.formerEmployee === false,
-      'former',
-      t('setFormerEmployee'),
-      UserMinus,
-    ),
-    action(card.canClearFormerEmployee, 'unflag', t('clearFlag'), UserCheck),
-    action(card.canMerge, 'merge', t('merge'), Merge),
-  ].filter((item) => item !== null);
+  const rare: CardMenuAction[] = [];
+  if (card.canSetFormerEmployee && card.formerEmployee === false)
+    rare.push({ id: 'former', variant: 'outline' });
+  if (card.canClearFormerEmployee)
+    rare.push({ id: 'unflag', variant: 'outline' });
+  if (card.canMerge) rare.push({ id: 'merge', variant: 'outline' });
   const inline = [add, transfer, remove].filter((item) => item !== null);
   const primary = card.canEdit ? null : (inline[0]?.id ?? null);
   const collapsed =
@@ -99,22 +78,18 @@ export function CandidateCardActions({
     ...collapsed.filter((item) => item.id === 'delete'),
   ];
   const menu = (
-    actions: readonly DialogAction[],
+    actions: readonly CardMenuAction[],
     className: string,
     showLabel: boolean,
   ) =>
     actions.length > 0 && (
       <span data-card-more className={className}>
-        <RowActionsMenu
+        <CardMoreTrigger
+          key={actions.map((item) => item.id).join(':')}
           showLabel={showLabel}
           label={t('more')}
-          actions={actions.map((item) => ({
-            id: item.id,
-            label: item.label,
-            icon: item.icon,
-            destructive: item.variant === 'destructive-soft',
-            onSelect: () => onOpen(item.id),
-          }))}
+          actions={actions}
+          onOpen={onOpen}
         />
       </span>
     );
@@ -159,5 +134,76 @@ export function CandidateCardActions({
       {menu(onPhone, 'md:hidden', true)}
       {menu(rare, 'max-md:hidden [&>button]:size-11', false)}
     </>
+  );
+}
+
+export type CardMenuAction = Pick<DialogAction, 'id' | 'variant'>;
+const loadMenu = () => import('./candidate-card-more-menu');
+const CardMoreContent = lazy(loadMenu);
+function CardMoreTrigger({
+  label,
+  showLabel,
+  actions,
+  onOpen,
+}: {
+  label: string;
+  showLabel: boolean;
+  actions: readonly CardMenuAction[];
+  onOpen: (dialog: CardDialog) => void;
+}) {
+  const menu = useDeferredMenu(loadMenu);
+  const [dismissed, setDismissed] = useState(false);
+  const trigger = (props: ComponentProps<'button'>) => (
+    <Button
+      type="button"
+      {...(showLabel
+        ? { variant: 'outline' as const, className: 'h-11' }
+        : {
+            variant: 'ghost' as const,
+            size: 'icon-sm' as const,
+            'aria-label': label,
+            className: 'text-muted-foreground pointer-coarse:size-11',
+          })}
+      data-slot="row-actions-trigger"
+      {...props}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') setDismissed(true);
+        else {
+          if (['Enter', ' ', 'ArrowDown'].includes(event.key))
+            setDismissed(false);
+          props.onKeyDown?.(event);
+        }
+      }}
+      onPointerDown={(event) => {
+        if (event.button === 0 && !event.ctrlKey) setDismissed(false);
+        props.onPointerDown?.(event);
+      }}
+      onBlur={(event) => {
+        if (!(
+          event.relatedTarget instanceof Element &&
+          event.relatedTarget.closest('[role="menu"]')
+        ))
+          setDismissed(true);
+      }}
+    >
+      <Ellipsis aria-hidden="true" />
+      {showLabel && label}
+    </Button>
+  );
+  return (
+    <DeferredMenu
+      menu={{ ...menu, openedBy: dismissed ? null : menu.openedBy }}
+      trigger={trigger}
+    >
+      {(openedBy, menuTrigger) => (
+        <CardMoreContent
+          trigger={menuTrigger}
+          openedBy={openedBy}
+          actions={actions}
+          onOpen={onOpen}
+          align={showLabel ? 'start' : 'end'}
+        />
+      )}
+    </DeferredMenu>
   );
 }

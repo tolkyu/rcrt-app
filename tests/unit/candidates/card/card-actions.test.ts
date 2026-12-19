@@ -1,4 +1,11 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +13,12 @@ import { CandidateCardActions } from '@/components/candidates/candidate-card-act
 import { candidatesClientMessages } from '@/lib/i18n/candidates-messages';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import messages from '../../../../messages/uk.json' with { type: 'json' };
+
+const failedChunk = vi.hoisted(() => ({ attempts: 0 }));
+vi.mock('@/components/candidates/candidate-card-more-menu', () => {
+  failedChunk.attempts += 1;
+  throw new Error('Controlled menu chunk failure');
+});
 
 type Flag =
   | 'canEdit'
@@ -97,4 +110,37 @@ describe('rare card actions [CAND-05, CAND-02, D66]', () => {
     const { container } = show('canEdit');
     expect(menus(container)).toEqual([]);
   });
+});
+
+it('keeps a focusable trigger after chunk failure and reloads on the next activation', async () => {
+  const view = show('canEdit', 'canMerge');
+  const button = view.container.querySelector('[data-card-more] button');
+  if (!(button instanceof HTMLButtonElement))
+    throw new Error('Missing menu trigger');
+  fireEvent.keyDown(button, { key: 'Enter' });
+  await waitFor(() => expect(failedChunk.attempts).toBe(1));
+  await act(async () => {
+    await new Promise((done) => setTimeout(done, 0));
+  });
+  const fallback = view.container.querySelector('[data-card-more] button');
+  if (!(fallback instanceof HTMLButtonElement))
+    throw new Error('Missing fallback');
+  fallback.focus();
+  expect(document.activeElement).toBe(fallback);
+  const reload = vi.fn();
+  const original = window;
+  vi.stubGlobal(
+    'window',
+    new Proxy(original, {
+      get: (target, key) =>
+        key === 'location' ? { reload } : Reflect.get(target, key, target),
+    }),
+  );
+  try {
+    fireEvent.keyDown(fallback, { key: 'Enter' });
+    expect(reload).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  expect(screen.queryByRole('menu')).toBeNull();
 });
