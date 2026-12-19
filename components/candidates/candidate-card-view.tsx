@@ -378,25 +378,27 @@ function CandidateCardBody({
           }}
         />
       </LazyDialog>
-      <LazyDialog
-        open={opening !== null && opening.mode !== 'merge'}
-        failedMessage={tFormer('loadFailed')}
-        onFailed={() => closeOpening(opening?.token)}
-      >
-        <FormerEmployeeDialog
-          key={opening?.token}
-          opening={opening ?? undefined}
-          history={openingHistory ?? undefined}
-          authority={access}
-          mode={opening?.mode === 'clear' ? 'clear' : 'set'}
-          candidate={data}
-          onClose={() => closeOpening(opening?.token)}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            focusCardAction(root.current, flagOpener.current);
-          }}
-        />
-      </LazyDialog>
+      {opening && opening.mode !== 'merge' && openingHistory && (
+        <LazyDialog
+          open
+          failedMessage={tFormer('loadFailed')}
+          onFailed={() => closeOpening(opening?.token)}
+        >
+          <FormerEmployeeDialog
+            key={opening?.token}
+            opening={opening}
+            history={openingHistory}
+            authority={access}
+            mode={opening?.mode === 'clear' ? 'clear' : 'set'}
+            candidate={data}
+            onClose={() => closeOpening(opening?.token)}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              focusCardAction(root.current, flagOpener.current);
+            }}
+          />
+        </LazyDialog>
+      )}
       <LazyDialog
         open={opening?.mode === 'merge'}
         failedMessage={tMerge('loadFailed')}

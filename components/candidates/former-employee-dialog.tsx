@@ -1,6 +1,9 @@
 'use client';
 
-import type { CandidateActionLifetimeProps } from './use-candidate-action-lifetime';
+import {
+  useCandidateActionLifetime,
+  type CandidateActionLifetimeProps,
+} from './use-candidate-action-lifetime';
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
@@ -9,7 +12,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { useSubmissionLock } from '@/components/vacancies/use-submission-lock';
-import { isSessionLoss } from '@/lib/api-client';
+import { apiRequest, isSessionLoss } from '@/lib/api-client';
 import {
   classifyFormerEmployeeFailure,
   formerEmployeeRequest,
@@ -18,15 +21,15 @@ import {
 } from '@/lib/candidate-flag-request';
 import { CONSENT_DATE_MIN } from '@/lib/candidate-options';
 import { kyivDate } from '@/lib/kyiv-date';
-import {
-  candidateCardQuery,
-  requestCandidateCard,
-} from '@/lib/queries/candidate-card';
+import { candidateCardQuery } from '@/lib/queries/candidate-card';
 import { queryKeys } from '@/lib/query-keys';
-import { isSameActor } from '@/lib/same-actor';
-import type { CandidateCard } from '@/lib/schemas/candidate-card';
+
+import {
+  candidateCardSchema,
+  type CandidateCard,
+} from '@/lib/schemas/candidate-card';
 import { CANDIDATE_FLAG_REASON_MAX } from '@/lib/schemas/candidate-flag';
-import type { Me } from '@/lib/schemas/me';
+
 import { serverTextLength } from '@/lib/text-length';
 import { toast } from '@/lib/toast';
 
@@ -37,19 +40,60 @@ const BLOCKING: readonly FormerEmployeeFailure[] = [
 ];
 const OUTDATED: readonly FormerEmployeeFailure[] = [...BLOCKING, 'stale'];
 
-export interface FormerEmployeeDialogProps extends CandidateActionLifetimeProps {
+export interface FormerEmployeeDialogProps extends Required<CandidateActionLifetimeProps> {
   mode: 'set' | 'clear';
   candidate: { id: string; fullName: string; version: number };
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
 }
 
-export default function FormerEmployeeDialog({
+export default function FormerEmployeeDialog(props: FormerEmployeeDialogProps) {
+  const lifetime = useCandidateActionLifetime(props.opening, props.history);
+  const [terminal, setTerminal] = useState<FormerEmployeeFailure | null>(null);
+  const t = useTranslations('candidates.former');
+  const common = useTranslations('common');
+  const matched =
+    props.opening === props.history.opening &&
+    props.opening.candidateId === props.candidate.id &&
+    props.opening.version === props.candidate.version &&
+    props.opening.mode === props.mode;
+  const failure = terminal ?? lifetime.failure ?? (!matched ? 'stale' : null);
+  if (failure !== null)
+    return (
+      <ConfirmDialog
+        open
+        title={t(`${props.mode}.title`)}
+        error={t(`error.${failure}`)}
+        confirmLabel={common('close')}
+        onConfirm={props.onClose}
+        onOpenChange={(open) => {
+          if (!open) props.onClose();
+        }}
+        onCloseAutoFocus={props.onCloseAutoFocus}
+      />
+    );
+  return (
+    <FormerEmployeeForm
+      {...props}
+      semantic={lifetime.capture}
+      retire={(next) => setTerminal((previous) => previous ?? next)}
+    />
+  );
+}
+
+function FormerEmployeeForm({
   mode,
   candidate,
+  opening,
+  authority,
   onClose,
   onCloseAutoFocus,
-}: FormerEmployeeDialogProps) {
+  semantic,
+  retire,
+}: FormerEmployeeDialogProps & {
+  semantic: () => { isCurrent: () => boolean };
+  retire: (failure: FormerEmployeeFailure) => void;
+}) {
   const t = useTranslations('candidates.former');
   const queryClient = useQueryClient();
   const { mountedRef, busyRef, tryLock } = useSubmissionLock();
@@ -67,53 +111,97 @@ export default function FormerEmployeeDialog({
     if (mountedRef.current) setPending(false);
   };
 
-  const alreadyStored = (change: FormerEmployeeChange) =>
-    requestCandidateCard(candidate.id).then(
-      (card) => {
-        const stored =
-          change.method === 'PUT'
-            ? card.formerEmployee === true &&
-              card.formerEmployeeLeftOn === change.body.leftOn
-            : card.formerEmployee === false;
-        return stored ? card : null;
-      },
-      () => null,
-    );
-
   const run = async (change: FormerEmployeeChange) => {
-    const actorId = queryClient.getQueryData<Me>(queryKeys.me())?.user.id;
-    let card: CandidateCard;
+    const active = authority.capture();
+    const retained = authority.captureMutation();
+    const intent = semantic();
+    const current = () =>
+      mountedRef.current &&
+      active.isCurrent() &&
+      retained.isCurrent() &&
+      intent.isCurrent();
+    const invalidate = () => {
+      for (const queryKey of [cardKey, queryKeys.candidatesAll()])
+        queryClient.invalidateQueries({ queryKey }).catch(() => undefined);
+    };
     try {
+      if (!current()) return;
       await queryClient.cancelQueries({ queryKey: cardKey });
-      card = await formerEmployeeRequest(candidate.id, change);
-    } catch (error) {
-      const next = classifyFormerEmployeeFailure(error);
-      const stored = next === 'stale' ? await alreadyStored(change) : null;
-      if (!stored) {
-        if (isSessionLoss(error) || OUTDATED.includes(next))
-          queryClient
-            .invalidateQueries({ queryKey: cardKey })
-            .catch(() => undefined);
-        if (mountedRef.current) setFailure(next);
-        release();
-        return;
+      if (!current()) return;
+      let card: CandidateCard;
+      try {
+        card = await formerEmployeeRequest(candidate.id, change, current);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError')
+          return;
+        if (!current()) return;
+        if (isSessionLoss(error)) {
+          retire('forbidden');
+          invalidate();
+          return;
+        }
+        const next = classifyFormerEmployeeFailure(error);
+        let stored: CandidateCard | null = null;
+        if (next === 'stale' && current() && retained.canPublish()) {
+          try {
+            const read = await apiRequest(
+              `/candidates/${encodeURIComponent(candidate.id)}`,
+              { schema: candidateCardSchema, background: true },
+            );
+            if (!current() || !retained.canPublish()) return;
+            if (
+              change.method === 'PUT'
+                ? read.formerEmployee === true &&
+                  read.formerEmployeeLeftOn === change.body.leftOn
+                : read.formerEmployee === false
+            )
+              stored = read;
+          } catch (readError) {
+            if (!current()) return;
+            const readFailure = classifyFormerEmployeeFailure(readError);
+            if (
+              readFailure === 'gone' ||
+              readFailure === 'forbidden' ||
+              readFailure === 'mfaRequired' ||
+              isSessionLoss(readError)
+            ) {
+              retire(isSessionLoss(readError) ? 'forbidden' : readFailure);
+              invalidate();
+              return;
+            }
+          }
+        }
+        if (!stored) {
+          if (OUTDATED.includes(next) || next === 'mfaRequired') {
+            retire(next);
+            invalidate();
+          } else setFailure(next);
+          return;
+        }
+        card = stored;
       }
-      card = stored;
+      const showSuccess = current();
+      if (retained.canPublish() && intent.isCurrent())
+        queryClient.setQueryData(
+          candidateCardQuery(candidate.id).queryKey,
+          card,
+        );
+      invalidate();
+      if (showSuccess) {
+        onClose();
+        toast.success(t(`${mode}.done`));
+      }
+    } finally {
+      retained.dispose();
+      release();
     }
-    queryClient.setQueryData(candidateCardQuery(candidate.id).queryKey, card);
-    for (const queryKey of [cardKey, queryKeys.candidatesAll()])
-      queryClient.invalidateQueries({ queryKey }).catch(() => undefined);
-    const mounted = mountedRef.current;
-    if (mounted) onClose();
-    if (mounted || (actorId && (await isSameActor(actorId))))
-      toast.success(t(`${mode}.done`));
   };
 
   const submit = (reason: string) => {
     if (incomplete || !tryLock()) return;
     setPending(true);
     setFailure(null);
-    const expectedVersion = candidate.version;
+    const expectedVersion = opening.version;
     run(
       mode === 'set'
         ? { method: 'PUT', body: { expectedVersion, leftOn } }

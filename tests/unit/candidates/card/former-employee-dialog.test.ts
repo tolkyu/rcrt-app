@@ -1,5 +1,10 @@
+import { CandidateActionHistory } from '@/components/candidates/candidate-action-opening';
+import { useCandidateCardAccess } from '@/components/candidates/use-candidate-card-access';
+import { queryKeys } from '@/lib/query-keys';
+import { meSchema } from '@/lib/schemas/me';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -8,7 +13,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import { createElement } from 'react';
+import { createElement, useLayoutEffect, useState } from 'react';
 import {
   afterEach,
   beforeAll,
@@ -95,7 +100,66 @@ const writes = () =>
       body: JSON.parse(String(init?.body)) as unknown,
     }));
 
-function mount(mode: 'set' | 'clear') {
+const fixtureGrants = meSchema.shape.grants.parse([
+  {
+    permission: 'candidate.read',
+    scope: 'GLOBAL',
+    stage: null,
+    verticalIds: null,
+  },
+]);
+function mount(mode: 'set' | 'clear', beforeMount?: () => void) {
+  const candidate = card({
+    formerEmployee: mode === 'clear',
+    canClearFormerEmployee: mode === 'clear',
+  });
+  client.setQueryData(queryKeys.candidate(ID), candidate);
+  client.setQueryData(
+    queryKeys.me(),
+    meSchema.parse({
+      user: {
+        id: VERTICAL,
+        email: 'viewer@demo',
+        fullName: 'Viewer',
+        timezone: 'UTC',
+      },
+      roles: [],
+      grants: fixtureGrants,
+      mfaRequired: false,
+    }),
+  );
+  const opening = {
+    candidateId: ID,
+    version: 4,
+    mode,
+    allowed: true,
+    formerEmployee: candidate.formerEmployee,
+    token: crypto.randomUUID(),
+  };
+  const history = new CandidateActionHistory(client, opening);
+  beforeMount?.();
+  function Fixture() {
+    const [closed, setClosed] = useState(false);
+    const authority = useCandidateCardAccess({
+      candidateId: ID,
+      grants: fixtureGrants,
+      readKeys: [queryKeys.candidate(ID)],
+      clearLocal: () => setClosed(true),
+      refresh: () => {},
+    });
+    useLayoutEffect(() => () => history.dispose(), []);
+    return closed
+      ? null
+      : createElement(FormerEmployeeDialog, {
+          mode,
+          candidate,
+          opening,
+          history,
+          authority,
+          onClose,
+          onCloseAutoFocus: () => undefined,
+        });
+  }
   return render(
     createElement(QueryClientProvider, {
       client,
@@ -103,12 +167,7 @@ function mount(mode: 'set' | 'clear') {
         locale: 'uk',
         timeZone: 'Europe/Kyiv',
         messages: candidatesClientMessages(messages),
-        children: createElement(FormerEmployeeDialog, {
-          mode,
-          candidate: card(),
-          onClose,
-          onCloseAutoFocus: () => undefined,
-        }),
+        children: createElement(Fixture),
       }),
     }),
   );
@@ -199,17 +258,17 @@ describe('set «Колишній працівник» [STORY-CAND-05-1, D66, D15
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
-  it('reports a real conflict and keeps the date', async () => {
+  it('reports a real conflict and retires the private date', async () => {
     respond([() => problem(409, 'STALE_STATE')]);
     mount('set');
     date('2026-10-01');
     await press(copy.set.confirm);
     await screen.findByText(copy.error.stale);
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByLabelText(new RegExp(copy.leftOn))).toHaveProperty(
-      'value',
-      '2026-10-01',
-    );
+    expect(screen.queryByLabelText(new RegExp(copy.leftOn))).toBeNull();
+    expect(
+      screen.getByRole('button', { name: messages.common.close }),
+    ).toBeDefined();
   });
 
   it.each([
@@ -251,3 +310,211 @@ describe('clear the flag [STORY-CAND-05-1, D66, D113]', () => {
     await screen.findByText(copy.error.mfaRequired);
   });
 });
+
+it('retires a typed date on version transient without resurrecting private state', async () => {
+  respond();
+  mount('set');
+  date('2026-10-01');
+  act(() => {
+    client.setQueryData(queryKeys.candidate(ID), card({ version: 5 }));
+    client.setQueryData(queryKeys.candidate(ID), card());
+  });
+  await screen.findByText(copy.error.stale);
+  expect(screen.queryByLabelText(new RegExp(copy.leftOn))).toBeNull();
+  expect(screen.queryByText(card().fullName)).toBeNull();
+  expect(
+    screen.getByRole('button', { name: messages.common.close }),
+  ).toBeDefined();
+});
+it('sends no late write after cancel barrier and dismissal', async () => {
+  respond();
+  const view = mount('set');
+  date('2026-10-01');
+  let release = () => {};
+  const barrier = new Promise<void>((done) => {
+    release = done;
+  });
+  vi.spyOn(client, 'cancelQueries').mockImplementationOnce(() => barrier);
+  await press(copy.set.confirm);
+  view.unmount();
+  await act(async () => {
+    release();
+    await barrier;
+  });
+  expect(writes()).toEqual([]);
+});
+
+it.each(['actor', 'grants'])(
+  'blocks dispatch after held cancellation and %s retirement',
+  async (kind) => {
+    respond();
+    mount('set');
+    date('2026-10-01');
+    let release = () => {};
+    const barrier = new Promise<void>((done) => {
+      release = done;
+    });
+    vi.spyOn(client, 'cancelQueries').mockImplementationOnce(() => barrier);
+    await press(copy.set.confirm);
+    const me = client.getQueryData(queryKeys.me());
+    act(() =>
+      client.setQueryData(
+        queryKeys.me(),
+        kind === 'actor'
+          ? {
+              ...meSchema.parse(me),
+              user: { ...meSchema.parse(me).user, id: ID },
+            }
+          : {
+              ...meSchema.parse(me),
+              grants: [],
+            },
+      ),
+    );
+    await act(async () => {
+      release();
+      await barrier;
+    });
+    expect(writes()).toEqual([]);
+  },
+);
+it.each(['actor', 'grants', 'navigation'])(
+  'retains cleanup but no private publication or UI after held response and %s',
+  async (kind) => {
+    let release = (response: Response) => {
+      void response;
+    };
+    const held = new Promise<Response>((done) => {
+      release = done;
+    });
+    respond([() => held]);
+    const view = mount('set');
+    date('2026-10-01');
+    await press(copy.set.confirm);
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    const me = meSchema.parse(client.getQueryData(queryKeys.me()));
+    if (kind === 'navigation') view.unmount();
+    else
+      act(() => {
+        client.setQueryData(
+          queryKeys.me(),
+          kind === 'actor'
+            ? { ...me, user: { ...me.user, id: ID } }
+            : {
+                ...me,
+                grants: [],
+              },
+        );
+        client.setQueryData(queryKeys.me(), me);
+      });
+    const invalidated = vi.spyOn(client, 'invalidateQueries');
+    await act(async () => {
+      release(Response.json(stored()));
+      await held;
+    });
+    await waitFor(() =>
+      expect(invalidated).toHaveBeenCalledWith({
+        queryKey: queryKeys.candidatesAll(),
+      }),
+    );
+    expect(client.getQueryData(queryKeys.candidate(ID))).not.toEqual(stored());
+    expect(onClose).not.toHaveBeenCalled();
+    expect(toasts.success).not.toHaveBeenCalled();
+  },
+);
+it.each(['capability', 'former'])(
+  'retires %s transient after typing',
+  async (kind) => {
+    respond();
+    mount('set');
+    date('2026-10-01');
+    act(() => {
+      client.setQueryData(
+        queryKeys.candidate(ID),
+        card(
+          kind === 'capability'
+            ? { canSetFormerEmployee: false }
+            : { formerEmployee: true },
+        ),
+      );
+      client.setQueryData(queryKeys.candidate(ID), card());
+    });
+    await screen.findByText(copy.error.stale);
+    expect(screen.queryByLabelText(new RegExp(copy.leftOn))).toBeNull();
+  },
+);
+it('preserves a draft on benign equal canonical refresh', async () => {
+  respond();
+  mount('set');
+  date('2026-10-01');
+  act(() => client.setQueryData(queryKeys.candidate(ID), card()));
+  expect(screen.getByLabelText(new RegExp(copy.leftOn))).toHaveProperty(
+    'value',
+    '2026-10-01',
+  );
+});
+
+it('starts no reconciliation read after retirement while a stale response is held', async () => {
+  let release = (response: Response) => {
+    void response;
+  };
+  const held = new Promise<Response>((done) => {
+    release = done;
+  });
+  respond([() => held]);
+  const view = mount('set');
+  date('2026-10-01');
+  await press(copy.set.confirm);
+  await waitFor(() => expect(writes()).toHaveLength(1));
+  view.unmount();
+  await act(async () => {
+    release(problem(409, 'STALE_STATE'));
+    await held;
+  });
+  expect(
+    fetchMock.mock.calls.filter(
+      ([, init]) => init?.method !== 'PUT' && init?.method !== 'DELETE',
+    ),
+  ).toHaveLength(0);
+});
+it('keeps terminal feedback through refresh and starts a fresh draft only on reopen', async () => {
+  respond([() => problem(403, 'FORBIDDEN')]);
+  const view = mount('set');
+  date('2026-10-01');
+  await press(copy.set.confirm);
+  await screen.findByText(copy.error.forbidden);
+  act(() => client.setQueryData(queryKeys.candidate(ID), card()));
+  expect(screen.queryByLabelText(new RegExp(copy.leftOn))).toBeNull();
+  expect(
+    screen.getByRole('button', { name: messages.common.close }),
+  ).toBeDefined();
+  view.unmount();
+  mount('set');
+  expect(screen.getByLabelText(new RegExp(copy.leftOn))).toHaveProperty(
+    'value',
+    '',
+  );
+});
+
+it.each(['version', 'capability', 'former'])(
+  'keeps pre-first-mount %s transient terminal using the parent history',
+  async (kind) => {
+    respond();
+    mount('set', () => {
+      client.setQueryData(
+        queryKeys.candidate(ID),
+        card(
+          kind === 'version'
+            ? { version: 5 }
+            : kind === 'capability'
+              ? { canSetFormerEmployee: false }
+              : { formerEmployee: true },
+        ),
+      );
+      client.setQueryData(queryKeys.candidate(ID), card());
+    });
+    await screen.findByText(copy.error.stale);
+    expect(screen.queryByLabelText(new RegExp(copy.leftOn))).toBeNull();
+    expect(writes()).toEqual([]);
+  },
+);
