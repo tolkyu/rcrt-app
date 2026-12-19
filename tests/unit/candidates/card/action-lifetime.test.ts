@@ -1,0 +1,151 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import { afterEach, expect, it, vi } from 'vitest';
+import {
+  useCandidateActionLifetime,
+  type CandidateActionOpening,
+} from '@/components/candidates/use-candidate-action-lifetime';
+import { ApiError } from '@/lib/api-client';
+import { queryKeys } from '@/lib/query-keys';
+import { candidateCardSchema } from '@/lib/schemas/candidate-card';
+
+const ID = 'abcdefab-abcd-4abc-8abc-abcdefabcdef';
+const card = candidateCardSchema.parse({
+  id: ID,
+  publicNo: '1',
+  version: 1,
+  fullName: 'Fixture',
+  currentTitle: null,
+  currentCompany: null,
+  location: null,
+  linkedinUrl: null,
+  portfolioUrls: [],
+  tags: [],
+  sourceChannel: null,
+  expectedSalary: null,
+  owner: { id: ID, fullName: 'Owner', isActive: true },
+  lastActivityAt: '2026-11-16T08:00:00.000Z',
+  photoFileId: null,
+  verticalId: ID,
+  canEdit: false,
+  canAddToVacancy: false,
+  canDelete: false,
+  canTransfer: false,
+  canSetFormerEmployee: true,
+  canClearFormerEmployee: true,
+  canMerge: true,
+  formerEmployee: false,
+  applications: [],
+});
+const opening: CandidateActionOpening = {
+  candidateId: ID,
+  version: 1,
+  token: 'one',
+  mode: 'set',
+  allowed: true,
+  formerEmployee: false,
+};
+const clients: QueryClient[] = [];
+afterEach(() => {
+  cleanup();
+  for (const client of clients.splice(0)) client.clear();
+});
+function setup(initial = opening) {
+  const client = new QueryClient();
+  clients.push(client);
+  client.setQueryData(queryKeys.candidate(ID), card);
+  const hook = renderHook(({ facts }) => useCandidateActionLifetime(facts), {
+    initialProps: { facts: initial },
+    wrapper: ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children),
+  });
+  return { client, hook };
+}
+it.each(['version', 'capability', 'flag'])(
+  'keeps %s retirement sticky through synchronous restoration',
+  (change) => {
+    const { client, hook } = setup();
+    const capture = hook.result.current.capture();
+    act(() => {
+      client.setQueryData(queryKeys.candidate(ID), {
+        ...card,
+        ...(change === 'version'
+          ? { version: 2 }
+          : change === 'capability'
+            ? { canSetFormerEmployee: false }
+            : { formerEmployee: true }),
+      });
+      client.setQueryData(queryKeys.candidate(ID), card);
+    });
+    expect(hook.result.current.failure).toBe('stale');
+    expect(capture.isCurrent()).toBe(false);
+  },
+);
+it('keeps benign object refresh and absent pending revalidation current', () => {
+  const { client, hook } = setup();
+  act(() => {
+    client.setQueryData(queryKeys.candidate(ID), { ...card });
+    client
+      .getQueryCache()
+      .find({ queryKey: queryKeys.candidate(ID) })
+      ?.setState({ data: undefined, status: 'pending' });
+    client.setQueryData(queryKeys.candidate(ID), card);
+  });
+  expect(hook.result.current.failure).toBeNull();
+  expect(hook.result.current.capture().isCurrent()).toBe(true);
+});
+it.each([
+  [403, 'FORBIDDEN', 'forbidden'],
+  [404, 'NOT_FOUND', 'gone'],
+  [401, 'MFA_REQUIRED', 'mfaRequired'],
+  [401, 'SESSION_EXPIRED', 'forbidden'],
+] as const)('keeps denial %s/%s sticky', (status, code, failure) => {
+  const { client, hook } = setup();
+  act(() => {
+    client
+      .getQueryCache()
+      .find({ queryKey: queryKeys.candidate(ID) })
+      ?.setState({ status: 'error', error: new ApiError(status, code) });
+    client.setQueryData(queryKeys.candidate(ID), card);
+  });
+  expect(hook.result.current.failure).toBe(failure);
+});
+it('allocates a fresh lifetime only for a fresh opening token and invalidates old capture', () => {
+  const { hook } = setup();
+  const old = hook.result.current.capture();
+  act(() => hook.result.current.retire('stale'));
+  hook.rerender({ facts: { ...opening } });
+  expect(hook.result.current.failure).toBe('stale');
+  hook.rerender({ facts: { ...opening, token: 'two' } });
+  expect(hook.result.current.failure).toBeNull();
+  expect(old.isCurrent()).toBe(false);
+});
+it('validates successful DTO data before comparing scalar fields', () => {
+  const { client, hook } = setup();
+  act(() => client.setQueryData(queryKeys.candidate(ID), { version: 1 }));
+  expect(hook.result.current.failure).toBe('stale');
+});
+it('ignores a detached old query and disposes its subscriber at unmount', () => {
+  const { client, hook } = setup();
+  const old = client
+    .getQueryCache()
+    .find({ queryKey: queryKeys.candidate(ID) });
+  act(() => {
+    client.removeQueries({ queryKey: queryKeys.candidate(ID) });
+    client.setQueryData(queryKeys.candidate(ID), card);
+    old?.setState({ status: 'success', data: { ...card, version: 2 } });
+  });
+  expect(hook.result.current.failure).toBeNull();
+  const capture = hook.result.current.capture();
+  hook.unmount();
+  expect(capture.isCurrent()).toBe(false);
+  const scan = vi.spyOn(candidateCardSchema, 'safeParse');
+  client.setQueryData(queryKeys.candidate(ID), { ...card, version: 2 });
+  expect(scan).not.toHaveBeenCalled();
+  scan.mockRestore();
+});
+it('detects a newer canonical version on late first mount against frozen opening facts', () => {
+  const { hook } = setup({ ...opening, version: 0 });
+  expect(hook.result.current.failure).toBe('stale');
+});

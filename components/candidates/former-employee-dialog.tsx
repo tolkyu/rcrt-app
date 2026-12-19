@@ -1,5 +1,7 @@
 'use client';
 
+import type { CandidateActionLifetimeProps } from './use-candidate-action-lifetime';
+
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -35,7 +37,7 @@ const BLOCKING: readonly FormerEmployeeFailure[] = [
 ];
 const OUTDATED: readonly FormerEmployeeFailure[] = [...BLOCKING, 'stale'];
 
-export interface FormerEmployeeDialogProps {
+export interface FormerEmployeeDialogProps extends CandidateActionLifetimeProps {
   mode: 'set' | 'clear';
   candidate: { id: string; fullName: string; version: number };
   onClose: () => void;

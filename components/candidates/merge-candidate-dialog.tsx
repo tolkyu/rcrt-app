@@ -1,5 +1,7 @@
 'use client';
 
+import type { CandidateActionLifetimeProps } from './use-candidate-action-lifetime';
+
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
@@ -37,7 +39,7 @@ const BLOCKING: readonly CandidateMergeFailure[] = [
 ];
 const OUTDATED: readonly CandidateMergeFailure[] = [...BLOCKING, 'stale'];
 
-export interface MergeCandidateDialogProps {
+export interface MergeCandidateDialogProps extends CandidateActionLifetimeProps {
   candidate: CandidateCard;
   onClose: () => void;
   onMergedAway: (survivorId: string) => void;

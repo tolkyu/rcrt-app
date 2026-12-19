@@ -10,7 +10,7 @@ import {
   within,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { createElement, type ReactNode } from 'react';
+import { createElement, isValidElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useShareLink } from '@/components/share/use-share-link';
 import { CandidateCardView } from '@/components/candidates/candidate-card-view';
@@ -44,13 +44,23 @@ vi.mock('@/components/candidates/use-candidate-card-access', async (load) => {
   };
 });
 
-const lazyOpening = vi.hoisted(() => ({ held: false }));
+const lazyOpening = vi.hoisted(() => ({
+  held: false,
+  opening: undefined as unknown,
+}));
 vi.mock('@/components/vacancies/lazy-dialog', async (load) => {
   const actual = await load<typeof lazyDialog>();
   return {
     ...actual,
-    LazyDialog: (props: Parameters<typeof actual.LazyDialog>[0]) =>
-      lazyOpening.held ? null : createElement(actual.LazyDialog, props),
+    LazyDialog: (props: Parameters<typeof actual.LazyDialog>[0]) => {
+      if (
+        props.open &&
+        isValidElement<{ opening?: unknown }>(props.children) &&
+        props.children.props.opening
+      )
+        lazyOpening.opening = props.children.props.opening;
+      return lazyOpening.held ? null : createElement(actual.LazyDialog, props);
+    },
   };
 });
 
@@ -1419,4 +1429,37 @@ it('keeps the opening version when the lazy shell mounts after a refreshed eligi
   expect(
     fetchMock.mock.calls.some(([url]) => String(url).endsWith('/withdraw')),
   ).toBe(false);
+});
+
+it('freezes the former opening facts while the lazy boundary is held', async () => {
+  const initial = {
+    ...buildCard(ID, NAME, twoApps),
+    canSetFormerEmployee: true,
+    formerEmployee: false,
+  };
+  cards.set(ID, ok(initial));
+  const view = mount();
+  await ready(NAME);
+  lazyOpening.held = true;
+  const trigger = screen.getAllByRole('button', { name: copy.actions.more })[0];
+  if (!trigger) throw new Error('Missing action menu');
+  fireEvent.keyDown(trigger, { key: 'Enter' });
+  fireEvent.click(
+    await screen.findByRole('menuitem', {
+      name: copy.actions.setFormerEmployee,
+    }),
+  );
+  expect(lazyOpening.opening).toMatchObject({
+    candidateId: ID,
+    version: 1,
+    mode: 'set',
+    allowed: true,
+    formerEmployee: false,
+  });
+  const opening = lazyOpening.opening;
+  await act(async () =>
+    client.setQueryData(queryKeys.candidate(ID), { ...initial, version: 2 }),
+  );
+  view.update({});
+  expect(lazyOpening.opening).toEqual(opening);
 });

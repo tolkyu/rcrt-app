@@ -42,6 +42,7 @@ import {
 } from './candidate-card-states';
 import { CandidateHistoryFeed } from './candidate-history-feed';
 import { CandidateReadonlyStepper } from './candidate-readonly-stepper';
+import type { CandidateActionOpening } from './use-candidate-action-lifetime';
 import { useCandidateCardAccess } from './use-candidate-card-access';
 
 const DeleteCandidateDialog = lazy(() => import('./delete-candidate-dialog'));
@@ -81,8 +82,7 @@ function CandidateCardBody({
   const tTransfer = useTranslations('candidates.transfer');
   const tFormer = useTranslations('candidates.former');
   const tMerge = useTranslations('candidates.merge');
-  const [flagging, setFlagging] = useState<'former' | 'unflag' | null>(null);
-  const [merging, setMerging] = useState(false);
+  const [opening, setOpening] = useState<CandidateActionOpening | null>(null);
   const tClose = useTranslations('candidates.close');
   const tShare = useTranslations('candidates.share');
   const [closing, setClosing] = useState<{
@@ -100,15 +100,9 @@ function CandidateCardBody({
   const openDialog = {
     add: setAdding,
     transfer: setTransferring,
-    former: () => {
-      flagOpener.current = 'former';
-      setFlagging('former');
-    },
-    unflag: () => {
-      flagOpener.current = 'unflag';
-      setFlagging('unflag');
-    },
-    merge: setMerging,
+    former: () => openAction('set'),
+    unflag: () => openAction('clear'),
+    merge: () => openAction('merge'),
     delete: setDeleting,
   };
   const [filter, setFilter] = useState<HistoryFilter>('all');
@@ -136,8 +130,7 @@ function CandidateCardBody({
       setDeleting(false);
       setAdding(false);
       setTransferring(false);
-      setFlagging(null);
-      setMerging(false);
+      setOpening(null);
       setClosing(null);
       retireShare();
     },
@@ -183,6 +176,7 @@ function CandidateCardBody({
     setPreviousRequest(requestedIdentity);
     if (chosen !== null) setChosen(null);
     if (closing !== null) setClosing(null);
+    if (opening !== null) setOpening(null);
   }
   const requested = chosen ?? requestedApplication;
   const selected = selectApplication(visible, requested);
@@ -217,10 +211,30 @@ function CandidateCardBody({
     );
   }
 
+  const openAction = (mode: CandidateActionOpening['mode']) => {
+    const allowed =
+      mode === 'merge'
+        ? data.canMerge
+        : mode === 'set'
+          ? data.canSetFormerEmployee
+          : data.canClearFormerEmployee;
+    if (!access.enabled() || !allowed) return;
+    if (mode !== 'merge')
+      flagOpener.current = mode === 'set' ? 'former' : 'unflag';
+    setOpening({
+      candidateId: data.id,
+      version: data.version,
+      mode,
+      allowed,
+      formerEmployee: data.formerEmployee,
+      token: crypto.randomUUID(),
+    });
+  };
   const capped = { ...data, applications: visible };
   const select = (id: string) => {
     if (!access.enabled()) return;
     setClosing(null);
+    setOpening(null);
     setChosen(id);
     onApplicationChange?.(id);
   };
@@ -329,14 +343,17 @@ function CandidateCardBody({
         />
       </LazyDialog>
       <LazyDialog
-        open={flagging !== null}
+        open={opening !== null && opening.mode !== 'merge'}
         failedMessage={tFormer('loadFailed')}
-        onFailed={() => setFlagging(null)}
+        onFailed={() => setOpening(null)}
       >
         <FormerEmployeeDialog
-          mode={flagging === 'unflag' ? 'clear' : 'set'}
+          key={opening?.token}
+          opening={opening ?? undefined}
+          authority={access}
+          mode={opening?.mode === 'clear' ? 'clear' : 'set'}
           candidate={data}
-          onClose={() => setFlagging(null)}
+          onClose={() => setOpening(null)}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             focusCardAction(root.current, flagOpener.current);
@@ -344,13 +361,16 @@ function CandidateCardBody({
         />
       </LazyDialog>
       <LazyDialog
-        open={merging}
+        open={opening?.mode === 'merge'}
         failedMessage={tMerge('loadFailed')}
-        onFailed={() => setMerging(false)}
+        onFailed={() => setOpening(null)}
       >
         <MergeCandidateDialog
+          key={opening?.token}
+          opening={opening ?? undefined}
+          authority={access}
           candidate={data}
-          onClose={() => setMerging(false)}
+          onClose={() => setOpening(null)}
           onMergedAway={(survivorId) => {
             setLeft(true);
             onMerged(survivorId);
