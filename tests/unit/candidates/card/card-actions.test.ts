@@ -24,6 +24,9 @@ function show(...allowed: Flag[]) {
       children: createElement(CandidateCardActions, {
         card,
         onOpen: vi.fn(),
+        shareRef: null,
+        sharing: false,
+        onShare: vi.fn(),
       }),
     }),
   );

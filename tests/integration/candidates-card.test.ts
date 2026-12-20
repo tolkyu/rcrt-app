@@ -27,7 +27,11 @@ import type { UserId } from '../../server/authz/types';
 import type { RequestContext } from '../../server/context/request-context';
 import * as schema from '../../server/db/schema';
 import { fixedClock } from '../../server/domain/clock';
-import { NotFoundError, ValidationError } from '../../server/http/errors';
+import {
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from '../../server/http/errors';
 import { rateLimitSecret } from '../../server/config/runtime';
 import { sealHistoryCursor } from '../../server/security/candidate-cursor';
 import {
@@ -38,6 +42,7 @@ import {
   getCandidateCard,
   getCandidateHistory,
 } from '../../server/services/candidate-card';
+import { listRejectionReasons } from '../../server/services/rejection-reasons';
 import {
   DEMO_CANDIDATES,
   demoApplicationId,
@@ -1367,4 +1372,87 @@ describe('seesCandidatePool equals its SQL twin [R-5]', () => {
       }
     expect(compared).toBe(combinations.length * 2 * rows.length);
   }, 120_000);
+});
+
+const closeFlags = async (email: string, id: string) =>
+  (await card(email, id)).applications.map((application) => [
+    application.stage,
+    application.canReject,
+    application.canWithdraw,
+  ]);
+
+describe('candidate card: close flags [STORY-CAND-03-4, D142, D158]', () => {
+  const OLENA = cid('olena-shevchuk');
+
+  it.each([ADMIN, HEAD, REC1])(
+    'sets both flags and the version at NEW for %s',
+    async (email) => {
+      expect(await closeFlags(email, OLENA)).toEqual([['NEW', true, true]]);
+      expect((await card(email, OLENA)).applications[0]!.version).toBe(1);
+    },
+  );
+
+  it.each([HEAD_HR, HR, TARAS, RECC, FINANCE])(
+    'answers 404 for %s, who may not open the candidate',
+    async (email) => {
+      await expect(card(email, OLENA)).rejects.toBeInstanceOf(NotFoundError);
+    },
+  );
+
+  it('clears both flags for a Recruiter who reads as the sourcer and does not own the application [ADR-021 B-5]', async () => {
+    const id = await newCandidate({ ownerId: userId(REC2) });
+    await adminDb()
+      .insert(schema.application)
+      .values({
+        candidateId: id,
+        vacancyId: demoVacancyId('vasyl-facebook-senior'),
+        verticalId: G,
+        ownerId: userId(REC2),
+        sourcerId: userId(REC1),
+        sourceType: 'DIRECT',
+        stage: 'NEW',
+        stageEnteredAt: BASE,
+        lastActivityAt: BASE,
+      });
+    expect(await closeFlags(REC1, id)).toEqual([['NEW', false, false]]);
+    expect(await closeFlags(REC2, id)).toEqual([['NEW', true, true]]);
+  });
+
+  it.each([ADMIN, HEAD, REC1, HR, HEAD_HR, VASYL])(
+    'clears both flags past NEW for %s',
+    async (email) => {
+      expect(await closeFlags(email, IHOR)).toEqual([
+        ['PROBATION', false, false],
+      ]);
+    },
+  );
+});
+
+describe('rejection reasons of the reject form [STORY-CAND-03-4, Q-69, Q-118]', () => {
+  it.each([ADMIN, HEAD, REC1, REC2, RECC])(
+    'lists the active offered reasons for %s',
+    async (email) => {
+      const { items } = await listRejectionReasons(context(email));
+      expect(items.map((item) => item.code)).toContain('OTHER');
+      expect(items.map((item) => item.code)).not.toContain('VACANCY_DELETED');
+      expect(items.find((item) => item.code === 'OTHER')!.requiresComment).toBe(
+        true,
+      );
+    },
+  );
+
+  it.each([HEAD_HR, HR, VASYL, TARAS, TL_CRYPTO])(
+    'refuses %s with 403',
+    async (email) => {
+      await expect(listRejectionReasons(context(email))).rejects.toBeInstanceOf(
+        ForbiddenError,
+      );
+    },
+  );
+
+  it('answers Finance 404', async () => {
+    await expect(listRejectionReasons(context(FINANCE))).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+  });
 });
