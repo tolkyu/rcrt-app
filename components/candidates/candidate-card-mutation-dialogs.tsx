@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { lazy, type ComponentProps, type RefObject } from 'react';
 import { LazyDialog } from '@/components/vacancies/lazy-dialog';
-import { focusCardAction } from './candidate-card-actions';
+import { focusCardAction } from './candidate-card-action-focus';
 
 const DeleteCandidateDialog = lazy(() => import('./delete-candidate-dialog'));
 const TransferCandidateDialog = lazy(
