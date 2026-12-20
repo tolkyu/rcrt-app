@@ -1,0 +1,392 @@
+# ADR-024 — Pipeline part 3.1: NEW → IN_WORK → SUBMITTED_TO_TL, Team Lead decision, close/undo, kanban, «Мої задачі»
+
+- Status: Proposed (design only; no Phase 3 code starts before the owner says «go»).
+- Date: 2026-12-17, updated 2026-12-20.
+- PRD: PIPE-01/02/06/07/08/09/10, ROUTE-03/07 (data only), HIST-01..03, RESCH-04 (no), UI-01/07, PERF-02..05; decisions D134, D138, D142, D152, D177–D182, D186 (partly), D188, D189, D193 (card budget 185000 bytes, not merged yet).
+- Builds on: ADR-002, 003, 004, 007, 008, 012 (lock order), 021 (write order, scopes), 022. Docs aligned in the same change: `pipeline-state-machine.md`, `erd.md`, `authz-matrix.md`, `architecture.md`.
+- Migration number: **0035** (0034 belongs to attachments). If 0035 is taken at merge time, use the next free number.
+
+## 1. Verified code state (2026-12-20, worktree after merge of PR 83)
+
+| Fact                                                                                                                                                                                                                                                                                                                | Evidence                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Domain table holds only T01, T23 (`NEW`), T24 (`NEW`)                                                                                                                                                                                                                                                               | `server/domain/pipeline/transitions.ts`, `close-application.ts`               |
+| One route per action, `defineRoute`, `idempotent: true`, body has `expectedVersion` only (no `expectedStage`)                                                                                                                                                                                                       | `app/api/v1/applications/[applicationId]/reject/route.ts`                     |
+| Close writer: idempotency claim → `lockAuthors` (users `FOR SHARE`, sorted) → candidate `NO KEY UPDATE` → application `FOR UPDATE` → CAS → counters → event + audit                                                                                                                                                 | `services/application-close.ts`, `services/shared/application-close-write.ts` |
+| Stage counters: decrement then increment, `gt count 0` else `STAGE_COUNT_DRIFT`                                                                                                                                                                                                                                     | `repositories/vacancy-stage-count.ts`                                         |
+| `application` already has `team_lead_id`, `tl_decision`, `tl_decided_at`, `submitted_at`, `routed`, `routed_from_application_id`, `closed_*`, `max_stage_reached`                                                                                                                                                   | `server/db/schema.ts`                                                         |
+| No `interview`, `comment`, `task` table; no dnd library; no `RealtimeBridge`; `emitChange()` exists but no service calls it; no `realtime.send` trigger in migrations                                                                                                                                               | grep of `schema.ts`, `package.json`, `server/db/migrations`                   |
+| Board indexes IDX-01/02/03/51 are **not** built; only `application_vacancy_stage_idx`, `application_owner_idx (owner_id, candidate_id)`, `application_team_lead_idx (team_lead_id, candidate_id)`, `application_sourcer_idx`, `application_vertical_stage_idx (vertical_id, max_stage_reached, candidate_id)` exist | `schema.ts`                                                                   |
+| Cron in `vercel.json`: only `files-cleanup` (daily); 5-minute jobs need Pro or an external scheduler (ADR-004)                                                                                                                                                                                                      | `vercel.json`                                                                 |
+| Timeline reads a default-deny type allowlist (`HISTORY_EVENT_TYPES`) and an `exists(application readable)` clause; only `GENERAL` sensitivity; `entity_event_pii` is never read by the timeline                                                                                                                     | `lib/candidate-history.ts`, `candidate-scope.ts` `candidateEventReadWhere`    |
+| `GET /rejection-reasons` exists, gated by `application.reject.recruiting`                                                                                                                                                                                                                                           | `app/api/v1/rejection-reasons/route.ts`                                       |
+| Vacancy Team Lead can only be set from null (`TEAM_LEAD_ALREADY_SET`)                                                                                                                                                                                                                                               | `services/vacancy-team-lead-set.ts`                                           |
+| Not verified: real EXPLAIN plans of the board query, the bundle size of a new board route, Vercel plan for 5-minute cron, whether `import()` of a client component under a conditional RSC branch is excluded from the CI «initial JS» count                                                                        | needs measurement in S1/S9/S10                                                |
+
+## 2. Scope
+
+| In 3.1                                                                                                                                                                                               | Out (where it goes)                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| T04 start screening, T05 submit to Team Lead, T06 accept, T07 decline, T23/T24 widened to `NEW…SUBMITTED_TO_TL`, T25 move back `SUBMITTED_TO_TL → IN_WORK`, T29 undo of a rejection (5 s and 7 days) | T08–T10 TL interview, reschedule, no-show, candidate emails, calendar (3.2)                                         |
+| «On behalf of the Team Lead» flag (D178), `VACANCY_ON_HOLD` guard (D182)                                                                                                                             | Routing and the hand-over target (3.3); T02, T03 «Повернути в роботу» (3.3)                                         |
+| Hand-over step (5-second window, D179) **without routing**                                                                                                                                           | Polygraph, offer, probation (3.4–3.6)                                                                               |
+| Card: sub-state, actions, screening data per role, timeline events                                                                                                                                   | Comments, @mentions (CAND-04), private notes (CAND-07): own slice/ADR after 3.1 («3.1b»)                            |
+| Kanban on «Кандидати» (D138), `interview` table (screening rows only)                                                                                                                                | Notification delivery, bell, staff emails, reminders delivery (Phase 5, D177); manual personal tasks (Phase 5, D55) |
+| «Мої задачі» for TL, Recruiter, Head Recruiter (derived, no table)                                                                                                                                   | Statistics deltas (Phase 4; 3.1 only writes the events and marks nothing)                                           |
+| Vacancy side: D189 Team Lead change/remove, D134 position guard, D152 «На іншу вакансію»                                                                                                             | Bonus snapshot (Phase 4)                                                                                            |
+
+## 3. Decisions
+
+| #   | Decision                                                                                                                                                                                                                                                 | Main trade-off                                                                                     | Rejected (one line)                                                                                             |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 1   | **One route per action** (`start-screening`, `submit-to-tl`, `tl-accept`, `tl-decline`, `move-back`, `undo-close`, plus existing `reject`/`withdraw`), all calling one service `applyTransition` and one domain table. `architecture.md` §2.1 is updated | More route files; in exchange typed OpenAPI/Postman per action and no change to the Phase 2 routes | A single `POST /transitions` with a discriminated union: loses per-action OpenAPI docs and the shipped contract |
+| 2   | **`expectedVersion` is the only staleness token** (every write bumps `version`; stage cannot change without it)                                                                                                                                          | Slightly less explicit than version + stage                                                        | `expectedStage` as well: redundant, not in shipped routes                                                       |
+| 3   | **«On behalf» is derived from data**: `tl_decided_by ≠ application.team_lead_id`; separate permission `application.tl_decision.on_behalf` for Recruiter/Head Recruiter/Admin                                                                             | Two codes instead of one; each rule has its own allowed/denied test                                | A role check inside the handler (hides the rule from `can()`); a client flag (spoofable)                        |
+| 4   | **Rejection closes at once; the hand-over is delayed in the data** (`handover_due_at = now + 5 s`, §6)                                                                                                                                                   | The application is `REJECTED` for 5 s before the notification/hand-over; undo is a reopen          | Client-only timer, in-function sleep, `DECLINE_PENDING` sub-state (§6)                                          |
+| 5   | **Screening notes and Team Lead summary live in `entity_event_pii`** of the `interview.completed` event (ERD T-D11), read by one repository function                                                                                                     | One indexed lookup per card; purge-safe; no free-text column                                       | A `screening_note` table: a second purge path                                                                   |
+| 6   | **Stage counters are updated by one helper `moveStageCount(from, to)` that locks the two rows in `STAGES` order**                                                                                                                                        | Replaces decrement-then-increment (not deadlock-safe once back moves exist)                        | Keep two calls: tx A (IN_WORK→SUBMITTED) and tx B (SUBMITTED→IN_WORK) can deadlock                              |
+| 7   | **Lock order: users → candidate → vacancy `FOR SHARE` → application `FOR UPDATE` → counters → inserts**; vacancy writers touching applications lock vacancy then applications by id                                                                      | A transition briefly blocks vacancy edits                                                          | Application before vacancy: deadlocks with D189 and D152                                                        |
+| 8   | **Board: one vertical per view, one SQL statement, keyset per column**; counts capped at 1000                                                                                                                                                            | Admin and mixed-role users pick a vertical (D194)                                                  | Cross-vertical board: needs a global ordering index and leaks cross-vertical load                               |
+| 9   | **«Мої задачі» is derived from application state** (UNION of index-backed selects), item DTO has `kind` + `source:'SYSTEM'` so Phase 5 personal tasks merge                                                                                              | No task history, no «done» state                                                                   | A `task` table now: duplicates state, drift risk                                                                |
+| 10  | **Change feed: write rows in 3.1 services, build the Realtime trigger and bridge in S11**; focus-refetch is the fallback                                                                                                                                 | Boards are stale until S11 ships                                                                   | Polling: wasteful; Postgres Changes: scaling limit (ADR-007)                                                    |
+
+## 4. Data (migration 0035; DB engineer writes the SQL)
+
+### 4.1 `application` columns
+
+| Column                           | Type                     | Why                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tl_decided_by`                  | uuid FK `app_user`, null | Who recorded Accept/Decline; «on behalf» ⇔ differs from `team_lead_id`                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `tl_rejected_at`                 | timestamptz null         | TL decline (and 3.2 interview reject); input for the 180-day skip (ROUTE-07). Cleared by undo                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `tl_remind_on`, `tl_escalate_on` | date null (Kyiv)         | PIPE-09: submit date + 2 / + 4 working days Mon–Fri; set at T05, cleared on decision/move-back. Tasks read these, no scan                                                                                                                                                                                                                                                                                                                                                                                 |
+| `closed_from_stage`              | text null                | Target of undo (D181). CHECK: only active stages; null allowed for legacy closed rows                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `handover_due_at`, `handover_at` | timestamptz null         | `handover_due_at` = end of the 5-second window; `handover_at` = the window closed and the notification event was written. **It does not mean «passed on to a next Team Lead»**: that fact is `routed = true` (a successor application exists, set by 3.3 in the finalizer transaction). In 3.1 and under ROUTE-04 (no next vacancy) `routed` stays false. CHECK `handover_at IS NULL OR handover_due_at IS NOT NULL`; 3.3 adds `NOT routed OR handover_at IS NOT NULL`. Set only for Team Lead rejections |
+
+Backfill: `closed_from_stage` from the last `application.stage_changed.from` event of closed rows (null if none). `handover_*` stay null for legacy rows.
+
+### 4.2 New table `interview` (screening rows only in 3.1)
+
+Columns as ERD §2.3 (`kind`, `status`, `meet_url` **nullable** for `SCREENING`, `scheduled_at`, `duration_minutes` default 45, `interviewer_id`, `result`, `result_recorded_by`, `completed_at`). CHECKs: `meet_url` required for `TL_INTERVIEW` and for `COMPLETED`; PIPE-04 pattern; one open interview per application (partial unique). `reschedule_request` arrives in 3.2.
+
+### 4.3 Other
+
+- `rejection_reason.offered_to_team_lead boolean NOT NULL DEFAULT false`; true for `TL_DECLINED_PROFILE`, `SALARY_MISMATCH`, `OTHER` (D194).
+- Indexes (all partial on ACTIVE, planner-matching predicates from ERD §0):
+  - IDX-01 `(vertical_id, stage, stage_entered_at DESC, id DESC)` — board.
+  - IDX-02 `(owner_id, stage, stage_entered_at DESC, id DESC)` and IDX-51 `(sourcer_id, stage, …)` — Recruiter `own` board and tasks.
+  - IDX-03 `(team_lead_id, stage, stage_entered_at DESC, id DESC) WHERE max_stage_reached >= 3` — TL board and tasks.
+  - `application(handover_due_at) WHERE handover_at IS NULL AND handover_due_at IS NOT NULL` — finalizer.
+  - `interview(application_id, scheduled_at DESC)`.
+- Grants/RLS for `interview` like other app tables (`app_rw` DML, RLS enabled).
+- Seed (D142): seeded applications at `IN_WORK`/`SUBMITTED_TO_TL` get real `interview` rows, `team_lead_id`, `tl_decision`; perf seed distributes stages so a column holds thousands of rows at 50k.
+
+## 5. Domain, service, transaction
+
+### 5.1 Domain (`server/domain/pipeline/`, pure, injected clock)
+
+`transitions.ts` becomes the full 3.1 table (`from[]`, `to`, `permission`, `onBehalfPermission?`, required data). New pure functions (types only):
+
+```ts
+export type UndoFacts = {
+  readonly closedAt: Date;
+  readonly closedBy: string;
+  readonly closedFromStage: ActiveStage | null;
+  readonly handoverDueAt: Date | null;
+  readonly handoverAt: Date | null; // notification written; not «passed on»
+  readonly routed: boolean; // a successor application exists (3.3)
+};
+export type UndoDecision =
+  | {
+      readonly ok: true;
+      readonly window: '5S' | '7D';
+      readonly compensateHandover: boolean; // handover_at was set: revoke the notification event
+    }
+  | {
+      readonly ok: false;
+      readonly code:
+        'PASSED_ON_TO_NEXT_TL' | 'UNDO_WINDOW_EXPIRED' | 'UNDO_NOT_AVAILABLE';
+    };
+export declare function undoDecision(
+  facts: UndoFacts,
+  actor: {
+    readonly id: string;
+    readonly canUndo7d: boolean;
+    readonly canClose: boolean;
+  },
+  now: Date,
+  policy: { readonly deciderGraceMs: number; readonly headRecruiterDays: 7 },
+): UndoDecision;
+export declare function addWorkingDays(from: KyivDate, days: number): KyivDate; // Mon–Fri, no holiday calendar (PIPE-09)
+export declare function isOnBehalf(
+  state: { readonly teamLeadId: UserId | null },
+  actorId: UserId,
+): boolean;
+export declare function availableActions(
+  state: ApplicationState,
+  mctx: MachineContext,
+): readonly AvailableAction[]; // card buttons, board drop targets, API guards: one source
+```
+
+Guards in 3.1: `VACANCY_ON_HOLD` and `VACANCY_NOT_OPEN` for forward actions only (T04–T06); reject, withdraw, move back and undo stay possible (D182). `MEET_LINK_REQUIRED` at T05 only (D179). Server grace for the 5-second window: `deciderGraceMs = 2000` (network latency; the UI shows 5 s).
+
+### 5.2 Write order and locks (every 3.1 write)
+
+1. `requirePermission(application.read)`; `hasAnyGrant(write code)` else 403 (Finance 404).
+2. Rate limit (shared candidate-write limiter, 30/user/minute) and Zod `.strict()` body per ADR-021 order (body parsed after the scoped read and `can`).
+3. Transaction: idempotency claim → `lockAuthors` (users `FOR SHARE`, sorted ids) → unlocked scoped read of `(candidateId, vacancyId)` → candidate `NO KEY UPDATE` → vacancy `FOR SHARE` → application `FOR UPDATE` with read/write scope → re-check `candidateId` and `vacancyId` unchanged (merge, D152 move) else 409 `STALE_STATE`.
+4. Guards (pure `plan()`), version CAS, `moveStageCount`, application/candidate `last_activity_at`, interview row, `max_stage_reached`, event(+pii), audit, `emitChange`.
+5. External effects (emails) never inside the transaction (3.2).
+
+Lock-order consequence for D189/D152: vacancy writers take users → vacancy `FOR UPDATE` → applications ordered by id, never a candidate lock after an application lock.
+
+### 5.3 Idempotency
+
+Reuse `claimIdempotencyKey` (`user + operation + key`, TTL as Phase 2). Operations: `application.start_screening`, `.submit_to_tl`, `.tl_accept`, `.tl_decline`, `.move_back`, `.undo_close`. Replay answers 200 with the current scoped read (existing behaviour); same key with a different body hash → 409 `IDEMPOTENCY_KEY_REUSED`. The hand-over finalizer needs no key (guarded by `handover_at IS NULL`). Version CAS covers double-click; the key covers a retry after a lost response.
+
+### 5.4 Counters
+
+`moveStageCount(tx, vacancyId, from, to)` updates the two `vacancy_stage_count` rows in `STAGES` order, `STAGE_COUNT_DRIFT` kept. Undo and move back use the same helper. Nightly recount (`recountStageCounts`) stays the safety net.
+
+## 6. The 5-second undo (D179, D181)
+
+A serverless function cannot hold a timer. Options:
+
+| Option                                            | Behaviour                                                                                 | Verdict                                                                                                                  |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| A. Client holds the request for 5 s               | Nothing persisted until then                                                              | Rejected: tab close, offline or crash loses the decision; a recruiter can act on the application meanwhile               |
+| B. `after()` with a 5 s sleep                     | Server finishes later                                                                     | Rejected: not durable on crash/deploy, pays for idle time                                                                |
+| C. **Close now, delay the hand-over in the data** | `REJECTED` is written at once with `handover_due_at = now + 5 s`; hand-over runs when due | **Chosen**                                                                                                               |
+| D. `DECLINE_PENDING` sub-state, close later       | Application stays `SUBMITTED_TO_TL`                                                       | Rejected: a limbo state every reader, task and board must know; the 7-day undo needs reopen logic anyway, which C reuses |
+| E. Queue service (QStash, Inngest)                | Exact 5 s                                                                                 | Rejected: paid, new infrastructure (ADR-004)                                                                             |
+
+Option C details:
+
+- **Close**: T07 writes `stage=REJECTED`, `closed_from_stage`, `tl_rejected_at`, `handover_due_at`, `stage_changed {via:'TL_DECLINE', onBehalf, reasonCode}`. The ROUTE-06 slot is freed at once; if someone adds the same candidate to the group inside 5 s, undo fails with `ACTIVE_APPLICATION_IN_GROUP`.
+- **Undo (T29)** — one action, two authorizations:
+  - Both paths are blocked only by `routed = true` (a successor application exists): 409 `PASSED_ON_TO_NEXT_TL` → use «Повернути в роботу» (3.3). `handover_at` alone never blocks undo.
+  - 5-second path: actor is `closed_by`, still holds the code that allowed the close, `routed = false`, `now ≤ handover_due_at + grace` (also when the finalizer already ran inside that grace).
+  - 7-day path: `application.reject.undo` (Head Recruiter of the vertical, Admin), `routed = false`, within 7 days (until the end of Kyiv day 7, D194). Valid also long after finalize when no next Team Lead was found (3.1 always; 3.3 under ROUTE-04).
+  - Effect: stage back to `closed_from_stage`, `closed_*`, `tl_rejected_at`, `handover_*` cleared, `tl_decision` as before, counters moved, `stage_changed {via:'UNDO_REJECT', window}`. If `handover_at` was set, the same transaction writes `application.handover_revoked` (same addressees as the `handed_over` it cancels) so Phase 5 can retract the notification.
+- **Finalize (`POST /applications/{id}/handover`)**: any reader of the application may call it; it only completes already-decided work. Tx: lock application; if `handover_at IS NOT NULL`, stage not `REJECTED`, or due in the future → 200 no-op; else set `handover_at`, write `application.handed_over` (SYSTEM actor, addressees in payload as D93: owner, and from 3.3 the next Team Lead), `emitChange`. In 3.1 no routing runs; 3.3 plugs `routing.nextVacancy` and creation of the new application into this step.
+- **Triggers**: (1) the client, when its 5-second toast ends; (2) cron `handover-finalize` every 5 minutes (batches of 500 by the partial index, `job_run` key = 5-minute slot); no lazy side effects on reads.
+- **Race**: undo and finalize both lock the row `FOR UPDATE`. Finalize first, then undo: undo succeeds and compensates (`handover_revoked`). Undo first, then finalize: finalize sees stage ≠ `REJECTED` and is a no-op. In 3.3 the finalizer creates the successor and sets `routed` in one transaction, so an undo sees either no successor (allowed) or `routed = true` (409 `PASSED_ON_TO_NEXT_TL`).
+- **Repeated decline**: undo clears `handover_*`; the application is back at `SUBMITTED_TO_TL` with `tl_decision = PENDING`, so a new decline opens a new window (`handover_due_at = now + 5 s`) and a new `handed_over` event. Notification dedupe keys include `closed_at`, so a second window never collides with the first.
+- **Accepted cost**: if the client never calls finalize, the hand-over and its notification are late by up to 5 minutes. Exact seconds would need a queue (rejected).
+
+## 7. Events, timeline, redaction
+
+| Event                                                                          | Payload (`v:1`)                                                                                                                | pii                         | Timeline                       |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | ------------------------------ |
+| `application.stage_changed` (exists; add optional `via`, `onBehalf`, `window`) | `from, to, reasonCode?, via?: 'START_SCREENING'\|'SUBMIT_TO_TL'\|'TL_DECLINE'\|'MOVE_BACK'\|'UNDO_REJECT', onBehalf?, window?` | `comment`                   | all readers of the application |
+| `interview.scheduled`                                                          | `kind:'SCREENING', interviewId`                                                                                                | —                           | allowlist add                  |
+| `interview.completed`                                                          | `kind:'SCREENING', interviewId`                                                                                                | `screeningNotes, tlSummary` | row visible; pii never         |
+| `application.tl_accepted`                                                      | `onBehalf`                                                                                                                     | —                           | allowlist add                  |
+| `application.handed_over`                                                      | `{}` (actor SYSTEM; addressee ids in the row correlation, D93)                                                                 | —                           | allowlist add                  |
+| `application.handover_revoked`                                                 | `{}` (written by the undo when `handover_at` was set; same addressees as the `handed_over` it cancels)                         | —                           | allowlist add                  |
+
+Rules: one stage change = one `stage_changed` row (flags in the payload, no duplicate semantic event); a seed scan test keeps ADR-021 N-6 (no other application or vacancy id in a payload). `lib/candidate-history.ts` allowlist and the card Zod union are extended in S7; a type not in the allowlist never reaches a card.
+
+Redaction by surface:
+
+| Datum                                                  | Admin          | Head Recruiter | Recruiter (owner/sourcer) | Team Lead (own)             | Head HR / HR                                                   |
+| ------------------------------------------------------ | -------------- | -------------- | ------------------------- | --------------------------- | -------------------------------------------------------------- |
+| Stage rows, reason code, on-behalf flag                | yes            | yes            | yes                       | yes                         | yes (only applications that reached POLYGRAPH)                 |
+| Screening notes, TL summary (card field, not timeline) | yes            | yes            | yes                       | yes (D178)                  | yes, only applications that reached POLYGRAPH (D194)           |
+| Reject/decline comment                                 | no in timeline | no             | no                        | no                          | no (Phase 2 rule; stays in `entity_event_pii` and Admin audit) |
+| Previous Team Lead's reason/feedback                   | —              | —              | —                         | never to the next TL (D188) | —                                                              |
+
+## 8. Authorization
+
+Codes (added to `permissions.ts`, `authz-matrix.md` §2.3):
+
+| Code                                | Roles and scope                                                                                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `application.tl_decision`           | Admin G, Team Lead `sub`                                                                                                                                           |
+| `application.tl_decision.on_behalf` | Admin G, Head Recruiter V, Recruiter own (owner only for write)                                                                                                    |
+| `application.reject.undo`           | Admin G, Head Recruiter V                                                                                                                                          |
+| existing, widened by stage          | `move.in_work`, `move.submitted_to_tl` (Admin, HREC, REC owner); `reject.recruiting`, `withdraw` (HREC any stage, REC owner); `move_back.recruiting` (Admin, HREC) |
+
+Write order is ADR-021's. Every row needs an allowed and a denied test:
+
+| Case                                                                                            | Expected                                                 |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Recruiter owner starts screening / submits own application                                      | 200                                                      |
+| Recruiter who is only sourcer                                                                   | 403 (reads, cannot write)                                |
+| Recruiter of another vertical, or application out of scope                                      | 404                                                      |
+| Head Recruiter of the vertical records TL accept «on behalf»                                    | 200, `onBehalf=true`                                     |
+| Head Recruiter of another vertical                                                              | 404                                                      |
+| Team Lead of the application accepts/declines                                                   | 200, `onBehalf=false`                                    |
+| Team Lead of another vacancy                                                                    | 404                                                      |
+| Team Lead tries `start-screening`, `submit-to-tl`, `move-back`                                  | 403                                                      |
+| Team Lead accepts an application at `IN_WORK`                                                   | 404 (scope floor `max_stage ≥ 3`)                        |
+| HR / Head HR / Finance on any 3.1 action                                                        | 403 (Finance 404)                                        |
+| TL declines then undoes within 5 s                                                              | 200; after due + grace → 409 `UNDO_WINDOW_EXPIRED`       |
+| TL tries the 7-day undo                                                                         | 403                                                      |
+| Head Recruiter undoes after 3 days, finalizer already ran, no next Team Lead (`routed = false`) | 200, `handover_revoked` written                          |
+| Same, successor application exists (`routed = true`, 3.3)                                       | 409 `PASSED_ON_TO_NEXT_TL`                               |
+| Team Lead declines again after an undo                                                          | 200, new 5-second window                                 |
+| Forward action while vacancy `ON_HOLD`                                                          | 409 `VACANCY_ON_HOLD`; reject/withdraw/move-back allowed |
+| Stale `expectedVersion`                                                                         | 409 `STALE_STATE`, body only fields of a readable row    |
+| Handover endpoint on an invisible application                                                   | 404                                                      |
+| Board/tasks: foreign-vertical or non-scoped rows                                                | never returned, counts included (VIS-02)                 |
+
+Admin writes need `aal2` per existing MFA rules; `can()` and `scopeWhere()` must agree on the same fixtures (matrix §6 contract test).
+
+## 9. Routing preparation (D180, no routing built)
+
+| Needed by 3.3                                                           | Prepared in 3.1                                                                                                                                                                                                            |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hand-over hook                                                          | `handover_due_at/handover_at` and the finalize step; 3.3 adds routing + the successor application and sets `routed = true` inside it, in one transaction. «Passed on» = `routed`, not `handover_at`                        |
+| Per-person TL rejection history (180 full days, available from day 180) | `tl_rejected_at` + frozen `team_lead_id` from submit; read through the existing `application_candidate_idx`; the `routingRejectionCooldownDays` setting exists                                                             |
+| Same owner, no second screening                                         | New application starts at `SUBMITTED_TO_TL` with `tl_decision=PENDING`; summary is copied as an event on the new application (readers never walk the chain). Single repository function `findScreeningData(applicationId)` |
+| Routing group                                                           | `application.position_id` and `application_active_in_group_uq` exist                                                                                                                                                       |
+| Vertical switch                                                         | `vertical.auto_routing_enabled` exists, default true (D188)                                                                                                                                                                |
+| Capacity from accepted offers (D182)                                    | Offers do not exist yet; 3.3/3.5 compute it at routing time (rare path); `architecture.md` §8.1 now carries `committedCount`                                                                                               |
+| TL list for the direct-submit/decline form                              | `rejection_reason.offered_to_team_lead`                                                                                                                                                                                    |
+
+The `routed` CHECK (`routed ⇒ REJECTED`) is compatible: 3.3 sets it in the finalizer, after which undo is no longer possible.
+
+## 10. API (all `/api/v1`, Zod `.strict()`, `Idempotency-Key` on writes)
+
+| Method and path                               | operationId            | Permission                         | Notes                                                                                           |
+| --------------------------------------------- | ---------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| POST `/applications/{id}/start-screening`     | `startScreening`       | `application.move.in_work`         | `{expectedVersion, scheduledAt, meetUrl?}`                                                      |
+| POST `/applications/{id}/submit-to-tl`        | `submitToTeamLead`     | `application.move.submitted_to_tl` | `{expectedVersion, meetUrl?, screeningNotes, tlSummary}`; 409 `MEET_LINK_REQUIRED`              |
+| POST `/applications/{id}/tl-accept`           | `acceptByTeamLead`     | `tl_decision` or `.on_behalf`      | `{expectedVersion}`                                                                             |
+| POST `/applications/{id}/tl-decline`          | `declineByTeamLead`    | same                               | `{expectedVersion, reasonCode, comment?}`; reasons with `offered_to_team_lead`                  |
+| POST `/applications/{id}/move-back`           | `moveApplicationBack`  | `move_back.recruiting`             | `{expectedVersion, comment}`                                                                    |
+| POST `/applications/{id}/undo-close`          | `undoApplicationClose` | `reject.undo` or decider           | `{expectedVersion, comment?}`                                                                   |
+| POST `/applications/{id}/handover`            | `finalizeHandover`     | `application.read`                 | no body, idempotent no-op                                                                       |
+| POST `/applications/{id}/reject`, `/withdraw` | existing               | widened `from`                     |                                                                                                 |
+| GET `/applications/{id}`                      | `getApplication`       | `application.read`                 | version, sub-state, `actions[]`, `onBehalf`, `screening` (roles in §7 only)                     |
+| GET `/applications/board`                     | `listApplicationBoard` | `application.read`                 | `verticalId` required; `vacancyId?`, `mine?`; first page of every column, counts capped at 1000 |
+| GET `/applications/board/{stage}`             | `listBoardColumn`      | `application.read`                 | keyset cursor `(stageEnteredAt, id)`, opaque and signed like `candidate-cursor`                 |
+| GET `/me/tasks`                               | `listMyTasks`          | `application.read`                 | `{items[], total (cap 99)}`                                                                     |
+| GET `/rejection-reasons?audience=TEAM_LEAD`   | existing, extended     | grant checked per audience         | the current route is gated by `reject.recruiting` only                                          |
+| cron `/api/cron/handover-finalize`            | —                      | `CRON_SECRET`                      | every 5 min                                                                                     |
+| existing vacancy `team-lead` route            | extended               | `vacancy.team_lead.set`            | change/remove per D189: `TEAM_LEAD_CHANGE_BLOCKED`, `TEAM_LEAD_REMOVE_BLOCKED`                  |
+
+OpenAPI and Postman regenerate through the coordinator-owned commands after merge.
+
+## 11. Kanban and «Мої задачі»
+
+**Board read model.** One statement: `unnest(stages)` joined `LATERAL` to an index-ordered `LIMIT 21` page per stage, plus a capped `count(*)` per stage (`LIMIT 1001` inside). Scope predicate comes from the existing application read scope (Recruiter `own` = owner OR sourcer: two index arms). Per-card DTO selects only: ids, `version`, candidate name/initials, vacancy ref, owner ref, `stageEnteredAt`, sub-state, `isOwner`, `actions[]` (drop targets from `availableActions`, one pure call per card, no query). No contacts (TL rule D20). Columns `NEW…PROBATION` all shown; stages not built yet are read-only. Filters in 3.1: vertical (required), vacancy, «мої». A position filter has no index and waits for measurement (D194).
+
+**Drop rules.** Drop on the next column opens the same dialog as the card button (T04: call time; T05: Meet link, notes, summary); back one column opens the move-back dialog; reject/withdraw only from the card menu. The dialog components live in `components/applications/` and are shared by card and board.
+
+**Tasks (derived).**
+
+| Role                       | Item                                                                                        | Source (index)                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Team Lead                  | «Рішення по кандидату» (overdue when `tl_remind_on ≤ today`)                                | `application_team_lead` IDX-03, `tl_decision='PENDING'` |
+| Team Lead                  | «Зафіксовано за вас» (on-behalf decision; kept 3 days, D194)                                | `tl_decided_by ≠ me`                                    |
+| Recruiter / Head Recruiter | «Почніть скринінг» (own `NEW`), «Передайте тімліду» (own `IN_WORK`, chip when no Meet link) | IDX-02                                                  |
+| Head Recruiter / Admin     | «Тімлід не відповів» (`tl_escalate_on ≤ today`)                                             | IDX-01                                                  |
+
+Each arm is `LIMIT 50`; arms `UNION ALL`ed in one statement. Staff delivery of reminders is Phase 5 (D177).
+
+## 12. Change feed and cache
+
+- Every 3.1 writer calls `emitChange` (`application` entity, `vertical` topic) in its transaction (rows only).
+- S11 adds the `AFTER INSERT` trigger → `realtime.send` (private channels, policy per ADR-007/DG-11), `RealtimeBridge` in the shell and key mapping. Payload stays opaque ids (no stage, no actor).
+- Keys: `['applications','board',filters]`, `['application',id]`, `['tasks','me']`, `['candidate',id]`, `['timeline','application',id]`. Optimistic board moves roll back on any 409 and refetch the board. ADR-007 line «Stage moves send expectedStage» is superseded by decision 2.
+- Until S11, `refetchOnWindowFocus` and mutation `onSettled` invalidation keep boards acceptable (unverified in real use).
+
+## 13. Performance
+
+| Item               | Budget / design                                                                                                                                                                                                                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Board request      | P95 < 150 ms server (PERF-02); the statement executes < 40 ms on the 50k seed (plan gate); no seq scan on `application`; seeds: 10k and 50k (about 20k active at 50k) with a column of several thousand rows                                                                                              |
+| Card DTO           | P95 < 100 ms; one extra indexed lookup for screening data                                                                                                                                                                                                                                                 |
+| Mutation           | P95 < 120 ms; about 16 statements per write (estimate, not measured) at 1–2 ms each in-region                                                                                                                                                                                                             |
+| Tasks              | one statement, arms `LIMIT 50`, uses IDX-01/02/03                                                                                                                                                                                                                                                         |
+| Card route JS      | 177.41 kB today; budget 185000 bytes after D193 merges (180000 until then). Action bar server-rendered from `actions[]`, tiny client island; every dialog is `lazy()`; no new dependency on the card route                                                                                                |
+| `/candidates` list | 179.49 kB of 180: **no growth allowed**; the table/board switch is two links in `candidates/layout.tsx` (server)                                                                                                                                                                                          |
+| Board route        | New route `/candidates/board`, own budget 180000 bytes; columns server-rendered; drag-and-drop (dnd-kit, about 10–13 kB gz, estimate) is imported on first pointer/focus intent, never initial; keyboard and touch use the «Перемістити» menu. No virtualization in 3.1: 20 cards per page, «Показати ще» |
+| Measure first      | S1 records the shell baseline of `/candidates/board`; if the shell alone leaves under 8 kB, drop dnd to menu-only and escalate                                                                                                                                                                            |
+
+## 14. Failure cases
+
+| Case                                                                           | Behaviour                                                                          |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Lost response, client retries                                                  | same `Idempotency-Key` → 200 replay; different body → 409 `IDEMPOTENCY_KEY_REUSED` |
+| Two users act on one card                                                      | loser 409 `STALE_STATE`; board refetches                                           |
+| Candidate merged or application moved to another vacancy between read and lock | `candidateId`/`vacancyId` re-check → 409 `STALE_STATE`                             |
+| Vacancy put `ON_HOLD` while a dialog is open                                   | 409 `VACANCY_ON_HOLD`                                                              |
+| Vacancy Team Lead removed before T05                                           | 409 `VACANCY_HAS_NO_TEAM_LEAD`; after T05 change is blocked (D189)                 |
+| Meet link missing or malformed                                                 | 409 `MEET_LINK_REQUIRED` / 400 validation                                          |
+| Team Lead undo after the 5-second window; undo when a successor exists         | 409 `UNDO_WINDOW_EXPIRED` / `PASSED_ON_TO_NEXT_TL`                                 |
+| Undo while the candidate was added to the group again                          | 409 `ACTIVE_APPLICATION_IN_GROUP`                                                  |
+| Client never finalizes; cron down                                              | hand-over late; `job_run` age alert; no data loss                                  |
+| Counter drift                                                                  | `STAGE_COUNT_DRIFT` rolls the transaction back; nightly recount repairs            |
+| Rate limit                                                                     | 429 `RATE_LIMITED`                                                                 |
+| Realtime down                                                                  | focus refetch                                                                      |
+
+## 15. Left out of 3.1
+
+TL interview and everything after (3.2–3.6); routing, `ROUTE-08`, T02, T03 (3.3); candidate emails and «Позначити як надіслане вручну» (3.2); comments, @mentions, private notes (3.1b); notification delivery, bell, reminders delivery (Phase 5); personal tasks and tabs (Phase 5); archive screens (Phase 5); statistics (Phase 4); bonus snapshots (Phase 4); virtualized columns (revisit above 200 cards per column); position filter on the board.
+
+## 16. Slice plan
+
+Rules: about 400 diff lines per slice; two lanes so Claude (C) and Codex (X) can work in parallel on **separate files**; a slice names the files it owns, and generated files (`openapi/openapi.json`, Postman, `messages/uk.json` merges, screenshots index) are merged by the coordinator. At most two migrations in 3.1: S1 and S11.
+
+| #   | Slice                                                                                                                                                         | PRD IDs                     | Depends on                   | Lane | Owns (files)                                                                                                                                                                                                                                       | Tests                                                                                                                                                                                                                                                                     | Security                                 | Perf                                        |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ---------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------- |
+| S1  | Migration 0035 (columns, `interview`, indexes, reason flag, backfill) + Drizzle schema + shared schema constants                                              | PIPE-07, PIPE-09, HIST-03   | —                            | C    | `server/db/schema.ts`, `server/db/migrations/*`, `server/db/seed/*` (seed of real 3.1 data, D142)                                                                                                                                                  | DB integration (constraints, backfill, reversibility), seed check                                                                                                                                                                                                         | light review (grants/RLS on `interview`) | EXPLAIN stub on new indexes                 |
+| S2  | Domain: full 3.1 table, `availableActions`, `undoDecision`, `addWorkingDays`, guards                                                                          | PIPE-01/06/07/09/10         | —                            | X    | `server/domain/pipeline/*`                                                                                                                                                                                                                         | exhaustive unit (every from × action × permission set, ties at midnight Kyiv, Friday example 18→22/24.12.2026, 7-day example 11→18.01.2027; undo facts matrix: finalized and not routed → allowed with `compensateHandover`, routed → `PASSED_ON_TO_NEXT_TL`, grace edge) | —                                        | —                                           |
+| S3  | Authz: new codes, grants in roles, write predicates for TL and on-behalf, authz fixtures                                                                      | PIPE-08, VIS-01..03         | —                            | C    | `server/authz/*`, `tests/security` fixtures                                                                                                                                                                                                        | unit allowed+denied per code × role, `can()`/`scopeWhere()` contract                                                                                                                                                                                                      | **required**                             | —                                           |
+| S4  | Services + routes: `start-screening`, `submit-to-tl`; `applyTransition` skeleton, `moveStageCount`, event registration, interview rows                        | PIPE-01/04, HIST-01         | S1, S2, S3                   | C    | `server/services/application-transition*.ts`, `server/repositories/application*.ts`, `repositories/interview.ts`, `server/events/index.ts`, `lib/schemas/application.ts`, `app/api/v1/applications/[applicationId]/{start-screening,submit-to-tl}` | integration (happy, 404/403/409, idempotency replay, concurrency race, counter = recount), API/Newman cases                                                                                                                                                               | **required**                             | mutation timing                             |
+| S5  | Services + routes: `tl-accept`, `tl-decline`, `undo-close`, `handover`, cron `handover-finalize`, job                                                         | PIPE-07/08/09, D178–D181    | S4                           | X    | `server/services/application-tl-decision.ts`, `application-undo.ts`, `application-handover.ts`, `server/jobs/handover-finalize.ts`, `app/api/cron/handover-finalize`, matching route folders                                                       | integration (on-behalf flag, undo 5 s/7 d, 7-day undo after finalize with compensation event, repeated decline opens a new window, finalize vs undo race both orders, cron re-run safe)                                                                                   | **required**                             | cron batch plan                             |
+| S6  | Widen `reject`/`withdraw` to `NEW…SUBMITTED_TO_TL`; `move-back`; reasons endpoint audience                                                                    | PIPE-02/06, D178, D181      | S4                           | C    | `services/application-close.ts`, `services/application-move-back.ts`, `rejection-reasons.ts`, route folders                                                                                                                                        | integration incl. HREC any stage, compensation of `tl_decision`/reminders                                                                                                                                                                                                 | **required**                             | —                                           |
+| S7  | Read side: card DTO (`version`, sub-state, `actions`, `screening` per role), `GET /applications/{id}`, history allowlist and Zod union                        | CAND-04, HIST-01/02, VIS-02 | S4                           | X    | `lib/schemas/candidate-card.ts`, `server/services/candidate-card.ts`, `server/repositories/candidate*.ts`, `lib/candidate-history.ts`, `server/authz/candidate-scope.ts` (event read)                                                              | integration per-role DTO snapshots, redaction (HR gets the notes only for applications that reached POLYGRAPH), contract test service ≙ HTTP                                                                                                                              | **required**                             | card query timing                           |
+| S8  | Card UI: action bar, lazy dialogs (start, submit, accept, decline + 5 s toast with undo, reject, withdraw, move back), stepper update, timeline rows, uk copy | PIPE-01/07, UI-05/06        | S5, S6, S7                   | C    | `components/candidates/*`, `components/applications/*dialog*`, `messages/uk.json` (card keys)                                                                                                                                                      | component, E2E per role (Recruiter, HREC, TL, HR denied), screenshots all roles × themes × viewports                                                                                                                                                                      | —                                        | **required** (bundle ≤ 185000 B after D193) |
+| S9  | Board read model: service, repository, schemas, two GET routes, cursor                                                                                        | D138, UI-01, PERF-02/05     | S1, S3                       | X    | `server/services/application-board.ts`, `server/repositories/application-board.ts`, `lib/schemas/application-board.ts`, `app/api/v1/applications/board*`                                                                                           | integration (scope, VIS-02 counts, cursor tamper), EXPLAIN on 10k and 50k seed, k6                                                                                                                                                                                        | **required**                             | **required**                                |
+| S10 | Board UI: `/candidates/board`, columns, filters, drop-to-dialog, lazy dnd, mobile stage tabs                                                                  | D138, UI-01/05/07           | S8 (dialogs), S9             | C    | `app/(app)/candidates/board/*`, `components/applications/board/*`, `candidates/layout.tsx` switch                                                                                                                                                  | E2E (drag allowed/forbidden, 409 rollback, keyboard), screenshots                                                                                                                                                                                                         | —                                        | **required** (bundle, INP)                  |
+| S11 | Change feed: migration (trigger, `realtime.messages` policy), `RealtimeBridge`, key mapping; add `emitChange` calls where S4–S6 left none                     | ADR-007, PERF-03            | S4                           | C    | `server/db/migrations/*` (second), `components/shell/realtime-bridge.tsx`, `lib/query-keys.ts`                                                                                                                                                     | integration (private channel only, no client INSERT, payload opaque), E2E two tabs                                                                                                                                                                                        | **required** (DG-11)                     | —                                           |
+| S12 | «Мої задачі»: `GET /me/tasks`, home block                                                                                                                     | UI-01, PIPE-09              | S4 (columns), S5 (on-behalf) | X    | `server/services/tasks.ts`, `server/repositories/tasks.ts`, `lib/schemas/tasks.ts`, `app/api/v1/me/tasks`, `components/home/*`, `app/(app)/home/*`                                                                                                 | integration (scope per role, no foreign rows), E2E, screenshots                                                                                                                                                                                                           | **required**                             | EXPLAIN, one statement                      |
+| S13 | Vacancy side: D189 Team Lead change/remove with propagation, D134 position guard                                                                              | VAC-08, D134, D189          | S1                           | X    | `server/services/vacancy-team-lead-set.ts`, `server/repositories/vacancy.ts` (TL part), `vacancy-published-edit.ts` (guard), vacancy UI select                                                                                                     | integration (lock order vs transitions, blocked at SUBMITTED, `NEW`/`IN_WORK` move), E2E                                                                                                                                                                                  | **required**                             | —                                           |
+| S14 | D152 «На іншу вакансію» in the delete dialog                                                                                                                  | D152, ARCH-03               | S4 (`moveStageCount`), S13   | C    | `server/services/vacancy-delete.ts`, delete dialog component                                                                                                                                                                                       | integration (counters of both vacancies, lock order), E2E                                                                                                                                                                                                                 | **required**                             | —                                           |
+| S15 | Hardening: full E2E per role, Newman regeneration, screenshot gallery, `pnpm perf:check`, docs/PROGRESS                                                       | all                         | S5–S14                       | C    | `tests/*`, `screenshots/*`, `docs/PROGRESS.md`                                                                                                                                                                                                     | everything green                                                                                                                                                                                                                                                          | review                                   | **required**                                |
+
+Parallel groups (no shared files):
+
+| Wave | Claude lane | Codex lane                                |
+| ---- | ----------- | ----------------------------------------- |
+| 1    | S1, S3      | S2                                        |
+| 2    | S4          | (wait for S4 types) S9 start after S1, S3 |
+| 3    | S6, S8      | S5, S7, S9                                |
+| 4    | S10, S11    | S12, S13                                  |
+| 5    | S14, S15    | —                                         |
+
+Caveats: S5 and S6 both add route folders and touch `openapi.json` and `messages/uk.json` only through the coordinator merge. S7 owns `lib/candidate-history.ts`; S4–S6 only register payloads in `server/events/index.ts` (owned by S4 for the whole 3.1; later slices append in a separate commit after S4 merges). S8 and S10 share dialogs: S10 starts layout and columns first and imports the dialogs after S8 merges. S13 and S14 both touch vacancy code but different files; S14 waits for S13 because of the lock-order rule.
+
+## 17. Product questions, answered by the owner on 2026-12-20 (D194)
+
+| #   | Question                                                                                                             | Decision                                                                                                                |
+| --- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Q1  | The 7 days of «Скасувати відмову»: 168 hours or until the end of the Kyiv day 7 (example 11.01 → 18.01.2027)?        | End of the Kyiv day 7; the domain takes the rule as a parameter                                                         |
+| Q2  | Does undo apply to every `REJECTED` (recruiter, TL, HR reasons) or only Team Lead declines? Is `WITHDRAWN` excluded? | Every `REJECTED` that was not passed on to a next Team Lead (`routed = false`); `WITHDRAWN` and system reasons excluded |
+| Q3  | Board: one vertical per view with a switcher; filters vertical, vacancy, «мої» (no position filter yet)?             | Yes; add position after the EXPLAIN check                                                                               |
+| Q4  | Which reasons may the Team Lead choose when declining?                                                               | `TL_DECLINED_PROFILE` (default), `SALARY_MISMATCH`, `OTHER` (comment required)                                          |
+| Q5  | May Head HR and HR read screening notes and the TL summary once the application reaches POLYGRAPH?                   | **Yes** (against the recommendation): whoever sees the application reads them                                           |
+| Q6  | How long does «Зафіксовано за вас» stay in the Team Lead's tasks (PIPE-08)?                                          | 3 days, no «seen» tracking                                                                                              |
+| Q7  | Move back `IN_WORK → NEW`: PIPE-06 («within IN_WORK … OFFER») read literally excludes it                             | Not offered in 3.1; only `SUBMITTED_TO_TL → IN_WORK`                                                                    |
+| Q8  | Forward actions on a `FILLED` or `CANCELLED` vacancy (D182 names only `ON_HOLD`)                                     | Blocked with `VACANCY_NOT_OPEN`; reject, withdraw, move back allowed                                                    |
+| Q9  | Screening invitation email needs the Meet link, which is now required only at T05 (D187 vs D179)                     | Send the invitation when the link is first set (3.2); until then the ready text with «Позначити як надіслане вручну»    |
+| Q10 | D152 «На іншу вакансію»: which vacancies are valid targets and which stages may move?                                | Open `OPEN` vacancies of the same position and vertical; only applications at `NEW`/`IN_WORK`                           |
+| Q11 | Are comments (CAND-04, D178) part of 3.1?                                                                            | Separate slice 3.1b right after S8; does not block 3.1                                                                  |
+
+## 18. Risks and consequences
+
+| Risk                                                                                      | Mitigation                                                        |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Board query plan unverified on 50k; Recruiter `own` is an OR over two indexes             | S9 EXPLAIN gate; fall back to `UNION ALL` of two ordered arms     |
+| `/candidates` has 0.5 kB headroom                                                         | No client code added; switch is server markup; measured in S1/S10 |
+| New board route baseline unknown                                                          | measure in S1 before S10                                          |
+| Hand-over late when the client never calls finalize                                       | 5-minute cron backstop; accepted; owner informed                  |
+| 5-minute cron needs Vercel Pro or external scheduler on dev                               | ADR-004 plan; same endpoints, same `job_run` key                  |
+| Reopen path (undo) is new compensation code touching counters, ROUTE-06 and `tl_decision` | exhaustive domain tests (S2) and integration races (S5)           |
+| Event payload growth (`via`, `onBehalf`) changes a shipped Zod schema                     | optional fields only; `v:1` kept                                  |
+| Realtime trigger and policies are security-sensitive and unbuilt                          | S11 requires security review before any board relies on it        |
+
+(+) One state-machine table drives card, board and API; the delayed hand-over needs no queue. (−) Boards are stale until S11; hand-over timing is best-effort within 5 minutes.
