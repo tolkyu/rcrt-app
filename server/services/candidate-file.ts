@@ -19,6 +19,7 @@ import {
 import {
   FILE_COMPLETE_RATE_LIMIT,
   FILE_INTENT_RATE_LIMIT,
+  ATTACHMENT_LIMIT,
   FILE_URL_RATE_LIMIT,
   type FileUrlQuery,
   type UploadIntentInput,
@@ -44,6 +45,7 @@ import {
 } from '../integrations/storage';
 import {
   appendFileVersion,
+  countLiveAttachments,
   findOwnUpload,
   findReadableFile,
   findFileForRemoval,
@@ -144,6 +146,13 @@ export async function createUploadIntent(
     FILE_INTENT_RATE_LIMIT.windowSeconds,
   );
   const target = await authorizeUpload(ctx, ctx.db, body.entityId);
+  if (
+    body.purpose === 'attachment' &&
+    (await countLiveAttachments(ctx.db, target.id)) >= ATTACHMENT_LIMIT
+  )
+    throw new ValidationError([
+      { path: 'body.entityId', code: 'attachment_limit' },
+    ]);
   const fileId = randomUUID();
   const contentType = mimeOf(extension);
   await insertPendingFile(ctx.db, {
@@ -267,15 +276,29 @@ export async function completeUpload(
       'FILE_CONTENT_MISMATCH',
     );
   }
-  return ctx.db.transaction(async (tx) => {
+  const completed = await ctx.db.transaction(async (tx) => {
     const current = await authorizeUpload(ctx, tx, target.id, true);
     const locked = await findOwnUpload(tx, file.id, ctx.auth.userId, true);
     if (!locked || locked.candidateId !== current.id) throw new NotFoundError();
     if (locked.status !== 'PENDING')
       throw new ConflictError('FILE_NOT_PENDING');
     const now = ctx.clock.now();
-    await markFileReady(tx, file.id, stored, now);
     const { kind } = profile;
+    if (kind === 'ATTACHMENT') {
+      await lockCandidateFiles(tx, current.id);
+      if ((await countLiveAttachments(tx, current.id)) >= ATTACHMENT_LIMIT) {
+        await markFileRejected(tx, file.id);
+        await writeAudit(tx, ctx, {
+          action: 'candidate.file_rejected',
+          entityType: 'file_object',
+          entityId: file.id,
+          candidateId: current.id,
+          details: { reason: 'attachment_limit' },
+        });
+        return null;
+      }
+    }
+    await markFileReady(tx, file.id, stored, now);
     const version = await appendFileVersion(tx, {
       kind,
       candidateId: current.id,
@@ -306,6 +329,14 @@ export async function completeUpload(
       previewable: ATTACHMENT_TYPES[extension].inline,
     };
   });
+  if (!completed) {
+    await storage.remove(profile.storageBucket, file.storageKey);
+    throw new ValidationError(
+      [{ path: 'body.entityId', code: 'attachment_limit' }],
+      'FILE_CONTENT_MISMATCH',
+    );
+  }
+  return completed;
 }
 
 export async function issueFileUrl(

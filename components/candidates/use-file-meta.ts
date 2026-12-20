@@ -11,7 +11,8 @@ export function useFileMeta() {
   const format = useFormatter();
   return (file: { mime: string; size: number; createdAt: string }) => {
     const kind =
-      KINDS.find((item) => ATTACHMENT_TYPES[item].mime === file.mime) ?? 'pdf';
+      KINDS.find((item) => ATTACHMENT_TYPES[item].mime === file.mime) ??
+      'other';
     const size =
       file.size < 1024 * 1024
         ? t('size.kb', {

@@ -57,6 +57,7 @@ export default function CandidateCvUpload({
 
   const message = (value: CvFailure) => {
     if (value === 'tooLarge') return t('files.tooLarge');
+    if (value === 'attachmentLimit') return t('files.limit');
     if (value === 'typeNotAllowed') return t('files.typeNotAllowed');
     if (value === 'forbidden') return t(variant.forbidden);
     return t(`cv.errors.${value}`);

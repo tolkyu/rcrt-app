@@ -23,6 +23,7 @@ export type CvFailure =
   | 'oneFile'
   | 'typeNotAllowed'
   | 'tooLarge'
+  | 'attachmentLimit'
   | 'macroEnabled'
   | 'contentMismatch'
   | 'rateLimited'
@@ -57,6 +58,7 @@ export function classifyCvFailure(error: unknown): CvFailure {
   if (error.status === 400) {
     if (codes.includes('macro_enabled')) return 'macroEnabled';
     if (codes.includes('too_large')) return 'tooLarge';
+    if (codes.includes('attachment_limit')) return 'attachmentLimit';
     if (codes.includes('type_not_allowed')) return 'typeNotAllowed';
     if (codes.includes('mime_mismatch') || codes.includes('content_mismatch'))
       return 'contentMismatch';

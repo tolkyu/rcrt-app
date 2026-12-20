@@ -21,6 +21,9 @@
 - Deploy: run `pnpm storage:ensure` to create the `attachment` bucket before the release.
 - Checked on the merge with main `7ce1c074`: typecheck, eslint, prettier, full unit 7606/7606, integration (files, merge, card, schema, privileges, audit) 552/552, candidate card and request E2E desktop and mobile (new spec 4/4 per viewport), Newman 1024 requests, 0 failures. Card first-load JS 179.06 kB gzip (section is a lazy chunk).
 - Screenshots: `97-candidate-files-*` (empty, list light/dark, remove confirm, MFA error; phone and desktop) in the Phase 2 gallery.
+- Limit: 200 live attachments per candidate, refused at the intent and again under the lock at complete (the object is removed); copy `candidates.files.limit` is proposed.
+- Gaps: the stored object and the name of a removed attachment stay in storage until the candidate purge (Phase 5); no cleanup removes them earlier. Inline PDF preview follows the CV rule (D158, D170).
+- A failed lazy chunk shows a message with a retry that reloads the page (card section, «Резюме» and «Файли» blocks).
 - Proposed copy (not in the story): every `candidates.files.*` string except `tooLarge` and `typeNotAllowed`; audit labels «Завантажено файл кандидата», «Видано посилання на файл кандидата», «Файл відхилено після перевірки вмісту», «Вилучено вкладення».
 
 ## Phase 2 close, step 3: final gallery capture — 2026-12-17

@@ -29,6 +29,7 @@ import {
   CandidateCardActions,
   focusCardAction,
 } from './candidate-card-actions';
+import { ChunkFailed } from './chunk-failed';
 import { CandidateApplicationSelector } from './candidate-application-selector';
 import { CandidateCardHeader } from './candidate-card-header';
 import { CandidateCardInfo } from './candidate-card-info';
@@ -66,11 +67,7 @@ const TABS = ['info', 'history'] as const;
 
 function AttachmentsChunkFailed() {
   const t = useTranslations('candidates.files');
-  return (
-    <p role="alert" className="text-error-text text-sm">
-      {t('loadError')}
-    </p>
-  );
+  return <ChunkFailed message={t('loadError')} />;
 }
 
 function paneClass(active: boolean) {

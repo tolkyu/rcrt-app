@@ -52,7 +52,7 @@ const listing = {
       filename: 'Тестове завдання.pdf',
       previewable: true,
       createdAt: '2026-12-01T11:05:00.000Z',
-      canRemove: false,
+      canRemove: true,
     },
   ],
 };

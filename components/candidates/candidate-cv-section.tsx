@@ -5,6 +5,7 @@ import { Download, Eye, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { lazy, Suspense, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { ChunkFailed } from './chunk-failed';
 import { Button } from '@/components/ui/button';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -22,15 +23,6 @@ type Access = Pick<
   'state' | 'enabled'
 >;
 type Version = CandidateFiles['cvVersions'][number];
-
-function ChunkFailed() {
-  const t = useTranslations('candidates.cv');
-  return (
-    <p role="alert" className="text-error-text text-sm">
-      {t('errors.failed')}
-    </p>
-  );
-}
 
 function CvRow({
   item,
@@ -165,7 +157,9 @@ export function CandidateCvSection({
       {data && (
         <>
           {data.canUpload && (
-            <LoadBoundary fallback={<ChunkFailed />}>
+            <LoadBoundary
+              fallback={<ChunkFailed message={t('errors.failed')} />}
+            >
               <Suspense fallback={<Skeleton className="h-28 w-full" />}>
                 <CandidateCvUpload
                   purpose="cv"
@@ -204,7 +198,7 @@ export function CandidateCvSection({
           )}
           {previewing && (
             <LoadBoundary
-              fallback={<ChunkFailed />}
+              fallback={<ChunkFailed message={t('errors.failed')} />}
               onError={() => setPreviewing(null)}
             >
               <Suspense fallback={<Skeleton className="h-[60vh] w-full" />}>

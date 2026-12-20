@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { ATTACHMENT_LIMIT } from '../../lib/schemas/candidate-file';
 import { fileStorageKey } from '../../lib/file-content';
 import type { DbExecutor } from '../db';
 import { candidate, candidateFile, fileObject } from '../db/schema';
@@ -265,7 +266,24 @@ export function listReadyAttachments(db: DbExecutor, candidateId: string) {
       ),
     )
     .orderBy(desc(candidateFile.createdAt), desc(candidateFile.version))
-    .limit(200);
+    .limit(ATTACHMENT_LIMIT);
+}
+
+export async function countLiveAttachments(
+  db: DbExecutor,
+  candidateId: string,
+): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(candidateFile)
+    .where(
+      and(
+        eq(candidateFile.candidateId, candidateId),
+        eq(candidateFile.kind, 'ATTACHMENT'),
+        isNull(candidateFile.deletedAt),
+      ),
+    );
+  return row?.count ?? 0;
 }
 
 export async function findFileForRemoval(

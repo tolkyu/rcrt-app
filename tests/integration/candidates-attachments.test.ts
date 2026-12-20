@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { asc, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ATTACHMENT_LIMIT } from '../../lib/schemas/candidate-file';
 import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
 import {
   ATTACHMENT_MAX_BYTES,
@@ -84,7 +85,7 @@ const SAMPLES = [
 let tick = 0;
 const nextMinute = () => new Date(BASE.getTime() + (tick += 1) * 60_000);
 
-function context(email: string): RequestContext {
+function context(email: string, aal: 'aal1' | 'aal2' = 'aal2'): RequestContext {
   const roles = DEMO_USERS.find((u) => u.email === email)!.roles;
   return {
     requestId: randomUUID(),
@@ -94,12 +95,12 @@ function context(email: string): RequestContext {
     identity: {
       authUserId: randomUUID(),
       sessionId: randomUUID(),
-      aal: 'aal2',
+      aal,
     },
     auth: buildAuthContext({
       userId: userId(email) as UserId,
       roles,
-      aal: 'aal2',
+      aal,
       timezone: 'Europe/Kyiv',
     }),
     db: appDb(),
@@ -467,6 +468,124 @@ describe('attachment removal [STORY-CAND-01-3, D141]', () => {
       ).rejects.toBeInstanceOf(NotFoundError);
   });
 });
+
+describe('attachment rules around assurance, transfer and the limit [STORY-CAND-01-3, D141]', () => {
+  it('lets an Admin at aal2 remove a file of another uploader and refuses an Admin at aal1', async () => {
+    const candidateId = await newCandidate();
+    const first = await attach(REC1, candidateId);
+    const second = await attach(REC1, candidateId, 'png', PNG);
+    await expect(
+      removeCandidateFile(context(ADMIN, 'aal1'), candidateId, first),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await links(candidateId)).toMatchObject([
+      { deletedAt: null },
+      { deletedAt: null },
+    ]);
+    await expect(
+      removeCandidateFile(context(ADMIN), candidateId, second),
+    ).resolves.toMatchObject({ attachments: [{ fileId: first }] });
+  });
+
+  it('moves access with a transfer and keeps the stored object', async () => {
+    const candidateId = await newCandidate();
+    const fileId = await attach(REC1, candidateId, 'png', PNG, 'Скан.png');
+    await expect(
+      getCandidateFiles(context(RECC), candidateId),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    await adminDb()
+      .update(schema.candidate)
+      .set({ verticalId: DEMO_VERTICALS.crypto, ownerId: userId(RECC) })
+      .where(eq(schema.candidate.id, candidateId));
+    for (const email of [REC1, REC2])
+      await expect(
+        getCandidateFiles(context(email), candidateId),
+      ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(
+      issueFileUrl(
+        context(REC1),
+        fileId,
+        { disposition: 'attachment' },
+        storage,
+      ),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(
+      removeCandidateFile(context(REC1), candidateId, fileId),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    const list = await getCandidateFiles(context(RECC), candidateId);
+    expect(list.attachments).toMatchObject([{ fileId, canRemove: false }]);
+    await expect(
+      issueFileUrl(
+        context(RECC),
+        fileId,
+        { disposition: 'attachment' },
+        storage,
+      ),
+    ).resolves.toMatchObject({ disposition: 'attachment' });
+    expect(await fileRowStatus(fileId)).toBe('READY');
+  });
+
+  it('refuses the 201st attachment at the intent and again at complete, and removes the object', async () => {
+    const candidateId = await newCandidate();
+    const pending = await intentFor(REC1, candidateId, 'pdf', PDF);
+    for (let n = 0; n < ATTACHMENT_LIMIT; n += 1) {
+      const id = randomUUID();
+      await adminDb()
+        .insert(schema.fileObject)
+        .values({
+          id,
+          bucket: 'attachment',
+          storageKey: `${G}/${id}`,
+          verticalId: G,
+          ownerType: 'candidate',
+          ownerId: candidateId,
+          status: 'READY',
+          originalFilename: `f${n}.pdf`,
+          mimeType: ATTACHMENT_TYPES.pdf.mime,
+          sizeBytes: 10n,
+          etag: 'x',
+          uploadedBy: userId(REC1),
+          completedAt: BASE,
+        });
+      await adminDb()
+        .insert(schema.candidateFile)
+        .values({
+          candidateId,
+          fileObjectId: id,
+          kind: 'ATTACHMENT',
+          version: n + 1,
+          createdBy: userId(REC1),
+        });
+    }
+    await expect(
+      createUploadIntent(context(REC1), intentBody(candidateId), storage),
+    ).rejects.toMatchObject({
+      errors: [{ path: 'body.entityId', code: 'attachment_limit' }],
+    });
+    await expect(
+      completeUpload(context(REC1), pending, storage),
+    ).rejects.toMatchObject({
+      errors: [{ path: 'body.entityId', code: 'attachment_limit' }],
+    });
+    expect(storage.removed).toContain(`attachment/${G}/${pending}`);
+    expect(await fileRowStatus(pending)).toBe('REJECTED');
+    const live = await getCandidateFiles(context(REC1), candidateId);
+    expect(live.attachments).toHaveLength(ATTACHMENT_LIMIT);
+    await removeCandidateFile(
+      context(REC1),
+      candidateId,
+      live.attachments[0]!.fileId,
+    );
+    await expect(attach(REC1, candidateId)).resolves.toBeTruthy();
+  }, 60_000);
+});
+
+async function fileRowStatus(fileId: string) {
+  const [row] = await adminDb()
+    .select({ status: schema.fileObject.status })
+    .from(schema.fileObject)
+    .where(eq(schema.fileObject.id, fileId));
+  return row?.status;
+}
 
 describe('merge keeps attachments [CAND-02, D141]', () => {
   it('moves live and removed attachments to the surviving record and renumbers them', async () => {

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Download, Eye, Trash2, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { lazy, Suspense, useRef, useState } from 'react';
+import { ChunkFailed } from './chunk-failed';
 import { Button } from '@/components/ui/button';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -22,15 +23,6 @@ type Access = Pick<
   'state' | 'enabled'
 >;
 type Attachment = CandidateFiles['attachments'][number];
-
-function ChunkFailed() {
-  const t = useTranslations('candidates.cv');
-  return (
-    <p role="alert" className="text-error-text text-sm">
-      {t('errors.failed')}
-    </p>
-  );
-}
 
 function AttachmentRow({
   item,
@@ -178,7 +170,9 @@ export default function CandidateAttachmentsSection({
       {data && (
         <>
           {data.canUpload && (
-            <LoadBoundary fallback={<ChunkFailed />}>
+            <LoadBoundary
+              fallback={<ChunkFailed message={cv('errors.failed')} />}
+            >
               <Suspense fallback={<Skeleton className="h-28 w-full" />}>
                 <CandidateCvUpload
                   purpose="attachment"
@@ -224,7 +218,7 @@ export default function CandidateAttachmentsSection({
           )}
           {previewing && (
             <LoadBoundary
-              fallback={<ChunkFailed />}
+              fallback={<ChunkFailed message={cv('errors.failed')} />}
               onError={() => setPreviewing(null)}
             >
               <Suspense fallback={<Skeleton className="h-[60vh] w-full" />}>
@@ -243,7 +237,7 @@ export default function CandidateAttachmentsSection({
           )}
           {removing && (
             <LoadBoundary
-              fallback={<ChunkFailed />}
+              fallback={<ChunkFailed message={cv('errors.failed')} />}
               onError={() => setRemoving(null)}
             >
               <Suspense fallback={null}>

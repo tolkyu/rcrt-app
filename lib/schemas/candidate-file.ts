@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { uuid } from './uuid';
 
+export const ATTACHMENT_LIMIT = 200;
+
 export const FILE_INTENT_RATE_LIMIT = {
   perUser: 20,
   windowSeconds: 60,
@@ -166,10 +168,10 @@ export const candidateFilesSchema = z
           }),
         }),
       )
-      .max(200)
+      .max(ATTACHMENT_LIMIT)
       .meta({
         description:
-          'Ready attachments that are not removed, newest first. No URL and no storage key.',
+          'At most 200 ready attachments that are not removed, newest first. No URL and no storage key.',
       }),
   })
   .meta({ id: 'CandidateFiles' });
