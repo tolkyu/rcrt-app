@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { safeFilename, cvStorageKey } from '../../lib/file-content';
+import { safeFilename, fileStorageKey } from '../../lib/file-content';
 import {
   PHOTO_CACHE_SECONDS,
   PHOTO_MAX_BYTES,
@@ -127,7 +127,7 @@ export async function createPhotoIntent(
   });
   const uploadUrl = await storage.createUploadUrl(
     PHOTO_BUCKET,
-    cvStorageKey(target.verticalId, fileId),
+    fileStorageKey(target.verticalId, fileId),
   );
   return { fileId, uploadUrl, contentType };
 }
@@ -214,7 +214,7 @@ export async function completePhoto(
         throw new ConflictError('FILE_NOT_PENDING');
       if (row.version !== file.expectedVersion) throw new StaleUpload();
       const now = ctx.clock.now();
-      cleanKey = cvStorageKey(row.verticalId, cleanId);
+      cleanKey = fileStorageKey(row.verticalId, cleanId);
       await insertReadyPhoto(tx, {
         id: cleanId,
         verticalId: row.verticalId,

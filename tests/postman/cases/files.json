@@ -345,5 +345,26 @@
     },
     "code": "NOT_FOUND",
     "status": 404
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "an attachment of an unsupported type is refused",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "purpose": "attachment",
+      "entityType": "candidate",
+      "entityId": "00000000-0000-4000-8000-000000000001",
+      "filename": "program.exe",
+      "size": 1024,
+      "mime": "application/x-msdownload"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.filename",
+        "code": "type_not_allowed"
+      }
+    ]
   }
 ]

@@ -1,20 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import {
+  ATTACHMENT_MAX_BYTES,
+  ATTACHMENT_TYPES,
+  attachmentExtension,
   CV_MAX_BYTES,
   CV_TYPES,
   cvExtension,
-  cvStorageKey,
   downloadFilename,
+  fileStorageKey,
   judgeDocxDirectory,
   locateZipDirectory,
   safeFilename,
+  sniffAttachment,
   sniffCv,
   zipTailRange,
-  type CvExtension,
+  type AttachmentExtension,
 } from '../../lib/file-content';
 import {
   FILE_COMPLETE_RATE_LIMIT,
   FILE_INTENT_RATE_LIMIT,
+  ATTACHMENT_LIMIT,
   FILE_URL_RATE_LIMIT,
   type FileUrlQuery,
   type UploadIntentInput,
@@ -26,21 +31,31 @@ import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
 import { appendEvent } from '../events';
+import { uuidOf } from '../http/params';
 import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
   ValidationError,
 } from '../http/errors';
-import { CV_BUCKET, type FileStorage } from '../integrations/storage';
 import {
-  appendCvVersion,
+  ATTACHMENT_BUCKET,
+  CV_BUCKET,
+  type FileStorage,
+} from '../integrations/storage';
+import {
+  appendFileVersion,
+  countLiveAttachments,
   findOwnUpload,
-  findReadableCv,
+  findReadableFile,
+  findFileForRemoval,
   findUploadTarget,
-  insertPendingCv,
+  insertPendingFile,
+  lockCandidateFiles,
   markFileReady,
   markFileRejected,
+  softRemoveAttachment,
+  type CandidateFileBucket,
 } from '../repositories/candidate-file';
 import { findFileBucket } from '../repositories/candidate-photo';
 import { consumeRateLimit } from '../security/rate-limit';
@@ -49,9 +64,33 @@ import {
   createPhotoIntent,
   issuePhotoUrl,
 } from './candidate-photo';
+import { consumeCandidateWriteLimit } from './shared/candidate-write';
+import { getCandidateFiles } from './candidate-file-list';
 
 const URL_TTL_SECONDS = 60;
 const SNIFF_BYTES = 8;
+
+const PROFILES = {
+  cv: {
+    storageBucket: CV_BUCKET,
+    kind: 'CV',
+    maxBytes: CV_MAX_BYTES,
+    types: CV_TYPES,
+    extensionOf: cvExtension,
+    sniff: sniffCv,
+  },
+  attachment: {
+    storageBucket: ATTACHMENT_BUCKET,
+    kind: 'ATTACHMENT',
+    maxBytes: ATTACHMENT_MAX_BYTES,
+    types: ATTACHMENT_TYPES,
+    extensionOf: attachmentExtension,
+    sniff: sniffAttachment,
+  },
+} as const;
+
+const mimeOf = (extension: AttachmentExtension) =>
+  ATTACHMENT_TYPES[extension].mime;
 
 async function authorizeUpload(
   ctx: RequestContext,
@@ -78,16 +117,17 @@ export async function createUploadIntent(
   if (body.purpose === 'photo') return createPhotoIntent(ctx, body, storage);
   if (!hasAnyGrant(ctx.auth, 'candidate.file.upload'))
     throw new ForbiddenError();
+  const profile = PROFILES[body.purpose];
   const filename = safeFilename(body.filename);
-  const extension = cvExtension(filename);
+  const extension = profile.extensionOf(filename);
   const errors = [
     ...(extension && filename
       ? []
       : [{ path: 'body.filename', code: 'type_not_allowed' }]),
-    ...(extension && body.mime !== CV_TYPES[extension].mime
+    ...(extension && body.mime !== mimeOf(extension)
       ? [{ path: 'body.mime', code: 'mime_mismatch' }]
       : []),
-    ...(body.size > CV_MAX_BYTES
+    ...(body.size > profile.maxBytes
       ? [{ path: 'body.size', code: 'too_large' }]
       : []),
   ];
@@ -106,10 +146,18 @@ export async function createUploadIntent(
     FILE_INTENT_RATE_LIMIT.windowSeconds,
   );
   const target = await authorizeUpload(ctx, ctx.db, body.entityId);
+  if (
+    body.purpose === 'attachment' &&
+    (await countLiveAttachments(ctx.db, target.id)) >= ATTACHMENT_LIMIT
+  )
+    throw new ValidationError([
+      { path: 'body.entityId', code: 'attachment_limit' },
+    ]);
   const fileId = randomUUID();
-  const contentType = CV_TYPES[extension].mime;
-  await insertPendingCv(ctx.db, {
+  const contentType = mimeOf(extension);
+  await insertPendingFile(ctx.db, {
     id: fileId,
+    bucket: body.purpose,
     verticalId: target.verticalId,
     candidateId: target.id,
     filename,
@@ -118,8 +166,8 @@ export async function createUploadIntent(
     uploadedBy: ctx.auth.userId,
   });
   const uploadUrl = await storage.createUploadUrl(
-    CV_BUCKET,
-    cvStorageKey(target.verticalId, fileId),
+    profile.storageBucket,
+    fileStorageKey(target.verticalId, fileId),
   );
   return { fileId, uploadUrl, contentType };
 }
@@ -128,19 +176,27 @@ type Verdict = 'OK' | 'MISMATCH' | 'MACRO';
 
 async function inspectContent(
   storage: FileStorage,
+  bucket: CandidateFileBucket,
   key: string,
   size: number,
-  extension: CvExtension,
+  extension: AttachmentExtension,
 ): Promise<Verdict> {
-  const head = await storage.readRange(CV_BUCKET, key, 0, SNIFF_BYTES - 1);
-  if (!head || sniffCv(head) !== extension) return 'MISMATCH';
+  const { storageBucket, sniff } = PROFILES[bucket];
+  const head = await storage.readRange(storageBucket, key, 0, SNIFF_BYTES - 1);
+  const sniffed = head && sniff(head);
+  if (!sniffed || mimeOf(sniffed) !== mimeOf(extension)) return 'MISMATCH';
   if (extension !== 'docx') return 'OK';
   const range = zipTailRange(size);
-  const tail = await storage.readRange(CV_BUCKET, key, range.start, range.end);
+  const tail = await storage.readRange(
+    storageBucket,
+    key,
+    range.start,
+    range.end,
+  );
   const location = tail && locateZipDirectory(tail, range.start, size);
   if (!location) return 'MISMATCH';
   const directory = await storage.readRange(
-    CV_BUCKET,
+    storageBucket,
     key,
     location.offset,
     location.offset + location.bytes - 1,
@@ -175,22 +231,31 @@ export async function completeUpload(
   if (!file) throw new NotFoundError();
   if (file.status !== 'PENDING') throw new ConflictError('FILE_NOT_PENDING');
   if (file.bucket === 'photo') return completePhoto(ctx, file, storage);
+  const bucket: CandidateFileBucket =
+    file.bucket === 'attachment' ? 'attachment' : 'cv';
+  const profile = PROFILES[bucket];
   const target = await authorizeUpload(ctx, ctx.db, file.candidateId);
-  const extension = cvExtension(file.filename ?? '');
+  const extension = profile.extensionOf(file.filename ?? '');
   if (!extension) throw new NotFoundError();
-  const stored = await storage.stat(CV_BUCKET, file.storageKey);
+  const stored = await storage.stat(profile.storageBucket, file.storageKey);
   if (!stored) throw new ConflictError('UPLOAD_MISSING');
   const verdict =
     stored.size < 1 ||
-    stored.size > CV_MAX_BYTES ||
+    stored.size > profile.maxBytes ||
     stored.size !== Number(file.size)
       ? 'MISMATCH'
-      : await inspectContent(storage, file.storageKey, stored.size, extension);
+      : await inspectContent(
+          storage,
+          bucket,
+          file.storageKey,
+          stored.size,
+          extension,
+        );
   if (verdict !== 'OK') {
     await ctx.db.transaction(async (tx) => {
       if (!(await markFileRejected(tx, file.id)))
         throw new ConflictError('FILE_NOT_PENDING');
-      await storage.remove(CV_BUCKET, file.storageKey);
+      await storage.remove(profile.storageBucket, file.storageKey);
       await writeAudit(tx, ctx, {
         action: 'candidate.file_rejected',
         entityType: 'file_object',
@@ -211,15 +276,31 @@ export async function completeUpload(
       'FILE_CONTENT_MISMATCH',
     );
   }
-  return ctx.db.transaction(async (tx) => {
+  const completed = await ctx.db.transaction(async (tx) => {
     const current = await authorizeUpload(ctx, tx, target.id, true);
     const locked = await findOwnUpload(tx, file.id, ctx.auth.userId, true);
     if (!locked || locked.candidateId !== current.id) throw new NotFoundError();
     if (locked.status !== 'PENDING')
       throw new ConflictError('FILE_NOT_PENDING');
     const now = ctx.clock.now();
+    const { kind } = profile;
+    if (kind === 'ATTACHMENT') {
+      await lockCandidateFiles(tx, current.id);
+      if ((await countLiveAttachments(tx, current.id)) >= ATTACHMENT_LIMIT) {
+        await markFileRejected(tx, file.id);
+        await writeAudit(tx, ctx, {
+          action: 'candidate.file_rejected',
+          entityType: 'file_object',
+          entityId: file.id,
+          candidateId: current.id,
+          details: { reason: 'attachment_limit' },
+        });
+        return null;
+      }
+    }
     await markFileReady(tx, file.id, stored, now);
-    const version = await appendCvVersion(tx, {
+    const version = await appendFileVersion(tx, {
+      kind,
       candidateId: current.id,
       fileObjectId: file.id,
       createdBy: ctx.auth.userId,
@@ -231,7 +312,7 @@ export async function completeUpload(
       subjectId: file.id,
       verticalId: current.verticalId,
       candidateId: current.id,
-      payload: { kind: 'CV', version },
+      payload: { kind, version },
       pii: { filename: file.filename },
     });
     await writeAudit(tx, ctx, {
@@ -239,15 +320,23 @@ export async function completeUpload(
       entityType: 'file_object',
       entityId: file.id,
       candidateId: current.id,
-      details: { kind: 'CV', version, extension, sizeBytes: stored.size },
+      details: { kind, version, extension, sizeBytes: stored.size },
     });
     return {
       fileId: file.id,
-      kind: 'CV' as const,
+      kind,
       version,
-      previewable: CV_TYPES[extension].inline,
+      previewable: ATTACHMENT_TYPES[extension].inline,
     };
   });
+  if (!completed) {
+    await storage.remove(profile.storageBucket, file.storageKey);
+    throw new ValidationError(
+      [{ path: 'body.entityId', code: 'attachment_limit' }],
+      'FILE_CONTENT_MISMATCH',
+    );
+  }
+  return completed;
 }
 
 export async function issueFileUrl(
@@ -272,38 +361,39 @@ export async function issueFileUrl(
     ],
     FILE_URL_RATE_LIMIT.windowSeconds,
   );
-  const file = await findReadableCv(
+  const file = await findReadableFile(
     ctx.db,
     candidateFileScopes(ctx.auth),
     fileId,
   );
   if (!file) throw new NotFoundError();
-  const extension = cvExtension(file.filename ?? '');
+  const profile = PROFILES[file.bucket];
+  const extension = profile.extensionOf(file.filename ?? '');
   if (!extension) throw new NotFoundError();
-  const stored = await storage.stat(CV_BUCKET, file.storageKey);
+  const stored = await storage.stat(profile.storageBucket, file.storageKey);
   if (!stored || stored.size !== Number(file.size) || stored.etag !== file.etag)
     throw new ConflictError('FILE_CHANGED');
   const disposition: FileUrlQuery['disposition'] =
     query.disposition === 'inline' &&
-    CV_TYPES[extension].inline &&
+    ATTACHMENT_TYPES[extension].inline &&
     stored.contentType === CV_TYPES.pdf.mime
       ? 'inline'
       : 'attachment';
   const url = await storage.createReadUrl(
-    CV_BUCKET,
+    profile.storageBucket,
     file.storageKey,
     URL_TTL_SECONDS,
     disposition === 'inline'
       ? undefined
       : downloadFilename(file.filename ?? '') ||
-          `cv-${file.version}.${extension}`,
+          `${profile.kind.toLowerCase()}-${file.version}.${extension}`,
   );
   await writeAudit(ctx.db, ctx, {
     action: 'candidate.file_url_issued',
     entityType: 'file_object',
     entityId: file.id,
     candidateId: file.candidateId,
-    details: { kind: 'CV', version: file.version, disposition },
+    details: { kind: file.kind, version: file.version, disposition },
   });
   return {
     url,
@@ -311,4 +401,55 @@ export async function issueFileUrl(
     disposition,
     scanned: false as const,
   };
+}
+
+export async function removeCandidateFile(
+  ctx: RequestContext,
+  rawCandidateId: string,
+  rawFileId: string,
+) {
+  if (!hasAnyGrant(ctx.auth, 'candidate.file.upload'))
+    throw new ForbiddenError();
+  const candidateId = uuidOf(rawCandidateId);
+  const fileId = uuidOf(rawFileId);
+  if (!candidateId || !fileId) throw new NotFoundError();
+  const now = ctx.clock.now();
+  await consumeCandidateWriteLimit(ctx, now);
+  await ctx.db.transaction(async (tx) => {
+    await lockCandidateFiles(tx, candidateId);
+    const file = await findFileForRemoval(tx, candidateFileScopes(ctx.auth), {
+      candidateId,
+      fileId,
+    });
+    if (!file) throw new NotFoundError();
+    if (file.createdBy !== ctx.auth.userId && !file.canRemoveAny)
+      throw new ForbiddenError();
+    if (file.kind !== 'ATTACHMENT')
+      throw new ConflictError('FILE_NOT_REMOVABLE');
+    const removed =
+      !file.deletedAt &&
+      (await softRemoveAttachment(tx, {
+        id: file.id,
+        removedBy: ctx.auth.userId,
+        removedAt: now,
+      }));
+    if (!removed) throw new ConflictError('FILE_ALREADY_REMOVED');
+    await appendEvent(tx, ctx, {
+      type: 'candidate.file_removed',
+      subjectType: 'file_object',
+      subjectId: fileId,
+      verticalId: file.verticalId,
+      candidateId,
+      payload: { kind: 'ATTACHMENT', version: file.version },
+      pii: { filename: file.filename },
+    });
+    await writeAudit(tx, ctx, {
+      action: 'candidate.file_removed',
+      entityType: 'file_object',
+      entityId: fileId,
+      candidateId,
+      details: { kind: 'ATTACHMENT', version: file.version },
+    });
+  });
+  return getCandidateFiles(ctx, candidateId);
 }

@@ -236,7 +236,7 @@ beforeEach(() => {
     requests.push(url.pathname);
     if (url.pathname.endsWith('/delete')) return json({ id: ID });
     if (url.pathname.endsWith('/files'))
-      return json({ canUpload: false, cvVersions: [] });
+      return json({ canUpload: false, cvVersions: [], attachments: [] });
     if (url.pathname.endsWith('/history'))
       return historyStatus === 200
         ? json(history)

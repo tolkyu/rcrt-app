@@ -1,5 +1,21 @@
 import { ApiError, apiRequest } from '@/lib/api-client';
-import { CV_MAX_BYTES, CV_TYPES, cvExtension } from '@/lib/file-content';
+import {
+  ATTACHMENT_MAX_BYTES,
+  ATTACHMENT_TYPES,
+  attachmentExtension,
+  CV_MAX_BYTES,
+  cvExtension,
+} from '@/lib/file-content';
+
+export type FilePurpose = 'cv' | 'attachment';
+
+const RULES = {
+  cv: { extensionOf: cvExtension, maxBytes: CV_MAX_BYTES },
+  attachment: {
+    extensionOf: attachmentExtension,
+    maxBytes: ATTACHMENT_MAX_BYTES,
+  },
+} as const;
 
 const schemas = () => import('@/lib/schemas/candidate-file');
 
@@ -7,6 +23,7 @@ export type CvFailure =
   | 'oneFile'
   | 'typeNotAllowed'
   | 'tooLarge'
+  | 'attachmentLimit'
   | 'macroEnabled'
   | 'contentMismatch'
   | 'rateLimited'
@@ -23,9 +40,13 @@ export class CvUploadError extends Error {
   }
 }
 
-export function checkCvFile(file: { name: string; size: number }) {
-  if (!cvExtension(file.name)) return 'typeNotAllowed';
-  if (file.size > CV_MAX_BYTES) return 'tooLarge';
+export function checkCandidateFile(
+  purpose: FilePurpose,
+  file: { name: string; size: number },
+) {
+  const { extensionOf, maxBytes } = RULES[purpose];
+  if (!extensionOf(file.name)) return 'typeNotAllowed';
+  if (file.size > maxBytes) return 'tooLarge';
   return null;
 }
 
@@ -37,6 +58,7 @@ export function classifyCvFailure(error: unknown): CvFailure {
   if (error.status === 400) {
     if (codes.includes('macro_enabled')) return 'macroEnabled';
     if (codes.includes('too_large')) return 'tooLarge';
+    if (codes.includes('attachment_limit')) return 'attachmentLimit';
     if (codes.includes('type_not_allowed')) return 'typeNotAllowed';
     if (codes.includes('mime_mismatch') || codes.includes('content_mismatch'))
       return 'contentMismatch';
@@ -49,16 +71,20 @@ export function classifyCvFailure(error: unknown): CvFailure {
   return 'failed';
 }
 
-export async function uploadCv(candidateId: string, file: File) {
-  const invalid = checkCvFile(file);
+export async function uploadCandidateFile(
+  purpose: FilePurpose,
+  candidateId: string,
+  file: File,
+) {
+  const invalid = checkCandidateFile(purpose, file);
   if (invalid) throw new CvUploadError(invalid);
-  const extension = cvExtension(file.name);
+  const extension = RULES[purpose].extensionOf(file.name);
   if (!extension) throw new CvUploadError('typeNotAllowed');
-  const mime = CV_TYPES[extension].mime;
+  const mime = ATTACHMENT_TYPES[extension].mime;
   const intent = await apiRequest('/files/upload-intents', {
     method: 'POST',
     body: {
-      purpose: 'cv',
+      purpose,
       entityType: 'candidate',
       entityId: candidateId,
       filename: file.name,

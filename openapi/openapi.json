@@ -454,7 +454,7 @@
         "properties": {
           "canUpload": {
             "type": "boolean",
-            "description": "The caller may upload a CV for this candidate (`candidate.file.upload` in scope)."
+            "description": "The caller may upload a CV or an attachment for this candidate (`candidate.file.upload` in scope)."
           },
           "cvVersions": {
             "type": "array",
@@ -462,28 +462,57 @@
               "type": "object",
               "properties": {
                 "fileId": { "type": "string", "format": "uuid" },
-                "version": { "type": "integer", "exclusiveMinimum": 0 },
                 "mime": { "type": "string" },
                 "size": { "type": "integer", "minimum": 0 },
                 "filename": { "type": "string", "maxLength": 200 },
                 "previewable": { "type": "boolean" },
-                "createdAt": { "type": "string", "format": "date-time" }
+                "createdAt": { "type": "string", "format": "date-time" },
+                "version": { "type": "integer", "exclusiveMinimum": 0 }
               },
               "required": [
                 "fileId",
-                "version",
                 "mime",
                 "size",
                 "filename",
                 "previewable",
-                "createdAt"
+                "createdAt",
+                "version"
               ]
             },
             "maxItems": 200,
             "description": "Ready CV versions, current (highest version) first; never removed. No URL: one is minted per file by `GET /files/{fileId}/url`."
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fileId": { "type": "string", "format": "uuid" },
+                "mime": { "type": "string" },
+                "size": { "type": "integer", "minimum": 0 },
+                "filename": { "type": "string", "maxLength": 200 },
+                "previewable": { "type": "boolean" },
+                "createdAt": { "type": "string", "format": "date-time" },
+                "canRemove": {
+                  "type": "boolean",
+                  "description": "The caller uploaded it, or is a Head Recruiter of the vertical or an Admin."
+                }
+              },
+              "required": [
+                "fileId",
+                "mime",
+                "size",
+                "filename",
+                "previewable",
+                "createdAt",
+                "canRemove"
+              ]
+            },
+            "maxItems": 200,
+            "description": "At most 200 ready attachments that are not removed, newest first. No URL and no storage key."
           }
         },
-        "required": ["canUpload", "cvVersions"]
+        "required": ["canUpload", "cvVersions", "attachments"]
       },
       "CandidateCard": {
         "type": "object",
@@ -2084,7 +2113,7 @@
             "type": "object",
             "properties": {
               "fileId": { "type": "string", "format": "uuid" },
-              "kind": { "type": "string", "enum": ["CV"] },
+              "kind": { "type": "string", "enum": ["CV", "ATTACHMENT"] },
               "version": { "type": "integer", "exclusiveMinimum": 0 },
               "previewable": { "type": "boolean" }
             },
@@ -2100,7 +2129,7 @@
             "required": ["fileId", "kind", "candidateVersion"]
           }
         ],
-        "description": "A CV answers with its version number; a photo answers with the new candidate card version it was linked at."
+        "description": "A CV or attachment answers with its version number; a photo answers with the new candidate card version it was linked at."
       },
       "FileUrl": {
         "type": "object",
@@ -2126,12 +2155,14 @@
       "FileUploadIntentInput": {
         "oneOf": [
           { "$ref": "#/components/schemas/FileUploadIntentCv" },
+          { "$ref": "#/components/schemas/FileUploadIntentAttachment" },
           { "$ref": "#/components/schemas/FileUploadIntentPhoto" }
         ],
         "discriminator": {
           "propertyName": "purpose",
           "mapping": {
             "cv": "#/components/schemas/FileUploadIntentCv",
+            "attachment": "#/components/schemas/FileUploadIntentAttachment",
             "photo": "#/components/schemas/FileUploadIntentPhoto"
           }
         }
@@ -2156,6 +2187,27 @@
         ],
         "additionalProperties": false,
         "description": "Declared name, size and type of one CV. PDF, DOC or DOCX up to 10 MiB; the declared type must match the extension."
+      },
+      "FileUploadIntentAttachment": {
+        "type": "object",
+        "properties": {
+          "purpose": { "type": "string", "enum": ["attachment"] },
+          "entityType": { "type": "string", "enum": ["candidate"] },
+          "entityId": { "type": "string", "format": "uuid" },
+          "filename": { "type": "string", "minLength": 1, "maxLength": 255 },
+          "size": { "type": "integer", "exclusiveMinimum": 0 },
+          "mime": { "type": "string", "minLength": 1, "maxLength": 120 }
+        },
+        "required": [
+          "purpose",
+          "entityType",
+          "entityId",
+          "filename",
+          "size",
+          "mime"
+        ],
+        "additionalProperties": false,
+        "description": "Declared name, size and type of one candidate attachment. PDF, DOC, DOCX, PNG or JPEG up to 10 MiB; the declared type must match the extension."
       },
       "FileUploadIntentPhoto": {
         "type": "object",
@@ -6760,6 +6812,107 @@
         }
       }
     },
+    "/candidates/{candidateId}/files/{fileId}": {
+      "delete": {
+        "operationId": "removeCandidateFile",
+        "summary": "Soft-remove one attachment of a candidate (CAND-01-3, D141): the user who uploaded it, the Head Recruiter of the vertical or an Admin; 403 for anyone else who can open the candidate, 404 for a candidate or file the caller may not open. A CV version is never removed (409 `FILE_NOT_REMOVABLE`); an attachment that is already removed answers 409 `FILE_ALREADY_REMOVED`. Writes `candidate.file_removed` and an audit row, keeps the stored object until a purge, and answers with the refreshed file list; 429 `RATE_LIMITED` after 30 candidate writes per user per minute",
+        "tags": ["Candidates"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "candidateId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "fileId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CandidateFiles" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/candidates/{candidateId}/files": {
       "get": {
         "operationId": "getCandidateFiles",
@@ -8232,7 +8385,7 @@
     "/files/{fileId}/complete": {
       "post": {
         "operationId": "completeFileUpload",
-        "summary": "Finish an upload: only the user who asked for the intent, only for a pending file (409 `FILE_NOT_PENDING` otherwise, 409 `UPLOAD_MISSING` when no object arrived yet; any other id is a 404). The server checks the real size and the file signature and then makes a CV (PDF, DOC, DOCX with its zip structure, no macro project) the next CV version of the candidate, or re-encodes a photo (decoded, rotated, at most 1024 px, metadata dropped; JPEG, PNG or WebP) and makes the clean copy the current candidate photo, bumping the card version. A photo whose bound `expectedVersion` no longer matches answers 409 `STALE_STATE` and the upload is removed. 429 after 30 completes per user per minute. A failed check removes the object and answers 400 `FILE_CONTENT_MISMATCH` with `macro_enabled`, `content_mismatch`, `image_invalid` or `too_large`",
+        "summary": "Finish an upload: only the user who asked for the intent, only for a pending file (409 `FILE_NOT_PENDING` otherwise, 409 `UPLOAD_MISSING` when no object arrived yet; any other id is a 404). The server checks the real size and the file signature and then makes a CV (PDF, DOC, DOCX with its zip structure, no macro project) the next CV version of the candidate, adds an attachment (PDF, DOC, DOCX, PNG or JPEG), or re-encodes a photo (decoded, rotated, at most 1024 px, metadata dropped; JPEG, PNG or WebP) and makes the clean copy the current candidate photo, bumping the card version. A photo whose bound `expectedVersion` no longer matches answers 409 `STALE_STATE` and the upload is removed. 429 after 30 completes per user per minute. A failed check removes the object and answers 400 `FILE_CONTENT_MISMATCH` with `macro_enabled`, `content_mismatch`, `image_invalid` or `too_large`",
         "tags": ["Files"],
         "parameters": [
           {
@@ -8335,7 +8488,7 @@
     "/files/{fileId}/url": {
       "get": {
         "operationId": "getFileUrl",
-        "summary": "Mint a 60-second URL for a candidate CV or photo after re-checking that the caller may open the candidate and read its files; a file the caller may not read, or an unknown one, is a 404. A photo is served inline from the candidate current vertical, only while it is the current photo, with no audit row on success and 429 after 60 photo URLs per user per minute (one denied audit row per window). `inline` applies to PDF only, DOC and DOCX are always attachments and carry `scanned: false`. Every issue is audited; 409 `FILE_CHANGED` when the stored object no longer matches; 429 after 60 URLs per user per minute. The URL appears in no other response and in no log",
+        "summary": "Mint a 60-second URL for a candidate CV, attachment or photo after re-checking that the caller may open the candidate and read its files; a file the caller may not read, or an unknown one, is a 404. A photo is served inline from the candidate current vertical, only while it is the current photo, with no audit row on success and 429 after 60 photo URLs per user per minute (one denied audit row per window). `inline` applies to PDF only, every other type is always a download and carry `scanned: false`. Every issue is audited; 409 `FILE_CHANGED` when the stored object no longer matches; 429 after 60 URLs per user per minute. The URL appears in no other response and in no log",
         "tags": ["Files"],
         "parameters": [
           {
@@ -8426,7 +8579,7 @@
     "/files/upload-intents": {
       "post": {
         "operationId": "createFileUploadIntent",
-        "summary": "Ask for a signed upload URL for one CV or the photo of a candidate (CAND-01, D57). Admin, Head Recruiter and Recruiter who may edit the candidate (D159); 403 for anyone else who can open it, 404 for a candidate the caller cannot open. A CV is PDF, DOC or DOCX up to 10 MiB; a photo is JPEG, PNG or WebP up to 2 MiB and carries the candidate card `expectedVersion` (a different current version answers 409 `STALE_STATE`). The declared type must match the extension, otherwise 400 with a field error (`type_not_allowed`, `mime_mismatch`, `too_large`). The object key is server-generated and never contains the name; 429 after 20 intents per user per minute",
+        "summary": "Ask for a signed upload URL for one CV, attachment or photo of a candidate (CAND-01, D57, D158). Admin, Head Recruiter and Recruiter who may edit the candidate (D159); 403 for anyone else who can open it, 404 for a candidate the caller cannot open. A CV is PDF, DOC or DOCX up to 10 MiB; an attachment is PDF, DOC, DOCX, PNG or JPEG up to 10 MiB; a photo is JPEG, PNG or WebP up to 2 MiB and carries the candidate card `expectedVersion` (a different current version answers 409 `STALE_STATE`). The declared type must match the extension, otherwise 400 with a field error (`type_not_allowed`, `mime_mismatch`, `too_large`). The object key is server-generated and never contains the name; 429 after 20 intents per user per minute",
         "tags": ["Files"],
         "parameters": [
           {

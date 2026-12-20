@@ -155,6 +155,7 @@ const listing = {
       createdAt: '2026-12-01T11:05:00.000Z',
     },
   ],
+  attachments: [],
 };
 
 async function useListing(page: Page, body: object = listing) {

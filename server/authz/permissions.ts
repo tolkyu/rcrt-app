@@ -68,6 +68,7 @@ export const PERMISSIONS = {
   'candidate.bonus_flags.clear': guarded(['candidate'], [G], MFA),
   'candidate.file.read': read(['candidate'], [G, V, O, VP, S]),
   'candidate.file.upload': write(['candidate'], [G, V, O]),
+  'candidate.file.remove_any': write(['candidate'], [G, V]),
   'candidate.merge': write(['candidate'], [G, V]),
   'candidate.delete': write(['candidate'], [G, V]),
   'candidate.purge': write(['candidate'], [G], MFA),

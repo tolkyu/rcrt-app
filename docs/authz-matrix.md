@@ -67,6 +67,7 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 | `candidate.bonus_flags.clear` (clear any of those flags; reason mandatory, audited)                         | G ⁷ | —          | —      | —            | —   | —   | —   | D66 ⁶                                                                    |
 | `candidate.file.read` (CV, attachments)                                                                     | G   | V          | own    | V≥P          | V≥P | sub | —   | CAND-04                                                                  |
 | `candidate.file.upload`                                                                                     | G   | V          | own    | —            | —   | —   | —   | CAND-01                                                                  |
+| `candidate.file.remove_any` (remove an attachment someone else uploaded; the uploader removes their own)    | G   | V          | —      | —            | —   | —   | —   | CAND-01, D141                                                            |
 | `candidate.merge`                                                                                           | G   | V          | —      | —            | —   | —   | —   | CAND-02                                                                  |
 | `candidate.delete`                                                                                          | G   | V          | —      | —            | —   | —   | —   | §2.3, D65 (recruiters reject instead; the candidate goes to the archive) |
 | `archive.deleted.read`                                                                                      | G   | V          | —      | —            | —   | —   | —   | ARCH-01                                                                  |
@@ -283,6 +284,7 @@ export type PermissionCode =
   | 'candidate.bonus_flags.clear'
   | 'candidate.file.read'
   | 'candidate.file.upload'
+  | 'candidate.file.remove_any'
   | 'candidate.merge'
   | 'candidate.delete'
   | 'candidate.purge'

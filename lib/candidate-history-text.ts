@@ -65,7 +65,8 @@ export function describeHistoryEvent(
         event.type === 'candidate.file_uploaded'
           ? 'fileUploaded'
           : 'fileRemoved';
-      const kind = event.data?.kind;
+      const kind =
+        event.data?.kind === 'ATTACHMENT' ? 'OTHER' : event.data?.kind;
       return kind === 'CV' || kind === 'OTHER'
         ? t(`history.events.${action}Kind`, {
             kind: t(`history.fileKinds.${kind}`),
