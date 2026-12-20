@@ -509,7 +509,7 @@
               ]
             },
             "maxItems": 200,
-            "description": "Ready attachments that are not removed, newest first. No URL and no storage key."
+            "description": "At most 200 ready attachments that are not removed, newest first. No URL and no storage key."
           }
         },
         "required": ["canUpload", "cvVersions", "attachments"]
