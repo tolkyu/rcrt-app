@@ -1,0 +1,128 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { lazy, type ComponentProps, type RefObject } from 'react';
+import { LazyDialog } from '@/components/vacancies/lazy-dialog';
+import { focusCardAction } from './candidate-card-actions';
+
+const DeleteCandidateDialog = lazy(() => import('./delete-candidate-dialog'));
+const TransferCandidateDialog = lazy(
+  () => import('./transfer-candidate-dialog'),
+);
+const FormerEmployeeDialog = lazy(() => import('./former-employee-dialog'));
+const MergeCandidateDialog = lazy(() => import('./merge-candidate-dialog'));
+const AddToVacancyDialog = lazy(
+  () => import('@/components/applications/add-to-vacancy-dialog'),
+);
+
+type MutationDialogProps = { root: RefObject<HTMLDivElement | null> } & (
+  | {
+      kind: 'add';
+      dialog: Omit<
+        ComponentProps<typeof AddToVacancyDialog>,
+        'onCloseAutoFocus' | 'onAdded'
+      >;
+    }
+  | {
+      kind: 'transfer';
+      dialog: Omit<
+        ComponentProps<typeof TransferCandidateDialog>,
+        'onCloseAutoFocus'
+      >;
+    }
+  | {
+      kind: 'former';
+      flagOpener: RefObject<'former' | 'unflag'>;
+      dialog: Omit<
+        ComponentProps<typeof FormerEmployeeDialog>,
+        'onCloseAutoFocus' | 'mode'
+      >;
+    }
+  | {
+      kind: 'merge';
+      dialog: Omit<
+        ComponentProps<typeof MergeCandidateDialog>,
+        'onCloseAutoFocus'
+      >;
+    }
+  | {
+      kind: 'delete';
+      dialog: Omit<
+        ComponentProps<typeof DeleteCandidateDialog>,
+        'onCloseAutoFocus'
+      >;
+    }
+);
+
+export default function CandidateCardMutationDialogs(
+  props: MutationDialogProps,
+) {
+  const t = useTranslations(
+    props.kind === 'add' ? 'applications.add' : `candidates.${props.kind}`,
+  );
+  const onCloseAutoFocus = (event: Event) => {
+    event.preventDefault();
+    focusCardAction(
+      props.root.current,
+      props.kind === 'former' ? props.flagOpener.current : props.kind,
+    );
+  };
+  let dialog;
+  switch (props.kind) {
+    case 'add':
+      dialog = (
+        <AddToVacancyDialog
+          {...props.dialog}
+          onAdded={props.dialog.onClose}
+          onCloseAutoFocus={onCloseAutoFocus}
+        />
+      );
+      break;
+    case 'transfer':
+      dialog = (
+        <TransferCandidateDialog
+          {...props.dialog}
+          onCloseAutoFocus={onCloseAutoFocus}
+        />
+      );
+      break;
+    case 'former':
+      dialog = (
+        <FormerEmployeeDialog
+          {...props.dialog}
+          mode={props.dialog.opening.mode === 'clear' ? 'clear' : 'set'}
+          onCloseAutoFocus={onCloseAutoFocus}
+        />
+      );
+      break;
+    case 'merge':
+      dialog = (
+        <MergeCandidateDialog
+          {...props.dialog}
+          onCloseAutoFocus={onCloseAutoFocus}
+        />
+      );
+      break;
+    case 'delete':
+      dialog = (
+        <DeleteCandidateDialog
+          {...props.dialog}
+          onCloseAutoFocus={onCloseAutoFocus}
+        />
+      );
+      break;
+    default: {
+      const exhaustive: never = props;
+      return exhaustive;
+    }
+  }
+  return (
+    <LazyDialog
+      open
+      failedMessage={t('loadFailed')}
+      onFailed={props.dialog.onClose}
+    >
+      {dialog}
+    </LazyDialog>
+  );
+}

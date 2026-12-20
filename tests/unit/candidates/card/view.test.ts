@@ -88,25 +88,25 @@ vi.mock('@/components/vacancies/lazy-dialog', async (load) => {
       if (
         props.open &&
         isValidElement<{
+          dialog?: {
+            opening?: CandidateActionOpening;
+            history?: CandidateActionHistory;
+            onClose?: () => void;
+          };
           opening?: CandidateActionOpening;
           history?: CandidateActionHistory;
           onClose?: () => void;
         }>(props.children) &&
-        props.children.props.opening
+        (props.children.props.dialog ?? props.children.props).opening
       ) {
-        lazyOpening.opening = props.children.props.opening;
-        lazyOpening.history = props.children.props.history;
-        lazyOpening.close = props.children.props.onClose;
+        const dialog = props.children.props.dialog ?? props.children.props;
+        const { opening, history } = dialog;
+        lazyOpening.opening = opening;
+        lazyOpening.history = history;
+        lazyOpening.close = dialog.onClose;
         lazyOpening.failed = props.onFailed;
-        if (
-          !lazyOpening.held &&
-          lazyOpening.probe &&
-          props.children.props.history
-        )
-          return createElement(OpeningProbe, {
-            opening: props.children.props.opening,
-            history: props.children.props.history,
-          });
+        if (!lazyOpening.held && lazyOpening.probe && opening && history)
+          return createElement(OpeningProbe, { opening, history });
       }
       return lazyOpening.held ? null : createElement(actual.LazyDialog, props);
     },
