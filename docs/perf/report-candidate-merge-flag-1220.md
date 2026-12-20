@@ -1,6 +1,6 @@
 # Candidate merge/flag continuation - 2026-12-20
 
-STATUS: BLOCKED by PERF-04. Source optimizations are reviewed; branch acceptance is incomplete.
+STATUS: HISTORICAL 180000-byte gate failures below. D193 now permits 185000 bytes for the card; the unchanged 180067-byte build passes all 26 route budgets. Owner confirmed to Claude on 2026-12-20: «так, 185 КБ погоджував». Source optimizations are reviewed; actual native acceptance remains a separate gate.
 
 ## Result
 

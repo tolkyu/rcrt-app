@@ -1,5 +1,13 @@
 # PROGRESS
 
+## Parallel lane checkpoint - 2026-12-20
+
+- Claude coordinates again. Codex owns only `tolkyu/cand-merge-flag-ui` in `c2b-edit` through a PR with green CI; Claude owns attachments, Phase 3 documents and the main merge. Main handoff is Claude-owned; this branch removes its handoff diff and records status here and in the PR. Decision numbers are coordinated by Claude; next free is D194.
+- D193 exact owner confirmation relayed by Claude: «так, 185 КБ погоджував». Current unchanged card build is 180067/185000 bytes; all 26 route budgets pass. No new byte refactor is planned.
+- Window 2 passed eight focused SQL files / 223 tests and session setup 11/11. Provisioning repair through the exact owned DB container's `supabase_admin` succeeded. Its earlier 42501 and failed window remain retained separately.
+- First new desktop add scenario passed actual host and leaf interception plus real form visibility, then timed out on its incorrect Cancel locator; the actual footer uses Close. One bounded test repair is under verification. No product defect is established by this timeout; the original 1 failed / 2 not run result is retained.
+- Window 2 cleanup proved zero owned containers, volumes and listeners and released its matching singleton. Remaining local scope is changed card/flag-merge/transfer/delete/close plus native cases on desktop/mobile, canonical Newman and changed captures. Successful SQL is reused; unaffected list/create/photo/CV suites will not be repeated. Browser work is split into short windows to share the machine with attachments. Native results, screenshots, PR and hosted CI remain pending.
+
 ## Owner budget correction - 2026-12-20, native continuation authorized
 
 - Owner reaffirmed the raised limit and instructed continuation. D193 applies the185000-byte ceiling to the candidate card; the180067-byte historical measurement is within that ceiling. Existing vacancy-form exceptions and all other route budgets remain unchanged.

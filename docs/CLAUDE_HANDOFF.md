@@ -1,27 +1,47 @@
 # Handoff - current state only
 
-> Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub and actual checkout before continuing.
+> Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub before continuing.
 
-## Checkpoint - 2026-12-20: owner budget correction, native QA active
+## Checkpoint - 2026-12-18 (branch 1 locally verified, hosted CI pending)
 
-- Owner explicitly reaffirmed the raised limit and instructed continuation. D193 applies185000bytes to `/candidates/[candidateId]`; PERF-04/generator/engineering refs updated. Historical180000-limit failures are retained, not current blockers. No further byte optimization required.
-- `corepack pnpm perf:size` exit0 on the unchanged verified b97ed66b build; all26budgets PASS. Card180067/185000; list177448/180000. BuildIDW5gIXPmKslwu7x8FOBPDz. No rebuild or runtime-performance claim.
-- Existing checkout D:/orca/recruiting-app/c2b-edit, branch tolkyu/cand-merge-flag-ui. Product b97ed66b includes reviewed623a465c renderer and mechanical focus relocation;281owning+19host tests passed separately; later45focused pass overlaps. Typecheck/lint/format pass. High security/correctness and independent source-parity/performance reviews approved; native acceptance remains unexecuted until artifacts prove otherwise.
-- Main a0ea8d59/CI50374156715 green; PR83 complete. Original MFA400 cause UNKNOWN. No branch2PR/merge/deploy yet. Branch3/Phase3 untouched; all36Phase3decisions answered, next decisionD194 after budgetD193.
-- Root authorized critical QA to finish guarded disposable runtime and run all12affected shared-card specs desktop/mobile sequentially, real held host/form network/lifetime/focus/one-write cases, missing SQL/HTTP proofs, full canonical Newman, then captures116/117 and changed combined states. No foreign data/stack/reset, no rate-limit deletion, no test weakening; at most2repairs per distinct failure.
-- Current ignored evidence `.cache/cand-merge-flag-final-1220/`: earlierbuild/source reports retained; owner-budget-size.log/.exit records new threshold-only pass; active work native-resumed/. Earlier native/ contains STOPPED/unvalidated drafts only, not runnable evidence.
+- Owner assigned Codex to finish the three remaining Phase 2 branches sequentially, then the closing gallery/report and Phase 3 architecture documents only. Use existing named checkouts; do not touch `C:/Users/prwdi/orca/workspaces/recruiting-app/recruit`.
+- Verified GitHub main `0fcd7000`; PR 78-82 are merged. No open PR at this checkpoint before branch-1 publication. No main merge or deployment performed by this checkpoint.
+- `tolkyu/cand-close-ui` in `D:/orca/recruiting-app/pr55-finish-1213` true-merged main as `ea99b608`. Source `c87f358a`, gallery/PROGRESS `fdc26cbd`: locally verified, independent security/code/performance reviews approved. Next: publish PR, require green full CI, true merge commit, update this handoff and PROGRESS before branch 2.
+- Close/share lifecycle now retires private state and held work on actor/grant/access/application changes. Safe 409 feedback survives canonical refetch; delayed dialog loading retains the opening version. Original failures and separate repairs remain in ignored reports; no suppressed checks.
+- PR [83](https://github.com/tolkyu/rcrt-app/pull/83) is open. First hosted run `50366158021`: 11 success, API bootstrap MFA 400 failure and downstream quality failure. Cause UNKNOWN; test-only allowlisted diagnostics `e2cdc34f` passed 23 tests/static checks and independent privacy review without changing authentication. Publish this diagnostic checkpoint and require a new green CI; do not call the MFA cause fixed or merge on the earlier local passes.
+- Final build and all 26 size budgets pass: candidate card 178529, list 177337 gzip bytes, limit 180000. Final affected mobile 22/22 (11 session setups), desktop 11/11; four real captures inspected and gallery updated. Prior full desktop 170 passed/2 skipped and full mobile 167 passed/5 skipped each retained one stale failure, now corrected and passed in both affected runs. Historical skips remain unverified by the targeted continuation. Physical devices/manual AT not checked.
+- Newman on unchanged server/contracts: 1018 scripts, 5875 assertions, zero failures. Scoped vacancy-options rewrite `164f29a0`: first cold PG17 Execution 140.833ms, wall 149.833ms, unchanged 150ms gate; 9 role budgets and 31 initial plus 2 separately repaired fixture cases pass. Original 194/165.796/203.619ms failures retained. These are source-bound executions, not a universal latency claim or a fabricated final full-suite rerun.
+- Reports: `.cache/cand-close-ui-final-1218/final-c87/report.md`, `.cache/cand-close-ui-security-1218/terminal-c87f358a-review.md` and `query-164f29a0-review.md`. Disposable runtime, auth, listeners and singleton integration lock cleaned. Root checkout lease remains `codex-phase2-close-20261218-root` during publication; inspect status before editing.
+- All 36 Phase 3 questions are answered (D177-D192). No Phase 3 code before owner says «go phase 3». Next decision D193; attachments owns migration 0034, next free 0035.
 
 ## Remaining ordered work
 
-1. Continue actual shared-card desktop/mobile tests including delayed host/form chunks, failure/reopen/denial/focus/one-write, actual SQL/HTTP gaps and canonical Newman; screenshots 116/117 and affected combined states, gallery/PROGRESS, independent final QA, PR -> green full CI -> true merge.
-2. Only after branch 2: `tolkyu/cand-attachments` at 96220c05, existing `D:/orca/recruiting-app/pr54-preview-privacy-1213`. Merge latest main; requested full unit/typecheck, never-run attachments E2E, remaining card/Newman/security/gallery. Migration 0034 belongs here; next free 0035. New environment needs storage:ensure.
-3. After all three branches merge: Phase 2 closing gallery/report/demo/copy proposal. Phase 2 is NOT complete.
-4. `docs/phase3-architecture` at 3f1f4b07: review D177-D192 and write ADR 024 in small DOCUMENT-ONLY slices. No Phase 3 code without explicit go; all 36 questions already answered, next decision D193.
+| Order | Branch / unchanged remote head                                                           | Existing checkout                                  | Remaining                                                                                                                                                                                                                                                                 |
+| ----- | ---------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | `tolkyu/cand-close-ui` (remote `11665d4f`, local `fdc26cbd` before this docs checkpoint) | `D:/orca/recruiting-app/pr55-finish-1213`          | PR, green full hosted CI, true merge, main checkpoint. Local validation above; do not claim CI before it runs.                                                                                                                                                            |
+| 2     | `tolkyu/cand-merge-flag-ui` `daeca072`                                                   | `D:/orca/recruiting-app/c2b-edit`                  | Merge latest main; run changed card-actions expectations, build/180000-byte budget, card E2E, independent security review, screenshots 116/117, gallery/PROGRESS; PR, green CI, true merge. Not started in this checkpoint.                                               |
+| 3     | `tolkyu/cand-attachments` `96220c05`                                                     | `D:/orca/recruiting-app/pr54-preview-privacy-1213` | Merge latest main; typecheck and full unit requested by owner, never-run attachments E2E, remaining card E2E/Newman, independent security review, screenshots/gallery/PROGRESS; PR, green CI, true merge. Run `pnpm storage:ensure` in each new environment. Not started. |
+| 4     | Phase 2 closure                                                                          | after all three merges                             | Recapture affected combined card states, gallery, demo script and proposed new copy for owner; no premature Phase 2 completion.                                                                                                                                           |
+| 5     | `docs/phase3-architecture` `3f1f4b07`                                                    | verify existing checkout before use                | Review incomplete docs against D177-D192, write `docs/adr/024-pipeline-phase-3-1.md` as small slices. Documents only.                                                                                                                                                     |
 
-## Resource and authorization state
+At most two open PRs. These branches overlap card actions, DTO and `messages/uk.json`; integrate sequentially and remeasure after every merge. New checkout copies require owner approval. Server enforces permissions; no PII in logs. Do not raise budgets or change PRD/stack without owner decision.
 
-- Native QA is now authorized after D193/26 passing size budgets. Verify actual runtime state in native-resumed artifacts; preparation is not an executed result. Disposable owned environment only; no foreign reset/reseed.
-- Both build windows released their matching singleton lock; independent watchdogs report normal completion. No foreign process/resource changed. Active checkout lease `codex-phase2-native-20261220-root`; native QA shares it. Verify status and never steal a lease.
-- Source before budget correction was published as a2109681; budget/native continuation is active. Verify actual remote SHA before publishing. PR publication follows actual native acceptance and green hosted CI. No new checkouts or changes to `C:/Users/prwdi/orca/workspaces/recruiting-app/recruit`.
-- Existing R1/R2 source approvals remain; R3 withdrawn. No real-device/manualAT claim. At most 2 open PRs; true merges only after green CI.
-- Owner data still needed: polygraph addresses (Part 3.4), offer text/company/logo (Part 3.5), mail domain/DNS operator (launch). Historical Phase 2 gaps remain in PROGRESS/previous handoff; none silently closed.
+## Data the owner still has to give
+
+| What                                           | Needed by        |
+| ---------------------------------------------- | ---------------- |
+| Polygraph addresses                            | Part 3.4         |
+| Offer text, company name, logo                 | Part 3.5         |
+| Mail domain and the person who manages its DNS | Launch (Phase 7) |
+
+## Other open items
+
+| #   | Item                                                                                       | Source                 |
+| --- | ------------------------------------------------------------------------------------------ | ---------------------- |
+| 1   | Vacancy history filters; `vacancy.cloned` outside the D137 allowlist                       | VAC-04-5 gaps          |
+| 2   | Hydration gating for table rows and other non-form targets                                 | PERF-04                |
+| 3   | Candidate card route 177.41 kB and list 177.25 kB of 180 kB: new card UI must load lazily  | PERF-04                |
+| 4   | Not checked on real Android and iOS devices                                                | PR 74 gap              |
+| 5   | CI cause of the select keyboard flake is not proven                                        | PR 77                  |
+| 6   | Confirm that candidate purge scrubs audit `after` free text (transfer/delete/merge reason) | security note, Phase 5 |
+| 7   | `SUPABASE_URL` in every Vercel env (CSP for files)                                         | release checklist      |
