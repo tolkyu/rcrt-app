@@ -5,8 +5,11 @@ pm.test(
     pm.expect(Object.keys(card).sort()).to.deep.equal([
       'applications',
       'canAddToVacancy',
+      'canClearFormerEmployee',
       'canDelete',
       'canEdit',
+      'canMerge',
+      'canSetFormerEmployee',
       'canTransfer',
       'currentCompany',
       'currentTitle',
@@ -26,7 +29,7 @@ pm.test(
       'verticalId',
     ]);
     pm.expect(pm.response.text()).to.not.match(
-      /example\.com|\+38000|demo_cand_|"contacts"|"email"|"phone"|"telegram"|"status"|"formerEmployee"/,
+      /example\.com|\+38000|demo_cand_|"contacts"|"email"|"phone"|"telegram"|"status"|"formerEmployee"|"formerEmployeeLeftOn"|"createdAt"/,
     );
   },
 );
