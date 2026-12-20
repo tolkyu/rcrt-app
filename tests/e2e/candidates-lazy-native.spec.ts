@@ -139,10 +139,10 @@ async function openAction(page: Page, kind: Kind, keyboard = false) {
 }
 
 function form(page: Page, kind: Kind) {
-  return page.getByRole(
-    kind === 'add' || kind === 'transfer' ? 'dialog' : 'alertdialog',
-    { name: operations[kind].title, exact: true },
-  );
+  return page.getByRole(kind === 'add' ? 'dialog' : 'alertdialog', {
+    name: operations[kind].title,
+    exact: true,
+  });
 }
 
 async function expectOpener(page: Page, kind: Kind) {
