@@ -40,6 +40,7 @@ const version = (n: number, fileId: string, kind: 'pdf' | 'doc') => ({
 let listing: {
   canUpload: boolean;
   cvVersions: ReturnType<typeof version>[];
+  attachments: never[];
 };
 const access = { state: { kind: 'readable' as const }, enabled: () => true };
 
@@ -89,6 +90,7 @@ beforeEach(() => {
   listing = {
     canUpload: true,
     cvVersions: [version(2, FILE_B, 'doc'), version(1, FILE_A, 'pdf')],
+    attachments: [],
   };
   respond({ [`/candidates/${ID}/files`]: () => Response.json(listing) });
 });
@@ -128,7 +130,11 @@ describe('CV block of the candidate card [STORY-CAND-01-3]', () => {
   });
 
   it('shows the empty state and the loading error with a retry', async () => {
-    listing = { canUpload: false, cvVersions: [] };
+    listing = {
+      canUpload: false,
+      cvVersions: [],
+      attachments: [],
+    };
     mount();
     expect((await screen.findByTestId('cv-empty')).textContent).toBe(
       copy.empty,

@@ -122,6 +122,9 @@ export const EVENT_PAYLOADS = {
   'candidate.file_uploaded': z
     .object({ kind: z.enum(['CV', 'ATTACHMENT']), version: z.int().positive() })
     .strict(),
+  'candidate.file_removed': z
+    .object({ kind: z.literal('ATTACHMENT'), version: z.int().positive() })
+    .strict(),
   'candidate.photo_set': empty,
   'candidate.photo_removed': empty,
   'application.created': z

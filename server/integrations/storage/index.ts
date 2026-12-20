@@ -4,6 +4,7 @@ import { supabaseAuthConfig, supabaseSecretKey } from '../../auth/config';
 import { StorageUnavailableError } from '../../http/errors';
 
 export const CV_BUCKET = 'cv';
+export const ATTACHMENT_BUCKET = 'attachment';
 export const PHOTO_BUCKET = 'photo';
 export const UPLOAD_TOKEN_TTL_SECONDS = 7200;
 const TIMEOUT_MS = 10_000;

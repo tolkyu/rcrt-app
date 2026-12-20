@@ -28,6 +28,7 @@ describe('audit viewer labels for candidate actions [AUD, STORY-CAND-01-1]', () 
       'candidate.duplicate_blocked',
       'candidate.duplicate_capped',
       'candidate.file_rejected',
+      'candidate.file_removed',
       'candidate.file_uploaded',
       'candidate.file_url_issued',
       'candidate.flag_cleared',

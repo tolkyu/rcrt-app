@@ -1,5 +1,5 @@
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
-import { cvStorageKey } from '../../lib/file-content';
+import { fileStorageKey } from '../../lib/file-content';
 import type { DbExecutor } from '../db';
 import { candidate, fileObject } from '../db/schema';
 
@@ -30,7 +30,7 @@ export function insertPendingPhoto(
   return db.insert(fileObject).values({
     id: row.id,
     bucket: 'photo',
-    storageKey: cvStorageKey(row.verticalId, row.id),
+    storageKey: fileStorageKey(row.verticalId, row.id),
     verticalId: row.verticalId,
     ownerType: 'candidate',
     ownerId: row.candidateId,
@@ -56,7 +56,7 @@ export function insertReadyPhoto(
   return db.insert(fileObject).values({
     id: row.id,
     bucket: 'photo',
-    storageKey: cvStorageKey(row.verticalId, row.id),
+    storageKey: fileStorageKey(row.verticalId, row.id),
     verticalId: row.verticalId,
     ownerType: 'candidate',
     ownerId: row.candidateId,

@@ -221,11 +221,21 @@ export function candidateFlagSetWhere(ctx: AuthContext): SQL {
   return scopeWhere(ctx, 'candidate.bonus_flags.set', candidateEditScope);
 }
 
+const candidateRemoveFileScope = {
+  resource: 'candidate',
+  VERTICAL: candidateScope.VERTICAL,
+} satisfies ScopeAdapter<'candidate'>;
+
 export function candidateFileScopes(ctx: AuthContext) {
   return {
     read: candidateReadWhere(ctx),
     fileRead: scopeWhere(ctx, 'candidate.file.read', candidateScope),
     upload: scopeWhere(ctx, 'candidate.file.upload', candidateEditScope),
+    removeAny: scopeWhere(
+      ctx,
+      'candidate.file.remove_any',
+      candidateRemoveFileScope,
+    ),
   };
 }
 

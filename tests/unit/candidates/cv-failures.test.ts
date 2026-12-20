@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import {
-  checkCvFile,
+  checkCandidateFile,
   classifyCvFailure,
   CvUploadError,
 } from '@/lib/candidate-cv';
@@ -16,13 +16,19 @@ const refused = (status: number, ...codes: string[]) =>
 
 describe('CV upload failures [STORY-CAND-01-3]', () => {
   it('checks the extension and the size before any request', () => {
-    expect(checkCvFile({ name: 'a.PDF', size: CV_MAX_BYTES })).toBeNull();
-    expect(checkCvFile({ name: 'a.docx', size: 1 })).toBeNull();
-    expect(checkCvFile({ name: 'a.exe', size: 1 })).toBe('typeNotAllowed');
-    expect(checkCvFile({ name: 'a', size: 1 })).toBe('typeNotAllowed');
-    expect(checkCvFile({ name: 'a.pdf', size: CV_MAX_BYTES + 1 })).toBe(
-      'tooLarge',
+    expect(
+      checkCandidateFile('cv', { name: 'a.PDF', size: CV_MAX_BYTES }),
+    ).toBeNull();
+    expect(checkCandidateFile('cv', { name: 'a.docx', size: 1 })).toBeNull();
+    expect(checkCandidateFile('cv', { name: 'a.exe', size: 1 })).toBe(
+      'typeNotAllowed',
     );
+    expect(checkCandidateFile('cv', { name: 'a', size: 1 })).toBe(
+      'typeNotAllowed',
+    );
+    expect(
+      checkCandidateFile('cv', { name: 'a.pdf', size: CV_MAX_BYTES + 1 }),
+    ).toBe('tooLarge');
   });
 
   it.each([

@@ -9,6 +9,7 @@ import {
 import { useTranslations } from 'next-intl';
 import {
   lazy,
+  Suspense,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -16,6 +17,7 @@ import {
   useState,
 } from 'react';
 import { useShareLink } from '@/components/share/use-share-link';
+import { LoadBoundary } from '@/components/ui/load-boundary';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { LazyDialog } from '@/components/vacancies/lazy-dialog';
 import type { CloseKind } from '@/lib/candidate-close';
@@ -33,6 +35,7 @@ import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import type { Me } from '@/lib/schemas/me';
 import { cn } from '@/lib/utils';
 import { CandidateCardActions } from './candidate-card-actions';
+import { ChunkFailed } from './chunk-failed';
 import { CandidateApplicationSelector } from './candidate-application-selector';
 import { CandidateCardHeader } from './candidate-card-header';
 import { CandidateCardInfo } from './candidate-card-info';
@@ -56,6 +59,9 @@ import { useCandidateCardAccess } from './use-candidate-card-access';
 const CandidateCardMutationDialogs = lazy(
   () => import('./candidate-card-mutation-dialogs'),
 );
+const CandidateAttachmentsSection = lazy(
+  () => import('./candidate-attachments-section'),
+);
 
 const CandidateCloseShell = lazy(() => import('./candidate-close-shell'));
 const ShareLinkFallback = lazy(
@@ -64,6 +70,11 @@ const ShareLinkFallback = lazy(
 
 type CardTab = 'info' | 'history';
 const TABS = ['info', 'history'] as const;
+
+function AttachmentsChunkFailed() {
+  const t = useTranslations('candidates.files');
+  return <ChunkFailed message={t('loadError')} />;
+}
 
 function paneClass(active: boolean) {
   return active ? undefined : 'hidden lg:block';
@@ -470,6 +481,14 @@ function CandidateCardBody({
         <div className="flex flex-col gap-6">
           <CandidateCardProfile card={capped} />
           <CandidateCvSection candidateId={candidateId} access={access} />
+          <LoadBoundary fallback={<AttachmentsChunkFailed />}>
+            <Suspense fallback={null}>
+              <CandidateAttachmentsSection
+                candidateId={candidateId}
+                access={access}
+              />
+            </Suspense>
+          </LoadBoundary>
         </div>
       </div>
       <div className={paneClass(tab === 'history')}>

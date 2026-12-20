@@ -52,6 +52,21 @@
 - Recaptured exactly four states: `116-head-recruiter-candidate-close-new-mobile-light`, `116-hr-candidate-share-failed-mobile-light`, `116-head-recruiter-candidate-withdraw-stale-desktop-light`, `116-head-recruiter-candidate-withdraw-stale-mobile-light`. The share-failed capture is byte-identical to the old image; three PNGs and their latest mirrors changed. Pixels inspected; automated axe/focus assertions pass. No physical-device or manual assistive-technology claim. Gallery metadata now lists all 12 existing branch-1 images, including unchanged rejection light/dark states; previous entries/assets preserved. No new product copy; stale feedback uses existing withdrawal title and stale-error wording.
 - All disposable runtime resources, private auth and matching integration lock were cleaned; protected/foreign resources were not reset or stopped. Historical source/static/native failures remain in the ignored reports. Final owner audit, hosted full CI, true merge and main checkpoint are pending; this is not completion of all Phase 2 branches.
 
+## STORY-CAND-01-3 attachments «Файли» on the candidate card — 2026-12-17
+
+- PDF, DOC, DOCX, PNG, JPG up to 10 MB (D158) through the CV flow: intent, direct signed upload, complete with size, magic bytes and extension checks, macro documents refused, object removed. New private bucket `attachment`.
+- `GET /candidates/{id}/files` now returns `attachments` with `canRemove`. New `DELETE /candidates/{id}/files/{fileId}`: soft removal by the uploader, Head Recruiter or Admin (D141); CV versions answer 409. Event `candidate.file_removed` and audit row; the file name stays in the PII store.
+- New permission `candidate.file.remove_any` (Admin, Head Recruiter). Migration `0034`: `app_rw` may update only the three soft-removal columns of `candidate_file`.
+- Inline preview for PDF only; every other type is a download with the unscanned-file warning. Images have no preview.
+- Merge of duplicates moves attachments, removed ones too.
+- Deploy: run `pnpm storage:ensure` to create the `attachment` bucket before the release.
+- Checked on the merge with main `7ce1c074`: typecheck, eslint, prettier, full unit 7606/7606, integration (files, merge, card, schema, privileges, audit) 552/552, candidate card and request E2E desktop and mobile (new spec 4/4 per viewport), Newman 1024 requests, 0 failures. Card first-load JS 179.06 kB gzip (section is a lazy chunk).
+- Screenshots: `97-candidate-files-*` (empty, list light/dark, remove confirm, MFA error; phone and desktop) in the Phase 2 gallery.
+- Limit: 200 live attachments per candidate, refused at the intent and again under the lock at complete (the object is removed); copy `candidates.files.limit` is proposed.
+- Gaps: the stored object and the name of a removed attachment stay in storage until the candidate purge (Phase 5); no cleanup removes them earlier. Inline PDF preview follows the CV rule (D158, D170).
+- A failed lazy chunk shows a message with a retry that reloads the page (card section, «Резюме» and «Файли» blocks).
+- Proposed copy (not in the story): every `candidates.files.*` string except `tooLarge` and `typeNotAllowed`; audit labels «Завантажено файл кандидата», «Видано посилання на файл кандидата», «Файл відхилено після перевірки вмісту», «Вилучено вкладення».
+
 ## Phase 2 close, step 3: final gallery capture — 2026-12-17
 
 - After the first CI run of PR 78: the Select keeps its enabled colours while it waits for hydration (no flash), the phone row skeleton has the recruiters line, and the candidates 404 capture waits for the list refresh to end. The full dev-ui suite passes locally (455).

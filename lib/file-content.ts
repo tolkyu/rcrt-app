@@ -10,6 +10,16 @@ export const CV_TYPES = {
 } as const;
 export type CvExtension = keyof typeof CV_TYPES;
 
+export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+
+export const ATTACHMENT_TYPES = {
+  ...CV_TYPES,
+  png: { mime: 'image/png', inline: false },
+  jpg: { mime: 'image/jpeg', inline: false },
+  jpeg: { mime: 'image/jpeg', inline: false },
+} as const;
+export type AttachmentExtension = keyof typeof ATTACHMENT_TYPES;
+
 const ZIP_TAIL_BYTES = 65_557;
 const ZIP_MAX_ENTRIES = 5000;
 const ZIP_MAX_DIRECTORY_BYTES = 1_048_576;
@@ -19,16 +29,23 @@ const ZIP_ENTRY_SIGNATURE = 0x02014b50;
 const ZIP_ENTRY_FIXED_BYTES = 46;
 const DOCX_REQUIRED = ['[content_types].xml', 'word/document.xml'] as const;
 
-export function cvExtension(filename: string): CvExtension | null {
+function extensionIn<T extends object>(types: T, filename: string) {
   const dot = filename.lastIndexOf('.');
   const extension = dot < 1 ? '' : filename.slice(dot + 1).toLowerCase();
-  return Object.hasOwn(CV_TYPES, extension) ? (extension as CvExtension) : null;
+  return Object.hasOwn(types, extension) ? (extension as keyof T) : null;
 }
+
+export const cvExtension = (filename: string): CvExtension | null =>
+  extensionIn(CV_TYPES, filename);
+
+export const attachmentExtension = (
+  filename: string,
+): AttachmentExtension | null => extensionIn(ATTACHMENT_TYPES, filename);
 
 export const downloadFilename = (filename: string) =>
   safeFilename(filename).replace(/["%;]/g, '');
 
-export const cvStorageKey = (verticalId: string, fileId: string) =>
+export const fileStorageKey = (verticalId: string, fileId: string) =>
   `${verticalId}/${fileId}`;
 
 export function safeFilename(filename: string): string {
@@ -49,6 +66,13 @@ export function sniffCv(head: Uint8Array): CvExtension | null {
     return 'doc';
   if (startsWith(head, [0x50, 0x4b, 0x03, 0x04])) return 'docx';
   return null;
+}
+
+export function sniffAttachment(head: Uint8Array): AttachmentExtension | null {
+  if (startsWith(head, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    return 'png';
+  if (startsWith(head, [0xff, 0xd8, 0xff])) return 'jpg';
+  return sniffCv(head);
 }
 
 export const zipTailRange = (size: number) => ({

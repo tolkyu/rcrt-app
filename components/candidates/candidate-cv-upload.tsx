@@ -9,25 +9,44 @@ import { useSubmissionLock } from '@/components/vacancies/use-submission-lock';
 import {
   classifyCvFailure,
   CvUploadError,
-  uploadCv,
+  uploadCandidateFile,
   type CvFailure,
+  type FilePurpose,
 } from '@/lib/candidate-cv';
 import { queryKeys } from '@/lib/query-keys';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
-const CV_ACCEPT = '.pdf,.doc,.docx';
+const VARIANTS = {
+  cv: {
+    accept: '.pdf,.doc,.docx',
+    upload: 'cv.upload',
+    rules: 'cv.rules',
+    uploaded: 'cv.uploaded',
+    forbidden: 'cv.errors.forbidden',
+  },
+  attachment: {
+    accept: '.pdf,.doc,.docx,.png,.jpg,.jpeg',
+    upload: 'files.upload',
+    rules: 'files.rules',
+    uploaded: 'files.uploaded',
+    forbidden: 'files.forbidden',
+  },
+} as const;
 
 export interface CandidateCvUploadProps {
+  purpose: FilePurpose;
   candidateId: string;
   enabled: () => boolean;
 }
 
 export default function CandidateCvUpload({
+  purpose,
   candidateId,
   enabled,
 }: CandidateCvUploadProps) {
   const t = useTranslations('candidates');
+  const variant = VARIANTS[purpose];
   const queryClient = useQueryClient();
   const { mountedRef, busyRef, tryLock } = useSubmissionLock();
   const input = useRef<HTMLInputElement>(null);
@@ -38,7 +57,9 @@ export default function CandidateCvUpload({
 
   const message = (value: CvFailure) => {
     if (value === 'tooLarge') return t('files.tooLarge');
+    if (value === 'attachmentLimit') return t('files.limit');
     if (value === 'typeNotAllowed') return t('files.typeNotAllowed');
+    if (value === 'forbidden') return t(variant.forbidden);
     return t(`cv.errors.${value}`);
   };
 
@@ -59,7 +80,7 @@ export default function CandidateCvUpload({
 
   const run = async (file: File) => {
     try {
-      await uploadCv(candidateId, file);
+      await uploadCandidateFile(purpose, candidateId, file);
     } catch (error) {
       const next = classifyCvFailure(error);
       if (next === 'forbidden' || next === 'gone') void refreshReads();
@@ -68,7 +89,7 @@ export default function CandidateCvUpload({
       return;
     }
     await refreshReads();
-    if (mountedRef.current) toast.success(t('cv.uploaded'));
+    if (mountedRef.current) toast.success(t(variant.uploaded));
     settle();
   };
 
@@ -103,7 +124,7 @@ export default function CandidateCvUpload({
 
   return (
     <div
-      data-testid="cv-dropzone"
+      data-testid={`${purpose}-dropzone`}
       onDragOver={(event) => event.preventDefault()}
       onDragEnter={(event) => {
         event.preventDefault();
@@ -122,9 +143,9 @@ export default function CandidateCvUpload({
       <input
         ref={input}
         type="file"
-        accept={CV_ACCEPT}
+        accept={variant.accept}
         className="hidden"
-        data-testid="cv-file-input"
+        data-testid={`${purpose}-file-input`}
         tabIndex={-1}
         aria-hidden="true"
         onChange={(event) => accept(event.target.files)}
@@ -140,12 +161,12 @@ export default function CandidateCvUpload({
         }}
       >
         <Upload aria-hidden="true" />
-        {pending ? t('cv.uploading') : t('cv.upload')}
+        {pending ? t('cv.uploading') : t(variant.upload)}
       </Button>
       <p className="text-muted-foreground text-sm">
         {dragging ? t('cv.dropActive') : t('cv.dropHint')}
       </p>
-      <p className="text-muted-foreground text-xs">{t('cv.rules')}</p>
+      <p className="text-muted-foreground text-xs">{t(variant.rules)}</p>
       <p role="status" className="sr-only">
         {pending ? t('cv.uploading') : ''}
       </p>

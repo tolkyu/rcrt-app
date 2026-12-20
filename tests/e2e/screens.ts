@@ -1,6 +1,5 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { expect, type Page, type Route, type TestInfo } from '@playwright/test';
-import messages from '../../messages/uk.json' with { type: 'json' };
 import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
 import { E2E_ORIGIN } from '../support/origins';
 import {
@@ -121,10 +120,13 @@ export async function expectNoWallClock(page: Page) {
 }
 
 export async function expectCvSettled(page: Page) {
+  const attachments = page.getByTestId('attachments-section');
+  if ((await page.getByTestId('cv-section').count()) > 0)
+    await expect(attachments).toBeAttached();
   await expect(
     page
-      .locator('section')
-      .filter({ hasText: messages.candidates.cv.title })
+      .getByTestId('cv-section')
+      .or(attachments)
       .locator('[data-slot="skeleton"]')
       .filter({ visible: true }),
   ).toHaveCount(0);
