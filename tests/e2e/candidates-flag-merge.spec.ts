@@ -20,9 +20,9 @@ import { moreActions, openCollapsedAction } from './support/card-actions';
 const actions = messages.candidates.actions;
 const former = messages.candidates.former;
 const merge = messages.candidates.merge;
-const OLDER = 'Петро Іваненко';
-const NEWER = 'Петро Іваненко (дубль)';
-const SEARCH = 'Злиттєва перевірка';
+const SEARCH = 'Злиттєнко';
+const OLDER = `Петро ${SEARCH}`;
+const NEWER = `Петро ${SEARCH} дубль`;
 const PINNED_NUMBERS = ['41', '42'] as const;
 
 function pinNumbers(
@@ -82,19 +82,10 @@ test.describe('former employee and merge: Admin [STORY-CAND-05-1, STORY-CAND-02-
     page,
   }, info) => {
     test.setTimeout(180_000);
-    const olderName = SEARCH;
-    const newerName = `${SEARCH} дубль`;
-    const older = await createCandidate(olderName);
-    const newer = await createCandidate(newerName);
+    const older = await createCandidate(OLDER);
+    const newer = await createCandidate(NEWER);
     created = [newer, older];
-    await installFixedClock(
-      page,
-      [
-        [newerName, NEWER],
-        [olderName, OLDER],
-      ],
-      { wallClock: true },
-    );
+    await installFixedClock(page, [], { wallClock: true });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const stamps: Record<string, string> = {
       [older]: '2026-09-01T09:00:00.000Z',
@@ -108,9 +99,7 @@ test.describe('former employee and merge: Admin [STORY-CAND-05-1, STORY-CAND-02-
       (url) => url.pathname.startsWith('/api/v1/candidates'),
       async (route) => {
         const response = await route.fetch();
-        const text = freezeWallClockValues(await response.text())
-          .replaceAll(newerName, NEWER)
-          .replaceAll(olderName, OLDER);
+        const text = freezeWallClockValues(await response.text());
         const body = JSON.parse(text) as { id?: string; createdAt?: string };
         const stamp = body.id ? stamps[body.id] : undefined;
         const stamped =
