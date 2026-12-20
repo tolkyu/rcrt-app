@@ -1,5 +1,12 @@
 # PROGRESS
 
+## Phase 2 close - 2026-12-20
+
+- PR 85 (attachments), PR 87 (former-employee flag, merge duplicates) merged on green CI; all five D176 functions are on main.
+- PR 87 fixes on the way: main merge (card view imports), 9 missing 116/117 captures, native spec harness (rate-limit bucket reset in `createCandidate`, delete Keep button, `visibilitychange` on window), Team Lead card key allowlist in Newman (three capability booleans; leave date and `createdAt` stay hidden).
+- Recaptured 107 candidate-card PNGs on combined main; merge capture uses real names that contain the search text. Local: sessions 11, desktop 24 (+2 designed skips), mobile 26, request-desktop 39, request-mobile 38 passed.
+- Owner summary, demo script and copy proposals: [phase-2-close](phase-2-close.md). Five list PNGs changed height from fixture data and were not committed.
+
 ## Candidate header regression repaired - 2026-12-20
 
 - Existing desktop transfer/header regression exposed two action rows instead of the approved single row. Commit `577c32d4` removes only the added XL placement overrides and uses the existing wide action row beneath identity; controls, permissions, DOM order and phone behavior are unchanged. UX source review approved; the wireframe records the current Phase 2 layout.
