@@ -34,7 +34,7 @@ export function CandidateCardHeader({
   const linkedin = card.linkedinUrl ? safeWebUrl(card.linkedinUrl) : null;
   const wideTitle = needsFullPhoneWidth(card.fullName);
   return (
-    <header className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 md:grid-cols-[auto_minmax(0,1fr)_auto_auto] xl:grid-cols-[auto_minmax(16rem,1fr)_minmax(0,auto)_auto]">
+    <header className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 md:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
       {photo ?? (
         <Avatar name={card.fullName} className="size-16 text-xl sm:size-20" />
       )}
@@ -86,7 +86,7 @@ export function CandidateCardHeader({
       {actions && (
         <div
           className={cn(
-            'col-span-3 col-start-1 row-start-2 flex flex-wrap gap-2 md:col-span-3 md:col-start-2 xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:justify-end',
+            'col-span-3 col-start-1 row-start-2 flex flex-wrap gap-2 md:col-span-3 md:col-start-2',
             wideTitle && 'max-sm:row-start-3',
           )}
         >

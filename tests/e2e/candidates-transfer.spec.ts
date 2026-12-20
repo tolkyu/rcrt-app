@@ -193,16 +193,28 @@ test.describe('card header actions on a phone and a desktop [CAND-06, D-mobile]'
     await openHydrated(page, url);
     await expect(edit).toBeVisible();
     if (viewportOf(info) === 'desktop') {
-      const tops = [
-        (await edit.boundingBox())!.y,
-        (await moreActions(page).boundingBox())!.y,
-      ];
-      for (const name of inline)
-        tops.push(
-          (await page.getByRole('button', { name, exact: true }).boundingBox())!
-            .y,
-        );
-      expect(new Set(tops.map(Math.round)).size).toBe(1);
+      for (const width of [1440, 1536, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        const tops = [
+          (await edit.boundingBox())!.y,
+          (await moreActions(page).boundingBox())!.y,
+        ];
+        for (const name of [...inline, actions.share])
+          tops.push(
+            (await page
+              .getByRole('button', { name, exact: true })
+              .boundingBox())!.y,
+          );
+        expect(new Set(tops.map(Math.round)).size).toBe(1);
+        expect(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth <=
+              document.documentElement.clientWidth,
+          ),
+        ).toBe(true);
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
       await moreActions(page).click();
       await expect(page.getByRole('menuitem')).toHaveText(rare);
       return;
