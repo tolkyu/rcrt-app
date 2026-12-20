@@ -5,6 +5,10 @@ import { demoCandidateId } from '../../server/db/seed/candidates';
 import { checkAccessibility } from '../support/accessibility';
 import { sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
+import {
+  collapsedActionTarget,
+  openCollapsedAction,
+} from './support/card-actions';
 import { removeCandidates } from '../support/candidate-db';
 import {
   address,
@@ -102,12 +106,12 @@ test.describe('recruiter1.gambling@demo adds to a vacancy from the card [STORY-C
       });
     });
     await openHydrated(page, `/candidates/${id}`);
-    const add = page.getByRole('button', {
-      name: messages.candidates.actions.addToVacancy,
-      exact: true,
-    });
-    await expect(add).toBeVisible();
-    await expectTouchTarget(testInfo, add);
+    const addTrigger = collapsedActionTarget(
+      page,
+      messages.candidates.actions.addToVacancy,
+    );
+    await expect(addTrigger).toBeVisible();
+    await expectTouchTarget(testInfo, addTrigger);
     await checkAccessibility(page, testInfo);
     await shotBothThemes(
       page,
@@ -115,7 +119,7 @@ test.describe('recruiter1.gambling@demo adds to a vacancy from the card [STORY-C
       '112-recruiter-candidate-card-add-to-vacancy',
     );
 
-    await add.click();
+    await openCollapsedAction(page, messages.candidates.actions.addToVacancy);
     const dialog = page.getByRole('dialog', {
       name: messages.applications.add.title,
     });
@@ -125,9 +129,9 @@ test.describe('recruiter1.gambling@demo adds to a vacancy from the card [STORY-C
       .last()
       .click();
     await expect(dialog).toBeHidden();
-    await expect(add).toBeFocused();
+    await expect(addTrigger).toBeFocused();
 
-    await add.click();
+    await openCollapsedAction(page, messages.candidates.actions.addToVacancy);
     const reread = page.waitForRequest(
       (request) =>
         request.method() === 'GET' &&
@@ -188,12 +192,7 @@ test.describe('recruiter1.gambling@demo chooses the owner when none is determine
       });
     });
     await openHydrated(page, `/candidates/${IHOR.id}`);
-    await page
-      .getByRole('button', {
-        name: messages.candidates.actions.addToVacancy,
-        exact: true,
-      })
-      .click();
+    await openCollapsedAction(page, messages.candidates.actions.addToVacancy);
     const dialog = page.getByRole('dialog', {
       name: messages.applications.add.title,
     });

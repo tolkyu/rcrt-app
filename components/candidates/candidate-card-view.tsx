@@ -2,11 +2,20 @@
 
 import {
   useInfiniteQuery,
+  useQueryClient,
   useQuery,
   type QueryKey,
 } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useShareLink } from '@/components/share/use-share-link';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -25,10 +34,7 @@ import {
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import type { Me } from '@/lib/schemas/me';
 import { cn } from '@/lib/utils';
-import {
-  CandidateCardActions,
-  focusCardAction,
-} from './candidate-card-actions';
+import { CandidateCardActions } from './candidate-card-actions';
 import { ChunkFailed } from './chunk-failed';
 import { CandidateApplicationSelector } from './candidate-application-selector';
 import { CandidateCardHeader } from './candidate-card-header';
@@ -44,17 +50,17 @@ import {
 } from './candidate-card-states';
 import { CandidateHistoryFeed } from './candidate-history-feed';
 import { CandidateReadonlyStepper } from './candidate-readonly-stepper';
+import {
+  CandidateActionHistory,
+  type CandidateActionOpening,
+} from './candidate-action-opening';
 import { useCandidateCardAccess } from './use-candidate-card-access';
 
-const DeleteCandidateDialog = lazy(() => import('./delete-candidate-dialog'));
-const TransferCandidateDialog = lazy(
-  () => import('./transfer-candidate-dialog'),
+const CandidateCardMutationDialogs = lazy(
+  () => import('./candidate-card-mutation-dialogs'),
 );
 const CandidateAttachmentsSection = lazy(
   () => import('./candidate-attachments-section'),
-);
-const AddToVacancyDialog = lazy(
-  () => import('@/components/applications/add-to-vacancy-dialog'),
 );
 
 const CandidateCloseShell = lazy(() => import('./candidate-close-shell'));
@@ -80,12 +86,35 @@ function CandidateCardBody({
   requestedApplication,
   onApplicationChange,
   onDeleted,
+  onMerged,
   refresh,
 }: CandidateCardViewProps) {
   const t = useTranslations('candidates.card');
   const tDelete = useTranslations('candidates.delete');
   const tAdd = useTranslations('applications.add');
   const tTransfer = useTranslations('candidates.transfer');
+  const tFormer = useTranslations('candidates.former');
+  const tMerge = useTranslations('candidates.merge');
+  const queryClient = useQueryClient();
+  const historyRef = useRef<CandidateActionHistory | null>(null);
+  const disposeOpening = () => {
+    historyRef.current?.dispose();
+    historyRef.current = null;
+    setOpeningHistory(null);
+  };
+  const closeOpening = (token: string | undefined) => {
+    if (token && historyRef.current?.opening.token === token) disposeOpening();
+  };
+  useLayoutEffect(
+    () => () => {
+      historyRef.current?.dispose();
+      historyRef.current = null;
+    },
+    [],
+  );
+  const [openingHistory, setOpeningHistory] =
+    useState<CandidateActionHistory | null>(null);
+  const opening = openingHistory?.opening ?? null;
   const tClose = useTranslations('candidates.close');
   const tShare = useTranslations('candidates.share');
   const [closing, setClosing] = useState<{
@@ -96,12 +125,16 @@ function CandidateCardBody({
   } | null>(null);
   const justClosed = useRef(false);
   const [deleting, setDeleting] = useState(false);
+  const flagOpener = useRef<'former' | 'unflag'>('former');
   const [left, setLeft] = useState(false);
   const [adding, setAdding] = useState(false);
   const [transferring, setTransferring] = useState(false);
   const openDialog = {
     add: setAdding,
     transfer: setTransferring,
+    former: () => openAction('set'),
+    unflag: () => openAction('clear'),
+    merge: () => openAction('merge'),
     delete: setDeleting,
   };
   const [filter, setFilter] = useState<HistoryFilter>('all');
@@ -129,6 +162,7 @@ function CandidateCardBody({
       setDeleting(false);
       setAdding(false);
       setTransferring(false);
+      disposeOpening();
       setClosing(null);
       retireShare();
     },
@@ -174,6 +208,10 @@ function CandidateCardBody({
     setPreviousRequest(requestedIdentity);
     if (chosen !== null) setChosen(null);
     if (closing !== null) setClosing(null);
+    if (openingHistory !== null) {
+      openingHistory.dispose();
+      setOpeningHistory(null);
+    }
   }
   const requested = chosen ?? requestedApplication;
   const selected = selectApplication(visible, requested);
@@ -208,10 +246,34 @@ function CandidateCardBody({
     );
   }
 
+  const openAction = (mode: CandidateActionOpening['mode']) => {
+    const allowed =
+      mode === 'merge'
+        ? data.canMerge
+        : mode === 'set'
+          ? data.canSetFormerEmployee
+          : data.canClearFormerEmployee;
+    if (!access.enabled() || !allowed) return;
+    if (mode !== 'merge')
+      flagOpener.current = mode === 'set' ? 'former' : 'unflag';
+    const facts: CandidateActionOpening = {
+      candidateId: data.id,
+      version: data.version,
+      mode,
+      allowed,
+      formerEmployee: data.formerEmployee,
+      ...(mode === 'merge' ? { createdAt: data.createdAt } : {}),
+      token: crypto.randomUUID(),
+    };
+    historyRef.current?.dispose();
+    historyRef.current = new CandidateActionHistory(queryClient, facts);
+    setOpeningHistory(historyRef.current);
+  };
   const capped = { ...data, applications: visible };
   const select = (id: string) => {
     if (!access.enabled()) return;
     setClosing(null);
+    disposeOpening();
     setChosen(id);
     onApplicationChange?.(id);
   };
@@ -291,13 +353,12 @@ function CandidateCardBody({
         failedMessage={tAdd('loadFailed')}
         onFailed={() => setAdding(false)}
       >
-        <AddToVacancyDialog
-          candidate={data}
-          onClose={() => setAdding(false)}
-          onAdded={() => setAdding(false)}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            focusCardAction(root.current, 'add');
+        <CandidateCardMutationDialogs
+          kind="add"
+          root={root}
+          dialog={{
+            candidate: data,
+            onClose: () => setAdding(false),
           }}
         />
       </LazyDialog>
@@ -306,34 +367,79 @@ function CandidateCardBody({
         failedMessage={tTransfer('loadFailed')}
         onFailed={() => setTransferring(false)}
       >
-        <TransferCandidateDialog
-          candidate={data}
-          onClose={() => setTransferring(false)}
-          onLeft={() => {
-            setLeft(true);
-            onDeleted();
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            focusCardAction(root.current, 'transfer');
+        <CandidateCardMutationDialogs
+          kind="transfer"
+          root={root}
+          dialog={{
+            candidate: data,
+            onClose: () => setTransferring(false),
+            onLeft: () => {
+              setLeft(true);
+              onDeleted();
+            },
           }}
         />
       </LazyDialog>
+      {opening && opening.mode !== 'merge' && openingHistory && (
+        <LazyDialog
+          open
+          failedMessage={tFormer('loadFailed')}
+          onFailed={() => closeOpening(opening?.token)}
+        >
+          <CandidateCardMutationDialogs
+            key={opening?.token}
+            kind="former"
+            root={root}
+            flagOpener={flagOpener}
+            dialog={{
+              opening: opening,
+              history: openingHistory,
+              authority: access,
+              candidate: data,
+              onClose: () => closeOpening(opening?.token),
+            }}
+          />
+        </LazyDialog>
+      )}
+      {opening?.mode === 'merge' && openingHistory && (
+        <LazyDialog
+          open
+          failedMessage={tMerge('loadFailed')}
+          onFailed={() => closeOpening(opening?.token)}
+        >
+          <CandidateCardMutationDialogs
+            key={opening?.token}
+            kind="merge"
+            root={root}
+            dialog={{
+              opening: opening,
+              history: openingHistory,
+              authority: access,
+              candidate: data,
+              onClose: () => closeOpening(opening?.token),
+              onMergedAway: (survivorId) => {
+                setLeft(true);
+                onMerged(survivorId);
+              },
+            }}
+          />
+        </LazyDialog>
+      )}
       <LazyDialog
         open={deleting}
         failedMessage={tDelete('loadFailed')}
         onFailed={() => setDeleting(false)}
       >
-        <DeleteCandidateDialog
-          candidate={data}
-          onClose={() => setDeleting(false)}
-          onDeleted={() => {
-            setLeft(true);
-            onDeleted();
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            focusCardAction(root.current, 'delete');
+        <CandidateCardMutationDialogs
+          kind="delete"
+          root={root}
+          dialog={{
+            candidate: data,
+            onClose: () => setDeleting(false),
+            onDeleted: () => {
+              setLeft(true);
+              onDeleted();
+            },
           }}
         />
       </LazyDialog>
@@ -403,6 +509,7 @@ export interface CandidateCardViewProps {
   requestedApplication?: string | readonly string[] | null;
   onApplicationChange?: (applicationId: string) => void;
   onDeleted: () => void;
+  onMerged: (survivorId: string) => void;
   refresh: () => void | Promise<void>;
 }
 

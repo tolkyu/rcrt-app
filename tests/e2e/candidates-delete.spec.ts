@@ -227,6 +227,10 @@ test.describe('delete a candidate: recruiter [STORY-CAND-DEL-1]', () => {
     await expect(
       page.getByRole('button', { name: action, exact: true }),
     ).toHaveCount(0);
-    await expect(moreActions(page)).toHaveCount(0);
+    await moreActions(page).click();
+    await expect(page.getByRole('menuitem').first()).toBeVisible();
+    await expect(
+      page.getByRole('menuitem', { name: action, exact: true }),
+    ).toHaveCount(0);
   });
 });

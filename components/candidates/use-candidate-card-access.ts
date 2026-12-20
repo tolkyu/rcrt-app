@@ -64,6 +64,70 @@ const denialOf = (error: unknown): Closed['reason'] | null =>
       : 'read'
     : null;
 
+const actorStamp = (value: unknown): string | null => {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('user' in value) ||
+    !value.user ||
+    typeof value.user !== 'object' ||
+    !('id' in value.user) ||
+    typeof value.user.id !== 'string' ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      value.user.id,
+    ) ||
+    !('grants' in value) ||
+    !Array.isArray(value.grants)
+  )
+    return null;
+  const grants: Me['grants'] = [];
+  for (const grant of value.grants) {
+    if (
+      !grant ||
+      typeof grant !== 'object' ||
+      typeof grant.permission !== 'string' ||
+      typeof grant.scope !== 'string' ||
+      ![
+        'GLOBAL',
+        'VERTICAL',
+        'VERTICAL_FROM_STAGE',
+        'OWN',
+        'OWN_INITIATED_NEW',
+        'ASSIGNED',
+        'UNASSIGNED_OPEN',
+        'SUBMITTED_TO_ME',
+      ].includes(grant.scope) ||
+      !(grant.stage === null || typeof grant.stage === 'string') ||
+      !(
+        grant.verticalIds === null ||
+        (Array.isArray(grant.verticalIds) &&
+          grant.verticalIds.every((id: unknown) => typeof id === 'string'))
+      )
+    )
+      return null;
+    grants.push(grant);
+  }
+  return JSON.stringify([value.user.id, grantStamp(grants)]);
+};
+
+export type CandidateMutationCapture = {
+  isCurrent: () => boolean;
+  canPublish: () => boolean;
+  dispose: () => void;
+};
+export type CandidateMutationContext = {
+  client: QueryClient;
+  root: QueryKey;
+  active: Pick<CandidateMutationCapture, 'isCurrent'>;
+  actorStamp: typeof actorStamp;
+  denialOf: typeof denialOf;
+  isClosed: () => boolean;
+  owned: (key: QueryKey) => boolean;
+};
+export type CandidateMutationFactory = (
+  context: CandidateMutationContext,
+) => CandidateMutationCapture;
+
 class ReadScope {
   private active = false;
   private generation = 0;
@@ -91,7 +155,7 @@ class ReadScope {
     this.closed = closedClients.get(client)?.get(this.id);
     if (this.closed) this.state = { kind: 'unavailable', ...this.closed };
     const me = client.getQueryData<Me>(queryKeys.me());
-    if (me) this.meStamp = JSON.stringify([me.user.id, grantStamp(me.grants)]);
+    this.meStamp = actorStamp(me);
   }
   readonly snapshot = () => this.state;
   readonly subscribe = (listener: () => void) => {
@@ -119,6 +183,18 @@ class ReadScope {
         this.generation === generation &&
         stamp === this.committed,
     };
+  }
+  captureMutation(stamp: string, factory: CandidateMutationFactory) {
+    return factory({
+      client: this.client,
+      root: this.root,
+      active: this.capture(stamp),
+      actorStamp,
+      denialOf,
+      isClosed: () =>
+        Boolean(this.closed || closedClients.get(this.client)?.has(this.id)),
+      owned: (key) => this.owned(key),
+    });
   }
   private update(state: CandidateCardAccessState, force = false) {
     if (!force && JSON.stringify(state) === JSON.stringify(this.state)) return;
@@ -221,10 +297,13 @@ class ReadScope {
       return;
     }
     const me = meState?.data;
-    const stamp = me && JSON.stringify([me.user.id, grantStamp(me.grants)]);
+    const stamp = actorStamp(me);
     if (
       (this.meStamp !== null && stamp !== this.meStamp) ||
-      (me && this.grants !== null && grantStamp(me.grants) !== this.grants)
+      (stamp &&
+        me &&
+        this.grants !== null &&
+        grantStamp(me.grants) !== this.grants)
     ) {
       this.deny('scope');
       return;
@@ -371,5 +450,11 @@ export function useReadAccess(root: QueryKey, options: ReadOptions) {
         : !scope.matches(stamp)
           ? { kind: 'checking', card: 'pending' }
           : snapshot;
-  return { state, enabled: scope.enabled, capture: () => scope.capture(stamp) };
+  return {
+    state,
+    enabled: scope.enabled,
+    capture: () => scope.capture(stamp),
+    captureMutation: (factory: CandidateMutationFactory) =>
+      scope.captureMutation(stamp, factory),
+  };
 }

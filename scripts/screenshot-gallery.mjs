@@ -2555,6 +2555,30 @@ groups2.push({
       heading: 'Картка кандидата — відмова через активну заявку',
       variants: ['desktop-light', 'mobile-light'],
     },
+    {
+      file: '116-candidate-former-employee-set',
+      dir: VAC,
+      heading: 'Позначка «Колишній працівник» — дата звільнення',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '116-candidate-former-employee-badge',
+      dir: VAC,
+      heading: 'Картка кандидата з позначкою та датою звільнення',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '116-candidate-former-employee-clear',
+      dir: VAC,
+      heading: 'Зняття позначки — причина',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '117-candidate-merge-filled',
+      dir: VAC,
+      heading: 'Обʼєднання дублікатів — який запис залишиться',
+      variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+    },
   ],
 });
 

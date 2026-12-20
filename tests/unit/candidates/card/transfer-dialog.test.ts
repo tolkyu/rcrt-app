@@ -53,6 +53,9 @@ const card = {
   canEdit: false,
   canDelete: false,
   canTransfer: true,
+  canSetFormerEmployee: false,
+  canClearFormerEmployee: false,
+  canMerge: false,
   applications: [],
 };
 const offered = {

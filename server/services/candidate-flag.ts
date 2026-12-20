@@ -10,7 +10,6 @@ import {
   candidateFlagSetWhere,
   candidateReadWhere,
 } from '../authz/candidate-scope';
-import { STAGES, type UserId, type VerticalId } from '../authz/types';
 import type { RequestContext } from '../context/request-context';
 import { appendEvent } from '../events';
 import {
@@ -26,15 +25,12 @@ import {
   updateCandidateRow,
   type CandidateEditRow,
 } from '../repositories/candidate-edit';
-import { listCandidateApplicationFacts } from '../repositories/candidate-flag';
 import { readCandidateCard } from './candidate-card';
 import { consumeCandidateWriteLimit } from './shared/candidate-write';
+import { flagClearTarget } from './shared/flag-clear-target';
 import { lockAuthors } from './shared/lock-authors';
 
 const FLAG = 'FORMER_EMPLOYEE';
-
-const stageAt = (rank: number) =>
-  STAGES[Math.min(Math.max(rank, 1), STAGES.length) - 1]!;
 
 function eventFor(
   type: 'candidate.flag_set' | 'candidate.flag_cleared',
@@ -131,27 +127,15 @@ export async function clearFormerEmployee(
       edit: candidateFlagSetWhere(auth),
     });
     if (!row) throw new NotFoundError();
-    const applications = await listCandidateApplicationFacts(tx, id);
     assertCanActOn(
       auth,
       'candidate.bonus_flags.clear',
-      {
-        type: 'candidate',
+      await flagClearTarget(tx, {
         id,
-        verticalId: row.verticalId as VerticalId,
-        sourcerId: row.sourcerId as UserId,
-        ownerId: row.ownerId as UserId,
-        applications: applications.map((app) => ({
-          id: app.id,
-          verticalId: app.verticalId as VerticalId,
-          stage: app.stage,
-          maxStageReached: stageAt(app.maxStageReached),
-          ownerId: app.ownerId as UserId,
-          sourcerId: app.sourcerId as UserId,
-          teamLeadId: app.teamLeadId as UserId | null,
-          splitRecipientIds: [],
-        })),
-      },
+        verticalId: row.verticalId,
+        sourcerId: row.sourcerId,
+        ownerId: row.ownerId,
+      }),
       [],
     );
     if (row.version !== body.expectedVersion)

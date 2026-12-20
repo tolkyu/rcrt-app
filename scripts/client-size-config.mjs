@@ -8,7 +8,8 @@ const { pages } = JSON.parse(
 const entries = Object.entries(pages).filter(([route]) =>
   route.endsWith('/page'),
 );
-const vacancyFormRoutes = new Set([
+const extendedBudgetRoutes = new Set([
+  '/(app)/candidates/[candidateId]/page',
   '/(app)/vacancies/new/page',
   '/(app)/vacancies/[vacancyId]/edit/page',
 ]);
@@ -39,7 +40,7 @@ const checks = entries.map(([route, files]) => {
       ),
     ],
     gzip: true,
-    limit: vacancyFormRoutes.has(route) ? '185 kB' : '180 kB',
+    limit: extendedBudgetRoutes.has(route) ? '185 kB' : '180 kB',
   };
 });
 

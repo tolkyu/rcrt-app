@@ -1,3 +1,8 @@
+import {
+  useCandidateActionLifetime,
+  type CandidateActionOpening,
+} from '@/components/candidates/use-candidate-action-lifetime';
+import type { CandidateActionHistory } from '@/components/candidates/candidate-action-opening';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import {
   act,
@@ -10,7 +15,7 @@ import {
   within,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { createElement, type ReactNode } from 'react';
+import { createElement, isValidElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useShareLink } from '@/components/share/use-share-link';
 import { CandidateCardView } from '@/components/candidates/candidate-card-view';
@@ -44,13 +49,67 @@ vi.mock('@/components/candidates/use-candidate-card-access', async (load) => {
   };
 });
 
-const lazyOpening = vi.hoisted(() => ({ held: false }));
+function OpeningProbe({
+  opening,
+  history,
+}: {
+  opening: CandidateActionOpening;
+  history: CandidateActionHistory;
+}) {
+  const lifetime = useCandidateActionLifetime(opening, history);
+  return createElement(
+    'span',
+    { 'data-testid': 'opening-failure' },
+    lifetime.failure ?? 'live',
+  );
+}
+type ObservedHistory = {
+  snapshot: () => string | null;
+  capture: () => { isCurrent: () => boolean };
+};
+const lazyOpening = vi.hoisted(
+  (): {
+    held: boolean;
+    probe?: boolean;
+    opening: unknown;
+    history?: ObservedHistory;
+    close?: () => void;
+    failed?: () => void;
+  } => ({
+    held: false,
+    opening: undefined as unknown,
+  }),
+);
 vi.mock('@/components/vacancies/lazy-dialog', async (load) => {
   const actual = await load<typeof lazyDialog>();
   return {
     ...actual,
-    LazyDialog: (props: Parameters<typeof actual.LazyDialog>[0]) =>
-      lazyOpening.held ? null : createElement(actual.LazyDialog, props),
+    LazyDialog: (props: Parameters<typeof actual.LazyDialog>[0]) => {
+      if (
+        props.open &&
+        isValidElement<{
+          dialog?: {
+            opening?: CandidateActionOpening;
+            history?: CandidateActionHistory;
+            onClose?: () => void;
+          };
+          opening?: CandidateActionOpening;
+          history?: CandidateActionHistory;
+          onClose?: () => void;
+        }>(props.children) &&
+        (props.children.props.dialog ?? props.children.props).opening
+      ) {
+        const dialog = props.children.props.dialog ?? props.children.props;
+        const { opening, history } = dialog;
+        lazyOpening.opening = opening;
+        lazyOpening.history = history;
+        lazyOpening.close = dialog.onClose;
+        lazyOpening.failed = props.onFailed;
+        if (!lazyOpening.held && lazyOpening.probe && opening && history)
+          return createElement(OpeningProbe, { opening, history });
+      }
+      return lazyOpening.held ? null : createElement(actual.LazyDialog, props);
+    },
   };
 });
 
@@ -96,6 +155,9 @@ const buildCard = (id: string, fullName: string, applications: unknown[]) =>
     status: 'ACTIVE',
     canDelete: false,
     canTransfer: false,
+    canSetFormerEmployee: false,
+    canClearFormerEmployee: false,
+    canMerge: false,
     verticalId: '00000000-0000-4000-8000-000000000002',
     canAddToVacancy: false,
     applications,
@@ -164,6 +226,7 @@ function tree({
     requestedApplication: requested,
     onApplicationChange,
     onDeleted,
+    onMerged: () => undefined,
     refresh,
   });
   return createElement(QueryClientProvider, {
@@ -224,6 +287,7 @@ const NAME = 'Ігор Бондаренко';
 
 beforeEach(() => {
   lazyOpening.held = false;
+  lazyOpening.probe = false;
   cards.clear();
   heldCards.length = 0;
   requests.length = 0;
@@ -1415,4 +1479,155 @@ it('keeps the opening version when the lazy shell mounts after a refreshed eligi
   expect(
     fetchMock.mock.calls.some(([url]) => String(url).endsWith('/withdraw')),
   ).toBe(false);
+});
+
+it('freezes the former opening facts while the lazy boundary is held', async () => {
+  const initial = {
+    ...buildCard(ID, NAME, twoApps),
+    canSetFormerEmployee: true,
+    formerEmployee: false,
+  };
+  cards.set(ID, ok(initial));
+  const view = mount();
+  await ready(NAME);
+  lazyOpening.held = true;
+  const trigger = screen.getAllByRole('button', { name: copy.actions.more })[0];
+  if (!trigger) throw new Error('Missing action menu');
+  fireEvent.keyDown(trigger, { key: 'Enter' });
+  fireEvent.click(
+    await screen.findByRole('menuitem', {
+      name: copy.actions.setFormerEmployee,
+    }),
+  );
+  expect(lazyOpening.opening).toMatchObject({
+    candidateId: ID,
+    version: 1,
+    mode: 'set',
+    allowed: true,
+    formerEmployee: false,
+  });
+  const opening = lazyOpening.opening;
+  await act(async () =>
+    client.setQueryData(queryKeys.candidate(ID), { ...initial, version: 2 }),
+  );
+  view.update({});
+  expect(lazyOpening.opening).toEqual(opening);
+});
+
+async function holdFormerOpening() {
+  const initial = {
+    ...buildCard(ID, NAME, twoApps),
+    version: 4,
+    canSetFormerEmployee: true,
+    formerEmployee: false,
+  };
+  cards.set(ID, ok(initial));
+  const view = mount();
+  await ready(NAME);
+  lazyOpening.held = true;
+  const trigger = screen.getAllByRole('button', { name: copy.actions.more })[0];
+  if (!trigger) throw new Error('Missing action menu');
+  fireEvent.keyDown(trigger, { key: 'Enter' });
+  fireEvent.click(
+    await screen.findByRole('menuitem', {
+      name: copy.actions.setFormerEmployee,
+    }),
+  );
+  return { initial, view };
+}
+it.each(['version', 'capability', 'former'])(
+  'retains %s transient history during held lazy opening',
+  async (kind) => {
+    const { initial, view } = await holdFormerOpening();
+    await act(async () => {
+      client.setQueryData(queryKeys.candidate(ID), {
+        ...initial,
+        ...(kind === 'version'
+          ? { version: 5 }
+          : kind === 'capability'
+            ? { canSetFormerEmployee: false }
+            : { formerEmployee: true }),
+      });
+      client.setQueryData(queryKeys.candidate(ID), initial);
+    });
+    expect(lazyOpening.history?.snapshot()).toBe('stale');
+    lazyOpening.held = false;
+    lazyOpening.probe = true;
+    view.update({});
+    expect((await screen.findByTestId('opening-failure')).textContent).toBe(
+      'stale',
+    );
+  },
+);
+it.each([
+  [403, 'FORBIDDEN'],
+  [404, 'NOT_FOUND'],
+  [401, 'MFA_REQUIRED'],
+  [401, 'SESSION_EXPIRED'],
+] as const)(
+  'retires held history on %s/%s then restore',
+  async (status, code) => {
+    const { initial } = await holdFormerOpening();
+    const history = lazyOpening.history;
+    act(() => {
+      client
+        .getQueryCache()
+        .find({ queryKey: queryKeys.candidate(ID) })
+        ?.setState({ status: 'error', error: new ApiError(status, code) });
+      client.setQueryData(queryKeys.candidate(ID), initial);
+    });
+    expect(history).toBeDefined();
+    expect(history?.capture().isCurrent()).toBe(false);
+  },
+);
+it('keeps benign pending history live and disposes failed chunk/unmount', async () => {
+  const { initial, view } = await holdFormerOpening();
+  const history = lazyOpening.history;
+  act(() => {
+    client.setQueryData(queryKeys.candidate(ID), { ...initial });
+    client
+      .getQueryCache()
+      .find({ queryKey: queryKeys.candidate(ID) })
+      ?.setState({ status: 'pending', data: undefined });
+    client.setQueryData(queryKeys.candidate(ID), initial);
+  });
+  expect(history?.snapshot()).toBeNull();
+  expect(history?.capture().isCurrent()).toBe(true);
+  act(() => lazyOpening.failed?.());
+  expect(history?.capture().isCurrent()).toBe(false);
+  view.unmount();
+  expect(history?.capture().isCurrent()).toBe(false);
+});
+
+it('disposes held opening on unmount without reviving after restored cache', async () => {
+  const { initial, view } = await holdFormerOpening();
+  const history = lazyOpening.history;
+  expect(history?.capture().isCurrent()).toBe(true);
+  view.unmount();
+  client.setQueryData(queryKeys.candidate(ID), initial);
+  expect(history?.capture().isCurrent()).toBe(false);
+});
+it('isolates close/reopen history from callbacks of the old generation', async () => {
+  await holdFormerOpening();
+  const history = lazyOpening.history;
+  const oldClose = lazyOpening.close;
+  const oldFailed = lazyOpening.failed;
+  act(() => oldClose?.());
+  expect(history?.capture().isCurrent()).toBe(false);
+  const trigger = screen.getAllByRole('button', { name: copy.actions.more })[0];
+  if (!trigger) throw new Error('Missing action menu');
+  fireEvent.keyDown(trigger, { key: 'Enter' });
+  fireEvent.click(
+    await screen.findByRole('menuitem', {
+      name: copy.actions.setFormerEmployee,
+    }),
+  );
+  const next = lazyOpening.history;
+  expect(next).not.toBe(history);
+  expect(next?.capture().isCurrent()).toBe(true);
+  act(() => {
+    oldClose?.();
+    oldFailed?.();
+  });
+  expect(next?.capture().isCurrent()).toBe(true);
 });

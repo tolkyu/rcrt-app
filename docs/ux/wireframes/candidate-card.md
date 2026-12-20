@@ -2,6 +2,10 @@
 
 Reference: `reference/04-candidate-card.webp`. Adoption: A-03, A-04, A-05, A-17, A-18, A-19, A-20, A-36, A-37, A-43, A-44, A-45.
 
+## Current Phase 2 header actions
+
+At the 1440 px desktop viewport the complete permitted action set occupies one full-width row beneath the identity block, aligned with the name column. Keep that row at wider desktop sizes as well: squeezing the name or wrapping actions into a narrow top-right column is not required by the earlier smaller-action-set sketch below. All allowed actions, including Share and the rare-action menu, remain visible without horizontal overflow. At narrower widths the existing wrap fallback remains; the phone primary-action/menu policy and keyboard order are unchanged. Geometry acceptance covers 1440, 1536 and 1920 px, with existing phone/long-name checks retained.
+
 ## Desktop 1440 — Recruiter, application on TL_INTERVIEW, light
 
 ```

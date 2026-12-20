@@ -233,6 +233,9 @@ const BASE_KEYS = [
   'applications',
   'canEdit',
   'canTransfer',
+  'canSetFormerEmployee',
+  'canClearFormerEmployee',
+  'canMerge',
   'photoFileId',
   'canDelete',
   'canAddToVacancy',
@@ -379,6 +382,46 @@ describe('candidate card: «Додати до вакансії» flag [STORY-CAN
   });
 });
 
+describe('candidate card: former-employee and merge flags [CAND-05, CAND-02, D66, D143]', () => {
+  const flags = async (email: string, id: string) => {
+    const result = await card(email, id);
+    return [
+      result.canSetFormerEmployee,
+      result.canClearFormerEmployee,
+      result.canMerge,
+    ];
+  };
+
+  it.each([
+    [ADMIN, [true, false, true]],
+    [HEAD, [true, false, true]],
+    [REC1, [true, false, false]],
+    [HR, [false, false, false]],
+    [HEAD_HR, [false, false, false]],
+    [VASYL, [false, false, false]],
+  ])('%s gets set, clear and merge flags on Ігор', async (email, expected) => {
+    expect(await flags(email, IHOR)).toEqual(expected);
+  });
+
+  it('a set flag may be cleared by an Admin only, and never by an Admin who benefits [DG-19]', async () => {
+    const other = await newCandidate({
+      formerEmployee: true,
+      formerEmployeeLeftOn: '2026-10-01',
+    });
+    expect((await flags(ADMIN, other))[1]).toBe(true);
+    for (const email of [HEAD, REC1])
+      expect((await flags(email, other))[1]).toBe(false);
+    const read = await card(HEAD, other);
+    expect(read.formerEmployeeLeftOn).toBe('2026-10-01');
+    const own = await newCandidate({
+      formerEmployee: true,
+      formerEmployeeLeftOn: '2026-10-01',
+      sourcerId: userId(ADMIN),
+    });
+    expect((await flags(ADMIN, own))[1]).toBe(false);
+  });
+});
+
 describe('candidate card: the DTO per role [B-2, D139, N-12, N-13]', () => {
   it('Team Lead Vasyl opens Ігор at probation day 35 of 90: LinkedIn, salary, one application, no contacts, no status [XP]', async () => {
     const result = await card(VASYL, IHOR);
@@ -412,9 +455,30 @@ describe('candidate card: the DTO per role [B-2, D139, N-12, N-13]', () => {
   });
 
   it.each([
-    [ADMIN, WITH('contacts', 'status', 'formerEmployee')],
-    [HEAD, WITH('contacts', 'status', 'formerEmployee')],
-    [REC1, WITH('contacts', 'status', 'formerEmployee')],
+    [
+      ADMIN,
+      WITH(
+        'contacts',
+        'status',
+        'formerEmployee',
+        'formerEmployeeLeftOn',
+        'createdAt',
+      ),
+    ],
+    [
+      HEAD,
+      WITH(
+        'contacts',
+        'status',
+        'formerEmployee',
+        'formerEmployeeLeftOn',
+        'createdAt',
+      ),
+    ],
+    [
+      REC1,
+      WITH('contacts', 'status', 'formerEmployee', 'formerEmployeeLeftOn'),
+    ],
     [HR, WITH('contacts')],
     [HEAD_HR, WITH('contacts')],
     [VASYL, WITH()],

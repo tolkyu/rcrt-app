@@ -1,5 +1,46 @@
 # PROGRESS
 
+## Candidate header regression repaired - 2026-12-20
+
+- Existing desktop transfer/header regression exposed two action rows instead of the approved single row. Commit `577c32d4` removes only the added XL placement overrides and uses the existing wide action row beneath identity; controls, permissions, DOM order and phone behavior are unchanged. UX source review approved; the wireframe records the current Phase 2 layout.
+- Header units 25/25, typecheck, owning lint/format pass. Existing native geometry assertion was strengthened with Share, overflow and 1440/1536/1920 px. The real new-build transfer run passes 6/6, including that assertion; this closes the observed layout defect. Remaining native/mobile/Newman/captures and hosted CI are still pending.
+- One normal production build on `577c32d4` passed with all 26 budgets: card 180032/185000, list 177447/180000; BuildID `H8wxRbHIpbzhixWIhT4iX`. Matching build singleton released. Detailed source/output/route evidence: `.cache/cand-merge-flag-final-1220/header-layout/build-size/`. No runtime-speed claim or further size optimization.
+- Earlier failed add native cases were harness close-locator mistakes. Final shared close helper uses the actual add Close target and existing Cancel target for other forms; source `daf9abd5` passed statics. Original failures remain retained, and actual rerun results will be recorded separately.
+
+## Parallel lane checkpoint - 2026-12-20
+
+- Claude coordinates again. Codex owns only `tolkyu/cand-merge-flag-ui` in `c2b-edit` through a PR with green CI; Claude owns attachments, Phase 3 documents and the main merge. Main handoff is Claude-owned; this branch removes its handoff diff and records status here and in the PR. Decision numbers are coordinated by Claude; next free is D194.
+- D193 exact owner confirmation relayed by Claude: «так, 185 КБ погоджував». Current unchanged card build is 180067/185000 bytes; all 26 route budgets pass. No new byte refactor is planned.
+- Window 2 passed eight focused SQL files / 223 tests and session setup 11/11. Provisioning repair through the exact owned DB container's `supabase_admin` succeeded. Its earlier 42501 and failed window remain retained separately.
+- First new desktop add scenario passed actual host and leaf interception plus real form visibility, then timed out on its incorrect Cancel locator; the actual footer uses Close. One bounded test repair is under verification. No product defect is established by this timeout; the original 1 failed / 2 not run result is retained.
+- Window 2 cleanup proved zero owned containers, volumes and listeners and released its matching singleton. Remaining local scope is changed card/flag-merge/transfer/delete/close plus native cases on desktop/mobile, canonical Newman and changed captures. Successful SQL is reused; unaffected list/create/photo/CV suites will not be repeated. Browser work is split into short windows to share the machine with attachments. Native results, screenshots, PR and hosted CI remain pending.
+
+## Owner budget correction - 2026-12-20, native continuation authorized
+
+- Owner reaffirmed the raised limit and instructed continuation. D193 applies the185000-byte ceiling to the candidate card; the180067-byte historical measurement is within that ceiling. Existing vacancy-form exceptions and all other route budgets remain unchanged.
+- Updated PERF-04, decision log, generator and engineering references. Reuse the verified b97ed66b production chunks; rerun perf:size only, then continue actual native QA, SQL/Newman, captures and ordered publication. The earlier180000-limit failures remain historical evidence, not current blockers. New checkout lease: codex-phase2-native-20261220-root.
+
+## Resumed candidate merge/flag - 2026-12-20, PERF-04 blocked
+
+- Resumed Dec19 owner stop in existing c2b-edit. Main a0ea8d59/CI 50374156715 green; PR 83 complete. Branch2 remains unpublished as a PR, not accepted or merged.
+- Reviewed623a465c lazy renderer retains five independent error owners and synchronous opening/history/access;281 owning tests plus19final host tests pass separately. Reviewedb97ed66b mechanically moves unchanged focus helper; final 45 focused tests and static gates pass. Counts overlap; initial red executions retained.
+- Two normal builds succeed but size gates fail:180147 then180067/180000 card bytes; final list 177448 and25/26 routes pass. Config/limits/accounting unchanged; exact chunks/source bindings retained. Initial bytes do not prove runtime speed.
+- After two resumed unsuccessful budget repairs, dependent native work stopped under CLAUDE section 13; next requires owner rescoping. No third automatic edit/build, native service/test/capture, PR/merge/deploy, attachments or Phase 3 work. Build locks released/watchdogs normal; checkout lease released after publication.
+- Full source/checks/limits and evidence: [continuation report](perf/report-candidate-merge-flag-1220.md); next steps/resource state: [handoff](CLAUDE_HANDOFF.md). Earlier67/147/276-byte failures remain explicit, not waived.
+
+## Owner stop checkpoint - 2026-12-19
+
+- Work stopped at owner's request. Full current handoff: [CLAUDE_HANDOFF](CLAUDE_HANDOFF.md). PR83 is merged as a0ea8d59 after13green checks; no open PRs at stop. Branch2 product source36ccbac68882c604a6ce92cc5d18e4c1d8d5b2d2 is committed and independently source-reviewed, but NOT complete.
+- Former/merge R1/R2 lifecycle blockers were repaired through separate reviewed checkpoints; R3 winner-read claim was withdrawn. Latest lazy mutation factory extraction passed266focused tests,15old/new provider parity cases and3form proofs on each owner, plus static/graph checks. These are overlapping scopes, not a final aggregate full-suite run.
+- Latest normal build passes, perf:size fails: card180276 >180000 by276bytes, list177434 passes,25of26routes pass. Prior180783/180397 failures and actual386/121net reductions remain retained. No budget waiver or runtime-performance claim.
+- Last proposed lazy mutation renderer was stopped before source/test changes: one untagged host-import failure has ambiguous multi-action routing. Five independent outer boundaries/shared-loader refinement is only a proposal, requires explicit next-scope decision; no new build authorized.
+- Branch2 current native card/flag/merge E2E, delayed network chunk/focus cases, screenshots116117/gallery, hostedCI/PR/merge remain unexecuted. Attachments branch and Phase3 docs untouched; no Phase3 code. All agents stopped/released, no shared integration lock; checkout lease released after this handoff. Preserve ignored evidence under .cache/cand-merge-flag-final-1218 and .cache/cand-merge-flag-security-1218.
+
+## Phase 2 branch 1 merged; branch 2 integration - 2026-12-18
+
+- PR [83](https://github.com/tolkyu/rcrt-app/pull/83) merged as `a0ea8d5976dd712395b2ad174d22810801aba932` after all 13 hosted checks succeeded at `90979769`, run [50371141320](https://github.com/tolkyu/rcrt-app/actions/runs/50371141320). The original MFA400 remains unexplained, retained alongside safe test-only diagnostics; no auth-policy change or claim of causal repair.
+- Branch1 local validation, source reviews, screenshots and full hosted CI are complete. Branch2 `tolkyu/cand-merge-flag-ui` now integrates this main in its existing clean checkout; conflict resolution, changed card-actions tests, independent security, build/size, native card E2E and 116/117 gallery remain pending. Phase2 overall is unfinished, Phase3 code remains blocked.
+
 ## Phase 2 branch 1: local close/share verification ? 2026-12-18
 
 - PR [83](https://github.com/tolkyu/rcrt-app/pull/83), first hosted run `50366158021`: 11/13 checks passed, including tests, performance and all E2E jobs. `api-screens` failed before Newman during Admin MFA bootstrap (HTTP 400); `quality` failed downstream. Cause remains unknown, no auth-policy change or blind rerun. Test-only diagnostics `e2cdc34f` now retain only fixed stages, allowlisted problem codes and numeric timing with bounded parsing; 23 owning tests/static checks and independent privacy review pass. New hosted CI is pending; no merge yet.

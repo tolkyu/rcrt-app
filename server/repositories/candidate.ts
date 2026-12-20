@@ -236,17 +236,24 @@ export function candidateCardRowQuery(
         fullName: appUser.fullName,
         isActive: appUser.isActive,
       },
+      sourcerId: candidate.sourcerId,
       status: sql<
         'ACTIVE' | 'POOL' | null
       >`case when ${scopes.pool} then case when ${inTalentPool} then 'POOL' else 'ACTIVE' end end`,
       formerEmployee: sql<
         boolean | null
       >`case when ${scopes.pool} then ${candidate.formerEmployee} end`,
+      formerEmployeeLeftOn: sql<
+        string | null
+      >`case when ${scopes.pool} then to_char(${candidate.formerEmployeeLeftOn}, 'YYYY-MM-DD') end`,
+      createdAt: candidate.createdAt,
       seesContacts: sql<boolean>`${contacts}`,
       verticalId: candidate.verticalId,
       canEdit: sql<boolean>`coalesce(${scopes.edit}, false)`,
       canDelete: sql<boolean>`coalesce(${scopes.delete}, false)`,
       canTransfer: sql<boolean>`coalesce(${scopes.transfer}, false)`,
+      canSetFormerEmployee: sql<boolean>`coalesce(${scopes.flagSet}, false)`,
+      canMerge: sql<boolean>`coalesce(${scopes.merge}, false)`,
       email: sql<
         string | null
       >`case when ${contacts} then ${candidate.email} end`,

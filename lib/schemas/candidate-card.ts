@@ -124,6 +124,10 @@ export const candidateCardSchema = z
     formerEmployee: z.boolean().optional().meta({
       description: 'Same visibility as `status`.',
     }),
+    formerEmployeeLeftOn: z.iso.date().nullable().optional().meta({
+      description:
+        'Leave date of a former employee (D158); same visibility as `status`.',
+    }),
     photoFileId: z.uuid().nullable().meta({
       description:
         'The current photo, or `null`. Mint a 60 s URL with `GET /files/{fileId}/url` (D57, D141).',
@@ -145,6 +149,21 @@ export const candidateCardSchema = z
     canTransfer: z.boolean().meta({
       description:
         'The caller may move this candidate to another vertical (CAND-06, D50, D144).',
+    }),
+    canSetFormerEmployee: z.boolean().meta({
+      description:
+        'The caller may mark this candidate as a former employee (D66).',
+    }),
+    canClearFormerEmployee: z.boolean().meta({
+      description:
+        'The flag is set and the caller may clear it: Admin at aal2 who is not a sourcer or owner (D66, DG-19).',
+    }),
+    canMerge: z.boolean().meta({
+      description: 'The caller may merge this candidate (CAND-02, D143).',
+    }),
+    createdAt: z.iso.datetime().optional().meta({
+      description:
+        'Only with `canMerge`: the earlier-created record survives a merge (D156).',
     }),
     applications: z.array(candidateCardApplicationSchema).meta({
       description:
