@@ -2,30 +2,26 @@
 
 > Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub and actual checkout before continuing.
 
-## Checkpoint - 2026-12-20: bundle gate BLOCKED after two attempts
+## Checkpoint - 2026-12-20: owner budget correction, native QA active
 
-- Owner resumed the Dec19 handoff. Existing checkout `D:/orca/recruiting-app/c2b-edit`, branch `tolkyu/cand-merge-flag-ui`; product HEAD `b97ed66b8abf4c23656e928eace6d70b44212421`. No PR, native acceptance, main merge or deployment for branch 2.
-- Fetched main `a0ea8d59`; main CI 50374156715 SUCCESS. PR 83 already merged; branch 1 complete with its existing evidence. Original MFA400 cause remains UNKNOWN. Branch 3 and Phase 3 documents were not changed.
-- Root selected the documented refinement: five independent OUTER LazyDialog boundaries retained, shared lazy operation renderer and five individually lazy forms. Parent synchronous opening/history/access/token/version and PR 83 close/share remain unchanged.
-- Commit `623a465c`: renderer extraction, 242 production lines. Independent High security/correctness and performance-source reviews approved. Typecheck/lint/format pass; 281 owning tests and final 19 host tests pass in separate executions, not one combined green invocation. Initial 297 pass / 1 timeout and static failures remain retained.
-- Normal build at 623a succeeds; size fails: card 180147/180000, list 177447,25/26 routes pass. Entry -142/runtime +13 = net -129 versus 36cc. Actual renderer 80019/five form definitions and observer 10071 remain outside 21 initial card chunks.
-- Read-only emitted attribution found focusCardAction retained initial despite its sole runtime consumer now being lazy. Root approved a second/final bounded scope; commit `b97ed66b` mechanically relocates unchanged helper/predicate, 31 production lines. Independent source parity review approved; baseline 11 and final 45 focused tests pass, static gates pass. These overlap earlier evidence; do not sum them.
-- FINAL normal build succeeds, but perf:size FAILS: card 180067/180000 (67 over), list 177448 passes;25/26 routes pass. BUILD_ID `W5gIXPmKslwu7x8FOBPDz`; exact source/tree/config/env/chunks and all 26 per-file Node gzip9 sums retained. Initial byte reduction is not runtime responsiveness or feature acceptance.
-- Two resumed automatic optimization attempts did not close the same budget failure. CLAUDE.md section 13 requires stopping dependent work and owner rescoping after the second; NO third automatic edit/build, budget increase, compression/config workaround or suppressed check.
-- Next owner decision: rescope a new bounded analysis of the remaining initial card code, with concrete emitted attribution and a separately reviewed implementation contract. No further target or byte saving is certified. Do not repeat unchanged builds or reopen withdrawn R3.
-- Current source/report summary: [PERF-04 continuation](perf/report-candidate-merge-flag-1220.md). Ignored detailed evidence: `.cache/cand-merge-flag-final-1220/{lazy-renderer,security,perf-preflight,build-size,lazy-focus,focus-build-size,native}/`. Earlier 1218 evidence is unchanged.
+- Owner explicitly reaffirmed the raised limit and instructed continuation. D193 applies185000bytes to `/candidates/[candidateId]`; PERF-04/generator/engineering refs updated. Historical180000-limit failures are retained, not current blockers. No further byte optimization required.
+- `corepack pnpm perf:size` exit0 on the unchanged verified b97ed66b build; all26budgets PASS. Card180067/185000; list177448/180000. BuildIDW5gIXPmKslwu7x8FOBPDz. No rebuild or runtime-performance claim.
+- Existing checkout D:/orca/recruiting-app/c2b-edit, branch tolkyu/cand-merge-flag-ui. Product b97ed66b includes reviewed623a465c renderer and mechanical focus relocation;281owning+19host tests passed separately; later45focused pass overlaps. Typecheck/lint/format pass. High security/correctness and independent source-parity/performance reviews approved; native acceptance remains unexecuted until artifacts prove otherwise.
+- Main a0ea8d59/CI50374156715 green; PR83 complete. Original MFA400 cause UNKNOWN. No branch2PR/merge/deploy yet. Branch3/Phase3 untouched; all36Phase3decisions answered, next decisionD194 after budgetD193.
+- Root authorized critical QA to finish guarded disposable runtime and run all12affected shared-card specs desktop/mobile sequentially, real held host/form network/lifetime/focus/one-write cases, missing SQL/HTTP proofs, full canonical Newman, then captures116/117 and changed combined states. No foreign data/stack/reset, no rate-limit deletion, no test weakening; at most2repairs per distinct failure.
+- Current ignored evidence `.cache/cand-merge-flag-final-1220/`: earlierbuild/source reports retained; owner-budget-size.log/.exit records new threshold-only pass; active work native-resumed/. Earlier native/ contains STOPPED/unvalidated drafts only, not runnable evidence.
 
 ## Remaining ordered work
 
-1. Resolve the 67-byte gate under owner-rescoped work; then actual shared-card desktop/mobile tests including delayed host/form chunks, failure/reopen/denial/focus/one-write, actual SQL/HTTP gaps and canonical Newman; screenshots 116/117 and affected combined states, gallery/PROGRESS, independent final QA, PR -> green full CI -> true merge.
+1. Continue actual shared-card desktop/mobile tests including delayed host/form chunks, failure/reopen/denial/focus/one-write, actual SQL/HTTP gaps and canonical Newman; screenshots 116/117 and affected combined states, gallery/PROGRESS, independent final QA, PR -> green full CI -> true merge.
 2. Only after branch 2: `tolkyu/cand-attachments` at 96220c05, existing `D:/orca/recruiting-app/pr54-preview-privacy-1213`. Merge latest main; requested full unit/typecheck, never-run attachments E2E, remaining card/Newman/security/gallery. Migration 0034 belongs here; next free 0035. New environment needs storage:ensure.
 3. After all three branches merge: Phase 2 closing gallery/report/demo/copy proposal. Phase 2 is NOT complete.
 4. `docs/phase3-architecture` at 3f1f4b07: review D177-D192 and write ADR 024 in small DOCUMENT-ONLY slices. No Phase 3 code without explicit go; all 36 questions already answered, next decision D193.
 
 ## Resource and authorization state
 
-- No browser/server/DB/Auth/container/runtime started. Native QA only prepared ignored material; no native result/capture claim. Docker daemon was unavailable at inspection and was not started.
-- Both build windows released their matching singleton lock; independent watchdogs report normal completion. No foreign process/resource changed. Checkout lease `codex-phase2-resume-20261220-root` will be released after this checkpoint; verify status, never steal a lease.
-- Source and this documentation checkpoint are published on the existing branch; verify remote SHA after fetch. No PR created on a known-red budget. No new checkouts or changes to `C:/Users/prwdi/orca/workspaces/recruiting-app/recruit`.
+- Native QA is now authorized after D193/26 passing size budgets. Verify actual runtime state in native-resumed artifacts; preparation is not an executed result. Disposable owned environment only; no foreign reset/reseed.
+- Both build windows released their matching singleton lock; independent watchdogs report normal completion. No foreign process/resource changed. Active checkout lease `codex-phase2-native-20261220-root`; native QA shares it. Verify status and never steal a lease.
+- Source before budget correction was published as a2109681; budget/native continuation is active. Verify actual remote SHA before publishing. PR publication follows actual native acceptance and green hosted CI. No new checkouts or changes to `C:/Users/prwdi/orca/workspaces/recruiting-app/recruit`.
 - Existing R1/R2 source approvals remain; R3 withdrawn. No real-device/manualAT claim. At most 2 open PRs; true merges only after green CI.
 - Owner data still needed: polygraph addresses (Part 3.4), offer text/company/logo (Part 3.5), mail domain/DNS operator (launch). Historical Phase 2 gaps remain in PROGRESS/previous handoff; none silently closed.

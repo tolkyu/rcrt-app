@@ -1,5 +1,10 @@
 # PROGRESS
 
+## Owner budget correction - 2026-12-20, native continuation authorized
+
+- Owner reaffirmed the raised limit and instructed continuation. D193 applies the185000-byte ceiling to the candidate card; the180067-byte historical measurement is within that ceiling. Existing vacancy-form exceptions and all other route budgets remain unchanged.
+- Updated PERF-04, decision log, generator and engineering references. Reuse the verified b97ed66b production chunks; rerun perf:size only, then continue actual native QA, SQL/Newman, captures and ordered publication. The earlier180000-limit failures remain historical evidence, not current blockers. New checkout lease: codex-phase2-native-20261220-root.
+
 ## Resumed candidate merge/flag - 2026-12-20, PERF-04 blocked
 
 - Resumed Dec19 owner stop in existing c2b-edit. Main a0ea8d59/CI 50374156715 green; PR 83 complete. Branch2 remains unpublished as a PR, not accepted or merged.
