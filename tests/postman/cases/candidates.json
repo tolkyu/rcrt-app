@@ -2171,14 +2171,14 @@
   {
     "operation": "removeCandidateFile",
     "body": {},
-    "name": "Finance may not remove files",
+    "name": "Finance has no candidate access",
     "as": "finance",
     "params": {
       "candidateId": "{{candidate_ihor_id}}",
       "fileId": "00000000-0000-4000-8000-000000000000"
     },
-    "code": "FORBIDDEN",
-    "status": 403
+    "code": "NOT_FOUND",
+    "status": 404
   },
   {
     "operation": "removeCandidateFile",

@@ -125,6 +125,15 @@ const removeCandidate = (request: APIRequestContext, id: string) =>
     data: { expectedVersion: 1, reason: 'Прибирання після тесту' },
   });
 
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'pdfViewerEnabled', {
+      configurable: true,
+      get: () => true,
+    });
+  }),
+);
+
 test.describe('Files block [STORY-CAND-01-3, D141, D158]', () => {
   test.use({ storageState: sessionFile(HEAD) });
 

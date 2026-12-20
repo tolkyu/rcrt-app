@@ -1652,6 +1652,44 @@ groups2.push({
   ],
 });
 
+groups2.push({
+  screen: 'Кандидати — блок «Файли» на картці',
+  role: 'Керівник рекрутингу',
+  roles: ['Керівник рекрутингу', 'Адміністратор', 'Рекрутер'],
+  states: [
+    {
+      file: '97-candidate-files-empty',
+      dir: VAC,
+      heading: 'Картка кандидата — блок «Файли» без файлів, зона завантаження',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '97-candidate-files-list',
+      dir: VAC,
+      heading:
+        'Картка кандидата — список файлів; зображення з попередженням про антивірус, PDF можна переглянути',
+      variants: [
+        'desktop-light',
+        'desktop-dark',
+        'mobile-light',
+        'mobile-dark',
+      ],
+    },
+    {
+      file: '97-candidate-files-remove-confirm',
+      dir: VAC,
+      heading: 'Вилучення файлу — підтвердження',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+    {
+      file: '97-candidate-files-remove-error',
+      dir: VAC,
+      heading: 'Вилучення файлу — потрібна двофакторна перевірка',
+      variants: ['desktop-light', 'mobile-light'],
+    },
+  ],
+});
+
 groups2.push(
   {
     screen: 'Довідник посад — список',

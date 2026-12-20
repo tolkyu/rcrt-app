@@ -359,7 +359,7 @@
       "mime": "application/x-msdownload"
     },
     "status": 400,
-    "code": "VALIDATION_ERROR",
+    "code": "VALIDATION_FAILED",
     "errors": [
       {
         "path": "body.filename",
