@@ -5,6 +5,7 @@ import { demoCandidateId } from '../../server/db/seed/candidates';
 import { checkAccessibility } from '../support/accessibility';
 import { sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
+import { closeButton, toastWith } from '../support/toast';
 import {
   captureScreen,
   expectCvSettled,
@@ -21,6 +22,26 @@ const former = messages.candidates.former;
 const merge = messages.candidates.merge;
 const OLDER = 'Петро Іваненко';
 const NEWER = 'Петро Іваненко (дубль)';
+const SEARCH = 'Злиттєва перевірка';
+const PINNED_NUMBERS = ['41', '42'] as const;
+
+function pinNumbers(
+  value: unknown,
+  pins: ReadonlyMap<string, string>,
+): unknown {
+  if (Array.isArray(value)) return value.map((item) => pinNumbers(item, pins));
+  if (typeof value !== 'object' || value === null) return value;
+  const entries = Object.entries(value).map(([key, item]) => [
+    key,
+    pinNumbers(item, pins),
+  ]);
+  const record = Object.fromEntries(entries) as Record<string, unknown>;
+  const pinned =
+    typeof record.id === 'string' ? pins.get(record.id) : undefined;
+  return pinned && 'publicNo' in record
+    ? { ...record, publicNo: pinned }
+    : record;
+}
 
 const shot = async (
   page: Page,
@@ -61,9 +82,8 @@ test.describe('former employee and merge: Admin [STORY-CAND-05-1, STORY-CAND-02-
     page,
   }, info) => {
     test.setTimeout(180_000);
-    const token = randomUUID().slice(0, 8);
-    const olderName = `Злиття ${token}`;
-    const newerName = `Злиття ${token} дубль`;
+    const olderName = SEARCH;
+    const newerName = `${SEARCH} дубль`;
     const older = await createCandidate(olderName);
     const newer = await createCandidate(newerName);
     created = [newer, older];
@@ -80,6 +100,10 @@ test.describe('former employee and merge: Admin [STORY-CAND-05-1, STORY-CAND-02-
       [older]: '2026-09-01T09:00:00.000Z',
       [newer]: '2026-09-15T09:00:00.000Z',
     };
+    const pins = new Map([
+      [older, PINNED_NUMBERS[0]],
+      [newer, PINNED_NUMBERS[1]],
+    ]);
     await page.route(
       (url) => url.pathname.startsWith('/api/v1/candidates'),
       async (route) => {
@@ -89,12 +113,11 @@ test.describe('former employee and merge: Admin [STORY-CAND-05-1, STORY-CAND-02-
           .replaceAll(olderName, OLDER);
         const body = JSON.parse(text) as { id?: string; createdAt?: string };
         const stamp = body.id ? stamps[body.id] : undefined;
+        const stamped =
+          stamp && body.createdAt ? { ...body, createdAt: stamp } : body;
         await route.fulfill({
           response,
-          body:
-            stamp && body.createdAt
-              ? JSON.stringify({ ...body, createdAt: stamp })
-              : text,
+          body: JSON.stringify(pinNumbers(stamped, pins)),
         });
       },
     );
@@ -114,6 +137,8 @@ test.describe('former employee and merge: Admin [STORY-CAND-05-1, STORY-CAND-02-
     await expect(moreActions(page)).toBeFocused();
     await shot(page, info, '116-candidate-former-employee-badge');
 
+    await closeButton(toastWith(page, former.set.done)).click();
+    await expect(toastWith(page, former.set.done)).toHaveCount(0);
     await openRare(page, actions.clearFlag);
     const clear = dialog(page, former.clear.title);
     await clear
@@ -129,7 +154,7 @@ test.describe('former employee and merge: Admin [STORY-CAND-05-1, STORY-CAND-02-
     const form = dialog(page, merge.title);
     await form
       .getByRole('searchbox', { name: new RegExp(merge.search) })
-      .fill(token);
+      .fill(SEARCH);
     await form
       .getByRole('list', { name: merge.results })
       .getByRole('button')

@@ -9,6 +9,7 @@ import {
   MUTATION_HEADERS,
   sessionFile,
 } from '../../support/e2e-session';
+import { resetRateLimits } from '../../support/candidate-db';
 
 async function asAdmin<T>(run: (admin: APIRequestContext) => Promise<T>) {
   const admin = await apiRequests.newContext({
@@ -39,6 +40,7 @@ async function headId() {
 }
 
 export async function createCandidate(name: string) {
+  await resetRateLimits();
   return asAdmin(async (admin) => {
     const verticals = (await (await admin.get('/api/v1/verticals')).json()) as {
       items: { id: string; name: string }[];

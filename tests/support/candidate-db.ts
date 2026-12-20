@@ -1,5 +1,10 @@
 import { withOwner } from './vacancy-request-db';
 
+export const resetRateLimits = () =>
+  withOwner(async (sql) => {
+    await sql`delete from app.rate_limit_bucket`;
+  });
+
 export const removeCandidates = (domain: string) => {
   if (!/^e2e-(desktop|mobile)\.example$/.test(domain))
     throw new Error('Refusing to remove candidates by a non-test domain');

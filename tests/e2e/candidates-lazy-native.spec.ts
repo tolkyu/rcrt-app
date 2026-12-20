@@ -164,7 +164,10 @@ async function closeForm(page: Page, kind: Kind) {
           .getByRole('button', { name: messages.common.close, exact: true })
           .last()
       : form(page, kind).getByRole('button', {
-          name: messages.common.cancel,
+          name:
+            kind === 'delete'
+              ? messages.candidates.delete.keep
+              : messages.common.cancel,
           exact: true,
         });
   await close.click();
@@ -193,12 +196,12 @@ async function refreshCanonical(page: Page, path: string) {
       configurable: true,
       get: () => 'hidden',
     });
-    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('visibilitychange'));
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
       get: () => 'visible',
     });
-    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('visibilitychange'));
   });
   await response;
 }
