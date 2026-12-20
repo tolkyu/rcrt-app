@@ -719,5 +719,39 @@
       "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c"
     },
     "status": 200
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "Finance has no application access",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "HR cannot reject, so gets no reason list",
+    "as": "hr",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "Team Lead cannot reject",
+    "as": "tl_vasyl",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "the Head Recruiter gets the reasons",
+    "as": "head_recruiter_gambling",
+    "status": 200
   }
 ]

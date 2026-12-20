@@ -644,6 +644,19 @@
         "type": "object",
         "properties": {
           "id": { "type": "string", "format": "uuid" },
+          "version": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Send it back as `expectedVersion` when closing the application."
+          },
+          "canReject": {
+            "type": "boolean",
+            "description": "The caller may reject this application now: NEW stage and a right to write it (D142, D158)."
+          },
+          "canWithdraw": {
+            "type": "boolean",
+            "description": "The caller may record a withdrawal now: NEW stage and a right to write it (D142, D158)."
+          },
           "stage": {
             "type": "string",
             "enum": [
@@ -715,6 +728,9 @@
         },
         "required": [
           "id",
+          "version",
+          "canReject",
+          "canWithdraw",
           "stage",
           "reachedStage",
           "stageEnteredAt",
@@ -2377,6 +2393,27 @@
         "required": ["verticalId", "name"],
         "additionalProperties": false
       },
+      "RejectionReasonOptions": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RejectionReasonOption" }
+          }
+        },
+        "required": ["items"],
+        "additionalProperties": false
+      },
+      "RejectionReasonOption": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string" },
+          "label": { "type": "string" },
+          "requiresComment": { "type": "boolean" }
+        },
+        "required": ["code", "label", "requiresComment"],
+        "additionalProperties": false
+      },
       "GlobalSearchResult": {
         "type": "object",
         "properties": {
@@ -3217,16 +3254,7 @@
           },
           "rejectionReasons": {
             "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "code": { "type": "string" },
-                "label": { "type": "string" },
-                "requiresComment": { "type": "boolean" }
-              },
-              "required": ["code", "label", "requiresComment"],
-              "additionalProperties": false
-            }
+            "items": { "$ref": "#/components/schemas/RejectionReasonOption" }
           },
           "applications": {
             "type": "array",
@@ -9131,6 +9159,57 @@
           },
           "429": {
             "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rejection-reasons": {
+      "get": {
+        "operationId": "listRejectionReasons",
+        "summary": "Active rejection reasons the reject form offers, in list order (Q-69, Q-118). 403 without the right to reject, 404 without any application access",
+        "tags": ["Applications"],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RejectionReasonOptions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

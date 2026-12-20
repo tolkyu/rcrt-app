@@ -4,6 +4,7 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -11,19 +12,23 @@ import {
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useShareLink } from '@/components/share/use-share-link';
 import { CandidateCardView } from '@/components/candidates/candidate-card-view';
 import type * as access from '@/components/candidates/use-candidate-card-access';
+import type * as lazyDialog from '@/components/vacancies/lazy-dialog';
+import { toast } from '@/lib/toast';
 import { ApiError } from '@/lib/api-client';
 import {
   candidateCardQuery,
   candidateHistoryQuery,
 } from '@/lib/queries/candidate-card';
+import { queryKeys } from '@/lib/query-keys';
 import { makeQueryClient } from '@/lib/query-client';
 import {
   candidateCardSchema,
   candidateHistoryPageSchema,
 } from '@/lib/schemas/candidate-card';
-import { effectiveGrantSchema, type Me } from '@/lib/schemas/me';
+import { effectiveGrantSchema, meSchema, type Me } from '@/lib/schemas/me';
 import messages from '../../../../messages/uk.json' with { type: 'json' };
 
 type AccessOptions = Parameters<typeof access.useCandidateCardAccess>[0];
@@ -39,6 +44,16 @@ vi.mock('@/components/candidates/use-candidate-card-access', async (load) => {
   };
 });
 
+const lazyOpening = vi.hoisted(() => ({ held: false }));
+vi.mock('@/components/vacancies/lazy-dialog', async (load) => {
+  const actual = await load<typeof lazyDialog>();
+  return {
+    ...actual,
+    LazyDialog: (props: Parameters<typeof actual.LazyDialog>[0]) =>
+      lazyOpening.held ? null : createElement(actual.LazyDialog, props),
+  };
+});
+
 const copy = messages.candidates;
 const ID = 'abcdefab-abcd-4abc-8abc-abcdefabcdef';
 const OTHER = '12345678-abcd-4abc-8abc-abcdefabcdef';
@@ -51,6 +66,9 @@ const application = (n: number, stage: string, number: string) => ({
   id: appId(n),
   stage,
   reachedStage: stage,
+  version: 1,
+  canReject: false,
+  canWithdraw: false,
   stageEnteredAt: '2026-11-01T09:00:00.000Z',
   closedAt: null,
   vacancy: { id: VACANCY, number, title: `Вакансія ${n}` },
@@ -175,6 +193,20 @@ function mount(props: Props = {}) {
   client.setDefaultOptions({
     queries: { retryDelay: 0, gcTime: Infinity, staleTime: 0 },
   });
+  client.setQueryData(
+    queryKeys.me(),
+    meSchema.parse({
+      user: {
+        id: PERSON,
+        email: 'actor@fixture.test',
+        fullName: 'Actor',
+        timezone: 'Europe/Kyiv',
+      },
+      roles: [],
+      mfaRequired: false,
+      grants: props.effective ?? grants,
+    }),
+  );
   clients.push(client);
   const view = render(tree(props));
   return { ...view, update: (next: Props) => view.rerender(tree(next)) };
@@ -191,6 +223,7 @@ const hiddenOnMobile = (element: Element) =>
 const NAME = 'Ігор Бондаренко';
 
 beforeEach(() => {
+  lazyOpening.held = false;
   cards.clear();
   heldCards.length = 0;
   requests.length = 0;
@@ -324,8 +357,8 @@ describe('candidate card view [CAND-04-2]', () => {
     expect(
       container.querySelector('[role="tab"], [role="tablist"]'),
     ).toBeNull();
-    for (const text of ['Редагувати', 'Поділитися'])
-      expect(container.textContent).not.toContain(text);
+    expect(container.textContent).not.toContain('Редагувати');
+    expect(screen.getByRole('button', { name: 'Поділитися' })).toBeTruthy();
     const named = [
       ...container.querySelectorAll('button, [role="radio"], select, a'),
     ];
@@ -671,4 +704,715 @@ describe('delete action on the card [STORY-CAND-DEL-1]', () => {
     expect(screen.queryByText(NAME)).toBeNull();
     expect(requests.slice(before)).toHaveLength(1);
   });
+});
+
+it.each([
+  ['resolve', 'grants'],
+  ['reject', 'grants'],
+  ['resolve', 'actor'],
+  ['reject', 'actor'],
+  ['resolve', 'session'],
+  ['reject', 'session'],
+  ['resolve', 'candidate'],
+  ['reject', 'candidate'],
+  ['resolve', 'unmount'],
+  ['reject', 'unmount'],
+] as const)(
+  'suppresses clipboard %s after %s retirement',
+  async (settlement, retirement) => {
+    let settle: () => void = () => undefined;
+    const pending = new Promise<void>((resolve, reject) => {
+      settle = () =>
+        settlement === 'resolve' ? resolve() : reject(new Error('denied'));
+    });
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: () => pending },
+    });
+    const success = vi.spyOn(toast, 'success');
+    const view = mount();
+    await ready(NAME);
+    fireEvent.click(screen.getByRole('button', { name: copy.actions.share }));
+    await act(async () => {
+      if (retirement === 'grants')
+        view.update({ effective: grantsFor([OTHER]) });
+      else if (retirement === 'candidate') view.update({ id: OTHER });
+      else if (retirement === 'unmount') view.unmount();
+      else if (retirement === 'actor')
+        client.setQueryData(
+          queryKeys.me(),
+          meSchema.parse({
+            user: {
+              id: OTHER,
+              email: 'other@fixture.test',
+              fullName: 'Other',
+              timezone: 'Europe/Kyiv',
+            },
+            roles: [],
+            mfaRequired: false,
+            grants,
+          }),
+        );
+      else
+        client
+          .getQueryCache()
+          .find({ queryKey: queryKeys.candidate(ID), exact: true })
+          ?.setState({
+            error: new ApiError(401, 'SESSION_EXPIRED'),
+            status: 'error',
+          });
+    });
+    await act(async () => {
+      settle();
+      await pending.catch(() => undefined);
+    });
+    expect(success).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('textbox', { name: copy.share.linkLabel }),
+    ).toBeNull();
+  },
+);
+
+it.each(['grants', 'actor', 'session', 'mfa', 'read403', 'read404'] as const)(
+  'does not send a held close after %s retirement',
+  async (retirement) => {
+    cards.set(
+      ID,
+      ok(
+        buildCard(ID, NAME, [
+          { ...application(1, 'NEW', 'V-0001'), canWithdraw: true },
+        ]),
+      ),
+    );
+    const view = mount();
+    await ready(NAME);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const cancellation = vi
+      .spyOn(client, 'cancelQueries')
+      .mockImplementationOnce(() => held);
+    fireEvent.click(screen.getByRole('button', { name: copy.close.withdraw }));
+    const confirm = await screen.findByRole('button', {
+      name: copy.close.withdrawConfirm,
+    });
+    fireEvent.click(confirm);
+    await act(async () => {
+      if (retirement === 'grants')
+        view.update({ effective: grantsFor([OTHER]) });
+      else if (retirement === 'actor')
+        client.setQueryData(
+          queryKeys.me(),
+          meSchema.parse({
+            user: {
+              id: OTHER,
+              email: 'other@fixture.test',
+              fullName: 'Other',
+              timezone: 'Europe/Kyiv',
+            },
+            roles: [],
+            mfaRequired: false,
+            grants,
+          }),
+        );
+      else
+        client
+          .getQueryCache()
+          .find({ queryKey: queryKeys.candidate(ID), exact: true })
+          ?.setState({
+            error: new ApiError(
+              retirement === 'read403'
+                ? 403
+                : retirement === 'read404'
+                  ? 404
+                  : 401,
+              retirement === 'mfa'
+                ? 'MFA_REQUIRED'
+                : retirement === 'session'
+                  ? 'SESSION_EXPIRED'
+                  : 'DENIED',
+            ),
+            status: 'error',
+          });
+    });
+    await act(async () => {
+      release();
+      await held;
+    });
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url).endsWith('/withdraw')),
+    ).toBe(false);
+    cancellation.mockRestore();
+  },
+);
+
+const closeableCard = (active = true) =>
+  buildCard(
+    ID,
+    NAME,
+    [1, 2].map((n) => ({
+      ...application(n, 'NEW', `V-000${n}`),
+      canWithdraw: active,
+    })),
+  );
+const closedReply = () =>
+  json({
+    id: appId(1),
+    candidateId: ID,
+    vacancyId: VACANCY,
+    verticalId: OTHER,
+    positionId: null,
+    stage: 'WITHDRAWN',
+    ownerId: PERSON,
+    sourcerId: PERSON,
+    sourceType: 'DIRECT',
+    version: 2,
+    stageEnteredAt: '2026-11-20T08:00:00.000Z',
+    createdAt: '2026-11-20T08:00:00.000Z',
+  });
+
+it('disposes a requested selection draft and opens a fresh empty form', async () => {
+  cards.set(ID, ok(closeableCard()));
+  const view = mount({ requested: appId(1) });
+  await ready(NAME);
+  fireEvent.click(screen.getByRole('button', { name: copy.close.withdraw }));
+  const input = await screen.findByRole('textbox');
+  fireEvent.change(input, { target: { value: 'Private draft' } });
+  view.update({ requested: appId(2) });
+  await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: copy.close.withdraw }));
+  expect((await screen.findByRole('textbox')).textContent).toBe('');
+});
+
+it.each([
+  'selection',
+  'candidate',
+  'unmount',
+  'actor',
+  'grants',
+  'session',
+] as const)(
+  'invalidates original targets after late POST retired by %s',
+  async (retirement) => {
+    cards.set(ID, ok(closeableCard()));
+    const normal = fetchMock.getMockImplementation();
+    let finish: (response: Response) => void = () => undefined;
+    const held = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    fetchMock.mockImplementation((input, init) =>
+      String(input).endsWith('/withdraw')
+        ? held
+        : normal
+          ? normal(input, init)
+          : Promise.reject(new Error('missing transport')),
+    );
+    const view = mount({ requested: appId(1) });
+    await ready(NAME);
+    const invalidations = vi.spyOn(client, 'invalidateQueries');
+    const success = vi.spyOn(toast, 'success');
+    fireEvent.click(screen.getByRole('button', { name: copy.close.withdraw }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.close.withdrawConfirm }),
+    );
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(([url]) => String(url).endsWith('/withdraw')),
+      ).toBe(true),
+    );
+    await act(async () => {
+      if (retirement === 'selection') view.update({ requested: appId(2) });
+      else if (retirement === 'candidate') view.update({ id: OTHER });
+      else if (retirement === 'unmount') view.unmount();
+      else if (retirement === 'grants')
+        view.update({ effective: grantsFor([OTHER]) });
+      else if (retirement === 'actor')
+        client.setQueryData(
+          queryKeys.me(),
+          meSchema.parse({
+            user: {
+              id: OTHER,
+              email: 'other@fixture.test',
+              fullName: 'Other',
+              timezone: 'Europe/Kyiv',
+            },
+            roles: [],
+            mfaRequired: false,
+            grants,
+          }),
+        );
+      else
+        client
+          .getQueryCache()
+          .find({ queryKey: queryKeys.candidate(ID), exact: true })
+          ?.setState({
+            error: new ApiError(401, 'SESSION_EXPIRED'),
+            status: 'error',
+          });
+    });
+    await act(async () => {
+      finish(closedReply());
+      await held;
+    });
+    await waitFor(() =>
+      expect(
+        invalidations.mock.calls.some(
+          ([filters]) =>
+            JSON.stringify(filters?.queryKey) ===
+            JSON.stringify(queryKeys.candidate(ID)),
+        ),
+      ).toBe(true),
+    );
+    expect(success).not.toHaveBeenCalled();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  },
+);
+
+it('cancels a held detail GET started during POST even when transport ignores AbortSignal', async () => {
+  cards.set(ID, ok(closeableCard()));
+  const normal = fetchMock.getMockImplementation();
+  let finish: (response: Response) => void = () => undefined;
+  const held = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  fetchMock.mockImplementation((input, init) =>
+    String(input).endsWith('/withdraw')
+      ? held
+      : normal
+        ? normal(input, init)
+        : Promise.reject(new Error('missing transport')),
+  );
+  mount({ requested: appId(1) });
+  await ready(NAME);
+  fireEvent.click(screen.getByRole('button', { name: copy.close.withdraw }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: copy.close.withdrawConfirm }),
+  );
+  await waitFor(() =>
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url).endsWith('/withdraw')),
+    ).toBe(true),
+  );
+  cards.set(ID, () => 'hold');
+  const oldRead = client.refetchQueries({
+    queryKey: queryKeys.candidate(ID),
+    exact: true,
+  });
+  await waitFor(() => expect(heldCards).toHaveLength(1));
+  cards.set(ID, ok(closeableCard(false)));
+  await act(async () => {
+    finish(closedReply());
+    await held;
+  });
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: copy.close.withdraw }),
+    ).toBeNull(),
+  );
+  await act(async () => {
+    heldCards.splice(0)[0]?.resolve(json(closeableCard()));
+    await oldRead;
+  });
+  expect(
+    screen.queryByRole('button', { name: copy.close.withdraw }),
+  ).toBeNull();
+});
+
+it('preserves a healthy close draft on ordinary callback and DTO rerender', async () => {
+  cards.set(ID, ok(closeableCard()));
+  const view = mount({ requested: appId(1) });
+  await ready(NAME);
+  fireEvent.click(screen.getByRole('button', { name: copy.close.withdraw }));
+  fireEvent.change(await screen.findByRole('textbox'), {
+    target: { value: 'Healthy draft' },
+  });
+  view.update({ requested: appId(1), onApplicationChange: () => undefined });
+  await act(async () => {
+    client.setQueryData(queryKeys.candidate(ID), closeableCard());
+  });
+  expect(screen.getByRole('textbox').textContent).toBe('Healthy draft');
+});
+
+it('clears an already visible share fallback on verified grant denial', async () => {
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: () => Promise.reject(new Error('denied')) },
+  });
+  const view = mount();
+  await ready(NAME);
+  fireEvent.click(screen.getByRole('button', { name: copy.actions.share }));
+  await screen.findByRole('textbox', { name: copy.share.linkLabel });
+  view.update({ effective: grantsFor([OTHER]) });
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('textbox', { name: copy.share.linkLabel }),
+    ).toBeNull(),
+  );
+});
+
+it('keeps a newer share locked when an older clipboard promise settles', async () => {
+  const resolves: (() => void)[] = [];
+  const writeText = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        resolves.push(resolve);
+      }),
+  );
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText },
+  });
+  const success = vi.spyOn(toast, 'success');
+  const hook = renderHook(() =>
+    useShareLink(`/vacancies/${VACANCY}`, messages.vacancies.shareCopied),
+  );
+  let first: Promise<void> = Promise.resolve();
+  let second: Promise<void> = Promise.resolve();
+  act(() => {
+    first = hook.result.current.copy();
+  });
+  act(() => {
+    hook.result.current.retire();
+    second = hook.result.current.copy();
+  });
+  await act(async () => {
+    resolves[0]?.();
+    await first;
+  });
+  expect(hook.result.current.copying).toBe(true);
+  await act(async () => {
+    await hook.result.current.copy();
+  });
+  expect(writeText).toHaveBeenCalledTimes(2);
+  expect(writeText).toHaveBeenLastCalledWith(
+    new URL(`/vacancies/${VACANCY}`, window.location.origin).href,
+  );
+  await act(async () => {
+    resolves[1]?.();
+    await second;
+  });
+  expect(success).toHaveBeenCalledTimes(1);
+});
+
+it('does not resurrect private fields when an application disappears and later returns', async () => {
+  cards.set(ID, ok(closeableCard()));
+  mount({ requested: appId(1) });
+  await ready(NAME);
+  fireEvent.click(screen.getByRole('button', { name: copy.close.withdraw }));
+  fireEvent.change(await screen.findByRole('textbox'), {
+    target: { value: 'Removed draft' },
+  });
+  await act(async () => {
+    client.setQueryData(queryKeys.candidate(ID), buildCard(ID, NAME, []));
+  });
+  expect(screen.queryByRole('textbox')).toBeNull();
+  await act(async () => {
+    client.setQueryData(queryKeys.candidate(ID), closeableCard());
+  });
+  expect(screen.queryByRole('textbox')).toBeNull();
+});
+
+it.each(['denied', 'network'] as const)(
+  'ignores a late %s failure after selection retirement',
+  async (failure) => {
+    cards.set(ID, ok(closeableCard()));
+    const normal = fetchMock.getMockImplementation();
+    let resolve: (response: Response) => void = () => undefined;
+    let reject: (error: Error) => void = () => undefined;
+    const held = new Promise<Response>((ok, fail) => {
+      resolve = ok;
+      reject = fail;
+    });
+    fetchMock.mockImplementation((input, init) =>
+      String(input).endsWith('/withdraw')
+        ? held
+        : normal
+          ? normal(input, init)
+          : Promise.reject(new Error('missing transport')),
+    );
+    const view = mount({ requested: appId(1) });
+    await ready(NAME);
+    fireEvent.click(screen.getByRole('button', { name: copy.close.withdraw }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.close.withdrawConfirm }),
+    );
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(([url]) => String(url).endsWith('/withdraw')),
+      ).toBe(true),
+    );
+    view.update({ requested: appId(2) });
+    await act(async () => {
+      if (failure === 'denied') resolve(json({ code: 'FORBIDDEN' }, 403));
+      else reject(new TypeError('offline'));
+      await held.catch(() => undefined);
+    });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByText(copy.close.error.forbidden)).toBeNull();
+    expect(screen.queryByText(copy.close.error.network)).toBeNull();
+  },
+);
+
+it.each(['withdraw', 'reject'] as const)(
+  'retires %s membership event loss before observer delivery',
+  async (kind) => {
+    const eligible = () =>
+      buildCard(
+        ID,
+        NAME,
+        [1, 2].map((n) => ({
+          ...application(n, 'NEW', `V-000${n}`),
+          canReject: true,
+          canWithdraw: true,
+        })),
+      );
+    cards.set(ID, ok(eligible()));
+    const normal = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((input, init) =>
+      String(input).endsWith('/rejection-reasons')
+        ? Promise.resolve(
+            json({
+              items: [
+                { code: 'NOT_FIT', label: 'Reason', requiresComment: false },
+              ],
+            }),
+          )
+        : normal
+          ? normal(input, init)
+          : Promise.reject(new Error('missing transport')),
+    );
+    const view = mount({ requested: appId(1) });
+    await ready(NAME);
+    fireEvent.click(screen.getByRole('button', { name: copy.close[kind] }));
+    fireEvent.change(await screen.findByRole('textbox'), {
+      target: { value: 'Private transient draft' },
+    });
+    if (kind === 'reject') {
+      const choice = await screen.findByRole('combobox');
+      await waitFor(() => expect(choice.getAttribute('disabled')).toBeNull());
+      fireEvent.keyDown(choice, { key: 'Enter' });
+      fireEvent.click(await screen.findByRole('option', { name: 'Reason' }));
+    }
+    let release: () => void = () => undefined;
+    const cancel = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const cancellation = vi
+      .spyOn(client, 'cancelQueries')
+      .mockImplementationOnce(() => cancel);
+    const success = vi.spyOn(toast, 'success');
+    fireEvent.click(
+      screen.getByRole('button', {
+        name:
+          kind === 'reject'
+            ? copy.close.rejectConfirm
+            : copy.close.withdrawConfirm,
+      }),
+    );
+    await act(async () => {
+      client.setQueryData(queryKeys.candidate(ID), buildCard(ID, NAME, []));
+      client.setQueryData(queryKeys.candidate(ID), eligible());
+    });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await act(async () => {
+      release();
+      await cancel;
+    });
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url).endsWith(`/${kind}`)),
+    ).toBe(false);
+    expect(success).not.toHaveBeenCalled();
+    cancellation.mockRestore();
+    view.unmount();
+  },
+);
+
+it.each(['version', 'eligibility'] as const)(
+  'latches membership event %s loss and restoration in one batch',
+  async (change) => {
+    cards.set(ID, ok(closeableCard()));
+    mount({ requested: appId(1) });
+    await ready(NAME);
+    fireEvent.click(screen.getByRole('button', { name: copy.close.withdraw }));
+    fireEvent.change(await screen.findByRole('textbox'), {
+      target: { value: 'Private version draft' },
+    });
+    let release: () => void = () => undefined;
+    const cancel = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const cancellation = vi
+      .spyOn(client, 'cancelQueries')
+      .mockImplementationOnce(() => cancel);
+    const success = vi.spyOn(toast, 'success');
+    fireEvent.click(
+      screen.getByRole('button', { name: copy.close.withdrawConfirm }),
+    );
+    await act(async () => {
+      const changed = closeableCard();
+      client.setQueryData(queryKeys.candidate(ID), {
+        ...changed,
+        applications: changed.applications.map((item) =>
+          item.id === appId(1)
+            ? {
+                ...item,
+                ...(change === 'version'
+                  ? { version: item.version + 1 }
+                  : { canWithdraw: false }),
+              }
+            : item,
+        ),
+      });
+      client.setQueryData(queryKeys.candidate(ID), closeableCard());
+    });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await act(async () => {
+      release();
+      await cancel;
+    });
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url).endsWith('/withdraw')),
+    ).toBe(false);
+    expect(success).not.toHaveBeenCalled();
+    cancellation.mockRestore();
+  },
+);
+
+it.each([
+  'version',
+  'applicationRemoval',
+  'candidate',
+  'candidate404',
+  'actor',
+  'grants',
+  'selection',
+] as const)(
+  'retains terminal feedback across deferred 409 refetch control %s',
+  async (change) => {
+    const { notifyManager } = await import('@tanstack/react-query');
+    cards.set(ID, ok(closeableCard()));
+    const normal = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((input, init) =>
+      String(input).endsWith('/withdraw')
+        ? Promise.resolve(json({ code: 'STALE_STATE' }, 409))
+        : normal
+          ? normal(input, init)
+          : Promise.reject(new Error('missing transport')),
+    );
+    const view = mount({ requested: appId(1) });
+    await ready(NAME);
+    fireEvent.click(screen.getByRole('button', { name: copy.close.withdraw }));
+    fireEvent.change(await screen.findByRole('textbox'), {
+      target: { value: 'Terminal synthetic private draft' },
+    });
+    cards.set(ID, () => 'hold');
+    fireEvent.click(
+      screen.getByRole('button', { name: copy.close.withdrawConfirm }),
+    );
+    await screen.findByText(copy.close.error.stale);
+    await waitFor(() => expect(heldCards.length).toBeGreaterThan(0));
+    const before = {
+      feedback: !!screen.queryByText(copy.close.error.stale),
+      privateField: !!screen.queryByRole('textbox'),
+    };
+    await act(async () => {
+      if (change === 'candidate') view.update({ id: OTHER });
+      else if (change === 'selection') view.update({ requested: appId(2) });
+      else if (change === 'grants')
+        view.update({ effective: grantsFor([OTHER]) });
+      else if (change === 'actor') {
+        const me = client.getQueryData<Me>(queryKeys.me())!;
+        client.setQueryData(queryKeys.me(), {
+          ...me,
+          user: { ...me.user, id: OTHER },
+        });
+      }
+      const canonical =
+        change === 'applicationRemoval'
+          ? buildCard(ID, NAME, [])
+          : {
+              ...closeableCard(false),
+              applications: closeableCard(false).applications.map((a) => ({
+                ...a,
+                version: a.version + 1,
+              })),
+            };
+      cards.set(
+        ID,
+        change === 'candidate404'
+          ? () => json({ code: 'NOT_FOUND' }, 404)
+          : ok(canonical),
+      );
+      for (const held of heldCards.splice(0))
+        held.resolve(
+          change === 'candidate404'
+            ? json({ code: 'NOT_FOUND' }, 404)
+            : json(canonical),
+        );
+      await new Promise<void>((resolve) => notifyManager.schedule(resolve));
+    });
+    await act(async () => {
+      await new Promise<void>((resolve) => notifyManager.schedule(resolve));
+    });
+    const after = {
+      feedback: !!screen.queryByText(copy.close.error.stale),
+      privateField: !!screen.queryByRole('textbox'),
+      safeClose: !!screen.queryByRole('button', {
+        name: messages.common.close,
+      }),
+    };
+    expect(before).toEqual({ feedback: true, privateField: false });
+    expect(after.privateField).toBe(false);
+    expect(after.feedback).toBe(change === 'version');
+    if (change === 'version') {
+      expect(screen.queryByRole('combobox')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: copy.close.withdrawConfirm }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: messages.common.retry }),
+      ).toBeNull();
+      expect(screen.queryByText('Terminal synthetic private draft')).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: messages.common.close,
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(document.activeElement).toBe(await ready(NAME));
+    }
+  },
+);
+
+it('keeps the opening version when the lazy shell mounts after a refreshed eligible version', async () => {
+  cards.set(ID, ok(closeableCard()));
+  const view = mount({ requested: appId(1) });
+  await ready(NAME);
+  lazyOpening.held = true;
+  fireEvent.click(screen.getByRole('button', { name: copy.close.withdraw }));
+  expect(screen.queryByRole('textbox')).toBeNull();
+  await act(async () => {
+    const fresh = closeableCard();
+    client.setQueryData(queryKeys.candidate(ID), {
+      ...fresh,
+      applications: fresh.applications.map((item) => ({
+        ...item,
+        version: item.version + 1,
+      })),
+    });
+  });
+  lazyOpening.held = false;
+  view.update({ requested: appId(1) });
+  await screen.findByText(copy.close.error.stale);
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: copy.close.withdrawConfirm }),
+  ).toBeNull();
+  expect(
+    screen.getByRole('button', { name: messages.common.close }),
+  ).not.toBeNull();
+  expect(
+    fetchMock.mock.calls.some(([url]) => String(url).endsWith('/withdraw')),
+  ).toBe(false);
 });
