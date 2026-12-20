@@ -212,9 +212,16 @@ test.describe('real lazy candidate dialogs [CAND-02, CAND-05, PERF-04]', () => {
       await expect(form(page, kind)).toHaveCount(0);
       leaf.release();
       await expect(form(page, kind)).toBeVisible();
-      await form(page, kind)
-        .getByRole('button', { name: messages.common.cancel, exact: true })
-        .click();
+      const close =
+        kind === 'add'
+          ? form(page, kind)
+              .getByRole('button', { name: messages.common.close, exact: true })
+              .last()
+          : form(page, kind).getByRole('button', {
+              name: messages.common.cancel,
+              exact: true,
+            });
+      await close.click();
       await expect(form(page, kind)).toHaveCount(0);
       await expectOpener(page, kind);
     });
