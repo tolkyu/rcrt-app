@@ -7,7 +7,11 @@ import messages from '../../messages/uk.json' with { type: 'json' };
 import { candidateCardSchema } from '../../lib/schemas/candidate-card';
 import { MUTATION_HEADERS, sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
-import { moreActions, openCollapsedAction } from './support/card-actions';
+import {
+  collapsedActionTarget,
+  moreActions,
+  openCollapsedAction,
+} from './support/card-actions';
 import { createCandidate, removeCandidate } from './support/candidates';
 import { withApi } from './support/candidate';
 
@@ -127,6 +131,14 @@ async function openAction(page: Page, kind: Kind, keyboard = false) {
   const label = operations[kind].label;
   if (kind === 'add' || kind === 'transfer')
     return openCollapsedAction(page, label);
+  if (kind === 'delete' && (page.viewportSize()?.width ?? 0) >= 768) {
+    const target = collapsedActionTarget(page, label);
+    if (keyboard) {
+      await target.focus();
+      await page.keyboard.press('Enter');
+    } else await openCollapsedAction(page, label);
+    return;
+  }
   if (keyboard) {
     await moreActions(page).focus();
     await page.keyboard.press('Enter');
@@ -160,11 +172,11 @@ async function closeForm(page: Page, kind: Kind) {
 
 async function expectOpener(page: Page, kind: Kind) {
   const phone = (page.viewportSize()?.width ?? 0) < 768;
-  if (phone || kind === 'former' || kind === 'merge' || kind === 'delete')
+  if (phone || kind === 'former' || kind === 'merge')
     await expect(moreActions(page)).toBeFocused();
   else
     await expect(
-      page.getByRole('button', { name: operations[kind].label, exact: true }),
+      collapsedActionTarget(page, operations[kind].label),
     ).toBeFocused();
 }
 
