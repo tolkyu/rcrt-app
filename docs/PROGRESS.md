@@ -1,5 +1,12 @@
 # PROGRESS
 
+## Candidate header regression repaired - 2026-12-20
+
+- Existing desktop transfer/header regression exposed two action rows instead of the approved single row. Commit `577c32d4` removes only the added XL placement overrides and uses the existing wide action row beneath identity; controls, permissions, DOM order and phone behavior are unchanged. UX source review approved; the wireframe records the current Phase 2 layout.
+- Header units 25/25, typecheck, owning lint/format pass. Existing native geometry assertion was strengthened with Share, overflow and 1440/1536/1920 px. The real new-build transfer run passes 6/6, including that assertion; this closes the observed layout defect. Remaining native/mobile/Newman/captures and hosted CI are still pending.
+- One normal production build on `577c32d4` passed with all 26 budgets: card 180032/185000, list 177447/180000; BuildID `H8wxRbHIpbzhixWIhT4iX`. Matching build singleton released. Detailed source/output/route evidence: `.cache/cand-merge-flag-final-1220/header-layout/build-size/`. No runtime-speed claim or further size optimization.
+- Earlier failed add native cases were harness close-locator mistakes. Final shared close helper uses the actual add Close target and existing Cancel target for other forms; source `daf9abd5` passed statics. Original failures remain retained, and actual rerun results will be recorded separately.
+
 ## Parallel lane checkpoint - 2026-12-20
 
 - Claude coordinates again. Codex owns only `tolkyu/cand-merge-flag-ui` in `c2b-edit` through a PR with green CI; Claude owns attachments, Phase 3 documents and the main merge. Main handoff is Claude-owned; this branch removes its handoff diff and records status here and in the PR. Decision numbers are coordinated by Claude; next free is D194.
