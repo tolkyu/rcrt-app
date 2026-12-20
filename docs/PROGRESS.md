@@ -1,5 +1,13 @@
 # PROGRESS
 
+## Resumed candidate merge/flag - 2026-12-20, PERF-04 blocked
+
+- Resumed Dec19 owner stop in existing c2b-edit. Main a0ea8d59/CI 50374156715 green; PR 83 complete. Branch2 remains unpublished as a PR, not accepted or merged.
+- Reviewed623a465c lazy renderer retains five independent error owners and synchronous opening/history/access;281 owning tests plus19final host tests pass separately. Reviewedb97ed66b mechanically moves unchanged focus helper; final 45 focused tests and static gates pass. Counts overlap; initial red executions retained.
+- Two normal builds succeed but size gates fail:180147 then180067/180000 card bytes; final list 177448 and25/26 routes pass. Config/limits/accounting unchanged; exact chunks/source bindings retained. Initial bytes do not prove runtime speed.
+- After two resumed unsuccessful budget repairs, dependent native work stopped under CLAUDE section 13; next requires owner rescoping. No third automatic edit/build, native service/test/capture, PR/merge/deploy, attachments or Phase 3 work. Build locks released/watchdogs normal; checkout lease released after publication.
+- Full source/checks/limits and evidence: [continuation report](perf/report-candidate-merge-flag-1220.md); next steps/resource state: [handoff](CLAUDE_HANDOFF.md). Earlier67/147/276-byte failures remain explicit, not waived.
+
 ## Owner stop checkpoint - 2026-12-19
 
 - Work stopped at owner's request. Full current handoff: [CLAUDE_HANDOFF](CLAUDE_HANDOFF.md). PR83 is merged as a0ea8d59 after13green checks; no open PRs at stop. Branch2 product source36ccbac68882c604a6ce92cc5d18e4c1d8d5b2d2 is committed and independently source-reviewed, but NOT complete.
