@@ -145,6 +145,19 @@ function form(page: Page, kind: Kind) {
   });
 }
 
+async function closeForm(page: Page, kind: Kind) {
+  const close =
+    kind === 'add'
+      ? form(page, kind)
+          .getByRole('button', { name: messages.common.close, exact: true })
+          .last()
+      : form(page, kind).getByRole('button', {
+          name: messages.common.cancel,
+          exact: true,
+        });
+  await close.click();
+}
+
 async function expectOpener(page: Page, kind: Kind) {
   const phone = (page.viewportSize()?.width ?? 0) < 768;
   if (phone || kind === 'former' || kind === 'merge' || kind === 'delete')
@@ -212,16 +225,7 @@ test.describe('real lazy candidate dialogs [CAND-02, CAND-05, PERF-04]', () => {
       await expect(form(page, kind)).toHaveCount(0);
       leaf.release();
       await expect(form(page, kind)).toBeVisible();
-      const close =
-        kind === 'add'
-          ? form(page, kind)
-              .getByRole('button', { name: messages.common.close, exact: true })
-              .last()
-          : form(page, kind).getByRole('button', {
-              name: messages.common.cancel,
-              exact: true,
-            });
-      await close.click();
+      await closeForm(page, kind);
       await expect(form(page, kind)).toHaveCount(0);
       await expectOpener(page, kind);
     });
@@ -260,9 +264,7 @@ test.describe('real lazy candidate dialogs [CAND-02, CAND-05, PERF-04]', () => {
         await page.reload();
         await openAction(page, kind);
         await expect(form(page, kind)).toBeVisible();
-        await form(page, kind)
-          .getByRole('button', { name: messages.common.cancel, exact: true })
-          .click();
+        await closeForm(page, kind);
         await expectOpener(page, kind);
       });
     }
