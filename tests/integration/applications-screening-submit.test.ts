@@ -366,6 +366,8 @@ describe('POST /api/v1/applications/{id}/start-screening [PIPE-01, T04, HIST-01]
         startBody({ meetUrl: 'https://example.com/abc-defg-hij' }),
         startBody({ unexpected: 1 }),
         startBody({ scheduledAt: 'завтра' }),
+        startBody({ scheduledAt: '0000-01-01T00:00:00.000Z' }),
+        startBody({ scheduledAt: '2101-01-01T00:00:00.000Z' }),
       ]) {
         const response = await api.start(s.application.id, body);
         expect(response.status).toBe(400);
