@@ -373,6 +373,7 @@ test('changing action or view filters restarts a previously evicted cache window
                 label: `Сторінка ${index}`,
               },
               ip: null,
+              fileKind: null,
             },
           ],
           nextCursor: index < 3 ? String(index + 1) : null,
