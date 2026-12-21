@@ -55,6 +55,9 @@ const entryColumns = {
   entityLabel: sql<
     string | null
   >`coalesce(${entityUser.fullName}, ${vertical.name}, ${position.name})`,
+  fileKind: sql<
+    string | null
+  >`case when ${auditLog.action} = 'candidate.file_uploaded' then ${auditLog.details}->>'kind' end`,
 };
 
 /** Labels come from current user/vertical/position names only — never from PII side tables (wireframe §3.1). */

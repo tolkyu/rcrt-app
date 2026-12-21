@@ -388,7 +388,7 @@ export function AuditView({
       t('time', { at: new Date(entry.occurredAt) });
     const open = (entry: AuditEntry) =>
       t('openRecord', {
-        action: labels.action(entry.action),
+        action: labels.action(entry.action, entry.fileKind),
         at: new Date(entry.occurredAt),
       });
     body = (
@@ -465,7 +465,7 @@ export function AuditView({
                         }}
                         className="text-foreground text-left font-medium hover:underline"
                       >
-                        {labels.action(entry.action)}
+                        {labels.action(entry.action, entry.fileKind)}
                       </button>
                     </td>
                     <td className="text-muted-foreground px-4 [overflow-wrap:anywhere]">
@@ -503,7 +503,7 @@ export function AuditView({
                   <span className="sr-only">{t('openRecordMobile')}</span>
                   <span className="flex items-center justify-between gap-2">
                     <span className="text-foreground font-semibold">
-                      {labels.action(entry.action)}
+                      {labels.action(entry.action, entry.fileKind)}
                     </span>
                     {entry.result === 'DENIED' && (
                       <ResultChip result={entry.result} />
@@ -721,7 +721,9 @@ export function AuditView({
       >
         {selectedActions.length > 0 &&
           t('filters.actionsSummary', {
-            labels: selectedActions.map(labels.action).join('; '),
+            labels: selectedActions
+              .map((code) => labels.action(code))
+              .join('; '),
           })}
       </p>
       {query.hasPreviousPage && (
