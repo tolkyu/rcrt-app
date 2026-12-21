@@ -36,3 +36,25 @@ export function rejectReasonRefusal(
     return { path: 'body.comment', code: 'required' };
   return null;
 }
+
+export const TL_DECLINE_REASON_CODES = [
+  'TL_DECLINED_PROFILE',
+  'SALARY_MISMATCH',
+  'OTHER',
+] as const;
+
+export function tlDeclineReasonRefusal(
+  reasonCode: string,
+  reason: ReasonFacts,
+  comment: string | undefined,
+): ReasonRefusal | null {
+  if (!TL_DECLINE_REASON_CODES.some((code) => code === reasonCode))
+    return { path: 'body.reasonCode', code: 'unknown_reason' };
+  return rejectReasonRefusal(
+    {
+      ...reason,
+      requiresComment: reason.requiresComment || reasonCode === 'OTHER',
+    },
+    comment,
+  );
+}

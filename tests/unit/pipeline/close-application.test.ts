@@ -3,6 +3,7 @@ import { APPLICATION_STAGES } from '../../../lib/candidate-options';
 import {
   closeRefusal,
   rejectReasonRefusal,
+  tlDeclineReasonRefusal,
 } from '../../../server/domain/pipeline/close-application';
 
 describe('closeRefusal [T23, T24, ADR-021 write order step 5]', () => {
@@ -58,5 +59,35 @@ describe('rejectReasonRefusal [Q-69, Q-118, D158]', () => {
       code: 'required',
     });
     expect(rejectReasonRefusal(other, 'Пояснення')).toBeNull();
+  });
+});
+
+describe('Team Lead decline reasons [D194 Q4]', () => {
+  const active = { exists: true, active: true, requiresComment: false };
+  it.each(['TL_DECLINED_PROFILE', 'SALARY_MISMATCH'])(
+    'allows %s without a comment',
+    (code) => {
+      expect(tlDeclineReasonRefusal(code, active, undefined)).toBeNull();
+    },
+  );
+  it('requires a comment for OTHER independently of stored reason metadata', () => {
+    expect(tlDeclineReasonRefusal('OTHER', active, undefined)).toEqual({
+      path: 'body.comment',
+      code: 'required',
+    });
+    expect(tlDeclineReasonRefusal('OTHER', active, 'Reason')).toBeNull();
+  });
+  it('rejects inactive, missing or non-TL reasons', () => {
+    for (const reason of [
+      { ...active, active: false },
+      { ...active, exists: false },
+    ])
+      expect(
+        tlDeclineReasonRefusal('TL_DECLINED_PROFILE', reason, undefined),
+      ).toEqual({ path: 'body.reasonCode', code: 'unknown_reason' });
+    expect(tlDeclineReasonRefusal('HR_REJECTED', active, 'Reason')).toEqual({
+      path: 'body.reasonCode',
+      code: 'unknown_reason',
+    });
   });
 });
