@@ -83,7 +83,7 @@
           "scheduledAt": {
             "type": "string",
             "format": "date-time",
-            "description": "Date and time of the screening call (ISO 8601)."
+            "description": "Date and time of the screening call (ISO 8601), years 2000 to 2100."
           },
           "meetUrl": {
             "type": "string",
