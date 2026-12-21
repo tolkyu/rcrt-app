@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import {
   afterAll,
@@ -1460,6 +1460,33 @@ describe('candidate card: close flags [STORY-CAND-03-4, D142, D158]', () => {
     'answers 404 for %s, who may not open the candidate',
     async (email) => {
       await expect(card(email, OLENA)).rejects.toBeInstanceOf(NotFoundError);
+    },
+  );
+
+  it.each(['IN_WORK', 'SUBMITTED_TO_TL'] as const)(
+    'keeps both flags false at %s until the close service accepts that stage',
+    async (stage) => {
+      const [row] = await adminDb()
+        .select({ candidateId: schema.application.candidateId })
+        .from(schema.application)
+        .innerJoin(
+          schema.candidate,
+          eq(schema.candidate.id, schema.application.candidateId),
+        )
+        .where(
+          and(
+            eq(schema.application.stage, stage),
+            isNull(schema.application.deletedAt),
+            isNull(schema.candidate.deletedAt),
+          ),
+        )
+        .limit(1);
+      const flags = await closeFlags(ADMIN, row!.candidateId);
+      expect(flags.find(([value]) => value === stage)).toEqual([
+        stage,
+        false,
+        false,
+      ]);
     },
   );
 
