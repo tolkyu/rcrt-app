@@ -80,6 +80,16 @@ Columns as ERD §2.3 (`kind`, `status`, `meet_url` **nullable** for `SCREENING`,
 - Grants/RLS for `interview` like other app tables (`app_rw` DML, RLS enabled).
 - Seed (D142): seeded applications at `IN_WORK`/`SUBMITTED_TO_TL` get real `interview` rows, `team_lead_id`, `tl_decision`; perf seed distributes stages so a column holds thousands of rows at 50k.
 
+### 4.4 Migration 0035 as built (S1)
+
+- `vacancy_team_lead_chk` relaxed to `recruiter_initiated OR team_lead_id IS NOT NULL OR status <> 'DRAFT'` (D189: a Team Lead may be removed from a live vacancy; `recruiter_initiated` keeps recording the origin).
+- Extra CHECKs: `application_closed_from_chk` (value in `ACTIVE_STAGES` and row in an archive stage), `application_tl_remind_chk` (both dates null or both set, escalate after remind), `application_handover_chk`.
+- `interview`: no `version` and no soft delete (ERD §2.3); FKs `RESTRICT`; CHECKs `interview_{kind,status,duration,meet_url,meet_url_required,interviewer,result,completed,cancelled}_chk`; partial unique `interview_open_uq`.
+- Grants to `app_rw`: `interview` SELECT, INSERT, UPDATE on `status, meet_url, scheduled_at, duration_minutes, interviewer_id, result, result_recorded_by, completed_at, cancelled_at, updated_at` (no DELETE). `application` UPDATE on the seven new columns plus `team_lead_id, max_stage_reached, tl_decision, tl_decided_at, submitted_at` (3.1 writes them; the Phase 2 grants stay).
+- Indexes: `application_board_{vertical,owner,sourcer,team_lead}_idx`, `application_handover_due_idx`, `interview_application_idx`. Phase 2 indexes stay (merge/drop is Phase 7 after `idx_scan` review).
+- Backfill: `closed_from_stage` from the last `application.stage_changed` event whose `to` equals the stored archive stage; null otherwise.
+- Rollback (manual, before any 3.1 route is deployed; it drops the data of the new columns and of `interview`): `DROP TABLE app.interview;` `DROP INDEX app.application_board_vertical_idx, app.application_board_owner_idx, app.application_board_sourcer_idx, app.application_board_team_lead_idx;` `ALTER TABLE app.application DROP COLUMN tl_decided_by, DROP COLUMN tl_rejected_at, DROP COLUMN tl_remind_on, DROP COLUMN tl_escalate_on, DROP COLUMN closed_from_stage, DROP COLUMN handover_due_at, DROP COLUMN handover_at;` `REVOKE UPDATE (team_lead_id, max_stage_reached, tl_decision, tl_decided_at, submitted_at) ON app.application FROM app_rw;` `ALTER TABLE app.rejection_reason DROP COLUMN offered_to_team_lead;` `ALTER TABLE app.vacancy DROP CONSTRAINT vacancy_team_lead_chk, ADD CONSTRAINT vacancy_team_lead_chk CHECK (recruiter_initiated OR team_lead_id IS NOT NULL);` (fails if a live vacancy already has no Team Lead) `DELETE FROM drizzle.__drizzle_migrations WHERE created_at = 1797836738350;`. `application-pipeline-schema.test.ts` runs exactly this, re-applies 0035 through the migrator and compares the backfill.
+
 ## 5. Domain, service, transaction
 
 ### 5.1 Domain (`server/domain/pipeline/`, pure, injected clock)
