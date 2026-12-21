@@ -1,5 +1,11 @@
 # PROGRESS
 
+## Copy D195 - 2026-12-21
+
+- Owner approved the seven Phase 2 copy proposals (D195). Network, rate-limit, MFA-for-action and window-failure texts are unified in `messages/uk.json`; the sign-in MFA screen and messages that say what was not saved keep their wording.
+- Candidate history: a CV upload reads «Завантажено резюме», any other file «Завантажено файл» (kind already in the event data). Audit viewer: the same two texts for `candidate.file_uploaded`; `AuditEntry.fileKind` (CV, ATTACHMENT or null, never a file name) comes from the same list query and the record detail, and rows without a kind read «Завантажено файл». `candidate.file_removed` reads «Вилучено файл» for both kinds. The action filter lists one generic label per code.
+- ADR-024 is Accepted; Phase 3 may start.
+
 ## Phase 2 close - 2026-12-20
 
 - PR 85 (attachments), PR 87 (former-employee flag, merge duplicates) merged on green CI; all five D176 functions are on main.

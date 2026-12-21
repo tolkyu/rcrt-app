@@ -151,6 +151,11 @@
             "required": ["type", "id", "label"]
           },
           "ip": { "type": ["string", "null"] },
+          "fileKind": {
+            "type": ["string", "null"],
+            "enum": ["CV", "ATTACHMENT", null],
+            "description": "Kind of the uploaded file for `candidate.file_uploaded` rows (CV or other file); null for every other action and for rows stored without a kind. Never the file name."
+          },
           "before": {
             "type": ["object", "array", "string", "number", "boolean", "null"]
           },
@@ -177,6 +182,7 @@
           "result",
           "entity",
           "ip",
+          "fileKind",
           "before",
           "after",
           "details",
@@ -252,7 +258,12 @@
             },
             "required": ["type", "id", "label"]
           },
-          "ip": { "type": ["string", "null"] }
+          "ip": { "type": ["string", "null"] },
+          "fileKind": {
+            "type": ["string", "null"],
+            "enum": ["CV", "ATTACHMENT", null],
+            "description": "Kind of the uploaded file for `candidate.file_uploaded` rows (CV or other file); null for every other action and for rows stored without a kind. Never the file name."
+          }
         },
         "required": [
           "id",
@@ -262,7 +273,8 @@
           "action",
           "result",
           "entity",
-          "ip"
+          "ip",
+          "fileKind"
         ]
       },
       "AuthRedirect": {

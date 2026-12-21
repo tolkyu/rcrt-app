@@ -36,6 +36,7 @@ import { projectVacancyUpdatedAudit } from '../../lib/schemas/vacancy-history';
 /** Detail keys whose value is a user id that the record view names (`vertical.tl_priority_changed`). */
 const USER_DETAIL_KEYS = ['teamLead'] as const;
 const uuid = z.uuid();
+const fileKindSchema = z.enum(['CV', 'ATTACHMENT']);
 
 /** jsonb comes back untyped; the column only ever stores JSON written by `writeAudit`. */
 const storedJson = z.json().nullable();
@@ -62,6 +63,7 @@ function toEntry(row: EntryRow): AuditEntry {
         ? { type: row.entityType, id: row.entityId, label: row.entityLabel }
         : null,
     ip: row.ip,
+    fileKind: fileKindSchema.safeParse(row.fileKind).data ?? null,
   };
 }
 
