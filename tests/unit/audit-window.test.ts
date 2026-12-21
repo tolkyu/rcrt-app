@@ -28,6 +28,7 @@ function entry(id: number): AuditEntry {
     result: 'SUCCESS',
     entity: null,
     ip: null,
+    fileKind: null,
   };
 }
 

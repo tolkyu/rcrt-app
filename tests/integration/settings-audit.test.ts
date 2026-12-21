@@ -101,6 +101,124 @@ describe('D137 action-aware audit JSON boundary', () => {
   });
 });
 
+describe('D195 file kind on upload rows [AUD, UI-06]', () => {
+  const upload = (
+    ctx: Awaited<ReturnType<typeof adminRequest>>,
+    userId: string,
+    action: string,
+    details: Record<string, unknown> | null,
+  ) =>
+    ctx.db
+      .insert(schema.auditLog)
+      .values({
+        occurredAt: ctx.clock.now(),
+        actorId: userId,
+        actorKind: 'USER',
+        action,
+        entityType: 'file_object',
+        entityId: randomUUID(),
+        details,
+      })
+      .returning({ id: schema.auditLog.id })
+      .then(([row]) => row!.id.toString());
+
+  it('projects only a closed kind for uploads in the list and the record, and null for everything else', async () => {
+    await fixture.run(async (args) => {
+      const ctx = await adminRequest(args);
+      const cv = await upload(ctx, args.user.id, 'candidate.file_uploaded', {
+        kind: 'CV',
+        version: 1,
+        filename: 'secret-name.pdf',
+      });
+      const other = await upload(ctx, args.user.id, 'candidate.file_uploaded', {
+        kind: 'ATTACHMENT',
+        version: 1,
+      });
+      const missing = await upload(
+        ctx,
+        args.user.id,
+        'candidate.file_uploaded',
+        { version: 1 },
+      );
+      const empty = await upload(
+        ctx,
+        args.user.id,
+        'candidate.file_uploaded',
+        null,
+      );
+      const outside = await upload(
+        ctx,
+        args.user.id,
+        'candidate.file_uploaded',
+        { kind: 'SECRET_KIND' },
+      );
+      const removed = await upload(
+        ctx,
+        args.user.id,
+        'candidate.file_removed',
+        {
+          kind: 'ATTACHMENT',
+          version: 1,
+        },
+      );
+      const uploads = await listAudit(ctx, {
+        action: 'candidate.file_uploaded',
+        actorId: args.user.id,
+      });
+      const removals = await listAudit(ctx, {
+        action: 'candidate.file_removed',
+        actorId: args.user.id,
+      });
+      const kinds = Object.fromEntries(
+        [...uploads.items, ...removals.items].map((item) => [
+          item.id,
+          item.fileKind,
+        ]),
+      );
+      expect(kinds).toEqual({
+        [cv]: 'CV',
+        [other]: 'ATTACHMENT',
+        [missing]: null,
+        [empty]: null,
+        [outside]: null,
+        [removed]: null,
+      });
+      expect(JSON.stringify([uploads, removals])).not.toContain(
+        'secret-name.pdf',
+      );
+      expect(auditPageSchema.parse(uploads).items).toHaveLength(5);
+      expect((await getAuditRecord(ctx, cv)).fileKind).toBe('CV');
+      expect((await getAuditRecord(ctx, other)).fileKind).toBe('ATTACHMENT');
+      expect((await getAuditRecord(ctx, missing)).fileKind).toBeNull();
+      expect((await getAuditRecord(ctx, removed)).fileKind).toBeNull();
+    });
+  });
+
+  it('keeps the kind behind audit.read: a non-admin and an Admin without MFA are refused', async () => {
+    await fixture.run(async (args) => {
+      const ctx = await request(args, {
+        admin: false,
+        aal: 'aal2',
+        verified: true,
+      });
+      await expect(listAudit(ctx, {})).rejects.toMatchObject({ status: 404 });
+      await expect(getAuditRecord(ctx, '1')).rejects.toMatchObject({
+        status: 404,
+      });
+    });
+    await fixture.run(async (args) => {
+      const ctx = await request(args, {
+        admin: true,
+        aal: 'aal1',
+        verified: false,
+      });
+      await expect(listAudit(ctx, {})).rejects.toMatchObject({
+        code: 'MFA_REQUIRED',
+      });
+    });
+  });
+});
+
 type FixtureArgs = Parameters<
   Parameters<ReturnType<typeof createAuthFixture>['run']>[0]
 >[0];

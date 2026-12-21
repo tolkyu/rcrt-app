@@ -347,7 +347,7 @@ export function AuditRecordSheet({
         className="gap-4 p-6"
       >
         <SheetTitle className="pr-10">
-          {data ? labels.action(data.action) : t('detail.title')}
+          {data ? labels.action(data.action, data.fileKind) : t('detail.title')}
         </SheetTitle>
         <SheetDescription className="font-mono text-xs">
           {data
