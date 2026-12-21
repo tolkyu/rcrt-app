@@ -85,6 +85,18 @@ describe('new Phase 3.1 codes are write permissions on applications only [PIPE-0
       'SUBMITTED_TO_ME',
     ]);
   });
+
+  it('on_behalf and reject.undo keep their legal scopes', () => {
+    expect(PERMISSIONS['application.tl_decision.on_behalf'].scopes).toEqual([
+      'GLOBAL',
+      'VERTICAL',
+      'OWN',
+    ]);
+    expect(PERMISSIONS['application.reject.undo'].scopes).toEqual([
+      'GLOBAL',
+      'VERTICAL',
+    ]);
+  });
 });
 
 describe.each(Object.entries(GRANTS) as [Code, Record<BuiltinRole, string>][])(
