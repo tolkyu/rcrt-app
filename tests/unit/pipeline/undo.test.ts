@@ -169,4 +169,11 @@ describe('undo matrix [PIPE-07, D179, D181, D194]', () => {
       undoDecision(facts, head, new Date(closedAt.getTime() - 1), policy),
     ).toEqual({ ok: false, code: 'UNDO_NOT_AVAILABLE' });
   });
+  it('keeps the seven Kyiv days across the new year', () => {
+    const closed = { ...facts, closedAt: new Date('2026-12-28T12:00:00Z') };
+    const at = (now: string) =>
+      undoDecision(closed, head, new Date(now), policy).ok;
+    expect(at('2027-01-04T21:59:59.999Z')).toBe(true);
+    expect(at('2027-01-04T22:00:00Z')).toBe(false);
+  });
 });
