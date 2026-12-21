@@ -98,8 +98,18 @@ function expectIndex(text: string, index: string | string[], label: string) {
 const INDEXES: Record<string, string> = {
   application_active_in_group_uq:
     "UNIQUE btree (candidate_id, position_id) WHERE ((deleted_at IS NULL) AND (stage = ANY (ARRAY['NEW'::text, 'IN_WORK'::text, 'SUBMITTED_TO_TL'::text, 'TL_INTERVIEW'::text, 'POLYGRAPH'::text, 'OFFER'::text, 'PROBATION'::text])))",
+  application_board_owner_idx:
+    "btree (owner_id, stage, stage_entered_at DESC, id DESC) WHERE ((deleted_at IS NULL) AND (stage = ANY (ARRAY['NEW'::text, 'IN_WORK'::text, 'SUBMITTED_TO_TL'::text, 'TL_INTERVIEW'::text, 'POLYGRAPH'::text, 'OFFER'::text, 'PROBATION'::text])))",
+  application_board_sourcer_idx:
+    "btree (sourcer_id, stage, stage_entered_at DESC, id DESC) WHERE ((deleted_at IS NULL) AND (stage = ANY (ARRAY['NEW'::text, 'IN_WORK'::text, 'SUBMITTED_TO_TL'::text, 'TL_INTERVIEW'::text, 'POLYGRAPH'::text, 'OFFER'::text, 'PROBATION'::text])))",
+  application_board_team_lead_idx:
+    "btree (team_lead_id, stage, stage_entered_at DESC, id DESC) WHERE ((deleted_at IS NULL) AND (stage = ANY (ARRAY['NEW'::text, 'IN_WORK'::text, 'SUBMITTED_TO_TL'::text, 'TL_INTERVIEW'::text, 'POLYGRAPH'::text, 'OFFER'::text, 'PROBATION'::text])) AND (max_stage_reached >= 3))",
+  application_board_vertical_idx:
+    "btree (vertical_id, stage, stage_entered_at DESC, id DESC) WHERE ((deleted_at IS NULL) AND (stage = ANY (ARRAY['NEW'::text, 'IN_WORK'::text, 'SUBMITTED_TO_TL'::text, 'TL_INTERVIEW'::text, 'POLYGRAPH'::text, 'OFFER'::text, 'PROBATION'::text])))",
   application_candidate_idx:
     'btree (candidate_id, created_at DESC) WHERE (deleted_at IS NULL)',
+  application_handover_due_idx:
+    'btree (handover_due_at) WHERE ((handover_at IS NULL) AND (handover_due_at IS NOT NULL))',
   application_id_vertical_uq: 'UNIQUE btree (id, vertical_id)',
   application_owner_idx:
     'btree (owner_id, candidate_id) WHERE (deleted_at IS NULL)',
@@ -425,6 +435,110 @@ describe('C1 query plans at PERF-01 volume [ADR-021 gate, SEC-POS-01]', () => {
       ];
     });
     expect(Object.fromEntries(actual)).toEqual(INDEXES);
+  });
+});
+
+describe('Phase 3.1 board and finalizer statements at PERF-01 volume [ADR-024 §13, PIPE-07]', () => {
+  const column = (scope: string, stage: string, extra = '') =>
+    `select a.id, a.candidate_id, a.stage_entered_at from app.application a
+     where ${scope} and a.deleted_at is null and a.stage = '${stage}'${extra}
+     order by a.stage_entered_at desc, a.id desc limit 21`;
+  const capped = (scope: string, stage: string) =>
+    `select count(*) from (select 1 from app.application a
+     where ${scope} and a.deleted_at is null and a.stage = '${stage}' limit 1000) c`;
+  const keyset =
+    " and (a.stage_entered_at, a.id) < ('2026-11-01T00:00:00Z'::timestamptz, 'ffffffff-ffff-4fff-bfff-ffffffffffff'::uuid)";
+
+  it.each([
+    [
+      'vertical NEW column',
+      column(`a.vertical_id = ${V}`, 'NEW'),
+      'application_board_vertical_idx',
+    ],
+    [
+      'vertical IN_WORK column',
+      column(`a.vertical_id = ${V}`, 'IN_WORK'),
+      'application_board_vertical_idx',
+    ],
+    [
+      'vertical keyset page',
+      column(`a.vertical_id = ${V}`, 'NEW', keyset),
+      'application_board_vertical_idx',
+    ],
+    [
+      'vertical column count capped at 1000',
+      capped(`a.vertical_id = ${V}`, 'NEW'),
+      'application_board_vertical_idx',
+    ],
+    [
+      'owner column',
+      column(`a.owner_id = ${REC}`, 'NEW'),
+      'application_board_owner_idx',
+    ],
+    [
+      'sourcer column',
+      column(`a.sourcer_id = ${REC}`, 'NEW'),
+      'application_board_sourcer_idx',
+    ],
+    [
+      'Team Lead column',
+      column(
+        `a.team_lead_id = ${LEAD}`,
+        'SUBMITTED_TO_TL',
+        ' and a.max_stage_reached >= 3',
+      ),
+      'application_board_team_lead_idx',
+    ],
+    [
+      'Team Lead column count capped at 1000',
+      capped(
+        `a.team_lead_id = ${LEAD} and a.max_stage_reached >= 3`,
+        'SUBMITTED_TO_TL',
+      ),
+      'application_board_team_lead_idx',
+    ],
+    [
+      'hand-over finalizer batch',
+      `select id from app.application where handover_at is null and handover_due_at is not null
+       and handover_due_at <= '2026-12-01T00:00:00Z' order by handover_due_at limit 500`,
+      'application_handover_due_idx',
+    ],
+  ])('%s reads its index and runs under 40 ms', async (name, query, index) => {
+    const { text, ms } = await plan(query);
+    expectIndex(text, index, name);
+    expect(text).not.toMatch(/Seq Scan on application/);
+    expect(ms).toBeLessThan(40);
+  });
+
+  it('reads the screening interview of one application by its index', async () => {
+    const [row] = await db.admin`select application_id from app.interview
+      where status = 'COMPLETED' order by application_id limit 1`;
+    const { text, ms } = await plan(
+      `select id, status, scheduled_at from app.interview where application_id = '${row!.application_id}' order by scheduled_at desc limit 1`,
+    );
+    expectIndex(
+      text,
+      ['interview_application_idx', 'interview_open_uq'],
+      'interview',
+    );
+    expect(ms).toBeLessThan(10);
+  });
+
+  it('holds thousands of cards in the NEW board column and seeds one screening per screened application', async () => {
+    const [size] = await db.admin`select
+      max(n) filter (where stage = 'NEW')::int as new_column,
+      max(n) filter (where stage = 'IN_WORK')::int as in_work_column
+      from (select stage, count(*) as n from app.application
+        where deleted_at is null and vertical_id = ${perfVerticalId(0)} group by stage) c`;
+    expect(size!.new_column).toBeGreaterThan(1000);
+    expect(size!.in_work_column).toBeGreaterThan(100);
+    const [screening] =
+      await db.admin`select count(*)::int as n from app.interview
+      where kind = 'SCREENING'`;
+    const [expected] =
+      await db.admin`select count(*)::int as n from app.application a
+      where a.max_stage_reached >= 2 and a.source_type <> 'ROUTED'`;
+    expect(screening!.n).toBe(expected!.n);
   });
 });
 
