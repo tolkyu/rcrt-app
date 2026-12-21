@@ -3,12 +3,14 @@ import {
   desc,
   eq,
   getTableColumns,
+  inArray,
   isNull,
   sql,
   type SQL,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import type { ResolvedVacancyListQuery } from '../../lib/schemas/vacancy';
 import { vacancyContentSchema } from '../../lib/schemas/vacancy-content';
 import { VACANCY_STATUSES } from '../../lib/vacancy-filters';
@@ -16,6 +18,7 @@ import type { UserId, VacancyStatus, VerticalId } from '../authz/types';
 import type { DbExecutor } from '../db';
 import {
   appUser,
+  application,
   position,
   vacancy,
   vacancyRecruiter,
@@ -344,6 +347,24 @@ export async function findVacancyState(db: DbExecutor, id: string) {
     .where(eq(vacancy.id, id))
     .limit(1);
   return row ?? null;
+}
+
+export async function hasActiveVacancyApplications(
+  db: DbExecutor,
+  vacancyId: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: application.id })
+    .from(application)
+    .where(
+      and(
+        eq(application.vacancyId, vacancyId),
+        isNull(application.deletedAt),
+        inArray(application.stage, [...ACTIVE_APPLICATION_STAGES]),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
 }
 
 export interface VacancyExpectation {
