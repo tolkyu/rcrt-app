@@ -1,19 +1,14 @@
-import type { APPLICATION_STAGES } from '../../../lib/candidate-options';
+import {
+  ACTIVE_APPLICATION_STAGES,
+  type APPLICATION_STAGES,
+} from '../../../lib/candidate-options';
 
 type ApplicationStage = (typeof APPLICATION_STAGES)[number];
 
-export type CloseRefusal = 'STALE_STATE' | 'INVALID_TRANSITION';
+export type ActiveStage = (typeof ACTIVE_APPLICATION_STAGES)[number];
 
-export interface CloseFacts {
-  readonly storedVersion: number;
-  readonly expectedVersion: number;
-  readonly stage: ApplicationStage;
-}
-
-export function closeRefusal(facts: CloseFacts): CloseRefusal | null {
-  if (facts.storedVersion !== facts.expectedVersion) return 'STALE_STATE';
-  if (facts.stage !== 'NEW') return 'INVALID_TRANSITION';
-  return null;
+export function activeStageOf(stage: ApplicationStage): ActiveStage | null {
+  return ACTIVE_APPLICATION_STAGES.find((active) => active === stage) ?? null;
 }
 
 export interface ReasonFacts {

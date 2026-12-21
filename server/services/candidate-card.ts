@@ -24,7 +24,7 @@ import { addsApplicationsIn } from '../authz/vacancy-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
-import { closeRefusal } from '../domain/pipeline/close-application';
+import { transitionFor } from '../domain/pipeline/transitions';
 import { probationProgress } from '../domain/probation';
 import { NotFoundError, ValidationError } from '../http/errors';
 import { uuidOf } from '../http/params';
@@ -53,18 +53,13 @@ function presentApplication(
   app: CardApplication,
   visibleIds: ReadonlySet<string>,
 ): CandidateCard['applications'][number] {
-  const closable =
-    closeRefusal({
-      storedVersion: app.version,
-      expectedVersion: app.version,
-      stage: app.stage,
-    }) === null;
   return {
     id: app.id,
     version: app.version,
     stage: app.stage,
-    canReject: app.canReject && closable,
-    canWithdraw: app.canWithdraw && closable,
+    canReject: app.canReject && transitionFor('REJECT', app.stage) !== null,
+    canWithdraw:
+      app.canWithdraw && transitionFor('WITHDRAW', app.stage) !== null,
     reachedStage: reachedStage(app.maxStageReached),
     stageEnteredAt: app.stageEnteredAt.toISOString(),
     closedAt: app.closedAt?.toISOString() ?? null,

@@ -198,19 +198,6 @@ export async function touchCandidateActivity(
     .where(eq(candidate.id, candidateId));
 }
 
-export async function findApplicationCandidateId(
-  db: DbExecutor,
-  scope: SQL,
-  applicationId: string,
-) {
-  const [row] = await db
-    .select({ candidateId: application.candidateId })
-    .from(application)
-    .where(and(eq(application.id, applicationId), scope))
-    .limit(1);
-  return row?.candidateId ?? null;
-}
-
 export async function lockCandidateRow(db: DbExecutor, candidateId: string) {
   const [row] = await db
     .select({ id: candidate.id })
@@ -218,22 +205,6 @@ export async function lockCandidateRow(db: DbExecutor, candidateId: string) {
     .where(eq(candidate.id, candidateId))
     .for('no key update')
     .limit(1);
-  return row ?? null;
-}
-
-export async function lockApplicationForClose(
-  db: DbExecutor,
-  applicationId: string,
-  scopes: { readonly read: SQL; readonly write: SQL },
-) {
-  const [row] = await db
-    .select({
-      ...applicationColumns,
-      canWrite: sql<boolean>`coalesce(${scopes.write}, false)`,
-    })
-    .from(application)
-    .where(and(eq(application.id, applicationId), scopes.read))
-    .for('update');
   return row ?? null;
 }
 
@@ -254,7 +225,15 @@ export async function findOfferedRejectionReason(db: DbExecutor, code: string) {
   return row ?? null;
 }
 
-export function listOfferedRejectionReasons(db: DbExecutor) {
+const OFFERED_COLUMN = {
+  RECRUITER: rejectionReason.offeredInForm,
+  TEAM_LEAD: rejectionReason.offeredToTeamLead,
+} as const;
+
+export function listOfferedRejectionReasons(
+  db: DbExecutor,
+  audience: 'RECRUITER' | 'TEAM_LEAD' = 'RECRUITER',
+) {
   return db
     .select({
       code: rejectionReason.code,
@@ -264,7 +243,7 @@ export function listOfferedRejectionReasons(db: DbExecutor) {
     .from(rejectionReason)
     .where(
       and(
-        eq(rejectionReason.offeredInForm, true),
+        eq(OFFERED_COLUMN[audience], true),
         eq(rejectionReason.isActive, true),
       ),
     )

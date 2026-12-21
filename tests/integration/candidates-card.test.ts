@@ -1464,7 +1464,7 @@ describe('candidate card: close flags [STORY-CAND-03-4, D142, D158]', () => {
   );
 
   it.each(['IN_WORK', 'SUBMITTED_TO_TL'] as const)(
-    'keeps both flags false at %s until the close service accepts that stage',
+    'sets both flags at %s for an Admin [PIPE-02]',
     async (stage) => {
       const [row] = await adminDb()
         .select({ candidateId: schema.application.candidateId })
@@ -1484,8 +1484,8 @@ describe('candidate card: close flags [STORY-CAND-03-4, D142, D158]', () => {
       const flags = await closeFlags(ADMIN, row!.candidateId);
       expect(flags.find(([value]) => value === stage)).toEqual([
         stage,
-        false,
-        false,
+        true,
+        true,
       ]);
     },
   );
