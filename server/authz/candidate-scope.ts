@@ -287,9 +287,19 @@ export function readsWholeVacancyApplications(
   );
 }
 
+export type ApplicationWritePermission =
+  | 'application.reject.recruiting'
+  | 'application.withdraw'
+  | 'application.move.in_work'
+  | 'application.move.submitted_to_tl'
+  | 'application.move_back.recruiting'
+  | 'application.tl_decision'
+  | 'application.tl_decision.on_behalf'
+  | 'application.reject.undo';
+
 export function applicationWriteWhere(
   ctx: AuthContext,
-  permission: 'application.reject.recruiting' | 'application.withdraw',
+  permission: ApplicationWritePermission,
 ): SQL {
   return scopeWhere(ctx, permission, applicationWriteScope);
 }
