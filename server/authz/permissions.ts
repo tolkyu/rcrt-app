@@ -2,12 +2,9 @@ import type { ResourceRef, ResourceType, ScopeKind } from './types';
 
 export interface PermissionDefinition {
   readonly resources: readonly ResourceType[];
-  /** Scope kinds a role (built-in or custom) may grant for this permission (ROLE-04 validation). */
   readonly scopes: readonly ScopeKind[];
   readonly write: boolean;
-  /** Actor must not be a beneficiary of the target (DG-19, authz-matrix footnote 7); checked only via assertCanActOn. */
   readonly selfBenefit: boolean;
-  /** Never granted without an aal2 session, whatever the role or scope (SEC-CORE-09). */
   readonly mfa: boolean;
 }
 
@@ -37,7 +34,6 @@ const A = 'ASSIGNED';
 const U = 'UNASSIGNED_OPEN';
 const S = 'SUBMITTED_TO_ME';
 
-/** Permission catalog for every phase — docs/authz-matrix.md §2 (codes, resources, legal scopes). */
 export const PERMISSIONS = {
   'vacancy.read': read(['vacancy'], [G, V, A, U, O]),
   'vacancy.create': write(['vertical'], [G, V]),
@@ -81,7 +77,8 @@ export const PERMISSIONS = {
   'application.reactivate': write(['application'], [G, V, O]),
   'application.move.in_work': write(['application'], [G, V, O]),
   'application.move.submitted_to_tl': write(['application'], [G, V, O]),
-  'application.tl_decision': write(['application'], [G, V, S]),
+  'application.tl_decision': write(['application'], [G, S]),
+  'application.tl_decision.on_behalf': write(['application'], [G, V, O]),
   'application.move.tl_interview': write(['application'], [G, V, O]),
   'application.interview.manage': write(['application'], [G, V, O]),
   'application.interview.reschedule_request': write(['application'], [G, S]),
@@ -92,6 +89,7 @@ export const PERMISSIONS = {
   'application.withdraw': write(['application'], [G, V, O]),
   'application.move_back.recruiting': write(['application'], [G, V]),
   'application.move_back.hr': write(['application'], [G, V]),
+  'application.reject.undo': write(['application'], [G, V]),
   'application.force_move': write(['application'], [G], MFA),
   'application.reassign_owner': guarded(['application'], [G, V]),
   'application.bonus_split.set': guarded(['application'], [G, V]),
@@ -151,18 +149,15 @@ export type ResourceFor<P extends PermissionCode> = Extract<
   ResourceRef,
   { readonly type: ResourceTypeOf<P> }
 >;
-/** Permissions checked against resource type R — the argument type of scopeWhere(). */
 export type PermissionsOn<R extends ResourceType> = {
   [P in PermissionCode]: R extends ResourceTypeOf<P> ? P : never;
 }[PermissionCode];
 
 type Definition<P extends PermissionCode> = (typeof PERMISSIONS)[P];
-/** Permissions whose actor must not benefit; usable only through canActOn/assertCanActOn. */
 export type GuardedPermission = {
   [P in PermissionCode]: Definition<P>['selfBenefit'] extends true ? P : never;
 }[PermissionCode];
 export type PlainPermission = Exclude<PermissionCode, GuardedPermission>;
-/** Read permissions on resource R — the only ones allowed to scope a detail fetch (SEC-CORE-05). */
 export type ReadPermissionOn<R extends ResourceType> = {
   [P in PermissionsOn<R>]: Definition<P>['write'] extends false ? P : never;
 }[PermissionsOn<R>];

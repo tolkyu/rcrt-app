@@ -21,13 +21,11 @@ const SUBMITTED: Scope = { kind: 'SUBMITTED_TO_ME' };
 const grant = (scope: Scope, ...permissions: PermissionCode[]): Grant[] =>
   permissions.map((permission) => ({ permission, scope }));
 
-/** Admin holds every permission except those the matrix reserves for other actors (self-assign, HR self-assign). */
 const adminExcluded = new Set<PermissionCode>([
   'vacancy.self_assign',
   'polygraph.assign.self',
 ]);
 
-/** Built-in role → grants, exactly docs/authz-matrix.md §2 (ROLE-04). Custom roles merge into the same shape. */
 export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
   ADMIN: grant(
     GLOBAL,
@@ -67,6 +65,7 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
     'application.reactivate',
     'application.move.in_work',
     'application.move.submitted_to_tl',
+    'application.tl_decision.on_behalf',
     'application.move.tl_interview',
     'application.interview.manage',
     'application.move.polygraph',
@@ -76,6 +75,7 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
     'application.withdraw',
     'application.move_back.recruiting',
     'application.move_back.hr',
+    'application.reject.undo',
     'application.reassign_owner',
     'application.bonus_split.set',
     'offer.read',
@@ -119,6 +119,7 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
       'application.reactivate',
       'application.move.in_work',
       'application.move.submitted_to_tl',
+      'application.tl_decision.on_behalf',
       'application.move.tl_interview',
       'application.interview.manage',
       'application.move.polygraph',
@@ -233,7 +234,6 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
       'probation.fail',
     ),
   ],
-  /** Finance is global and confined to Statistics (STAT-08, D12, D41). */
   FINANCE: grant(
     GLOBAL,
     'statistics.funnel.read',
@@ -245,7 +245,6 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
   ),
 };
 
-/** D40 global roles as a set for lookups. */
 export const GLOBAL_ROLES: ReadonlySet<BuiltinRole> = new Set(
   GLOBAL_ROLE_CODES,
 );
