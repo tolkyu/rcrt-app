@@ -128,6 +128,9 @@ const application = (n: number, stage: string, number: string) => ({
   version: 1,
   canReject: false,
   canWithdraw: false,
+  subState: null,
+  onBehalf: false,
+  actions: [],
   stageEnteredAt: '2026-11-01T09:00:00.000Z',
   closedAt: null,
   vacancy: { id: VACANCY, number, title: `Вакансія ${n}` },
@@ -1229,6 +1232,9 @@ it.each(['withdraw', 'reject'] as const)(
           ...application(n, 'NEW', `V-000${n}`),
           canReject: true,
           canWithdraw: true,
+          subState: null,
+          onBehalf: false,
+          actions: [],
         })),
       );
     cards.set(ID, ok(eligible()));

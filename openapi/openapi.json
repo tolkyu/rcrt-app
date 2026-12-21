@@ -72,6 +72,177 @@
         "required": ["expectedVersion", "reasonCode"],
         "additionalProperties": false
       },
+      "ApplicationDetail": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "version": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Send it back as `expectedVersion` when closing the application."
+          },
+          "canReject": {
+            "type": "boolean",
+            "description": "The caller may reject this application now: NEW stage and a right to write it (D142, D158)."
+          },
+          "canWithdraw": {
+            "type": "boolean",
+            "description": "The caller may record a withdrawal now: NEW stage and a right to write it (D142, D158)."
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "IN_WORK",
+              "SUBMITTED_TO_TL",
+              "TL_INTERVIEW",
+              "POLYGRAPH",
+              "OFFER",
+              "PROBATION",
+              "PROBATION_PASSED",
+              "REJECTED",
+              "WITHDRAWN",
+              "PROBATION_FAILED"
+            ]
+          },
+          "subState": {
+            "type": ["string", "null"],
+            "enum": ["TL_PENDING", "TL_ACCEPTED", null],
+            "description": "Only at `SUBMITTED_TO_TL`: `TL_PENDING` until the Team Lead decides, then `TL_ACCEPTED`."
+          },
+          "onBehalf": {
+            "type": "boolean",
+            "description": "The Team Lead decision was recorded by someone other than the Team Lead of the application."
+          },
+          "actions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ApplicationAction" },
+            "description": "Pipeline actions the caller may run on this application now, derived from the pipeline state machine (D179). Each one has its own endpoint."
+          },
+          "screening": {
+            "type": ["object", "null"],
+            "properties": {
+              "notes": { "type": "string" },
+              "summary": { "type": "string" }
+            },
+            "required": ["notes", "summary"],
+            "description": "Screening notes and the Team Lead summary. Omitted for callers who may not read them; `null` when none is recorded or the data was purged (Q5)."
+          },
+          "reachedStage": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "IN_WORK",
+              "SUBMITTED_TO_TL",
+              "TL_INTERVIEW",
+              "POLYGRAPH",
+              "OFFER",
+              "PROBATION",
+              "PROBATION_PASSED",
+              "REJECTED",
+              "WITHDRAWN",
+              "PROBATION_FAILED"
+            ],
+            "description": "Furthest stage of the pipeline the application reached; drives the read-only stepper."
+          },
+          "stageEnteredAt": { "type": "string", "format": "date-time" },
+          "closedAt": { "type": ["string", "null"], "format": "date-time" },
+          "vacancy": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "number": { "type": "string", "pattern": "^V-\\d{4,19}$" },
+              "title": { "type": "string" }
+            },
+            "required": ["id", "number", "title"]
+          },
+          "owner": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "fullName": { "type": "string" },
+              "isActive": { "type": "boolean" }
+            },
+            "required": ["id", "fullName", "isActive"]
+          },
+          "routedFromApplicationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only when the earlier application of a routed chain is one the caller may open."
+          },
+          "probation": {
+            "type": "object",
+            "properties": {
+              "day": { "type": "integer", "exclusiveMinimum": 0 },
+              "length": { "type": "integer", "exclusiveMinimum": 0 },
+              "daysLeft": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["day", "length", "daysLeft"],
+            "description": "Only at PROBATION."
+          },
+          "candidateId": { "type": "string", "format": "uuid" }
+        },
+        "required": [
+          "id",
+          "version",
+          "canReject",
+          "canWithdraw",
+          "stage",
+          "subState",
+          "onBehalf",
+          "actions",
+          "reachedStage",
+          "stageEnteredAt",
+          "closedAt",
+          "vacancy",
+          "owner",
+          "candidateId"
+        ]
+      },
+      "ApplicationAction": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "REJECT",
+              "WITHDRAW",
+              "START_SCREENING",
+              "SUBMIT_TO_TL",
+              "TL_ACCEPT",
+              "TL_DECLINE",
+              "MOVE_BACK",
+              "UNDO_REJECT"
+            ]
+          },
+          "to": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "IN_WORK",
+              "SUBMITTED_TO_TL",
+              "TL_INTERVIEW",
+              "POLYGRAPH",
+              "OFFER",
+              "PROBATION",
+              "PROBATION_PASSED",
+              "REJECTED",
+              "WITHDRAWN",
+              "PROBATION_FAILED"
+            ]
+          },
+          "onBehalf": {
+            "type": "boolean",
+            "description": "The Team Lead decision would be recorded on behalf of the Team Lead."
+          },
+          "undoWindow": {
+            "type": ["string", "null"],
+            "enum": ["5S", "7D", null],
+            "description": "Only for `UNDO_REJECT`: `5S` right after the decline, `7D` for the Head Recruiter."
+          }
+        },
+        "required": ["action", "to", "onBehalf", "undoWindow"]
+      },
       "StartScreening": {
         "type": "object",
         "properties": {
@@ -749,6 +920,29 @@
               "PROBATION_FAILED"
             ]
           },
+          "subState": {
+            "type": ["string", "null"],
+            "enum": ["TL_PENDING", "TL_ACCEPTED", null],
+            "description": "Only at `SUBMITTED_TO_TL`: `TL_PENDING` until the Team Lead decides, then `TL_ACCEPTED`."
+          },
+          "onBehalf": {
+            "type": "boolean",
+            "description": "The Team Lead decision was recorded by someone other than the Team Lead of the application."
+          },
+          "actions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ApplicationAction" },
+            "description": "Pipeline actions the caller may run on this application now, derived from the pipeline state machine (D179). Each one has its own endpoint."
+          },
+          "screening": {
+            "type": ["object", "null"],
+            "properties": {
+              "notes": { "type": "string" },
+              "summary": { "type": "string" }
+            },
+            "required": ["notes", "summary"],
+            "description": "Screening notes and the Team Lead summary. Omitted for callers who may not read them; `null` when none is recorded or the data was purged (Q5)."
+          },
           "reachedStage": {
             "type": "string",
             "enum": [
@@ -808,6 +1002,9 @@
           "canReject",
           "canWithdraw",
           "stage",
+          "subState",
+          "onBehalf",
+          "actions",
           "reachedStage",
           "stageEnteredAt",
           "closedAt",
@@ -949,9 +1146,76 @@
                       "PROBATION_FAILED"
                     ]
                   },
-                  "reasonCode": { "type": "string", "maxLength": 60 }
+                  "reasonCode": { "type": "string", "maxLength": 60 },
+                  "via": {
+                    "type": "string",
+                    "enum": [
+                      "START_SCREENING",
+                      "SUBMIT_TO_TL",
+                      "TL_DECLINE",
+                      "MOVE_BACK",
+                      "UNDO_REJECT"
+                    ]
+                  },
+                  "onBehalf": { "type": "boolean" },
+                  "window": { "type": "string", "enum": ["5S", "7D"] }
                 },
                 "required": ["from", "to"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": {
+                "type": "string",
+                "enum": ["interview.scheduled", "interview.completed"]
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "enum": ["SCREENING"] }
+                },
+                "required": ["kind"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": { "type": "string", "enum": ["application.tl_accepted"] },
+              "data": {
+                "type": "object",
+                "properties": { "onBehalf": { "type": "boolean" } },
+                "required": ["onBehalf"]
               }
             },
             "required": ["id", "occurredAt", "actor", "applicationId", "type"]
@@ -1076,7 +1340,9 @@
                   "candidate.deleted",
                   "candidate.photo_set",
                   "candidate.photo_removed",
-                  "application.owner_reassigned"
+                  "application.owner_reassigned",
+                  "application.handed_over",
+                  "application.handover_revoked"
                 ]
               }
             },
@@ -4864,6 +5130,63 @@
           },
           "429": {
             "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{applicationId}": {
+      "get": {
+        "operationId": "getApplication",
+        "summary": "Read one application the caller may open (CAND-04, PIPE-01): `version` for `expectedVersion`, the Team Lead `subState`, `onBehalf`, `actions[]` derived from the pipeline state machine for this caller now, and `screening` (notes and Team Lead summary) only for roles that may read them (Admin, Head Recruiter, the owner or sourcer Recruiter, the Team Lead of the application, Head HR and HR once it reached POLYGRAPH). The reject or decline comment and an earlier Team Lead reason are never returned. An application the caller may not open, or an unknown, malformed or deleted-candidate id, is the same 404",
+        "tags": ["Applications"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApplicationDetail" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

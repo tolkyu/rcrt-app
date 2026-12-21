@@ -1,0 +1,125 @@
+import { z } from 'zod';
+import {
+  APPLICATION_ACTIONS,
+  type ApplicationActionCode,
+} from '../../lib/application-actions';
+import type { CandidateCardApplication } from '../../lib/schemas/candidate-card';
+import { readsScreening } from '../authz/application-screening';
+import type { RequestContext } from '../context/request-context';
+import {
+  availableActions,
+  type ApplicationState,
+  type MachineContext,
+} from '../domain/pipeline/machine';
+import type { PipelinePermission } from '../domain/pipeline/transitions';
+import { logger } from '../observability/logger';
+import type { CardApplicationRow } from '../repositories/candidate-card-application';
+import { UNDO_POLICY } from './application-transition';
+
+type Pipeline = Pick<
+  CandidateCardApplication,
+  'subState' | 'onBehalf' | 'actions' | 'screening'
+>;
+
+const screeningData = z.object({
+  screeningNotes: z.string(),
+  tlSummary: z.string(),
+});
+
+const isCardAction = (action: string): action is ApplicationActionCode =>
+  (APPLICATION_ACTIONS as readonly string[]).includes(action);
+
+function stateOf(app: CardApplicationRow): ApplicationState {
+  return {
+    stage: app.stage,
+    version: app.version,
+    vacancyStatus: app.vacancyStatus,
+    teamLeadId: app.teamLeadId,
+    vacancyTeamLeadId: app.vacancyTeamLeadId,
+    tlDecision: app.tlDecision,
+    meetUrl: app.meetUrl,
+    undo:
+      app.stage === 'REJECTED' && app.closedAt && app.closedBy
+        ? {
+            closedAt: app.closedAt,
+            closedBy: app.closedBy,
+            closedFromStage: app.closedFromStage,
+            handoverDueAt: app.handoverDueAt,
+            handoverAt: app.handoverAt,
+            routed: app.routed,
+          }
+        : null,
+    systemRejection: app.systemRejection,
+    activeInGroup: app.activeInGroup,
+    vacancyDeleted: app.vacancyDeleted,
+  };
+}
+
+function machineOf(
+  ctx: RequestContext,
+  app: CardApplicationRow,
+): MachineContext {
+  const held: readonly [boolean, PipelinePermission][] = [
+    [app.can.moveInWork, 'application.move.in_work'],
+    [app.can.moveSubmitted, 'application.move.submitted_to_tl'],
+    [app.can.tlDecision, 'application.tl_decision'],
+    [app.can.tlOnBehalf, 'application.tl_decision.on_behalf'],
+    [app.can.moveBack, 'application.move_back.recruiting'],
+    [app.can.undoReject, 'application.reject.undo'],
+    [app.canReject, 'application.reject.recruiting'],
+    [app.canWithdraw, 'application.withdraw'],
+  ];
+  return {
+    actorId: ctx.auth.userId,
+    permissions: new Set(
+      held.filter(([allowed]) => allowed).map(([, code]) => code),
+    ),
+    clock: ctx.clock,
+    undoPolicy: UNDO_POLICY,
+    canUndoClose: app.can.tlDecision || app.can.tlOnBehalf,
+  };
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function screeningOf(app: CardApplicationRow): Pipeline['screening'] {
+  if (app.screening === null) return null;
+  const parsed = screeningData.safeParse(parseJson(app.screening));
+  if (!parsed.success) {
+    logger.warn({ applicationId: app.id }, 'screening payload rejected');
+    return null;
+  }
+  return { notes: parsed.data.screeningNotes, summary: parsed.data.tlSummary };
+}
+
+export function presentPipeline(
+  ctx: RequestContext,
+  app: CardApplicationRow,
+): Pipeline {
+  const subState =
+    app.stage === 'SUBMITTED_TO_TL' && app.tlDecision !== null
+      ? app.tlDecision === 'PENDING'
+        ? ('TL_PENDING' as const)
+        : ('TL_ACCEPTED' as const)
+      : null;
+  const actions = availableActions(stateOf(app), machineOf(ctx, app)).flatMap(
+    ({ action, to, onBehalf, undo }) =>
+      isCardAction(action)
+        ? [{ action, to, onBehalf, undoWindow: undo?.window ?? null }]
+        : [],
+  );
+  return {
+    subState,
+    onBehalf: app.tlDecidedBy !== null && app.tlDecidedBy !== app.teamLeadId,
+    actions,
+    ...(readsScreening(ctx.auth, app.maxStageReached)
+      ? { screening: screeningOf(app) }
+      : {}),
+  };
+}

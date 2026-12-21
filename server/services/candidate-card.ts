@@ -4,6 +4,7 @@ import {
   historyTypes,
   type HistoryEventType,
 } from '../../lib/candidate-history';
+import { STAGE_CHANGE_VIA, UNDO_WINDOWS } from '../../lib/application-actions';
 import { APPLICATION_STAGES } from '../../lib/candidate-options';
 import type {
   CandidateCard,
@@ -31,26 +32,26 @@ import { uuidOf } from '../http/params';
 import { logger } from '../observability/logger';
 import { candidateEventsQuery } from '../repositories/candidate-history';
 import {
-  findCandidateCardRow,
   candidateCardApplicationsQuery,
+  type CardApplicationRow,
+} from '../repositories/candidate-card-application';
+import {
+  findCandidateCardRow,
   type CandidateCardRow,
 } from '../repositories/candidate';
 import {
   openHistoryCursor,
   sealHistoryCursor,
 } from '../security/candidate-cursor';
+import { presentPipeline } from './candidate-card-pipeline';
 import { flagClearTarget } from './shared/flag-clear-target';
-
-type CardApplication = Awaited<
-  ReturnType<typeof candidateCardApplicationsQuery>
->[number];
 
 const reachedStage = (rank: number) =>
   STAGES[Math.min(Math.max(rank, 1), 8) - 1]!;
 
-function presentApplication(
+export function presentApplication(
   ctx: RequestContext,
-  app: CardApplication,
+  app: CardApplicationRow,
   visibleIds: ReadonlySet<string>,
 ): CandidateCard['applications'][number] {
   const closable =
@@ -74,6 +75,7 @@ function presentApplication(
       title: app.vacancy.title,
     },
     owner: app.owner,
+    ...presentPipeline(ctx, app),
     ...(app.routedFromApplicationId &&
     visibleIds.has(app.routedFromApplicationId)
       ? { routedFromApplicationId: app.routedFromApplicationId }
@@ -92,7 +94,7 @@ function presentApplication(
 function presentCard(
   ctx: RequestContext,
   row: CandidateCardRow & { fullName: string },
-  applications: readonly CardApplication[],
+  applications: readonly CardApplicationRow[],
   canClearFormerEmployee: boolean,
 ): CandidateCard {
   if (row.status === null && applications.length === 0)
@@ -214,7 +216,12 @@ const stageChange = z.object({
   from: z.enum(APPLICATION_STAGES),
   to: z.enum(APPLICATION_STAGES),
   reasonCode: z.string().max(60).optional(),
+  via: z.enum(STAGE_CHANGE_VIA).optional(),
+  onBehalf: z.boolean().optional(),
+  window: z.enum(UNDO_WINDOWS).optional(),
 });
+const interviewKind = z.object({ kind: z.literal('SCREENING') });
+const tlAccepted = z.object({ onBehalf: z.boolean() });
 const updated = z.object({
   fields: z.array(z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)).max(30),
 });
@@ -251,6 +258,11 @@ function presentEvent(
       return { ...base, type, ...payloadData(sourceType, row) };
     case 'application.stage_changed':
       return { ...base, type, ...payloadData(stageChange, row) };
+    case 'interview.scheduled':
+    case 'interview.completed':
+      return { ...base, type, ...payloadData(interviewKind, row) };
+    case 'application.tl_accepted':
+      return { ...base, type, ...payloadData(tlAccepted, row) };
     case 'candidate.updated':
       return { ...base, type, ...payloadData(updated, row) };
     case 'candidate.flag_set':
@@ -266,6 +278,8 @@ function presentEvent(
     case 'candidate.photo_set':
     case 'candidate.photo_removed':
     case 'application.owner_reassigned':
+    case 'application.handed_over':
+    case 'application.handover_revoked':
       return { ...base, type };
     default: {
       const unreachable: never = type;

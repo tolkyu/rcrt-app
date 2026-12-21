@@ -1088,5 +1088,105 @@
         "code": "unrecognized_keys"
       }
     ]
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "no token",
+    "as": null,
+    "code": "UNAUTHENTICATED",
+    "status": 401
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "Finance has no application access",
+    "as": "finance",
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "code": "MFA_REQUIRED",
+    "status": 401
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for the Head Recruiter",
+    "as": "head_recruiter_gambling",
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "HR does not see an application that has not reached POLYGRAPH",
+    "as": "hr",
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "a Recruiter of Крипто does not see an application of Гемблінг",
+    "as": "recruiter_crypto",
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "a Team Lead does not see the application of the next Team Lead",
+    "as": "tl_vasyl",
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "450d3339-8c65-41a0-a6cb-a0611de0014d"
+    },
+    "name": "Team Lead reads his own application on probation, with no actions",
+    "as": "tl_vasyl",
+    "script": "application-tl-vasyl",
+    "status": 200
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "5b15e735-ac9c-4729-a01c-8ab52a1694d3"
+    },
+    "name": "Head Recruiter reads the ended application with no decline comment",
+    "as": "head_recruiter_gambling",
+    "script": "application-head-rejected",
+    "status": 200
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "Head Recruiter reads the submitted application and may record the decision on behalf",
+    "as": "head_recruiter_gambling",
+    "script": "application-head-submitted",
+    "status": 200
   }
 ]

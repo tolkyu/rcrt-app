@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import {
+  APPLICATION_ACTIONS,
+  APPLICATION_SUB_STATES,
+  STAGE_CHANGE_VIA,
+  UNDO_WINDOWS,
+} from '../application-actions';
+import {
   BARE_HISTORY_TYPES,
   CANDIDATE_HISTORY_PAGE_SIZE,
   HISTORY_FILTERS,
@@ -43,6 +49,25 @@ const vacancyRef = z.object({
   title: z.string(),
 });
 
+export const applicationActionSchema = z
+  .object({
+    action: z.enum(APPLICATION_ACTIONS),
+    to: stage,
+    onBehalf: z.boolean().meta({
+      description:
+        'The Team Lead decision would be recorded on behalf of the Team Lead.',
+    }),
+    undoWindow: z.enum(UNDO_WINDOWS).nullable().meta({
+      description:
+        'Only for `UNDO_REJECT`: `5S` right after the decline, `7D` for the Head Recruiter.',
+    }),
+  })
+  .meta({ id: 'ApplicationAction' });
+
+export const applicationScreeningSchema = z
+  .object({ notes: z.string(), summary: z.string() })
+  .meta({ id: 'ApplicationScreening' });
+
 export const candidateCardApplicationSchema = z
   .object({
     id: z.uuid(),
@@ -59,6 +84,22 @@ export const candidateCardApplicationSchema = z
         'The caller may record a withdrawal now: NEW stage and a right to write it (D142, D158).',
     }),
     stage,
+    subState: z.enum(APPLICATION_SUB_STATES).nullable().meta({
+      description:
+        'Only at `SUBMITTED_TO_TL`: `TL_PENDING` until the Team Lead decides, then `TL_ACCEPTED`.',
+    }),
+    onBehalf: z.boolean().meta({
+      description:
+        'The Team Lead decision was recorded by someone other than the Team Lead of the application.',
+    }),
+    actions: z.array(applicationActionSchema).meta({
+      description:
+        'Pipeline actions the caller may run on this application now, derived from the pipeline state machine (D179). Each one has its own endpoint.',
+    }),
+    screening: applicationScreeningSchema.nullable().optional().meta({
+      description:
+        'Screening notes and the Team Lead summary. Omitted for callers who may not read them; `null` when none is recorded or the data was purged (Q5).',
+    }),
     reachedStage: stage.meta({
       description:
         'Furthest stage of the pipeline the application reached; drives the read-only stepper.',
@@ -172,6 +213,12 @@ export const candidateCardSchema = z
   })
   .meta({ id: 'CandidateCard' });
 export type CandidateCard = z.infer<typeof candidateCardSchema>;
+export type CandidateCardApplication = CandidateCard['applications'][number];
+
+export const applicationDetailSchema = candidateCardApplicationSchema
+  .extend({ candidateId: z.uuid() })
+  .meta({ id: 'ApplicationDetail' });
+export type ApplicationDetail = z.infer<typeof applicationDetailSchema>;
 
 const eventBase = {
   id: z.string().regex(/^[1-9]\d{0,18}$/),
@@ -198,8 +245,21 @@ export const candidateHistoryEventSchema = z
           from: stage,
           to: stage,
           reasonCode: z.string().max(60).optional(),
+          via: z.enum(STAGE_CHANGE_VIA).optional(),
+          onBehalf: z.boolean().optional(),
+          window: z.enum(UNDO_WINDOWS).optional(),
         })
         .optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.enum(['interview.scheduled', 'interview.completed']),
+      data: z.object({ kind: z.literal('SCREENING') }).optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.literal('application.tl_accepted'),
+      data: z.object({ onBehalf: z.boolean() }).optional(),
     }),
     z.object({
       ...eventBase,
