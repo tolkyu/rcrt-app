@@ -1,4 +1,4 @@
-import { or } from 'drizzle-orm';
+import { or, type SQL } from 'drizzle-orm';
 import { APPLICATION_STAGES } from '../../lib/candidate-options';
 import {
   idempotencyKeySchema,
@@ -7,6 +7,7 @@ import {
 import type { ApplicationDto } from '../../lib/schemas/application';
 import { writeAudit } from '../audit';
 import { hasAnyGrant, requirePermission } from '../authz/can';
+import type { AuthContext } from '../authz/context';
 import {
   applicationReadWhere,
   applicationWriteWhere,
@@ -20,7 +21,10 @@ import {
   type ApplicationState,
   type TransitionPlan,
 } from '../domain/pipeline/machine';
-import type { PipelineAction } from '../domain/pipeline/transitions';
+import type {
+  PipelineAction,
+  PipelinePermission,
+} from '../domain/pipeline/transitions';
 import { appendEvent, emitChange, type STAGE_CHANGE_VIA } from '../events';
 import {
   ConflictError,
@@ -91,6 +95,12 @@ export interface TransitionDefinition<
   readonly via: (typeof STAGE_CHANGE_VIA)[number] | null;
   readonly canUndoClose?: boolean;
   readonly recomputesMaxStage?: boolean;
+  readonly writeWhere?: (auth: AuthContext) => SQL;
+  readonly grants?: (
+    auth: AuthContext,
+    locked: LockedApplication,
+  ) => ReadonlySet<PipelinePermission>;
+  readonly inPlaceAudit?: { readonly action: 'application.tl_accepted' };
   readonly body: B;
   readonly prepare: (
     tx: DbExecutor,
@@ -99,7 +109,7 @@ export interface TransitionDefinition<
   ) => Promise<P>;
   readonly columns: (step: TransitionStep<P>) => ApplicationTransitionColumns;
   readonly details?: (step: TransitionStep<P>) => TransitionDetails;
-  readonly afterWrite: (
+  readonly afterWrite?: (
     tx: DbExecutor,
     ctx: RequestContext,
     step: TransitionStep<P>,
@@ -164,11 +174,13 @@ export async function applyTransition<
     if (!vacancy) throw new NotFoundError();
     const locked = await lockApplicationForTransition(tx, applicationId, {
       read: readable,
-      write: or(
-        ...definition.permissions.map((code) =>
-          applicationWriteWhere(auth, code),
-        ),
-      )!,
+      write:
+        definition.writeWhere?.(auth) ??
+        or(
+          ...definition.permissions.map((code) =>
+            applicationWriteWhere(auth, code),
+          ),
+        )!,
     });
     if (!locked) throw new NotFoundError();
     if (
@@ -197,9 +209,11 @@ export async function applyTransition<
       definition.action,
       {
         actorId: ctx.auth.userId,
-        permissions: new Set(
-          definition.permissions.filter((code) => hasAnyGrant(auth, code)),
-        ),
+        permissions:
+          definition.grants?.(auth, locked) ??
+          new Set(
+            definition.permissions.filter((code) => hasAnyGrant(auth, code)),
+          ),
         clock: { now: () => now },
         undoPolicy: UNDO_POLICY,
         canUndoClose: definition.canUndoClose ?? false,
@@ -232,20 +246,26 @@ export async function applyTransition<
       ...(onBehalf === undefined ? {} : { onBehalf }),
       ...(window === undefined ? {} : { window }),
     };
-    await appendEvent(tx, ctx, {
-      type: 'application.stage_changed',
-      subjectType: 'application',
-      subjectId: locked.id,
-      verticalId: locked.verticalId,
-      vacancyId: locked.vacancyId,
-      candidateId: locked.candidateId,
-      applicationId: locked.id,
-      payload: { from: locked.stage, to, ...facts },
-      pii: comment ? { comment } : null,
-    });
-    await definition.afterWrite(tx, ctx, step);
+    const stageChanged = to !== locked.stage;
+    if (stageChanged)
+      await appendEvent(tx, ctx, {
+        type: 'application.stage_changed',
+        subjectType: 'application',
+        subjectId: locked.id,
+        verticalId: locked.verticalId,
+        vacancyId: locked.vacancyId,
+        candidateId: locked.candidateId,
+        applicationId: locked.id,
+        payload: { from: locked.stage, to, ...facts },
+        pii: comment ? { comment } : null,
+      });
+    await definition.afterWrite?.(tx, ctx, step);
+    const audit = stageChanged
+      ? ({ action: 'application.stage_changed' } as const)
+      : definition.inPlaceAudit;
+    if (!audit) throw new Error('IN_PLACE_TRANSITION_WITHOUT_AUDIT');
     await writeAudit(tx, ctx, {
-      action: 'application.stage_changed',
+      action: audit.action,
       entityType: 'application',
       entityId: locked.id,
       candidateId: locked.candidateId,

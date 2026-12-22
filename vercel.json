@@ -1,4 +1,13 @@
 {
   "regions": ["fra1"],
-  "crons": [{ "path": "/api/cron/files-cleanup", "schedule": "0 3 * * *" }]
+  "crons": [
+    {
+      "path": "/api/cron/files-cleanup",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/handover-finalize",
+      "schedule": "*/5 * * * *"
+    }
+  ]
 }
