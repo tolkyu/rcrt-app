@@ -14,7 +14,6 @@ export function focusCardAction(root: HTMLElement | null, dialog: CardDialog) {
   (trigger ?? root?.querySelector<HTMLElement>('h1'))?.focus();
 }
 
-/** The close button when it is on screen, else the pipeline menu that holds it on a phone. */
 export function focusTargetAfterClose(
   root: HTMLElement | null,
   kind: 'reject' | 'withdraw',

@@ -14,6 +14,7 @@ import { APPLICATION_CLOSE_COMMENT_MAX } from '@/lib/schemas/application';
 import { toast } from '@/lib/toast';
 import { hasVisibleChar } from '@/lib/visible-text';
 import { PipelineError } from './pipeline-error';
+import { PipelineFormDialog } from './pipeline-form-dialog';
 import type { PipelineDialogProps } from './pipeline-dialog-types';
 import { usePipelineAction } from './use-pipeline-action';
 import { useUndoReject } from './use-undo-reject';
@@ -104,8 +105,8 @@ export function DeclineDialog({
     vacancyId: application.vacancy.id,
     capture,
     retire,
-    onDone: (result) => {
-      onDone();
+    onDone,
+    onCommitted: (result) => {
       undoReject.offer(t(onBehalf ? 'onBehalf.decline.done' : 'decline.done'), {
         candidateId: candidate.id,
         applicationId: application.id,
@@ -129,13 +130,11 @@ export function DeclineDialog({
         ? t('decline.commentTooLong', { max: APPLICATION_CLOSE_COMMENT_MAX })
         : null;
   return (
-    <ConfirmDialog
-      open
+    <PipelineFormDialog
       tone="destructive"
       title={t(onBehalf ? 'onBehalf.decline.title' : 'decline.title')}
       description={candidate.fullName}
-      clampDescription
-      consequence={[t('decline.consequence')]}
+      consequence={[t('decline.consequence'), t('decline.consequenceUndo')]}
       confirmLabel={t(
         onBehalf ? 'onBehalf.decline.confirm' : 'decline.confirm',
       )}
@@ -143,9 +142,7 @@ export function DeclineDialog({
       error={failure ? <PipelineError failure={failure} /> : null}
       confirmBlocked={blocker !== null}
       blockedReason={blocker}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+      onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
       onConfirm={() => {
         if (!reason) return;
@@ -210,6 +207,6 @@ export function DeclineDialog({
           />
         )}
       </FormField>
-    </ConfirmDialog>
+    </PipelineFormDialog>
   );
 }

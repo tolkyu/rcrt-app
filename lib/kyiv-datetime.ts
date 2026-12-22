@@ -38,13 +38,11 @@ export function toKyivInput(at: Date): string {
   return `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}`;
 }
 
-/** Kyiv offsets are whole hours, so the next UTC hour boundary is also the next Kyiv one. */
 export function nextFullHourInput(now: Date): string {
   const next = Math.floor(now.getTime() / HOUR_MS + 1) * HOUR_MS;
   return toKyivInput(new Date(next));
 }
 
-/** A `datetime-local` value is a Kyiv wall time; returns the UTC instant, or null for a malformed value or a wall time that does not exist (spring-forward gap). */
 export function kyivInputToIso(value: string): string | null {
   const match = INPUT.exec(value);
   if (!match) return null;

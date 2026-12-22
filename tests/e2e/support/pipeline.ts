@@ -224,7 +224,8 @@ export const status = (page: Page) =>
   page.locator('[data-pipeline-status] [role="status"]');
 export const button = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true });
-export const dialogOf = (page: Page) => page.getByRole('alertdialog');
+export const dialogOf = (page: Page) =>
+  page.locator('[role="alertdialog"], [role="dialog"]');
 export const toast = (page: Page, text: string) =>
   page.locator('[data-slot="toast"]').filter({ hasText: text });
 

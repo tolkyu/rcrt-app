@@ -2,7 +2,6 @@
 
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState } from 'react';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { kyivInputToIso, nextFullHourInput } from '@/lib/kyiv-datetime';
@@ -10,6 +9,7 @@ import { startScreeningSchema } from '@/lib/schemas/application';
 import { toast } from '@/lib/toast';
 import { isMeetUrl, MeetLinkField } from './meet-link-field';
 import { PipelineError } from './pipeline-error';
+import { PipelineFormDialog } from './pipeline-form-dialog';
 import type { PipelineDialogProps } from './pipeline-dialog-types';
 import { usePipelineAction } from './use-pipeline-action';
 
@@ -54,11 +54,9 @@ export default function StartScreeningDialog({
       ? tMeet('invalid')
       : null;
   return (
-    <ConfirmDialog
-      open
+    <PipelineFormDialog
       title={t('title')}
       description={candidate.fullName}
-      clampDescription
       consequence={[t('consequenceStage'), t('consequenceHistory')]}
       confirmLabel={t('confirm')}
       initialFocus={timeRef}
@@ -66,9 +64,7 @@ export default function StartScreeningDialog({
       error={failure ? <PipelineError failure={failure} /> : null}
       confirmBlocked={blocker !== null}
       blockedReason={blocker}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+      onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
       onConfirm={() => {
         if (!timeValid || iso === null) return;
@@ -106,6 +102,6 @@ export default function StartScreeningDialog({
         readOnly={pending}
         onChange={setMeetUrl}
       />
-    </ConfirmDialog>
+    </PipelineFormDialog>
   );
 }

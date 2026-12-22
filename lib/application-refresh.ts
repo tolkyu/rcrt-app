@@ -4,7 +4,6 @@ import type {
 } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
 
-/** Every cache that shows an application's stage, counters or history; shared by the close and pipeline dialogs. */
 export function refreshApplicationCaches(
   queryClient: QueryClient,
   candidateId: string,
@@ -20,6 +19,9 @@ export function refreshApplicationCaches(
     { queryKey: queryKeys.vacanciesAll() },
     { queryKey: queryKeys.dashboardKpi() },
     { queryKey: queryKeys.globalSearchAll() },
+    { queryKey: queryKeys.applicationsAll() },
+    { queryKey: queryKeys.applicationAll() },
+    { queryKey: queryKeys.tasksMe() },
   ];
   for (const target of targets)
     queryClient.invalidateQueries(target).catch(() => undefined);

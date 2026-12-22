@@ -154,7 +154,7 @@ test.describe('recruiter owner walks NEW to the Team Lead [PIPE-02..05, PIPE-08]
     await expect(status(page)).toContainText(copy.status.acceptedOnBehalf);
     await expect(
       page.getByRole('button', {
-        name: copy.actions.moreTitle,
+        name: copy.actions.more,
         exact: true,
       }),
     ).toHaveCount(0);
@@ -245,7 +245,7 @@ test.describe('Team Lead of the vacancy decides [PIPE-07, PIPE-08]', () => {
     await expect(button(page, copy.actions.accept)).toBeVisible();
     await expect(button(page, copy.actions.decline)).toBeVisible();
     await expect(
-      page.getByRole('button', { name: copy.actions.moreTitle, exact: true }),
+      page.getByRole('button', { name: copy.actions.more, exact: true }),
     ).toHaveCount(0);
     await checkAccessibility(page, info);
     await capture(page, info, 'team-lead', 'pipeline-pending', seeded);

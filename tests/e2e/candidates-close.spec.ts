@@ -52,7 +52,7 @@ const withdrawButton = (page: Page) =>
   page.getByRole('button', { name: t.withdraw, exact: true });
 const pipelineMenu = (page: Page) =>
   page.getByRole('button', {
-    name: messages.applications.pipeline.actions.moreTitle,
+    name: messages.applications.pipeline.actions.more,
     exact: true,
   });
 const closeEntry = (page: Page, kind: 'reject' | 'withdraw') =>

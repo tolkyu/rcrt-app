@@ -8,7 +8,6 @@ import {
   type PipelineFailure,
 } from '@/lib/application-pipeline';
 
-/** Every failure with its Ukrainian text; an Admin session below aal2 also gets the way to verify instead of a dead end. */
 export function PipelineError({
   failure,
   undo = false,

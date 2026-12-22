@@ -20,20 +20,19 @@ export interface PipelineOpening {
 
 const visible = (element: HTMLElement) => element.checkVisibility?.() !== false;
 
-/** Success lands on the status block (the announced result); a cancelled dialog returns to its opener, else to the status block. */
 function focusAfterClose(
   root: HTMLElement | null,
-  kind: PipelineKind,
+  opening: Pick<PipelineOpening, 'kind' | 'onBehalf'>,
   completed: boolean,
 ) {
   const status = root?.querySelector<HTMLElement>('[data-pipeline-status]');
+  const selector =
+    opening.onBehalf || opening.kind === 'moveBack'
+      ? '[data-card-more] button'
+      : `[data-card-action="${opening.kind}"]`;
   const opener = completed
     ? undefined
-    : [
-        ...(root?.querySelectorAll<HTMLElement>(
-          `[data-card-action="${kind}"]`,
-        ) ?? []),
-      ].find(visible);
+    : [...(root?.querySelectorAll<HTMLElement>(selector) ?? [])].find(visible);
   (opener ?? status ?? root?.querySelector<HTMLElement>('h1'))?.focus();
 }
 
@@ -70,7 +69,7 @@ export function CandidatePipelineHost({
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          focusAfterClose(root.current, opening.kind, completed.current);
+          focusAfterClose(root.current, opening, completed.current);
         }}
       />
     </LazyDialog>

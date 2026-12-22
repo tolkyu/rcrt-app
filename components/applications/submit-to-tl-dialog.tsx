@@ -2,7 +2,6 @@
 
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type Ref } from 'react';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormField } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -14,6 +13,7 @@ import { toast } from '@/lib/toast';
 import { hasVisibleChar } from '@/lib/visible-text';
 import { isMeetUrl, MeetLinkField } from './meet-link-field';
 import { PipelineError } from './pipeline-error';
+import { PipelineFormDialog } from './pipeline-form-dialog';
 import type { PipelineDialogProps } from './pipeline-dialog-types';
 import { usePipelineAction } from './use-pipeline-action';
 
@@ -112,11 +112,9 @@ export default function SubmitToTeamLeadDialog({
               : null;
   const meetFirst = !application.meetLinkStored && !meetFilled;
   return (
-    <ConfirmDialog
-      open
+    <PipelineFormDialog
       title={t('title')}
       description={candidate.fullName}
-      clampDescription
       consequence={[t('consequenceStage'), t('consequenceRemind')]}
       confirmLabel={t('confirm')}
       initialFocus={meetFirst ? meetRef : notesRef}
@@ -128,9 +126,7 @@ export default function SubmitToTeamLeadDialog({
       }
       confirmBlocked={blocker !== null}
       blockedReason={blocker}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+      onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
       onConfirm={() => {
         if (blocker !== null) return;
@@ -142,6 +138,12 @@ export default function SubmitToTeamLeadDialog({
         });
       }}
     >
+      {application.teamLeadName && (
+        <p className="text-sm">
+          <span className="text-muted-foreground-strong">{t('teamLead')}</span>{' '}
+          <span className="font-medium">{application.teamLeadName}</span>
+        </p>
+      )}
       <MeetLinkField
         id={meetId}
         label={t('meetUrl')}
@@ -172,6 +174,6 @@ export default function SubmitToTeamLeadDialog({
         pending={pending}
         onChange={setSummary}
       />
-    </ConfirmDialog>
+    </PipelineFormDialog>
   );
 }
