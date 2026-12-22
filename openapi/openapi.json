@@ -2806,7 +2806,8 @@
               "at": { "type": "string", "format": "date-time" },
               "kind": { "type": "string", "enum": ["TL_DECISION"] },
               "overdue": { "type": "boolean" },
-              "recruiterName": { "type": ["string", "null"] }
+              "recruiterName": { "type": ["string", "null"] },
+              "recruiterSummary": { "type": ["string", "null"] }
             },
             "required": [
               "applicationId",
@@ -2818,7 +2819,8 @@
               "at",
               "kind",
               "overdue",
-              "recruiterName"
+              "recruiterName",
+              "recruiterSummary"
             ],
             "additionalProperties": false
           },
@@ -2883,7 +2885,7 @@
               "vacancyId": { "type": "string", "format": "uuid" },
               "vacancyTitle": { "type": "string" },
               "source": { "type": "string", "enum": ["SYSTEM"] },
-              "at": { "type": "string", "format": "date-time" },
+              "at": { "type": ["string", "null"], "format": "date-time" },
               "kind": { "type": "string", "enum": ["HAND_OVER"] },
               "meetMissing": { "type": "boolean" }
             },

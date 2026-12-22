@@ -29,6 +29,7 @@ const OPEN_LIST_SPECS = [
   'e2e/candidates-attachments.spec.ts',
   'e2e/candidates-photo.spec.ts',
   'e2e/candidates-close.spec.ts',
+  'e2e/home-tasks-link.spec.ts',
 ];
 
 export default defineConfig({
