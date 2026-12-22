@@ -315,6 +315,17 @@ Board filters in a readable vertical: an unknown or out-of-scope `vacancyId` ret
 
 **Drop rules.** Drop on the next column opens the same dialog as the card button (T04: call time; T05: Meet link, notes, summary); back one column opens the move-back dialog; reject/withdraw only from the card menu. The dialog components live in `components/applications/` and are shared by card and board.
 
+**S10 as built (accepted deviations).**
+
+| Item               | As built                                                                                     |
+| ------------------ | -------------------------------------------------------------------------------------------- |
+| Table/board switch | Server component rendered by both pages (not in `candidates/layout.tsx`)                     |
+| Keyboard           | Space picks a card up and drops it; Enter opens the card; `m` opens «Перемістити до…»        |
+| Filters            | No filter chips                                                                              |
+| Team Lead          | Footer buttons «Прийняти» / «Відхилити», no `⋯` menu                                         |
+| Card link          | `?app=` (the parameter the candidate card reads; the UX text `?application=` is wrong)       |
+| Drag               | Kept: chunk imported on mouse enter, press or focus of the board; skipped on coarse pointers |
+
 **Tasks (derived).**
 
 | Role                       | Item                                                                                        | Source (index)                                          |
