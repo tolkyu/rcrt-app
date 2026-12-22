@@ -1,5 +1,11 @@
 # PROGRESS
 
+## Phase 3.1 merges - 2026-12-22
+
+- On `main`: S1-S7, S9, S11 and S13 (PR 90, 92-97). Still open: S8 card UI, S10 board UI, S12 «Мої задачі», S14, S15.
+- Stories, UX spec and owner decisions D196 and D197 for part 3.1 are recorded.
+- `main` runs after PR 94 and PR 95 were red. PR 94: the vacancy history test changed the last two cursor characters to `AA`, which can decode to the same cursor; it now changes a middle character. PR 95: gitleaks found the fake S11 test key, now allowed by exact fingerprint. No product defect.
+
 ## Phase 3.1 S11 change feed - 2026-12-22
 
 - Migration 0036: `AFTER INSERT` trigger on `change_feed` sends private broadcasts, `realtime.messages` SELECT policy through `app_realtime.can_subscribe`. `RealtimeBridge` in the app shell, key mapping in `lib/realtime-events.ts`, token and topic route `POST /api/v1/auth/realtime`. `emitChange` added to application create, owner reassign and the vacancy-delete close.
