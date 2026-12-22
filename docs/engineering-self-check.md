@@ -94,3 +94,5 @@ Run this list before you hand work to QA or review. Every item comes from a revi
 - [ ] Never `.catch(() => undefined)` on a server load: rethrow Next control-flow errors (redirect/notFound) and log the rest PII-free with `describeError`.
 - [ ] A slice that adds a static import to a route runs `build` + `perf:size` for that route; heavy dialogs (`ConfirmDialog`) load via `React.lazy` + `LoadBoundary` (content/edit hit 181.35/180 kB).
 - [ ] A persistent live region in the shell or layout uses `role="status"`, not an `aria-live` attribute: Radix modals leave every `[aria-live]` element visible, so they hide siblings such as `main` one by one and axe fails `aria-hidden-focus` on screens with an open menu. A shell change runs the specs that run axe with a menu or dialog open.
+- [ ] Closed applications keep `tl_decision` and the reminder dates, so every reader of pending decisions (tasks, board, reminders) filters on stage as well.
+- [ ] Server-listed actions (`actions[]`) use the same facts as the write service: data the write accepts in the request body (for example `meetUrl`) must not hide an action on the read side.

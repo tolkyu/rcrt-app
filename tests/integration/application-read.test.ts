@@ -620,6 +620,34 @@ describe('the card carries the same per-application data [CAND-04]', () => {
       }
   });
 
+  it('canReject, canWithdraw and actions agree at NEW, IN_WORK and SUBMITTED_TO_TL', async () => {
+    let compared = 0;
+    for (const email of [ADMIN, HEAD, REC1, REC2, VASYL])
+      for (const key of [
+        'fresh',
+        'onHold',
+        'inWork',
+        'inWorkNoLink',
+        'submitted',
+        'sourcerOnly',
+      ] as const) {
+        const { candidate, application: id } = fixtures[key]!;
+        const listed = (
+          await card(email, candidate).catch(() => null)
+        )?.applications.find((entry) => entry.id === id);
+        if (!listed) continue;
+        compared += 1;
+        const names = listed.actions.map(({ action }) => action);
+        expect(listed.canReject, `${email} ${key}`).toBe(
+          names.includes('REJECT'),
+        );
+        expect(listed.canWithdraw, `${email} ${key}`).toBe(
+          names.includes('WITHDRAW'),
+        );
+      }
+    expect(compared).toBeGreaterThan(10);
+  });
+
   it('one more application adds no statement to the card read', async () => {
     const counted = async (candidate: string) => {
       const statements: string[] = [];

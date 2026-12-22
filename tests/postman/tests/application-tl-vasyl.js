@@ -19,6 +19,7 @@ pm.test(
         'canWithdraw',
         'closedAt',
         'id',
+        'meetLinkStored',
         'onBehalf',
         'owner',
         'probation',

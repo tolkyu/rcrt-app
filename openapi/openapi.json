@@ -49,6 +49,24 @@
         "required": ["type", "status", "code", "requestId"],
         "description": "RFC 9457 problem details; `code` is a stable error code."
       },
+      "MoveApplicationBack": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          },
+          "comment": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Why the application goes back (T25); kept only in the purgeable side row of the event."
+          }
+        },
+        "required": ["expectedVersion", "comment"],
+        "additionalProperties": false
+      },
       "RejectApplication": {
         "type": "object",
         "properties": {
@@ -113,6 +131,10 @@
           "onBehalf": {
             "type": "boolean",
             "description": "The Team Lead decision was recorded by someone other than the Team Lead of the application."
+          },
+          "meetLinkStored": {
+            "type": "boolean",
+            "description": "The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is never returned here."
           },
           "actions": {
             "type": "array",
@@ -190,6 +212,7 @@
           "stage",
           "subState",
           "onBehalf",
+          "meetLinkStored",
           "actions",
           "reachedStage",
           "stageEnteredAt",
@@ -929,6 +952,10 @@
             "type": "boolean",
             "description": "The Team Lead decision was recorded by someone other than the Team Lead of the application."
           },
+          "meetLinkStored": {
+            "type": "boolean",
+            "description": "The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is never returned here."
+          },
           "actions": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/ApplicationAction" },
@@ -1004,6 +1031,7 @@
           "stage",
           "subState",
           "onBehalf",
+          "meetLinkStored",
           "actions",
           "reachedStage",
           "stageEnteredAt",
@@ -4978,10 +5006,179 @@
     "parameters": {}
   },
   "paths": {
+    "/applications/{applicationId}/move-back": {
+      "post": {
+        "operationId": "moveApplicationBack",
+        "summary": "Take an application back from the Team Lead (PIPE-06, transition T25 `SUBMITTED_TO_TL → IN_WORK`): Admin and Head Recruiter of the vertical; the vacancy may be `ON_HOLD`, `FILLED` or `CANCELLED`. Clears `tl_decision`, who and when it was taken and both reminder dates, keeps `submitted_at`, re-opens the completed screening as `SCHEDULED` so its Meet link is kept, recomputes `max_stage_reached` (the Team Lead stops seeing the application), moves the stage counters and writes `application.stage_changed {via: MOVE_BACK}` (the comment only in the purgeable side row) and an audit row. 400 for an empty comment or unknown fields; 403 without the grant (Team Lead, Recruiter, HR); 404 for an application the caller cannot read; 409 `STALE_STATE` when `expectedVersion` differs (also for the loser of two simultaneous writes), `INVALID_TRANSITION` at any stage other than `SUBMITTED_TO_TL`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "tags": ["Applications"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MoveApplicationBack" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/applications/{applicationId}/reject": {
       "post": {
         "operationId": "rejectApplication",
-        "summary": "Close a mistaken application at `NEW` with a reason (CAND-03, transition T23 `NEW → REJECTED`, D142): Admin, Head Recruiter of the vertical and the Recruiter who owns the application (a sourcer who is not the owner reads it but gets 403). Stores `closed_at`, `closed_by` and the reason, bumps `version`, decrements the vacancy `NEW` counter in the same transaction, writes `application.stage_changed {from, to, reasonCode}` (the comment only in the purgeable side row) and an audit row. 400 `unknown_reason` for a missing or inactive code, 400 `required` on `comment` for a reason that needs one (`OTHER`); 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read, whatever the version; 409 `STALE_STATE` when `expectedVersion` differs (also for the loser of two simultaneous closes), `INVALID_TRANSITION` at any stage other than `NEW`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` after 30 candidate writes per user per minute. An idempotent replay answers 200 with the stored application",
+        "summary": "Reject an application at `NEW`, `IN_WORK` or `SUBMITTED_TO_TL` with a reason (CAND-03, PIPE-02, transition T23 `→ REJECTED`, D178): Admin, Head Recruiter of the vertical and the Recruiter who owns the application (a sourcer who is not the owner reads it but gets 403); allowed while the vacancy is `ON_HOLD`, `FILLED` or `CANCELLED`. Stores `closed_at`, `closed_by`, `closed_from_stage` and the reason, bumps `version`, moves the vacancy stage counters in the same transaction, cancels an open `SCHEDULED` screening, writes `application.stage_changed {from, to, reasonCode}` (the comment only in the purgeable side row) and an audit row. 400 `unknown_reason` for a missing, inactive or system code, 400 `required` on `comment` for a reason that needs one (`OTHER`); 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read, whatever the version; 409 `STALE_STATE` when `expectedVersion` differs (also for the loser of two simultaneous writes), `INVALID_TRANSITION` at any other stage, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` after 30 candidate writes per user per minute. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -5545,7 +5742,7 @@
     "/applications/{applicationId}/withdraw": {
       "post": {
         "operationId": "withdrawApplication",
-        "summary": "Close a mistaken application at `NEW` as a withdrawal (CAND-03, transition T24 `NEW → WITHDRAWN`, D142): same rules, order of checks and effects as reject, without a reason code; the optional `comment` is kept only in the purgeable side row of `application.stage_changed {from, to}`. 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION` at any stage other than `NEW`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` after 30 candidate writes per user per minute. An idempotent replay answers 200 with the stored application",
+        "summary": "Withdraw an application at `NEW`, `IN_WORK` or `SUBMITTED_TO_TL` (CAND-03, PIPE-02, transition T24 `→ WITHDRAWN`, D178): same rules, order of checks and effects as reject, without a reason code; the optional `comment` is kept only in the purgeable side row of `application.stage_changed {from, to}`. 403 without the grant or for a reader who is not the owner (a Head Recruiter of the vertical and an Admin may withdraw at any of these stages); 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION` at any other stage, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` after 30 candidate writes per user per minute. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -9916,8 +10113,21 @@
     "/rejection-reasons": {
       "get": {
         "operationId": "listRejectionReasons",
-        "summary": "Active rejection reasons the reject form offers, in list order (Q-69, Q-118). 403 without the right to reject, 404 without any application access",
+        "summary": "Active rejection reasons the form offers, in list order (Q-69, Q-118). `audience=RECRUITER` (default) lists the reasons of the reject form and needs the right to reject; `audience=TEAM_LEAD` lists `TL_DECLINED_PROFILE`, `SALARY_MISMATCH` and `OTHER` and needs the Team Lead decision right (also on behalf, D194). System reasons are never listed. 400 for an unknown audience; 403 without the right of the audience; 404 without any application access",
         "tags": ["Applications"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["RECRUITER", "TEAM_LEAD"],
+              "description": "Who picks the reason. `RECRUITER` (default) needs the right to reject; `TEAM_LEAD` needs the Team Lead decision right, also on behalf of the Team Lead."
+            },
+            "required": false,
+            "description": "Who picks the reason. `RECRUITER` (default) needs the right to reject; `TEAM_LEAD` needs the Team Lead decision right, also on behalf of the Team Lead.",
+            "name": "audience",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -9926,6 +10136,14 @@
                 "schema": {
                   "$ref": "#/components/schemas/RejectionReasonOptions"
                 }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
               }
             }
           },

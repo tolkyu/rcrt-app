@@ -16,7 +16,7 @@ export const POST = defineRoute(
     requireGrant: 'application.withdraw',
     idempotent: true,
     summary:
-      'Close a mistaken application at `NEW` as a withdrawal (CAND-03, transition T24 `NEW → WITHDRAWN`, D142): same rules, order of checks and effects as reject, without a reason code; the optional `comment` is kept only in the purgeable side row of `application.stage_changed {from, to}`. 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION` at any stage other than `NEW`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` after 30 candidate writes per user per minute. An idempotent replay answers 200 with the stored application',
+      'Withdraw an application at `NEW`, `IN_WORK` or `SUBMITTED_TO_TL` (CAND-03, PIPE-02, transition T24 `→ WITHDRAWN`, D178): same rules, order of checks and effects as reject, without a reason code; the optional `comment` is kept only in the purgeable side row of `application.stage_changed {from, to}`. 403 without the grant or for a reader who is not the owner (a Head Recruiter of the vertical and an Admin may withdraw at any of these stages); 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION` at any other stage, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` after 30 candidate writes per user per minute. An idempotent replay answers 200 with the stored application',
     tags: ['Applications'],
     params: applicationIdParamsSchema,
     body: withdrawApplicationSchema,

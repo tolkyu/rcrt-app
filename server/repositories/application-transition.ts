@@ -16,6 +16,9 @@ export type ApplicationTransitionColumns = Partial<
     | 'tlEscalateOn'
     | 'submittedAt'
     | 'closedFromStage'
+    | 'closedAt'
+    | 'closedBy'
+    | 'closedReasonCode'
     | 'handoverDueAt'
     | 'handoverAt'
   >

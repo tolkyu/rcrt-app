@@ -157,6 +157,13 @@ Reuse `claimIdempotencyKey` (`user + operation + key`, TTL as Phase 2). Operatio
 
 `moveStageCount(tx, vacancyId, from, to)` updates the two `vacancy_stage_count` rows in `STAGES` order, `STAGE_COUNT_DRIFT` kept. Undo and move back use the same helper. Nightly recount (`recountStageCounts`) stays the safety net.
 
+### 5.5 S6 as built (close, move back, reasons audience)
+
+- `reject` and `withdraw` now run through `applyTransition` (same operation names, request hash, status codes, event and audit shape at `NEW`; `via` is absent for them). They write `closed_from_stage`, cancel an open `SCHEDULED` screening (`cancelled_at = now`) in the same transaction and keep `tl_decision`, reminders and `max_stage_reached` so that undo (S5) can restore the sub-state.
+- `move-back` (T25): clears `tl_decision`, `tl_decided_at/by`, both reminder dates; keeps `submitted_at` and `team_lead_id`; re-opens the latest `COMPLETED` screening as `SCHEDULED`; sets `max_stage_reached` to the target rank (Team Lead scope shrinks). Body `{expectedVersion, comment}`, comment required, only in the purgeable side row.
+- Hooks for S5 in `TransitionDefinition`: `via` may be `null`; `details(step)` returns `reasonCode`, `onBehalf`, `window` (payload and audit `after`) and `comment` (side row only); `canUndoClose` feeds the machine; `recomputesMaxStage`. No separate audit action: the audit row keeps `application.stage_changed` with `via` in `after` (the viewer label list stays closed); S5 adds an action override if it needs one.
+- `GET /rejection-reasons?audience=RECRUITER|TEAM_LEAD`: `RECRUITER` needs `application.reject.recruiting`, `TEAM_LEAD` needs `application.tl_decision` or `.on_behalf` and lists `offered_to_team_lead` reasons. The route no longer sets `requireGrant`; the service checks the grant, so an invalid `audience` (400) is answered before a missing grant (403).
+
 ## 6. The 5-second undo (D179, D181)
 
 A serverless function cannot hold a timer. Options:

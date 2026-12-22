@@ -71,6 +71,13 @@ export interface TransitionPreparation {
   readonly state: Partial<ApplicationState>;
 }
 
+export interface TransitionDetails {
+  readonly reasonCode?: string;
+  readonly onBehalf?: boolean;
+  readonly window?: '5S' | '7D';
+  readonly comment?: string;
+}
+
 export interface TransitionDefinition<
   B extends { readonly expectedVersion: number },
   P extends TransitionPreparation,
@@ -81,7 +88,9 @@ export interface TransitionDefinition<
     ApplicationWritePermission,
     ...ApplicationWritePermission[],
   ];
-  readonly via: (typeof STAGE_CHANGE_VIA)[number];
+  readonly via: (typeof STAGE_CHANGE_VIA)[number] | null;
+  readonly canUndoClose?: boolean;
+  readonly recomputesMaxStage?: boolean;
   readonly body: B;
   readonly prepare: (
     tx: DbExecutor,
@@ -89,6 +98,7 @@ export interface TransitionDefinition<
     now: Date,
   ) => Promise<P>;
   readonly columns: (step: TransitionStep<P>) => ApplicationTransitionColumns;
+  readonly details?: (step: TransitionStep<P>) => TransitionDetails;
   readonly afterWrite: (
     tx: DbExecutor,
     ctx: RequestContext,
@@ -192,7 +202,7 @@ export async function applyTransition<
         ),
         clock: { now: () => now },
         undoPolicy: UNDO_POLICY,
-        canUndoClose: false,
+        canUndoClose: definition.canUndoClose ?? false,
       },
       definition.body.expectedVersion,
     );
@@ -205,13 +215,23 @@ export async function applyTransition<
       expectedVersion: definition.body.expectedVersion,
       from: locked.stage,
       to,
-      maxStageReached: Math.max(locked.maxStageReached, rank(to)),
+      maxStageReached: definition.recomputesMaxStage
+        ? rank(to)
+        : Math.max(locked.maxStageReached, rank(to)),
       columns: definition.columns(step),
       now,
     });
     if (!applied) throw new ConflictError('STALE_STATE');
     await moveStageCount(tx, locked.vacancyId, locked.stage, to);
     await touchCandidateActivity(tx, locked.candidateId, now);
+    const { comment, reasonCode, onBehalf, window } =
+      definition.details?.(step) ?? {};
+    const facts = {
+      ...(definition.via ? { via: definition.via } : {}),
+      ...(reasonCode === undefined ? {} : { reasonCode }),
+      ...(onBehalf === undefined ? {} : { onBehalf }),
+      ...(window === undefined ? {} : { window }),
+    };
     await appendEvent(tx, ctx, {
       type: 'application.stage_changed',
       subjectType: 'application',
@@ -220,7 +240,8 @@ export async function applyTransition<
       vacancyId: locked.vacancyId,
       candidateId: locked.candidateId,
       applicationId: locked.id,
-      payload: { from: locked.stage, to, via: definition.via },
+      payload: { from: locked.stage, to, ...facts },
+      pii: comment ? { comment } : null,
     });
     await definition.afterWrite(tx, ctx, step);
     await writeAudit(tx, ctx, {
@@ -229,7 +250,7 @@ export async function applyTransition<
       entityId: locked.id,
       candidateId: locked.candidateId,
       before: { stage: locked.stage, version: locked.version },
-      after: { stage: to, version: applied.version, via: definition.via },
+      after: { stage: to, version: applied.version, ...facts },
     });
     await emitChange(tx, ctx, {
       entityType: 'application',
