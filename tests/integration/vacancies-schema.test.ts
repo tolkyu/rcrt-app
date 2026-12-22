@@ -82,8 +82,13 @@ describe('vacancy constraints [VAC-01, VAC-07, ADR-012]', () => {
       'vacancy_opened_chk',
     ],
     [
-      'no Team Lead on a Team Lead request',
-      () => ({ team_lead_id: null }),
+      'no Team Lead on a draft Team Lead request',
+      () => ({
+        status: 'DRAFT',
+        position_id: null,
+        opened_at: null,
+        team_lead_id: null,
+      }),
       'vacancy_team_lead_chk',
     ],
     [
@@ -174,6 +179,7 @@ describe('vacancy constraints [VAC-01, VAC-07, ADR-012]', () => {
           opened_at: null,
         },
         { ...base, id: randomUUID(), status: 'FILLED', closed_at: new Date() },
+        { ...base, id: randomUUID(), team_lead_id: null },
         {
           ...base,
           id: randomUUID(),

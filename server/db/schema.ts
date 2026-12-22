@@ -26,6 +26,15 @@ import {
   APPLICATION_STAGES,
   CANDIDATE_SOURCE_CHANNELS,
 } from '../../lib/candidate-options';
+import {
+  INTERVIEW_DURATION_DEFAULT,
+  INTERVIEW_DURATION_MAX,
+  INTERVIEW_DURATION_MIN,
+  INTERVIEW_KINDS,
+  INTERVIEW_RESULTS,
+  INTERVIEW_STATUSES,
+  MEET_URL_PATTERN,
+} from '../../lib/interview-options';
 
 export const app = pgSchema('app');
 const instant = (name: string) =>
@@ -759,7 +768,7 @@ export const vacancy = app
       ),
       check(
         'vacancy_team_lead_chk',
-        sql`${t.recruiterInitiated} OR ${t.teamLeadId} IS NOT NULL`,
+        sql`${t.recruiterInitiated} OR ${t.teamLeadId} IS NOT NULL OR ${t.status} <> 'DRAFT'`,
       ),
       check('vacancy_headcount_chk', sql`${t.headcount} >= 1`),
       check(
@@ -875,6 +884,9 @@ export const activeStages = ACTIVE_APPLICATION_STAGES;
 export const applicationStages = APPLICATION_STAGES;
 export const sourceChannels = CANDIDATE_SOURCE_CHANNELS;
 
+const activeStageList = ACTIVE_APPLICATION_STAGES.map((s) => `'${s}'`).join(
+  ',',
+);
 const userRef = (name: string) =>
   uuid(name).references(() => appUser.id, { onDelete: 'restrict' });
 
@@ -888,6 +900,9 @@ export const rejectionReason = app
       isSystem: boolean('is_system').notNull().default(false),
       isActive: boolean('is_active').notNull().default(true),
       offeredInForm: boolean('offered_in_form').notNull().default(true),
+      offeredToTeamLead: boolean('offered_to_team_lead')
+        .notNull()
+        .default(false),
       sortOrder: smallint('sort_order').notNull().default(0),
       ...timestamps(),
     },
@@ -1180,6 +1195,13 @@ export const application = app
       }).notNull(),
       tlDecision: text('tl_decision', { enum: ['PENDING', 'ACCEPTED'] }),
       tlDecidedAt: instant('tl_decided_at'),
+      tlDecidedBy: userRef('tl_decided_by'),
+      tlRejectedAt: instant('tl_rejected_at'),
+      tlRemindOn: date('tl_remind_on'),
+      tlEscalateOn: date('tl_escalate_on'),
+      closedFromStage: text('closed_from_stage', { enum: activeStages }),
+      handoverDueAt: instant('handover_due_at'),
+      handoverAt: instant('handover_at'),
       routed: boolean('routed').notNull().default(false),
       routedFromApplicationId: uuid('routed_from_application_id').references(
         (): AnyPgColumn => application.id,
@@ -1248,6 +1270,61 @@ export const application = app
         'application_soft_delete_chk',
         sql`(${t.deletedAt} IS NULL) = (${t.deletedBy} IS NULL) AND (${t.deletedAt} IS NULL OR ${t.deleteReason} IS NOT NULL)`,
       ),
+      check(
+        'application_closed_from_chk',
+        sql`${t.closedFromStage} IS NULL OR (${t.closedFromStage} IN ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION') AND ${t.stage} IN ('REJECTED','WITHDRAWN','PROBATION_FAILED'))`,
+      ),
+      check(
+        'application_handover_chk',
+        sql`${t.handoverAt} IS NULL OR ${t.handoverDueAt} IS NOT NULL`,
+      ),
+      check(
+        'application_tl_remind_chk',
+        sql`(${t.tlRemindOn} IS NULL) = (${t.tlEscalateOn} IS NULL) AND (${t.tlRemindOn} IS NULL OR ${t.tlEscalateOn} > ${t.tlRemindOn})`,
+      ),
+      index('application_board_vertical_idx')
+        .on(
+          t.verticalId,
+          t.stage,
+          t.stageEnteredAt.desc().nullsFirst(),
+          t.id.desc().nullsFirst(),
+        )
+        .where(
+          sql`${t.deletedAt} IS NULL AND ${t.stage} IN (${sql.raw(activeStageList)})`,
+        ),
+      index('application_board_owner_idx')
+        .on(
+          t.ownerId,
+          t.stage,
+          t.stageEnteredAt.desc().nullsFirst(),
+          t.id.desc().nullsFirst(),
+        )
+        .where(
+          sql`${t.deletedAt} IS NULL AND ${t.stage} IN (${sql.raw(activeStageList)})`,
+        ),
+      index('application_board_sourcer_idx')
+        .on(
+          t.sourcerId,
+          t.stage,
+          t.stageEnteredAt.desc().nullsFirst(),
+          t.id.desc().nullsFirst(),
+        )
+        .where(
+          sql`${t.deletedAt} IS NULL AND ${t.stage} IN (${sql.raw(activeStageList)})`,
+        ),
+      index('application_board_team_lead_idx')
+        .on(
+          t.teamLeadId,
+          t.stage,
+          t.stageEnteredAt.desc().nullsFirst(),
+          t.id.desc().nullsFirst(),
+        )
+        .where(
+          sql`${t.deletedAt} IS NULL AND ${t.stage} IN (${sql.raw(activeStageList)}) AND ${t.maxStageReached} >= 3`,
+        ),
+      index('application_handover_due_idx')
+        .on(t.handoverDueAt)
+        .where(sql`${t.handoverAt} IS NULL AND ${t.handoverDueAt} IS NOT NULL`),
       index('application_vacancy_activity_idx')
         .on(
           t.vacancyId,
@@ -1288,6 +1365,79 @@ export const application = app
           t.candidateId,
         )
         .where(sql`${t.deletedAt} IS NULL`),
+    ],
+  )
+  .enableRLS();
+
+export const interview = app
+  .table(
+    'interview',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      applicationId: uuid('application_id')
+        .notNull()
+        .references(() => application.id, { onDelete: 'restrict' }),
+      kind: text('kind', { enum: INTERVIEW_KINDS }).notNull(),
+      status: text('status', { enum: INTERVIEW_STATUSES })
+        .notNull()
+        .default('SCHEDULED'),
+      meetUrl: text('meet_url'),
+      scheduledAt: instant('scheduled_at').notNull(),
+      durationMinutes: smallint('duration_minutes')
+        .notNull()
+        .default(INTERVIEW_DURATION_DEFAULT),
+      interviewerId: userRef('interviewer_id'),
+      result: text('result', { enum: INTERVIEW_RESULTS }),
+      resultRecordedBy: userRef('result_recorded_by'),
+      completedAt: instant('completed_at'),
+      cancelledAt: instant('cancelled_at'),
+      createdBy: userRef('created_by'),
+      ...timestamps(),
+    },
+    (t) => [
+      check(
+        'interview_kind_chk',
+        sql`${t.kind} IN ('SCREENING','TL_INTERVIEW')`,
+      ),
+      check(
+        'interview_status_chk',
+        sql`${t.status} IN ('SCHEDULED','RESCHEDULE_PENDING','COMPLETED','NO_SHOW_CANDIDATE','NO_SHOW_TL','CANCELLED')`,
+      ),
+      check(
+        'interview_duration_chk',
+        sql`${t.durationMinutes} BETWEEN ${sql.raw(String(INTERVIEW_DURATION_MIN))} AND ${sql.raw(String(INTERVIEW_DURATION_MAX))}`,
+      ),
+      check(
+        'interview_meet_url_chk',
+        sql`${t.meetUrl} IS NULL OR ${t.meetUrl} ~ ${sql.raw(`'${MEET_URL_PATTERN}'`)}`,
+      ),
+      check(
+        'interview_meet_url_required_chk',
+        sql`(${t.kind} = 'SCREENING' OR ${t.meetUrl} IS NOT NULL) AND (${t.status} <> 'COMPLETED' OR ${t.meetUrl} IS NOT NULL)`,
+      ),
+      check(
+        'interview_interviewer_chk',
+        sql`${t.kind} <> 'TL_INTERVIEW' OR ${t.interviewerId} IS NOT NULL`,
+      ),
+      check(
+        'interview_result_chk',
+        sql`(${t.result} IS NULL OR (${t.result} IN ('PASS','REJECT') AND ${t.kind} = 'TL_INTERVIEW' AND ${t.status} = 'COMPLETED')) AND (${t.resultRecordedBy} IS NULL OR ${t.result} IS NOT NULL)`,
+      ),
+      check(
+        'interview_completed_chk',
+        sql`(${t.status} = 'COMPLETED') = (${t.completedAt} IS NOT NULL)`,
+      ),
+      check(
+        'interview_cancelled_chk',
+        sql`(${t.status} = 'CANCELLED') = (${t.cancelledAt} IS NOT NULL)`,
+      ),
+      uniqueIndex('interview_open_uq')
+        .on(t.applicationId)
+        .where(sql`${t.status} IN ('SCHEDULED','RESCHEDULE_PENDING')`),
+      index('interview_application_idx').on(
+        t.applicationId,
+        t.scheduledAt.desc().nullsFirst(),
+      ),
     ],
   )
   .enableRLS();

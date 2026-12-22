@@ -49,6 +49,26 @@ export const VACANCY_EDIT_FIELDS = [
 
 export const USER_SUBJECT = 'app_user';
 
+export const STAGE_CHANGE_VIA = [
+  'START_SCREENING',
+  'SUBMIT_TO_TL',
+  'TL_DECLINE',
+  'MOVE_BACK',
+  'UNDO_REJECT',
+] as const;
+
+const screeningInterview = z
+  .object({ kind: z.literal('SCREENING'), interviewId: id })
+  .strict();
+
+const PIPELINE_EVENT_PAYLOADS = {
+  'interview.scheduled': screeningInterview,
+  'interview.completed': screeningInterview,
+  'application.tl_accepted': z.object({ onBehalf: z.boolean() }).strict(),
+  'application.handed_over': empty,
+  'application.handover_revoked': empty,
+} as const satisfies Record<string, z.ZodType<Record<string, unknown>>>;
+
 export const EVENT_PAYLOADS = {
   'user.invited': z
     .object({ inviteId: id, roles: z.array(roleRef).min(1) })
@@ -143,6 +163,9 @@ export const EVENT_PAYLOADS = {
         .regex(/^[A-Z][A-Z0-9_]*$/)
         .max(60)
         .optional(),
+      via: z.enum(STAGE_CHANGE_VIA).optional(),
+      onBehalf: z.boolean().optional(),
+      window: z.enum(['5S', '7D']).optional(),
     })
     .strict()
     .refine((value) => value.from !== value.to),
@@ -173,6 +196,7 @@ export const EVENT_PAYLOADS = {
   'position.renamed': empty,
   'position.deactivated': empty,
   'position.reactivated': empty,
+  ...PIPELINE_EVENT_PAYLOADS,
   'settings.updated': z
     .object({
       changes: z
