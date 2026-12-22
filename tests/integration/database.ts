@@ -13,6 +13,7 @@ export const phaseOneTables = [
   'entity_event_pii',
   'file_object',
   'idempotency_key',
+  'interview',
   'job_run',
   'position',
   'rate_limit_bucket',

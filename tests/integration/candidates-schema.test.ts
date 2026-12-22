@@ -175,16 +175,17 @@ describe('migration 0017 reference data and metadata [ADR-021, DG-20, VIS-01]', 
       });
   });
 
-  it('lets the runtime read and insert application and update only the closing, merge and owner columns, never delete or truncate it [C4, C6, CAND-03-1, CAND-03-4, CAND-02, ROLE-06, 0023, 0027, 0029, 0032]', async () => {
+  it('lets the runtime read and insert application and update only the closing, merge, owner and pipeline columns, never delete or truncate it [C4, C6, CAND-03-1, CAND-03-4, CAND-02, ROLE-06, 0023, 0027, 0029, 0032, 0035]', async () => {
     await db.runtime`select * from app.application limit 1`;
     await expect(
       db.runtime`insert into app.application default values`,
     ).rejects.toMatchObject({ code: '23502' });
-    await db.runtime`update app.application set candidate_id = candidate_id, stage = stage, version = version, closed_reason_code = closed_reason_code, closed_at = closed_at, closed_by = closed_by, stage_entered_at = stage_entered_at, last_activity_at = last_activity_at, updated_at = updated_at, owner_id = owner_id where false`;
+    await db.runtime`update app.application set candidate_id = candidate_id, stage = stage, version = version, closed_reason_code = closed_reason_code, closed_at = closed_at, closed_by = closed_by, stage_entered_at = stage_entered_at, last_activity_at = last_activity_at, updated_at = updated_at, owner_id = owner_id, max_stage_reached = max_stage_reached, team_lead_id = team_lead_id, tl_decision = tl_decision, tl_decided_at = tl_decided_at, submitted_at = submitted_at where false`;
     for (const statement of [
       `update app.application set vertical_id = vertical_id`,
       `update app.application set sourcer_id = sourcer_id`,
-      `update app.application set max_stage_reached = max_stage_reached`,
+      `update app.application set routed = routed`,
+      `update app.application set source_type = source_type`,
       `update app.application set deleted_at = deleted_at`,
       `delete from app.application`,
       `truncate app.application`,

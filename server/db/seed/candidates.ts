@@ -12,6 +12,7 @@ import { recountStageCounts } from '../../repositories/vacancy-stage-count';
 import * as schema from '../schema';
 import { toolErrorSummary } from '../tool-error';
 import { DEMO_VERTICALS, demoId, kyiv } from './index';
+import { pipelineSeed } from './pipeline';
 import { demoVacancyId } from './vacancies';
 
 export type Stage = (typeof schema.applicationStages)[number];
@@ -864,7 +865,20 @@ export async function seedDemoCandidates(
           const leadEmail =
             users.find((u) => u.id === vacancy.teamLeadId)?.email ?? null;
           const closer = stageActor(end, c.owner, leadEmail, a);
+          const pipeline = pipelineSeed({
+            applicationId,
+            interviewId: demoId(`interview:${c.key}:${n}`),
+            ownerId,
+            teamLeadId: vacancy.teamLeadId,
+            end,
+            reasonCode: a.reason ?? null,
+            decided: decided !== undefined,
+            closedAt: closed ? a.to : null,
+            path,
+            routedIn: a.routedFrom !== undefined,
+          });
           await tx.insert(schema.application).values({
+            ...pipeline.application,
             id: applicationId,
             candidateId: id,
             vacancyId: vacancy.id,
@@ -894,6 +908,8 @@ export async function seedDemoCandidates(
             createdAt: path[0]?.at ?? a.from,
             updatedAt: a.to,
           });
+          if (pipeline.interview)
+            await tx.insert(schema.interview).values(pipeline.interview);
           const common = {
             verticalId: vacancy.verticalId,
             vacancyId: vacancy.id,
