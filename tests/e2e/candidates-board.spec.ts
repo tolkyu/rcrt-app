@@ -136,9 +136,18 @@ test.describe('recruiter board [D138, UI-01, UI-05, UI-07]', () => {
     page,
   }, info) => {
     const item = await seed(info, 'меню дошки');
+    const cardRequests: string[] = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (/^\/candidates\/[0-9a-f-]{36}$/.test(pathname))
+        cardRequests.push(pathname);
+    });
     await freezeGalleryClock(page, { wallClock: true });
     await openBoard(page);
     await expect(page.locator('[data-board-column]')).toHaveCount(7);
+    await expect(cardOf(page, item)).toBeAttached();
+    await page.waitForLoadState('networkidle');
+    expect(cardRequests).toEqual([]);
     if (viewportOf(info) === 'mobile')
       await expect(columnOf(page, 'IN_WORK')).toBeHidden();
     await expect(linkOf(page, item)).toHaveAttribute(
@@ -220,6 +229,24 @@ test.describe('recruiter board [D138, UI-01, UI-05, UI-07]', () => {
     await expect(page).toHaveURL(BOARD);
     await expect(dialogOf(page)).toHaveCount(0);
 
+    const origin = (await linkOf(page, item).boundingBox())!;
+    await dragOver(page, item, 'IN_WORK');
+    await page.keyboard.press('Escape');
+    await expect(cardOf(page, item)).not.toHaveAttribute('data-dragging');
+    await page.mouse.move(origin.x + 20, origin.y + 8);
+    await page.evaluate(
+      () => new Promise((resolve) => setTimeout(resolve, 200)),
+    );
+    await page.mouse.up();
+    await expect(page).toHaveURL(BOARD);
+    await expect(dialogOf(page)).toHaveCount(0);
+
+    const mine = page.getByRole('checkbox', { name: board.mine });
+    await mine.click();
+    await expect(page).toHaveURL(/[?&]mine=true/);
+    await expect(cardOf(page, item)).toBeVisible();
+    await armDrag(page, item);
+
     await dragOver(page, item, 'IN_WORK');
     await expect(columnOf(page, 'IN_WORK')).toHaveAttribute(
       'data-drop',
@@ -232,7 +259,7 @@ test.describe('recruiter board [D138, UI-01, UI-05, UI-07]', () => {
     await expect(
       columnOf(page, 'IN_WORK').locator('[data-board-ghost]'),
     ).toHaveCount(1);
-    await expect(page).toHaveURL(BOARD);
+    await expect(page).toHaveURL(/\/candidates\/board\?.*mine=true/);
     await dialogOf(page)
       .getByRole('button', { name: copy.start.confirm })
       .click();
