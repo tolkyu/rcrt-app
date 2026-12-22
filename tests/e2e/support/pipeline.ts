@@ -247,7 +247,6 @@ export async function openCard(page: Page, seeded: Seeded, name: string) {
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }
 
-/** Captures one state in both themes: the page is reloaded per theme and `prepare` brings the state back (SHOT-01..03). */
 export async function capture(
   page: Page,
   info: TestInfo,

@@ -5,7 +5,7 @@ import { useId, useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormField } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
-import { kyivDayAfter, UNDO_DAYS } from '@/lib/application-pipeline';
+import { kyivDayAfter, UNDO_DAYS } from '@/lib/pipeline-dates';
 import { DATE_ONLY } from '@/lib/format';
 import { reasonLength } from '@/lib/reason-length';
 import { APPLICATION_CLOSE_COMMENT_MAX } from '@/lib/schemas/application';

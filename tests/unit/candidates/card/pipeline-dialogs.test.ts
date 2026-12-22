@@ -26,6 +26,7 @@ const VACANCY = '00000000-0000-4000-8000-000000000012';
 const ACTOR = '00000000-0000-4000-8000-000000000001';
 const MEET = 'https://meet.google.com/abc-defg-hij';
 const NAME = 'Ігор Тестовий';
+const TEAM_LEAD = 'Василь Мороз';
 
 const toast = vi.hoisted(() => ({
   success: vi.fn<(...args: unknown[]) => void>(),
@@ -57,6 +58,7 @@ const application = (overrides: Record<string, unknown> = {}) =>
     closedAt: null,
     vacancy: { id: VACANCY, number: 'V-0001', title: 'Тестова вакансія' },
     owner: { id: ACTOR, fullName: 'Відповідальний', isActive: true },
+    teamLeadName: TEAM_LEAD,
     ...overrides,
   });
 
@@ -255,6 +257,13 @@ describe('start screening [PIPE-02]', () => {
     ).toBe(true);
   });
 
+  it('hints that the entered time is in the past', () => {
+    mount('start');
+    expect(screen.queryByText(copy.start.pastHint)).toBeNull();
+    type(copy.start.scheduledAt, '2020-01-02T10:00');
+    expect(screen.getByText(copy.start.pastHint)).toBeTruthy();
+  });
+
   it('accepts a time in the past and omits an empty link', async () => {
     serve(applicationReply);
     mount('start');
@@ -434,6 +443,13 @@ describe('submit to the Team Lead [PIPE-04]', () => {
 });
 
 describe('Team Lead decision [PIPE-07, PIPE-08]', () => {
+  it('puts the focus on the confirm button of accept', async () => {
+    mount('accept');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(button(copy.accept.confirm)),
+    );
+  });
+
   it('accepts with the opened version and no banner for the Team Lead', async () => {
     serve(applicationReply);
     mount('accept');
@@ -454,7 +470,7 @@ describe('Team Lead decision [PIPE-07, PIPE-08]', () => {
     serve(applicationReply);
     mount('accept', { onBehalf: true });
     expect(screen.getByTestId('on-behalf-banner').textContent).toBe(
-      copy.onBehalf.banner,
+      copy.onBehalf.bannerNamed.replace('{name}', TEAM_LEAD),
     );
     fireEvent.click(button(copy.onBehalf.accept.confirm));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
@@ -541,6 +557,20 @@ describe('stale conflict', () => {
     fireEvent.click(button(copy.accept.confirm));
     await screen.findByText(copy.error.stale);
     expect(retired).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [403, 'FORBIDDEN'],
+    [429, 'RATE_LIMITED'],
+    [500, 'INTERNAL'],
+  ])('keeps onRetired silent on %s %s', async (status, code) => {
+    const retired = vi.fn<() => void>();
+    onRetired = retired;
+    serve(refusal(status, code));
+    mount('accept');
+    fireEvent.click(button(copy.accept.confirm));
+    await screen.findByRole('alert');
+    expect(retired).not.toHaveBeenCalled();
   });
 });
 

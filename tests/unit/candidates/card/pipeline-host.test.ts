@@ -1,0 +1,104 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createElement, createRef } from 'react';
+import { afterEach, expect, it, vi } from 'vitest';
+import CandidatePipelineHost from '@/components/candidates/candidate-pipeline-host';
+import { candidateCardApplicationSchema } from '@/lib/schemas/candidate-card';
+
+vi.mock('@/components/applications/pipeline-dialog', () => ({
+  default: ({
+    onDone,
+    onCloseAutoFocus,
+  }: {
+    onDone: () => void;
+    onCloseAutoFocus: (event: Event) => void;
+  }) =>
+    createElement(
+      'div',
+      null,
+      createElement(
+        'button',
+        { onClick: () => onCloseAutoFocus(new Event('close')) },
+        'cancel',
+      ),
+      createElement(
+        'button',
+        {
+          onClick: () => {
+            onDone();
+            onCloseAutoFocus(new Event('close'));
+          },
+        },
+        'success',
+      ),
+    ),
+}));
+
+afterEach(() => {
+  cleanup();
+  document.body.replaceChildren();
+});
+
+function mount() {
+  const card = document.createElement('div');
+  card.innerHTML =
+    '<div data-pipeline-status="" tabindex="-1"><button data-card-action="start">start</button></div>';
+  document.body.append(card);
+  const root = createRef<HTMLDivElement>();
+  root.current = card;
+  render(
+    createElement(CandidatePipelineHost, {
+      opening: {
+        kind: 'start',
+        onBehalf: false,
+        applicationId: '00000000-0000-4000-8000-000000000011',
+        version: 1,
+        token: 'token',
+      },
+      candidate: { id: 'candidate', fullName: 'Ігор Тестовий' },
+      application: candidateCardApplicationSchema.parse({
+        id: '00000000-0000-4000-8000-000000000011',
+        version: 1,
+        canReject: false,
+        canWithdraw: false,
+        subState: null,
+        meetLinkStored: false,
+        onBehalf: false,
+        actions: [],
+        stage: 'NEW',
+        reachedStage: 'NEW',
+        stageEnteredAt: '2026-11-01T09:00:00.000Z',
+        closedAt: null,
+        vacancy: {
+          id: '00000000-0000-4000-8000-000000000012',
+          number: 'V-0001',
+          title: 'Вакансія',
+        },
+        owner: {
+          id: '00000000-0000-4000-8000-000000000001',
+          fullName: 'Відповідальний',
+          isActive: true,
+        },
+      }),
+      capture: () => ({ isCurrent: () => true }),
+      root,
+      onClose: () => undefined,
+    }),
+  );
+  return card;
+}
+
+it('returns the focus to the primary button after cancel', () => {
+  const card = mount();
+  fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+  expect(document.activeElement).toBe(
+    card.querySelector('[data-card-action="start"]'),
+  );
+});
+
+it('moves the focus to the status block after success', () => {
+  const card = mount();
+  fireEvent.click(screen.getByRole('button', { name: 'success' }));
+  expect(document.activeElement).toBe(
+    card.querySelector('[data-pipeline-status]'),
+  );
+});

@@ -35,3 +35,9 @@ export const STAGE_CHANGE_VIA = [
   'MOVE_BACK',
   'UNDO_REJECT',
 ] as const;
+
+export const BLOCK_TEXT = {
+  VACANCY_ON_HOLD: 'error.onHold',
+  VACANCY_CLOSED: 'error.notOpen',
+  NO_TEAM_LEAD: 'error.noTeamLead',
+} as const satisfies Partial<Record<BlockReasonCode, string>>;

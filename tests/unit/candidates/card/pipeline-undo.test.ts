@@ -260,7 +260,7 @@ describe('undo on the card', () => {
     createElement(CandidatePipelinePanel, {
       candidateId: CANDIDATE,
       application,
-      viewerIsTeamLead: true,
+      grants: [],
       onPipeline: vi.fn(),
       onClose: vi.fn(),
     });
@@ -299,7 +299,7 @@ describe('undo on the card', () => {
       createElement(CandidatePipelinePanel, {
         candidateId: CANDIDATE,
         application: rejected('7D'),
-        viewerIsTeamLead: false,
+        grants: [],
         onPipeline,
         onClose: vi.fn(),
       }),
@@ -394,6 +394,29 @@ describe('undo on the card', () => {
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: queryKeys.candidate(CANDIDATE),
     });
+  });
+
+  it('refetches once more for a client clock ahead of the server', async () => {
+    vi.useFakeTimers({ now: new Date('2027-01-11T09:00:01Z') });
+    wrap(panel(rejected('5S')));
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const cardRefreshes = () =>
+      invalidate.mock.calls.filter(
+        ([filters]) =>
+          JSON.stringify(filters?.queryKey) ===
+          JSON.stringify(queryKeys.candidate(CANDIDATE)),
+      ).length;
+    act(() => {
+      vi.advanceTimersByTime(7_100);
+    });
+    expect(cardRefreshes()).toBe(1);
+    act(() => {
+      vi.advanceTimersByTime(7_000);
+    });
+    expect(cardRefreshes()).toBe(2);
   });
 
   it('shows no panel for a rejection without an undo', () => {

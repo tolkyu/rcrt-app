@@ -42,11 +42,7 @@ import { CandidateCardInfo } from './candidate-card-info';
 import { CandidateCardPhoto } from './candidate-card-photo';
 import { CandidateCardProfile } from './candidate-card-profile';
 import { CandidateCardSkeleton } from './candidate-card-skeleton';
-import {
-  CandidatePipelineHost,
-  type PipelineOpening,
-} from './candidate-pipeline-host';
-import { CandidatePipelinePanel } from './candidate-pipeline-panel';
+import type { PipelineOpening } from './candidate-pipeline-host';
 import { CandidateCvSection } from './candidate-cv-section';
 import {
   CandidateCardLoadError,
@@ -61,6 +57,14 @@ import {
 import { focusTargetAfterClose } from './candidate-card-action-focus';
 import { useCandidateCardAccess } from './use-candidate-card-access';
 
+const loadPipelinePanel = () => import('./candidate-pipeline-panel');
+if (typeof window !== 'undefined') loadPipelinePanel().catch(() => undefined);
+const CandidatePipelinePanel = lazy(() =>
+  loadPipelinePanel().then((module) => ({
+    default: module.CandidatePipelinePanel,
+  })),
+);
+const CandidatePipelineHost = lazy(() => import('./candidate-pipeline-host'));
 const CandidateCardMutationDialogs = lazy(
   () => import('./candidate-card-mutation-dialogs'),
 );
@@ -120,6 +124,7 @@ function CandidateCardBody({
   const [openingHistory, setOpeningHistory] =
     useState<CandidateActionHistory | null>(null);
   const opening = openingHistory?.opening ?? null;
+  const tPipelineError = useTranslations('applications.pipeline.error');
   const tClose = useTranslations('candidates.close');
   const tShare = useTranslations('candidates.share');
   const [closing, setClosing] = useState<{
@@ -148,14 +153,6 @@ function CandidateCardBody({
   const [chosen, setChosen] = useState<string | null>(null);
   const [kept, setKept] = useState<CandidateCard | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const viewerIsTeamLead = grants.some(
-    (grant) =>
-      grant.permission === 'application.tl_decision' &&
-      grant.scope === 'SUBMITTED_TO_ME',
-  );
-  const canSetTeamLead = grants.some(
-    (grant) => grant.permission === 'vacancy.team_lead.set',
-  );
   const refocus = useRef(false);
   const cardOptions = candidateCardQuery(candidateId);
   const historyOptions = candidateHistoryQuery(candidateId, filter);
@@ -374,15 +371,21 @@ function CandidateCardBody({
         </LazyDialog>
       )}
       {pipelining && pipelineApplication && (
-        <CandidatePipelineHost
-          key={`${candidateId}:${pipelining.applicationId}:${pipelining.kind}:${pipelining.token}`}
-          opening={pipelining}
-          candidate={data}
-          application={pipelineApplication}
-          capture={access.capture}
-          root={root}
-          onClose={() => setPipelining(null)}
-        />
+        <LazyDialog
+          open
+          failedMessage={tPipelineError('loadFailed')}
+          onFailed={() => setPipelining(null)}
+        >
+          <CandidatePipelineHost
+            key={`${candidateId}:${pipelining.applicationId}:${pipelining.kind}:${pipelining.token}`}
+            opening={pipelining}
+            candidate={data}
+            application={pipelineApplication}
+            capture={access.capture}
+            root={root}
+            onClose={() => setPipelining(null)}
+          />
+        </LazyDialog>
       )}
       <LazyDialog
         open={adding}
@@ -498,33 +501,38 @@ function CandidateCardBody({
         />
         {selected && <CandidateReadonlyStepper application={selected} />}
         {selected && (
-          <CandidatePipelinePanel
-            candidateId={candidateId}
-            application={selected}
-            viewerIsTeamLead={viewerIsTeamLead}
-            canSetTeamLead={canSetTeamLead}
-            onPipeline={({ kind, onBehalf }) => {
-              if (!access.enabled()) return;
-              setClosing(null);
-              setPipelining({
-                kind,
-                onBehalf,
-                applicationId: selected.id,
-                version: selected.version,
-                token: crypto.randomUUID(),
-              });
-            }}
-            onClose={(kind) => {
-              if (!access.enabled()) return;
-              setPipelining(null);
-              setClosing({
-                kind,
-                applicationId: selected.id,
-                version: selected.version,
-                token: crypto.randomUUID(),
-              });
-            }}
-          />
+          <LoadBoundary
+            fallback={<ChunkFailed message={tPipelineError('loadFailed')} />}
+          >
+            <Suspense fallback={null}>
+              <CandidatePipelinePanel
+                candidateId={candidateId}
+                application={selected}
+                grants={grants}
+                onPipeline={({ kind, onBehalf }) => {
+                  if (!access.enabled()) return;
+                  setClosing(null);
+                  setPipelining({
+                    kind,
+                    onBehalf,
+                    applicationId: selected.id,
+                    version: selected.version,
+                    token: crypto.randomUUID(),
+                  });
+                }}
+                onClose={(kind) => {
+                  if (!access.enabled()) return;
+                  setPipelining(null);
+                  setClosing({
+                    kind,
+                    applicationId: selected.id,
+                    version: selected.version,
+                    token: crypto.randomUUID(),
+                  });
+                }}
+              />
+            </Suspense>
+          </LoadBoundary>
         )}
       </div>
       <div className={cn('lg:order-last', paneClass(tab === 'info'))}>

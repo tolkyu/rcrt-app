@@ -33,14 +33,17 @@ export default function CandidatePipelineQuickUndo({
   const vacancyId = application.vacancy.id;
   useEffect(() => {
     if (!closedAt) return;
-    const timer = setTimeout(
-      () => {
+    const refresh = () =>
+      refreshApplicationCaches(queryClient, candidateId, vacancyId);
+    const left = Math.max(windowLeft(closedAt), 0);
+    const timers = [
+      setTimeout(() => {
         setEndedFor(closedAt);
-        refreshApplicationCaches(queryClient, candidateId, vacancyId);
-      },
-      Math.max(windowLeft(closedAt), 0),
-    );
-    return () => clearTimeout(timer);
+        refresh();
+      }, left),
+      setTimeout(refresh, left + UNDO_VISIBLE_MS),
+    ];
+    return () => timers.forEach(clearTimeout);
   }, [closedAt, queryClient, candidateId, vacancyId]);
   if (endedFor === closedAt || !(windowLeft(closedAt) > 0)) return null;
   return (

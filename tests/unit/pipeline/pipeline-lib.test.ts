@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import {
   classifyPipelineFailure,
-  onBehalfNoticeActive,
   pipelineRequest,
 } from '@/lib/application-pipeline';
+import { onBehalfNoticeActive } from '@/lib/pipeline-dates';
 import { candidateCardApplicationSchema } from '@/lib/schemas/candidate-card';
 import { submitToTeamLeadSchema } from '@/lib/schemas/application';
 

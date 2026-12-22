@@ -2,30 +2,69 @@
 
 import { Link2Off } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { lazy, Suspense, useId } from 'react';
+import { lazy, Suspense, useId, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import { StickyActionBar } from '@/components/ui/sticky-action-bar';
 import type { CloseKind } from '@/lib/candidate-close';
+import type { PipelineKind } from '@/lib/application-pipeline';
 import {
   kyivDayAfter,
   onBehalfNoticeActive,
   UNDO_DAYS,
-  type PipelineKind,
-} from '@/lib/application-pipeline';
+} from '@/lib/pipeline-dates';
 import { DATE_ONLY } from '@/lib/format';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
+import type { Me } from '@/lib/schemas/me';
 import { cn } from '@/lib/utils';
 import { CandidateCloseActions } from './candidate-close-actions';
 import type { PipelineMenuItem } from './candidate-pipeline-menu';
 
-const CandidatePipelineMenu = lazy(() => import('./candidate-pipeline-menu'));
-const CandidatePipelineQuickUndo = lazy(
-  () => import('./candidate-pipeline-undo'),
-);
-const CandidatePipelineBlocked = lazy(
-  () => import('./candidate-pipeline-blocked'),
-);
+const createMenu = () => lazy(() => import('./candidate-pipeline-menu'));
+const createUndo = () => lazy(() => import('./candidate-pipeline-undo'));
+const createBlocked = () => lazy(() => import('./candidate-pipeline-blocked'));
+const createScreening = () =>
+  lazy(() => import('./candidate-pipeline-screening'));
+const Menu = createMenu();
+const QuickUndo = createUndo();
+const Blocked = createBlocked();
+const Screening = createScreening();
+
+function LazyPart<T>({
+  initial,
+  create,
+  fallback,
+  children,
+}: {
+  initial: T;
+  create: () => T;
+  fallback?: ReactNode;
+  children: (part: T) => ReactNode;
+}) {
+  const t = useTranslations();
+  const [{ part, attempt }, setPart] = useState(() => ({
+    part: initial,
+    attempt: 0,
+  }));
+  const failed = (
+    <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+      {t('applications.pipeline.error.loadFailed')}
+      <Button
+        type="button"
+        variant="outline"
+        className="h-11"
+        onClick={() => setPart({ part: create(), attempt: attempt + 1 })}
+      >
+        {t('common.retry')}
+      </Button>
+    </div>
+  );
+  return (
+    <LoadBoundary key={attempt} fallback={failed}>
+      <Suspense fallback={fallback}>{children(part)}</Suspense>
+    </LoadBoundary>
+  );
+}
 
 type Application = CandidateCard['applications'][number];
 
@@ -105,6 +144,11 @@ function Status({
           {t('noMeet')}
         </span>
       )}
+      {viewerIsTeamLead && application.overdue && (
+        <span className="bg-destructive-subtle text-error-text inline-flex rounded-full px-2 py-0.5 text-xs font-medium">
+          {t('overdue')}
+        </span>
+      )}
       {recordedForYou && (
         <span className="bg-info-subtle text-info-text inline-flex rounded-full px-2 py-0.5 text-xs font-medium">
           {t('recordedForYou')}
@@ -123,20 +167,30 @@ const PIPELINE_STAGES: readonly Application['stage'][] = [
 export function CandidatePipelinePanel({
   candidateId,
   application,
-  viewerIsTeamLead,
-  canSetTeamLead = false,
+  grants,
   onPipeline,
   onClose,
 }: {
   candidateId: string;
   application: Application;
-  viewerIsTeamLead: boolean;
-  canSetTeamLead?: boolean;
+  grants: Me['grants'];
   onPipeline: (open: PipelineOpen) => void;
   onClose: (kind: CloseKind) => void;
 }) {
   const t = useTranslations('applications.pipeline');
   const statusId = useId();
+  const granted = (permission: string, scope?: string) =>
+    grants.some(
+      (grant) =>
+        grant.permission === permission &&
+        (!scope || grant.scope === scope) &&
+        (grant.verticalIds === null ||
+          grant.verticalIds.includes(application.verticalId ?? '')),
+    );
+  const viewerIsTeamLead = granted(
+    'application.tl_decision',
+    'SUBMITTED_TO_ME',
+  );
   const undoAction = hasAction(application, 'UNDO_REJECT');
   const start = hasAction(application, 'START_SCREENING');
   const submit = hasAction(application, 'SUBMIT_TO_TL');
@@ -213,14 +267,27 @@ export function CandidatePipelinePanel({
       )}
     </>
   );
+  const screening = (application.screening?.summary ||
+    application.screening?.notes) && (
+    <LazyPart
+      initial={Screening}
+      create={createScreening}
+      fallback={<span aria-hidden="true" className="block h-15" />}
+    >
+      {(Part) => <Part screening={application.screening} />}
+    </LazyPart>
+  );
   const undoPanel = application.stage === 'REJECTED' && undoAction;
   if (!PIPELINE_STAGES.includes(application.stage) && !undoPanel)
     return (
-      <CandidateCloseActions
-        canReject={canReject}
-        canWithdraw={canWithdraw}
-        onSelect={onClose}
-      />
+      <>
+        {screening}
+        <CandidateCloseActions
+          canReject={canReject}
+          canWithdraw={canWithdraw}
+          onSelect={onClose}
+        />
+      </>
     );
   return (
     <div
@@ -228,30 +295,33 @@ export function CandidatePipelinePanel({
       data-pipeline-status=""
       tabIndex={-1}
       aria-labelledby={statusId}
-      className="border-border bg-surface flex flex-col gap-3 rounded-xl border p-4 outline-none"
+      className="border-border bg-surface focus-visible:ring-ring flex flex-col gap-3 rounded-xl border p-4 outline-none focus-visible:ring-2"
     >
       <Status
         id={statusId}
         application={application}
         viewerIsTeamLead={viewerIsTeamLead}
       />
+      {screening}
       <div className="flex flex-wrap items-center gap-2">
         <div className={cn('contents', primary && 'max-md:hidden')}>
           {primaryButtons()}
         </div>
         {application.blocked && application.blocked.length > 0 && (
-          <LoadBoundary fallback={null}>
-            <Suspense
-              fallback={
-                <span aria-hidden="true" className="inline-block h-11 w-40" />
-              }
-            >
-              <CandidatePipelineBlocked
+          <LazyPart
+            initial={Blocked}
+            create={createBlocked}
+            fallback={
+              <span aria-hidden="true" className="inline-block h-11 w-40" />
+            }
+          >
+            {(Part) => (
+              <Part
                 application={application}
-                canSetTeamLead={canSetTeamLead}
+                canSetTeamLead={granted('vacancy.team_lead.set')}
               />
-            </Suspense>
-          </LoadBoundary>
+            )}
+          </LazyPart>
         )}
         <div className={cn('contents', primary && 'max-md:hidden')}>
           <CandidateCloseActions
@@ -261,14 +331,11 @@ export function CandidatePipelinePanel({
           />
         </div>
         {undoAction?.undoWindow === '5S' && (
-          <LoadBoundary fallback={null}>
-            <Suspense fallback={null}>
-              <CandidatePipelineQuickUndo
-                candidateId={candidateId}
-                application={application}
-              />
-            </Suspense>
-          </LoadBoundary>
+          <LazyPart initial={QuickUndo} create={createUndo}>
+            {(Part) => (
+              <Part candidateId={candidateId} application={application} />
+            )}
+          </LazyPart>
         )}
         {undoAction?.undoWindow === '7D' && (
           <Button
@@ -281,30 +348,36 @@ export function CandidatePipelinePanel({
           </Button>
         )}
         {phone.length > 0 && (
-          <LoadBoundary fallback={null}>
-            <Suspense
-              fallback={
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'inline-block h-11 w-24',
-                    desktop.length === 0 && 'md:hidden',
-                  )}
-                />
-              }
-            >
-              <CandidatePipelineMenu
+          <LazyPart
+            initial={Menu}
+            create={createMenu}
+            fallback={
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'inline-block h-11 w-24',
+                  desktop.length === 0 && 'md:hidden',
+                )}
+              />
+            }
+          >
+            {(Part) => (
+              <Part
                 desktop={desktop}
                 phone={phone}
                 label={t('actions.more')}
                 title={t('actions.moreTitle')}
                 onSelect={select}
               />
-            </Suspense>
-          </LoadBoundary>
+            )}
+          </LazyPart>
         )}
       </div>
-      {primary && <StickyActionBar>{primaryButtons()}</StickyActionBar>}
+      {primary && (
+        <StickyActionBar label={t('actions.moreTitle')}>
+          {primaryButtons()}
+        </StickyActionBar>
+      )}
     </div>
   );
 }
