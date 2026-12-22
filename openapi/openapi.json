@@ -6771,6 +6771,498 @@
         }
       }
     },
+    "/applications/board/{stage}": {
+      "get": {
+        "operationId": "listBoardColumn",
+        "summary": "Read the next twenty visible cards, newest stage entry first; cursor is sealed to actor, grants, vertical, vacancy, mine and stage, with microsecond tie ordering; invalid cursor is 400",
+        "tags": ["Applications"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "NEW",
+                "IN_WORK",
+                "SUBMITTED_TO_TL",
+                "TL_INTERVIEW",
+                "POLYGRAPH",
+                "OFFER",
+                "PROBATION"
+              ]
+            },
+            "required": true,
+            "name": "stage",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "verticalId",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "vacancyId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"],
+              "default": "false"
+            },
+            "required": false,
+            "name": "mine",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,160}$" },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION"
+                      ]
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "countCapped": { "type": "boolean" },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string", "format": "uuid" },
+                          "version": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "stage": {
+                            "type": "string",
+                            "enum": [
+                              "NEW",
+                              "IN_WORK",
+                              "SUBMITTED_TO_TL",
+                              "TL_INTERVIEW",
+                              "POLYGRAPH",
+                              "OFFER",
+                              "PROBATION"
+                            ]
+                          },
+                          "candidate": {
+                            "type": "object",
+                            "properties": {
+                              "id": { "type": "string", "format": "uuid" },
+                              "fullName": { "type": ["string", "null"] },
+                              "initials": { "type": "string" }
+                            },
+                            "required": ["id", "fullName", "initials"],
+                            "additionalProperties": false
+                          },
+                          "vacancy": {
+                            "type": "object",
+                            "properties": {
+                              "id": { "type": "string", "format": "uuid" },
+                              "number": {
+                                "type": "string",
+                                "pattern": "^[1-9]\\d*$"
+                              },
+                              "title": { "type": "string" }
+                            },
+                            "required": ["id", "number", "title"],
+                            "additionalProperties": false
+                          },
+                          "owner": {
+                            "type": "object",
+                            "properties": {
+                              "id": { "type": "string", "format": "uuid" },
+                              "fullName": { "type": "string" }
+                            },
+                            "required": ["id", "fullName"],
+                            "additionalProperties": false
+                          },
+                          "stageEnteredAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "tlDecision": {
+                            "type": ["string", "null"],
+                            "enum": ["PENDING", "ACCEPTED", null]
+                          },
+                          "isOwner": { "type": "boolean" },
+                          "actions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "action": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ADD_TO_VACANCY",
+                                    "REJECT",
+                                    "WITHDRAW",
+                                    "START_SCREENING",
+                                    "SUBMIT_TO_TL",
+                                    "TL_ACCEPT",
+                                    "TL_DECLINE",
+                                    "MOVE_BACK",
+                                    "UNDO_REJECT"
+                                  ]
+                                },
+                                "to": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NEW",
+                                    "IN_WORK",
+                                    "SUBMITTED_TO_TL",
+                                    "TL_INTERVIEW",
+                                    "POLYGRAPH",
+                                    "OFFER",
+                                    "PROBATION",
+                                    "PROBATION_PASSED",
+                                    "REJECTED",
+                                    "WITHDRAWN",
+                                    "PROBATION_FAILED"
+                                  ]
+                                },
+                                "onBehalf": { "type": "boolean" }
+                              },
+                              "required": ["action", "to", "onBehalf"],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "version",
+                          "stage",
+                          "candidate",
+                          "vacancy",
+                          "owner",
+                          "stageEnteredAt",
+                          "tlDecision",
+                          "isOwner",
+                          "actions"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 20
+                    },
+                    "nextCursor": { "type": ["string", "null"] }
+                  },
+                  "required": [
+                    "stage",
+                    "count",
+                    "countCapped",
+                    "items",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/board": {
+      "get": {
+        "operationId": "listApplicationBoard",
+        "summary": "Read scoped active application columns in one vertical, twenty cards per column and visible counts capped at 1000; no contacts",
+        "tags": ["Applications"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "verticalId",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": false,
+            "name": "vacancyId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"],
+              "default": "false"
+            },
+            "required": false,
+            "name": "mine",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "columns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "stage": {
+                            "type": "string",
+                            "enum": [
+                              "NEW",
+                              "IN_WORK",
+                              "SUBMITTED_TO_TL",
+                              "TL_INTERVIEW",
+                              "POLYGRAPH",
+                              "OFFER",
+                              "PROBATION"
+                            ]
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1000
+                          },
+                          "countCapped": { "type": "boolean" },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": { "type": "string", "format": "uuid" },
+                                "version": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0
+                                },
+                                "stage": {
+                                  "type": "string",
+                                  "enum": [
+                                    "NEW",
+                                    "IN_WORK",
+                                    "SUBMITTED_TO_TL",
+                                    "TL_INTERVIEW",
+                                    "POLYGRAPH",
+                                    "OFFER",
+                                    "PROBATION"
+                                  ]
+                                },
+                                "candidate": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    },
+                                    "fullName": { "type": ["string", "null"] },
+                                    "initials": { "type": "string" }
+                                  },
+                                  "required": ["id", "fullName", "initials"],
+                                  "additionalProperties": false
+                                },
+                                "vacancy": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    },
+                                    "number": {
+                                      "type": "string",
+                                      "pattern": "^[1-9]\\d*$"
+                                    },
+                                    "title": { "type": "string" }
+                                  },
+                                  "required": ["id", "number", "title"],
+                                  "additionalProperties": false
+                                },
+                                "owner": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    },
+                                    "fullName": { "type": "string" }
+                                  },
+                                  "required": ["id", "fullName"],
+                                  "additionalProperties": false
+                                },
+                                "stageEnteredAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "tlDecision": {
+                                  "type": ["string", "null"],
+                                  "enum": ["PENDING", "ACCEPTED", null]
+                                },
+                                "isOwner": { "type": "boolean" },
+                                "actions": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "action": {
+                                        "type": "string",
+                                        "enum": [
+                                          "ADD_TO_VACANCY",
+                                          "REJECT",
+                                          "WITHDRAW",
+                                          "START_SCREENING",
+                                          "SUBMIT_TO_TL",
+                                          "TL_ACCEPT",
+                                          "TL_DECLINE",
+                                          "MOVE_BACK",
+                                          "UNDO_REJECT"
+                                        ]
+                                      },
+                                      "to": {
+                                        "type": "string",
+                                        "enum": [
+                                          "NEW",
+                                          "IN_WORK",
+                                          "SUBMITTED_TO_TL",
+                                          "TL_INTERVIEW",
+                                          "POLYGRAPH",
+                                          "OFFER",
+                                          "PROBATION",
+                                          "PROBATION_PASSED",
+                                          "REJECTED",
+                                          "WITHDRAWN",
+                                          "PROBATION_FAILED"
+                                        ]
+                                      },
+                                      "onBehalf": { "type": "boolean" }
+                                    },
+                                    "required": ["action", "to", "onBehalf"],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "version",
+                                "stage",
+                                "candidate",
+                                "vacancy",
+                                "owner",
+                                "stageEnteredAt",
+                                "tlDecision",
+                                "isOwner",
+                                "actions"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 20
+                          },
+                          "nextCursor": { "type": ["string", "null"] }
+                        },
+                        "required": [
+                          "stage",
+                          "count",
+                          "countCapped",
+                          "items",
+                          "nextCursor"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["columns"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/applications/reassign-owner": {
       "post": {
         "operationId": "reassignApplicationOwners",
