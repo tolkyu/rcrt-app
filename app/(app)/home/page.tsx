@@ -49,8 +49,8 @@ export default async function HomePage() {
         <div className="flex flex-col gap-6">
           <KpiRow />
           {showTasks && (
-            <div className="order-first grid gap-6 lg:order-none lg:grid-cols-12">
-              <div className="lg:col-span-5">
+            <div className="order-first grid grid-cols-[minmax(0,1fr)] gap-6 lg:order-none lg:grid-cols-12">
+              <div className="min-w-0 lg:col-span-5">
                 <MyTasks />
               </div>
             </div>
