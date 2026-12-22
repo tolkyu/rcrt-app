@@ -94,9 +94,7 @@ export interface TransitionDefinition<
     ...ApplicationWritePermission[],
   ];
   readonly via: (typeof STAGE_CHANGE_VIA)[number] | null;
-  readonly canUndoClose?: (
-    grants: ReadonlySet<PipelinePermission>,
-  ) => boolean;
+  readonly canUndoClose?: (grants: ReadonlySet<PipelinePermission>) => boolean;
   readonly recomputesMaxStage?: boolean;
   readonly writeWhere?: (auth: AuthContext) => SQL;
   readonly grants?: (
@@ -194,9 +192,7 @@ export async function applyTransition<
     if (!locked.canWrite) throw new ForbiddenError();
     const grants =
       definition.grants?.(auth, locked) ??
-      new Set(
-        definition.permissions.filter((code) => hasAnyGrant(auth, code)),
-      );
+      new Set(definition.permissions.filter((code) => hasAnyGrant(auth, code)));
 
     const prepared = await definition.prepare(tx, locked, now);
     const planned = planTransition(

@@ -8,12 +8,9 @@ export async function isSystemRejectionReason(
 ): Promise<boolean> {
   if (code === null) return false;
   const [row] = await db
-    .select({
-      offeredInForm: rejectionReason.offeredInForm,
-      offeredToTeamLead: rejectionReason.offeredToTeamLead,
-    })
+    .select({ offeredInForm: rejectionReason.offeredInForm })
     .from(rejectionReason)
     .where(eq(rejectionReason.code, code))
     .limit(1);
-  return row ? !row.offeredInForm && !row.offeredToTeamLead : false;
+  return row ? !row.offeredInForm : false;
 }

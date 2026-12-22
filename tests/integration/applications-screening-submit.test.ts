@@ -612,6 +612,7 @@ describe('POST /api/v1/applications/{id}/submit-to-tl [PIPE-01, PIPE-04, T05, HI
       for (const body of [
         submitBody({ expectedVersion: 1, screeningNotes: '   ' }),
         submitBody({ expectedVersion: 1, tlSummary: '' }),
+        submitBody({ expectedVersion: 1, tlSummary: 'я'.repeat(501) }),
         submitBody({ expectedVersion: 1, meetUrl: 'meet.google.com/abc' }),
         submitBody({ expectedVersion: 1, extra: true }),
       ])

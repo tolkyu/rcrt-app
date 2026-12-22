@@ -173,6 +173,17 @@ Reuse `claimIdempotencyKey` (`user + operation + key`, TTL as Phase 2). Operatio
 - Finalize runs in the lock order candidate `NO KEY UPDATE` → vacancy `FOR SHARE` → application `FOR UPDATE`; the cron takes the application with `SKIP LOCKED`, one transaction per row, keyset batches by `(handover_due_at, id)`.
 - Cron answers 404 without a valid secret, as ADR-004 and `files-cleanup`. The finalize route needs `Content-Type: application/json` like every unsafe route, with an empty or `{}` body.
 
+### 5.7 S5b as built (undo of a rejection, D196)
+
+- `POST /applications/{id}/undo-close` runs through `applyTransition` (`application.undo_close`, `{expectedVersion, comment?}`). Two paths as in §6: the decider (5 s + 2 s grace; only Team Lead declines carry `handover_due_at`, so a recruiter reject gets no 5-second path, D196 rule 6) and `application.reject.undo` (Head Recruiter of the vertical, Admin; 7 Kyiv days).
+- Grants per row: `tlDecisionGrants` plus `can(reject.undo)`; `canUndoClose` is a function of those grants, so own vs on-behalf comes from the row, never from the first matching grant. The write scope is `tlDecisionWhere OR reject.undo`.
+- Restores `closed_from_stage`; clears `closed_*`, `tl_rejected_at`, `handover_*`; clears `tl_decided_at/by` only when the close was a decline (`tl_rejected_at` set), so an accepted decision survives the undo of a recruiter reject. A restored `SUBMITTED_TO_TL` row gets `team_lead_id` of the vacancy now (D196 rule 3) and, while `tl_decision = PENDING`, `tl_remind_on/tl_escalate_on` = undo day +2/+4 working days (rule 4).
+- The screening that the reject cancelled (`cancelled_at = closed_at`) returns to `SCHEDULED` with its Meet link (rule 1). `application.handover_revoked` is written when `handover_at` was set.
+- Vacancy `CANCELLED` or deleted: 409 `VACANCY_NOT_OPEN`; `OPEN`, `ON_HOLD`, `FILLED` allowed (rule 2). Another active application of the candidate for the position: 409 `ACTIVE_APPLICATION_IN_GROUP` (rule 5). New refusal `VACANCY_HAS_NO_TEAM_LEAD` when a `SUBMITTED_TO_TL` restore finds no Team Lead on the vacancy (not in the owner rules; the application would have no decider).
+- A system reason (`offered_in_form = false`) is `UNDO_NOT_AVAILABLE`. A caller who is neither the decider nor holds `reject.undo` gets 403; the loser of a race with the decider path can see 403 instead of `STALE_STATE` because the application is no longer closed.
+- D196 item 8: `tlSummary` max 500 (`APPLICATION_TL_SUMMARY_MAX`), `screeningNotes` stay 2000.
+- Copy keys: `applications.pipeline.undoErrors.{inGroup,expired,passedOn}`.
+
 ## 6. The 5-second undo (D179, D181)
 
 A serverless function cannot hold a timer. Options:
