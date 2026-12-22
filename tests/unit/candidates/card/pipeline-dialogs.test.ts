@@ -99,7 +99,14 @@ const ACTION_OF: Record<PipelineKind, string> = {
   undo: 'UNDO_REJECT',
 };
 
-function mount(kind: PipelineKind, { onBehalf = false, stored = false } = {}) {
+function mount(
+  kind: PipelineKind,
+  {
+    onBehalf = false,
+    stored = false,
+    isCurrent = () => true,
+  }: { onBehalf?: boolean; stored?: boolean; isCurrent?: () => boolean } = {},
+) {
   const value = application({ meetLinkStored: stored });
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, retryDelay: 0 } },
@@ -135,7 +142,7 @@ function mount(kind: PipelineKind, { onBehalf = false, stored = false } = {}) {
           openedVersion: value.version,
           candidate: { id: CANDIDATE, fullName: NAME },
           application: value,
-          capture: () => ({ isCurrent: () => true }),
+          capture: () => ({ isCurrent }),
           onClose,
           onDone,
           onCloseAutoFocus: () => undefined,
@@ -465,6 +472,37 @@ describe('Team Lead decision [PIPE-07, PIPE-08]', () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
       '/api/v1/rejection-reasons?audience=TEAM_LEAD',
     );
+  });
+
+  it.each([false, true])(
+    'tells that the decline can be undone for 5 seconds, on behalf %s',
+    async (onBehalf) => {
+      serve(applicationReply);
+      mount('decline', { onBehalf });
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog.textContent).toContain(copy.decline.consequence);
+      expect(dialog.textContent).toContain(copy.decline.consequenceUndo);
+    },
+  );
+
+  it('still offers the undo when the dialog was retired before the answer came', async () => {
+    let current = true;
+    serve(() => {
+      current = false;
+      return applicationReply();
+    });
+    mount('decline', { isCurrent: () => current });
+    await waitFor(() =>
+      expect(confirmBlocked(copy.decline.confirm)).toBe(false),
+    );
+    fireEvent.click(button(copy.decline.confirm));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        copy.decline.done,
+        expect.objectContaining({ id: `undo:${APPLICATION}` }),
+      ),
+    );
+    expect(onDone).not.toHaveBeenCalled();
   });
 
   it('needs a comment for the reason «Інше»', async () => {
