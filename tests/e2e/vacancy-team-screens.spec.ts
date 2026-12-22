@@ -292,9 +292,21 @@ test.describe('Team Lead changes of the Head Recruiter [D189, SHOT-01..03, D125]
     await button(picker, tt.teamLeadDialog.save).click();
     await expect(picker).toHaveCount(0);
     await setTheme(page, 'light');
+    await openCard(page, assigned);
     await expect(
       teamSection(page).getByText(tt.noTeamLead, { exact: true }),
     ).toBeVisible();
+    if (isMobile) {
+      const entry = page.locator(
+        '[data-event-type="vacancy.team_lead_changed"]',
+      );
+      await page.addStyleTag({
+        content:
+          '[class*="content-visibility:auto"] { content-visibility: visible !important; }',
+      });
+      await expect(entry).toContainText('Василь Мороз');
+      await expect(entry).toBeVisible();
+    }
     await snap(
       page,
       info,

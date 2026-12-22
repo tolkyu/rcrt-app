@@ -2635,9 +2635,38 @@ groups2.push(
   },
 );
 
+const groups3 = [
+  {
+    screen: 'Команда вакансії',
+    role: 'Керівник рекрутингу',
+    roles: ['Керівник рекрутингу'],
+    states: [
+      {
+        file: '119-head-recruiter-vacancy-team-assigned',
+        dir: 'phase-3',
+        heading: 'Призначений тімлід — дія «Змінити тімліда»',
+        variants: ['desktop-light', 'mobile-light'],
+      },
+      {
+        file: '119-head-recruiter-vacancy-team-change-dialog',
+        dir: 'phase-3',
+        heading: 'Вибір іншого тімліда або прибирання',
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+      },
+      {
+        file: '119-head-recruiter-vacancy-team-removed',
+        dir: 'phase-3',
+        heading: 'Вакансія без тімліда',
+        variants: ['desktop-light', 'mobile-light'],
+      },
+    ],
+  },
+];
+
 const listed = {
   'phase-1': new Set(),
   'phase-2': new Set(),
+  'phase-3': new Set(),
   foundation: new Set(),
 };
 const anchor = (file) => `s-${file}`;
@@ -2690,6 +2719,7 @@ ${tableOfContents(groups2)}
 </ul></nav>`;
 const sections = sectionsOf(groups);
 const sections2 = sectionsOf(groups2);
+const sections3 = sectionsOf(groups3);
 for (const [dir, names] of Object.entries(listed)) {
   const unlisted = readdirSync(`screenshots/${dir}`).filter(
     (name) => name.endsWith('.png') && !names.has(name),
@@ -2701,10 +2731,16 @@ for (const [dir, names] of Object.entries(listed)) {
 }
 const gallery = html('Hiring — фаза 1', [intro, ...sections].join('\n'));
 const gallery2 = html('Hiring — фаза 2', [intro2, ...sections2].join('\n'));
+const gallery3 = html(
+  'Hiring — фаза 3',
+  `<p>Керівник рекрутингу може змінити тімліда до передачі активної заявки на його розгляд. Прибрати тімліда можна, коли активних заявок немає. Ширина екрана: 1440 px і 390 px; темна тема показана для діалогу.</p><p><a href="../phase-2/index.html">Галерея фази 2</a></p>${sections3.join('\n')}`,
+);
 writeFileSync('screenshots/phase-1/index.html', gallery);
 mkdirSync('screenshots/phase-2', { recursive: true });
 writeFileSync('screenshots/phase-2/index.html', gallery2);
-writeFileSync('screenshots/latest/index.html', gallery2);
+mkdirSync('screenshots/phase-3', { recursive: true });
+writeFileSync('screenshots/phase-3/index.html', gallery3);
+writeFileSync('screenshots/latest/index.html', gallery3);
 
 const notFound = groups[0].states.find((state) => state.dir === 'foundation');
 writeFileSync(

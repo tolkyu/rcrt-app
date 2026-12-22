@@ -3175,20 +3175,14 @@
   },
   {
     "operation": "setVacancyTeamLead",
-    "name": "there is no way to clear the Team Lead",
+    "name": "an already empty Team Lead is a no-op even with a stale version",
     "as": "admin",
     "params": {
       "vacancyId": "{{team_c_id}}"
     },
     "body": "{\"teamLeadId\":null,\"expectedVersion\":1}",
-    "status": 400,
-    "code": "VALIDATION_FAILED",
-    "errors": [
-      {
-        "path": "body.teamLeadId",
-        "code": "invalid_type"
-      }
-    ]
+    "status": 200,
+    "script": "team-lead-empty-noop"
   },
   {
     "operation": "setVacancyTeamLead",
@@ -4794,10 +4788,7 @@
       "vacancyId": "{{vacancy_gambling_id}}"
     },
     "query": {
-      "state": [
-        "active",
-        "closed"
-      ]
+      "state": ["active", "closed"]
     },
     "status": 400,
     "code": "VALIDATION_FAILED"

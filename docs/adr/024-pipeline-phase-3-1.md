@@ -196,6 +196,8 @@ Option C details:
 
 Rules: one stage change = one `stage_changed` row (flags in the payload, no duplicate semantic event); a seed scan test keeps ADR-021 N-6 (no other application or vacancy id in a payload). `lib/candidate-history.ts` allowlist and the card Zod union are extended in S7; a type not in the allowlist never reaches a card.
 
+S13/D189: every null-to-Team-Lead assignment, including assignment after removal, emits the existing `vacancy.team_lead_assigned {teamLeadId, by}` and keeps the history copy «Тімліда призначено». Replacing or removing an existing Team Lead emits one `vacancy.team_lead_changed {from, to, by}`; `to: null` renders «Тімліда знято». Each application actually reassigned emits `application.team_lead_changed {from, to, by}`; S13 does not add it to the candidate timeline allowlist (S7 owns that extension). Vacancy history shows only the single vacancy event for the operation.
+
 Redaction by surface:
 
 | Datum                                                  | Admin          | Head Recruiter | Recruiter (owner/sourcer) | Team Lead (own)             | Head HR / HR                                                   |
