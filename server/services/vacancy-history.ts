@@ -72,15 +72,25 @@ const positionIdsOf = (row: VacancyHistoryRow): string[] =>
       : [],
   );
 
-function userIdOf(row: VacancyHistoryRow): string | undefined {
+function userIdsOf(row: VacancyHistoryRow): string[] {
   switch (row.type) {
     case 'vacancy.team_lead_assigned':
-      return payloadOf(row, row.type)?.teamLeadId;
+      return [payloadOf(row, row.type)?.teamLeadId].filter(
+        (id) => id !== undefined,
+      );
+    case 'vacancy.team_lead_changed': {
+      const payload = payloadOf(row, row.type);
+      return payload
+        ? [payload.from, payload.to].filter((id) => id !== null)
+        : [];
+    }
     case 'vacancy.recruiter_assigned':
     case 'vacancy.recruiter_unassigned':
-      return payloadOf(row, row.type)?.userId;
+      return [payloadOf(row, row.type)?.userId].filter(
+        (id) => id !== undefined,
+      );
     default:
-      return undefined;
+      return [];
   }
 }
 
@@ -93,7 +103,7 @@ function present(row: VacancyHistoryRow, names: Names): VacancyHistoryEvent {
     occurredAt: row.occurredAt.toISOString(),
     actor: row.actor?.id ? row.actor : null,
   };
-  const userId = userIdOf(row);
+  const userId = userIdsOf(row)[0];
   const user = userId ? (names.users.get(userId) ?? null) : null;
   const candidate =
     row.candidateId && row.candidateName && row.applicationId
@@ -140,6 +150,18 @@ function present(row: VacancyHistoryRow, names: Names): VacancyHistoryEvent {
     }
     case 'vacancy.urgency_changed':
       return { ...base, type, data: payloadOf(row, type) };
+    case 'vacancy.team_lead_changed': {
+      const payload = payloadOf(row, type);
+      return {
+        ...base,
+        type,
+        data: payload && {
+          from: names.users.get(payload.from) ?? null,
+          to: payload.to ? (names.users.get(payload.to) ?? null) : null,
+          removed: payload.to === null,
+        },
+      };
+    }
     case 'vacancy.team_lead_assigned':
     case 'vacancy.recruiter_unassigned':
       return { ...base, type, data: userId ? { user } : undefined };
@@ -199,10 +221,7 @@ export async function listVacancyHistoryPage(
   });
   const page = rows.slice(0, VACANCY_HISTORY_PAGE_SIZE);
   const [users, positions] = await Promise.all([
-    findUserNames(
-      ctx.db,
-      [...new Set(page.map(userIdOf))].filter((id) => id !== undefined),
-    ),
+    findUserNames(ctx.db, [...new Set(page.flatMap(userIdsOf))]),
     findPositionNames(ctx.db, vacancy.verticalId, [
       ...new Set(page.flatMap(positionIdsOf)),
     ]),

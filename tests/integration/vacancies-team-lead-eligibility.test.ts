@@ -14,6 +14,7 @@ import {
   publishVacancyDraft,
 } from '../../server/services/vacancy-draft';
 import { listAssignableTeamLeads } from '../../server/services/vacancy-team-lead';
+import { setVacancyTeamLead } from '../../server/services/vacancy-team-lead-set';
 import {
   addUser,
   createScenarioRunner,
@@ -70,6 +71,35 @@ describe('One Team Lead eligibility rule on every write [D122, S1]', () => {
       roles: [{ role: 'TEAM_LEAD', verticalId: world.verticals.v1 }],
       ...options,
     });
+
+  it('replacement uses the same accepted-active Team Lead eligibility rule [D189]', async () => {
+    await scenario(async (s) => {
+      const ctx = await s.as(roles().head);
+      for (const teamLeadId of [
+        await teamLead(s.tx, { invited: true }),
+        await teamLead(s.tx, { active: false }),
+        await addUser(s.tx, { roles: roles().recruiter }),
+        await addUser(s.tx, {
+          roles: [{ role: 'TEAM_LEAD', verticalId: world.verticals.v2 }],
+        }),
+      ])
+        expect(
+          await problem(
+            setVacancyTeamLead(ctx, world.v.assignedOpen, {
+              teamLeadId,
+              expectedVersion: 1,
+            }),
+          ),
+        ).toEqual(INVALID);
+      const teamLeadId = await teamLead(s.tx);
+      expect(
+        await setVacancyTeamLead(ctx, world.v.assignedOpen, {
+          teamLeadId,
+          expectedVersion: 1,
+        }),
+      ).toMatchObject({ version: 2, teamLead: { id: teamLeadId } });
+    });
+  });
 
   it('create accepts an active Team Lead who accepted the invite, as OPEN and as DRAFT', async () => {
     await scenario(async (s) => {

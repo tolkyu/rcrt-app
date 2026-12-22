@@ -26,6 +26,7 @@ import {
 import { uuidOf } from '../http/params';
 import { lockPositionShared } from '../repositories/position';
 import {
+  hasActiveVacancyApplications,
   lockVacancy,
   updateVacancy,
   type VacancyChanges,
@@ -93,8 +94,11 @@ export async function updatePublishedVacancy(
       throw new ConflictError('VACANCY_FIELDS_LOCKED');
     if (row.version !== body.expectedVersion)
       throw new ConflictError('STALE_STATE');
-    if (body.positionId !== undefined && body.positionId !== row.positionId)
+    if (body.positionId !== undefined && body.positionId !== row.positionId) {
       assertLockedPositionUsable(fresh, requestedPosition, row.verticalId);
+      if (await hasActiveVacancyApplications(tx, id))
+        throw new ConflictError('POSITION_CHANGE_BLOCKED');
+    }
 
     const changes: VacancyChanges = {};
     for (const column of PUBLISHED_VACANCY_COLUMNS) {

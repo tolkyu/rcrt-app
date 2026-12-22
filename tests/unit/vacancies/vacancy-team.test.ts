@@ -27,6 +27,8 @@ describe('classifyTeamFailure [ADR-017 errata E1-E3]', () => {
     [new ApiError(409, 'VACANCY_CLOSED'), 'closed'],
     [new ApiError(409, 'VACANCY_ALREADY_ASSIGNED'), 'taken'],
     [new ApiError(409, 'TEAM_LEAD_ALREADY_SET'), 'teamLeadSet'],
+    [new ApiError(409, 'TEAM_LEAD_CHANGE_BLOCKED'), 'teamLeadChangeBlocked'],
+    [new ApiError(409, 'TEAM_LEAD_REMOVE_BLOCKED'), 'teamLeadRemoveBlocked'],
     [new ApiError(409, 'SOMETHING_NEW'), 'failed'],
     [new ApiError(400, 'VALIDATION', invalid), 'invalid'],
     [
