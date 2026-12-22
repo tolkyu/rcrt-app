@@ -57,11 +57,12 @@ Desktop >= 768 (Recruiter owner, IN_WORK)                 Mobile 390 (TL, pendin
 
 State blocks (button stays, `aria-disabled`; reject, withdraw, move back, undo stay enabled, D182):
 
-| Case                         | Reason text ★ (key `…pipeline.blocked.*`)                                                                               |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Vacancy `ON_HOLD`            | «Вакансію призупинено. Просувати кандидатів можна після її відновлення.»                                                |
-| Vacancy `FILLED`/`CANCELLED` | «Вакансію закрито. Просувати кандидатів не можна.»                                                                      |
-| No Team Lead (submit only)   | «У вакансії немає тімліда. Призначте тімліда у вакансії.» (+ link «До вакансії» for roles with `vacancy.team_lead.set`) |
+| Case                                                                                                          | Reason text ★ (key `…pipeline.blocked.*`)                                                                               |
+| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Vacancy `ON_HOLD`                                                                                             | «Вакансію призупинено. Просувати кандидатів можна після її відновлення.»                                                |
+| Vacancy `FILLED`/`CANCELLED`                                                                                  | «Вакансію закрито. Просувати кандидатів не можна.»                                                                      |
+| No Team Lead (submit only)                                                                                    | «У вакансії немає тімліда. Призначте тімліда у вакансії.» (+ link «До вакансії» for roles with `vacancy.team_lead.set`) |
+| Another recruiter's application (D198; a line of text, no button; only if the viewer's role holds the action) | «Кандидатуру веде {owner}. Просувати її може лише відповідальний рекрутер.» (`otherOwner`)                              |
 
 ### 1.3 Status line (sub-state), one line, `text-sm`, never repeats the stage chip
 

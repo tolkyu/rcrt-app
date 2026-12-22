@@ -26,6 +26,7 @@ type Pipeline = Pick<
   | 'screening'
   | 'screeningAt'
   | 'teamLeadName'
+  | 'verticalId'
   | 'meetLinkStored'
   | 'decidedAt'
 >;
@@ -80,8 +81,23 @@ function machineOf(
     [app.canReject, 'application.reject.recruiting'],
     [app.canWithdraw, 'application.withdraw'],
   ];
+  const ownerMoves = [
+    'application.move.in_work',
+    'application.move.submitted_to_tl',
+  ] as const;
   return {
     actorId: ctx.auth.userId,
+    rolePermissions: new Set(
+      ownerMoves.filter((code) =>
+        ctx.auth.grants
+          .get(code)
+          ?.some(
+            (grant) =>
+              grant.verticalIds === 'ALL' ||
+              grant.verticalIds.some((id) => id === app.verticalId),
+          ),
+      ),
+    ),
     permissions: new Set(
       held.filter(([allowed]) => allowed).map(([, code]) => code),
     ),
@@ -135,6 +151,7 @@ export function presentPipeline(
     actions,
     blocked: [...blockedActions(state, machine)],
     teamLeadName: app.teamLeadName,
+    verticalId: app.verticalId,
     ...(app.screeningAt === null ? {} : { screeningAt: app.screeningAt }),
     ...(readsScreening(ctx.auth, app.maxStageReached)
       ? { screening: screeningOf(app) }

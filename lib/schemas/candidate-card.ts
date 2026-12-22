@@ -121,6 +121,9 @@ export const candidateCardApplicationSchema = z
       description:
         'Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data.',
     }),
+    verticalId: z.uuid().optional().meta({
+      description: 'The vertical of the application.',
+    }),
     teamLeadName: z.string().nullable().optional().meta({
       description:
         'Team Lead who will decide (or decides now): the vacancy Team Lead at `IN_WORK`, the assigned one while the decision is pending; `null` otherwise.',

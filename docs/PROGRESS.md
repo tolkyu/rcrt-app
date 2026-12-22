@@ -10,7 +10,9 @@
 
 - Branch `tolkyu/p3-s8-card-ui`. The card panel renders from `actions[]` and `blocked[]`: start screening, submit to the Team Lead, accept and decline, reject and withdraw, move back, 5-second and 7-day undo, on-behalf notice, screening time, Team Lead name, block reasons, Team Lead change in history. Start, submit and decline use `Dialog` [PIPE-02..08].
 - The server decides the 5-second undo window; the client only shows the button. A skewed client clock shows it shorter or longer, and a late press gets the server refusal.
-- New copy needs owner approval: `applications.pipeline.blocked.otherOwner` and `blocked.toVacancy`.
+- Copy `blocked.otherOwner` is approved (D198); `blocked.toVacancy` is already in the UX spec. It shows as a line of text, only to a viewer whose role holds the action in that vertical.
+- The panel shows the Team Lead summary and notes to each role that receives them, and the on-behalf banner names the Team Lead.
+- Gap for the reminders work: «Прострочено» on the pending status (UX §1.3) is not built, because the card data has no reminder date.
 - `onRetired` on the pipeline and close dialogs reports a stale submit for the board (S10).
 - Card route JavaScript: 184996 B of 185000 B. The next card change must load more lazily.
 - `candidates-cv:331`, `candidates-photo:240` and `:310` also fail on the local stack on `origin/main` (the storage image request fails on CORS). `candidates-list` raced with `candidates-card` writes; it now runs in the serial project.

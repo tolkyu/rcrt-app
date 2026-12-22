@@ -32,6 +32,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       id: application.id,
       candidateId: application.candidateId,
       version: application.version,
+      verticalId: application.verticalId,
       canReject: can(scopes.reject),
       canWithdraw: can(scopes.withdraw),
       stage: application.stage,

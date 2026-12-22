@@ -13,6 +13,8 @@ import {
   CandidatePipelinePanel,
   type PipelineOpen,
 } from '@/components/candidates/candidate-pipeline-panel';
+import type CandidatePipelineMenu from '@/components/candidates/candidate-pipeline-menu';
+import type { Me } from '@/lib/schemas/me';
 import { candidatesClientMessages } from '@/lib/i18n/candidates-messages';
 import { candidateCardApplicationSchema } from '@/lib/schemas/candidate-card';
 import messages from '../../../../messages/uk.json' with { type: 'json' };
@@ -21,6 +23,24 @@ const copy = messages.applications.pipeline;
 const ID = '00000000-0000-4000-8000-000000000011';
 const VACANCY = '00000000-0000-4000-8000-000000000012';
 const ACTOR = '00000000-0000-4000-8000-000000000001';
+const VERTICAL = '00000000-0000-4000-8000-000000000013';
+const OTHER_VERTICAL = '00000000-0000-4000-8000-000000000014';
+
+type MenuModule = { default: typeof CandidatePipelineMenu };
+
+const menuFailure = vi.hoisted(() => ({ once: false }));
+vi.mock(
+  '@/components/candidates/candidate-pipeline-menu',
+  async (importOriginal) => {
+    const actual = await importOriginal<MenuModule>();
+    return {
+      default: (props: Parameters<typeof actual.default>[0]) => {
+        if (menuFailure.once) throw new Error('chunk');
+        return createElement(actual.default, props);
+      },
+    };
+  },
+);
 
 const action = (code: string, onBehalf = false, to = 'IN_WORK') => ({
   action: code,
@@ -40,6 +60,7 @@ const application = (overrides: Record<string, unknown> = {}) =>
     onBehalf: false,
     actions: [],
     stage: 'NEW',
+    verticalId: VERTICAL,
     reachedStage: 'NEW',
     stageEnteredAt: '2026-11-01T09:00:00.000Z',
     closedAt: null,
@@ -51,10 +72,23 @@ const application = (overrides: Record<string, unknown> = {}) =>
 const onPipeline = vi.fn<(open: PipelineOpen) => void>();
 const onClose = vi.fn<(kind: 'reject' | 'withdraw') => void>();
 
+const grant = (permission: string, scope: string, verticalId = VERTICAL) => ({
+  permission,
+  scope,
+  stage: null,
+  verticalIds: [verticalId],
+});
+
 function mount(
   value: ReturnType<typeof application>,
   viewerIsTeamLead = false,
   canSetTeamLead = false,
+  grants = [
+    ...(viewerIsTeamLead
+      ? [grant('application.tl_decision', 'SUBMITTED_TO_ME')]
+      : []),
+    ...(canSetTeamLead ? [grant('vacancy.team_lead.set', 'VERTICAL')] : []),
+  ],
 ) {
   return render(
     createElement(QueryClientProvider, {
@@ -66,8 +100,7 @@ function mount(
         children: createElement(CandidatePipelinePanel, {
           candidateId: 'abcdefab-abcd-4abc-8abc-abcdefabcdef',
           application: value,
-          viewerIsTeamLead,
-          canSetTeamLead,
+          grants: grants as Me['grants'],
           onPipeline,
           onClose,
         }),
@@ -330,10 +363,12 @@ describe('screening time, Team Lead name and block reasons [PIPE-02]', () => {
         blocked: [{ action: 'START_SCREENING', reason: 'OTHER_OWNER' }],
       }),
     );
-    await screen.findAllByRole('button', { name: copy.actions.start });
-    expect(document.body.textContent).toContain(
-      copy.blocked.otherOwner.replace('{owner}', 'Відповідальний'),
-    );
+    expect(
+      await screen.findByText(
+        copy.blocked.otherOwner.replace('{owner}', 'Відповідальний'),
+      ),
+    ).toBeTruthy();
+    expect(names()).toEqual([]);
   });
 
   it('links to the vacancy only for who may set the Team Lead', async () => {
@@ -375,5 +410,88 @@ describe('screening time, Team Lead name and block reasons [PIPE-02]', () => {
         .getAllByRole('button', { name: copy.actions.accept })[0]
         ?.getAttribute('aria-disabled'),
     ).toBe('true');
+  });
+});
+
+describe('screening summary [PIPE-08, D178]', () => {
+  const screening = { summary: 'Підсумок співбесіди', notes: 'Нотатки' };
+
+  it.each([
+    ['the Team Lead', 'SUBMITTED_TO_TL', true],
+    ['a recruiter', 'SUBMITTED_TO_TL', false],
+    ['a reader past the pipeline', 'TL_INTERVIEW', false],
+  ] as const)('shows summary and notes to %s', async (_, stage, teamLead) => {
+    mount(application({ stage, subState: null, screening }), teamLead);
+    expect(await screen.findByText(screening.summary)).toBeTruthy();
+    expect(screen.getByText(screening.notes)).toBeTruthy();
+    expect(screen.getByText(copy.submit.summary)).toBeTruthy();
+  });
+
+  it.each([
+    ['omits it', {}],
+    ['sends null', { screening: null }],
+    ['sends empty texts', { screening: { summary: '', notes: '' } }],
+  ])('shows nothing when the server %s', async (_, extra) => {
+    mount(application({ stage: 'SUBMITTED_TO_TL', ...extra }));
+    await vi.dynamicImportSettled();
+    expect(document.querySelector('[data-card-screening]')).toBeNull();
+  });
+});
+
+describe('grants of another vertical', () => {
+  it('give neither the Team Lead wording nor the vacancy link', async () => {
+    mount(
+      application({
+        stage: 'SUBMITTED_TO_TL',
+        subState: 'TL_PENDING',
+        blocked: [{ action: 'SUBMIT_TO_TL', reason: 'NO_TEAM_LEAD' }],
+      }),
+      false,
+      false,
+      [
+        grant('application.tl_decision', 'SUBMITTED_TO_ME', OTHER_VERTICAL),
+        grant('vacancy.team_lead.set', 'VERTICAL', OTHER_VERTICAL),
+      ],
+    );
+    await screen.findAllByRole('button', { name: copy.actions.submit });
+    expect(screen.getByRole('status').textContent).toBe(copy.status.pending);
+    expect(
+      screen.queryByRole('link', { name: copy.blocked.toVacancy }),
+    ).toBeNull();
+  });
+});
+
+describe('accessibility and load failure', () => {
+  it('names the sticky bar', () => {
+    mount(application({ actions: [action('START_SCREENING')] }));
+    expect(
+      screen.getByRole('group', { name: copy.actions.moreTitle }),
+    ).toBeTruthy();
+  });
+
+  it('offers a retry when the menu cannot load', async () => {
+    const quiet = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    menuFailure.once = true;
+    mount(
+      application({
+        stage: 'SUBMITTED_TO_TL',
+        subState: 'TL_PENDING',
+        actions: [action('MOVE_BACK', false, 'IN_WORK')],
+      }),
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      copy.error.loadFailed,
+    );
+    menuFailure.once = false;
+    fireEvent.click(
+      screen.getByRole('button', { name: messages.common.retry }),
+    );
+    expect(
+      await screen.findAllByRole('button', { name: copy.actions.more }),
+    ).not.toHaveLength(0);
+    expect(screen.queryByRole('alert')).toBeNull();
+    quiet.mockRestore();
   });
 });

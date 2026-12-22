@@ -174,6 +174,7 @@ describe('GET /applications/{id} over HTTP [CAND-04, VIS-02]', () => {
           'teamLeadName',
           'vacancy',
           'version',
+          'verticalId',
           'canReject',
           'canWithdraw',
         ].sort(),

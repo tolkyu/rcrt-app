@@ -4,7 +4,6 @@ import type { HistoryCursor } from '../security/candidate-cursor';
 import type { DbExecutor } from '../db';
 import { appUser, entityEvent } from '../db/schema';
 
-/** `scope` already holds the candidate ids, the type allowlist and the application rule; this adds only the filter and keyset position. */
 export function candidateEventsQuery(
   db: DbExecutor,
   input: {

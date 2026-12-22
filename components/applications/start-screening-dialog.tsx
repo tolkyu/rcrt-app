@@ -32,6 +32,7 @@ export default function StartScreeningDialog({
   const [scheduled, setScheduled] = useState(() =>
     nextFullHourInput(new Date()),
   );
+  const [openedAt] = useState(() => Date.now());
   const [meetUrl, setMeetUrl] = useState('');
   const { pending, failure, submit } = usePipelineAction({
     kind: 'start',
@@ -79,7 +80,11 @@ export default function StartScreeningDialog({
         id={timeId}
         label={t('scheduledAt')}
         required
-        hint={t('scheduledHint')}
+        hint={
+          iso !== null && Date.parse(iso) < openedAt
+            ? t('pastHint')
+            : t('scheduledHint')
+        }
       >
         {(control) => (
           <Input

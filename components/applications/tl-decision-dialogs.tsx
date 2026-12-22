@@ -21,14 +21,14 @@ import { useUndoReject } from './use-undo-reject';
 
 const DEFAULT_REASON = 'TL_DECLINED_PROFILE';
 
-function OnBehalfBanner() {
+function OnBehalfBanner({ name }: { name: string | null | undefined }) {
   const t = useTranslations('applications.pipeline.onBehalf');
   return (
     <p
       data-testid="on-behalf-banner"
       className="bg-info-subtle text-info-text rounded-lg p-3 text-sm"
     >
-      {t('banner')}
+      {name ? t('bannerNamed', { name }) : t('banner')}
     </p>
   );
 }
@@ -68,6 +68,7 @@ export function AcceptDialog({
       ]}
       confirmLabel={t(onBehalf ? 'onBehalf.accept.confirm' : 'accept.confirm')}
       pending={pending}
+      focusConfirm
       error={failure ? <PipelineError failure={failure} /> : null}
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -75,7 +76,7 @@ export function AcceptDialog({
       onCloseAutoFocus={onCloseAutoFocus}
       onConfirm={() => submit({ expectedVersion: application.version })}
     >
-      {onBehalf && <OnBehalfBanner />}
+      {onBehalf && <OnBehalfBanner name={application.teamLeadName} />}
     </ConfirmDialog>
   );
 }
@@ -153,7 +154,7 @@ export function DeclineDialog({
         });
       }}
     >
-      {onBehalf && <OnBehalfBanner />}
+      {onBehalf && <OnBehalfBanner name={application.teamLeadName} />}
       {reasons.isError ? (
         <div role="alert" className="text-error-text space-y-2 text-sm">
           <p>{t('decline.reasonsFailed')}</p>
