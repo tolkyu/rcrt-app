@@ -26,13 +26,13 @@ interface Opened {
 export default function TaskDecision({
   item,
   kind,
-  opener,
   onClose,
+  onReturnFocus,
 }: {
   item: DecisionTask;
   kind: DecisionKind;
-  opener: HTMLElement;
   onClose: () => void;
+  onReturnFocus: (completed: boolean) => void;
 }) {
   const t = useTranslations('applications.pipeline.error');
   const queryClient = useQueryClient();
@@ -42,6 +42,7 @@ export default function TaskDecision({
     ...candidateCardQuery(item.candidateId),
     staleTime: 0,
     refetchOnMount: 'always',
+    networkMode: 'always',
   });
   const application = card.data?.applications.find(
     (candidate) => candidate.id === item.applicationId,
@@ -88,13 +89,7 @@ export default function TaskDecision({
       }}
       onCloseAutoFocus={(event) => {
         event.preventDefault();
-        const next = completed.current
-          ? opener.closest('li')?.nextElementSibling?.querySelector('a')
-          : opener;
-        (next?.isConnected
-          ? next
-          : document.getElementById('my-tasks-heading')
-        )?.focus();
+        onReturnFocus(completed.current);
       }}
     />
   );

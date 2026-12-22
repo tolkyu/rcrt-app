@@ -1,4 +1,5 @@
 import {
+  onlineManager,
   QueryClient,
   QueryClientProvider,
   queryOptions,
@@ -12,7 +13,7 @@ import {
   within,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { createElement } from 'react';
+import { createElement, useEffect, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MyTasks } from '@/components/home/my-tasks';
 import type { MyTasks as MyTasksData, TaskItem } from '@/lib/schemas/tasks';
@@ -44,19 +45,33 @@ vi.mock('@/lib/queries/candidate-card', () => ({
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/toast', () => ({ toast: { error: toastError } }));
 vi.mock('@/components/applications/pipeline-dialog', () => ({
-  default: (props: {
+  default: function PipelineDialogStub(props: {
     kind: string;
     onBehalf: boolean;
     openedVersion: number;
     candidate: { fullName: string };
     onClose: () => void;
-  }) =>
-    createElement(
+    onDone: () => void;
+    onCloseAutoFocus: (event: { preventDefault: () => void }) => void;
+  }) {
+    const close = useRef(props.onCloseAutoFocus);
+    useEffect(() => {
+      close.current = props.onCloseAutoFocus;
+    });
+    useEffect(
+      () => () => {
+        setTimeout(() => close.current({ preventDefault: () => undefined }));
+      },
+      [],
+    );
+    return createElement(
       'div',
       { role: 'dialog' },
       `${props.kind} ${props.onBehalf} ${props.openedVersion} ${props.candidate.fullName}`,
       createElement('button', { onClick: props.onClose }, 'close-stub'),
-    ),
+      createElement('button', { onClick: props.onDone }, 'done-stub'),
+    );
+  },
 }));
 
 const t = messages.dashboard.tasks;
@@ -77,20 +92,25 @@ const serve = (items: TaskItem[], total = items.length) => {
 };
 
 function show() {
-  return render(
+  const client = new QueryClient();
+  render(
     createElement(NextIntlClientProvider, {
       locale: 'uk',
       timeZone: 'Europe/Kyiv',
       messages,
       children: createElement(QueryClientProvider, {
-        client: new QueryClient(),
+        client,
         children: createElement(MyTasks),
       }),
     }),
   );
+  return client;
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  onlineManager.setOnline(true);
+});
 
 describe('My tasks block [STORY-UI-01-3, D196]', () => {
   it('renders every kind with its copy, date and a link to the candidate card', async () => {
@@ -271,7 +291,7 @@ describe('Team Lead decision from the home block [STORY-UI-01-3, PIPE-09]', () =
     fireEvent.click(decline);
     const dialog = await screen.findByRole('dialog');
     expect(dialog.textContent).toContain('decline false 7 Кандидат 1');
-    fireEvent.click(within(dialog).getByRole('button'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'close-stub' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(toastError).not.toHaveBeenCalled();
   });
@@ -297,5 +317,129 @@ describe('Team Lead decision from the home block [STORY-UI-01-3, PIPE-09]', () =
       ),
     );
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+const second: TaskItem = {
+  ...base(2),
+  kind: 'TL_DECISION',
+  overdue: false,
+  recruiterName: null,
+  recruiterSummary: null,
+};
+
+const openDecline = async () => {
+  fireEvent.click(await button(t.decide.declineLabel));
+  return screen.findByRole('dialog');
+};
+
+const stub = (dialog: HTMLElement, name: 'close' | 'done') =>
+  fireEvent.click(within(dialog).getByRole('button', { name: `${name}-stub` }));
+
+const rowLink = (n: number) =>
+  screen.getByRole('link', { name: new RegExp(`Кандидат ${n}`) });
+
+const heading = () => screen.getByRole('heading', { level: 2 });
+
+describe('Team Lead decision: network, retries and focus [UI-01, PIPE-09]', () => {
+  it('says the card did not load when the phone is offline', async () => {
+    toastError.mockClear();
+    serve([decisionTask]);
+    card.load = () => Promise.reject(new TypeError('Failed to fetch'));
+    show();
+    const accept = await button(t.decide.acceptLabel);
+    onlineManager.setOnline(false);
+    fireEvent.click(accept);
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        messages.applications.pipeline.error.loadFailed,
+        expect.anything(),
+      ),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('reads the card once while the first tap is pending', async () => {
+    serve([decisionTask]);
+    serveCard([{ action: 'TL_DECLINE', onBehalf: false }]);
+    const answer = await card.load();
+    let release: () => void = () => undefined;
+    const load = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(answer);
+        }),
+    );
+    card.load = load;
+    show();
+    const decline = await button(t.decide.declineLabel);
+    fireEvent.click(decline);
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+    expect(decline.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(decline);
+    fireEvent.click(await button(t.decide.acceptLabel));
+    release();
+    expect((await screen.findByRole('dialog')).textContent).toContain(
+      'decline',
+    );
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the list under an open dialog when a refetch fails, then focuses the heading', async () => {
+    serve([decisionTask]);
+    serveCard([{ action: 'TL_DECLINE', onBehalf: false }]);
+    const client = show();
+    const dialog = await openDecline();
+    source.load = () => Promise.reject(new Error('offline'));
+    await client.refetchQueries({ queryKey: ['tasks', 'me'] });
+    expect(screen.getByRole('listitem', { hidden: true })).toBeTruthy();
+    expect(screen.queryByText(t.failedTitle)).toBeNull();
+    stub(dialog, 'close');
+    await screen.findByText(t.failedTitle);
+    await waitFor(() => expect(document.activeElement).toBe(heading()));
+  });
+
+  it('focuses the next row after a decision, and keeps it when the row leaves', async () => {
+    serve([decisionTask, second]);
+    serveCard([{ action: 'TL_DECLINE', onBehalf: false }]);
+    const client = show();
+    stub(await openDecline(), 'done');
+    await waitFor(() => expect(document.activeElement).toBe(rowLink(2)));
+    serve([second]);
+    await client.refetchQueries({ queryKey: ['tasks', 'me'] });
+    await waitFor(() =>
+      expect(screen.getAllByRole('listitem')).toHaveLength(1),
+    );
+    expect(document.activeElement).toBe(rowLink(2));
+  });
+
+  it.each<[string, TaskItem[], () => HTMLElement]>([
+    ['the next row', [second], () => rowLink(2)],
+    ['the heading', [], heading],
+  ])(
+    'moves focus to %s when a stale result removes the row',
+    async (_, rest, target) => {
+      serve([decisionTask, ...rest]);
+      serveCard([]);
+      show();
+      const accept = await screen.findByRole('button', {
+        name: t.decide.acceptLabel.replace('{name}', 'Кандидат 1'),
+      });
+      accept.focus();
+      serve(rest);
+      fireEvent.click(accept);
+      await waitFor(() => expect(accept.isConnected).toBe(false));
+      await waitFor(() => expect(document.activeElement).toBe(target()));
+    },
+  );
+
+  it('keeps the approved button name and adds the vacancy as its description', async () => {
+    serve([decisionTask]);
+    show();
+    const accept = await button(t.decide.acceptLabel);
+    const id = accept.getAttribute('aria-describedby')!;
+    expect(document.getElementById(id)?.textContent).toBe(
+      decisionTask.vacancyTitle,
+    );
   });
 });

@@ -3,7 +3,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { CircleCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { lazy, useCallback, useState } from 'react';
+import {
+  lazy,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type LazyExoticComponent,
+} from 'react';
 import { SectionError } from '@/components/states/section-error';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -13,13 +20,31 @@ import { TASK_LIST_CAP } from '@/lib/task-options';
 import { MyTaskRow } from './my-task-row';
 import type { DecisionKind, DecisionTask } from './task-decision';
 
-const TaskDecision = lazy(() => import('./task-decision'));
+const loadTaskDecision = () => import('./task-decision');
+type TaskDecisionComponent = Awaited<
+  ReturnType<typeof loadTaskDecision>
+>['default'];
 
 const FIRST_PAGE = 5;
 const STEP = 10;
 const SKELETON_ROWS = 4;
 const BLOCK = 'border-border bg-surface rounded-xl border';
 const HEADING = 'text-foreground text-base font-semibold';
+const HEADING_ID = 'my-tasks-heading';
+const LIST_ID = 'my-tasks-list';
+
+interface Origin {
+  opener: HTMLElement;
+  index: number;
+}
+
+function returnFocus({ opener, index }: Origin, completed: boolean) {
+  if (opener.isConnected && !completed) return opener.focus();
+  const row = opener.isConnected
+    ? opener.closest('li')?.nextElementSibling
+    : document.getElementById(LIST_ID)?.children[index];
+  (row?.querySelector('a') ?? document.getElementById(HEADING_ID))?.focus();
+}
 
 export function MyTasksSkeleton() {
   return (
@@ -52,9 +77,17 @@ export function MyTasks() {
   const [decision, setDecision] = useState<{
     item: DecisionTask;
     kind: DecisionKind;
-    opener: HTMLElement;
+    origin: Origin;
+    View: LazyExoticComponent<TaskDecisionComponent>;
   } | null>(null);
   const closeDecision = useCallback(() => setDecision(null), []);
+  const origin = useRef<Origin | null>(null);
+  useLayoutEffect(() => {
+    const from = origin.current;
+    if (!from || decision || from.opener.isConnected) return;
+    origin.current = null;
+    if (document.activeElement === document.body) returnFocus(from, false);
+  });
   if (query.isPending)
     return (
       <>
@@ -66,8 +99,8 @@ export function MyTasks() {
     );
   if (query.data === undefined || (query.isError && !decision))
     return (
-      <section aria-labelledby="my-tasks-heading" className={BLOCK}>
-        <h2 id="my-tasks-heading" className={`${HEADING} p-4`}>
+      <section aria-labelledby={HEADING_ID} className={BLOCK}>
+        <h2 id={HEADING_ID} tabIndex={-1} className={`${HEADING} p-4`}>
           {t('title')}
         </h2>
         <SectionError
@@ -81,9 +114,9 @@ export function MyTasks() {
   const { items, total } = query.data;
   const capped = total >= TASK_LIST_CAP;
   return (
-    <section aria-labelledby="my-tasks-heading" className={BLOCK}>
+    <section aria-labelledby={HEADING_ID} className={BLOCK}>
       <h2
-        id="my-tasks-heading"
+        id={HEADING_ID}
         tabIndex={-1}
         className={`${HEADING} p-4`}
         aria-label={capped ? t('overflowLabel') : undefined}
@@ -106,15 +139,21 @@ export function MyTasks() {
         </div>
       ) : (
         <>
-          <ul className="divide-border divide-y border-t">
-            {items.slice(0, shown).map((item) => (
+          <ul id={LIST_ID} className="divide-border divide-y border-t">
+            {items.slice(0, shown).map((item, index) => (
               <MyTaskRow
                 key={`${item.kind}:${item.applicationId}`}
                 item={item}
                 deciding={decision?.item.applicationId === item.applicationId}
-                onDecide={(task, kind, opener) =>
-                  setDecision({ item: task, kind, opener })
-                }
+                onDecide={(task, kind, opener) => {
+                  origin.current = { opener, index };
+                  setDecision({
+                    item: task,
+                    kind,
+                    origin: origin.current,
+                    View: lazy(loadTaskDecision),
+                  });
+                }}
               />
             ))}
           </ul>
@@ -137,10 +176,14 @@ export function MyTasks() {
           failedMessage={t('decide.failed')}
           onFailed={closeDecision}
         >
-          <TaskDecision
+          <decision.View
             key={`${decision.kind}:${decision.item.applicationId}`}
-            {...decision}
+            item={decision.item}
+            kind={decision.kind}
             onClose={closeDecision}
+            onReturnFocus={(completed) =>
+              returnFocus(decision.origin, completed)
+            }
           />
         </LazyDialog>
       )}

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
+import { useId } from 'react';
 import { Button } from '@/components/ui/button';
 import { DATE_ONLY } from '@/lib/format';
 import type { TaskItem } from '@/lib/schemas/tasks';
@@ -56,6 +57,7 @@ export function MyTaskRow({
 }) {
   const t = useTranslations('dashboard.tasks');
   const format = useFormatter();
+  const vacancyId = useId();
   const { icon: Icon, tint } = look(item);
   const candidate = item.candidateName ?? t('noName');
   const pair = t('pair', { candidate, vacancy: item.vacancyTitle });
@@ -139,12 +141,16 @@ export function MyTaskRow({
       </Link>
       {item.kind === 'TL_DECISION' && (
         <div className="flex gap-2 px-4 pb-3 md:hidden">
+          <span id={vacancyId} hidden>
+            {item.vacancyTitle}
+          </span>
           {(['decline', 'accept'] as const).map((kind) => (
             <Button
               key={kind}
               variant={kind === 'accept' ? 'default' : 'destructive-soft'}
               className="h-11 flex-1"
               aria-label={t(`decide.${kind}Label`, { name: candidate })}
+              aria-describedby={vacancyId}
               aria-disabled={deciding || undefined}
               onClick={(event) => {
                 if (!deciding) onDecide(item, kind, event.currentTarget);
