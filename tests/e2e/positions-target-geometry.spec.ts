@@ -12,6 +12,7 @@ import {
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
+import { REALTIME_SESSION_PATH } from './support/realtime';
 
 const t = messages.positions;
 const actionsSelector =
@@ -164,7 +165,10 @@ for (const viewport of [
           const request = route.request();
           const pathname = new URL(request.url()).pathname;
           if (!['GET', 'HEAD'].includes(request.method())) {
-            if (pathname.startsWith('/api/')) {
+            if (
+              pathname.startsWith('/api/') &&
+              pathname !== REALTIME_SESSION_PATH
+            ) {
               mutations.push(request.method());
               await route.abort();
               return;
