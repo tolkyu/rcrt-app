@@ -394,7 +394,6 @@ export async function deleteVacancy(
     const { auth } = await lockAuthors(ctx, tx, []);
     admitCurrent({ ...ctx, auth });
     const writeContext = { ...ctx, auth };
-    const readable = vacancyReadWhere(auth);
     const first = await findVisibleVacancyOrThrow(auth, (scope) =>
       findVacancyForDelete(tx, scope, id, false),
     );
