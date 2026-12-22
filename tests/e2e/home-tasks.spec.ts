@@ -1,0 +1,296 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import messages from '../../messages/uk.json' with { type: 'json' };
+import type { MyTasks, TaskItem } from '../../lib/schemas/tasks';
+import { checkAccessibility } from '../support/accessibility';
+import { sessionFile, type E2EUser } from '../support/e2e-session';
+import { waitForHydration } from '../support/hydration';
+import {
+  captureScreen,
+  forEachTheme,
+  installFixedClock,
+  viewportOf,
+} from './screens';
+
+const t = messages.dashboard.tasks;
+const TASKS_URL = '**/api/v1/me/tasks';
+
+const base = (n: number, vacancy = 'Медіабаєр — Facebook') => ({
+  applicationId: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+  candidateId: `11111111-0000-4000-8000-${String(n).padStart(12, '0')}`,
+  candidateName: [
+    'Катерина Бойко',
+    'Олександр Гнатюк',
+    'Марія Савченко',
+    'Андрій Литвиненко',
+    'Ірина Мороз',
+    'Дмитро Кравченко',
+  ][n - 1]!,
+  vacancyId: '22222222-0000-4000-8000-000000000001',
+  vacancyTitle: vacancy,
+  source: 'SYSTEM' as const,
+  at: '2026-11-13T10:00:00.000Z',
+});
+
+const LEAD: TaskItem[] = [
+  {
+    ...base(1),
+    kind: 'TL_DECISION',
+    overdue: true,
+    recruiterName: 'Олена Коваль',
+  },
+  {
+    ...base(2),
+    kind: 'TL_DECISION',
+    overdue: false,
+    recruiterName: 'Олена Коваль',
+    at: '2026-11-16T07:00:00.000Z',
+  },
+  {
+    ...base(3),
+    kind: 'TL_RECORDED',
+    outcome: 'ACCEPTED',
+    actorName: 'Ірина Мельник',
+    at: '2026-11-16T06:30:00.000Z',
+  },
+  {
+    ...base(4),
+    kind: 'TL_RECORDED',
+    outcome: 'DECLINED',
+    actorName: 'Ірина Мельник',
+    at: '2026-11-15T09:00:00.000Z',
+  },
+];
+
+const RECRUITER: TaskItem[] = [
+  { ...base(1), kind: 'START_SCREENING' },
+  {
+    ...base(2),
+    kind: 'HAND_OVER',
+    meetMissing: true,
+    at: '2026-11-17T09:00:00.000Z',
+  },
+  {
+    ...base(3),
+    kind: 'HAND_OVER',
+    meetMissing: false,
+    at: '2026-11-17T12:00:00.000Z',
+  },
+];
+
+const SILENT: TaskItem[] = [
+  { ...base(1), kind: 'TL_SILENT', teamLeadName: 'Василь Шевченко' },
+  {
+    ...base(2),
+    kind: 'TL_SILENT',
+    teamLeadName: 'Тарас Бондаренко',
+    at: '2026-11-12T10:00:00.000Z',
+  },
+];
+
+const served = (items: TaskItem[], total = items.length): MyTasks => ({
+  items,
+  total,
+});
+
+const shot = (
+  testInfo: TestInfo,
+  role: string,
+  state: string,
+  theme: 'light' | 'dark',
+) => `301-${role}-home-tasks-${state}-${viewportOf(testInfo)}-${theme}.png`;
+
+const block = (page: Page) =>
+  page.getByRole('region', { name: new RegExp(`^${t.title}`) });
+
+async function capture(
+  page: Page,
+  testInfo: TestInfo,
+  role: string,
+  state: string,
+  items: TaskItem[],
+) {
+  await installFixedClock(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route(TASKS_URL, (route) =>
+    route.fulfill({ json: served(items) }),
+  );
+  await forEachTheme(page, async (theme) => {
+    await page.goto('/home');
+    if (items.length === 0) await expect(page.getByText(t.empty)).toBeVisible();
+    else
+      await expect(block(page).getByRole('listitem')).toHaveCount(
+        Math.min(items.length, 5),
+      );
+    await checkAccessibility(page, testInfo);
+    await captureScreen(
+      page,
+      testInfo,
+      shot(testInfo, role, state, theme),
+      'phase-3',
+    );
+  });
+}
+
+const as = (user: E2EUser) => test.use({ storageState: sessionFile(user) });
+
+test.describe('team lead', () => {
+  as('vasyl.tl@demo');
+  test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
+  test('screens: decisions and recorded decisions [UI-01, PIPE-09, D196]', async ({
+    page,
+  }, testInfo) => {
+    await capture(page, testInfo, 'team-lead', 'with-tasks', LEAD);
+  });
+
+  test('screens: nothing waits [UI-01]', async ({ page }, testInfo) => {
+    await capture(page, testInfo, 'team-lead', 'empty', []);
+  });
+
+  test('the block links each row to the candidate card and shows overdue as text with an icon [UI-01]', async ({
+    page,
+  }) => {
+    await page.route(TASKS_URL, (route) =>
+      route.fulfill({ json: served(LEAD) }),
+    );
+    await page.goto('/home');
+    const rows = block(page).getByRole('listitem');
+    await expect(rows).toHaveCount(4);
+    await expect(rows.first()).toContainText(t.overdue);
+    await expect(rows.first().getByRole('link')).toHaveAttribute(
+      'href',
+      /^\/candidates\/11111111-0000-4000-8000-000000000001\?application=/,
+    );
+    await expect(
+      block(page).getByRole('heading', { name: 'Мої задачі (4)' }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+  });
+
+  test('«Показати ще» opens ten more rows in place without a request [UI-01]', async ({
+    page,
+  }) => {
+    const many = Array.from({ length: 6 }, (_, index) => ({
+      ...base(index + 1),
+      kind: 'START_SCREENING' as const,
+    }));
+    let requests = 0;
+    await page.route(TASKS_URL, (route) => {
+      requests += 1;
+      return route.fulfill({ json: served(many) });
+    });
+    await page.goto('/home');
+    await expect(block(page).getByRole('listitem')).toHaveCount(5);
+    await waitForHydration(page);
+    const before = requests;
+    await block(page).getByRole('button', { name: t.showMore }).click();
+    await expect(block(page).getByRole('listitem')).toHaveCount(6);
+    expect(requests).toBe(before);
+  });
+
+  test('a failing load shows an error inside the block only, and the retry reloads it [UI-01]', async ({
+    page,
+  }) => {
+    let failing = true;
+    await page.route(TASKS_URL, (route) =>
+      failing
+        ? route.fulfill({ status: 500, json: { code: 'INTERNAL' } })
+        : route.fulfill({ json: served(LEAD) }),
+    );
+    await page.goto('/home');
+    await expect(page.getByText(t.failedTitle)).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(
+      page.getByRole('list', { name: messages.dashboard.kpiLabel }),
+    ).toBeVisible();
+    await waitForHydration(page);
+    failing = false;
+    await page.getByRole('button', { name: messages.common.retry }).click();
+    await expect(block(page).getByRole('listitem')).toHaveCount(4);
+  });
+});
+
+test.describe('recruiter', () => {
+  as('recruiter1.gambling@demo');
+  test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
+  test('screens: start screening and hand over, with the missing Meet link chip [UI-01, D196]', async ({
+    page,
+  }, testInfo) => {
+    await capture(page, testInfo, 'recruiter', 'with-tasks', RECRUITER);
+  });
+
+  test('the home page serves the block with the real task list of the seed [UI-01]', async ({
+    page,
+  }) => {
+    await page.goto('/home');
+    await expect(
+      page.getByRole('heading', { level: 2, name: new RegExp(`^${t.title}`) }),
+    ).toBeVisible();
+    const response = await page.request.get('/api/v1/me/tasks');
+    expect(response.status()).toBe(200);
+    const body = (await response.json()) as MyTasks;
+    expect(body.total).toBeLessThanOrEqual(99);
+    for (const item of body.items)
+      expect(['START_SCREENING', 'HAND_OVER']).toContain(item.kind);
+  });
+});
+
+test.describe('head recruiter', () => {
+  as('head.recruiter.gambling@demo');
+  test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
+  test('screens: nothing waits [UI-01]', async ({ page }, testInfo) => {
+    await capture(page, testInfo, 'head-recruiter', 'empty', []);
+  });
+
+  test('screens: a Team Lead who did not answer [UI-01, PIPE-09]', async ({
+    page,
+  }, testInfo) => {
+    await capture(page, testInfo, 'head-recruiter', 'with-tasks', SILENT);
+  });
+});
+
+test.describe('admin', () => {
+  as('admin@demo');
+  test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
+  test('screens: silent Team Leads across verticals [UI-01]', async ({
+    page,
+  }, testInfo) => {
+    test.skip(viewportOf(testInfo) === 'mobile', 'desktop capture only');
+    await capture(page, testInfo, 'admin', 'with-tasks', SILENT);
+  });
+});
+
+test.describe('hr', () => {
+  as('hr@demo');
+
+  test('«Головна» has no tasks block and the API answers an empty list [UI-01]', async ({
+    page,
+  }) => {
+    await page.goto('/home');
+    await expect(
+      page.getByRole('heading', { level: 1, name: messages.dashboard.title }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 2, name: new RegExp(`^${t.title}`) }),
+    ).toHaveCount(0);
+    const response = await page.request.get('/api/v1/me/tasks');
+    expect(await response.json()).toEqual({ items: [], total: 0 });
+  });
+});
+
+test.describe('finance', () => {
+  as('finance@demo');
+
+  test('the tasks API is not found [UI-01]', async ({ page }) => {
+    const response = await page.request.get('/api/v1/me/tasks');
+    expect(response.status()).toBe(404);
+  });
+});

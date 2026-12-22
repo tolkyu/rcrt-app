@@ -174,7 +174,7 @@ export async function captureScreen(
   page: Page,
   testInfo: TestInfo,
   file: string,
-  phase: 'phase-1' | 'phase-2' = 'phase-1',
+  phase: 'phase-1' | 'phase-2' | 'phase-3' = 'phase-1',
   {
     deviceViewport = false,
     keepFocus = false,
