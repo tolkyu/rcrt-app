@@ -49,7 +49,8 @@ export async function measureApplicationBoardRoute(
     (ctx, { query }) => listApplicationBoard(ctx, query),
   );
   const samples: number[] = [];
-  for (let sample = 0; sample < 30; sample += 1) {
+  let warmupDiscardedMs = 0;
+  for (let sample = 0; sample <= 30; sample += 1) {
     const response = await handler(
       new Request(
         `http://localhost:3100/api/v1/applications/board?verticalId=${perfVerticalId(0)}`,
@@ -62,7 +63,8 @@ export async function measureApplicationBoardRoute(
       response.headers.get('Server-Timing') ?? '',
     );
     if (!timing) throw new Error('Missing board Server-Timing');
-    samples.push(Number(timing[1]));
+    if (sample === 0) warmupDiscardedMs = Number(timing[1]);
+    else samples.push(Number(timing[1]));
     applicationBoardSchema.parse(await response.json());
   }
   const sorted = [...samples].sort((a, b) => a - b);
@@ -70,6 +72,7 @@ export async function measureApplicationBoardRoute(
   const report = {
     candidates: 50000,
     role,
+    warmupDiscardedMs,
     samples,
     p95,
     includes:

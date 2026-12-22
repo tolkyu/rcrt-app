@@ -821,5 +821,13 @@
     },
     "status": 400,
     "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "listApplicationBoard",
+    "name": "Finance cannot read the board",
+    "as": "finance",
+    "query": { "verticalId": "642fca3c-ce33-4a80-a5e4-159390faf912" },
+    "status": 404,
+    "code": "NOT_FOUND"
   }
 ]

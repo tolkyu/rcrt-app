@@ -22,6 +22,11 @@ import { candidateContextFactory } from './candidate-context';
 import { createTemporaryDatabase } from './temporary-database';
 
 const originalSize = PERF.candidates;
+const expectedIndexes = {
+  HEAD_RECRUITER: ['application_board_vertical_idx'],
+  RECRUITER: ['application_board_owner_idx', 'application_board_sourcer_idx'],
+  TEAM_LEAD: ['application_board_team_lead_idx'],
+} as const;
 afterAll(() => {
   PERF.candidates = originalSize;
 });
@@ -77,7 +82,8 @@ for (const size of [10000, 50000]) {
         expect(encoded).not.toMatch(
           /"Node Type": "Seq Scan",[^{}]*"Relation Name": "application"/u,
         );
-        expect(encoded).toContain('application_board_');
+        for (const index of expectedIndexes[role])
+          expect(encoded).toContain(`"Index Name": "${index}"`);
       },
       120000,
     );
