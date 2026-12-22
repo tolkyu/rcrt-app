@@ -211,18 +211,17 @@ describe('board role scope and VIS-02 counts', () => {
       [...new Set([...rec, ...hr].map((card) => card.id))].sort(),
     );
   });
-  it('excludes deleted, merged, cross-vertical candidates and deleted/draft vacancies from counts and cards', async () => {
+  it('excludes deleted and merged candidates and deleted/draft vacancies from counts and cards', async () => {
     const ctx = context('admin@demo');
     for (const patch of [
       'candidate',
       'application',
       'merged',
-      'vertical',
       'vacancy',
       'draft',
     ]) {
-      await expect(
-        drizzle(db.admin, { schema }).transaction(async (tx) => {
+      await drizzle(db.admin, { schema })
+        .transaction(async (tx) => {
           const before = rowsOf(
             await listApplicationBoard({ ...ctx, db: tx }, query()),
           );
@@ -236,24 +235,26 @@ describe('board role scope and VIS-02 counts', () => {
             );
           if (patch === 'application')
             await tx.execute(
-              sql`update app.application set deleted_at = now() where id = ${card.id}`,
+              sql`update app.application set deleted_at = now(), deleted_by = ${user('admin@demo')}, delete_reason = 'Board test' where id = ${card.id}`,
             );
           if (patch === 'merged')
             await tx.execute(
               sql`update app.candidate set merged_into_id = ${mergeTarget.candidate.id} where id = ${card.candidate.id}`,
             );
-          if (patch === 'vertical')
-            await tx.execute(
-              sql`update app.candidate set vertical_id = ${C} where id = ${card.candidate.id}`,
-            );
           if (patch === 'vacancy')
             await tx.execute(
               sql`update app.vacancy set deleted_at = now(), deleted_by = ${user('admin@demo')}, delete_reason = 'Board test' where id = ${card.vacancy.id}`,
             );
-          if (patch === 'draft')
+          if (patch === 'draft') {
+            const draftId = randomUUID();
             await tx.execute(
-              sql`update app.vacancy set status = 'DRAFT', opened_at = null where id = ${card.vacancy.id}`,
+              sql`insert into app.vacancy (id, vertical_id, position_id, title, created_by, status, team_lead_id)
+                select ${draftId}, vertical_id, position_id, 'Board draft', created_by, 'DRAFT', team_lead_id from app.vacancy where id = ${card.vacancy.id}`,
             );
+            await tx.execute(
+              sql`update app.application set vacancy_id = ${draftId} where id = ${card.id}`,
+            );
+          }
           const result = await listApplicationBoard(
             { ...ctx, db: tx },
             query(),
@@ -265,9 +266,26 @@ describe('board role scope and VIS-02 counts', () => {
             result.columns.reduce((sum, column) => sum + column.count, 0),
           ).toBe(rowsOf(result).length);
           tx.rollback();
-        }),
-      ).rejects.toBeInstanceOf(TransactionRollbackError);
+        })
+        .catch((error: unknown) => {
+          if (!(error instanceof TransactionRollbackError)) throw error;
+        });
     }
+  });
+  it('the database forbids an active candidate crossing verticals', async () => {
+    const card = rowsOf(
+      await listApplicationBoard(context('admin@demo'), query()),
+    )[0];
+    if (!card) throw new Error('Missing active candidate fixture');
+    await expect(
+      drizzle(db.admin, { schema }).transaction(async (tx) => {
+        await tx.execute(
+          sql`update app.candidate set vertical_id = ${C} where id = ${card.candidate.id}`,
+        );
+      }),
+    ).rejects.toMatchObject({
+      cause: { message: 'CANDIDATE_HAS_ACTIVE_APPLICATIONS', code: 'P0001' },
+    });
   });
 });
 
