@@ -99,6 +99,8 @@ const ACTION_OF: Record<PipelineKind, string> = {
   undo: 'UNDO_REJECT',
 };
 
+let onRetired: (() => void) | undefined;
+
 function mount(
   kind: PipelineKind,
   {
@@ -145,6 +147,7 @@ function mount(
           capture: () => ({ isCurrent }),
           onClose,
           onDone,
+          ...(onRetired ? { onRetired } : {}),
           onCloseAutoFocus: () => undefined,
         }),
       }),
@@ -209,6 +212,7 @@ beforeEach(() => {
   onClose.mockReset();
   onDone.mockReset();
   toast.success.mockReset();
+  onRetired = undefined;
   vi.stubGlobal('fetch', fetchMock);
   Element.prototype.scrollIntoView = () => undefined;
   Element.prototype.hasPointerCapture = () => false;
@@ -525,6 +529,18 @@ describe('Team Lead decision [PIPE-07, PIPE-08]', () => {
       reasonCode: 'OTHER',
       comment: 'Не підходить',
     });
+  });
+});
+
+describe('stale conflict', () => {
+  it('reports the 409 of its own submit to onRetired', async () => {
+    const retired = vi.fn<() => void>();
+    onRetired = retired;
+    serve(refusal(409, 'STALE_STATE'));
+    mount('accept');
+    fireEvent.click(button(copy.accept.confirm));
+    await screen.findByText(copy.error.stale);
+    expect(retired).toHaveBeenCalledTimes(1);
   });
 });
 

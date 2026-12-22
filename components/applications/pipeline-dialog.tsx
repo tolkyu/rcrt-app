@@ -43,6 +43,7 @@ export interface PipelineHostProps extends Omit<
   application: PipelineApplication;
   openedVersion: number;
   capture: () => { isCurrent: () => boolean };
+  onRetired?: () => void;
 }
 
 export default function PipelineDialog({
@@ -50,6 +51,7 @@ export default function PipelineDialog({
   onBehalf,
   openedVersion,
   capture,
+  onRetired,
   ...rest
 }: PipelineHostProps) {
   const t = useTranslations('applications.pipeline');
@@ -78,7 +80,10 @@ export default function PipelineDialog({
     );
   const props: PipelineDialogProps = {
     ...rest,
-    retire: lifetime.retire,
+    retire: (failure) => {
+      if (failure === 'stale') onRetired?.();
+      lifetime.retire(failure);
+    },
     capture: () => {
       const access = capture();
       const own = lifetime.capture();

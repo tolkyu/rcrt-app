@@ -17,7 +17,7 @@ import {
   expectNoWallClock,
   viewportOf,
 } from './screens';
-import { pickMenuItem } from './support/pipeline';
+import { pickMenuItem, pipelineTrigger } from './support/pipeline';
 import { freezeGalleryClock } from './support/vacancy-gallery';
 
 const t = messages.candidates.close;
@@ -50,14 +50,9 @@ const rejectButton = (page: Page) =>
   page.getByRole('button', { name: t.reject, exact: true });
 const withdrawButton = (page: Page) =>
   page.getByRole('button', { name: t.withdraw, exact: true });
-const pipelineMenu = (page: Page) =>
-  page.getByRole('button', {
-    name: messages.applications.pipeline.actions.more,
-    exact: true,
-  });
 const closeEntry = (page: Page, kind: 'reject' | 'withdraw') =>
   onPhone(page)
-    ? pipelineMenu(page)
+    ? pipelineTrigger(page)
     : kind === 'reject'
       ? rejectButton(page)
       : withdrawButton(page);
@@ -163,7 +158,7 @@ test.describe('close an application at NEW: head recruiter [STORY-CAND-03-4, D14
     await expect(dialog).toBeHidden();
     await expect(rejectButton(page)).toHaveCount(0);
     await expect(withdrawButton(page)).toHaveCount(0);
-    await expect(pipelineMenu(page)).toHaveCount(0);
+    await expect(pipelineTrigger(page)).toHaveCount(0);
     await expect(heading(page)).toBeFocused();
     await expect(
       page.getByText(messages.candidates.card.status.pool).first(),
@@ -244,7 +239,7 @@ test.describe('close an application: who sees the actions [STORY-CAND-03-4]', ()
     test('gets both actions', async ({ page }) => {
       await openHydrated(page, `/candidates/${OLENA}`);
       if (onPhone(page)) {
-        await pipelineMenu(page).click();
+        await pipelineTrigger(page).click();
         await expect(
           page.getByRole('dialog').getByRole('button', { name: t.reject }),
         ).toBeVisible();

@@ -275,7 +275,9 @@ describe('undo on the card', () => {
     expect(screen.getByRole('status').textContent).toBe(
       copy.status.rejectedWindow,
     );
-    fireEvent.click(screen.getByRole('button', { name: copy.actions.undoNow }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.actions.undoNow }),
+    );
     await waitFor(() => expect(undoPosts()).toHaveLength(1));
     expect(undoPosts()[0]?.body).toEqual({ expectedVersion: 6 });
   });
@@ -309,7 +311,7 @@ describe('undo on the card', () => {
     expect(onPipeline).toHaveBeenCalledWith({ kind: 'undo', onBehalf: false });
   });
 
-  it('shows the quick undo after a live decline, without a remount', () => {
+  it('shows the quick undo after a live decline, without a remount', async () => {
     vi.useFakeTimers({
       toFake: ['Date'],
       now: new Date('2027-01-11T09:00:01Z'),
@@ -336,7 +338,7 @@ describe('undo on the card', () => {
       }),
     );
     expect(
-      screen.getByRole('button', { name: copy.actions.undoNow }),
+      await screen.findByRole('button', { name: copy.actions.undoNow }),
     ).toBeTruthy();
   });
 
@@ -352,7 +354,9 @@ describe('undo on the card', () => {
       }),
     );
     wrap(panel(rejected('5S')));
-    const button = screen.getByRole('button', { name: copy.actions.undoNow });
+    const button = await screen.findByRole('button', {
+      name: copy.actions.undoNow,
+    });
     fireEvent.click(button);
     fireEvent.click(button);
     await waitFor(() => expect(undoPosts()).toHaveLength(1));
@@ -371,9 +375,12 @@ describe('undo on the card', () => {
     expect(last('error')).toBeUndefined();
   });
 
-  it('refreshes the card when the window ends and drops the button', () => {
+  it('refreshes the card when the window ends and drops the button', async () => {
     vi.useFakeTimers({ now: new Date('2027-01-11T09:00:01Z') });
     wrap(panel(rejected('5S')));
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     expect(
       screen.getByRole('button', { name: copy.actions.undoNow }),

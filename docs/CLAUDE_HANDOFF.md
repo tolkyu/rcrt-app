@@ -2,13 +2,24 @@
 
 > Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub before continuing.
 
-## Checkpoint - 2026-12-20 night (Phase 2 closed, waiting for «go phase 3»)
+## Checkpoint - 2026-12-22 evening (Phase 3.1 in progress)
 
-- Claude coordinates and merges. Codex is stopped at its usage limit and will not auto-continue; when the owner resumes it, it reads the queued mail (PR 87 done, wait for an assignment). Only Claude edits this file.
-- Merged: PR 83 (reject/withdraw at NEW, share), 84 (ADR-024, D194), 85 (attachments, migration 0034), 87 (former-employee flag, merge duplicates; Claude finished it), 88 (Phase 2 close: 107 recaptured card PNGs, [summary](phase-2-close.md)). No open PRs.
-- Owner has to: approve copy proposals 1–7 in [phase-2-close](phase-2-close.md) (next decision D195), then say «go phase 3». No Phase 3 code before that. Slices and lanes: [ADR-024](adr/024-pipeline-phase-3-1.md). Next free migration 0035.
-- Run `pnpm storage:ensure` in each environment: private `attachment` bucket.
-- Local e2e/capture runs: checkouts may have `.env` with old 583xx ports; Playwright does not load `.env` (cv/photo specs need `SUPABASE_URL` exported). 5 candidate-list PNGs differ in height from fixture data, not recaptured.
+- Claude coordinates, merges and now also runs the slices that Codex had (owner request 2026-12-22). Codex is stopped. Only Claude edits this file.
+- Merged: PR 90 (S3), 91 (D195 copy), 92 (S1, S2, S4), 93 (S5a, S6, S7), 94 (S5b undo, D197 copy), 95 (S9 board read API), 96 (S13 vacancy Team Lead), 97 (S11 live updates). `main` is `fac8ab1e`. Last migration on `main`: 0036; S12 uses 0037.
+- Owner decisions: D196 (items 1-20) and D197 (items 21-23).
+
+| Slice            | Branch                   | Checkout           | State                                                                                         |
+| ---------------- | ------------------------ | ------------------ | --------------------------------------------------------------------------------------------- |
+| S8 card UI       | `tolkyu/p3-s8-card-ui`   | `c2a-create`       | Review fixes in progress. S10 and S12 wait for its final SHA                                  |
+| S10 board UI     | `tolkyu/p3-s10-board-ui` | `p3-s10-board`     | In progress. Merge S8, then measure, test, security, performance and code review              |
+| S12 «Мої задачі» | `tolkyu/p3-s12-my-tasks` | `pr55-finish-1213` | Review fixes done. Merge S8, add Team Lead mobile buttons, run E2E, capture Team Lead screens |
+| S14              | -                        | -                  | Not started: move to another vacancy in the delete dialog; the ADR needs the event            |
+| S15              | -                        | -                  | Not started: full E2E, Newman, gallery, `perf:check`, live Realtime server check              |
+
+- Merge order: S8, then S12 and S10, then S14, S15.
+- The owner accepted the screenshots: recapture only screens whose look changes.
+- Deploy steps: run `pnpm storage:ensure`; set the Supabase Realtime option "private channels only"; run `pnpm realtime:drift`.
+- `mutation-dialogs-host.test.ts` timed out twice in CI and never locally. PR 96 settles the held import at teardown, but the cause is not proven. The inner wait is now 3 s, so a new failure names the step.
 
 ## Working rules between the two lanes
 
@@ -26,13 +37,15 @@
 
 ## Other open items
 
-| #   | Item                                                                                        | Source                 |
-| --- | ------------------------------------------------------------------------------------------- | ---------------------- |
-| 1   | Vacancy history filters; `vacancy.cloned` outside the D137 allowlist                        | VAC-04-5 gaps          |
-| 2   | Hydration gating for table rows and other non-form targets                                  | PERF-04                |
-| 3   | Candidate card has a 185 kB limit (D193), other routes 180 kB: new card UI must load lazily | PERF-04                |
-| 4   | Not checked on real Android and iOS devices                                                 | PR 74 gap              |
-| 5   | CI cause of the select keyboard flake is not proven                                         | PR 77                  |
-| 6   | Confirm that candidate purge scrubs audit `after` free text (transfer/delete/merge reason)  | security note, Phase 5 |
-| 7   | `SUPABASE_URL` in every Vercel env (CSP for files)                                          | release checklist      |
-| 8   | A removed attachment object stays in storage until the purge job                            | security note, Phase 5 |
+| #   | Item                                                                                                                                                         | Source                  |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| 1   | Vacancy history filters; `vacancy.cloned` outside the D137 allowlist                                                                                         | VAC-04-5 gaps           |
+| 2   | Hydration gating for table rows and other non-form targets                                                                                                   | PERF-04                 |
+| 3   | Candidate card has a 185 kB limit (D193), other routes 180 kB: new card UI must load lazily                                                                  | PERF-04                 |
+| 4   | Not checked on real Android and iOS devices                                                                                                                  | PR 74 gap               |
+| 5   | CI cause of the select keyboard flake is not proven                                                                                                          | PR 77                   |
+| 6   | Confirm that candidate purge scrubs audit `after` free text (transfer/delete/merge reason)                                                                   | security note, Phase 5  |
+| 7   | `SUPABASE_URL` in every Vercel env (CSP for files)                                                                                                           | release checklist       |
+| 8   | A removed attachment object stays in storage until the purge job                                                                                             | security note, Phase 5  |
+| 9   | API test sign-in got `MFA_CODE_INVALID` with a fresh code (PR 83 run, `main` run 51120475969); cause unknown. CI now lists rejected Auth requests on failure | CI                      |
+| 10  | `verifyTotp` reports every Auth error as a wrong code, also a limit or an outage; needs a security-reviewed fix                                              | `server/auth/client.ts` |

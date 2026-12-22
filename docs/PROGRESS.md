@@ -1,5 +1,21 @@
 # PROGRESS
 
+## Phase 3.1 merges - 2026-12-22
+
+- On `main`: S1-S7, S9, S11 and S13 (PR 90, 92-97). Still open: S8 card UI, S10 board UI, S12 «Мої задачі», S14, S15.
+- Stories, UX spec and owner decisions D196 and D197 for part 3.1 are recorded.
+- `main` runs after PR 94 and PR 95 were red. PR 94: the vacancy history test changed the last two cursor characters to `AA`, which can decode to the same cursor; it now changes a middle character. PR 95: gitleaks found the fake S11 test key, now allowed by exact fingerprint. No product defect.
+
+## Phase 3.1 S8 card pipeline actions - 2026-12-22
+
+- Branch `tolkyu/p3-s8-card-ui`. The card panel renders from `actions[]` and `blocked[]`: start screening, submit to the Team Lead, accept and decline, reject and withdraw, move back, 5-second and 7-day undo, on-behalf notice, screening time, Team Lead name, block reasons, Team Lead change in history. Start, submit and decline use `Dialog` [PIPE-02..08].
+- The server decides the 5-second undo window; the client only shows the button. A skewed client clock shows it shorter or longer, and a late press gets the server refusal.
+- New copy needs owner approval: `applications.pipeline.blocked.otherOwner` and `blocked.toVacancy`.
+- `onRetired` on the pipeline and close dialogs reports a stale submit for the board (S10).
+- Card route JavaScript: 184996 B of 185000 B. The next card change must load more lazily.
+- `candidates-cv:331`, `candidates-photo:240` and `:310` also fail on the local stack on `origin/main` (the storage image request fails on CORS). `candidates-list` raced with `candidates-card` writes; it now runs in the serial project.
+- Gaps: no captures of the blocked states and the Team Lead history row; `application.handed_over` stays unrendered (Open O9).
+
 ## Phase 3.1 S11 change feed - 2026-12-22
 
 - Migration 0036: `AFTER INSERT` trigger on `change_feed` sends private broadcasts, `realtime.messages` SELECT policy through `app_realtime.can_subscribe`. `RealtimeBridge` in the app shell, key mapping in `lib/realtime-events.ts`, token and topic route `POST /api/v1/auth/realtime`. `emitChange` added to application create, owner reassign and the vacancy-delete close.

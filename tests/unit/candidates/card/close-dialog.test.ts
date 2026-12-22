@@ -66,6 +66,8 @@ function AccessShell(
   });
 }
 
+let onRetired: (() => void) | undefined;
+
 function mount(
   kind: CloseKind,
   value = application(),
@@ -89,6 +91,7 @@ function mount(
     onClose,
     onClosed,
     onCloseAutoFocus: () => undefined,
+    ...(onRetired ? { onRetired } : {}),
   });
   return render(
     createElement(QueryClientProvider, {
@@ -160,6 +163,7 @@ beforeEach(() => {
   onClose.mockReset();
   onClosed.mockReset();
   success.mockReset();
+  onRetired = undefined;
   vi.stubGlobal('fetch', fetchMock);
   Element.prototype.scrollIntoView = () => undefined;
   Element.prototype.hasPointerCapture = () => false;
@@ -192,6 +196,20 @@ describe('withdraw dialog [STORY-CAND-03-4]', () => {
       queryKeys.vacancyStageCounts(VACANCY),
     ])
       expect(invalidated(key)).toBe(true);
+  });
+
+  it('reports a stale conflict of its own submit to onRetired, and no other refusal', async () => {
+    const retired = vi.fn<() => void>();
+    onRetired = retired;
+    serve(refusal(429, 'RATE_LIMITED'));
+    mount('withdraw');
+    fireEvent.click(confirm('withdraw'));
+    await screen.findByText(copy.error.rateLimited);
+    expect(retired).not.toHaveBeenCalled();
+    serve(refusal(409, 'STALE_STATE'));
+    fireEvent.click(confirm('withdraw'));
+    await screen.findByText(copy.error.stale);
+    expect(retired).toHaveBeenCalledTimes(1);
   });
 
   it('retries a lost connection with the same idempotency key', async () => {
