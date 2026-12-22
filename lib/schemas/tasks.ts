@@ -8,31 +8,36 @@ const base = {
   vacancyId: z.uuid(),
   vacancyTitle: z.string(),
   source: z.literal('SYSTEM'),
-  at: z.iso.datetime(),
 };
+const at = { at: z.iso.datetime() };
 
 export const taskItemSchema = z
   .discriminatedUnion('kind', [
     z.strictObject({
       ...base,
+      ...at,
       kind: z.literal('TL_DECISION'),
       overdue: z.boolean(),
       recruiterName: z.string().nullable(),
+      recruiterSummary: z.string().nullable(),
     }),
     z.strictObject({
       ...base,
+      ...at,
       kind: z.literal('TL_RECORDED'),
       outcome: z.enum(['ACCEPTED', 'DECLINED']),
       actorName: z.string().nullable(),
     }),
-    z.strictObject({ ...base, kind: z.literal('START_SCREENING') }),
+    z.strictObject({ ...base, ...at, kind: z.literal('START_SCREENING') }),
     z.strictObject({
       ...base,
+      at: z.iso.datetime().nullable(),
       kind: z.literal('HAND_OVER'),
       meetMissing: z.boolean(),
     }),
     z.strictObject({
       ...base,
+      ...at,
       kind: z.literal('TL_SILENT'),
       teamLeadName: z.string().nullable(),
     }),

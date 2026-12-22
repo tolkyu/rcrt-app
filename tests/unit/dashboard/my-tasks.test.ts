@@ -71,6 +71,7 @@ describe('My tasks block [STORY-UI-01-3, D196]', () => {
         kind: 'TL_DECISION',
         overdue: true,
         recruiterName: 'Олена Коваль',
+        recruiterSummary: 'Три роки у Facebook Ads, готовий до відряджень.',
       },
       {
         ...base(2),
@@ -90,6 +91,11 @@ describe('My tasks block [STORY-UI-01-3, D196]', () => {
     expect(text[0]).toContain(t.kind.TL_DECISION);
     expect(text[0]).toContain(t.overdue);
     expect(text[0]).toContain('Рекрутер: Олена Коваль');
+    expect(text[0]).toContain(
+      'Три роки у Facebook Ads, готовий до відряджень.',
+    );
+    expect(screen.getByText(/Три роки/).className).toContain('md:hidden');
+    expect(screen.getByText(/Три роки/).className).toContain('line-clamp-2');
     expect(text[1]).toContain(t.kind.TL_RECORDED);
     expect(text[1]).toContain('Прийнято · Ірина Мельник');
     expect(text[1]).toContain('13.11.2026');
@@ -102,11 +108,19 @@ describe('My tasks block [STORY-UI-01-3, D196]', () => {
       .getAllByRole('link')
       .map((link) => link.getAttribute('href'));
     expect(hrefs[0]).toBe(
-      '/candidates/11111111-0000-4000-8000-000000000001?application=00000000-0000-4000-8000-000000000001',
+      '/candidates/11111111-0000-4000-8000-000000000001?app=00000000-0000-4000-8000-000000000001',
     );
     expect(hrefs).toHaveLength(5);
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('shows no date for a handover without a screening time', async () => {
+    serve([{ ...base(1), at: null, kind: 'HAND_OVER', meetMissing: true }]);
+    show();
+    const row = (await screen.findByRole('listitem')).textContent ?? '';
+    expect(row).toContain(t.noMeet);
+    expect(row).not.toMatch(/\d{2}\.\d{2}\.\d{4}/);
   });
 
   it('shows the declined outcome and a task without names', async () => {

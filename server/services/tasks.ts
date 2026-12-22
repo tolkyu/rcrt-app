@@ -14,6 +14,11 @@ export function hasTaskScopes(auth: AuthContext): boolean {
   );
 }
 
+function requiredAt(row: TaskRow): string {
+  if (row.at === null) throw new Error('TASK_ROW_WITHOUT_DATE');
+  return row.at;
+}
+
 export function toTaskItem(row: TaskRow): TaskItem {
   const base = {
     applicationId: row.application_id,
@@ -22,12 +27,13 @@ export function toTaskItem(row: TaskRow): TaskItem {
     vacancyId: row.vacancy_id,
     vacancyTitle: row.vacancy_title,
     source: 'SYSTEM' as const,
-    at: row.at,
   };
   switch (row.kind) {
     case 'TL_DECISION':
       return {
         ...base,
+        at: requiredAt(row),
+        recruiterSummary: row.summary,
         kind: row.kind,
         overdue: row.overdue,
         recruiterName: row.person_name,
@@ -35,16 +41,27 @@ export function toTaskItem(row: TaskRow): TaskItem {
     case 'TL_RECORDED':
       return {
         ...base,
+        at: requiredAt(row),
         kind: row.kind,
         outcome: row.outcome ?? 'DECLINED',
         actorName: row.person_name,
       };
     case 'START_SCREENING':
-      return { ...base, kind: row.kind };
+      return { ...base, at: requiredAt(row), kind: row.kind };
     case 'HAND_OVER':
-      return { ...base, kind: row.kind, meetMissing: row.meet_missing ?? true };
+      return {
+        ...base,
+        at: row.at,
+        kind: row.kind,
+        meetMissing: row.meet_missing ?? true,
+      };
     case 'TL_SILENT':
-      return { ...base, kind: row.kind, teamLeadName: row.person_name };
+      return {
+        ...base,
+        at: requiredAt(row),
+        kind: row.kind,
+        teamLeadName: row.person_name,
+      };
   }
 }
 

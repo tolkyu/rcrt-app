@@ -410,6 +410,7 @@ describe('vacancy read paths cannot bypass the draft rule [D92]', () => {
     'server/repositories/candidate-card-application.ts',
     'server/repositories/candidate-history.ts',
     'server/repositories/dashboard-kpi.ts',
+    'server/repositories/tasks.ts',
     'server/repositories/user.ts',
     'server/repositories/vacancy-cancel-reason.ts',
     'server/repositories/vacancy-history.ts',

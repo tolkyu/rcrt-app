@@ -98,7 +98,10 @@ export function MyTasks() {
         <>
           <ul className="divide-border divide-y border-t">
             {items.slice(0, shown).map((item) => (
-              <MyTaskRow key={item.applicationId} item={item} />
+              <MyTaskRow
+                key={`${item.kind}:${item.applicationId}`}
+                item={item}
+              />
             ))}
           </ul>
           {items.length > shown && (

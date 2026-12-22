@@ -45,9 +45,12 @@ export function MyTaskRow({ item }: { item: TaskItem }) {
   const { icon: Icon, tint } = look(item);
   const candidate = item.candidateName ?? t('noName');
   const pair = t('pair', { candidate, vacancy: item.vacancyTitle });
-  const date = t(`date.${item.kind}`, {
-    date: format.dateTime(new Date(item.at), DATE_ONLY),
-  });
+  const date =
+    item.at === null
+      ? null
+      : t(`date.${item.kind}`, {
+          date: format.dateTime(new Date(item.at), DATE_ONLY),
+        });
   const overdue =
     item.kind === 'TL_SILENT' || (item.kind === 'TL_DECISION' && item.overdue);
   const title =
@@ -74,7 +77,7 @@ export function MyTaskRow({ item }: { item: TaskItem }) {
   return (
     <li>
       <Link
-        href={`/candidates/${item.candidateId}?application=${item.applicationId}`}
+        href={`/candidates/${item.candidateId}?app=${item.applicationId}`}
         className="hover:bg-surface-muted focus-visible:outline-ring flex min-h-14 items-center gap-3 px-4 py-3 transition-colors duration-120 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
       >
         <span
@@ -92,6 +95,11 @@ export function MyTaskRow({ item }: { item: TaskItem }) {
           <span className="text-muted-foreground truncate text-xs" title={pair}>
             {pair}
           </span>
+          {item.kind === 'TL_DECISION' && item.recruiterSummary && (
+            <span className="text-muted-foreground line-clamp-2 text-xs md:hidden">
+              {item.recruiterSummary}
+            </span>
+          )}
           {detail && (
             <span
               className={cn(

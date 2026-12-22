@@ -37,12 +37,15 @@ const LEAD: TaskItem[] = [
     kind: 'TL_DECISION',
     overdue: true,
     recruiterName: 'Олена Коваль',
+    recruiterSummary:
+      'Досвід у Facebook Ads три роки, готовий до відряджень, очікує 2500 доларів.',
   },
   {
     ...base(2),
     kind: 'TL_DECISION',
     overdue: false,
     recruiterName: 'Олена Коваль',
+    recruiterSummary: null,
     at: '2026-11-16T07:00:00.000Z',
   },
   {
@@ -160,7 +163,7 @@ test.describe('team lead', () => {
     await expect(rows.first()).toContainText(t.overdue);
     await expect(rows.first().getByRole('link')).toHaveAttribute(
       'href',
-      /^\/candidates\/11111111-0000-4000-8000-000000000001\?application=/,
+      /^\/candidates\/11111111-0000-4000-8000-000000000001\?app=/,
     );
     await expect(
       block(page).getByRole('heading', { name: 'Мої задачі (4)' }),

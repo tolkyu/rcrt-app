@@ -15,6 +15,7 @@ const row = (overrides: Partial<TaskRow>): TaskRow => ({
   outcome: null,
   person_name: null,
   meet_missing: null,
+  summary: null,
   total: 1,
   ...overrides,
 });
@@ -22,8 +23,22 @@ const row = (overrides: Partial<TaskRow>): TaskRow => ({
 describe('toTaskItem [UI-01]', () => {
   it.each([
     [
-      { kind: 'TL_DECISION', overdue: true, person_name: 'Олена' },
-      { kind: 'TL_DECISION', overdue: true, recruiterName: 'Олена' },
+      {
+        kind: 'TL_DECISION',
+        overdue: true,
+        person_name: 'Олена',
+        summary: 'Досвід три роки',
+      },
+      {
+        kind: 'TL_DECISION',
+        overdue: true,
+        recruiterName: 'Олена',
+        recruiterSummary: 'Досвід три роки',
+      },
+    ],
+    [
+      { kind: 'HAND_OVER', at: null, meet_missing: true },
+      { kind: 'HAND_OVER', at: null, meetMissing: true },
     ],
     [
       { kind: 'TL_RECORDED', outcome: 'DECLINED', person_name: 'Ірина' },

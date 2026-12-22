@@ -1,7 +1,9 @@
 import { eq, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { myTasksSchema, type MyTasks } from '../../lib/schemas/tasks';
 import * as schema from '../../server/db/schema';
+import { appendEvent } from '../../server/events';
 import { createRouteFactory } from '../../server/http/define-route';
 import { createApiRegistry } from '../../server/http/openapi';
 import { listMyTasks } from '../../server/services/tasks';
@@ -513,4 +515,111 @@ describe('GET /api/v1/me/tasks: size cap [PERF-02]', () => {
       expect(body?.total).toBe(99);
     });
   }, 60_000);
+});
+
+const NOTES = 'ЗАМІТКИ-СКРИНІНГУ-71ab';
+const SUMMARY = 'Резюме для тімліда: три роки у Facebook Ads';
+
+describe('GET /api/v1/me/tasks: review fixes [UI-01, PIPE-09, D196]', () => {
+  it('lists an application once for a user who is Team Lead and Head Recruiter, as the decision only', async () => {
+    await fixture.run(async (args) => {
+      const w = await world(args);
+      await args.ctx.db.insert(schema.userRole).values({
+        userId: w.teamLead.id,
+        role: 'HEAD_RECRUITER',
+        verticalId: w.verticalId,
+      });
+      const mine = await w.pending();
+      await at(args, THU);
+      const { body } = await tasksRoute(args, w.teamLead.identity)();
+      expect(kinds(body)).toEqual([['TL_DECISION', mine.id]]);
+      expect(body?.total).toBe(1);
+    });
+  });
+
+  it('shows the recruiter summary only to the Team Lead who may decide, and never the screening notes', async () => {
+    await fixture.run(async (args) => {
+      const w = await world(args);
+      const pending = await w.pending();
+      await appendEvent(args.ctx.db, args.ctx, {
+        type: 'interview.completed',
+        subjectType: 'application',
+        subjectId: pending.id,
+        verticalId: w.verticalId,
+        vacancyId: w.ownVacancy,
+        candidateId: pending.candidateId,
+        applicationId: pending.id,
+        payload: { kind: 'SCREENING', interviewId: randomUUID() },
+        pii: { screeningNotes: NOTES, tlSummary: SUMMARY },
+      });
+      await at(args, THU);
+      const lead = await tasksRoute(args, w.teamLead.identity)();
+      expect(lead.body?.items[0]).toMatchObject({
+        kind: 'TL_DECISION',
+        recruiterSummary: SUMMARY,
+      });
+      expect(lead.text).not.toContain(NOTES);
+      for (const person of [args, w.head, w.admin, w.otherTeamLead]) {
+        const response = await tasksRoute(
+          args,
+          'identity' in person ? person.identity : person,
+        )();
+        expect(response.text).not.toContain(SUMMARY);
+        expect(response.text).not.toContain(NOTES);
+        expect(response.text).not.toContain('recruiterSummary');
+      }
+    });
+  });
+
+  it('answers 401 MFA_REQUIRED for an Admin who has not passed the second factor', async () => {
+    await fixture.run(async (args) => {
+      const w = await world(args);
+      const admin = await addUser(args, 'ADMIN', null);
+      await w.pending();
+      await at(args, THU);
+      expect((await tasksRoute(args, admin.identity)()).status).toBe(401);
+    });
+  });
+
+  it('leaves out a merged candidate and keeps tasks of a vacancy on hold', async () => {
+    await fixture.run(async (args) => {
+      const w = await world(args);
+      const survivor = await addCandidate(args, {
+        verticalId: w.verticalId,
+        sourcerId: args.user.id,
+      });
+      const merged = await w.place('NEW');
+      await args.ctx.db
+        .update(schema.candidate)
+        .set({ mergedIntoId: survivor })
+        .where(eq(schema.candidate.id, merged.candidateId));
+      const held = await addVacancy(args, {
+        verticalId: w.verticalId,
+        positionId: (
+          await args.ctx.db.select().from(schema.position).limit(1)
+        )[0]!.id,
+        createdBy: w.head.id,
+        teamLeadId: w.teamLead.id,
+        status: 'ON_HOLD',
+      });
+      const onHold = await w.place('NEW', { vacancyId: held });
+      await at(args, TUE);
+      const { body } = await tasksRoute(args, args.identity)();
+      expect(kinds(body)).toEqual([['START_SCREENING', onHold.id]]);
+    });
+  });
+
+  it('gives a handover without a screening interview no date', async () => {
+    await fixture.run(async (args) => {
+      const w = await world(args);
+      await w.place('IN_WORK', { application: { maxStageReached: 2 } });
+      await at(args, TUE);
+      const { body } = await tasksRoute(args, args.identity)();
+      expect(body?.items[0]).toMatchObject({
+        kind: 'HAND_OVER',
+        at: null,
+        meetMissing: true,
+      });
+    });
+  });
 });

@@ -7,6 +7,8 @@ import {
   appUser,
   application,
   candidate,
+  entityEvent,
+  entityEventPii,
   interview,
   vacancy,
 } from '../db/schema';
@@ -31,11 +33,12 @@ const taskRowSchema = z.object({
   candidate_name: z.string().nullable(),
   vacancy_id: z.uuid(),
   vacancy_title: z.string(),
-  at: z.iso.datetime(),
+  at: z.iso.datetime().nullable(),
   overdue: z.boolean(),
   outcome: z.enum(['ACCEPTED', 'DECLINED']).nullable(),
   person_name: z.string().nullable(),
   meet_missing: z.boolean().nullable(),
+  summary: z.string().nullable(),
   total: z.number().int(),
 });
 export type TaskRow = z.output<typeof taskRowSchema>;
@@ -48,12 +51,15 @@ interface Arm {
   readonly outcome: SQL;
   readonly person: SQL;
   readonly meetMissing: SQL;
+  readonly summary: SQL;
   readonly joins: SQL;
   readonly where: SQL;
   readonly order: SQL;
 }
 
 const nullText = sql`null::text`;
+const SUMMARY_LIMIT = 500;
+const latestSummary = sql`(select left(${entityEventPii.data}->>'tlSummary', ${SUMMARY_LIMIT}) from ${entityEvent} join ${entityEventPii} on ${entityEventPii.eventId} = ${entityEvent.id} where ${entityEvent.applicationId} = ${application.id} and ${entityEvent.type} = 'interview.completed' order by ${entityEvent.occurredAt} desc, ${entityEvent.id} desc limit 1)`;
 
 function armSql(scopes: ApplicationTaskScopes, scope: SQL, arm: Arm): SQL {
   return sql`(select ${arm.kind}::text as kind, ${application.id} as application_id,
@@ -61,7 +67,7 @@ function armSql(scopes: ApplicationTaskScopes, scope: SQL, arm: Arm): SQL {
       ${application.vacancyId} as vacancy_id,
       (select ${vacancy.title} from ${vacancy} where ${vacancy.id} = ${application.vacancyId}) as vacancy_title,
       ${instantText(arm.at)} as at, ${arm.sortAt} as sort_at, ${arm.overdue} as overdue,
-      ${arm.outcome} as outcome, ${arm.person} as person_name, ${arm.meetMissing} as meet_missing
+      ${arm.outcome} as outcome, ${arm.person} as person_name, ${arm.meetMissing} as meet_missing, ${arm.summary} as summary
     from ${application}
     join ${candidate} on ${candidate.id} = ${application.candidateId}
     ${arm.joins}
@@ -91,6 +97,7 @@ export function taskArms(
         outcome: nullText,
         person: nameOf(sql`${application.ownerId}`),
         meetMissing: sql`null::boolean`,
+        summary: latestSummary,
         joins: noJoin,
         where: sql`${open('SUBMITTED_TO_TL')} and ${pending}`,
         order: sql`coalesce(${application.tlRemindOn} <= ${dates.today}::date, false) desc, ${submittedAt}, ${application.id}`,
@@ -103,6 +110,7 @@ export function taskArms(
         outcome: sql`case when ${application.tlDecision} = 'ACCEPTED' then 'ACCEPTED' else 'DECLINED' end`,
         person: nameOf(sql`${application.tlDecidedBy}`),
         meetMissing: sql`null::boolean`,
+        summary: nullText,
         joins: noJoin,
         where: sql`${application.tlDecidedBy} <> ${application.teamLeadId}
           and ${application.tlDecidedAt} >= (${dates.recordedFrom}::date::timestamp at time zone ${KYIV})`,
@@ -120,6 +128,7 @@ export function taskArms(
         outcome: nullText,
         person: nullText,
         meetMissing: sql`null::boolean`,
+        summary: nullText,
         joins: noJoin,
         where: open('NEW'),
         order: sql`${application.stageEnteredAt}, ${application.id}`,
@@ -133,12 +142,13 @@ export function taskArms(
         sql`${scopes.handOver} and ${application.ownerId} = ${me}`,
         {
           kind: 'HAND_OVER',
-          at: sql`coalesce(${interview.scheduledAt}, ${application.stageEnteredAt})`,
+          at: sql`${interview.scheduledAt}`,
           sortAt: sql`${application.stageEnteredAt}`,
           overdue: notOverdue,
           outcome: nullText,
           person: nullText,
           meetMissing: sql`(${interview.meetUrl} is null)`,
+          summary: nullText,
           joins: sql`left join ${interview} on ${interview.applicationId} = ${application.id}
             and ${interview.kind} = 'SCREENING' and ${interview.status} = 'SCHEDULED'`,
           where: open('IN_WORK'),
@@ -157,8 +167,10 @@ export function taskArms(
         outcome: nullText,
         person: nameOf(sql`${application.teamLeadId}`),
         meetMissing: sql`null::boolean`,
+        summary: nullText,
         joins: noJoin,
         where: sql`${open('SUBMITTED_TO_TL')} and ${pending}
+          and ${application.teamLeadId} is distinct from ${me}
           and ${application.tlEscalateOn} <= ${dates.today}::date`,
         order: sql`${application.tlEscalateOn}, ${application.id}`,
       }),
@@ -178,7 +190,7 @@ export async function listTaskRows(
   const rows =
     await db.execute(sql`select t.kind, t.application_id, t.candidate_id,
       t.candidate_name, t.vacancy_id, t.vacancy_title, t.at, t.overdue, t.outcome,
-      t.person_name, t.meet_missing, (count(*) over ())::integer as total
+      t.person_name, t.meet_missing, t.summary, (count(*) over ())::integer as total
     from (${sql.join(arms, sql` union all `)}) t
     order by t.overdue desc, t.sort_at, t.application_id
     limit ${TASK_LIST_CAP}`);
