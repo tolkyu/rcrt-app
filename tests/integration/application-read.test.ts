@@ -524,6 +524,7 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
       subState: 'TL_ACCEPTED',
       onBehalf: false,
     });
+    expect(accepted.decidedAt).toEqual(expect.any(String));
     expect(kinds(accepted)).toEqual([]);
     const behalf = await application(
       HEAD,
@@ -533,6 +534,7 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
     expect(await application(HEAD, fixtures.fresh!.application)).toMatchObject({
       subState: null,
       onBehalf: false,
+      decidedAt: null,
     });
   });
 

@@ -132,6 +132,11 @@
             "type": "boolean",
             "description": "The Team Lead decision was recorded by someone other than the Team Lead of the application."
           },
+          "decidedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the Team Lead decision was recorded; `null` until then."
+          },
           "meetLinkStored": {
             "type": "boolean",
             "description": "The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is never returned here."
@@ -310,7 +315,7 @@
           "tlSummary": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 2000,
+            "maxLength": 500,
             "description": "Summary for the Team Lead; kept only in the purgeable side row of the event."
           }
         },
@@ -998,6 +1003,11 @@
           "onBehalf": {
             "type": "boolean",
             "description": "The Team Lead decision was recorded by someone other than the Team Lead of the application."
+          },
+          "decidedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the Team Lead decision was recorded; `null` until then."
           },
           "meetLinkStored": {
             "type": "boolean",

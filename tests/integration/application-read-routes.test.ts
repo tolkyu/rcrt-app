@@ -160,6 +160,7 @@ describe('GET /applications/{id} over HTTP [CAND-04, VIS-02]', () => {
           'actions',
           'candidateId',
           'closedAt',
+          'decidedAt',
           'id',
           'meetLinkStored',
           'onBehalf',
