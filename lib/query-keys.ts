@@ -1,3 +1,4 @@
+import type { BoardFilters } from './application-board';
 import type { CandidateListFilters } from './candidate-filters';
 import type { HistoryFilter } from './candidate-history';
 import type { VacancyApplicationState } from './schemas/vacancy-application';
@@ -85,6 +86,11 @@ export const queryKeys = {
     ['candidates', 'search', { filters, qHash }] as const,
   candidateFilterOptions: () => ['candidates', 'filterOptions'] as const,
   globalSearchAll: () => ['global-search'] as const,
+  applicationsAll: () => ['applications'] as const,
+  applicationAll: () => ['application'] as const,
+  application: (id: string) => ['application', id.toLowerCase()] as const,
+  applicationBoard: (filters: BoardFilters) =>
+    ['applications', 'board', filters] as const,
   globalSearch: (qHash: string) => ['global-search', qHash] as const,
   candidateAll: () => ['candidate'] as const,
   candidate: (id: string) => ['candidate', id.toLowerCase()] as const,

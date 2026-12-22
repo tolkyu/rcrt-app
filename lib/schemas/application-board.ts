@@ -3,10 +3,10 @@ import {
   ACTIVE_APPLICATION_STAGES,
   APPLICATION_STAGES,
 } from '../candidate-options';
+import { BOARD_COUNT_CAP, BOARD_PAGE_SIZE } from '../application-board-options';
 import { PIPELINE_ACTIONS } from '../../server/domain/pipeline/transitions';
 
-export const BOARD_PAGE_SIZE = 20;
-export const BOARD_COUNT_CAP = 1000;
+export { BOARD_COUNT_CAP, BOARD_PAGE_SIZE };
 export const boardStageSchema = z.enum(ACTIVE_APPLICATION_STAGES);
 export const boardQuerySchema = z.strictObject({
   verticalId: z.uuid(),
