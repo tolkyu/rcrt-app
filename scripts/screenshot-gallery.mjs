@@ -2763,6 +2763,108 @@ const groups3 = [
       },
     ],
   },
+  {
+    screen: 'Дошка кандидатів: переміщення',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '312-recruiter-board-drag-allowed',
+        dir: 'phase-3',
+        heading: 'Перетягування на дозволений етап',
+        variants: ['desktop-light', 'desktop-dark'],
+      },
+      {
+        file: '312-recruiter-board-drag-forbidden',
+        dir: 'phase-3',
+        heading: 'Заборонена колонка з поясненням',
+        variants: ['desktop-light', 'desktop-dark'],
+      },
+      {
+        file: '312-recruiter-board-drop-dialog',
+        dir: 'phase-3',
+        heading: 'Вікно дії після перетягування',
+        variants: ['desktop-light', 'desktop-dark'],
+      },
+      {
+        file: '312-recruiter-board-keyboard-pickup',
+        dir: 'phase-3',
+        heading: 'Картку підхоплено з клавіатури',
+        variants: ['desktop-light', 'desktop-dark'],
+      },
+      {
+        file: '312-recruiter-board-move-sheet',
+        dir: 'phase-3',
+        heading: 'Меню «Перемістити до…» на телефоні',
+        variants: ['mobile-light', 'mobile-dark'],
+      },
+    ],
+  },
+  {
+    screen: 'Дошка кандидатів: ролі',
+    role: 'Рекрутинг, тімлід, HR, фінансист',
+    roles: ['Рекрутинг, тімлід, HR, фінансист'],
+    states: [
+      {
+        file: '312-head-board-cards',
+        dir: 'phase-3',
+        heading: 'Головний рекрутер: картки з тімлідом',
+      },
+      {
+        file: '312-tl-board-decisions',
+        dir: 'phase-3',
+        heading: 'Тімлід: рішення на картці',
+      },
+      {
+        file: '312-hr-board-late-columns',
+        dir: 'phase-3',
+        heading: 'HR: лише пізні етапи, без дій',
+      },
+      {
+        file: '312-finance-board-not-found',
+        dir: 'phase-3',
+        heading: 'Фінансист: сторінку не знайдено',
+      },
+    ],
+  },
+  {
+    screen: 'Дошка кандидатів: стани',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      {
+        file: '312-admin-board-full',
+        dir: 'phase-3',
+        heading: 'Довгі імена, порожні колонки, 1000+',
+      },
+      {
+        file: '312-admin-board-filtered-empty',
+        dir: 'phase-3',
+        heading: 'Нічого не знайдено за фільтрами',
+      },
+      {
+        file: '312-admin-board-empty',
+        dir: 'phase-3',
+        heading: 'У вертикалі ще немає кандидатур',
+      },
+      {
+        file: '312-admin-board-loading',
+        dir: 'phase-3',
+        heading: 'Завантаження',
+      },
+      {
+        file: '312-admin-board-error',
+        dir: 'phase-3',
+        heading: 'Помилка завантаження',
+      },
+      {
+        file: '312-admin-board-stale',
+        dir: 'phase-3',
+        heading: 'Не вдалося оновити',
+        variants: ['desktop-light', 'desktop-dark'],
+      },
+    ],
+  },
 ];
 
 const listed = {
@@ -2835,7 +2937,7 @@ const gallery = html('Hiring — фаза 1', [intro, ...sections].join('\n'));
 const gallery2 = html('Hiring — фаза 2', [intro2, ...sections2].join('\n'));
 const gallery3 = html(
   'Hiring — фаза 3',
-  `<p>Дії з заявкою на картці кандидата: взяти в роботу, передати тімліду, рішення тімліда, скасування відмови. Теми: світла й темна. Екрани: компʼютер 1440×900 і телефон 390×844.</p><p>Керівник рекрутингу може змінити тімліда до передачі активної заявки на його розгляд. Прибрати тімліда можна, коли активних заявок немає. Ширина екрана: 1440 px і 390 px; темна тема показана для діалогу.</p><p><a href="../phase-2/index.html">Галерея фази 2</a></p>${sections3.join('\n')}`,
+  `<p>Дошка кандидатів і дії з заявкою на картці кандидата: взяти в роботу, передати тімліду, рішення тімліда, скасування відмови. Теми: світла й темна. Екрани: компʼютер 1440×900 і телефон 390×844.</p><p>Керівник рекрутингу може змінити тімліда до передачі активної заявки на його розгляд. Прибрати тімліда можна, коли активних заявок немає. Ширина екрана: 1440 px і 390 px; темна тема показана для діалогу.</p><p><a href="../phase-2/index.html">Галерея фази 2</a></p>${sections3.join('\n')}`,
 );
 writeFileSync('screenshots/phase-1/index.html', gallery);
 mkdirSync('screenshots/phase-2', { recursive: true });
