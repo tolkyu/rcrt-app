@@ -18,8 +18,10 @@ import { UNDO_POLICY } from './application-transition';
 
 type Pipeline = Pick<
   CandidateCardApplication,
-  'subState' | 'onBehalf' | 'actions' | 'screening'
+  'subState' | 'onBehalf' | 'actions' | 'screening' | 'meetLinkStored'
 >;
+
+const LISTING_MEET_URL = 'listing';
 
 const screeningData = z.object({
   screeningNotes: z.string(),
@@ -37,7 +39,7 @@ function stateOf(app: CardApplicationRow): ApplicationState {
     teamLeadId: app.teamLeadId,
     vacancyTeamLeadId: app.vacancyTeamLeadId,
     tlDecision: app.tlDecision,
-    meetUrl: app.meetUrl,
+    meetUrl: LISTING_MEET_URL,
     undo:
       app.stage === 'REJECTED' && app.closedAt && app.closedBy
         ? {
@@ -116,6 +118,7 @@ export function presentPipeline(
   );
   return {
     subState,
+    meetLinkStored: app.meetLinkStored,
     onBehalf: app.tlDecidedBy !== null && app.tlDecidedBy !== app.teamLeadId,
     actions,
     ...(readsScreening(ctx.auth, app.maxStageReached)

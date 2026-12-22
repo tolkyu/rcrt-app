@@ -38,6 +38,7 @@ const application = (overrides: Record<string, unknown> = {}) =>
     canReject: true,
     canWithdraw: true,
     subState: null,
+    meetLinkStored: false,
     onBehalf: false,
     actions: [],
     stage: 'NEW',

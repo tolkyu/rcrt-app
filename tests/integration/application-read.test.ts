@@ -543,9 +543,15 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
     expect(
       kinds(await application(REC1, fixtures.inWork!.application)),
     ).toEqual(['REJECT', 'WITHDRAW', 'SUBMIT_TO_TL']);
+    const noLink = await application(REC1, fixtures.inWorkNoLink!.application);
+    expect(kinds(noLink)).toEqual(['REJECT', 'WITHDRAW', 'SUBMIT_TO_TL']);
+    expect(noLink.meetLinkStored).toBe(false);
+    const linked = await application(REC1, fixtures.inWork!.application);
+    expect(linked.meetLinkStored).toBe(true);
+    expect(JSON.stringify(linked)).not.toContain('meet.google.com');
     expect(
-      kinds(await application(REC1, fixtures.inWorkNoLink!.application)),
-    ).toEqual(['REJECT', 'WITHDRAW']);
+      (await application(ADMIN, fixtures.fresh!.application)).meetLinkStored,
+    ).toBe(false);
     const hold = await application(REC1, fixtures.onHold!.application);
     expect(kinds(hold)).toEqual(['REJECT', 'WITHDRAW']);
   });

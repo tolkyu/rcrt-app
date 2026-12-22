@@ -62,9 +62,9 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       vacancyStatus: vacancy.status,
       vacancyTeamLeadId: vacancy.teamLeadId,
       vacancyDeleted: sql<boolean>`${vacancy.deletedAt} is not null`,
-      meetUrl: sql<
-        string | null
-      >`case when ${application.stage} = 'IN_WORK' then (select i.meet_url from ${interview} i where i.application_id = ${application.id} and i.kind = 'SCREENING' and i.status = 'SCHEDULED' limit 1) end`,
+      meetLinkStored: scopes.screening
+        ? sql<boolean>`coalesce((select i.meet_url is not null from ${interview} i where i.application_id = ${application.id} and i.kind = 'SCREENING' order by (i.status = 'SCHEDULED') desc, i.scheduled_at desc, i.id desc limit 1), false)`
+        : sql<boolean>`false`,
       activeInGroup: sql<boolean>`case when ${application.stage} = 'REJECTED' and ${application.positionId} is not null then exists (select 1 from ${application} ag where ag.candidate_id = ${application.candidateId} and ag.position_id = ${application.positionId} and ag.id <> ${application.id} and ag.deleted_at is null and ag.stage in (${activeStages})) else false end`,
       can: {
         moveInWork: can(pipeline.moveInWork),

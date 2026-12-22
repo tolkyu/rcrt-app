@@ -100,6 +100,7 @@ const application = (n: number, stage: string, number: string) => ({
   canReject: false,
   canWithdraw: false,
   subState: null,
+  meetLinkStored: false,
   onBehalf: false,
   actions: [],
   stageEnteredAt: '2026-11-01T09:00:00.000Z',
