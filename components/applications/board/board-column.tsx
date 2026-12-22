@@ -83,7 +83,8 @@ export function BoardColumnView({
         'bg-surface-muted flex min-w-0 flex-col gap-2 rounded-xl p-2 md:w-76 md:shrink-0 md:self-start',
         hidden && 'max-md:hidden',
         drop === 'allowed' && 'outline-brand outline-2 outline-dashed',
-        drop === 'forbidden' && 'cursor-not-allowed opacity-50',
+        drop === 'forbidden' &&
+          'cursor-not-allowed [&>*:not([data-board-reason])]:opacity-50',
       )}
     >
       <h2
@@ -115,6 +116,7 @@ export function BoardColumnView({
       {reason && (
         <p
           aria-hidden="true"
+          data-board-reason
           className="bg-warning-subtle text-warning-text rounded-lg px-3 py-2 text-xs"
         >
           {reason}

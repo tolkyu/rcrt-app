@@ -86,13 +86,13 @@ async function armDrag(page: Page, item: Seeded) {
 }
 
 async function hopRight(page: Page) {
-  await expect(page.locator('[id^="DndLiveRegion"]')).toContainText(
-    board.dnd.pickup.split(' ')[0]!,
-  );
-  await page.keyboard.press('ArrowRight');
-  await expect(page.locator('[id^="DndLiveRegion"]')).toContainText(
-    copy.actions.start,
-  );
+  const live = page.locator('[id^="DndLiveRegion"]');
+  await expect(live).toContainText(board.dnd.pickup.split(' ')[0]!);
+  await expect(async () => {
+    if (!(await live.textContent())?.includes(copy.actions.start))
+      await page.keyboard.press('ArrowRight');
+    await expect(live).toContainText(copy.actions.start, { timeout: 1_000 });
+  }).toPass();
 }
 
 async function dragOver(page: Page, item: Seeded, stage: keyof typeof stages) {
@@ -101,7 +101,9 @@ async function dragOver(page: Page, item: Seeded, stage: keyof typeof stages) {
   await page.mouse.move(from.x + 20, from.y + 8);
   await page.mouse.down();
   await page.mouse.move(from.x + 40, from.y + 18, { steps: 4 });
-  await page.mouse.move(to.x + to.width / 2, to.y + 60, { steps: 12 });
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height - 12, {
+    steps: 12,
+  });
 }
 
 async function shot(
@@ -654,38 +656,44 @@ test.describe('board states', () => {
     });
     await page.unroute(BOARD_API);
 
-    const crypto = await page.request.get('/api/v1/verticals');
+    const verticals = await page.request.get('/api/v1/verticals');
     const other = (
-      (await crypto.json()) as { items: { id: string; name: string }[] }
+      (await verticals.json()) as { items: { id: string; name: string }[] }
     ).items.find((item) => item.name === 'Крипто')!;
-    await page.route(BOARD_API, async () => {});
-    await openHydrated(page, '/candidates/board');
-    await page
-      .getByRole('combobox', { name: board.vertical })
-      .filter({ visible: true })
-      .click();
-    await page.getByRole('option', { name: other.name }).click();
-    await expect(page).toHaveURL(new RegExp(`vertical=${other.id}`));
-    await expect(page.locator('[data-board-column]')).toHaveCount(0);
-    await forEachTheme(page, async (theme) => {
-      await captureScreen(
-        page,
-        info,
-        `312-admin-board-loading-${viewportOf(info)}-${theme}.png`,
-        'phase-3',
-        { deviceViewport: true },
+    const switchVertical = async () => {
+      await openHydrated(page, '/candidates/board');
+      await page
+        .getByRole('combobox', { name: board.vertical })
+        .filter({ visible: true })
+        .click();
+      await page.getByRole('option', { name: other.name }).click();
+      await expect(page).toHaveURL(new RegExp(`vertical=${other.id}`));
+    };
+    await shot(page, info, 'admin', 'loading', async () => {
+      await page.unroute(BOARD_API);
+      await page.route(BOARD_API, (route) =>
+        route.request().url().includes(other.id)
+          ? new Promise<void>(() => undefined)
+          : route.continue(),
       );
+      await switchVertical();
+      await expect(page.locator('[data-board-column]')).toHaveCount(0);
     });
-
-    await page.unroute(BOARD_API);
-    await page.route(BOARD_API, (route) =>
-      route.fulfill({ status: 500, json: { error: { code: 'INTERNAL' } } }),
-    );
     await shot(page, info, 'admin', 'error', async () => {
-      await openHydrated(page, `/candidates/board?vertical=${other.id}`);
+      await page.unroute(BOARD_API);
+      await page.route(BOARD_API, (route) =>
+        route.request().url().includes(other.id)
+          ? route.fulfill({
+              status: 500,
+              json: { error: { code: 'INTERNAL' } },
+            })
+          : route.continue(),
+      );
+      await switchVertical();
       await expect(
         page.getByRole('button', { name: messages.common.retry }),
       ).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator('[data-board-column]')).toHaveCount(0);
     });
 
     if (viewportOf(info) !== 'desktop') return;
@@ -699,9 +707,11 @@ test.describe('board states', () => {
         route.fulfill({ status: 500, json: { error: { code: 'INTERNAL' } } }),
       );
       await page.getByRole('button', { name: board.refresh }).click();
-      await expect(page.getByRole('alert').first()).toBeVisible({
-        timeout: 30_000,
-      });
+      await expect(
+        page
+          .getByRole('alert')
+          .filter({ hasText: board.staleBanner.split('.')[0]! }),
+      ).toBeVisible({ timeout: 30_000 });
     });
   });
 });
