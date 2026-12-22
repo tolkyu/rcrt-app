@@ -12,6 +12,7 @@
 - Separate security review at `03ffa722` approved with no blocking findings. Position guard authority: PRD VAC-08 and owner decision D134 (2026-11-24/Q-196): «From Phase 3: allowed only while the vacancy has no active applications.» Null-to-Team-Lead, including after removal, retains `vacancy.team_lead_assigned` and «Тімліда призначено»; replacement/removal uses the new vacancy changed event. The application TL event remains outside candidate history under the explicit S7 ownership decision.
 - New API errors (all HTTP 409, documented in OpenAPI): `POSITION_CHANGE_BLOCKED` — actual published-position change with active applications (D134); `TEAM_LEAD_CHANGE_BLOCKED` — active SUBMITTED_TO_TL-or-later application (D189); `TEAM_LEAD_REMOVE_BLOCKED` — removal with any active application (D189). Existing authz/eligibility/status/version codes retain their behavior.
 - Gaps: PR 92/main integration pending; one mobile capture completeness rerun awaits a new window. Nonblocking UX follow-up: the existing «Оберіть тімліда» hint can be clearer when the current TL is preselected. No physical-device safe-area/keyboard/gesture claim, no new dedicated late-success-after-unmount test. Full hosted CI remains the coordinator's PR gate.
+
 ## Copy D195 - 2026-12-21
 
 - Owner approved the seven Phase 2 copy proposals (D195). Network, rate-limit, MFA-for-action and window-failure texts are unified in `messages/uk.json`; the sign-in MFA screen and messages that say what was not saved keep their wording.

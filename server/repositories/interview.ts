@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import type { DbExecutor } from '../db';
 import { interview } from '../db/schema';
 
@@ -67,6 +67,76 @@ export async function completeScreening(
       updatedAt: change.now,
     })
     .where(and(eq(interview.id, change.id), eq(interview.status, 'SCHEDULED')))
+    .returning({ id: interview.id });
+  return row?.id ?? null;
+}
+
+export async function cancelOpenScreening(
+  db: DbExecutor,
+  change: { readonly applicationId: string; readonly now: Date },
+) {
+  const [row] = await db
+    .update(interview)
+    .set({
+      status: 'CANCELLED',
+      cancelledAt: change.now,
+      updatedAt: change.now,
+    })
+    .where(
+      and(
+        eq(interview.applicationId, change.applicationId),
+        eq(interview.kind, 'SCREENING'),
+        eq(interview.status, 'SCHEDULED'),
+      ),
+    )
+    .returning({ id: interview.id });
+  return row?.id ?? null;
+}
+
+export async function reopenCompletedScreening(
+  db: DbExecutor,
+  change: { readonly applicationId: string; readonly now: Date },
+) {
+  const [latest] = await db
+    .select({ id: interview.id })
+    .from(interview)
+    .where(
+      and(
+        eq(interview.applicationId, change.applicationId),
+        eq(interview.kind, 'SCREENING'),
+        eq(interview.status, 'COMPLETED'),
+      ),
+    )
+    .orderBy(desc(interview.completedAt), desc(interview.id))
+    .limit(1);
+  if (!latest) return null;
+  const [row] = await db
+    .update(interview)
+    .set({ status: 'SCHEDULED', completedAt: null, updatedAt: change.now })
+    .where(and(eq(interview.id, latest.id), eq(interview.status, 'COMPLETED')))
+    .returning({ id: interview.id });
+  return row?.id ?? null;
+}
+
+export async function restoreCancelledScreening(
+  db: DbExecutor,
+  change: {
+    readonly applicationId: string;
+    readonly cancelledAt: Date;
+    readonly now: Date;
+  },
+) {
+  const [row] = await db
+    .update(interview)
+    .set({ status: 'SCHEDULED', cancelledAt: null, updatedAt: change.now })
+    .where(
+      and(
+        eq(interview.applicationId, change.applicationId),
+        eq(interview.kind, 'SCREENING'),
+        eq(interview.status, 'CANCELLED'),
+        eq(interview.cancelledAt, change.cancelledAt),
+      ),
+    )
     .returning({ id: interview.id });
   return row?.id ?? null;
 }

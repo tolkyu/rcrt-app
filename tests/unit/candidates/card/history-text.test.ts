@@ -44,6 +44,11 @@ const sentences = [
   ['candidate.photo_set', 'Оновлено фото кандидата'],
   ['candidate.photo_removed', 'Видалено фото кандидата'],
   ['application.owner_reassigned', 'Змінено відповідального за кандидатуру'],
+  ['interview.scheduled', 'Заплановано співбесіду'],
+  ['interview.completed', 'Співбесіду проведено'],
+  ['application.tl_accepted', 'Тімлід прийняв кандидата'],
+  ['application.handed_over', 'Відмову тімліда передано далі'],
+  ['application.handover_revoked', 'Передачу відмови скасовано'],
 ] satisfies readonly (readonly [HistoryEventType, string])[];
 
 describe('projected history sentences with real Ukrainian translations', () => {
@@ -78,6 +83,45 @@ describe('projected history sentences with real Ukrainian translations', () => {
         t,
       ),
     ).toBe('Змінено етап: Поліграф → Відмова');
+  });
+  it.each([
+    [{ via: 'START_SCREENING' }, 'Розпочато скринінг'],
+    [{ via: 'SUBMIT_TO_TL' }, 'Передано тімліду'],
+    [{ via: 'TL_DECLINE' }, 'Тімлід відхилив кандидата'],
+    [
+      { via: 'TL_DECLINE', onBehalf: true },
+      'Відмову тімліда зафіксовано за нього',
+    ],
+    [{ via: 'MOVE_BACK' }, 'Повернуто в роботу рекрутера'],
+    [{ via: 'UNDO_REJECT', window: '7D' }, 'Відмову скасовано, етап: Поліграф'],
+  ])('words the pipeline step %j', (extra, expected) => {
+    const text = describeHistoryEvent(
+      event('application.stage_changed', {
+        from: 'REJECTED',
+        to: 'POLYGRAPH',
+        reasonCode: 'SALARY_MISMATCH',
+        ...extra,
+      }),
+      t,
+    );
+    expect(text).toBe(expected);
+    expect(text).not.toContain('SALARY_MISMATCH');
+  });
+  it.each([
+    ['interview.scheduled', 'Заплановано скринінг'],
+    ['interview.completed', 'Скринінг проведено'],
+  ] as const)('%s names the screening', (type, expected) => {
+    expect(describeHistoryEvent(event(type, { kind: 'SCREENING' }), t)).toBe(
+      expected,
+    );
+  });
+  it.each([
+    [true, 'Прийняття тімлідом зафіксовано за нього'],
+    [false, 'Тімлід прийняв кандидата'],
+  ])('tl_accepted onBehalf=%s', (onBehalf, expected) => {
+    expect(
+      describeHistoryEvent(event('application.tl_accepted', { onBehalf }), t),
+    ).toBe(expected);
   });
   it.each(APPLICATION_STAGES)('supports actual supplied stage %s', (stage) => {
     const text = describeHistoryEvent(

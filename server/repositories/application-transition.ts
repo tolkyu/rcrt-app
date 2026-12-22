@@ -16,6 +16,9 @@ export type ApplicationTransitionColumns = Partial<
     | 'tlEscalateOn'
     | 'submittedAt'
     | 'closedFromStage'
+    | 'closedAt'
+    | 'closedBy'
+    | 'closedReasonCode'
     | 'handoverDueAt'
     | 'handoverAt'
   >
@@ -56,6 +59,7 @@ export async function lockApplicationForTransition(
       closedBy: application.closedBy,
       closedFromStage: application.closedFromStage,
       closedReasonCode: application.closedReasonCode,
+      tlRejectedAt: application.tlRejectedAt,
       handoverDueAt: application.handoverDueAt,
       handoverAt: application.handoverAt,
       routed: application.routed,

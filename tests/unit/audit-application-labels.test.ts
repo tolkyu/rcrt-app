@@ -30,6 +30,7 @@ describe('audit viewer labels for application actions [AUD, STORY-CAND-03-1]', (
       'application.owner_reassigned',
       'application.stage_changed',
       'application.team_lead_changed',
+      'application.tl_accepted',
     ]);
   });
 

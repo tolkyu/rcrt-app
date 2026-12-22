@@ -295,6 +295,32 @@ describe('machine guards and actor identity [PIPE-01, PIPE-10, D178, D194]', () 
     ).toEqual({ ok: false, code: 'VACANCY_NOT_OPEN' });
   });
 
+  it('refuses to restore Team Lead stage without a Team Lead on the vacancy, but restores earlier stages', () => {
+    const closed = state('REJECTED');
+    if (closed.undo === null) throw new Error('Expected close facts');
+    expect(
+      plan({ ...closed, vacancyTeamLeadId: null }, 'UNDO_REJECT', context()),
+    ).toEqual({ ok: false, code: 'VACANCY_HAS_NO_TEAM_LEAD' });
+    expect(
+      plan(
+        {
+          ...closed,
+          vacancyTeamLeadId: null,
+          undo: { ...closed.undo, closedFromStage: 'IN_WORK' },
+        },
+        'UNDO_REJECT',
+        context(),
+      ),
+    ).toMatchObject({ ok: true, to: 'IN_WORK' });
+  });
+
+  it('allows undo while the vacancy is open, on hold or filled', () => {
+    for (const vacancyStatus of ['OPEN', 'ON_HOLD', 'FILLED'] as const)
+      expect(
+        plan({ ...state('REJECTED'), vacancyStatus }, 'UNDO_REJECT', context()),
+      ).toMatchObject({ ok: true, to: 'SUBMITTED_TO_TL' });
+  });
+
   it('uses the decider path without the seven-day grant and propagates undo refusals', () => {
     const closed: ApplicationState = {
       ...state('REJECTED'),

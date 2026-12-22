@@ -180,6 +180,10 @@ describe('Team Lead locks [D189, ADR024 5.2]', () => {
           await tx.execute(
             sql`select id from app.candidate where id=${w.loserId} for no key update`,
           );
+          if (operation === 'close')
+            await tx.execute(
+              sql`select id from app.vacancy where id=${w.vacancyId} for share`,
+            );
           await tx.execute(
             sql`select id from app.application where id=${created.id} for update`,
           );
@@ -209,7 +213,7 @@ describe('Team Lead locks [D189, ADR024 5.2]', () => {
             );
         },
         () => set(w),
-        'for update',
+        operation === 'close' ? 'for no key update' : 'for update',
       );
       const [stored] = await db
         .select()
@@ -286,7 +290,7 @@ describe('Team Lead locks [D189, ADR024 5.2]', () => {
                   randomUUID(),
                 ),
           ),
-        'for update',
+        operation === 'close' ? 'for share' : 'for update',
       );
       expect(refusal).toEqual({ status: 409, code: 'STALE_STATE' });
       const [stored] = await db
