@@ -1,4 +1,5 @@
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import {
@@ -18,6 +19,8 @@ import {
   interview,
 } from '../db/schema';
 import type { ApplicationCursorPosition } from '../security/candidate-cursor';
+
+const teamLead = alias(appUser, 'board_team_lead');
 
 export const BOARD_WRITE_PERMISSIONS = [
   'application.move.in_work',
@@ -42,6 +45,8 @@ const rowSchema = z.object({
   vacancyTeamLeadId: z.string().nullable(),
   vacancyStatus: z.enum(['DRAFT', 'OPEN', 'ON_HOLD', 'FILLED', 'CANCELLED']),
   meetUrl: z.string().nullable(),
+  screeningAt: z.string().nullable(),
+  teamLeadName: z.string().nullable(),
   permissions: z.array(z.enum(BOARD_WRITE_PERMISSIONS)),
 });
 export const boardRowsSchema = z.array(
@@ -120,7 +125,9 @@ export function boardStatement(args: BoardRead): SQL {
         'stageEnteredAt', to_char(${application.stageEnteredAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
         'tlDecision', ${application.tlDecision}, 'teamLeadId', ${application.teamLeadId},
         'vacancyTeamLeadId', ${vacancy.teamLeadId}, 'vacancyStatus', ${vacancy.status},
-        'meetUrl', (select ${interview.meetUrl} from ${interview} where ${interview.applicationId} = ${application.id} and ${interview.kind} = 'SCREENING' order by ${interview.scheduledAt} desc, ${interview.id} desc limit 1),
+        'meetUrl', (select ${interview.meetUrl} from ${interview} where ${interview.applicationId} = ${application.id} and ${interview.kind} = 'SCREENING' order by (${interview.status} = 'SCHEDULED') desc, ${interview.scheduledAt} desc, ${interview.id} desc limit 1),
+        'screeningAt', (select to_char(${interview.scheduledAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') from ${interview} where ${interview.applicationId} = ${application.id} and ${interview.kind} = 'SCREENING' and ${application.stage} = 'IN_WORK' order by (${interview.status} = 'SCHEDULED') desc, ${interview.scheduledAt} desc, ${interview.id} desc limit 1),
+        'teamLeadName', (select ${teamLead.fullName} from ${teamLead} where ${teamLead.id} = case when ${application.stage} = 'IN_WORK' then ${vacancy.teamLeadId} when ${application.stage} = 'SUBMITTED_TO_TL' and ${application.tlDecision} = 'PENDING' then ${application.teamLeadId} end),
         'permissions', to_jsonb(array_remove(array[${sql.join(writes, sql`, `)}]::text[], null))
       ) as row
       from (select * from (${page}) pages order by sort_at desc, id desc limit ${BOARD_PAGE_SIZE + 1}) picked

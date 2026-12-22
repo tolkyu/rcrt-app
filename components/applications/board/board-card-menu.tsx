@@ -13,6 +13,7 @@ import {
 import { cardMenuPlan } from '@/lib/application-board';
 import type { BoardCard } from '@/lib/schemas/application-board';
 import type { OpenBoardAction } from './board-types';
+import { useDropReason } from './use-drop-reason';
 
 const loadSheet = () =>
   import('@/components/ui/row-actions-sheet').then((module) => ({
@@ -67,6 +68,7 @@ export default function BoardCardMenu({
   const t = useTranslations('candidates.board');
   const tStages = useTranslations('candidates.stages');
   const tClose = useTranslations('candidates.close');
+  const dropReason = useDropReason();
   const [pending, setPending] = useState<string | null>(null);
 
   const run =
@@ -90,7 +92,7 @@ export default function BoardCardMenu({
       return {
         id,
         label: tStages(target.stage),
-        disabledReason: t(`drop.${target.reason}`),
+        disabledReason: dropReason(target.reason),
         onSelect: () => undefined,
       };
     const { move } = target;

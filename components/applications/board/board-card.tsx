@@ -43,6 +43,19 @@ export function BoardCardBody({ card, now }: { card: BoardCard; now: Date }) {
   const name = card.candidate.fullName ?? t('unnamed');
   const subState = subStateKey(card);
   const days = daysInStage(card.stageEnteredAt, now);
+  const vacancy = t('vacancy', {
+    number: formatBoardVacancyNumber(card.vacancy.number),
+    title: card.vacancy.title,
+  });
+  const vacancyLine = card.teamLeadName
+    ? t('teamLead', { vacancy, teamLead: card.teamLeadName })
+    : vacancy;
+  const stateLine =
+    card.stage === 'IN_WORK' && card.screeningAt
+      ? t('screening', { at: new Date(card.screeningAt) })
+      : subState
+        ? tState(subState)
+        : null;
   return (
     <>
       <span className="flex items-start gap-2 pr-10">
@@ -55,17 +68,14 @@ export function BoardCardBody({ card, now }: { card: BoardCard; now: Date }) {
         </span>
       </span>
       <span
-        title={card.vacancy.title}
+        title={vacancyLine}
         className="text-muted-foreground block truncate text-xs"
       >
-        {t('vacancy', {
-          number: formatBoardVacancyNumber(card.vacancy.number),
-          title: card.vacancy.title,
-        })}
+        {vacancyLine}
       </span>
-      {subState && (
+      {stateLine && (
         <span className="text-foreground block truncate text-xs">
-          {tState(subState)}
+          {stateLine}
         </span>
       )}
       <span className="text-muted-foreground flex items-center gap-2 text-xs">

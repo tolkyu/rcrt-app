@@ -22,6 +22,7 @@ import type {
   BoardStage,
 } from '@/lib/schemas/application-board';
 import { BoardCardBody } from './board-card';
+import { useDropReason } from './use-drop-reason';
 import type { ColumnDrop } from './board-column';
 import type {
   BoardDndLabels,
@@ -46,6 +47,7 @@ export function useBoardDnd({
   const tStages = useTranslations('candidates.stages');
   const tActions = useTranslations('applications.pipeline.actions');
   const tMenu = useTranslations('applications.pipeline.menu');
+  const dropReason = useDropReason();
   const [Dnd, setDnd] = useState<ComponentType<BoardDndProps> | null>(null);
   const [drag, setDrag] = useState<BoardDragState | null>(null);
   const requested = useRef(false);
@@ -108,7 +110,7 @@ export function useBoardDnd({
             })
           : t('dnd.overForbidden', {
               stage: tStages(stage),
-              reason: verdict.reason ? t(`drop.${verdict.reason}`) : '',
+              reason: verdict.reason ? dropReason(verdict.reason) : '',
             });
       },
       drop: (id, stage) => {
@@ -121,7 +123,7 @@ export function useBoardDnd({
       },
       cancel,
     };
-  }, [board, t, tStages, tActions, tMenu]);
+  }, [board, dropReason, t, tStages, tActions, tMenu]);
 
   const dragged = drag ? findBoardCard(board, drag.cardId) : undefined;
   const dropFor = (stage: BoardStage): ColumnDrop => {
@@ -132,7 +134,7 @@ export function useBoardDnd({
     if (!dragged || drag?.over !== stage) return null;
     const verdict = dropVerdict(dragged, stage);
     return !verdict.allowed && verdict.reason
-      ? t(`drop.${verdict.reason}`)
+      ? dropReason(verdict.reason)
       : null;
   };
 

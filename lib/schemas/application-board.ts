@@ -4,6 +4,7 @@ import {
   APPLICATION_STAGES,
 } from '../candidate-options';
 import { BOARD_COUNT_CAP, BOARD_PAGE_SIZE } from '../application-board-options';
+import { blockedActionSchema } from './candidate-card';
 import { PIPELINE_ACTIONS } from '../../server/domain/pipeline/transitions';
 
 export { BOARD_COUNT_CAP, BOARD_PAGE_SIZE };
@@ -45,6 +46,9 @@ export const boardCardSchema = z.strictObject({
   stageEnteredAt: z.iso.datetime(),
   tlDecision: z.enum(['PENDING', 'ACCEPTED']).nullable(),
   isOwner: z.boolean(),
+  teamLeadName: z.string().nullable(),
+  screeningAt: z.iso.datetime().nullable(),
+  blocked: z.array(blockedActionSchema),
   actions: z.array(
     z.strictObject({
       action: z.enum(PIPELINE_ACTIONS),

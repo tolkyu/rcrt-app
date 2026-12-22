@@ -44,6 +44,9 @@ const card = (overrides: Partial<BoardCard> = {}): BoardCard => ({
   stageEnteredAt: '2026-11-13T09:00:00.000Z',
   tlDecision: null,
   isOwner: true,
+  teamLeadName: null,
+  screeningAt: null,
+  blocked: [],
   actions: [],
   ...overrides,
 });
@@ -210,10 +213,38 @@ describe('dropVerdict', () => {
     ],
     ['NEW to IN_WORK when not listed, owner', card(), 'IN_WORK', null],
     [
-      'NEW to IN_WORK when not listed, other recruiter',
-      card({ isOwner: false }),
+      'NEW to IN_WORK, vacancy on hold',
+      card({
+        blocked: [{ action: 'START_SCREENING', reason: 'VACANCY_ON_HOLD' }],
+      }),
+      'IN_WORK',
+      'onHold',
+    ],
+    [
+      'NEW to IN_WORK, vacancy closed',
+      card({
+        blocked: [{ action: 'START_SCREENING', reason: 'VACANCY_CLOSED' }],
+      }),
+      'IN_WORK',
+      'notOpen',
+    ],
+    [
+      'NEW to IN_WORK, other recruiter',
+      card({
+        isOwner: false,
+        blocked: [{ action: 'START_SCREENING', reason: 'OTHER_OWNER' }],
+      }),
       'IN_WORK',
       'otherOwner',
+    ],
+    [
+      'IN_WORK to SUBMITTED without a Team Lead',
+      card({
+        stage: 'IN_WORK',
+        blocked: [{ action: 'SUBMIT_TO_TL', reason: 'NO_TEAM_LEAD' }],
+      }),
+      'SUBMITTED_TO_TL',
+      'noTeamLead',
     ],
     [
       'NEW to SUBMITTED skips a stage',
