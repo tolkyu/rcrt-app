@@ -1,0 +1,242 @@
+import { or } from 'drizzle-orm';
+import { APPLICATION_STAGES } from '../../lib/candidate-options';
+import {
+  idempotencyKeySchema,
+  IDEMPOTENCY_TTL_MS,
+} from '../../lib/idempotency';
+import type { ApplicationDto } from '../../lib/schemas/application';
+import { writeAudit } from '../audit';
+import { hasAnyGrant, requirePermission } from '../authz/can';
+import {
+  applicationReadWhere,
+  applicationWriteWhere,
+  type ApplicationWritePermission,
+} from '../authz/candidate-scope';
+import type { Stage } from '../authz/types';
+import type { RequestContext } from '../context/request-context';
+import type { DbExecutor } from '../db';
+import {
+  plan as planTransition,
+  type ApplicationState,
+  type TransitionPlan,
+} from '../domain/pipeline/machine';
+import type { PipelineAction } from '../domain/pipeline/transitions';
+import { appendEvent, emitChange, type STAGE_CHANGE_VIA } from '../events';
+import {
+  ConflictError,
+  ForbiddenError,
+  InvalidTransitionError,
+  NotFoundError,
+} from '../http/errors';
+import {
+  findReadableApplication,
+  lockCandidateRow,
+  lockVacancyForTransition,
+  touchCandidateActivity,
+} from '../repositories/application';
+import {
+  findApplicationRefs,
+  lockApplicationForTransition,
+  transitionApplicationRow,
+  type ApplicationTransitionColumns,
+  type LockedApplication,
+} from '../repositories/application-transition';
+import { claimIdempotencyKey } from '../repositories/idempotency';
+import { moveStageCount } from '../repositories/vacancy-stage-count';
+import { requestHash } from '../security/idempotency';
+import { toApplicationDto } from './shared/application-dto';
+import { consumeCandidateWriteLimit } from './shared/candidate-write';
+import { lockAuthors } from './shared/lock-authors';
+
+export const UNDO_POLICY = {
+  deciderGraceMs: 2000,
+  headRecruiterDays: 7,
+} as const;
+
+export interface TransitionVacancy {
+  readonly status: ApplicationState['vacancyStatus'];
+  readonly teamLeadId: string | null;
+  readonly deleted: boolean;
+}
+
+export interface TransitionStep<P> {
+  readonly locked: LockedApplication;
+  readonly vacancy: TransitionVacancy;
+  readonly prepared: P;
+  readonly to: Stage;
+  readonly now: Date;
+}
+
+export interface TransitionPreparation {
+  readonly state: Partial<ApplicationState>;
+}
+
+export interface TransitionDefinition<
+  B extends { readonly expectedVersion: number },
+  P extends TransitionPreparation,
+> {
+  readonly action: PipelineAction;
+  readonly operation: string;
+  readonly permissions: readonly [
+    ApplicationWritePermission,
+    ...ApplicationWritePermission[],
+  ];
+  readonly via: (typeof STAGE_CHANGE_VIA)[number];
+  readonly body: B;
+  readonly prepare: (
+    tx: DbExecutor,
+    locked: LockedApplication,
+    now: Date,
+  ) => Promise<P>;
+  readonly columns: (step: TransitionStep<P>) => ApplicationTransitionColumns;
+  readonly afterWrite: (
+    tx: DbExecutor,
+    ctx: RequestContext,
+    step: TransitionStep<P>,
+  ) => Promise<void>;
+}
+
+function refuse(code: Extract<TransitionPlan, { ok: false }>['code']): never {
+  if (code === 'FORBIDDEN') throw new ForbiddenError();
+  if (code === 'INVALID_TRANSITION') throw new InvalidTransitionError(code);
+  throw new ConflictError(code);
+}
+
+const PROGRESS_STAGES = 8;
+
+const rank = (stage: Stage) => {
+  const index = APPLICATION_STAGES.indexOf(stage);
+  return index < PROGRESS_STAGES ? index + 1 : 0;
+};
+
+export async function applyTransition<
+  B extends { readonly expectedVersion: number },
+  P extends TransitionPreparation,
+>(
+  ctx: RequestContext,
+  applicationId: string,
+  rawKey: string,
+  definition: TransitionDefinition<B, P>,
+): Promise<ApplicationDto> {
+  requirePermission(ctx.auth, 'application.read');
+  if (!definition.permissions.some((code) => hasAnyGrant(ctx.auth, code)))
+    throw new ForbiddenError();
+  const key = idempotencyKeySchema.parse(rawKey);
+  const hash = requestHash({ applicationId, ...definition.body });
+  const now = ctx.clock.now();
+  await consumeCandidateWriteLimit(ctx, now);
+
+  return ctx.db.transaction(async (tx) => {
+    const claim = await claimIdempotencyKey(tx, {
+      userId: ctx.auth.userId,
+      operation: definition.operation,
+      key,
+      requestHash: hash,
+      resourceId: applicationId,
+      now,
+      expiredBefore: new Date(now.getTime() - IDEMPOTENCY_TTL_MS),
+    });
+    const { auth } = await lockAuthors(ctx, tx, []);
+    const readable = applicationReadWhere(auth);
+    if (claim.replayed) {
+      if (claim.requestHash !== hash)
+        throw new ConflictError('IDEMPOTENCY_KEY_REUSED');
+      const stored = await findReadableApplication(tx, readable, applicationId);
+      if (!stored) throw new NotFoundError();
+      return toApplicationDto(stored);
+    }
+
+    const refs = await findApplicationRefs(tx, readable, applicationId);
+    if (!refs) throw new NotFoundError();
+    if (!(await lockCandidateRow(tx, refs.candidateId)))
+      throw new NotFoundError();
+    const vacancy = await lockVacancyForTransition(tx, refs.vacancyId);
+    if (!vacancy) throw new NotFoundError();
+    const locked = await lockApplicationForTransition(tx, applicationId, {
+      read: readable,
+      write: or(
+        ...definition.permissions.map((code) =>
+          applicationWriteWhere(auth, code),
+        ),
+      )!,
+    });
+    if (!locked) throw new NotFoundError();
+    if (
+      locked.candidateId !== refs.candidateId ||
+      locked.vacancyId !== refs.vacancyId
+    )
+      throw new ConflictError('STALE_STATE');
+    if (!locked.canWrite) throw new ForbiddenError();
+
+    const prepared = await definition.prepare(tx, locked, now);
+    const planned = planTransition(
+      {
+        stage: locked.stage,
+        version: locked.version,
+        vacancyStatus: vacancy.status,
+        teamLeadId: locked.teamLeadId,
+        vacancyTeamLeadId: vacancy.teamLeadId,
+        tlDecision: locked.tlDecision,
+        meetUrl: null,
+        undo: null,
+        systemRejection: false,
+        activeInGroup: false,
+        vacancyDeleted: vacancy.deleted,
+        ...prepared.state,
+      },
+      definition.action,
+      {
+        actorId: ctx.auth.userId,
+        permissions: new Set(
+          definition.permissions.filter((code) => hasAnyGrant(auth, code)),
+        ),
+        clock: { now: () => now },
+        undoPolicy: UNDO_POLICY,
+        canUndoClose: false,
+      },
+      definition.body.expectedVersion,
+    );
+    if (!planned.ok) refuse(planned.code);
+    const to = planned.to;
+    const step: TransitionStep<P> = { locked, vacancy, prepared, to, now };
+
+    const applied = await transitionApplicationRow(tx, {
+      id: locked.id,
+      expectedVersion: definition.body.expectedVersion,
+      from: locked.stage,
+      to,
+      maxStageReached: Math.max(locked.maxStageReached, rank(to)),
+      columns: definition.columns(step),
+      now,
+    });
+    if (!applied) throw new ConflictError('STALE_STATE');
+    await moveStageCount(tx, locked.vacancyId, locked.stage, to);
+    await touchCandidateActivity(tx, locked.candidateId, now);
+    await appendEvent(tx, ctx, {
+      type: 'application.stage_changed',
+      subjectType: 'application',
+      subjectId: locked.id,
+      verticalId: locked.verticalId,
+      vacancyId: locked.vacancyId,
+      candidateId: locked.candidateId,
+      applicationId: locked.id,
+      payload: { from: locked.stage, to, via: definition.via },
+    });
+    await definition.afterWrite(tx, ctx, step);
+    await writeAudit(tx, ctx, {
+      action: 'application.stage_changed',
+      entityType: 'application',
+      entityId: locked.id,
+      candidateId: locked.candidateId,
+      before: { stage: locked.stage, version: locked.version },
+      after: { stage: to, version: applied.version, via: definition.via },
+    });
+    await emitChange(tx, ctx, {
+      entityType: 'application',
+      entityId: locked.id,
+      kind: 'stage_changed',
+      topic: { verticalId: locked.verticalId },
+    });
+    return toApplicationDto(applied);
+  });
+}

@@ -373,6 +373,7 @@ test('changing action or view filters restarts a previously evicted cache window
                 label: `Сторінка ${index}`,
               },
               ip: null,
+              fileKind: null,
             },
           ],
           nextCursor: index < 3 ? String(index + 1) : null,
@@ -437,6 +438,7 @@ const deniedRows = (count: number): AuditRow[] =>
       label: 'Крипто',
     },
     ip: null,
+    fileKind: null,
   }));
 
 /** Serves `rows` with the `/audit` keyset contract (items newest first, `prevCursor`/`nextCursor` per side); `gate` may hold a request or answer it with an error status. */

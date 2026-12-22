@@ -4,7 +4,7 @@ import type { DbExecutor } from '../db';
 import { pgErrorInfo } from '../db/errors';
 import { application, candidate, rejectionReason, vacancy } from '../db/schema';
 
-const applicationColumns = {
+export const applicationColumns = {
   id: application.id,
   candidateId: application.candidateId,
   vacancyId: application.vacancyId,
@@ -103,6 +103,23 @@ export async function lockReadableVacancy(
     .select(addTargetColumns)
     .from(vacancy)
     .where(and(eq(vacancy.id, vacancyId), isNull(vacancy.deletedAt), scope))
+    .for('share')
+    .limit(1);
+  return row ?? null;
+}
+
+export async function lockVacancyForTransition(
+  db: DbExecutor,
+  vacancyId: string,
+) {
+  const [row] = await db
+    .select({
+      status: vacancy.status,
+      teamLeadId: vacancy.teamLeadId,
+      deleted: sql<boolean>`${vacancy.deletedAt} is not null`,
+    })
+    .from(vacancy)
+    .where(eq(vacancy.id, vacancyId))
     .for('share')
     .limit(1);
   return row ?? null;

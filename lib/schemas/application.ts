@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { APPLICATION_STAGES } from '../candidate-options';
-import { multilineText } from './reason';
+import { MEET_URL_PATTERN } from '../interview-options';
+import { multilineReason, multilineText } from './reason';
 import { uuid } from './uuid';
 import { expectedVersion } from './vacancy';
 
@@ -103,3 +104,53 @@ export const withdrawApplicationSchema = z
 export type WithdrawApplicationInput = z.output<
   typeof withdrawApplicationSchema
 >;
+
+export const APPLICATION_SCREENING_TEXT_MAX = 2000;
+
+const meetUrl = z.string().trim().regex(new RegExp(MEET_URL_PATTERN)).meta({
+  description:
+    'Google Meet link `https://meet.google.com/xxx-xxxx-xxx` (PIPE-04).',
+});
+
+const withinScheduleYears = (value: string) => {
+  const year = new Date(value).getUTCFullYear();
+  return year >= 2000 && year <= 2100;
+};
+
+export const startScreeningSchema = z
+  .object({
+    expectedVersion,
+    scheduledAt: z.iso
+      .datetime({ offset: true })
+      .refine(withinScheduleYears)
+      .meta({
+        description:
+          'Date and time of the screening call (ISO 8601), years 2000 to 2100.',
+      }),
+    meetUrl: meetUrl.optional().meta({
+      description: 'Optional here; required at the hand-over to the Team Lead.',
+    }),
+  })
+  .strict()
+  .meta({ id: 'StartScreening' });
+export type StartScreeningInput = z.output<typeof startScreeningSchema>;
+
+export const submitToTeamLeadSchema = z
+  .object({
+    expectedVersion,
+    meetUrl: meetUrl.optional().meta({
+      description:
+        'Required unless the screening already stores a link (D179); a value here replaces the stored one.',
+    }),
+    screeningNotes: multilineReason(APPLICATION_SCREENING_TEXT_MAX).meta({
+      description:
+        'Screening notes; kept only in the purgeable side row of the event.',
+    }),
+    tlSummary: multilineReason(APPLICATION_SCREENING_TEXT_MAX).meta({
+      description:
+        'Summary for the Team Lead; kept only in the purgeable side row of the event.',
+    }),
+  })
+  .strict()
+  .meta({ id: 'SubmitToTeamLead' });
+export type SubmitToTeamLeadInput = z.output<typeof submitToTeamLeadSchema>;

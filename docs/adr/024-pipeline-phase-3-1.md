@@ -1,6 +1,6 @@
 # ADR-024 — Pipeline part 3.1: NEW → IN_WORK → SUBMITTED_TO_TL, Team Lead decision, close/undo, kanban, «Мої задачі»
 
-- Status: Proposed (design only; no Phase 3 code starts before the owner says «go»).
+- Status: Accepted; owner said go for Phase 3 on 2026-12-21
 - Date: 2026-12-17, updated 2026-12-20.
 - PRD: PIPE-01/02/06/07/08/09/10, ROUTE-03/07 (data only), HIST-01..03, RESCH-04 (no), UI-01/07, PERF-02..05; decisions D134, D138, D142, D152, D177–D182, D186 (partly), D188, D189, D193 (card budget 185000 bytes, not merged yet).
 - Builds on: ADR-002, 003, 004, 007, 008, 012 (lock order), 021 (write order, scopes), 022. Docs aligned in the same change: `pipeline-state-machine.md`, `erd.md`, `authz-matrix.md`, `architecture.md`.
