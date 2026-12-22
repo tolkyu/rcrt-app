@@ -80,6 +80,7 @@ describe('Assignment and status flags on the detail [STORY-VAC-03-1, VAC-03-2, V
       {
         ...none,
         canAssignRecruiters: true,
+        canSetTeamLead: true,
         statusActions: ['HOLD', 'CANCEL'],
       },
     ],
@@ -89,6 +90,7 @@ describe('Assignment and status flags on the detail [STORY-VAC-03-1, VAC-03-2, V
       {
         ...none,
         canAssignRecruiters: true,
+        canSetTeamLead: true,
         statusActions: ['RESUME', 'CANCEL'],
       },
     ],
@@ -98,6 +100,7 @@ describe('Assignment and status flags on the detail [STORY-VAC-03-1, VAC-03-2, V
       {
         ...none,
         canAssignRecruiters: true,
+        canSetTeamLead: true,
         statusActions: ['HOLD', 'CANCEL'],
       },
     ],
@@ -132,7 +135,7 @@ describe('Assignment and status flags on the detail [STORY-VAC-03-1, VAC-03-2, V
     });
   });
 
-  it('a Head Recruiter may set the Team Lead only where none is set', async () => {
+  it('a Head Recruiter may set, change or remove the Team Lead of an open vacancy [D189]', async () => {
     await scenario(async (s) => {
       const ctx = await s.as(rolesOf(world).head);
       expect(await getVacancyDetail(ctx, noLead)).toMatchObject({
@@ -141,7 +144,7 @@ describe('Assignment and status flags on the detail [STORY-VAC-03-1, VAC-03-2, V
         statusActions: ['HOLD', 'CANCEL'],
       });
       expect(await getVacancyDetail(ctx, world.v.assignedOpen)).toMatchObject({
-        canSetTeamLead: false,
+        canSetTeamLead: true,
       });
     });
   });
