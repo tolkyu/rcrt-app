@@ -75,9 +75,11 @@ describe('board column and card [D138, UI-01]', () => {
     });
     const link = screen.getByRole('link');
     expect(link.getAttribute('href')).toBe(`/candidates/${ID}?app=${ID}`);
-    expect(link.textContent).toContain('V-0009 · Медіабаєр — Facebook');
-    expect(link.textContent).toContain('Василь Шевченко');
-    expect(link.textContent).toContain('3 дн.');
+    const item = link.closest('li')!;
+    expect(item.textContent).toContain('V-0009 · Медіабаєр — Facebook');
+    expect(item.textContent).toContain('Василь Шевченко');
+    expect(item.textContent).toContain('3 дн.');
+    expect(link.getAttribute('aria-label')).toContain('Соломія Гриценко');
   });
 
   it('gives a card without server actions no menu and no decision buttons', () => {

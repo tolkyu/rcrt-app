@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,6 +15,9 @@ import type { BoardCard } from '@/lib/schemas/application-board';
 import { cn } from '@/lib/utils';
 import BoardCardMenu from './board-card-menu';
 import type { OpenBoardAction } from './board-types';
+
+const NAME_CLASS =
+  'text-foreground line-clamp-2 min-w-0 text-sm leading-5 font-medium [overflow-wrap:anywhere]';
 
 const subStateKey = (card: BoardCard) => {
   if (card.stage === 'NEW') return 'new';
@@ -37,7 +40,15 @@ function openMenu(root: HTMLElement) {
     );
 }
 
-export function BoardCardBody({ card, now }: { card: BoardCard; now: Date }) {
+export function BoardCardBody({
+  card,
+  now,
+  title,
+}: {
+  card: BoardCard;
+  now: Date;
+  title?: ReactNode;
+}) {
   const t = useTranslations('candidates.board.card');
   const tState = useTranslations('applications.pipeline.status');
   const name = card.candidate.fullName ?? t('unnamed');
@@ -60,12 +71,7 @@ export function BoardCardBody({ card, now }: { card: BoardCard; now: Date }) {
     <>
       <span className="flex items-start gap-2 pr-10">
         <Avatar name={name} className="size-8 text-xs" />
-        <span
-          title={name}
-          className="text-foreground line-clamp-2 min-w-0 text-sm leading-5 font-medium [overflow-wrap:anywhere]"
-        >
-          {name}
-        </span>
+        {title ?? <span className={NAME_CLASS}>{name}</span>}
       </span>
       <span
         title={vacancyLine}
@@ -109,6 +115,10 @@ export function BoardCardView({
   const name = card.candidate.fullName ?? t('unnamed');
   const subState = subStateKey(card);
   const decisions = cardDecisions(card);
+  const vacancy = t('vacancy', {
+    number: formatBoardVacancyNumber(card.vacancy.number),
+    title: card.vacancy.title,
+  });
   const onKeyDown = (event: KeyboardEvent<HTMLAnchorElement>) => {
     const item = event.currentTarget.closest('li');
     if (
@@ -127,33 +137,42 @@ export function BoardCardView({
       data-board-card={card.id}
       data-dragging={dragging || undefined}
       className={cn(
-        'border-border bg-surface relative flex min-h-24 flex-col rounded-xl border',
+        'border-border bg-surface has-[[data-board-link]:hover]:bg-surface-muted relative flex min-h-24 flex-col rounded-xl border',
         dragging && 'opacity-50',
       )}
     >
-      <Link
-        href={`/candidates/${card.candidate.id}?app=${card.id}`}
-        data-board-link
-        draggable={false}
-        onKeyDown={onKeyDown}
-        aria-label={t('link', {
-          name,
-          vacancy: t('vacancy', {
-            number: formatBoardVacancyNumber(card.vacancy.number),
-            title: card.vacancy.title,
-          }),
-          stage: stageLabel,
-          state: subState ? tState(subState) : stageLabel,
-        })}
-        className="focus-visible:ring-ring hover:bg-surface-muted flex min-w-0 flex-1 flex-col gap-1.5 rounded-xl p-3 outline-none focus-visible:ring-2"
-      >
-        <BoardCardBody card={card} now={now} />
-      </Link>
-      <span className="absolute top-2 right-2">
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5 p-3">
+        <BoardCardBody
+          card={card}
+          now={now}
+          title={
+            <Link
+              href={`/candidates/${card.candidate.id}?app=${card.id}`}
+              data-board-link
+              draggable={false}
+              onKeyDown={onKeyDown}
+              title={`${name}\n${vacancy}`}
+              aria-label={t('link', {
+                name,
+                vacancy,
+                stage: stageLabel,
+                state: subState ? tState(subState) : stageLabel,
+              })}
+              className={cn(
+                NAME_CLASS,
+                'focus-visible:after:ring-ring outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2',
+              )}
+            >
+              {name}
+            </Link>
+          }
+        />
+      </span>
+      <span className="absolute top-2 right-2 z-10">
         <BoardCardMenu card={card} name={name} onOpen={onOpen} />
       </span>
       {decisions.length > 0 && (
-        <span className="flex gap-2 px-3 pb-3">
+        <span className="relative z-10 flex gap-2 px-3 pb-3">
           {decisions.includes('decline') && (
             <Button
               type="button"

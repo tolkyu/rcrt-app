@@ -85,12 +85,22 @@ async function armDrag(page: Page, item: Seeded) {
   );
 }
 
+async function hopRight(page: Page) {
+  await expect(page.locator('[id^="DndLiveRegion"]')).toContainText(
+    board.dnd.pickup.split(' ')[0]!,
+  );
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('[id^="DndLiveRegion"]')).toContainText(
+    copy.actions.start,
+  );
+}
+
 async function dragOver(page: Page, item: Seeded, stage: keyof typeof stages) {
   const from = (await linkOf(page, item).boundingBox())!;
   const to = (await columnOf(page, stage).boundingBox())!;
-  await page.mouse.move(from.x + 40, from.y + 20);
+  await page.mouse.move(from.x + 20, from.y + 8);
   await page.mouse.down();
-  await page.mouse.move(from.x + 60, from.y + 30, { steps: 4 });
+  await page.mouse.move(from.x + 40, from.y + 18, { steps: 4 });
   await page.mouse.move(to.x + to.width / 2, to.y + 60, { steps: 12 });
 }
 
@@ -242,17 +252,12 @@ test.describe('recruiter board [D138, UI-01, UI-05, UI-07]', () => {
 
     await page.keyboard.press('Space');
     await expect(live).toContainText(item.name);
-    await page.keyboard.press('ArrowRight');
-    await expect(columnOf(page, 'IN_WORK')).toHaveAttribute(
-      'data-drop',
-      'allowed',
-    );
-    await expect(live).toContainText(copy.actions.start);
+    await hopRight(page);
     await page.keyboard.press('Escape');
     await expect(dialogOf(page)).toHaveCount(0);
 
     await page.keyboard.press('Space');
-    await page.keyboard.press('ArrowRight');
+    await hopRight(page);
     await expect(columnOf(page, 'IN_WORK')).toHaveAttribute(
       'data-drop',
       'allowed',
@@ -367,7 +372,7 @@ test.describe('recruiter board [D138, UI-01, UI-05, UI-07]', () => {
         /.+/,
       );
       await page.keyboard.press('Space');
-      await page.keyboard.press('ArrowRight');
+      await hopRight(page);
       await expect(columnOf(page, 'IN_WORK')).toHaveAttribute(
         'data-drop',
         'allowed',
@@ -554,6 +559,12 @@ test.describe('board states', () => {
   const serve = async (page: Page, body: () => object) => {
     await page.unroute(BOARD_API);
     await page.route(BOARD_API, (route) => route.fulfill({ json: body() }));
+    await page.route('**/api/v1/applications/board/*?**', (route) => {
+      const stage = new URL(route.request().url()).pathname
+        .split('/')
+        .at(-1) as keyof typeof stages;
+      return route.fulfill({ json: column(stage, [], 0, 'more') });
+    });
   };
 
   test('renders long names, empty columns and 1000+ counts', async ({
