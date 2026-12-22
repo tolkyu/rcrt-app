@@ -30,6 +30,7 @@ import {
   test,
   type ContentFixture,
 } from './support/vacancy-content';
+import { withoutLiveUpdates } from './support/realtime';
 
 const tv = messages.vacancies;
 const UNAVAILABLE = new RegExp(
@@ -175,6 +176,8 @@ async function openOwnList(page: Page, vacancy: ContentFixture) {
     page.getByText(vacancy.title).filter({ visible: true }).first(),
   ).toBeVisible();
 }
+
+test.beforeEach(({ page }) => withoutLiveUpdates(page));
 
 test.describe('a confirmed read denial reloads the page once [VAC-08, VIS-02, ADR-020]', () => {
   test.use({ storageState: sessionFile(RECRUITER) });
