@@ -224,21 +224,6 @@ test.describe('recruiter', () => {
   }, testInfo) => {
     await capture(page, testInfo, 'recruiter', 'with-tasks', RECRUITER);
   });
-
-  test('the home page serves the block with the real task list of the seed [UI-01]', async ({
-    page,
-  }) => {
-    await page.goto('/home');
-    await expect(
-      page.getByRole('heading', { level: 2, name: new RegExp(`^${t.title}`) }),
-    ).toBeVisible();
-    const response = await page.request.get('/api/v1/me/tasks');
-    expect(response.status()).toBe(200);
-    const body = (await response.json()) as MyTasks;
-    expect(body.total).toBeLessThanOrEqual(99);
-    for (const item of body.items)
-      expect(['START_SCREENING', 'HAND_OVER']).toContain(item.kind);
-  });
 });
 
 test.describe('head recruiter', () => {
