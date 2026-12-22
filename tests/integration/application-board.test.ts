@@ -1,0 +1,364 @@
+import { randomUUID } from 'node:crypto';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import { sql, TransactionRollbackError } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
+import {
+  applicationBoardSchema,
+  boardColumnQuerySchema,
+  boardQuerySchema,
+  type BoardQuery,
+} from '../../lib/schemas/application-board';
+import { DEMO_VERTICALS, demoId, seedDemo } from '../../server/db/seed/index';
+import {
+  seedDemoVacancies,
+  demoVacancyId,
+} from '../../server/db/seed/vacancies';
+import { seedDemoCandidates } from '../../server/db/seed/candidates';
+import * as schema from '../../server/db/schema';
+import {
+  listApplicationBoard,
+  listBoardColumn,
+} from '../../server/services/application-board';
+import { candidateContextFactory } from './candidate-context';
+import { createTemporaryDatabase } from './temporary-database';
+
+let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
+const context = candidateContextFactory(() => db.runtime);
+const G = DEMO_VERTICALS.gambling;
+const C = DEMO_VERTICALS.crypto;
+const query = (overrides: Record<string, unknown> = {}) =>
+  boardQuerySchema.parse({ verticalId: G, ...overrides });
+const user = (email: string) => demoId(`user:${email}`);
+const idsSchema = z.array(
+  z.object({ id: z.uuid(), stage: z.enum(ACTIVE_APPLICATION_STAGES) }),
+);
+const rowsOf = (board: Awaited<ReturnType<typeof listApplicationBoard>>) =>
+  board.columns.flatMap((column) => column.items);
+
+beforeAll(async () => {
+  db = await createTemporaryDatabase();
+  await seedDemo(db.source);
+  await seedDemoVacancies(db.source);
+  await seedDemoCandidates(db.source);
+}, 120000);
+afterAll(async () => {
+  await db?.drop();
+});
+
+describe('board role scope and VIS-02 counts', () => {
+  it.each([
+    ['admin@demo', 'all'],
+    ['head.recruiter.gambling@demo', 'all'],
+    ['recruiter1.gambling@demo', 'recruiter'],
+    ['recruiter2.gambling@demo', 'recruiter'],
+    ['vasyl.tl@demo', 'tl'],
+    ['taras.tl@demo', 'tl'],
+    ['hr@demo', 'hr'],
+    ['head.hr@demo', 'hr'],
+  ])(
+    'returns exactly the visible cards and counts for %s',
+    async (email, kind) => {
+      const person = user(email);
+      const expected = idsSchema.parse(
+        await db.admin`
+      select a.id, a.stage from app.application a join app.candidate c on c.id = a.candidate_id
+      join app.vacancy v on v.id = a.vacancy_id
+      where a.vertical_id = ${G} and a.deleted_at is null and c.deleted_at is null and c.merged_into_id is null
+      and c.vertical_id = a.vertical_id and v.deleted_at is null and v.opened_at is not null
+      and a.stage = any(${ACTIVE_APPLICATION_STAGES}::text[])
+      and (${kind} = 'all' or (${kind} = 'recruiter' and (a.owner_id = ${person} or a.sourcer_id = ${person}))
+        or (${kind} = 'tl' and a.team_lead_id = ${person} and a.max_stage_reached >= 3)
+        or (${kind} = 'hr' and a.max_stage_reached >= 5))
+      order by a.stage_entered_at desc, a.id desc`,
+      );
+      const result = await listApplicationBoard(context(email), query());
+      expect(applicationBoardSchema.safeParse(result).success).toBe(true);
+      expect(result.columns.map((column) => column.stage)).toEqual(
+        ACTIVE_APPLICATION_STAGES,
+      );
+      expect(
+        rowsOf(result)
+          .map((row) => row.id)
+          .sort(),
+      ).toEqual(expected.map((row) => row.id).sort());
+      for (const column of result.columns) {
+        expect(column.count).toBe(
+          expected.filter((row) => row.stage === column.stage).length,
+        );
+        expect(column.countCapped).toBe(false);
+      }
+      for (const card of rowsOf(result)) {
+        expect(Object.keys(card).sort()).toEqual(
+          [
+            'id',
+            'version',
+            'stage',
+            'candidate',
+            'vacancy',
+            'owner',
+            'stageEnteredAt',
+            'tlDecision',
+            'isOwner',
+            'actions',
+          ].sort(),
+        );
+        expect(Object.keys(card.candidate).sort()).toEqual(
+          ['id', 'fullName', 'initials'].sort(),
+        );
+        if (
+          kind === 'hr' ||
+          !['NEW', 'IN_WORK', 'SUBMITTED_TO_TL'].includes(card.stage)
+        )
+          expect(card.actions).toEqual([]);
+      }
+    },
+  );
+  it('denies Finance, foreign verticals and withheld Admin grants', async () => {
+    await expect(
+      listApplicationBoard(context('finance@demo'), query()),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });
+    await expect(
+      listApplicationBoard(
+        context('recruiter1.gambling@demo'),
+        query({ verticalId: C }),
+      ),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });
+    await expect(
+      listApplicationBoard(context('admin@demo', { aal: 'aal1' }), query()),
+    ).rejects.toMatchObject({ status: 401, code: 'MFA_REQUIRED' });
+  });
+  it('filters one vacancy and mine by ownership', async () => {
+    const result = await listApplicationBoard(
+      context('head.recruiter.gambling@demo'),
+      query({ vacancyId: demoVacancyId('vasyl-facebook-senior') }),
+    );
+    expect(
+      rowsOf(result).every(
+        (card) => card.vacancy.id === demoVacancyId('vasyl-facebook-senior'),
+      ),
+    ).toBe(true);
+    const mine = await listApplicationBoard(
+      context('recruiter1.gambling@demo'),
+      query({ mine: 'true' }),
+    );
+    expect(
+      rowsOf(mine).every(
+        (card) =>
+          card.isOwner && card.owner.id === user('recruiter1.gambling@demo'),
+      ),
+    ).toBe(true);
+    const foreign = await listApplicationBoard(
+      context('admin@demo'),
+      query({ vacancyId: demoVacancyId('crypto-trader-open') }),
+    );
+    expect(
+      foreign.columns.every(
+        (column) => column.count === 0 && column.items.length === 0,
+      ),
+    ).toBe(true);
+  });
+  it('runs one database statement for all columns including per-row actions', async () => {
+    const captured: string[] = [];
+    const ctx = context('recruiter1.gambling@demo');
+    await listApplicationBoard(
+      {
+        ...ctx,
+        db: drizzle(db.runtime, {
+          schema,
+          logger: {
+            logQuery: (text) => {
+              captured.push(text);
+            },
+          },
+        }),
+      },
+      query(),
+    );
+    expect(captured).toHaveLength(1);
+    expect(captured[0]).toContain('unnest(');
+    expect(captured[0]).toContain(
+      "'NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION'",
+    );
+    expect(captured[0]).toContain('union all');
+  });
+  it('combines mixed role scopes without duplicating cards', async () => {
+    const mixed = context('recruiter1.gambling@demo', {
+      roles: [
+        { role: 'RECRUITER', verticalId: G },
+        { role: 'HR', verticalId: G },
+      ],
+    });
+    const board = await listApplicationBoard(mixed, query());
+    const cards = rowsOf(board);
+    expect(new Set(cards.map((card) => card.id)).size).toBe(cards.length);
+    const rec = rowsOf(
+      await listApplicationBoard(context('recruiter1.gambling@demo'), query()),
+    );
+    expect(
+      rec.every((card) => cards.some((mixedCard) => mixedCard.id === card.id)),
+    ).toBe(true);
+    const hr = rowsOf(
+      await listApplicationBoard(
+        context('recruiter1.gambling@demo', {
+          roles: [{ role: 'HR', verticalId: G }],
+        }),
+        query(),
+      ),
+    );
+    expect(cards.map((card) => card.id).sort()).toEqual(
+      [...new Set([...rec, ...hr].map((card) => card.id))].sort(),
+    );
+  });
+  it('excludes deleted, merged, cross-vertical candidates and deleted/draft vacancies from counts and cards', async () => {
+    const ctx = context('admin@demo');
+    for (const patch of [
+      'candidate',
+      'application',
+      'merged',
+      'vertical',
+      'vacancy',
+      'draft',
+    ]) {
+      await expect(
+        drizzle(db.admin, { schema }).transaction(async (tx) => {
+          const before = rowsOf(
+            await listApplicationBoard({ ...ctx, db: tx }, query()),
+          );
+          const card = before[0];
+          if (!card) throw new Error('Missing board fixture');
+          const mergeTarget = before.at(-1);
+          if (!mergeTarget) throw new Error('Missing merge target');
+          if (patch === 'candidate')
+            await tx.execute(
+              sql`update app.candidate set deleted_at = now(), deleted_by = ${user('admin@demo')}, delete_reason = 'Board test' where id = ${card.candidate.id}`,
+            );
+          if (patch === 'application')
+            await tx.execute(
+              sql`update app.application set deleted_at = now() where id = ${card.id}`,
+            );
+          if (patch === 'merged')
+            await tx.execute(
+              sql`update app.candidate set merged_into_id = ${mergeTarget.candidate.id} where id = ${card.candidate.id}`,
+            );
+          if (patch === 'vertical')
+            await tx.execute(
+              sql`update app.candidate set vertical_id = ${C} where id = ${card.candidate.id}`,
+            );
+          if (patch === 'vacancy')
+            await tx.execute(
+              sql`update app.vacancy set deleted_at = now(), deleted_by = ${user('admin@demo')}, delete_reason = 'Board test' where id = ${card.vacancy.id}`,
+            );
+          if (patch === 'draft')
+            await tx.execute(
+              sql`update app.vacancy set status = 'DRAFT', opened_at = null where id = ${card.vacancy.id}`,
+            );
+          const result = await listApplicationBoard(
+            { ...ctx, db: tx },
+            query(),
+          );
+          expect(rowsOf(result).some((item) => item.id === card.id)).toBe(
+            false,
+          );
+          expect(
+            result.columns.reduce((sum, column) => sum + column.count, 0),
+          ).toBe(rowsOf(result).length);
+          tx.rollback();
+        }),
+      ).rejects.toBeInstanceOf(TransactionRollbackError);
+    }
+  });
+});
+
+describe('board paging and bound cursors', () => {
+  let vacancyId: string;
+  let filters: BoardQuery;
+  beforeAll(async () => {
+    vacancyId = randomUUID();
+    await db.admin`insert into app.vacancy (id, vertical_id, position_id, title, created_by, status, opened_at)
+      select ${vacancyId}, vertical_id, position_id, 'Board paging', created_by, 'OPEN', now() from app.vacancy where id = ${demoVacancyId('vasyl-facebook-senior')}`;
+    await db.admin`with people as (insert into app.candidate (vertical_id, full_name, search_name, sourcer_id, owner_id, sourcer_since, last_activity_at)
+      select ${G}, 'Board paging ' || n, 'board paging ' || n, ${user('recruiter1.gambling@demo')}, ${user('recruiter1.gambling@demo')}, now(), now() from generate_series(1, 1005) n returning id)
+      insert into app.application (candidate_id, vacancy_id, vertical_id, position_id, owner_id, sourcer_id, source_type, stage, stage_entered_at, last_activity_at)
+      select people.id, v.id, v.vertical_id, v.position_id, ${user('recruiter1.gambling@demo')}, ${user('recruiter1.gambling@demo')}, 'DIRECT', 'NEW', '2026-12-21T12:00:00.123456Z', now()
+      from people cross join app.vacancy v where v.id = ${vacancyId}`;
+    filters = query({ vacancyId });
+  });
+  it('caps scoped counts at 1000, preserves full timestamp ties and walks every row once', async () => {
+    const expected = idsSchema.parse(
+      await db.admin`select id, stage from app.application where vacancy_id = ${vacancyId} order by stage_entered_at desc, id desc`,
+    );
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await listBoardColumn(
+        context('recruiter1.gambling@demo'),
+        'NEW',
+        { ...filters, cursor },
+      );
+      expect(page.count).toBe(1000);
+      expect(page.countCapped).toBe(true);
+      seen.push(...page.items.map((card) => card.id));
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+    expect(seen).toEqual(expected.map((row) => row.id));
+    expect(new Set(seen).size).toBe(1005);
+  });
+  it('rejects altered cursor, actor, stage, vertical, vacancy, mine and grant context', async () => {
+    const ctx = context('recruiter1.gambling@demo');
+    const first = await listBoardColumn(ctx, 'NEW', filters);
+    const cursor = first.nextCursor;
+    if (!cursor) throw new Error('Missing cursor fixture');
+    const altered = (cursor[0] === 'A' ? 'B' : 'A') + cursor.slice(1);
+    const attempts = [
+      () => listBoardColumn(ctx, 'NEW', { ...filters, cursor: altered }),
+      () => listBoardColumn(ctx, 'IN_WORK', { ...filters, cursor }),
+      () => listBoardColumn(ctx, 'NEW', { ...filters, mine: true, cursor }),
+      () =>
+        listBoardColumn(ctx, 'NEW', {
+          ...filters,
+          vacancyId: randomUUID(),
+          cursor,
+        }),
+      () =>
+        listBoardColumn(context('recruiter2.gambling@demo'), 'NEW', {
+          ...filters,
+          cursor,
+        }),
+      () =>
+        listBoardColumn(
+          context('recruiter1.gambling@demo', {
+            roles: [{ role: 'HEAD_RECRUITER', verticalId: G }],
+          }),
+          'NEW',
+          { ...filters, cursor },
+        ),
+      () =>
+        listBoardColumn(context('admin@demo'), 'NEW', {
+          ...filters,
+          verticalId: C,
+          cursor,
+        }),
+    ];
+    for (const attempt of attempts)
+      await expect(attempt()).rejects.toMatchObject({
+        code: 'VALIDATION_FAILED',
+        status: 400,
+      });
+  });
+  it('strictly validates query inputs and rejects cursor garbage', () => {
+    expect(boardQuerySchema.safeParse({}).success).toBe(false);
+    expect(
+      boardQuerySchema.safeParse({ verticalId: G, positionId: randomUUID() })
+        .success,
+    ).toBe(false);
+    expect(
+      boardColumnQuerySchema.safeParse({ verticalId: G, cursor: 'bad+cursor' })
+        .success,
+    ).toBe(false);
+    expect(
+      boardQuerySchema.safeParse({ verticalId: G, mine: 'yes' }).success,
+    ).toBe(false);
+  });
+});

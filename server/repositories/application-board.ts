@@ -1,0 +1,139 @@
+import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { z } from 'zod';
+import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
+import {
+  boardStageSchema,
+  BOARD_COUNT_CAP,
+  BOARD_PAGE_SIZE,
+  type BoardQuery,
+  type BoardStage,
+} from '../../lib/schemas/application-board';
+import type { ApplicationWritePermission } from '../authz/candidate-scope';
+import type { DbExecutor } from '../db';
+import {
+  application,
+  candidate,
+  vacancy,
+  appUser,
+  interview,
+} from '../db/schema';
+import type { ApplicationCursorPosition } from '../security/candidate-cursor';
+
+export const BOARD_WRITE_PERMISSIONS = [
+  'application.move.in_work',
+  'application.move.submitted_to_tl',
+  'application.tl_decision',
+  'application.tl_decision.on_behalf',
+  'application.reject.recruiting',
+  'application.withdraw',
+  'application.move_back.recruiting',
+] as const satisfies readonly ApplicationWritePermission[];
+
+const rowSchema = z.object({
+  id: z.uuid(),
+  version: z.number(),
+  stage: boardStageSchema,
+  candidate: z.object({ id: z.uuid(), fullName: z.string().nullable() }),
+  vacancy: z.object({ id: z.uuid(), number: z.string(), title: z.string() }),
+  owner: z.object({ id: z.uuid(), fullName: z.string() }),
+  stageEnteredAt: z.string(),
+  tlDecision: z.enum(['PENDING', 'ACCEPTED']).nullable(),
+  teamLeadId: z.string().nullable(),
+  vacancyTeamLeadId: z.string().nullable(),
+  vacancyStatus: z.enum(['DRAFT', 'OPEN', 'ON_HOLD', 'FILLED', 'CANCELLED']),
+  meetUrl: z.string().nullable(),
+  permissions: z.array(z.enum(BOARD_WRITE_PERMISSIONS)),
+});
+export const boardRowsSchema = z.array(
+  z.object({
+    stage: boardStageSchema,
+    count: z.number(),
+    items: z.array(rowSchema),
+  }),
+);
+export type BoardRow = z.output<typeof rowSchema>;
+export type BoardRows = z.output<typeof boardRowsSchema>;
+
+export interface BoardRead {
+  readonly filters: BoardQuery;
+  readonly stages: readonly BoardStage[];
+  readonly read: SQL;
+  readonly writes: ReadonlyMap<ApplicationWritePermission, SQL>;
+  readonly userId: string;
+  readonly ownArms: boolean;
+  readonly cursor: ApplicationCursorPosition | null;
+}
+
+export function boardStatement(args: BoardRead): SQL {
+  const active = sql.raw(`'${ACTIVE_APPLICATION_STAGES.join("','")}'`);
+  const valid = and(
+    sql`exists (select 1 where ${args.read} offset 0)`,
+    eq(application.verticalId, args.filters.verticalId),
+    sql`${application.stage} in (${active})`,
+    sql`${application.stage} = columns.stage`,
+    args.filters.vacancyId
+      ? eq(application.vacancyId, args.filters.vacancyId)
+      : undefined,
+    args.filters.mine ? eq(application.ownerId, args.userId) : undefined,
+    sql`exists (select 1 from ${candidate} where ${candidate.id} = ${application.candidateId} and ${isNull(candidate.deletedAt)} and ${isNull(candidate.mergedIntoId)} and ${candidate.verticalId} = ${application.verticalId} offset 0)`,
+    sql`exists (select 1 from ${vacancy} where ${vacancy.id} = ${application.vacancyId} and ${isNull(vacancy.deletedAt)} and ${vacancy.openedAt} is not null offset 0)`,
+  );
+  const arms = args.ownArms
+    ? [
+        sql`${application.ownerId} = ${args.userId}`,
+        sql`${application.sourcerId} = ${args.userId} and ${application.ownerId} <> ${args.userId}`,
+      ]
+    : [sql`true`];
+  const position = args.cursor
+    ? sql`and (${application.stageEnteredAt}, ${application.id}) < (${args.cursor.lastActivityAt}::timestamptz, ${args.cursor.id}::uuid)`
+    : sql``;
+  const page = sql.join(
+    arms.map(
+      (arm) =>
+        sql`(select ${application.id}, ${application.stageEnteredAt} as sort_at from ${application} where ${valid} and ${arm} ${position} order by ${application.stageEnteredAt} desc, ${application.id} desc limit ${BOARD_PAGE_SIZE + 1})`,
+    ),
+    sql` union all `,
+  );
+  const count = sql.join(
+    arms.map(
+      (arm) =>
+        sql`(select ${application.id} from ${application} where ${valid} and ${arm} limit ${BOARD_COUNT_CAP + 1})`,
+    ),
+    sql` union all `,
+  );
+  const writes = BOARD_WRITE_PERMISSIONS.map(
+    (permission) =>
+      sql`case when ${args.writes.get(permission) ?? sql`false`} then ${permission} end`,
+  );
+  return sql`select columns.stage, totals.count, coalesce(cards.items, '[]'::jsonb) as items
+    from unnest(array[${sql.join(
+      args.stages.map((stage) => sql`${stage}`),
+      sql`, `,
+    )}]::text[]) with ordinality as columns(stage, ordinal)
+    cross join lateral (select count(*)::int as count from (select 1 from (${count}) counted limit ${BOARD_COUNT_CAP + 1}) capped) totals
+    cross join lateral (select jsonb_agg(data.row order by data.sort_at desc, data.id desc) as items from (
+      select picked.sort_at, picked.id, jsonb_build_object(
+        'id', ${application.id}, 'version', ${application.version}, 'stage', ${application.stage},
+        'candidate', jsonb_build_object('id', ${candidate.id}, 'fullName', ${candidate.fullName}),
+        'vacancy', jsonb_build_object('id', ${vacancy.id}, 'number', ${vacancy.publicNo}::text, 'title', ${vacancy.title}),
+        'owner', jsonb_build_object('id', ${appUser.id}, 'fullName', ${appUser.fullName}),
+        'stageEnteredAt', to_char(${application.stageEnteredAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+        'tlDecision', ${application.tlDecision}, 'teamLeadId', ${application.teamLeadId},
+        'vacancyTeamLeadId', ${vacancy.teamLeadId}, 'vacancyStatus', ${vacancy.status},
+        'meetUrl', (select ${interview.meetUrl} from ${interview} where ${interview.applicationId} = ${application.id} and ${interview.kind} = 'SCREENING' order by ${interview.scheduledAt} desc, ${interview.id} desc limit 1),
+        'permissions', to_jsonb(array_remove(array[${sql.join(writes, sql`, `)}]::text[], null))
+      ) as row
+      from (select * from (${page}) pages order by sort_at desc, id desc limit ${BOARD_PAGE_SIZE + 1}) picked
+      join ${application} on ${application.id} = picked.id
+      join ${candidate} on ${candidate.id} = ${application.candidateId}
+      join ${vacancy} on ${vacancy.id} = ${application.vacancyId}
+      join ${appUser} on ${appUser.id} = ${application.ownerId}
+    ) data) cards order by columns.ordinal`;
+}
+
+export async function readApplicationBoard(
+  db: DbExecutor,
+  args: BoardRead,
+): Promise<BoardRows> {
+  return boardRowsSchema.parse(await db.execute(boardStatement(args)));
+}
