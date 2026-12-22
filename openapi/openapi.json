@@ -141,6 +141,41 @@
         "required": ["expectedVersion", "screeningNotes", "tlSummary"],
         "additionalProperties": false
       },
+      "AcceptByTeamLead": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          }
+        },
+        "required": ["expectedVersion"],
+        "additionalProperties": false
+      },
+      "DeclineByTeamLead": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          },
+          "reasonCode": {
+            "type": "string",
+            "maxLength": 60,
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "description": "One of `TL_DECLINED_PROFILE`, `SALARY_MISMATCH`, `OTHER` (D194 Q4); `OTHER` requires a comment."
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Free text of the decision; kept only in the purgeable side row of the event."
+          }
+        },
+        "required": ["expectedVersion", "reasonCode"],
+        "additionalProperties": false
+      },
       "WithdrawApplication": {
         "type": "object",
         "properties": {
@@ -4730,6 +4765,148 @@
     "parameters": {}
   },
   "paths": {
+    "/applications/{applicationId}/handover": {
+      "post": {
+        "operationId": "finalizeHandover",
+        "summary": "Finish the hand-over of a Team Lead decline (D179, D180): any reader of the application may call it. Once `handover_due_at` has passed and `handover_at` is empty it sets `handover_at` and writes the system event `application.handed_over`; before that, after it, or when the application is not `REJECTED` (also after an undo) it changes nothing. No body and no `Idempotency-Key`; every call answers 200 with the current application. No routing runs in 3.1. 404 for an application the caller cannot read; 429 `RATE_LIMITED`",
+        "tags": ["Applications"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/applications/{applicationId}/move-back": {
       "post": {
         "operationId": "moveApplicationBack",
@@ -5272,6 +5449,344 @@
           "content": {
             "application/json": {
               "schema": { "$ref": "#/components/schemas/SubmitToTeamLead" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{applicationId}/tl-accept": {
+      "post": {
+        "operationId": "acceptByTeamLead",
+        "summary": "Record the Team Lead acceptance (PIPE-07, PIPE-08, transition T06, stage stays `SUBMITTED_TO_TL`): the Team Lead of the application (`application.tl_decision`), or the owning Recruiter, a Head Recruiter of the vertical or an Admin on behalf of the Team Lead (`application.tl_decision.on_behalf`; `onBehalf` is true whenever the caller is not the application Team Lead). Sets `tl_decision = ACCEPTED`, who and when, clears both reminder dates and writes `application.tl_accepted {onBehalf}` and an audit row `application.tl_accepted`. The vacancy must be `OPEN`. 403 without a grant or for a reader who may not decide (a Recruiter who only sourced the candidate, HR, Head HR); 404 for an application the caller cannot read (also a Team Lead of another application, and an application the Team Lead has not yet reached); 409 `STALE_STATE`, `INVALID_TRANSITION` at any stage other than `SUBMITTED_TO_TL`, `TL_DECISION_NOT_PENDING`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "tags": ["Applications"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AcceptByTeamLead" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{applicationId}/tl-decline": {
+      "post": {
+        "operationId": "declineByTeamLead",
+        "summary": "Record the Team Lead decline (PIPE-07, PIPE-08, transition T07 `SUBMITTED_TO_TL → REJECTED`): the Team Lead of the application, or the owning Recruiter, a Head Recruiter of the vertical or an Admin on behalf of the Team Lead. The reason is one of `TL_DECLINED_PROFILE`, `SALARY_MISMATCH`, `OTHER` (`OTHER` requires a comment; the comment is kept only in the purgeable side row). Closes the application at once, writes `closed_from_stage`, `tl_rejected_at` and `handover_due_at = now + 5 s` (the hand-over runs through `POST /applications/{id}/handover` or the cron), moves the stage counters and writes `application.stage_changed {via: TL_DECLINE, onBehalf, reasonCode}` and an audit row. No routing runs in 3.1. Allowed while the vacancy is `ON_HOLD`. 400 for an unknown reason or a missing comment; 403 without a grant or for a reader who may not decide; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `TL_DECISION_NOT_PENDING`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "tags": ["Applications"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/DeclineByTeamLead" }
             }
           }
         },

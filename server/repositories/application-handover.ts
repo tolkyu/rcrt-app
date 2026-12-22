@@ -17,7 +17,7 @@ export interface DueHandoverCursor {
   readonly id: string;
 }
 
-export async function listDueHandovers(
+export function dueHandoversQuery(
   db: DbExecutor,
   now: Date,
   after: DueHandoverCursor | null,
@@ -95,4 +95,13 @@ export async function markHandedOver(
     )
     .returning({ id: application.id });
   return row !== undefined;
+}
+
+export async function listDueHandovers(
+  db: DbExecutor,
+  now: Date,
+  after: DueHandoverCursor | null,
+  limit: number,
+) {
+  return dueHandoversQuery(db, now, after, limit);
 }

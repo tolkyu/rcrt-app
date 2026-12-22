@@ -82,9 +82,7 @@ export function decisionRoutes(args: Args, identity: Identity) {
           headers: {
             origin: TEST_APP_URL,
             'x-csrf-protection': '1',
-            ...(body === undefined
-              ? {}
-              : { 'content-type': 'application/json' }),
+            'content-type': 'application/json',
             ...(key === null ? {} : { 'idempotency-key': key }),
           },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
