@@ -134,6 +134,13 @@ test.describe('recruiter owner walks NEW to the Team Lead [PIPE-02..05, PIPE-08]
     await expect(behalf.getByTestId('on-behalf-banner')).toHaveText(
       copy.onBehalf.banner,
     );
+    await dialogOf(page)
+      .getByRole('button', { name: messages.common.cancel })
+      .click();
+    await expect(
+      page.locator('[data-card-more] button').filter({ visible: true }).last(),
+    ).toBeFocused();
+    await pickMenuItem(page, copy.menu.onBehalfAccept);
     await checkAccessibility(page, info);
     await capture(
       page,
@@ -378,6 +385,23 @@ test.describe('undo a rejection [PIPE-05]', () => {
           { deviceViewport: true },
         );
       });
+
+    test('restores the application with the button on the card', async ({
+      page,
+    }, info) => {
+      const name = candidateName(info, 'кнопка');
+      seeded = await seedApplication(HEAD, name);
+      await advance(HEAD, seeded.applicationId, 'SUBMITTED_TO_TL');
+      await openCard(page, seeded, name);
+      await button(page, copy.actions.decline).click();
+      await expect(dialogOf(page)).toContainText(copy.decline.consequenceUndo);
+      await dialogOf(page)
+        .getByRole('button', { name: copy.decline.confirm })
+        .click();
+      await button(page, copy.actions.undoNow).click();
+      await expect(toast(page, copy.undo.done)).toBeVisible();
+      await expect(status(page)).toHaveText(copy.status.pendingOwn);
+    });
 
     test('explains an expired window', async ({ page }, info) => {
       const name = candidateName(info, 'вікно минуло');

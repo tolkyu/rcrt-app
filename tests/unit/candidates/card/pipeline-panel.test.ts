@@ -304,45 +304,51 @@ describe('screening time, Team Lead name and block reasons [PIPE-02]', () => {
     ['VACANCY_ON_HOLD', messages.applications.pipeline.error.onHold],
     ['VACANCY_CLOSED', messages.applications.pipeline.error.notOpen],
     ['NO_TEAM_LEAD', messages.applications.pipeline.error.noTeamLead],
-  ])('keeps a disabled submit button with the reason %s', (reason, text) => {
-    mount(
-      application({
-        stage: 'IN_WORK',
-        blocked: [{ action: 'SUBMIT_TO_TL', reason }],
-      }),
-    );
-    const [submit] = screen.getAllByRole('button', {
-      name: copy.actions.submit,
-    });
-    expect(submit?.getAttribute('aria-disabled')).toBe('true');
-    expect(submit?.getAttribute('aria-describedby')).toBeTruthy();
-    fireEvent.click(submit as HTMLElement);
-    expect(onPipeline).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain(text);
-  });
+  ])(
+    'keeps a disabled submit button with the reason %s',
+    async (reason, text) => {
+      mount(
+        application({
+          stage: 'IN_WORK',
+          blocked: [{ action: 'SUBMIT_TO_TL', reason }],
+        }),
+      );
+      const [submit] = await screen.findAllByRole('button', {
+        name: copy.actions.submit,
+      });
+      expect(submit?.getAttribute('aria-disabled')).toBe('true');
+      expect(submit?.getAttribute('aria-describedby')).toBeTruthy();
+      fireEvent.click(submit as HTMLElement);
+      expect(onPipeline).not.toHaveBeenCalled();
+      expect(document.body.textContent).toContain(text);
+    },
+  );
 
-  it('says whose application it is when the viewer is not the owner', () => {
+  it('says whose application it is when the viewer is not the owner', async () => {
     mount(
       application({
         blocked: [{ action: 'START_SCREENING', reason: 'OTHER_OWNER' }],
       }),
     );
+    await screen.findAllByRole('button', { name: copy.actions.start });
     expect(document.body.textContent).toContain(
       copy.blocked.otherOwner.replace('{owner}', 'Відповідальний'),
     );
   });
 
-  it('links to the vacancy only for who may set the Team Lead', () => {
+  it('links to the vacancy only for who may set the Team Lead', async () => {
     const blocked = application({
       stage: 'IN_WORK',
       blocked: [{ action: 'SUBMIT_TO_TL', reason: 'NO_TEAM_LEAD' }],
     });
     mount(blocked);
+    await screen.findAllByRole('button', { name: copy.actions.submit });
     expect(
       screen.queryByRole('link', { name: copy.blocked.toVacancy }),
     ).toBeNull();
     cleanup();
     mount(blocked, false, true);
+    await screen.findAllByRole('link', { name: copy.blocked.toVacancy });
     expect(
       screen
         .getByRole('link', { name: copy.blocked.toVacancy })
@@ -350,7 +356,7 @@ describe('screening time, Team Lead name and block reasons [PIPE-02]', () => {
     ).toBe(`/vacancies/${VACANCY}`);
   });
 
-  it('keeps the decline open and disables accept while the vacancy is on hold', () => {
+  it('keeps the decline open and disables accept while the vacancy is on hold', async () => {
     mount(
       application({
         stage: 'SUBMITTED_TO_TL',
@@ -363,6 +369,7 @@ describe('screening time, Team Lead name and block reasons [PIPE-02]', () => {
     expect(
       screen.getAllByRole('button', { name: copy.actions.decline }).length,
     ).toBeGreaterThan(0);
+    await screen.findAllByRole('button', { name: copy.actions.accept });
     expect(
       screen
         .getAllByRole('button', { name: copy.actions.accept })[0]

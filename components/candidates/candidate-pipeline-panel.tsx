@@ -2,11 +2,9 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { Link2Off } from 'lucide-react';
-import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import { lazy, Suspense, useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { DisabledReason } from '@/components/ui/disabled-reason';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import { StickyActionBar } from '@/components/ui/sticky-action-bar';
 import type { CloseKind } from '@/lib/candidate-close';
@@ -23,13 +21,15 @@ import {
 } from '@/components/applications/use-undo-reject';
 import { refreshApplicationCaches } from '@/lib/application-refresh';
 import { DATE_ONLY } from '@/lib/format';
-import type { BlockReasonCode } from '@/lib/application-actions';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import { cn } from '@/lib/utils';
 import { CandidateCloseActions } from './candidate-close-actions';
 import type { PipelineMenuItem } from './candidate-pipeline-menu';
 
 const CandidatePipelineMenu = lazy(() => import('./candidate-pipeline-menu'));
+const CandidatePipelineBlocked = lazy(
+  () => import('./candidate-pipeline-blocked'),
+);
 
 type Application = CandidateCard['applications'][number];
 
@@ -44,12 +44,6 @@ const SCREENING_AT = {
   hour: '2-digit',
   minute: '2-digit',
 } as const;
-
-const BLOCK_TEXT = {
-  VACANCY_ON_HOLD: 'error.onHold',
-  VACANCY_CLOSED: 'error.notOpen',
-  NO_TEAM_LEAD: 'error.noTeamLead',
-} as const satisfies Partial<Record<BlockReasonCode, string>>;
 
 const hasAction = (application: Application, code: string) =>
   application.actions.find((item) => item.action === code);
@@ -255,47 +249,6 @@ export function CandidatePipelinePanel({
       )}
     </>
   );
-  const blockedButtons = (application.blocked ?? []).map(
-    ({ action, reason }) => {
-      const reasonText =
-        reason === 'OTHER_OWNER'
-          ? t('blocked.otherOwner', { owner: application.owner.fullName })
-          : t(BLOCK_TEXT[reason]);
-      const label =
-        action === 'START_SCREENING'
-          ? t('actions.start')
-          : action === 'SUBMIT_TO_TL'
-            ? t('actions.submit')
-            : t('actions.accept');
-      return (
-        <div key={action} className="flex flex-col gap-1.5">
-          <DisabledReason reason={reasonText}>
-            <Button
-              data-card-action={
-                action === 'START_SCREENING'
-                  ? 'start'
-                  : action === 'SUBMIT_TO_TL'
-                    ? 'submit'
-                    : 'accept'
-              }
-              type="button"
-              className="h-11"
-            >
-              {label}
-            </Button>
-          </DisabledReason>
-          {reason === 'NO_TEAM_LEAD' && canSetTeamLead && (
-            <Link
-              href={`/vacancies/${application.vacancy.id}`}
-              className="text-primary text-sm underline-offset-4 hover:underline"
-            >
-              {t('blocked.toVacancy')}
-            </Link>
-          )}
-        </div>
-      );
-    },
-  );
   const undoPanel = application.stage === 'REJECTED' && undoAction;
   if (!PIPELINE_STAGES.includes(application.stage) && !undoPanel)
     return (
@@ -322,7 +275,20 @@ export function CandidatePipelinePanel({
         <div className={cn('contents', primary && 'max-md:hidden')}>
           {primaryButtons()}
         </div>
-        {blockedButtons}
+        {application.blocked && application.blocked.length > 0 && (
+          <LoadBoundary fallback={null}>
+            <Suspense
+              fallback={
+                <span aria-hidden="true" className="inline-block h-11 w-40" />
+              }
+            >
+              <CandidatePipelineBlocked
+                application={application}
+                canSetTeamLead={canSetTeamLead}
+              />
+            </Suspense>
+          </LoadBoundary>
+        )}
         <div className={cn('contents', primary && 'max-md:hidden')}>
           <CandidateCloseActions
             canReject={canReject}
