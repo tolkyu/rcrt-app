@@ -21,6 +21,7 @@ import {
   VACANCY,
   type Seeded,
 } from './support/pipeline';
+import { REALTIME_SESSION_PATH } from './support/realtime';
 import { freezeGalleryClock } from './support/vacancy-gallery';
 
 const board = messages.candidates.board;
@@ -267,6 +268,7 @@ test.describe('recruiter board [D138, UI-01, UI-05, UI-07]', () => {
     page,
   }, info) => {
     const item = await seed(info, 'гонка дошки');
+    await page.route(`**${REALTIME_SESSION_PATH}`, (route) => route.abort());
     await openBoard(page);
     await expect(moreOf(page, item)).toBeVisible();
     await bumpVersion(RECRUITER, item.applicationId);

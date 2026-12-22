@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getTranslations } from 'next-intl/server';
+import { useTranslations } from 'next-intl';
 import {
   SEGMENTED_GROUP_CLASS,
   SEGMENTED_ITEM_CLASS,
@@ -13,12 +13,12 @@ const LINK_CLASS = cn(
 const CURRENT_CLASS =
   'border-border bg-surface text-link dark:bg-primary-subtle';
 
-export async function CandidatesViewSwitch({
+export function CandidatesViewSwitch({
   current,
 }: {
   current: 'table' | 'board';
 }) {
-  const t = await getTranslations('candidates.board.switch');
+  const t = useTranslations('candidates.board.switch');
   const item = (view: 'table' | 'board', href: string) => (
     <Link
       href={href}
