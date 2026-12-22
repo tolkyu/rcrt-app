@@ -5,6 +5,8 @@
 - `GET /api/v1/me/tasks` and the home block (`components/home/*`, key `['tasks','me']`, RSC prefetch, hidden for roles without a task arm). One statement: four arms `UNION ALL`, each `LIMIT 50`, outer `LIMIT 99`, total capped at 99. Kinds: `TL_DECISION`, `TL_RECORDED`, `START_SCREENING`, `HAND_OVER`, `TL_SILENT`. Scope comes from `server/authz/task-scope.ts`: Team Lead `SUBMITTED_TO_ME`, Recruiter and Head Recruiter own `NEW`/`IN_WORK`, Head Recruiter (vertical) and Admin (global) silent Team Lead; an own-scope grant never yields the escalation arm.
 - New index `application_tl_recorded_idx (team_lead_id, tl_decided_at DESC) WHERE deleted_at IS NULL AND tl_decided_by <> team_lead_id` (migration 0037): «Зафіксовано за вас» reads closed (declined) rows that IDX-01..03 do not cover. Plan test on the PERF-01 seed: no seq scan on `application`, each role under 40 ms.
 - Gaps: the Team Lead mobile buttons «Відхилити / Прийняти» (UX §4) wait for the shared decision dialogs of S8; no personal tasks (Phase 5); reminders delivery (Phase 5).
+- Team Lead on a phone: «Відхилити» and «Прийняти» on `TL_DECISION` rows open the card dialogs, loaded lazily.
+- Gap: the candidate card route is 185.02 kB against the 185 kB limit (`main` plus S8 alone: 184.99 kB). The only difference is the webpack chunk map (+38 B): a second route now loads the S8 dialogs. S8 must free at least 40 B before the merge.
 
 ## Phase 3.1 merges - 2026-12-22
 

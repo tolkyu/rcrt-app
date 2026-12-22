@@ -64,7 +64,7 @@ export function MyTasks() {
         <MyTasksSkeleton />
       </>
     );
-  if (query.data === undefined)
+  if (query.data === undefined || (query.isError && !decision))
     return (
       <section aria-labelledby="my-tasks-heading" className={BLOCK}>
         <h2 id="my-tasks-heading" className={`${HEADING} p-4`}>
