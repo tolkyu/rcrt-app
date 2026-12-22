@@ -13,6 +13,7 @@ import {
   test,
   type ContentFixture,
 } from './support/vacancy-content';
+import { withoutLiveUpdates } from './support/realtime';
 
 const READY_WITHIN_MS = 2_000;
 const WATCH_KEY = 'e2e-content-text-watch';
@@ -69,6 +70,8 @@ const settle = (page: Page) =>
   }).toPass();
 
 test.use({ storageState: sessionFile(RECRUITER) });
+
+test.beforeEach(({ page }) => withoutLiveUpdates(page));
 
 test.describe('card to content editor navigation [VAC-08, ADR-020]', () => {
   test('one press on the edit link opens both editors, and Back restores the card', async ({
