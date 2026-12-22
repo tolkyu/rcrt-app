@@ -17,6 +17,9 @@ Run this list before you hand work to QA or review. Every item comes from a revi
 - [ ] A retry that adopts the stored result compares everything the user sees, not only the changed keys.
 - [ ] A reconciliation read leaves the active cache unchanged until the normal completion path closes the dialog and arms focus; older detail requests cannot overwrite the successful mutation.
 - [ ] Write order on scoped objects (SEC-ADR-021 B-3): no grant 403 → scoped read fetch 404 → `can(write)` 403 → Zod body 400 → domain guards 409 → CAS `WHERE id AND version AND deleted_at IS NULL AND <write scope>`; 0 rows → re-read with the read scope → 404 or 409. A 409 body holds only fields of a readable row.
+- [ ] Two permission codes for one action (own and on behalf): the code is chosen from row data, never from the first grant that matches (an Admin holds both globally); the SQL write scope is per code and per row, so one code's scope cannot authorize the other. A test holds both codes in different scopes.
+- [ ] A background finalizer or cron that shares rows with user transitions takes locks in the documented order, skips locked rows, writes nothing on a re-run and never bumps `version`/`updated_at` when that would break a pending client token; a test runs two overlapping runs and one run against a transition.
+- [ ] A cron route answers 404 without a valid secret, the same as `files-cleanup`; a POST route without a body still needs the JSON content-type and gets a `{}` body in Postman cases.
 - [ ] No `as VisibleCandidate` (or any cast to a branded scope type) outside `server/authz/candidate-scope.ts`; only `findVisibleCandidateOrThrow` creates it (SEC-ADR-021 R-5).
 - [ ] No PII in query strings (SEC-ADR-021 B-6): free-text search that can hold names, phones or emails goes in a POST body, never in a page URL, request query, log line or Sentry breadcrumb.
 

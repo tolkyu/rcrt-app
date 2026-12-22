@@ -40,18 +40,18 @@ describe('GET /api/cron/handover-finalize [PIPE-07, ADR-004]', () => {
     ['no header', undefined],
     ['a wrong secret', `Bearer ${'d'.repeat(40)}`],
     ['the wrong scheme', `Basic ${SECRET}`],
-  ])('answers 401 and runs nothing with %s', async (_name, header) => {
+  ])('answers 404 and runs nothing with %s', async (_name, header) => {
     const response = await call(header);
-    expect(response.status).toBe(401);
-    expect(await response.json()).toMatchObject({ code: 'UNAUTHENTICATED' });
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: 'NOT_FOUND' });
     expect(runHandoverFinalizeNow).not.toHaveBeenCalled();
   });
 
-  it('answers 401 when no secret is configured or it is too short', async () => {
+  it('answers 404 when no secret is configured or it is too short', async () => {
     vi.stubEnv('CRON_SECRET', '');
-    expect((await call(`Bearer ${SECRET}`)).status).toBe(401);
+    expect((await call(`Bearer ${SECRET}`)).status).toBe(404);
     vi.stubEnv('CRON_SECRET', 'short');
-    expect((await call('Bearer short')).status).toBe(401);
+    expect((await call('Bearer short')).status).toBe(404);
     expect(runHandoverFinalizeNow).not.toHaveBeenCalled();
   });
 

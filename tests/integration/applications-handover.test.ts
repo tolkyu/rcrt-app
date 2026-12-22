@@ -160,6 +160,17 @@ describe('POST /api/v1/applications/{id}/handover [PIPE-07, D179, D180]', () => 
     });
   });
 
+  it('limits handover calls to 30 candidate writes per user per minute with 429 RATE_LIMITED', async () => {
+    await fixture.run(async (args) => {
+      const api = decisionRoutes(args, args.identity);
+      for (let attempt = 0; attempt < 30; attempt++)
+        expect((await api.handover(randomUUID())).status).toBe(404);
+      const limited = await api.handover(randomUUID());
+      expect(limited.status).toBe(429);
+      expect((await problem(limited)).code).toBe('RATE_LIMITED');
+    });
+  });
+
   it('is a no-op for an application that is not rejected and for one whose decline was undone', async () => {
     await fixture.run(async (args) => {
       const pending = await pendingScenario(args);

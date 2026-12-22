@@ -298,6 +298,43 @@ describe('POST /api/v1/applications/{id}/tl-accept [PIPE-07, PIPE-08, T06]', () 
   });
 });
 
+describe('write limit and MFA on the Team Lead decision routes [PIPE-07, SEC-CORE-09]', () => {
+  it('refuses an Admin at aal1 on tl-accept and tl-decline and writes nothing', async () => {
+    await fixture.run(async (args) => {
+      const s = await pendingScenario(args);
+      const admin = await addUser(args, 'ADMIN', null);
+      const routes = decisionRoutes(args, admin.identity);
+      for (const response of [
+        await routes.accept(s.application.id, accept),
+        await routes.decline(s.application.id, decline),
+      ]) {
+        expect(response.status).toBe(401);
+        expect((await problem(response)).code).toBe('MFA_REQUIRED');
+      }
+      expect(await stored(args, s.application.id)).toMatchObject({
+        tlDecision: 'PENDING',
+        version: 1,
+      });
+      expect(await eventsOf(args, s.application.id)).toHaveLength(0);
+    });
+  });
+
+  it.each(['accept', 'decline'] as const)(
+    'limits tl-%s to 30 candidate writes per user per minute with 429 RATE_LIMITED',
+    async (action) => {
+      await fixture.run(async (args) => {
+        const api = decisionRoutes(args, args.identity);
+        const body = action === 'accept' ? accept : decline;
+        for (let attempt = 0; attempt < 30; attempt++)
+          expect((await api[action](randomUUID(), body)).status).toBe(404);
+        const limited = await api[action](randomUUID(), body);
+        expect(limited.status).toBe(429);
+        expect((await problem(limited)).code).toBe('RATE_LIMITED');
+      });
+    },
+  );
+});
+
 describe('POST /api/v1/applications/{id}/tl-decline [PIPE-07, PIPE-08, T07, D179]', () => {
   it('closes the application at once with a 5 second hand-over window, moves the counters and keeps the comment out of the timeline', async () => {
     await fixture.run(async (args) => {

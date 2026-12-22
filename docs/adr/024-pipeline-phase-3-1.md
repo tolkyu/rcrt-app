@@ -171,7 +171,7 @@ Reuse `claimIdempotencyKey` (`user + operation + key`, TTL as Phase 2). Operatio
 - `tl-decline` sets `tl_decided_at/by` (source of the on-behalf flag and of the PIPE-08 task), keeps `tl_decision = PENDING` and both reminder dates; the undo (S5b) must clear `tl_decided_at/by` together with `handover_*`, `tl_rejected_at` and `closed_*`.
 - Finalize sets only `handover_at`: no `version` or `updated_at` bump, so an undo with the version the client already holds still works inside the grace window.
 - Finalize runs in the lock order candidate `NO KEY UPDATE` → vacancy `FOR SHARE` → application `FOR UPDATE`; the cron takes the application with `SKIP LOCKED`, one transaction per row, keyset batches by `(handover_due_at, id)`.
-- Cron answers 401 without the secret (ADR-004 says 404). The finalize route needs `Content-Type: application/json` like every unsafe route, with an empty or `{}` body.
+- Cron answers 404 without a valid secret, as ADR-004 and `files-cleanup`. The finalize route needs `Content-Type: application/json` like every unsafe route, with an empty or `{}` body.
 
 ## 6. The 5-second undo (D179, D181)
 

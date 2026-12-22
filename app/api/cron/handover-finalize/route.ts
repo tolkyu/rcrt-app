@@ -13,7 +13,7 @@ export async function GET(request: Request) {
       process.env.CRON_SECRET,
     )
   )
-    return problemResponse(401, 'UNAUTHENTICATED', randomUUID());
+    return problemResponse(404, 'NOT_FOUND', randomUUID());
   return Response.json(await runHandoverFinalizeNow(), {
     headers: { 'Cache-Control': 'no-store' },
   });
