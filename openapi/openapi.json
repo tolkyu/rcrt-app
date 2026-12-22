@@ -2750,6 +2750,160 @@
         "required": ["fullName"],
         "additionalProperties": false
       },
+      "MyTasks": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/TaskItem" },
+            "maxItems": 99
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99,
+            "description": "Number of open tasks, capped at 99. Items are sorted overdue first, then oldest first."
+          }
+        },
+        "required": ["items", "total"],
+        "additionalProperties": false
+      },
+      "TaskItem": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["TL_DECISION"] },
+              "overdue": { "type": "boolean" },
+              "recruiterName": { "type": ["string", "null"] }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind",
+              "overdue",
+              "recruiterName"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["TL_RECORDED"] },
+              "outcome": { "type": "string", "enum": ["ACCEPTED", "DECLINED"] },
+              "actorName": { "type": ["string", "null"] }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind",
+              "outcome",
+              "actorName"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["START_SCREENING"] }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["HAND_OVER"] },
+              "meetMissing": { "type": "boolean" }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind",
+              "meetMissing"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["TL_SILENT"] },
+              "teamLeadName": { "type": ["string", "null"] }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind",
+              "teamLeadName"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
       "Position": {
         "type": "object",
         "properties": {
@@ -10529,6 +10683,47 @@
           },
           "413": {
             "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/tasks": {
+      "get": {
+        "operationId": "listMyTasks",
+        "summary": "Open tasks derived from application state for the caller: Team Lead decisions and recorded decisions, own screenings and handovers, silent Team Leads for Head Recruiter and Admin (D196)",
+        "tags": ["Tasks"],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MyTasks" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

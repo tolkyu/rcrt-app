@@ -39,7 +39,6 @@ const armWhere = (
   return narrowed ? applicationWriteWhere(narrowed, permission) : null;
 };
 
-/** Tasks are for people who act: a global grant (Admin) yields only the escalation arm, never other people's own work. */
 export function applicationTaskScopes(ctx: AuthContext): ApplicationTaskScopes {
   return {
     read: applicationReadWhere(ctx),

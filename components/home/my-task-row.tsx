@@ -1,0 +1,120 @@
+import {
+  AlarmClock,
+  CircleCheck,
+  CircleX,
+  Clock,
+  Phone,
+  Send,
+  UserCheck,
+  type LucideIcon,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useFormatter, useTranslations } from 'next-intl';
+import { DATE_ONLY } from '@/lib/format';
+import type { TaskItem } from '@/lib/schemas/tasks';
+import { cn } from '@/lib/utils';
+
+const TINT = {
+  new: 'bg-stage-new-bg text-stage-new-fg',
+  inWork: 'bg-stage-in-work-bg text-stage-in-work-fg',
+  submitted: 'bg-stage-submitted-bg text-stage-submitted-fg',
+  rejected: 'bg-stage-rejected-bg text-stage-rejected-fg',
+} as const;
+
+function look(item: TaskItem): { icon: LucideIcon; tint: string } {
+  switch (item.kind) {
+    case 'TL_DECISION':
+      return { icon: UserCheck, tint: TINT.submitted };
+    case 'TL_RECORDED':
+      return {
+        icon: item.outcome === 'ACCEPTED' ? CircleCheck : CircleX,
+        tint: TINT.submitted,
+      };
+    case 'START_SCREENING':
+      return { icon: Phone, tint: TINT.new };
+    case 'HAND_OVER':
+      return { icon: Send, tint: TINT.inWork };
+    case 'TL_SILENT':
+      return { icon: AlarmClock, tint: TINT.rejected };
+  }
+}
+
+export function MyTaskRow({ item }: { item: TaskItem }) {
+  const t = useTranslations('dashboard.tasks');
+  const format = useFormatter();
+  const { icon: Icon, tint } = look(item);
+  const candidate = item.candidateName ?? t('noName');
+  const pair = t('pair', { candidate, vacancy: item.vacancyTitle });
+  const date = t(`date.${item.kind}`, {
+    date: format.dateTime(new Date(item.at), DATE_ONLY),
+  });
+  const overdue =
+    item.kind === 'TL_SILENT' || (item.kind === 'TL_DECISION' && item.overdue);
+  const title =
+    item.kind === 'TL_SILENT' && item.teamLeadName
+      ? t('silentNamed', { name: item.teamLeadName })
+      : t(`kind.${item.kind}`);
+  const detail = (() => {
+    switch (item.kind) {
+      case 'TL_RECORDED':
+        return item.actorName
+          ? t('recorded', { outcome: item.outcome, actor: item.actorName })
+          : t('recordedAnonymous', { outcome: item.outcome });
+      case 'TL_DECISION':
+        return item.recruiterName
+          ? t('recruiter', { name: item.recruiterName })
+          : null;
+      case 'HAND_OVER':
+        return item.meetMissing ? t('noMeet') : null;
+      case 'START_SCREENING':
+      case 'TL_SILENT':
+        return null;
+    }
+  })();
+  return (
+    <li>
+      <Link
+        href={`/candidates/${item.candidateId}?application=${item.applicationId}`}
+        className="hover:bg-surface-muted focus-visible:outline-ring flex min-h-14 items-center gap-3 px-4 py-3 transition-colors duration-120 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
+      >
+        <span
+          className={cn(
+            'flex size-9 shrink-0 items-center justify-center rounded-full',
+            tint,
+          )}
+        >
+          <Icon className="size-4" aria-hidden="true" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-foreground text-sm font-medium [overflow-wrap:anywhere]">
+            {title}
+          </span>
+          <span className="text-muted-foreground truncate text-xs" title={pair}>
+            {pair}
+          </span>
+          {detail && (
+            <span
+              className={cn(
+                'truncate text-xs',
+                item.kind === 'HAND_OVER' && item.meetMissing
+                  ? 'text-warning-text'
+                  : 'text-muted-foreground',
+              )}
+            >
+              {detail}
+            </span>
+          )}
+        </span>
+        <span
+          className={cn(
+            'flex shrink-0 items-center gap-1 text-xs',
+            overdue ? 'text-error font-medium' : 'text-muted-foreground',
+          )}
+        >
+          {overdue && <Clock className="size-3.5" aria-hidden="true" />}
+          {item.kind === 'TL_DECISION' && item.overdue ? t('overdue') : date}
+        </span>
+      </Link>
+    </li>
+  );
+}

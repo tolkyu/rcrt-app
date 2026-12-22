@@ -360,6 +360,7 @@ const VACANCY_TABLE_MODULES = [
   'server/repositories/candidate.ts',
   'server/repositories/dashboard-kpi.ts',
   'server/repositories/position.ts',
+  'server/repositories/tasks.ts',
   'server/repositories/vacancy-delete.ts',
   'server/repositories/vacancy-recruiter.ts',
   'server/repositories/vacancy-stage-count.ts',

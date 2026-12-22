@@ -136,6 +136,38 @@
       "openVacancies": "Відкриті вакансії",
       "interviews": "На співбесідах",
       "startedThisMonth": "Вийшли на роботу цього місяця"
+    },
+    "tasks": {
+      "title": "Мої задачі",
+      "titleWithCount": "Мої задачі ({count})",
+      "overflowCount": "99+",
+      "overflowLabel": "Мої задачі: понад 99",
+      "loading": "Завантажуємо задачі…",
+      "empty": "Усе зроблено. Нових задач немає.",
+      "failedTitle": "Не вдалося завантажити задачі.",
+      "showMore": "Показати ще",
+      "overdue": "Прострочено",
+      "noName": "Кандидат без імені",
+      "noMeet": "Немає посилання Meet",
+      "recruiter": "Рекрутер: {name}",
+      "pair": "{candidate} · {vacancy}",
+      "kind": {
+        "TL_DECISION": "Рішення по кандидату",
+        "TL_RECORDED": "Зафіксовано за вас",
+        "START_SCREENING": "Почніть скринінг",
+        "HAND_OVER": "Передайте тімліду",
+        "TL_SILENT": "Тімлід не відповів"
+      },
+      "silentNamed": "Тімлід {name} не відповів",
+      "recorded": "{outcome, select, ACCEPTED {Прийнято} other {Відхилено}} · {actor}",
+      "recordedAnonymous": "{outcome, select, ACCEPTED {Прийнято} other {Відхилено}}",
+      "date": {
+        "TL_DECISION": "Передано {date}",
+        "TL_RECORDED": "{date}",
+        "START_SCREENING": "З {date}",
+        "HAND_OVER": "Скринінг {date}",
+        "TL_SILENT": "З {date}"
+      }
     }
   },
   "profile": {

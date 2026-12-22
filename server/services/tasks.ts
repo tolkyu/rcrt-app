@@ -1,8 +1,5 @@
-import {
-  TASK_LIST_CAP,
-  type MyTasks,
-  type TaskItem,
-} from '../../lib/schemas/tasks';
+import type { MyTasks, TaskItem } from '../../lib/schemas/tasks';
+import { TASK_LIST_CAP } from '../../lib/task-options';
 import { requirePermission } from '../authz/can';
 import type { AuthContext } from '../authz/context';
 import { applicationTaskScopes } from '../authz/task-scope';
@@ -12,12 +9,9 @@ import { listTaskRows, type TaskRow } from '../repositories/tasks';
 
 export function hasTaskScopes(auth: AuthContext): boolean {
   const scopes = applicationTaskScopes(auth);
-  return [
-    scopes.decide,
-    scopes.screen,
-    scopes.handOver,
-    scopes.escalate,
-  ].some((scope) => scope !== null);
+  return [scopes.decide, scopes.screen, scopes.handOver, scopes.escalate].some(
+    (scope) => scope !== null,
+  );
 }
 
 export function toTaskItem(row: TaskRow): TaskItem {

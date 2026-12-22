@@ -359,7 +359,6 @@ describe('GET /api/v1/me/tasks: Team Lead [UI-01, PIPE-09, PIPE-08]', () => {
   });
 });
 
-
 describe('GET /api/v1/me/tasks: Recruiter and Head Recruiter [UI-01]', () => {
   it('lists own NEW and IN_WORK with the missing Meet link flag and nothing only sourced', async () => {
     await fixture.run(async (args) => {

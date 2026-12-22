@@ -1,7 +1,5 @@
 import { z } from 'zod';
-
-export const TASK_LIST_CAP = 99;
-export const TASK_ARM_LIMIT = 50;
+import { TASK_LIST_CAP } from '../task-options';
 
 const base = {
   applicationId: z.uuid(),
@@ -46,9 +44,14 @@ export type TaskKind = TaskItem['kind'];
 export const myTasksSchema = z
   .strictObject({
     items: z.array(taskItemSchema).max(TASK_LIST_CAP),
-    total: z.number().int().min(0).max(TASK_LIST_CAP).meta({
-      description: `Number of open tasks, capped at ${TASK_LIST_CAP}. Items are sorted overdue first, then oldest first.`,
-    }),
+    total: z
+      .number()
+      .int()
+      .min(0)
+      .max(TASK_LIST_CAP)
+      .meta({
+        description: `Number of open tasks, capped at ${TASK_LIST_CAP}. Items are sorted overdue first, then oldest first.`,
+      }),
   })
   .meta({ id: 'MyTasks' });
 export type MyTasks = z.output<typeof myTasksSchema>;

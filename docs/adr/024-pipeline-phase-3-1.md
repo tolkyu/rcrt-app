@@ -427,3 +427,11 @@ Caveats: S5 and S6 both add route folders and touch `openapi.json` and `messages
 | Realtime trigger and policies are security-sensitive and unbuilt                          | S11 requires security review before any board relies on it        |
 
 (+) One state-machine table drives card, board and API; the delayed hand-over needs no queue. (−) Boards are stale until S11; hand-over timing is best-effort within 5 minutes.
+
+## 19. Errata
+
+| Slice | Spec line                                          | Change                                                                                                                                                                                        |
+| ----- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S12   | §11 «Source (index)»: IDX-01/02/03 serve every arm | «Зафіксовано за вас» also reads closed (declined) applications, which the active-stage partial indexes do not hold; new index `application_tl_recorded_idx` (migration 0036)                  |
+| S12   | §10 `GET /me/tasks`: `application.read` only       | Arms are chosen per grant and scope kind (`server/authz/task-scope.ts`): a global grant (Admin) gives only the silent Team Lead arm; an own-scope grant never gives it; HR gets an empty list |
+| S12   | UX §4: TL mobile buttons and recruiter summary     | Not in S12: the decision dialogs belong to S8, and the summary is a note, which a task must not carry                                                                                         |

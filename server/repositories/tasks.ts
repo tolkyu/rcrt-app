@@ -1,9 +1,15 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { TASK_ARM_LIMIT, TASK_LIST_CAP } from '../../lib/schemas/tasks';
+import { TASK_ARM_LIMIT, TASK_LIST_CAP } from '../../lib/task-options';
 import type { ApplicationTaskScopes } from '../authz/task-scope';
 import type { DbExecutor } from '../db';
-import { appUser, application, candidate, interview, vacancy } from '../db/schema';
+import {
+  appUser,
+  application,
+  candidate,
+  interview,
+  vacancy,
+} from '../db/schema';
 import type { TaskDates } from '../domain/tasks/task-dates';
 
 const KYIV = sql`'Europe/Kyiv'`;
@@ -106,22 +112,18 @@ export function taskArms(
   }
   if (scopes.screen) {
     arms.push(
-      armSql(
-        scopes,
-        sql`${scopes.screen} and ${application.ownerId} = ${me}`,
-        {
-          kind: 'START_SCREENING',
-          at: sql`${application.stageEnteredAt}`,
-          sortAt: sql`${application.stageEnteredAt}`,
-          overdue: notOverdue,
-          outcome: nullText,
-          person: nullText,
-          meetMissing: sql`null::boolean`,
-          joins: noJoin,
-          where: open('NEW'),
-          order: sql`${application.stageEnteredAt}, ${application.id}`,
-        },
-      ),
+      armSql(scopes, sql`${scopes.screen} and ${application.ownerId} = ${me}`, {
+        kind: 'START_SCREENING',
+        at: sql`${application.stageEnteredAt}`,
+        sortAt: sql`${application.stageEnteredAt}`,
+        overdue: notOverdue,
+        outcome: nullText,
+        person: nullText,
+        meetMissing: sql`null::boolean`,
+        joins: noJoin,
+        where: open('NEW'),
+        order: sql`${application.stageEnteredAt}, ${application.id}`,
+      }),
     );
   }
   if (scopes.handOver) {
@@ -173,7 +175,8 @@ export async function listTaskRows(
 ): Promise<TaskRow[]> {
   const arms = taskArms(scopes, me, dates);
   if (arms.length === 0) return [];
-  const rows = await db.execute(sql`select t.kind, t.application_id, t.candidate_id,
+  const rows =
+    await db.execute(sql`select t.kind, t.application_id, t.candidate_id,
       t.candidate_name, t.vacancy_id, t.vacancy_title, t.at, t.overdue, t.outcome,
       t.person_name, t.meet_missing, (count(*) over ())::integer as total
     from (${sql.join(arms, sql` union all `)}) t
