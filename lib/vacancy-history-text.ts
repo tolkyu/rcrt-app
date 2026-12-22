@@ -185,6 +185,20 @@ export function describeVacancyHistoryEvent(
             })
           : t('history.events.urgencyChangedBare'),
       );
+    case 'vacancy.team_lead_changed':
+      return only(
+        event.data
+          ? t(
+              event.data.removed
+                ? 'history.events.teamLeadRemoved'
+                : 'history.events.teamLeadChanged',
+              {
+                from: event.data.from ?? t('history.events.userUnavailable'),
+                to: event.data.to ?? t('history.events.userUnavailable'),
+              },
+            )
+          : t('history.events.teamLeadChangedBare'),
+      );
     case 'vacancy.team_lead_assigned':
       return only(
         event.data?.user

@@ -17,6 +17,9 @@ Run this list before you hand work to QA or review. Every item comes from a revi
 - [ ] A retry that adopts the stored result compares everything the user sees, not only the changed keys.
 - [ ] A reconciliation read leaves the active cache unchanged until the normal completion path closes the dialog and arms focus; older detail requests cannot overwrite the successful mutation.
 - [ ] Write order on scoped objects (SEC-ADR-021 B-3): no grant 403 → scoped read fetch 404 → `can(write)` 403 → Zod body 400 → domain guards 409 → CAS `WHERE id AND version AND deleted_at IS NULL AND <write scope>`; 0 rows → re-read with the read scope → 404 or 409. A 409 body holds only fields of a readable row.
+- [ ] Two permission codes for one action (own and on behalf): the code is chosen from row data, never from the first grant that matches (an Admin holds both globally); the SQL write scope is per code and per row, so one code's scope cannot authorize the other. A test holds both codes in different scopes.
+- [ ] A background finalizer or cron that shares rows with user transitions takes locks in the documented order, skips locked rows, writes nothing on a re-run and never bumps `version`/`updated_at` when that would break a pending client token; a test runs two overlapping runs and one run against a transition.
+- [ ] A cron route answers 404 without a valid secret, the same as `files-cleanup`; a POST route without a body still needs the JSON content-type and gets a `{}` body in Postman cases.
 - [ ] No `as VisibleCandidate` (or any cast to a branded scope type) outside `server/authz/candidate-scope.ts`; only `findVisibleCandidateOrThrow` creates it (SEC-ADR-021 R-5).
 - [ ] No PII in query strings (SEC-ADR-021 B-6): free-text search that can hold names, phones or emails goes in a POST body, never in a page URL, request query, log line or Sentry breadcrumb.
 
@@ -94,3 +97,9 @@ Run this list before you hand work to QA or review. Every item comes from a revi
 - [ ] Never `.catch(() => undefined)` on a server load: rethrow Next control-flow errors (redirect/notFound) and log the rest PII-free with `describeError`.
 - [ ] A slice that adds a static import to a route runs `build` + `perf:size` for that route; heavy dialogs (`ConfirmDialog`) load via `React.lazy` + `LoadBoundary` (content/edit hit 181.35/180 kB).
 - [ ] A persistent live region in the shell or layout uses `role="status"`, not an `aria-live` attribute: Radix modals leave every `[aria-live]` element visible, so they hide siblings such as `main` one by one and axe fails `aria-hidden-focus` on screens with an open menu. A shell change runs the specs that run axe with a menu or dialog open.
+- [ ] Closed applications keep `tl_decision` and the reminder dates, so every reader of pending decisions (tasks, board, reminders) filters on stage as well.
+- [ ] Server-listed actions (`actions[]`) use the same facts as the write service: data the write accepts in the request body (for example `meetUrl`) must not hide an action on the read side.
+- [ ] A Supabase-side object (Realtime trigger, `realtime.messages` policy, Storage or Auth setting) has a migration guard for plain Postgres, a stub-based test of its policy, and a post-deploy drift check (`pnpm realtime:drift`) listed in `docs/ops/deploy-checklist.md`; tests alone do not prove the hosted service.
+- [ ] A route that hands a credential to script (access token, signed URL) has a per-user rate limit with a 429 test, and the client stops renewing when the server answers with no session or no grants.
+- [ ] A new client bridge or shell component imports no zod runtime; validate payloads by hand and load schemas lazily (`schema: () => import(...)`). Run `perf:size` on a route that uses the shell: one zod import added 29 kB gzip.
+- [ ] An identifier placed in a broadcast payload is listed in the ADR with who can correlate it, or left out.

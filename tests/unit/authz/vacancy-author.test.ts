@@ -356,6 +356,8 @@ const VACANCY_TABLE_MODULES = [
   'server/db/seed/perf.ts',
   'server/db/seed/vacancies.ts',
   'server/repositories/application.ts',
+  'server/repositories/application-board.ts',
+  'server/repositories/candidate-card-application.ts',
   'server/repositories/candidate.ts',
   'server/repositories/dashboard-kpi.ts',
   'server/repositories/position.ts',
@@ -397,12 +399,14 @@ describe('vacancy read paths cannot bypass the draft rule [D92]', () => {
   });
 
   const EVENT_MODULES = [
+    'scripts/realtime-drift-check.ts',
     'server/authz/vacancy-scope.ts',
     'server/authz/candidate-scope.ts',
     'server/db/seed/candidates.ts',
     'server/db/seed/index.ts',
     'server/db/seed/perf.ts',
     'server/events/index.ts',
+    'server/repositories/candidate-card-application.ts',
     'server/repositories/candidate-history.ts',
     'server/repositories/dashboard-kpi.ts',
     'server/repositories/user.ts',

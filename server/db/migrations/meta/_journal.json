@@ -239,6 +239,13 @@
       "when": 1797836738350,
       "tag": "0035_application_pipeline_phase_3_1",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797945188262,
+      "tag": "0036_change_feed_realtime",
+      "breakpoints": true
     }
   ]
 }

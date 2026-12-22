@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { teamLeadKeys } from '@/lib/queries/team-leads';
+import { queryKeys } from '@/lib/query-keys';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
 import { toast } from '@/lib/toast';
 import { setTeamLeadRequest } from '@/lib/vacancy-team';
@@ -13,9 +14,11 @@ import {
   type TeamNext,
 } from './use-team-write';
 
-/** First Team Lead (D130-3). The server treats the same Team Lead again as a no-op, so a retry of a lost answer needs no adoption check here. */
 export function useSetTeamLead(
-  vacancy: Pick<VacancyDetail, 'id' | 'number' | 'version' | 'vertical'>,
+  vacancy: Pick<
+    VacancyDetail,
+    'id' | 'number' | 'version' | 'vertical' | 'teamLead'
+  >,
 ) {
   const t = useTranslations('vacancies.team.teamLeadDialog');
   const tConflict = useTranslations('vacancies.teamConflicts');
@@ -23,23 +26,35 @@ export function useSetTeamLead(
   const write = useTeamWrite(vacancy.id);
   const { version, catchUp } = useSeenVersion(vacancy);
 
-  const set = async (teamLead: {
-    id: string;
-    fullName: string;
-  }): Promise<TeamNext | null> => {
+  const set = async (
+    teamLead: {
+      id: string;
+      fullName: string;
+    } | null,
+  ): Promise<TeamNext | null> => {
     const outcome = await write.run(() =>
-      setTeamLeadRequest(vacancy.id, teamLead.id, version),
+      setTeamLeadRequest(vacancy.id, teamLead?.id ?? null, version),
     );
     if (!outcome) return null;
     const id = `team:${vacancy.id}`;
     if (outcome.ok) {
-      toast.success(t('done'), {
-        description: t('doneDescription', {
-          number: vacancy.number,
-          name: teamLead.fullName,
-        }),
-        id,
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.candidateAll() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.candidatesAll() }),
+      ]).catch(() => undefined);
+      if (mountedRef.current)
+        toast.success(
+          t(teamLead ? (vacancy.teamLead ? 'saved' : 'done') : 'removed'),
+          {
+            description: teamLead
+              ? t('doneDescription', {
+                  number: vacancy.number,
+                  name: teamLead.fullName,
+                })
+              : t('removedDescription', { number: vacancy.number }),
+            id,
+          },
+        );
       return 'done';
     }
     if (outcome.failure === 'teamLeadSet') {
@@ -55,5 +70,6 @@ export function useSetTeamLead(
     return refusalNext(outcome.failure);
   };
 
+  const { mountedRef } = write;
   return { ...write, set };
 }

@@ -147,7 +147,7 @@ Guards in 3.1: `VACANCY_ON_HOLD` and `VACANCY_NOT_OPEN` for forward actions only
 4. Guards (pure `plan()`), version CAS, `moveStageCount`, application/candidate `last_activity_at`, interview row, `max_stage_reached`, event(+pii), audit, `emitChange`.
 5. External effects (emails) never inside the transaction (3.2).
 
-Lock-order consequence for D189/D152: vacancy writers take users → vacancy `FOR UPDATE` → applications ordered by id, never a candidate lock after an application lock.
+Lock-order consequence for D189/D152: vacancy writers take users → vacancy `FOR NO KEY UPDATE` → applications ordered by id, never a candidate lock after an application lock. This serializes with transition/create `FOR SHARE` while remaining compatible with the event foreign key's `FOR KEY SHARE`; changing Team Lead or position does not change a referenced vacancy key.
 
 ### 5.3 Idempotency
 
@@ -156,6 +156,33 @@ Reuse `claimIdempotencyKey` (`user + operation + key`, TTL as Phase 2). Operatio
 ### 5.4 Counters
 
 `moveStageCount(tx, vacancyId, from, to)` updates the two `vacancy_stage_count` rows in `STAGES` order, `STAGE_COUNT_DRIFT` kept. Undo and move back use the same helper. Nightly recount (`recountStageCounts`) stays the safety net.
+
+### 5.5 S6 as built (close, move back, reasons audience)
+
+- `reject` and `withdraw` now run through `applyTransition` (same operation names, request hash, status codes, event and audit shape at `NEW`; `via` is absent for them). They write `closed_from_stage`, cancel an open `SCHEDULED` screening (`cancelled_at = now`) in the same transaction and keep `tl_decision`, reminders and `max_stage_reached` so that undo (S5) can restore the sub-state.
+- `move-back` (T25): clears `tl_decision`, `tl_decided_at/by`, both reminder dates; keeps `submitted_at` and `team_lead_id`; re-opens the latest `COMPLETED` screening as `SCHEDULED`; sets `max_stage_reached` to the target rank (Team Lead scope shrinks). Body `{expectedVersion, comment}`, comment required, only in the purgeable side row.
+- Hooks for S5 in `TransitionDefinition`: `via` may be `null`; `details(step)` returns `reasonCode`, `onBehalf`, `window` (payload and audit `after`) and `comment` (side row only); `canUndoClose` feeds the machine; `recomputesMaxStage`. No separate audit action: the audit row keeps `application.stage_changed` with `via` in `after` (the viewer label list stays closed); S5 adds an action override if it needs one.
+- `GET /rejection-reasons?audience=RECRUITER|TEAM_LEAD`: `RECRUITER` needs `application.reject.recruiting`, `TEAM_LEAD` needs `application.tl_decision` or `.on_behalf` and lists `offered_to_team_lead` reasons. The route no longer sets `requireGrant`; the service checks the grant, so an invalid `audience` (400) is answered before a missing grant (403).
+
+### 5.6 S5a as built (Team Lead decision, hand-over)
+
+- `tl-accept` keeps the stage: no `stage_changed` event and no counter step; it writes `application.tl_accepted {onBehalf}` and the audit action `application.tl_accepted` (label «Рішення тімліда: прийнято»). `applyTransition` gets `writeWhere`, `grants` and `inPlaceAudit`; `afterWrite` is optional.
+- Authorization is per code and per row: write scope is `team_lead_id = me AND tl_decision scope` OR `team_lead_id IS DISTINCT FROM me AND on_behalf scope`; the machine receives only the codes `can()` grants for that row. `tlDecisionPermission` is not used because it returns the first match, which is `tl_decision` for every Admin (global grant) and then refuses an on-behalf call.
+- `tl-decline` sets `tl_decided_at/by` (source of the on-behalf flag and of the PIPE-08 task), keeps `tl_decision = PENDING` and both reminder dates; the undo (S5b) must clear `tl_decided_at/by` together with `handover_*`, `tl_rejected_at` and `closed_*`.
+- Finalize sets only `handover_at`: no `version` or `updated_at` bump, so an undo with the version the client already holds still works inside the grace window.
+- Finalize runs in the lock order candidate `NO KEY UPDATE` → vacancy `FOR SHARE` → application `FOR UPDATE`; the cron takes the application with `SKIP LOCKED`, one transaction per row, keyset batches by `(handover_due_at, id)`.
+- Cron answers 404 without a valid secret, as ADR-004 and `files-cleanup`. The finalize route needs `Content-Type: application/json` like every unsafe route, with an empty or `{}` body.
+
+### 5.7 S5b as built (undo of a rejection, D196)
+
+- `POST /applications/{id}/undo-close` runs through `applyTransition` (`application.undo_close`, `{expectedVersion, comment?}`). Two paths as in §6: the decider (5 s + 2 s grace; only Team Lead declines carry `handover_due_at`, so a recruiter reject gets no 5-second path, D196 rule 6) and `application.reject.undo` (Head Recruiter of the vertical, Admin; 7 Kyiv days).
+- Grants per row: `tlDecisionGrants` plus `can(reject.undo)`; `canUndoClose` is a function of those grants, so own vs on-behalf comes from the row, never from the first matching grant. The write scope is `tlDecisionWhere OR reject.undo`.
+- Restores `closed_from_stage`; clears `closed_*`, `tl_rejected_at`, `handover_*`; clears `tl_decided_at/by` only when the close was a decline (`tl_rejected_at` set), so an accepted decision survives the undo of a recruiter reject. A restored `SUBMITTED_TO_TL` row gets `team_lead_id` of the vacancy now (D196 rule 3) and, while `tl_decision = PENDING`, `tl_remind_on/tl_escalate_on` = undo day +2/+4 working days (rule 4).
+- The screening that the reject cancelled (`cancelled_at = closed_at`) returns to `SCHEDULED` with its Meet link (rule 1). `application.handover_revoked` is written when `handover_at` was set.
+- Vacancy `CANCELLED` or deleted: 409 `VACANCY_NOT_OPEN`; `OPEN`, `ON_HOLD`, `FILLED` allowed (rule 2). Another active application of the candidate for the position: 409 `ACTIVE_APPLICATION_IN_GROUP` (rule 5). New refusal `VACANCY_HAS_NO_TEAM_LEAD` when a `SUBMITTED_TO_TL` restore finds no Team Lead on the vacancy (the application would have no decider); approved by the owner in D197 (2026-12-22).
+- A system reason (`offered_in_form = false`) is `UNDO_NOT_AVAILABLE`. A caller who is neither the decider nor holds `reject.undo` gets 403; the loser of a race with the decider path can see 403 instead of `STALE_STATE` because the application is no longer closed.
+- D196 item 8: `tlSummary` max 500 (`APPLICATION_TL_SUMMARY_MAX`), `screeningNotes` stay 2000.
+- Copy keys: `applications.pipeline.undoErrors.{inGroup,expired,passedOn,noTeamLead,vacancyClosed,notAvailable}` (last three: D197).
 
 ## 6. The 5-second undo (D179, D181)
 
@@ -195,6 +222,8 @@ Option C details:
 | `application.handover_revoked`                                                 | `{}` (written by the undo when `handover_at` was set; same addressees as the `handed_over` it cancels)                         | —                           | allowlist add                  |
 
 Rules: one stage change = one `stage_changed` row (flags in the payload, no duplicate semantic event); a seed scan test keeps ADR-021 N-6 (no other application or vacancy id in a payload). `lib/candidate-history.ts` allowlist and the card Zod union are extended in S7; a type not in the allowlist never reaches a card.
+
+S13/D189: every null-to-Team-Lead assignment, including assignment after removal, emits the existing `vacancy.team_lead_assigned {teamLeadId, by}` and keeps the history copy «Тімліда призначено». Replacing or removing an existing Team Lead emits one `vacancy.team_lead_changed {from, to, by}`; `to: null` renders «Тімліда знято». Each application actually reassigned emits `application.team_lead_changed {from, to, by}`; S13 does not add it to the candidate timeline allowlist (S7 owns that extension). Vacancy history shows only the single vacancy event for the operation.
 
 Redaction by surface:
 
@@ -278,6 +307,8 @@ The `routed` CHECK (`routed ⇒ REJECTED`) is compatible: 3.3 sets it in the fin
 
 OpenAPI and Postman regenerate through the coordinator-owned commands after merge.
 
+Board filters in a readable vertical: an unknown or out-of-scope `vacancyId` returns 200 with empty columns (zero counts and no cards), rather than revealing whether that vacancy exists. A vertical outside the caller's read scope still returns 404.
+
 ## 11. Kanban and «Мої задачі»
 
 **Board read model.** One statement: `unnest(stages)` joined `LATERAL` to an index-ordered `LIMIT 21` page per stage, plus a capped `count(*)` per stage (`LIMIT 1001` inside). Scope predicate comes from the existing application read scope (Recruiter `own` = owner OR sourcer: two index arms). Per-card DTO selects only: ids, `version`, candidate name/initials, vacancy ref, owner ref, `stageEnteredAt`, sub-state, `isOwner`, `actions[]` (drop targets from `availableActions`, one pure call per card, no query). No contacts (TL rule D20). Columns `NEW…PROBATION` all shown; stages not built yet are read-only. Filters in 3.1: vertical (required), vacancy, «мої». A position filter has no index and waits for measurement (D194).
@@ -304,16 +335,18 @@ Each arm is `LIMIT 50`; arms `UNION ALL`ed in one statement. Staff delivery of r
 
 ## 13. Performance
 
-| Item               | Budget / design                                                                                                                                                                                                                                                                                           |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Board request      | P95 < 150 ms server (PERF-02); the statement executes < 40 ms on the 50k seed (plan gate); no seq scan on `application`; seeds: 10k and 50k (about 20k active at 50k) with a column of several thousand rows                                                                                              |
-| Card DTO           | P95 < 100 ms; one extra indexed lookup for screening data                                                                                                                                                                                                                                                 |
-| Mutation           | P95 < 120 ms; about 16 statements per write (estimate, not measured) at 1–2 ms each in-region                                                                                                                                                                                                             |
-| Tasks              | one statement, arms `LIMIT 50`, uses IDX-01/02/03                                                                                                                                                                                                                                                         |
-| Card route JS      | 177.41 kB today; budget 185000 bytes after D193 merges (180000 until then). Action bar server-rendered from `actions[]`, tiny client island; every dialog is `lazy()`; no new dependency on the card route                                                                                                |
-| `/candidates` list | 179.49 kB of 180: **no growth allowed**; the table/board switch is two links in `candidates/layout.tsx` (server)                                                                                                                                                                                          |
-| Board route        | New route `/candidates/board`, own budget 180000 bytes; columns server-rendered; drag-and-drop (dnd-kit, about 10–13 kB gz, estimate) is imported on first pointer/focus intent, never initial; keyboard and touch use the «Перемістити» menu. No virtualization in 3.1: 20 cards per page, «Показати ще» |
-| Measure first      | S1 records the shell baseline of `/candidates/board`; if the shell alone leaves under 8 kB, drop dnd to menu-only and escalate                                                                                                                                                                            |
+| Item               | Budget / design                                                                                                                                                                                                                                                                                                  |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Board request      | P95 < 150 ms server (PERF-02), checked only in the isolated perf run; CI EXPLAIN checks index use and no seq scan on `application`, without a wall-clock threshold. The former 40 ms EXPLAIN figure is an internal optimisation target, not a product gate (coordinator decision 2026-12-22); seeds: 10k and 50k |
+| S9 measured query  | Initial inline lateral query, HREC / Recruiter / TL: 10k = 17.199 / 5.486 / 3.171 ms; 50k = 86.517 / 15.665 / 10.567 ms, no application seq scan. 50k HREC: capped counts about 38 ms, card arm about 48 ms (bitmap scan and sort, repeated candidate probes). Preserve this shape; revisit HREC in Phase 7.     |
+| Phase 7 HREC       | Latest 50k query observation: 106.126 ms; the HREC page-arm cost grows with active applications per vertical. Planned optimisation: ids-first lateral LIMIT, then EXISTS filters; preserve the current inline query for S9.                                                                                      |
+| Card DTO           | P95 < 100 ms; one extra indexed lookup for screening data                                                                                                                                                                                                                                                        |
+| Mutation           | P95 < 120 ms; about 16 statements per write (estimate, not measured) at 1–2 ms each in-region                                                                                                                                                                                                                    |
+| Tasks              | one statement, arms `LIMIT 50`, uses IDX-01/02/03                                                                                                                                                                                                                                                                |
+| Card route JS      | 177.41 kB today; budget 185000 bytes after D193 merges (180000 until then). Action bar server-rendered from `actions[]`, tiny client island; every dialog is `lazy()`; no new dependency on the card route                                                                                                       |
+| `/candidates` list | 179.49 kB of 180: **no growth allowed**; the table/board switch is two links in `candidates/layout.tsx` (server)                                                                                                                                                                                                 |
+| Board route        | New route `/candidates/board`, own budget 180000 bytes; columns server-rendered; drag-and-drop (dnd-kit, about 10–13 kB gz, estimate) is imported on first pointer/focus intent, never initial; keyboard and touch use the «Перемістити» menu. No virtualization in 3.1: 20 cards per page, «Показати ще»        |
+| Measure first      | S1 records the shell baseline of `/candidates/board`; if the shell alone leaves under 8 kB, drop dnd to menu-only and escalate                                                                                                                                                                                   |
 
 ## 14. Failure cases
 

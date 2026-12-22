@@ -41,3 +41,22 @@ describe('V3 vacancy event payloads [D130]', () => {
     );
   });
 });
+
+describe('D189 Team Lead change event contracts', () => {
+  it.each([
+    ['vacancy.team_lead_changed', { from: id, to: other, by: id }, true],
+    ['vacancy.team_lead_changed', { from: id, to: null, by: id }, true],
+    ['vacancy.team_lead_changed', { from: null, to: other, by: id }, false],
+    ['application.team_lead_changed', { from: null, to: other, by: id }, true],
+    ['application.team_lead_changed', { from: id, to: other, by: id }, true],
+    ['application.team_lead_changed', { from: id, to: null, by: id }, false],
+  ] as const)('%s validates its change direction', (type, payload, success) => {
+    expect(EVENT_PAYLOADS[type].safeParse(payload).success).toBe(success);
+    expect(
+      EVENT_PAYLOADS[type].safeParse({ ...payload, extra: true }).success,
+    ).toBe(false);
+    expect(
+      EVENT_PAYLOADS[type].safeParse({ ...payload, by: 'invalid' }).success,
+    ).toBe(false);
+  });
+});

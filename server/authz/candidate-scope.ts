@@ -20,6 +20,7 @@ import { historyTypes } from '../../lib/candidate-history';
 import type { DbExecutor } from '../db';
 import { application, candidate, entityEvent, vertical } from '../db/schema';
 import { NotFoundError } from '../http/errors';
+import { readsScreening } from './application-screening';
 import { hasAnyGrant } from './can';
 import type { AuthContext } from './context';
 import { scopeWhere, type ScopeAdapter, type ScopeArgs } from './scopes';
@@ -353,6 +354,31 @@ export function candidateListScopes(ctx: AuthContext): CandidateListScopes {
   };
 }
 
+export interface ApplicationPipelineScopes {
+  readonly moveInWork: SQL;
+  readonly moveSubmitted: SQL;
+  readonly tlDecision: SQL;
+  readonly tlOnBehalf: SQL;
+  readonly moveBack: SQL;
+  readonly undoReject: SQL;
+}
+
+export function applicationPipelineScopes(
+  ctx: AuthContext,
+): ApplicationPipelineScopes {
+  return {
+    moveInWork: applicationWriteWhere(ctx, 'application.move.in_work'),
+    moveSubmitted: applicationWriteWhere(
+      ctx,
+      'application.move.submitted_to_tl',
+    ),
+    tlDecision: applicationWriteWhere(ctx, 'application.tl_decision'),
+    tlOnBehalf: applicationWriteWhere(ctx, 'application.tl_decision.on_behalf'),
+    moveBack: applicationWriteWhere(ctx, 'application.move_back.recruiting'),
+    undoReject: applicationWriteWhere(ctx, 'application.reject.undo'),
+  };
+}
+
 export interface CandidateCardScopes {
   readonly candidate: SQL;
   readonly application: SQL;
@@ -365,6 +391,8 @@ export interface CandidateCardScopes {
   readonly merge: SQL;
   readonly reject: SQL;
   readonly withdraw: SQL;
+  readonly pipeline: ApplicationPipelineScopes;
+  readonly screening: boolean;
 }
 
 export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
@@ -380,6 +408,25 @@ export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
     merge: candidateMergeWhere(ctx),
     reject: applicationWriteWhere(ctx, 'application.reject.recruiting'),
     withdraw: applicationWriteWhere(ctx, 'application.withdraw'),
+    pipeline: applicationPipelineScopes(ctx),
+    screening: readsScreening(ctx),
+  };
+}
+
+export type CardApplicationScopes = Pick<
+  CandidateCardScopes,
+  'application' | 'reject' | 'withdraw' | 'pipeline' | 'screening'
+>;
+
+export function applicationDetailScopes(
+  ctx: AuthContext,
+): CardApplicationScopes {
+  return {
+    application: applicationReadWhere(ctx),
+    reject: applicationWriteWhere(ctx, 'application.reject.recruiting'),
+    withdraw: applicationWriteWhere(ctx, 'application.withdraw'),
+    pipeline: applicationPipelineScopes(ctx),
+    screening: readsScreening(ctx),
   };
 }
 
@@ -468,6 +515,7 @@ export function candidateEventReadWhere(
       and(
         isNull(entityEvent.applicationId),
         notLike(entityEvent.type, 'application.%'),
+        notLike(entityEvent.type, 'interview.%'),
         seesAllVerticals(ctx)
           ? undefined
           : eq(entityEvent.verticalId, visible.verticalId),

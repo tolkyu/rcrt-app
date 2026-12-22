@@ -1,7 +1,7 @@
 import { writeAudit } from '../../audit';
 import type { RequestContext } from '../../context/request-context';
 import type { DbExecutor } from '../../db';
-import { appendEvent } from '../../events';
+import { appendEvent, emitChange } from '../../events';
 import { ConflictError } from '../../http/errors';
 import {
   closeApplicationRow,
@@ -53,6 +53,12 @@ export async function writeApplicationClose(
       ...(close.reasonCode ? { reasonCode: close.reasonCode } : {}),
     },
     pii: close.comment ? { comment: close.comment } : null,
+  });
+  await emitChange(tx, ctx, {
+    entityType: 'application',
+    entityId: closed.id,
+    kind: 'stage_changed',
+    topic: { verticalId: closed.verticalId },
   });
   await writeAudit(tx, ctx, {
     action: 'application.stage_changed',
