@@ -443,3 +443,38 @@ describe('Team Lead decision: network, retries and focus [UI-01, PIPE-09]', () =
     );
   });
 });
+
+describe('Team Lead decision on a blocked vacancy [PIPE-09]', () => {
+  it.each([
+    ['VACANCY_ON_HOLD', messages.applications.pipeline.error.onHold],
+    ['VACANCY_CLOSED', messages.applications.pipeline.error.notOpen],
+  ])(
+    'gives the real reason for %s on accept and still declines',
+    async (reason, text) => {
+      toastError.mockClear();
+      serve([decisionTask]);
+      card.load = () =>
+        Promise.resolve({
+          id: decisionTask.candidateId,
+          fullName: 'Кандидат 1',
+          applications: [
+            {
+              id: decisionTask.applicationId,
+              version: 7,
+              owner: { fullName: 'Олена Коваль' },
+              actions: [{ action: 'TL_DECLINE', onBehalf: false }],
+              blocked: [{ action: 'TL_ACCEPT', reason }],
+            },
+          ],
+        });
+      show();
+      fireEvent.click(await button(t.decide.acceptLabel));
+      await waitFor(() =>
+        expect(toastError).toHaveBeenCalledWith(text, expect.anything()),
+      );
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect((await openDecline()).textContent).toContain('decline');
+      expect(toastError).toHaveBeenCalledTimes(1);
+    },
+  );
+});

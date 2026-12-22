@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import PipelineDialog from '@/components/applications/pipeline-dialog';
+import { BLOCK_TEXT } from '@/lib/application-actions';
 import { candidateCardQuery } from '@/lib/queries/candidate-card';
 import { queryKeys } from '@/lib/query-keys';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
@@ -34,7 +35,7 @@ export default function TaskDecision({
   onClose: () => void;
   onReturnFocus: (completed: boolean) => void;
 }) {
-  const t = useTranslations('applications.pipeline.error');
+  const t = useTranslations('applications.pipeline');
   const queryClient = useQueryClient();
   const completed = useRef(false);
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -57,21 +58,28 @@ export default function TaskDecision({
       candidate: { id: card.data.id, fullName: card.data.fullName },
       application,
     });
+  const blocked = application?.blocked?.find(
+    (entry) => entry.action === ACTION[kind],
+  )?.reason;
   const failure =
     opened || !settled
       ? null
       : card.isError
-        ? 'loadFailed'
+        ? t('error.loadFailed')
         : allowed
           ? null
-          : 'stale';
+          : blocked === 'OTHER_OWNER'
+            ? t('blocked.otherOwner', {
+                owner: application?.owner.fullName ?? '',
+              })
+            : t(blocked ? BLOCK_TEXT[blocked] : 'error.stale');
 
   useEffect(() => {
     if (!failure) return;
-    toast.error(t(failure), { id: `task:${item.applicationId}` });
+    toast.error(failure, { id: `task:${item.applicationId}` });
     void queryClient.invalidateQueries({ queryKey: queryKeys.tasksMe() });
     onClose();
-  }, [failure, item.applicationId, onClose, queryClient, t]);
+  }, [failure, item.applicationId, onClose, queryClient]);
 
   if (!opened) return null;
   return (
