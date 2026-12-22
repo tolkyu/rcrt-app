@@ -1,0 +1,379 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { NextIntlClientProvider } from 'next-intl';
+import { createElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  CandidatePipelinePanel,
+  type PipelineOpen,
+} from '@/components/candidates/candidate-pipeline-panel';
+import { candidatesClientMessages } from '@/lib/i18n/candidates-messages';
+import { candidateCardApplicationSchema } from '@/lib/schemas/candidate-card';
+import messages from '../../../../messages/uk.json' with { type: 'json' };
+
+const copy = messages.applications.pipeline;
+const ID = '00000000-0000-4000-8000-000000000011';
+const VACANCY = '00000000-0000-4000-8000-000000000012';
+const ACTOR = '00000000-0000-4000-8000-000000000001';
+
+const action = (code: string, onBehalf = false, to = 'IN_WORK') => ({
+  action: code,
+  to,
+  onBehalf,
+  undoWindow: null,
+});
+
+const application = (overrides: Record<string, unknown> = {}) =>
+  candidateCardApplicationSchema.parse({
+    id: ID,
+    version: 3,
+    canReject: false,
+    canWithdraw: false,
+    subState: null,
+    meetLinkStored: true,
+    onBehalf: false,
+    actions: [],
+    stage: 'NEW',
+    reachedStage: 'NEW',
+    stageEnteredAt: '2026-11-01T09:00:00.000Z',
+    closedAt: null,
+    vacancy: { id: VACANCY, number: 'V-0001', title: 'Вакансія' },
+    owner: { id: ACTOR, fullName: 'Відповідальний', isActive: true },
+    ...overrides,
+  });
+
+const onPipeline = vi.fn<(open: PipelineOpen) => void>();
+const onClose = vi.fn<(kind: 'reject' | 'withdraw') => void>();
+
+function mount(
+  value: ReturnType<typeof application>,
+  viewerIsTeamLead = false,
+  canSetTeamLead = false,
+) {
+  return render(
+    createElement(QueryClientProvider, {
+      client: new QueryClient(),
+      children: createElement(NextIntlClientProvider, {
+        locale: 'uk',
+        timeZone: 'Europe/Kyiv',
+        messages: candidatesClientMessages(messages),
+        children: createElement(CandidatePipelinePanel, {
+          candidateId: 'abcdefab-abcd-4abc-8abc-abcdefabcdef',
+          application: value,
+          viewerIsTeamLead,
+          canSetTeamLead,
+          onPipeline,
+          onClose,
+        }),
+      }),
+    }),
+  );
+}
+
+const names = () =>
+  screen.queryAllByRole('button').map((item) => item.textContent);
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  onPipeline.mockReset();
+  onClose.mockReset();
+});
+
+describe('NEW', () => {
+  it('shows start, reject and withdraw for the owner and opens each', () => {
+    mount(
+      application({
+        actions: [action('START_SCREENING')],
+        canReject: true,
+        canWithdraw: true,
+      }),
+    );
+    expect(screen.getByRole('status').textContent).toBe(copy.status.new);
+    const [start] = screen.getAllByRole('button', {
+      name: copy.actions.start,
+    });
+    fireEvent.click(start as HTMLElement);
+    expect(onPipeline).toHaveBeenCalledWith({
+      kind: 'start',
+      onBehalf: false,
+    });
+    fireEvent.click(
+      screen.getAllByRole('button', {
+        name: messages.candidates.close.reject,
+      })[0] as HTMLElement,
+    );
+    expect(onClose).toHaveBeenCalledWith('reject');
+  });
+
+  it('shows no button for a viewer without actions', () => {
+    mount(application());
+    expect(names()).toEqual([]);
+    expect(screen.getByRole('status').textContent).toBe(copy.status.new);
+  });
+});
+
+describe('IN_WORK', () => {
+  it('offers submit and flags a missing Meet link', () => {
+    mount(
+      application({
+        stage: 'IN_WORK',
+        meetLinkStored: false,
+        actions: [action('SUBMIT_TO_TL', false, 'SUBMITTED_TO_TL')],
+      }),
+    );
+    expect(
+      screen.getAllByRole('button', { name: copy.actions.submit }),
+    ).not.toHaveLength(0);
+    expect(screen.getByText(copy.status.noMeet)).toBeTruthy();
+  });
+
+  it('hides the chip when a link is stored', () => {
+    mount(application({ stage: 'IN_WORK', meetLinkStored: true }));
+    expect(screen.queryByText(copy.status.noMeet)).toBeNull();
+  });
+});
+
+describe('SUBMITTED_TO_TL', () => {
+  const pending = {
+    stage: 'SUBMITTED_TO_TL',
+    subState: 'TL_PENDING',
+  };
+
+  it('gives the Team Lead accept and decline and no menu', () => {
+    mount(
+      application({
+        ...pending,
+        actions: [
+          action('TL_ACCEPT', false, 'SUBMITTED_TO_TL'),
+          action('TL_DECLINE', false, 'REJECTED'),
+        ],
+      }),
+      true,
+    );
+    expect(screen.getByRole('status').textContent).toBe(copy.status.pendingOwn);
+    fireEvent.click(
+      screen.getAllByRole('button', {
+        name: copy.actions.decline,
+      })[0] as HTMLElement,
+    );
+    expect(onPipeline).toHaveBeenCalledWith({
+      kind: 'decline',
+      onBehalf: false,
+    });
+    fireEvent.click(
+      screen.getAllByRole('button', {
+        name: copy.actions.accept,
+      })[0] as HTMLElement,
+    );
+    expect(onPipeline).toHaveBeenLastCalledWith({
+      kind: 'accept',
+      onBehalf: false,
+    });
+    expect(
+      screen.queryByRole('button', { name: copy.actions.more }),
+    ).toBeNull();
+  });
+
+  it('keeps on-behalf decisions and move back in the menu for a recruiter', async () => {
+    mount(
+      application({
+        ...pending,
+        actions: [
+          action('TL_ACCEPT', true, 'SUBMITTED_TO_TL'),
+          action('TL_DECLINE', true, 'REJECTED'),
+          action('MOVE_BACK', false, 'IN_WORK'),
+        ],
+      }),
+    );
+    expect(screen.getByRole('status').textContent).toBe(copy.status.pending);
+    expect(
+      screen.queryByRole('button', { name: copy.actions.accept }),
+    ).toBeNull();
+    const [more] = await screen.findAllByRole('button', {
+      name: copy.actions.more,
+    });
+    fireEvent.pointerDown(more as HTMLElement, { button: 0 });
+    fireEvent.click(more as HTMLElement);
+    const menu = await screen.findByRole('menu');
+    fireEvent.click(
+      within(menu).getByRole('menuitem', { name: copy.menu.onBehalfAccept }),
+    );
+    expect(onPipeline).toHaveBeenCalledWith({ kind: 'accept', onBehalf: true });
+  });
+
+  it('shows status only for a Team Lead of another application', () => {
+    mount(application(pending), false);
+    expect(names()).toEqual([]);
+  });
+
+  it.each([
+    ['2026-12-21T09:00:00.000Z', '2026-12-24T12:00:00.000Z', true, true],
+    ['2026-12-21T09:00:00.000Z', '2026-12-25T12:00:00.000Z', true, false],
+    ['2026-12-21T09:00:00.000Z', '2026-12-22T12:00:00.000Z', false, false],
+  ])(
+    'decided %s, now %s, Team Lead %s shows the notice: %s',
+    (decidedAt, now, viewerIsTeamLead, shown) => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) });
+      mount(
+        application({
+          stage: 'SUBMITTED_TO_TL',
+          subState: 'TL_ACCEPTED',
+          onBehalf: true,
+          decidedAt,
+        }),
+        viewerIsTeamLead,
+      );
+      expect(screen.queryByText(copy.status.recordedForYou) !== null).toBe(
+        shown,
+      );
+      expect(screen.getByRole('status').textContent).toBe(
+        `${copy.status.acceptedOnBehalf} · 21.12.2026`,
+      );
+      expect(names()).toEqual([]);
+    },
+  );
+
+  it('shows the accepted status with its date', () => {
+    mount(
+      application({
+        stage: 'SUBMITTED_TO_TL',
+        subState: 'TL_ACCEPTED',
+        decidedAt: '2026-12-21T09:00:00.000Z',
+      }),
+    );
+    expect(screen.getByRole('status').textContent).toBe(
+      `${copy.status.accepted} · 21.12.2026`,
+    );
+  });
+});
+
+describe('other stages', () => {
+  it('keeps the plain close actions and no status block', () => {
+    mount(
+      application({
+        stage: 'TL_INTERVIEW',
+        canReject: true,
+        canWithdraw: true,
+      }),
+    );
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(names()).toEqual([
+      messages.candidates.close.reject,
+      messages.candidates.close.withdraw,
+    ]);
+  });
+});
+
+describe('screening time, Team Lead name and block reasons [PIPE-02]', () => {
+  it('names the screening time on the Kyiv clock', () => {
+    mount(
+      application({
+        stage: 'IN_WORK',
+        actions: [action('SUBMIT_TO_TL', false, 'SUBMITTED_TO_TL')],
+        screeningAt: '2026-11-13T09:00:00.000Z',
+      }),
+    );
+    expect(screen.getByRole('status').textContent).toContain(
+      copy.status.inWorkAt.replace('{at}', '13.11, 11:00'),
+    );
+  });
+
+  it('names the Team Lead to a recruiter and not to the Team Lead', () => {
+    const pending = {
+      stage: 'SUBMITTED_TO_TL',
+      subState: 'TL_PENDING',
+      teamLeadName: 'Василь Мороз',
+    };
+    mount(application(pending));
+    expect(screen.getByRole('status').textContent).toBe(
+      copy.status.pendingNamed.replace('{name}', 'Василь Мороз'),
+    );
+    cleanup();
+    mount(application(pending), true);
+    expect(screen.getByRole('status').textContent).toBe(copy.status.pendingOwn);
+  });
+
+  it.each([
+    ['VACANCY_ON_HOLD', messages.applications.pipeline.error.onHold],
+    ['VACANCY_CLOSED', messages.applications.pipeline.error.notOpen],
+    ['NO_TEAM_LEAD', messages.applications.pipeline.error.noTeamLead],
+  ])(
+    'keeps a disabled submit button with the reason %s',
+    async (reason, text) => {
+      mount(
+        application({
+          stage: 'IN_WORK',
+          blocked: [{ action: 'SUBMIT_TO_TL', reason }],
+        }),
+      );
+      const [submit] = await screen.findAllByRole('button', {
+        name: copy.actions.submit,
+      });
+      expect(submit?.getAttribute('aria-disabled')).toBe('true');
+      expect(submit?.getAttribute('aria-describedby')).toBeTruthy();
+      fireEvent.click(submit as HTMLElement);
+      expect(onPipeline).not.toHaveBeenCalled();
+      expect(document.body.textContent).toContain(text);
+    },
+  );
+
+  it('says whose application it is when the viewer is not the owner', async () => {
+    mount(
+      application({
+        blocked: [{ action: 'START_SCREENING', reason: 'OTHER_OWNER' }],
+      }),
+    );
+    await screen.findAllByRole('button', { name: copy.actions.start });
+    expect(document.body.textContent).toContain(
+      copy.blocked.otherOwner.replace('{owner}', 'Відповідальний'),
+    );
+  });
+
+  it('links to the vacancy only for who may set the Team Lead', async () => {
+    const blocked = application({
+      stage: 'IN_WORK',
+      blocked: [{ action: 'SUBMIT_TO_TL', reason: 'NO_TEAM_LEAD' }],
+    });
+    mount(blocked);
+    await screen.findAllByRole('button', { name: copy.actions.submit });
+    expect(
+      screen.queryByRole('link', { name: copy.blocked.toVacancy }),
+    ).toBeNull();
+    cleanup();
+    mount(blocked, false, true);
+    await screen.findAllByRole('link', { name: copy.blocked.toVacancy });
+    expect(
+      screen
+        .getByRole('link', { name: copy.blocked.toVacancy })
+        .getAttribute('href'),
+    ).toBe(`/vacancies/${VACANCY}`);
+  });
+
+  it('keeps the decline open and disables accept while the vacancy is on hold', async () => {
+    mount(
+      application({
+        stage: 'SUBMITTED_TO_TL',
+        subState: 'TL_PENDING',
+        actions: [action('TL_DECLINE', false, 'REJECTED')],
+        blocked: [{ action: 'TL_ACCEPT', reason: 'VACANCY_ON_HOLD' }],
+      }),
+      true,
+    );
+    expect(
+      screen.getAllByRole('button', { name: copy.actions.decline }).length,
+    ).toBeGreaterThan(0);
+    await screen.findAllByRole('button', { name: copy.actions.accept });
+    expect(
+      screen
+        .getAllByRole('button', { name: copy.actions.accept })[0]
+        ?.getAttribute('aria-disabled'),
+    ).toBe('true');
+  });
+});

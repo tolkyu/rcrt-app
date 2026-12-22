@@ -17,6 +17,7 @@ import {
   expectNoWallClock,
   viewportOf,
 } from './screens';
+import { pickMenuItem, pipelineTrigger } from './support/pipeline';
 import { freezeGalleryClock } from './support/vacancy-gallery';
 
 const t = messages.candidates.close;
@@ -44,10 +45,21 @@ const shot = async (
   );
 };
 
+const onPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 const rejectButton = (page: Page) =>
   page.getByRole('button', { name: t.reject, exact: true });
 const withdrawButton = (page: Page) =>
   page.getByRole('button', { name: t.withdraw, exact: true });
+const closeEntry = (page: Page, kind: 'reject' | 'withdraw') =>
+  onPhone(page)
+    ? pipelineTrigger(page)
+    : kind === 'reject'
+      ? rejectButton(page)
+      : withdrawButton(page);
+const startClose = async (page: Page, kind: 'reject' | 'withdraw') => {
+  if (onPhone(page)) await pickMenuItem(page, t[kind]);
+  else await closeEntry(page, kind).click();
+};
 const shareButton = (page: Page) =>
   page.getByRole('button', { name: shareName, exact: true });
 const dialogOf = (page: Page) => page.getByRole('alertdialog');
@@ -117,21 +129,21 @@ test.describe('close an application at NEW: head recruiter [STORY-CAND-03-4, D14
     test.setTimeout(120_000);
     await freezeGalleryClock(page, { wallClock: true });
     await openHydrated(page, `/candidates/${candidateId}`);
-    await expect(rejectButton(page)).toBeVisible();
-    await expect(withdrawButton(page)).toBeVisible();
+    await expect(closeEntry(page, 'reject')).toBeVisible();
+    await expect(closeEntry(page, 'withdraw')).toBeVisible();
     await checkAccessibility(page, info);
     await shot(page, info, 'close-new', 'light');
 
-    await rejectButton(page).click();
+    await startClose(page, 'reject');
     const dialog = dialogOf(page);
     await expect(
       dialog.getByRole('heading', { name: t.rejectTitle }),
     ).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await expect(rejectButton(page)).toBeFocused();
+    await expect(closeEntry(page, 'reject')).toBeFocused();
 
-    await rejectButton(page).click();
+    await startClose(page, 'reject');
     const confirm = dialog.getByRole('button', { name: t.rejectConfirm });
     await expect(confirm).toHaveAttribute('aria-disabled', 'true');
     await chooseOption(page, dialog.getByRole('combobox'), 'Інше');
@@ -146,6 +158,7 @@ test.describe('close an application at NEW: head recruiter [STORY-CAND-03-4, D14
     await expect(dialog).toBeHidden();
     await expect(rejectButton(page)).toHaveCount(0);
     await expect(withdrawButton(page)).toHaveCount(0);
+    await expect(pipelineTrigger(page)).toHaveCount(0);
     await expect(heading(page)).toBeFocused();
     await expect(
       page.getByText(messages.candidates.card.status.pool).first(),
@@ -158,7 +171,7 @@ test.describe('close an application at NEW: head recruiter [STORY-CAND-03-4, D14
     test.setTimeout(120_000);
     await freezeGalleryClock(page, { wallClock: true });
     await openHydrated(page, `/candidates/${candidateId}`);
-    await withdrawButton(page).click();
+    await startClose(page, 'withdraw');
     const dialog = dialogOf(page);
     const confirm = dialog.getByRole('button', { name: t.withdrawConfirm });
     await expect(confirm).not.toHaveAttribute('aria-disabled', 'true');
@@ -212,7 +225,7 @@ test.describe('close an application at NEW: head recruiter [STORY-CAND-03-4, D14
         { name: 'theme', value: 'dark', url: new URL(page.url()).origin },
       ]);
     await openHydrated(page, `/candidates/${candidateId}`);
-    await rejectButton(page).click();
+    await startClose(page, 'reject');
     await chooseOption(page, dialogOf(page).getByRole('combobox'), 'Інше');
     await checkAccessibility(page, info);
     await shot(page, info, 'reject-dialog', 'dark');
@@ -225,8 +238,18 @@ test.describe('close an application: who sees the actions [STORY-CAND-03-4]', ()
 
     test('gets both actions', async ({ page }) => {
       await openHydrated(page, `/candidates/${OLENA}`);
-      await expect(rejectButton(page)).toBeVisible();
-      await expect(withdrawButton(page)).toBeVisible();
+      if (onPhone(page)) {
+        await pipelineTrigger(page).click();
+        await expect(
+          page.getByRole('dialog').getByRole('button', { name: t.reject }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole('dialog').getByRole('button', { name: t.withdraw }),
+        ).toBeVisible();
+      } else {
+        await expect(rejectButton(page)).toBeVisible();
+        await expect(withdrawButton(page)).toBeVisible();
+      }
     });
   });
 

@@ -7,6 +7,7 @@ const MOBILE = { width: 390, height: 844 };
 const ADMIN_MUTATION_SPECS = 'e2e/settings-*.spec.ts';
 const OPEN_LIST_SPECS = [
   'e2e/candidates-create.spec.ts',
+  'e2e/candidates-list.spec.ts',
   'e2e/candidates-edit.spec.ts',
   'e2e/candidates-transfer.spec.ts',
   'e2e/candidates-flag-merge.spec.ts',
@@ -30,6 +31,7 @@ const OPEN_LIST_SPECS = [
   'e2e/candidates-photo.spec.ts',
   'e2e/candidates-close.spec.ts',
   'e2e/home-tasks-link.spec.ts',
+  'e2e/candidates-pipeline.spec.ts',
 ];
 
 export default defineConfig({

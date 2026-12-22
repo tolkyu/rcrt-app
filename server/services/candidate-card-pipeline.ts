@@ -8,6 +8,7 @@ import { readsScreening } from '../authz/application-screening';
 import type { RequestContext } from '../context/request-context';
 import {
   availableActions,
+  blockedActions,
   type ApplicationState,
   type MachineContext,
 } from '../domain/pipeline/machine';
@@ -18,7 +19,15 @@ import { UNDO_POLICY } from './application-transition';
 
 type Pipeline = Pick<
   CandidateCardApplication,
-  'subState' | 'onBehalf' | 'actions' | 'screening' | 'meetLinkStored'
+  | 'subState'
+  | 'onBehalf'
+  | 'actions'
+  | 'blocked'
+  | 'screening'
+  | 'screeningAt'
+  | 'teamLeadName'
+  | 'meetLinkStored'
+  | 'decidedAt'
 >;
 
 const LISTING_MEET_URL = 'listing';
@@ -110,7 +119,9 @@ export function presentPipeline(
         ? ('TL_PENDING' as const)
         : ('TL_ACCEPTED' as const)
       : null;
-  const actions = availableActions(stateOf(app), machineOf(ctx, app)).flatMap(
+  const state = stateOf(app);
+  const machine = machineOf(ctx, app);
+  const actions = availableActions(state, machine).flatMap(
     ({ action, to, onBehalf, undo }) =>
       isCardAction(action)
         ? [{ action, to, onBehalf, undoWindow: undo?.window ?? null }]
@@ -119,8 +130,12 @@ export function presentPipeline(
   return {
     subState,
     meetLinkStored: app.meetLinkStored,
+    decidedAt: app.tlDecidedAt?.toISOString() ?? null,
     onBehalf: app.tlDecidedBy !== null && app.tlDecidedBy !== app.teamLeadId,
     actions,
+    blocked: [...blockedActions(state, machine)],
+    teamLeadName: app.teamLeadName,
+    ...(app.screeningAt === null ? {} : { screeningAt: app.screeningAt }),
     ...(readsScreening(ctx.auth, app.maxStageReached)
       ? { screening: screeningOf(app) }
       : {}),

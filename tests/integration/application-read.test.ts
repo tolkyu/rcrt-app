@@ -244,6 +244,11 @@ const fixtures = {} as Record<
   | 'inWork'
   | 'inWorkNoLink'
   | 'onHold'
+  | 'sourcerNew'
+  | 'onHoldSubmitted'
+  | 'onHoldInWork'
+  | 'cancelledInWork'
+  | 'noLeadInWork'
   | 'rejectedFresh'
   | 'rejectedOld'
   | 'rejectedSystem'
@@ -378,6 +383,32 @@ beforeAll(async () => {
       createdBy: userId(REC1),
     });
   await fixture('onHold', { vacancyKey: 'vasyl-tiktok-on-hold' }, {});
+  await fixture(
+    'sourcerNew',
+    { owner: REC1, sourcer: REC2 },
+    { sourcer: REC2, owner: REC1 },
+  );
+  await fixture('onHoldSubmitted', {
+    vacancyKey: 'vasyl-tiktok-on-hold',
+    stage: 'SUBMITTED_TO_TL',
+    maxStageReached: 3,
+    tlDecision: 'PENDING',
+  });
+  await fixture('onHoldInWork', {
+    vacancyKey: 'vasyl-tiktok-on-hold',
+    stage: 'IN_WORK',
+    maxStageReached: 2,
+  });
+  await fixture('cancelledInWork', {
+    vacancyKey: 'taras-affiliate-cancelled',
+    stage: 'IN_WORK',
+    maxStageReached: 2,
+  });
+  await fixture('noLeadInWork', {
+    vacancyKey: 'taras-facebook',
+    stage: 'IN_WORK',
+    maxStageReached: 2,
+  });
 
   await fixture('rejectedFresh', REJECTED);
   await fixture('rejectedOld', {
@@ -524,6 +555,7 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
       subState: 'TL_ACCEPTED',
       onBehalf: false,
     });
+    expect(accepted.decidedAt).toEqual(expect.any(String));
     expect(kinds(accepted)).toEqual([]);
     const behalf = await application(
       HEAD,
@@ -533,6 +565,7 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
     expect(await application(HEAD, fixtures.fresh!.application)).toMatchObject({
       subState: null,
       onBehalf: false,
+      decidedAt: null,
     });
   });
 
@@ -554,6 +587,98 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
     ).toBe(false);
     const hold = await application(REC1, fixtures.onHold!.application);
     expect(kinds(hold)).toEqual(['REJECT', 'WITHDRAW']);
+  });
+
+  it('the card names the screening time, the Team Lead and why a forward action is blocked [PIPE-02]', async () => {
+    const linked = await application(REC1, fixtures.inWork!.application);
+    expect(linked.screeningAt).toBe(ago(3600_000).toISOString());
+    expect(linked.teamLeadName).toBe('Василь Мороз');
+    expect(linked.blocked).toEqual([]);
+    const pending = await application(REC1, fixtures.submitted!.application);
+    expect(pending.teamLeadName).toBe('Василь Мороз');
+    expect(pending.screeningAt).toBeUndefined();
+    const accepted = await application(REC1, fixtures.accepted!.application);
+    expect(accepted.teamLeadName).toBeNull();
+    expect(
+      (await application(REC1, fixtures.fresh!.application)).teamLeadName,
+    ).toBeNull();
+  });
+
+  it.each([
+    [
+      REC1,
+      'onHold',
+      [{ action: 'START_SCREENING', reason: 'VACANCY_ON_HOLD' }],
+    ],
+    [
+      ADMIN,
+      'onHold',
+      [{ action: 'START_SCREENING', reason: 'VACANCY_ON_HOLD' }],
+    ],
+    [
+      HEAD,
+      'onHoldInWork',
+      [{ action: 'SUBMIT_TO_TL', reason: 'VACANCY_ON_HOLD' }],
+    ],
+    [
+      VASYL,
+      'onHoldSubmitted',
+      [{ action: 'TL_ACCEPT', reason: 'VACANCY_ON_HOLD' }],
+    ],
+    [
+      REC2,
+      'sourcerNew',
+      [{ action: 'START_SCREENING', reason: 'OTHER_OWNER' }],
+    ],
+    [REC2, 'sourcerOnly', []],
+    [REC1, 'accepted', []],
+  ] as const)(
+    '%s sees the block reasons of %s',
+    async (email, key, expected) => {
+      const detail = await application(email, fixtures[key]!.application);
+      expect(detail.blocked).toEqual(expected);
+      expect(
+        detail.actions.some(({ action }) =>
+          expected.some((entry) => entry.action === action),
+        ),
+      ).toBe(false);
+    },
+  );
+
+  it('a closed vacancy and a vacancy without a Team Lead give their own reason', async () => {
+    expect(
+      (await application(REC1, fixtures.cancelledInWork!.application)).blocked,
+    ).toEqual([{ action: 'SUBMIT_TO_TL', reason: 'VACANCY_CLOSED' }]);
+    const admin = adminDb();
+    const other = await vacancyRow('taras-facebook');
+    await admin
+      .update(schema.vacancy)
+      .set({ teamLeadId: null })
+      .where(eq(schema.vacancy.id, other.id));
+    try {
+      const detail = await application(
+        REC1,
+        fixtures.noLeadInWork!.application,
+      );
+      expect(detail.blocked).toEqual([
+        { action: 'SUBMIT_TO_TL', reason: 'NO_TEAM_LEAD' },
+      ]);
+      expect(detail.teamLeadName).toBeNull();
+    } finally {
+      await admin
+        .update(schema.vacancy)
+        .set({ teamLeadId: other.teamLeadId })
+        .where(eq(schema.vacancy.id, other.id));
+    }
+  });
+
+  it('roles that read no screening data get no screening time, and nobody outside the scope gets a name', async () => {
+    const hr = await application(HR, fixtures.polygraph!.application);
+    expect(hr.screeningAt).toBeUndefined();
+    expect(hr.teamLeadName).toBeNull();
+    expect(hr.blocked).toEqual([]);
+    for (const email of [TARAS, FINANCE, REC2])
+      await refused(() => application(email, fixtures.inWork!.application));
   });
 
   it('a Team Lead cannot open an application below SUBMITTED_TO_TL', async () => {
@@ -715,6 +840,37 @@ describe('history of the new pipeline events [HIST-01, HIST-02]', () => {
     const hr = JSON.stringify(await history(HR, fixtures.polygraph!.candidate));
     expect(hr).toContain('interview.completed');
     expect(hr).not.toContain(NOTES);
+  });
+
+  it('a Team Lead change reads with both names, and a broken payload keeps only the type', async () => {
+    const candidateId = await newCandidate();
+    const applicationId = await newApplication(candidateId);
+    await newEvent(
+      applicationId,
+      candidateId,
+      'application.team_lead_changed',
+      ago(-500),
+      { from: userId(VASYL), to: userId(TARAS), by: userId(HEAD) },
+    );
+    await newEvent(
+      applicationId,
+      candidateId,
+      'application.team_lead_changed',
+      ago(-400),
+      { from: 'not-an-id', to: userId(TARAS), by: userId(HEAD) },
+    );
+    for (const email of [ADMIN, HEAD, REC1]) {
+      const page = await history(email, candidateId);
+      const [broken, changed] = page.items.filter(
+        (item) => item.type === 'application.team_lead_changed',
+      );
+      expect(changed).toMatchObject({
+        data: { from: 'Василь Мороз', to: 'Тарас Лисенко' },
+      });
+      expect(broken).not.toHaveProperty('data');
+    }
+    await refused(() => history(FINANCE, candidateId));
+    await refused(() => history(RECC, candidateId));
   });
 
   it('the stage filter carries the pipeline rows', async () => {

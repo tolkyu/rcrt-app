@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
   APPLICATION_ACTIONS,
+  BLOCK_REASONS,
+  BLOCKED_ACTIONS,
   APPLICATION_SUB_STATES,
   STAGE_CHANGE_VIA,
   UNDO_WINDOWS,
@@ -64,6 +66,13 @@ export const applicationActionSchema = z
   })
   .meta({ id: 'ApplicationAction' });
 
+export const blockedActionSchema = z
+  .object({
+    action: z.enum(BLOCKED_ACTIONS),
+    reason: z.enum(BLOCK_REASONS),
+  })
+  .meta({ id: 'BlockedApplicationAction' });
+
 export const applicationScreeningSchema = z
   .object({ notes: z.string(), summary: z.string() })
   .meta({ id: 'ApplicationScreening' });
@@ -92,6 +101,10 @@ export const candidateCardApplicationSchema = z
       description:
         'The Team Lead decision was recorded by someone other than the Team Lead of the application.',
     }),
+    decidedAt: z.iso.datetime().nullable().optional().meta({
+      description:
+        'When the Team Lead decision was recorded; `null` until then.',
+    }),
     meetLinkStored: z.boolean().meta({
       description:
         'The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is never returned here.',
@@ -99,6 +112,18 @@ export const candidateCardApplicationSchema = z
     actions: z.array(applicationActionSchema).meta({
       description:
         'Pipeline actions the caller may run on this application now, derived from the pipeline state machine (D179). Each one has its own endpoint.',
+    }),
+    blocked: z.array(blockedActionSchema).optional().meta({
+      description:
+        'Actions that would be offered if the vacancy or the owner allowed them, with the reason; computed by the same state machine as `actions`.',
+    }),
+    screeningAt: z.iso.datetime().nullable().optional().meta({
+      description:
+        'Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data.',
+    }),
+    teamLeadName: z.string().nullable().optional().meta({
+      description:
+        'Team Lead who will decide (or decides now): the vacancy Team Lead at `IN_WORK`, the assigned one while the decision is pending; `null` otherwise.',
     }),
     screening: applicationScreeningSchema.nullable().optional().meta({
       description:
@@ -264,6 +289,13 @@ export const candidateHistoryEventSchema = z
       ...eventBase,
       type: z.literal('application.tl_accepted'),
       data: z.object({ onBehalf: z.boolean() }).optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.literal('application.team_lead_changed'),
+      data: z
+        .object({ from: z.string().nullable(), to: z.string().nullable() })
+        .optional(),
     }),
     z.object({
       ...eventBase,

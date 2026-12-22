@@ -88,6 +88,13 @@ export function describeHistoryEvent(
           ? 'history.events.tlAcceptedOnBehalf'
           : 'history.events.tlAccepted',
       );
+    case 'application.team_lead_changed':
+      return event.data
+        ? t('history.events.teamLeadChanged', {
+            from: event.data.from ?? t('history.events.userUnavailable'),
+            to: event.data.to ?? t('history.events.userUnavailable'),
+          })
+        : t('history.events.teamLeadChangedBare');
     case 'application.handed_over':
       return t('history.events.handedOver');
     case 'application.handover_revoked':
