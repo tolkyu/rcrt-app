@@ -96,6 +96,7 @@ const ACTION_OF: Record<PipelineKind, string> = {
   accept: 'TL_ACCEPT',
   decline: 'TL_DECLINE',
   moveBack: 'MOVE_BACK',
+  undo: 'UNDO_REJECT',
 };
 
 function mount(kind: PipelineKind, { onBehalf = false, stored = false } = {}) {
@@ -504,5 +505,61 @@ describe('move back [PIPE-06]', () => {
       body: { expectedVersion: 4, comment: 'Помилкова передача' },
     });
     expect(toast.success).toHaveBeenCalledWith(copy.moveBack.done);
+  });
+});
+
+describe('undo a rejection, 7 days [PIPE-05]', () => {
+  it('sends an optional trimmed comment with the version', async () => {
+    serve(applicationReply);
+    mount('undo');
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: ' Помилкова відмова ' },
+    });
+    fireEvent.click(button(copy.undo.confirm));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(posts()[0]).toMatchObject({
+      url: `/api/v1/applications/${APPLICATION}/undo-close`,
+      body: { expectedVersion: 4, comment: 'Помилкова відмова' },
+    });
+    expect(toast.success).toHaveBeenCalledWith(copy.undo.done, {
+      description: copy.undo.doneDescription.replace(
+        '{stage}',
+        messages.candidates.stages.IN_WORK,
+      ),
+    });
+  });
+
+  it('sends no comment when empty', async () => {
+    serve(applicationReply);
+    mount('undo');
+    fireEvent.click(button(copy.undo.confirm));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(posts()[0]?.body).toEqual({ expectedVersion: 4 });
+  });
+
+  it.each([
+    ['UNDO_WINDOW_EXPIRED', copy.undoErrors.expired],
+    ['PASSED_ON_TO_NEXT_TL', copy.undoErrors.passedOn],
+    ['ACTIVE_APPLICATION_IN_GROUP', copy.undoErrors.inGroup],
+    ['UNDO_NOT_AVAILABLE', copy.undoErrors.notAvailable],
+  ])('retires on %s', async (code, text) => {
+    serve(refusal(409, code));
+    mount('undo');
+    fireEvent.click(button(copy.undo.confirm));
+    expect((await screen.findByRole('alert')).textContent).toContain(text);
+    expect(
+      screen.queryByRole('button', { name: copy.undo.confirm }),
+    ).toBeNull();
+  });
+
+  it.each([
+    ['VACANCY_NOT_OPEN', copy.undoErrors.vacancyClosed],
+    ['VACANCY_HAS_NO_TEAM_LEAD', copy.undoErrors.noTeamLead],
+  ])('keeps the dialog open on %s with the undo text', async (code, text) => {
+    serve(refusal(409, code));
+    mount('undo');
+    fireEvent.click(button(copy.undo.confirm));
+    expect((await screen.findByRole('alert')).textContent).toContain(text);
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

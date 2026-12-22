@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import { mfaPendingSessionFile, sessionFile } from '../support/e2e-session';
-import { openHydrated } from '../support/hydration';
 import { freezeGalleryClock } from './support/vacancy-gallery';
 import {
   advance,

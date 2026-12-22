@@ -496,6 +496,7 @@ function CandidateCardBody({
         {selected && <CandidateReadonlyStepper application={selected} />}
         {selected && (
           <CandidatePipelinePanel
+            candidateId={candidateId}
             application={selected}
             viewerIsTeamLead={viewerIsTeamLead}
             onPipeline={({ kind, onBehalf }) => {

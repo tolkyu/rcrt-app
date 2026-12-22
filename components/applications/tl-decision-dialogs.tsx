@@ -16,6 +16,7 @@ import { hasVisibleChar } from '@/lib/visible-text';
 import { PipelineError } from './pipeline-error';
 import type { PipelineDialogProps } from './pipeline-dialog-types';
 import { usePipelineAction } from './use-pipeline-action';
+import { useUndoReject } from './use-undo-reject';
 
 const DEFAULT_REASON = 'TL_DECLINED_PROFILE';
 
@@ -93,6 +94,7 @@ export function DeclineDialog({
   const reasonId = useId();
   const commentId = useId();
   const reasons = useQuery(rejectionReasonsQuery('TEAM_LEAD'));
+  const undoReject = useUndoReject();
   const [chosen, setChosen] = useState('');
   const [comment, setComment] = useState('');
   const { pending, failure, submit } = usePipelineAction({
@@ -102,9 +104,14 @@ export function DeclineDialog({
     vacancyId: application.vacancy.id,
     capture,
     retire,
-    onDone: () => {
+    onDone: (result) => {
       onDone();
-      toast.success(t(onBehalf ? 'onBehalf.decline.done' : 'decline.done'));
+      undoReject.offer(t(onBehalf ? 'onBehalf.decline.done' : 'decline.done'), {
+        candidateId: candidate.id,
+        applicationId: application.id,
+        vacancyId: application.vacancy.id,
+        version: result.version,
+      });
     },
   });
   const items = reasons.data?.items ?? [];

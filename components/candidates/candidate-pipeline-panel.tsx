@@ -2,15 +2,21 @@
 
 import { Link2Off } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { lazy, Suspense, useId } from 'react';
+import { lazy, Suspense, useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import { StickyActionBar } from '@/components/ui/sticky-action-bar';
 import type { CloseKind } from '@/lib/candidate-close';
 import {
+  kyivDayAfter,
   onBehalfNoticeActive,
+  UNDO_DAYS,
   type PipelineKind,
 } from '@/lib/application-pipeline';
+import {
+  UNDO_VISIBLE_MS,
+  useUndoReject,
+} from '@/components/applications/use-undo-reject';
 import { DATE_ONLY } from '@/lib/format';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import { cn } from '@/lib/utils';
@@ -43,6 +49,12 @@ function Status({
   const at = application.decidedAt
     ? format.dateTime(new Date(application.decidedAt), DATE_ONLY)
     : null;
+  const undoUntil = application.closedAt
+    ? format.dateTime(
+        new Date(`${kyivDayAfter(application.closedAt, UNDO_DAYS)}T12:00:00Z`),
+        DATE_ONLY,
+      )
+    : '';
   const recordedForYou =
     viewerIsTeamLead &&
     application.subState === 'TL_ACCEPTED' &&
@@ -54,11 +66,16 @@ function Status({
       ? t('new')
       : application.stage === 'IN_WORK'
         ? t('inWork')
-        : application.subState === 'TL_PENDING'
-          ? t(viewerIsTeamLead ? 'pendingOwn' : 'pending')
-          : [t(application.onBehalf ? 'acceptedOnBehalf' : 'accepted'), at]
-              .filter(Boolean)
-              .join(' · ');
+        : application.stage === 'REJECTED'
+          ? application.actions.find((item) => item.action === 'UNDO_REJECT')
+              ?.undoWindow === '5S'
+            ? t('rejectedWindow')
+            : t('rejectedUntil', { date: undoUntil })
+          : application.subState === 'TL_PENDING'
+            ? t(viewerIsTeamLead ? 'pendingOwn' : 'pending')
+            : [t(application.onBehalf ? 'acceptedOnBehalf' : 'accepted'), at]
+                .filter(Boolean)
+                .join(' · ');
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <p id={id} role="status" className="text-sm font-medium">
@@ -85,12 +102,30 @@ const PIPELINE_STAGES: readonly Application['stage'][] = [
   'SUBMITTED_TO_TL',
 ];
 
+const windowLeft = (closedAt: string | null) =>
+  Date.parse(closedAt ?? '') + UNDO_VISIBLE_MS - Date.now();
+
+function useWindowOpen(closedAt: string | null, enabled: boolean) {
+  const [open, setOpen] = useState(() => enabled && windowLeft(closedAt) > 0);
+  useEffect(() => {
+    if (!enabled) return;
+    const timer = setTimeout(
+      () => setOpen(false),
+      Math.max(windowLeft(closedAt), 0),
+    );
+    return () => clearTimeout(timer);
+  }, [closedAt, enabled]);
+  return enabled && open;
+}
+
 export function CandidatePipelinePanel({
+  candidateId,
   application,
   viewerIsTeamLead,
   onPipeline,
   onClose,
 }: {
+  candidateId: string;
   application: Application;
   viewerIsTeamLead: boolean;
   onPipeline: (open: PipelineOpen) => void;
@@ -98,6 +133,12 @@ export function CandidatePipelinePanel({
 }) {
   const t = useTranslations('applications.pipeline');
   const statusId = useId();
+  const undoReject = useUndoReject();
+  const undoAction = hasAction(application, 'UNDO_REJECT');
+  const quickUndo = useWindowOpen(
+    application.closedAt,
+    undoAction?.undoWindow === '5S',
+  );
   const start = hasAction(application, 'START_SCREENING');
   const submit = hasAction(application, 'SUBMIT_TO_TL');
   const accept = hasAction(application, 'TL_ACCEPT');
@@ -172,7 +213,8 @@ export function CandidatePipelinePanel({
       )}
     </>
   );
-  if (!PIPELINE_STAGES.includes(application.stage))
+  const undoPanel = application.stage === 'REJECTED' && undoAction;
+  if (!PIPELINE_STAGES.includes(application.stage) && !undoPanel)
     return (
       <CandidateCloseActions
         canReject={canReject}
@@ -204,6 +246,34 @@ export function CandidatePipelinePanel({
             onSelect={onClose}
           />
         </div>
+        {undoAction?.undoWindow === '5S' && quickUndo && (
+          <Button
+            data-card-action="undo"
+            type="button"
+            variant="outline"
+            className="h-11"
+            onClick={() =>
+              undoReject.undo({
+                candidateId,
+                applicationId: application.id,
+                vacancyId: application.vacancy.id,
+                version: application.version,
+              })
+            }
+          >
+            {t('actions.undoNow')}
+          </Button>
+        )}
+        {undoAction?.undoWindow === '7D' && (
+          <Button
+            data-card-action="undo"
+            type="button"
+            className="h-11"
+            onClick={open('undo')}
+          >
+            {t('undo.action')}
+          </Button>
+        )}
         {phone.length > 0 && (
           <LoadBoundary fallback={null}>
             <Suspense

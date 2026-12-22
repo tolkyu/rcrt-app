@@ -14,6 +14,7 @@ import {
   type PipelineKind,
 } from '@/lib/application-pipeline';
 import { queryKeys } from '@/lib/query-keys';
+import type { ApplicationDto } from '@/lib/schemas/application';
 
 export interface PipelineActionOptions<K extends PipelineKind> {
   kind: K;
@@ -22,7 +23,7 @@ export interface PipelineActionOptions<K extends PipelineKind> {
   vacancyId: string;
   capture: () => { isCurrent: () => boolean };
   retire: (failure: PipelineFailure) => void;
-  onDone: () => void;
+  onDone: (application: ApplicationDto) => void;
 }
 
 /** One submit path for every pipeline dialog: synchronous lock, one Idempotency-Key per distinct body, refresh after any outcome that changes the card. */
@@ -71,6 +72,7 @@ export function usePipelineAction<K extends PipelineKind>({
       access.isCurrent();
     const cancelCard = () =>
       queryClient.cancelQueries({ queryKey: queryKeys.candidate(candidateId) });
+    let result: ApplicationDto;
     try {
       if (current()) await cancelCard();
       if (!current()) {
@@ -78,7 +80,13 @@ export function usePipelineAction<K extends PipelineKind>({
         release();
         return;
       }
-      await pipelineRequest(applicationId, kind, body, frozen.key, current);
+      result = await pipelineRequest(
+        applicationId,
+        kind,
+        body,
+        frozen.key,
+        current,
+      );
     } catch (error) {
       if (!current()) {
         attempt.current = null;
@@ -102,7 +110,7 @@ export function usePipelineAction<K extends PipelineKind>({
     } finally {
       refresh();
     }
-    if (showSuccess && current()) onDone();
+    if (showSuccess && current()) onDone(result);
   };
 
   const submit = (body: PipelineBodies[K]) => {

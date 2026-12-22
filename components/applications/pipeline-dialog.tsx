@@ -7,6 +7,7 @@ import type { PipelineKind } from '@/lib/application-pipeline';
 import MoveBackDialog from './move-back-dialog';
 import StartScreeningDialog from './start-screening-dialog';
 import SubmitToTeamLeadDialog from './submit-to-tl-dialog';
+import UndoDialog from './undo-dialog';
 import { AcceptDialog, DeclineDialog } from './tl-decision-dialogs';
 import { PipelineError } from './pipeline-error';
 import { usePipelineLifetime } from './pipeline-lifetime';
@@ -21,6 +22,7 @@ const ACTION_CODE = {
   accept: 'TL_ACCEPT',
   decline: 'TL_DECLINE',
   moveBack: 'MOVE_BACK',
+  undo: 'UNDO_REJECT',
 } as const satisfies Record<PipelineKind, ApplicationActionCode>;
 
 const TITLE = {
@@ -29,6 +31,7 @@ const TITLE = {
   accept: 'accept.title',
   decline: 'decline.title',
   moveBack: 'moveBack.title',
+  undo: 'undo.title',
 } as const satisfies Record<PipelineKind, string>;
 
 export interface PipelineHostProps extends Omit<
@@ -62,7 +65,9 @@ export default function PipelineDialog({
       <ConfirmDialog
         open
         title={t(TITLE[kind])}
-        error={<PipelineError failure={lifetime.failure} />}
+        error={
+          <PipelineError failure={lifetime.failure} undo={kind === 'undo'} />
+        }
         confirmLabel={common('close')}
         onConfirm={rest.onClose}
         onOpenChange={(open) => {
@@ -91,6 +96,8 @@ export default function PipelineDialog({
       return <DeclineDialog {...props} onBehalf={onBehalf} />;
     case 'moveBack':
       return <MoveBackDialog {...props} />;
+    case 'undo':
+      return <UndoDialog {...props} />;
     default: {
       const exhaustive: never = kind;
       return exhaustive;

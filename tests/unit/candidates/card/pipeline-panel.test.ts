@@ -60,6 +60,7 @@ function mount(
       timeZone: 'Europe/Kyiv',
       messages: candidatesClientMessages(messages),
       children: createElement(CandidatePipelinePanel, {
+        candidateId: 'abcdefab-abcd-4abc-8abc-abcdefabcdef',
         application: value,
         viewerIsTeamLead,
         onPipeline,
