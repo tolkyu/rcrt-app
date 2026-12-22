@@ -55,7 +55,7 @@ export const removeRecruiterRequest = (
 
 export const setTeamLeadRequest = (
   id: string,
-  teamLeadId: string,
+  teamLeadId: string | null,
   expectedVersion: number,
 ) =>
   apiRequest(`${base(id)}/team-lead`, {
@@ -69,6 +69,8 @@ export type TeamFailure =
   | 'closed'
   | 'taken'
   | 'teamLeadSet'
+  | 'teamLeadChangeBlocked'
+  | 'teamLeadRemoveBlocked'
   | 'statusInvalid'
   | 'invalid'
   | 'forbidden'
@@ -85,6 +87,10 @@ export function classifyTeamFailure(error: unknown): TeamFailure {
     if (error.code === 'VACANCY_CLOSED') return 'closed';
     if (error.code === 'VACANCY_ALREADY_ASSIGNED') return 'taken';
     if (error.code === 'TEAM_LEAD_ALREADY_SET') return 'teamLeadSet';
+    if (error.code === 'TEAM_LEAD_CHANGE_BLOCKED')
+      return 'teamLeadChangeBlocked';
+    if (error.code === 'TEAM_LEAD_REMOVE_BLOCKED')
+      return 'teamLeadRemoveBlocked';
     if (error.code === 'VACANCY_STATUS_INVALID') return 'statusInvalid';
     return 'failed';
   }

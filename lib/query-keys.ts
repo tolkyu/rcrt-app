@@ -91,6 +91,9 @@ export const queryKeys = {
   application: (id: string) => ['application', id.toLowerCase()] as const,
   applicationBoard: (filters: BoardFilters) =>
     ['applications', 'board', filters] as const,
+  tasksMe: () => ['tasks', 'me'] as const,
+  timelineApplication: (id: string) =>
+    ['timeline', 'application', id.toLowerCase()] as const,
   globalSearch: (qHash: string) => ['global-search', qHash] as const,
   candidateAll: () => ['candidate'] as const,
   candidate: (id: string) => ['candidate', id.toLowerCase()] as const,

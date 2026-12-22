@@ -121,6 +121,12 @@ export const EVENT_PAYLOADS = {
     })
     .strict(),
   'vacancy.recruiter_unassigned': z.object({ userId: id, by: id }).strict(),
+  'vacancy.team_lead_changed': z
+    .object({ from: id, to: id.nullable(), by: id })
+    .strict(),
+  'application.team_lead_changed': z
+    .object({ from: id.nullable(), to: id, by: id })
+    .strict(),
   'vacancy.team_lead_assigned': z.object({ teamLeadId: id, by: id }).strict(),
   'vacancy.updated': z
     .object({ fields: z.array(z.enum(VACANCY_EDIT_FIELDS)).min(1) })

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { eq } from 'drizzle-orm';
+import { eq, sql, type SQL } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -23,6 +23,8 @@ import {
 import { createRouteFactory } from '../../server/http/define-route';
 import { createApiRegistry } from '../../server/http/openapi';
 import { createVacancy } from '../../server/services/vacancy';
+import type { DbExecutor } from '../../server/db';
+import { createApplication } from '../../server/services/application-create';
 import * as schema from '../../server/db/schema';
 import { updatePublishedVacancy } from '../../server/services/vacancy-published-edit';
 import { createLockRace } from '../support/lock-race';
@@ -31,6 +33,7 @@ import { createAuthFixture } from '../support/auth-fixture';
 import { startJwksFixture } from '../unit/auth/jwks-fixture';
 import { API_USERS } from '../postman/users';
 import {
+  addPosition,
   contextFor,
   problem,
   type Roles,
@@ -86,6 +89,143 @@ const counts = async (id: string) =>
   (select count(*)::int from app.entity_event_pii p join app.entity_event e on e.id=p.event_id where e.vacancy_id=${id}) as side,
   (select count(*)::int from app.audit_log where entity_id=${id}::text and action='vacancy.updated') as audits`
   )[0];
+
+async function positionRaceWorld() {
+  const who = await actor(headRoles());
+  const vacancyId = await world.addVacancy();
+  const candidateId = randomUUID();
+  await db.insert(schema.candidate).values({
+    id: candidateId,
+    fullName: 'Кандидат гонки D134',
+    searchName: 'кандидат гонки d134',
+    verticalId: world.verticals.v1,
+    sourcerId: who,
+    ownerId: who,
+    sourcerSince: new Date('2026-11-01T00:00:00Z'),
+    lastActivityAt: new Date('2026-11-01T00:00:00Z'),
+    createdBy: who,
+  });
+  const positionId = await addPosition(db, world.verticals.v1, who);
+  return { who, vacancyId, candidateId, positionId };
+}
+
+async function positionRace<T>(
+  lock: SQL,
+  change: (tx: DbExecutor) => Promise<void>,
+  write: () => Promise<T>,
+  waitsOn: string,
+): Promise<T> {
+  let ready: () => void = () => undefined;
+  let failed: (error: unknown) => void = () => undefined;
+  const holding = new Promise<void>((resolve, reject) => {
+    ready = resolve;
+    failed = reject;
+  });
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const owner = drizzle(admin, { schema }).transaction(async (tx) => {
+    await tx.execute(lock);
+    await change(tx);
+    ready();
+    await held;
+  });
+  void owner.catch(failed);
+  await holding;
+  const writing = write();
+  const settled = Promise.allSettled([owner, writing]);
+  try {
+    const deadline = Date.now() + 10_000;
+    for (;;) {
+      const waiting =
+        await probe`select 1 from pg_stat_activity where datname=current_database() and wait_event_type='Lock' and state='active' and query ilike ${`%${waitsOn}%`}`;
+      if (waiting.length) break;
+      if (Date.now() > deadline) throw new Error('Position race never queued');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  } finally {
+    release();
+    await settled;
+  }
+  await owner;
+  return writing;
+}
+
+describe('position edit serializes with application creation [D134]', () => {
+  it('refuses a queued position edit after an application creation commits', async () => {
+    const w = await positionRaceWorld();
+    const refused = await positionRace(
+      sql`select id from app.vacancy where id=${w.vacancyId} for share`,
+      async (tx) => {
+        await createApplication(
+          contextFor(tx, w.who, headRoles()),
+          { candidateId: w.candidateId, vacancyId: w.vacancyId },
+          randomUUID(),
+        );
+      },
+      () =>
+        problem(
+          updatePublishedVacancy(
+            contextFor(db, w.who, headRoles()),
+            w.vacancyId,
+            {
+              expectedVersion: 1,
+              positionId: w.positionId,
+            },
+          ),
+        ),
+      'for no key update',
+    );
+    expect(refused).toEqual({ status: 409, code: 'POSITION_CHANGE_BLOCKED' });
+    expect(await state(w.vacancyId)).toMatchObject({
+      version: 1,
+      position_id: world.positions.p1,
+    });
+    expect(await counts(w.vacancyId)).toEqual({
+      events: 0,
+      side: 0,
+      audits: 0,
+    });
+  });
+  it('a queued application creation adopts the committed replacement position', async () => {
+    const w = await positionRaceWorld();
+    const created = await positionRace(
+      sql`select id from app.vacancy where id=${w.vacancyId} for no key update`,
+      async (tx) => {
+        await updatePublishedVacancy(
+          contextFor(tx, w.who, headRoles()),
+          w.vacancyId,
+          { expectedVersion: 1, positionId: w.positionId },
+        );
+      },
+      () =>
+        createApplication(
+          contextFor(db, w.who, headRoles()),
+          {
+            candidateId: w.candidateId,
+            vacancyId: w.vacancyId,
+          },
+          randomUUID(),
+        ),
+      'for share',
+    );
+    const [stored] = await db
+      .select()
+      .from(schema.application)
+      .where(eq(schema.application.id, created.id));
+    expect(stored).toMatchObject({ positionId: w.positionId, stage: 'NEW' });
+    expect(await state(w.vacancyId)).toMatchObject({
+      version: 2,
+      position_id: w.positionId,
+    });
+    expect(await counts(w.vacancyId)).toEqual({
+      events: 1,
+      side: 1,
+      audits: 1,
+    });
+  });
+});
 
 describe('published field authorization and version races', () => {
   it('two same-version edits commit exactly one winner and one history triple', async () => {

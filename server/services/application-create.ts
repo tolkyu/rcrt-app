@@ -23,7 +23,7 @@ import {
   type AddToVacancyRefusal,
 } from '../domain/pipeline/add-to-vacancy';
 import { transitionFor } from '../domain/pipeline/transitions';
-import { appendEvent } from '../events';
+import { appendEvent, emitChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -190,6 +190,12 @@ export async function createApplication(
         sourceType: created.sourceType,
         ownerId: created.ownerId,
       },
+    });
+    await emitChange(tx, ctx, {
+      entityType: 'application',
+      entityId: created.id,
+      kind: 'created',
+      topic: { verticalId: created.verticalId },
     });
     await writeAudit(tx, ctx, {
       action: 'application.created',

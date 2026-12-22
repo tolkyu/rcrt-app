@@ -20,7 +20,7 @@ import {
 import { STAGES, type UserId, type VerticalId } from '../authz/types';
 import type { RequestContext } from '../context/request-context';
 import { reassignRefusal } from '../domain/pipeline/reassign-owner';
-import { appendEvent } from '../events';
+import { appendEvent, emitChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -216,6 +216,12 @@ export async function reassignApplicationOwners(
         applicationId: row.id,
         payload: { from: row.ownerId, to: item.ownerId },
         pii: { reason: body.reason },
+      });
+      await emitChange(tx, ctx, {
+        entityType: 'application',
+        entityId: row.id,
+        kind: 'owner_reassigned',
+        topic: { verticalId: row.verticalId },
       });
       await writeAudit(tx, ctx, {
         action: 'application.owner_reassigned',

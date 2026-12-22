@@ -1,7 +1,6 @@
 import { writeAudit } from '@/server/audit';
 import { requirePermission } from '@/server/authz/can';
 import type { AuthCookieStore } from '@/server/auth/cookies';
-import type { AuthClient } from '@/server/auth/client';
 import { safeReturnPath } from '@/server/auth/safe-redirect';
 import { SESSION_ABSOLUTE_MS } from '@/server/auth/session-policy';
 import type { RequestContext } from '@/server/context/request-context';
@@ -27,36 +26,11 @@ import {
   consumeRateLimit,
   reserveMfaAttempt,
 } from '@/server/security/rate-limit';
+import { boundSession } from './bound-session';
 import type { AuthDependencies } from './deps';
 import { revokeMfaResetSessions } from './session';
 
 export const MAX_VERIFIED_FACTORS = 2;
-async function boundMfaClient(
-  deps: AuthDependencies,
-  ctx: RequestContext,
-  cookies: AuthCookieStore,
-): Promise<AuthClient> {
-  const client = deps.createClient(cookies);
-  try {
-    const token = await client.currentAccessToken();
-    const identity = token
-      ? await deps.verifyIdentity(
-          new Headers({ authorization: `Bearer ${token}` }),
-        )
-      : null;
-    if (
-      !identity ||
-      identity.authUserId !== ctx.identity.authUserId ||
-      identity.sessionId !== ctx.identity.sessionId ||
-      identity.aal !== ctx.identity.aal
-    )
-      throw new UnauthenticatedError();
-  } catch {
-    cookies.discard();
-    throw new UnauthenticatedError();
-  }
-  return client;
-}
 
 export async function mfaStatus(deps: AuthDependencies, ctx: RequestContext) {
   const factors = await deps.admin().listTotpFactorIds(ctx.identity.authUserId);
@@ -78,7 +52,7 @@ export async function enrollTotp(
   ctx: RequestContext,
   cookies: AuthCookieStore,
 ): Promise<{ factorId: string; qrCode: string; secret: string }> {
-  const client = await boundMfaClient(deps, ctx, cookies);
+  const { client } = await boundSession(deps, ctx, cookies);
   await consumeRateLimit(ctx.db, ctx.clock.now(), deps.rateLimitSecret(), [
     {
       namespace: 'auth:mfa:enroll',
@@ -114,7 +88,7 @@ export async function verifyTotp(
 ): Promise<{ redirectTo: string }> {
   const now = ctx.clock.now();
   const secret = deps.rateLimitSecret();
-  const client = await boundMfaClient(deps, ctx, cookies);
+  const { client } = await boundSession(deps, ctx, cookies);
   const factor = (await client.listTotpFactors())?.find(
     (f) => f.id === input.factorId,
   );
