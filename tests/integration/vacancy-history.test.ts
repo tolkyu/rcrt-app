@@ -526,7 +526,10 @@ describe('vacancy history visibility [STORY-VAC-04-5, VIS-02, D137]', () => {
     expect(first.items).toHaveLength(30);
     const all = await history(ctx, vacancyId);
     expect(all.map(({ id }) => id)).toEqual([...created].reverse());
-    for (const cursor of [first.nextCursor!.slice(0, -2) + 'AA', 'x'])
+    const sealed = first.nextCursor!;
+    const middle = Math.floor(sealed.length / 2);
+    const tampered = `${sealed.slice(0, middle)}${sealed[middle] === 'A' ? 'B' : 'A'}${sealed.slice(middle + 1)}`;
+    for (const cursor of [tampered, 'x'])
       await expect(
         listVacancyHistoryPage(ctx, vacancyId, { cursor }),
       ).rejects.toMatchObject({ status: 400 });

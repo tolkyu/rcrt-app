@@ -2,6 +2,8 @@
 
 Reference: `reference/04-candidate-card.webp`. Adoption: A-03, A-04, A-05, A-17, A-18, A-19, A-20, A-36, A-37, A-43, A-44, A-45.
 
+> **Phase 3.1 (ADR-024):** pipeline actions belong to the selected application and sit in a panel under the stepper, not in the header; roles, dialogs, 5-second undo and mobile bar are specified in `../phase-3-1-pipeline.md` §1–2, which wins over the sketches below.
+
 ## Current Phase 2 header actions
 
 At the 1440 px desktop viewport the complete permitted action set occupies one full-width row beneath the identity block, aligned with the name column. Keep that row at wider desktop sizes as well: squeezing the name or wrapping actions into a narrow top-right column is not required by the earlier smaller-action-set sketch below. All allowed actions, including Share and the rare-action menu, remain visible without horizontal overflow. At narrower widths the existing wrap fallback remains; the phone primary-action/menu policy and keyboard order are unchanged. Geometry acceptance covers 1440, 1536 and 1920 px, with existing phone/long-name checks retained.
@@ -11,7 +13,7 @@ At the 1440 px desktop viewport the complete permitted action set occupies one f
 ```
 ┌ shell ───────────────────────────────────────────────────────────────────────────────────────────────┐
 │ ← Кандидати › Андрій Мельник                                                                        │
-│ ┌──────┐ Андрій Мельник                                  [⋯] [↗ Поділитися] [Перемістити до…  ▾]     │
+│ ┌──────┐ Андрій Мельник                                              [⋯] [↗ Поділитися]              │
 │ │photo │ Медіабаєр, Parimatch   (● Активний) [З бота]                                                │
 │ │  96  │ ✉ andrii.melnyk@gmail.com   ☎ +380 67 123 45 67   📍 Київ, Україна   in LinkedIn ↗            │
 │ └──────┘   (contacts row role-gated: TL sees LinkedIn only; HR from Polygraph)                        │
@@ -51,7 +53,7 @@ At the 1440 px desktop viewport the complete permitted action set occupies one f
 └──────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Header:** photo (✅ A-04, optional; initials fallback) with no presence dot (A-08). Person status (A-36): «Активний» if ≥ 1 active application, else «Резерв». Actions: ⋯ (Редагувати, Перенести в іншу вертикаль, Видалити…), «Поділитися» copies the URL (✅ A-05, toast «Посилання скопійовано»), «Перемістити до… ▾» = MoveToMenu (allowed targets only).
+- **Header:** photo (✅ A-04, optional; initials fallback) with no presence dot (A-08). Person status (A-36): «Активний» if ≥ 1 active application, else «Резерв». Actions: ⋯ (Редагувати, Перенести в іншу вертикаль, Видалити…), «Поділитися» copies the URL (✅ A-05, toast «Посилання скопійовано»). The header holds candidate-level actions only; stage moves for the selected application are the primary button and the «Ще дії» menu of the application panel (MoveToMenu content, allowed targets only).
 - **Info strip:** bordered row of cells (radius 12). Salary = one amount + currency (A-20), shown only to roles allowed by §2.3.
 - **Right column** (4/12, sticky): «Наступна подія» (screening / interview / polygraph, whichever is next; hidden if none). «Приватні нотатки» is visible only to the author and never appears in Історія (✅ A-03).
 - **Feed rows:** date column (day + time) · icon tile (event-type colour) · title · body · actor (avatar + name + role · vertical) · ⋯ (only «Копіювати посилання»; append-only).
@@ -78,15 +80,15 @@ At the 1440 px desktop viewport the complete permitted action set occupies one f
 
 ## Stage action panel by stage × role
 
-| Stage        | Recruiter                                                                    | TL                                       | HR                                          | Head HR                                                    | Head Rec / Admin          |
-| ------------ | ---------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------- | ---------------------------------------------------------- | ------------------------- |
-| Новий        | Взяти в роботу (D-01) · Відмовити · Видалити                                 | —                                        | —                                           | —                                                          | same as Rec               |
-| В роботі     | Передати тімліду (D-02) · Відмовити · Самовідвід                             | —                                        | —                                           | —                                                          | same                      |
-| У тімліда    | «Очікує рішення тімліда» (info) / after accept: Призначити співбесіду (D-04) | Прийняти · Відхилити                     | —                                           | —                                                          | same as Rec               |
-| Співбесіда   | Неявка (D-08) · (Результат ⚠ OPEN-S6)                                        | Перенести (D-06) · Результат (D-05)      | —                                           | —                                                          | + Повернути на попередній |
-| Поліграф     | (info: date / result)                                                        | (info)                                   | Призначити (D-09) · Внести результат (D-10) | Призначити HR · Перевірити (D-10a)                         | — / Admin all             |
-| Офер         | (info: salary, status)                                                       | (info)                                   | Створити чернетку · Відповідь кандидата     | Створити · Надіслати · Відповідь · Повернути на попередній | Admin all                 |
-| Випробування | (info)                                                                       | Завершити достроково (≥30) · Не пройдено | Підтвердити перший день                     | Завершити · Завершити з винятком · Не пройдено             | Admin all                 |
+| Stage            | Recruiter                                                                                                                                                                             | TL                                                         | HR                                          | Head HR                                                    | Head Rec / Admin                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Новий            | Взяти в роботу (D-01) · Відмова · Самовідвід (delete = header ⋯)                                                                                                                      | —                                                          | —                                           | —                                                          | same as Rec                                                                                      |
+| В роботі         | Передати тімліду (D-02) · Відмова · Самовідвід                                                                                                                                        | —                                                          | —                                           | —                                                          | same                                                                                             |
+| У тімліда        | «Очікує рішення тімліда» + Відмова · Самовідвід + ⋯ «Зафіксувати: тімлід прийняв/відхилив» (on behalf, D178); after accept «Прийнято тімлідом» (3.2 adds Призначити співбесіду, D-04) | Прийняти · Відхилити (5 s «Скасувати» toast after decline) | —                                           | —                                                          | same as Rec + ⋯ «Повернути на етап «В роботі»»; «Скасувати відмову» for 7 days after a rejection |
+| Співбесіда (3.2) | Неявка (D-08) · (Результат ⚠ OPEN-S6)                                                                                                                                                 | Перенести (D-06) · Результат (D-05)                        | —                                           | —                                                          | + Повернути на попередній                                                                        |
+| Поліграф         | (info: date / result)                                                                                                                                                                 | (info)                                                     | Призначити (D-09) · Внести результат (D-10) | Призначити HR · Перевірити (D-10a)                         | — / Admin all                                                                                    |
+| Офер             | (info: salary, status)                                                                                                                                                                | (info)                                                     | Створити чернетку · Відповідь кандидата     | Створити · Надіслати · Відповідь · Повернути на попередній | Admin all                                                                                        |
+| Випробування     | (info)                                                                                                                                                                                | Завершити достроково (≥30) · Не пройдено                   | Підтвердити перший день                     | Завершити · Завершити з винятком · Не пройдено             | Admin all                                                                                        |
 
 Disabled examples (tooltip; helper text on mobile):
 
@@ -94,7 +96,8 @@ Disabled examples (tooltip; helper text on mobile):
 - «Зберегти результат» (поліграф) — «Спершу завантажте висновок (PDF).»
 - «Надіслати офер» (HR) — «Надіслати офер може лише керівник HR.»
 - «Видалити» (Recruiter, ≥ Співбесіда) — «Рекрутер може видалити кандидата лише до співбесіди з тімлідом.»
-- «Призначити співбесіду» before accept — «Спершу тімлід має прийняти кандидата.»
+- «Призначити співбесіду» before accept (3.2) — «Спершу тімлід має прийняти кандидата.»
+- «Передати тімліду» (3.1) — vacancy on hold, closed or without Team Lead: reasons in `../phase-3-1-pipeline.md` §1.2.
 
 ## Tab «Бонус» (Admin, Head Recruiter in vertical, Recruiter own)
 
@@ -127,7 +130,7 @@ Disabled examples (tooltip; helper text on mobile):
 │ [</>] Медіабаєр — Facebook   │
 │ …                            │
 ├──────────────────────────────┤
-│ [   Дії з кандидатом   ▴   ] │  sticky 48 px (A-45) → sheet with allowed actions
+│ [Відхилити]  [  Прийняти  ]  │  sticky 56 px (A-45): primary action(s); ⋯ «Ще дії» → sheet «Дії з кандидатурою»
 ├──────────────────────────────┤
 │ bottom nav                   │
 └──────────────────────────────┘

@@ -6,6 +6,12 @@
 - New index `application_tl_recorded_idx (team_lead_id, tl_decided_at DESC) WHERE deleted_at IS NULL AND tl_decided_by <> team_lead_id` (migration 0037): «Зафіксовано за вас» reads closed (declined) rows that IDX-01..03 do not cover. Plan test on the PERF-01 seed: no seq scan on `application`, each role under 40 ms.
 - Gaps: the Team Lead mobile buttons «Відхилити / Прийняти» (UX §4) wait for the shared decision dialogs of S8; no personal tasks (Phase 5); reminders delivery (Phase 5).
 
+## Phase 3.1 merges - 2026-12-22
+
+- On `main`: S1-S7, S9, S11 and S13 (PR 90, 92-97). Still open: S8 card UI, S10 board UI, S12 «Мої задачі», S14, S15.
+- Stories, UX spec and owner decisions D196 and D197 for part 3.1 are recorded.
+- `main` runs after PR 94 and PR 95 were red. PR 94: the vacancy history test changed the last two cursor characters to `AA`, which can decode to the same cursor; it now changes a middle character. PR 95: gitleaks found the fake S11 test key, now allowed by exact fingerprint. No product defect.
+
 ## Phase 3.1 S11 change feed - 2026-12-22
 
 - Migration 0036: `AFTER INSERT` trigger on `change_feed` sends private broadcasts, `realtime.messages` SELECT policy through `app_realtime.can_subscribe`. `RealtimeBridge` in the app shell, key mapping in `lib/realtime-events.ts`, token and topic route `POST /api/v1/auth/realtime`. `emitChange` added to application create, owner reassign and the vacancy-delete close.
