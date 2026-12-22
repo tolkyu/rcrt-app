@@ -55433,9 +55433,9 @@
           ]
         },
         {
-          "name": "startScreening — an unknown application is 404 for the Head Recruiter",
+          "name": "startScreening — an unknown application is 404 for Admin",
           "request": {
-            "name": "startScreening — an unknown application is 404 for the Head Recruiter",
+            "name": "startScreening — an unknown application is 404 for Admin",
             "description": {},
             "url": {
               "path": ["applications", ":applicationId", "start-screening"],
@@ -55471,11 +55471,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token_head_recruiter_gambling}}",
-                  "type": "string"
-                }
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
               ]
             },
             "body": {
@@ -55611,11 +55607,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token_head_recruiter_gambling}}",
-                  "type": "string"
-                }
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
               ]
             },
             "body": {
@@ -55682,11 +55674,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token_head_recruiter_gambling}}",
-                  "type": "string"
-                }
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
               ]
             },
             "body": {
@@ -56037,9 +56025,9 @@
           ]
         },
         {
-          "name": "submitToTeamLead — an unknown application is 404 for the Head Recruiter",
+          "name": "submitToTeamLead — an unknown application is 404 for Admin",
           "request": {
-            "name": "submitToTeamLead — an unknown application is 404 for the Head Recruiter",
+            "name": "submitToTeamLead — an unknown application is 404 for Admin",
             "description": {},
             "url": {
               "path": ["applications", ":applicationId", "submit-to-tl"],
@@ -56072,11 +56060,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token_head_recruiter_gambling}}",
-                  "type": "string"
-                }
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
               ]
             },
             "body": {
@@ -56206,11 +56190,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token_head_recruiter_gambling}}",
-                  "type": "string"
-                }
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
               ]
             },
             "body": {
@@ -56274,11 +56254,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token_head_recruiter_gambling}}",
-                  "type": "string"
-                }
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
               ]
             },
             "body": {
