@@ -67,7 +67,7 @@ export interface BoardRead {
 export function boardStatement(args: BoardRead): SQL {
   const active = sql.raw(`'${ACTIVE_APPLICATION_STAGES.join("','")}'`);
   const valid = and(
-    sql`exists (select 1 where ${args.read} offset 0)`,
+    args.read,
     eq(application.verticalId, args.filters.verticalId),
     sql`${application.stage} in (${active})`,
     sql`${application.stage} = columns.stage`,
@@ -75,8 +75,8 @@ export function boardStatement(args: BoardRead): SQL {
       ? eq(application.vacancyId, args.filters.vacancyId)
       : undefined,
     args.filters.mine ? eq(application.ownerId, args.userId) : undefined,
-    sql`exists (select 1 from ${candidate} where ${candidate.id} = ${application.candidateId} and ${isNull(candidate.deletedAt)} and ${isNull(candidate.mergedIntoId)} and ${candidate.verticalId} = ${application.verticalId} offset 0)`,
-    sql`exists (select 1 from ${vacancy} where ${vacancy.id} = ${application.vacancyId} and ${isNull(vacancy.deletedAt)} and ${vacancy.openedAt} is not null offset 0)`,
+    sql`exists (select 1 from ${candidate} where ${candidate.id} = ${application.candidateId} and ${isNull(candidate.deletedAt)} and ${isNull(candidate.mergedIntoId)} and ${candidate.verticalId} = ${application.verticalId})`,
+    sql`exists (select 1 from ${vacancy} where ${vacancy.id} = ${application.vacancyId} and ${isNull(vacancy.deletedAt)} and ${vacancy.openedAt} is not null)`,
   );
   const arms = args.ownArms
     ? [
