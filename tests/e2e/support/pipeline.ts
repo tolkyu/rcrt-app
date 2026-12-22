@@ -3,6 +3,7 @@ import {
   expect,
   request,
   type APIRequestContext,
+  type APIResponse,
   type Locator,
   type Page,
   type TestInfo,
@@ -34,11 +35,21 @@ export const as = (email: E2EUser) =>
     storageState: sessionFile(email),
   });
 
-const write = (api: APIRequestContext, path: string, data: object) =>
-  api.post(`/api/v1${path}`, {
+const write = async (
+  api: APIRequestContext,
+  path: string,
+  data: object,
+  attempt = 0,
+): Promise<APIResponse> => {
+  const response = await api.post(`/api/v1${path}`, {
     headers: { ...MUTATION_HEADERS, 'idempotency-key': randomUUID() },
     data,
   });
+  if (response.status() !== 429 || attempt >= 3) return response;
+  const wait = Number(response.headers()['retry-after'] ?? 30);
+  await new Promise((resolve) => setTimeout(resolve, (wait + 1) * 1000));
+  return write(api, path, data, attempt + 1);
+};
 
 async function json<T>(
   response: Awaited<ReturnType<typeof write>>,
