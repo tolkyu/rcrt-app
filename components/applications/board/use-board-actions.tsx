@@ -22,6 +22,7 @@ import {
   classifyPipelineFailure,
   pipelineFailureKey,
 } from '@/lib/application-pipeline';
+import { loadOrReload } from '@/lib/load-or-reload';
 import { applicationDetailQuery } from '@/lib/queries/application-board';
 import { queryKeys } from '@/lib/query-keys';
 import type {
@@ -38,12 +39,12 @@ import type {
   OpenBoardAction,
 } from './board-types';
 
-const PipelineDialog = lazy(
-  () => import('@/components/applications/pipeline-dialog'),
-);
-const CloseShell = lazy(
-  () => import('@/components/candidates/candidate-close-shell'),
-);
+const loadPipelineDialog = () =>
+  import('@/components/applications/pipeline-dialog');
+const loadCloseShell = () =>
+  import('@/components/candidates/candidate-close-shell');
+const PipelineDialog = lazy(() => loadOrReload(loadPipelineDialog));
+const CloseShell = lazy(() => loadOrReload(loadCloseShell));
 
 const ACTION_CODE = {
   start: 'START_SCREENING',
@@ -74,16 +75,19 @@ export interface BoardGhost extends ColumnGhost {
 export function useBoardActions(
   filters: BoardFilters,
   onMoved: () => void,
+  reveal: (stage: BoardStage) => void,
 ): {
   open: OpenBoardAction;
   dialog: ReactNode;
   ghost: BoardGhost | null;
+  pending: BoardOpening | null;
 } {
   const client = useQueryClient();
   const t = useTranslations('applications.pipeline');
   const tBoard = useTranslations('candidates.board');
   const tCard = useTranslations('candidates.board.card');
   const [active, setActive] = useState<Active | null>(null);
+  const [pending, setPending] = useState<BoardOpening | null>(null);
   const alive = useRef(true);
   const counter = useRef(0);
   const completed = useRef(false);
@@ -103,6 +107,11 @@ export function useBoardActions(
 
   const load = useCallback<OpenBoardAction>(
     async (opening, wanted = () => true) => {
+      const chunk =
+        opening.kind === 'reject' || opening.kind === 'withdraw'
+          ? loadCloseShell
+          : loadPipelineDialog;
+      chunk().catch(() => undefined);
       let detail: ApplicationDetail;
       try {
         detail = await client.fetchQuery(
@@ -141,10 +150,12 @@ export function useBoardActions(
     async (opening, wanted = () => true) => {
       if (busy.current) return false;
       busy.current = true;
+      setPending(opening);
       try {
         return await load(opening, wanted);
       } finally {
         busy.current = false;
+        setPending(null);
       }
     },
     [load],
@@ -176,6 +187,7 @@ export function useBoardActions(
     const target = completed.current
       ? (TARGET[current.opening.kind] ?? current.opening.card.stage)
       : current.opening.card.stage;
+    reveal(target);
     focusBoardCard(current.opening.card.id, target);
   };
 
@@ -227,18 +239,18 @@ export function useBoardActions(
       </LazyDialog>
     );
   }
-  const target = active?.opening.ghost
-    ? TARGET[active.opening.kind]
-    : undefined;
+  const opening = active?.opening ?? pending;
+  const target = opening?.ghost ? TARGET[opening.kind] : undefined;
   return {
     open,
     dialog,
+    pending,
     ghost:
-      active && target
+      opening && target
         ? {
-            id: active.opening.card.id,
+            id: opening.card.id,
             stage: target,
-            name: active.opening.card.candidate.fullName ?? tCard('unnamed'),
+            name: opening.card.candidate.fullName ?? tCard('unnamed'),
           }
         : null,
   };

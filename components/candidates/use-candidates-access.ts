@@ -7,15 +7,12 @@ import {
   type QueryKey,
 } from '@tanstack/react-query';
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
-import { ApiError, isSessionLoss } from '@/lib/api-client';
+import { denialOf, grantStamp, type Denial } from '@/lib/access-denial';
+import { ApiError } from '@/lib/api-client';
 import { denialReloadStarted } from '@/lib/denial-log';
 import { queryKeys } from '@/lib/query-keys';
 import type { Me } from '@/lib/schemas/me';
 
-type Denial = {
-  readonly reason: 'session' | 'read' | 'scope';
-  readonly code: string;
-};
 export type CandidatesAccessState =
   | { readonly kind: 'checking' }
   | { readonly kind: 'readable' }
@@ -36,31 +33,8 @@ interface Options {
   readonly refresh: () => void | Promise<void>;
 }
 
-const grantStamp = (grants: Options['grants']) =>
-  JSON.stringify(
-    grants
-      .map((grant) =>
-        JSON.stringify({
-          permission: grant.permission,
-          scope: grant.scope,
-          stage: grant.stage,
-          verticalIds:
-            grant.verticalIds === null ? null : [...grant.verticalIds].sort(),
-        }),
-      )
-      .sort(),
-  );
 const readsStamp = (keys: readonly QueryKey[], lifetime = 0) =>
   JSON.stringify([keys.map(hashKey).sort(), lifetime]);
-const denialOf = (error: unknown): Denial | null =>
-  error instanceof ApiError &&
-  (isSessionLoss(error) ||
-    error.status === 403 ||
-    error.status === 404 ||
-    error.code === 'MFA_REQUIRED')
-    ? { reason: isSessionLoss(error) ? 'session' : 'read', code: error.code }
-    : null;
-
 class CandidateAccessScope {
   private active = true;
   private paused = false;

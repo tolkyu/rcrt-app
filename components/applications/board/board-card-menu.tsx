@@ -11,6 +11,7 @@ import {
   type RowMenuHandle,
 } from '@/components/ui/row-actions-menu';
 import { cardMenuPlan } from '@/lib/application-board';
+import { loadOrReload } from '@/lib/load-or-reload';
 import type { BoardCard } from '@/lib/schemas/application-board';
 import type { OpenBoardAction } from './board-types';
 import { useDropReason } from './use-drop-reason';
@@ -19,7 +20,7 @@ const loadSheet = () =>
   import('@/components/ui/row-actions-sheet').then((module) => ({
     default: module.RowActionsSheet,
   }));
-const PhoneSheet = lazy(loadSheet);
+const PhoneSheet = lazy(() => loadOrReload(loadSheet));
 
 function PhoneMenu({
   label,

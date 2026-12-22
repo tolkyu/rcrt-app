@@ -17,7 +17,7 @@ import { PageHeader } from '@/components/shell/page-header';
 import { EmptyState } from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
 import { LoadBoundary } from '@/components/ui/load-boundary';
-import { ApiError } from '@/lib/api-client';
+import { denialOf, grantStamp, isTransientFailure } from '@/lib/access-denial';
 import {
   boardUrlSearch,
   canFilterMine,
@@ -36,11 +36,15 @@ import { focusBoardCard } from './board-focus';
 import { BoardSkeleton } from './board-skeleton';
 import { BoardStageTabs } from './board-stage-tabs';
 import { BoardToolbar } from './board-toolbar';
+import { useBoardAccess } from './use-board-access';
 import { useBoardActions } from './use-board-actions';
 import { useBoardData, type LoadedMore } from './use-board-data';
 import { useBoardDnd } from './use-board-dnd';
 
-const BoardFilterSheet = lazy(() => import('./board-filter-sheet'));
+const PHONE = '(max-width: 767px)';
+const BoardFilterSheet = lazy(() =>
+  loadOrReload(() => import('./board-filter-sheet')),
+);
 const CandidatesError = lazy(() =>
   loadOrReload(() => import('@/components/candidates/candidates-error')).then(
     (module) => ({ default: module.CandidatesError }),
@@ -57,12 +61,14 @@ const navigate = (next: BoardUrlState) => {
 };
 
 export function BoardView({
+  actorId,
   grants,
   verticals: allVerticals,
   defaultVerticalId,
   createAction,
   viewSwitch,
 }: {
+  actorId: string;
   grants: Me['grants'];
   verticals: readonly { readonly id: string; readonly name: string }[];
   defaultVerticalId: string;
@@ -106,15 +112,30 @@ export function BoardView({
     },
     [t],
   );
-  const { query, pages, loadMore } = useBoardData(filters, onLoaded);
-  const board = query.data;
+  const access = useBoardAccess(`${actorId}:${grantStamp(grants)}`);
+  const { query, pages, loadMore } = useBoardData(
+    filters,
+    onLoaded,
+    access.closed !== null,
+    access.deny,
+  );
+  if (!access.closed && query.error) access.deny(query.error);
+  const closed = access.closed ?? denialOf(query.error);
+  const board = closed ? undefined : query.data;
   const now = useMemo(
     () => new Date(query.dataUpdatedAt),
     [query.dataUpdatedAt],
   );
   const updatedAt = query.dataUpdatedAt ? now : null;
-  const { open, dialog, ghost } = useBoardActions(filters, () =>
-    setAnnouncement(t('moved')),
+  const apply = (patch: Partial<BoardUrlState>) =>
+    navigate({ ...url, vertical: verticalId, ...patch });
+  const reveal = (stage: BoardStage) => {
+    if (window.matchMedia(PHONE).matches) apply({ stage });
+  };
+  const { open, dialog, ghost, pending } = useBoardActions(
+    filters,
+    () => setAnnouncement(t('moved')),
+    reveal,
   );
   const dnd = useBoardDnd({
     board,
@@ -146,8 +167,6 @@ export function BoardView({
       }
     : null;
 
-  const apply = (patch: Partial<BoardUrlState>) =>
-    navigate({ ...url, vertical: verticalId, ...patch });
   const setVacancy = (choice: VacancyChoice | null) => {
     if (choice)
       setLabels((current) => ({ ...current, [choice.id]: choice.label }));
@@ -159,6 +178,14 @@ export function BoardView({
     query.refetch().catch(() => undefined);
   };
 
+  if (closed)
+    return (
+      <>
+        <PageHeader title={tList('title')} subtitle={tList('subtitle')} />
+        {closed.reason === 'session' ? <BoardSkeleton /> : <CandidatesClosed />}
+      </>
+    );
+
   const columns = board?.columns.filter((column) =>
     stages.includes(column.stage),
   );
@@ -168,17 +195,13 @@ export function BoardView({
   let body: ReactNode;
   if (!board) {
     body = query.isError ? (
-      query.error instanceof ApiError && query.error.status === 404 ? (
-        <CandidatesClosed />
-      ) : (
-        <Suspense fallback={null}>
-          <CandidatesError
-            error={query.error}
-            onRetry={refresh}
-            retrying={query.isFetching}
-          />
-        </Suspense>
-      )
+      <Suspense fallback={null}>
+        <CandidatesError
+          error={query.error}
+          onRetry={refresh}
+          retrying={query.isFetching}
+        />
+      </Suspense>
     ) : (
       <BoardSkeleton />
     );
@@ -224,6 +247,7 @@ export function BoardView({
             reason={dnd.reasonFor(column.stage)}
             ghost={ghost?.stage === column.stage ? ghost : null}
             draggingId={dnd.draggingId}
+            pending={pending}
             page={pages[column.stage] ?? 'idle'}
             onOpen={open}
             onLoadMore={loadMore}
@@ -258,7 +282,7 @@ export function BoardView({
         onRefresh={refresh}
         onOpenSheet={() => setSheet(true)}
       />
-      {board && query.isError && (
+      {board && query.isError && isTransientFailure(query.error) && (
         <div
           role="alert"
           className="border-border bg-warning-subtle text-warning-text mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-3 text-sm"

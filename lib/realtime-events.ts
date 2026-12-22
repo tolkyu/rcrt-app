@@ -55,9 +55,14 @@ function keysFor(event: ChangeEvent): readonly QueryKey[] {
         queryKeys.vacancy(event.entityId),
         queryKeys.vacanciesAll(),
         queryKeys.dashboardKpi(),
+        queryKeys.applicationBoards(),
       ];
     case 'candidate':
-      return [queryKeys.candidate(event.entityId), queryKeys.candidatesAll()];
+      return [
+        queryKeys.candidate(event.entityId),
+        queryKeys.candidatesAll(),
+        queryKeys.applicationBoards(),
+      ];
     default:
       return [];
   }

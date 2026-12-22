@@ -54,6 +54,7 @@ function show(
         reason: null,
         ghost: null,
         draggingId: null,
+        pending: null,
         page: 'idle',
         onOpen,
         onLoadMore,

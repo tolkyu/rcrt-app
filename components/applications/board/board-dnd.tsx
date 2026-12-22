@@ -86,6 +86,31 @@ const columnHop: KeyboardCoordinateGetter = (
   };
 };
 
+interface Attached {
+  readonly node: Element;
+  readonly detach: () => void;
+}
+
+function useAttach(
+  find: () => Element | null,
+  attach: (node: Element) => () => void,
+) {
+  const attached = useRef<Attached | null>(null);
+  useEffect(() => {
+    const node = find();
+    if (node === (attached.current?.node ?? null)) return;
+    attached.current?.detach();
+    attached.current = node ? { node, detach: attach(node) } : null;
+  });
+  useEffect(
+    () => () => {
+      attached.current?.detach();
+      attached.current = null;
+    },
+    [],
+  );
+}
+
 function DraggableAttach({ id }: { id: string }) {
   const { setNodeRef, setActivatorNodeRef, listeners, attributes } =
     useDraggable({ id });
@@ -95,50 +120,69 @@ function DraggableAttach({ id }: { id: string }) {
   });
   const describedBy = attributes['aria-describedby'];
   const roleDescription = attributes['aria-roledescription'];
-  useEffect(() => {
-    const item = document.querySelector(
-      `[data-board-card="${CSS.escape(id)}"]`,
-    );
-    const link = item?.querySelector('[data-board-link]');
-    if (!(item instanceof HTMLElement) || !(link instanceof HTMLElement))
-      return;
-    setNodeRef(item);
-    setActivatorNodeRef(link);
-    if (describedBy) link.setAttribute('aria-describedby', describedBy);
-    link.setAttribute('aria-roledescription', roleDescription);
-    const handlers = Object.entries(EVENTS).map(([name, type]) => {
-      const handler = (event: Event) => {
-        const target = latest.current?.[name];
-        if (typeof target !== 'function') return;
-        const wrapped: SyntheticLike = {
-          nativeEvent: event,
-          target: event.target,
-          preventDefault: () => event.preventDefault(),
+  useAttach(
+    () =>
+      document.querySelector(
+        `[data-board-card="${CSS.escape(id)}"] [data-board-link]`,
+      ),
+    (link) => {
+      const item = link.closest<HTMLElement>('[data-board-card]');
+      if (!item || !(link instanceof HTMLElement)) return () => undefined;
+      setNodeRef(item);
+      setActivatorNodeRef(link);
+      link.setAttribute('aria-roledescription', roleDescription);
+      if (describedBy) link.setAttribute('aria-describedby', describedBy);
+      const handlers = Object.entries(EVENTS).map(([name, type]) => {
+        const handler = (event: Event) => {
+          const target = latest.current?.[name];
+          if (typeof target !== 'function') return;
+          const wrapped: SyntheticLike = {
+            nativeEvent: event,
+            target: event.target,
+            preventDefault: () => event.preventDefault(),
+          };
+          target(wrapped);
         };
-        target(wrapped);
+        link.addEventListener(type, handler);
+        return [type, handler] as const;
+      });
+      return () => {
+        for (const [type, handler] of handlers)
+          link.removeEventListener(type, handler);
+        link.removeAttribute('aria-describedby');
+        link.removeAttribute('aria-roledescription');
+        setNodeRef(null);
+        setActivatorNodeRef(null);
       };
-      link.addEventListener(type, handler);
-      return [type, handler] as const;
-    });
-    return () => {
-      for (const [type, handler] of handlers)
-        link.removeEventListener(type, handler);
-      link.removeAttribute('aria-describedby');
-      link.removeAttribute('aria-roledescription');
-      setNodeRef(null);
-      setActivatorNodeRef(null);
-    };
-  }, [id, describedBy, roleDescription, setNodeRef, setActivatorNodeRef]);
+    },
+  );
   return null;
 }
 
 function DroppableAttach({ stage }: { stage: BoardStage }) {
   const { setNodeRef } = useDroppable({ id: stage });
-  useEffect(() => {
-    setNodeRef(document.getElementById(columnDomId(stage)));
-    return () => setNodeRef(null);
-  }, [stage, setNodeRef]);
+  useAttach(
+    () => document.getElementById(columnDomId(stage)),
+    (node) => {
+      if (node instanceof HTMLElement) setNodeRef(node);
+      return () => setNodeRef(null);
+    },
+  );
   return null;
+}
+
+function swallowNextClick() {
+  const swallow = (event: Event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  window.addEventListener('click', swallow, true);
+  window.addEventListener(
+    'mouseup',
+    () =>
+      setTimeout(() => window.removeEventListener('click', swallow, true), 0),
+    { capture: true, once: true },
+  );
 }
 
 export default function BoardDnd({
@@ -198,7 +242,10 @@ export default function BoardDnd({
         const stage = stageOf(over?.id);
         if (stage) onDrop(String(active.id), stage);
       }}
-      onDragCancel={() => onState(null)}
+      onDragCancel={({ activatorEvent }) => {
+        onState(null);
+        if (activatorEvent instanceof MouseEvent) swallowNextClick();
+      }}
     >
       {cards.filter(movable).map((card) => (
         <DraggableAttach key={`${card.id}:${card.stage}`} id={card.id} />

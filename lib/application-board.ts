@@ -188,24 +188,30 @@ const replaceColumn = (
   ),
 });
 
+export function appendItems(
+  column: BoardColumn,
+  page: BoardColumn,
+): BoardColumn {
+  const known = new Set(column.items.map((item) => item.id));
+  return {
+    ...column,
+    items: [
+      ...column.items,
+      ...page.items.filter((item) => !known.has(item.id)),
+    ],
+    nextCursor: page.nextCursor,
+  };
+}
+
 export function appendColumnPage(
   board: ApplicationBoard,
   stage: BoardStage,
   after: string,
   page: BoardColumn,
 ): ApplicationBoard {
-  return replaceColumn(board, stage, (column) => {
-    if (column.nextCursor !== after) return column;
-    const known = new Set(column.items.map((item) => item.id));
-    return {
-      ...column,
-      items: [
-        ...column.items,
-        ...page.items.filter((item) => !known.has(item.id)),
-      ],
-      nextCursor: page.nextCursor,
-    };
-  });
+  return replaceColumn(board, stage, (column) =>
+    column.nextCursor === after ? appendItems(column, page) : column,
+  );
 }
 
 export function moveCardInBoard(

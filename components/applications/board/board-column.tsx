@@ -15,7 +15,7 @@ import type {
 import { cn } from '@/lib/utils';
 import { BoardCardView } from './board-card';
 import { columnDomId, columnHeadingId, STAGE_DOT } from './board-stage-meta';
-import type { OpenBoardAction } from './board-types';
+import type { BoardOpening, OpenBoardAction } from './board-types';
 
 export type ColumnDrop = 'idle' | 'allowed' | 'forbidden';
 export type PageState = 'idle' | 'loading' | 'error';
@@ -44,6 +44,7 @@ export function BoardColumnView({
   reason,
   ghost,
   draggingId,
+  pending,
   page,
   onOpen,
   onLoadMore,
@@ -55,6 +56,7 @@ export function BoardColumnView({
   reason: string | null;
   ghost: ColumnGhost | null;
   draggingId: string | null;
+  pending: BoardOpening | null;
   page: PageState;
   onOpen: OpenBoardAction;
   onLoadMore: (stage: BoardStage) => void;
@@ -143,6 +145,7 @@ export function BoardColumnView({
               stageLabel={label}
               now={now}
               dragging={draggingId === card.id}
+              busy={pending?.card.id === card.id ? pending.kind : null}
               onOpen={onOpen}
             />
           ))}

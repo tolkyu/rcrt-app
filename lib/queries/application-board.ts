@@ -1,6 +1,11 @@
-import { queryOptions, type QueryClient } from '@tanstack/react-query';
+import { hashKey, queryOptions, type QueryClient } from '@tanstack/react-query';
+import { denialOf } from '@/lib/access-denial';
 import { apiRequest } from '@/lib/api-client';
-import { boardApiSearch, type BoardFilters } from '@/lib/application-board';
+import {
+  appendItems,
+  boardApiSearch,
+  type BoardFilters,
+} from '@/lib/application-board';
 import { queryKeys } from '@/lib/query-keys';
 import { VACANCY_SEARCH_MIN } from '@/lib/vacancy-filters';
 import type {
@@ -28,41 +33,65 @@ export const requestBoardColumn = (
     },
   );
 
+const openedPages = new WeakMap<QueryClient, Map<string, number>>();
+const pageKey = (filters: BoardFilters, stage: BoardStage) =>
+  hashKey([queryKeys.applicationBoard(filters), stage]);
+
+const pagesOf = (client: QueryClient) => {
+  const known = openedPages.get(client);
+  if (known) return known;
+  const created = new Map<string, number>();
+  openedPages.set(client, created);
+  return created;
+};
+
+export function noteOpenedPage(
+  client: QueryClient,
+  filters: BoardFilters,
+  stage: BoardStage,
+) {
+  const pages = pagesOf(client);
+  const key = pageKey(filters, stage);
+  pages.set(key, (pages.get(key) ?? 0) + 1);
+}
+
 async function restoreOpenedPages(
+  client: QueryClient,
   filters: BoardFilters,
   fresh: ApplicationBoard,
-  previous: ApplicationBoard | undefined,
   signal: AbortSignal,
 ): Promise<ApplicationBoard> {
-  if (!previous) return fresh;
+  const pages = pagesOf(client);
+  if (!client.getQueryData(queryKeys.applicationBoard(filters))) {
+    for (const column of fresh.columns)
+      pages.delete(pageKey(filters, column.stage));
+    return fresh;
+  }
   const columns = await Promise.all(
     fresh.columns.map(async (column) => {
-      const wanted =
-        previous.columns.find((item) => item.stage === column.stage)?.items
-          .length ?? 0;
+      const opened = Math.min(
+        pages.get(pageKey(filters, column.stage)) ?? 0,
+        MAX_RESTORED_PAGES,
+      );
       let current = column;
       for (
         let page = 0;
-        page < MAX_RESTORED_PAGES &&
-        current.nextCursor !== null &&
-        current.items.length < wanted;
+        page < opened && current.nextCursor !== null;
         page += 1
       ) {
-        const next = await requestBoardColumn(
-          filters,
-          column.stage,
-          current.nextCursor,
-          signal,
-        );
-        const known = new Set(current.items.map((item) => item.id));
-        current = {
-          ...current,
-          items: [
-            ...current.items,
-            ...next.items.filter((item) => !known.has(item.id)),
-          ],
-          nextCursor: next.nextCursor,
-        };
+        let next: BoardColumn;
+        try {
+          next = await requestBoardColumn(
+            filters,
+            column.stage,
+            current.nextCursor,
+            signal,
+          );
+        } catch (error) {
+          if (signal.aborted || denialOf(error)) throw error;
+          break;
+        }
+        current = appendItems(current, next);
       }
       return current;
     }),
@@ -70,10 +99,9 @@ async function restoreOpenedPages(
   return { columns };
 }
 
-export const boardQuery = (client: QueryClient, filters: BoardFilters) => {
-  const queryKey = queryKeys.applicationBoard(filters);
-  return queryOptions({
-    queryKey,
+export const boardQuery = (client: QueryClient, filters: BoardFilters) =>
+  queryOptions({
+    queryKey: queryKeys.applicationBoard(filters),
     retry: retryServerErrors,
     queryFn: async ({ signal }) => {
       const fresh = await apiRequest(
@@ -86,15 +114,9 @@ export const boardQuery = (client: QueryClient, filters: BoardFilters) => {
           background: true,
         },
       );
-      return restoreOpenedPages(
-        filters,
-        fresh,
-        client.getQueryData<ApplicationBoard>(queryKey),
-        signal,
-      );
+      return restoreOpenedPages(client, filters, fresh, signal);
     },
   });
-};
 
 export const applicationDetailQuery = (id: string) =>
   queryOptions({

@@ -16,6 +16,7 @@ import {
   movableCard,
   type BoardMove,
 } from '@/lib/application-board';
+import { loadOrReload } from '@/lib/load-or-reload';
 import type {
   ApplicationBoard,
   BoardCard,
@@ -55,7 +56,7 @@ export function useBoardDnd({
   const request = useCallback(() => {
     if (requested.current || coarse()) return;
     requested.current = true;
-    import('./board-dnd')
+    loadOrReload(() => import('./board-dnd'))
       .then((module) => setDnd(() => module.default))
       .catch(() => {
         requested.current = false;

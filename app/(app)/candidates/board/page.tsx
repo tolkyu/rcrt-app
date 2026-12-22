@@ -8,6 +8,7 @@ import { BoardSkeleton } from '@/components/applications/board/board-skeleton';
 import { BoardView } from '@/components/applications/board/board-view';
 import { CandidatesViewSwitch } from '@/components/candidates/candidates-view-switch';
 import { PageHeader } from '@/components/shell/page-header';
+import { Skeleton } from '@/components/ui/skeleton';
 import { parseBoardUrl, resolveBoardVertical } from '@/lib/application-board';
 import { queryKeys } from '@/lib/query-keys';
 import { PREFERENCE_COOKIES } from '@/lib/preference-cookie';
@@ -47,6 +48,10 @@ async function BoardFallback() {
         primary={createAction}
       />
       <CandidatesViewSwitch current="board" />
+      <div className="mb-4 flex flex-col gap-1">
+        <Skeleton className="h-4 w-20" />
+        <Skeleton className="h-10 w-56 max-md:h-11 max-md:w-full" />
+      </div>
       <BoardSkeleton />
     </div>
   );
@@ -100,6 +105,7 @@ async function BoardContent({ params }: { params: SearchParams }) {
       })}
     >
       <BoardView
+        actorId={ctx.auth.userId}
         grants={effectiveGrants(ctx.auth)}
         verticals={verticals}
         defaultVerticalId={verticalId}

@@ -1,5 +1,6 @@
 'use client';
 
+import { LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { KeyboardEvent, ReactNode } from 'react';
@@ -14,7 +15,14 @@ import {
 import type { BoardCard } from '@/lib/schemas/application-board';
 import { cn } from '@/lib/utils';
 import BoardCardMenu from './board-card-menu';
-import type { OpenBoardAction } from './board-types';
+import type { BoardActionKind, OpenBoardAction } from './board-types';
+
+const spinner = (
+  <LoaderCircle
+    aria-hidden="true"
+    className="animate-spin motion-reduce:animate-none"
+  />
+);
 
 const NAME_CLASS =
   'text-foreground line-clamp-2 min-w-0 text-sm leading-5 font-medium [overflow-wrap:anywhere]';
@@ -101,12 +109,14 @@ export function BoardCardView({
   stageLabel,
   now,
   dragging,
+  busy,
   onOpen,
 }: {
   card: BoardCard;
   stageLabel: string;
   now: Date;
   dragging: boolean;
+  busy: BoardActionKind | null;
   onOpen: OpenBoardAction;
 }) {
   const t = useTranslations('candidates.board.card');
@@ -147,6 +157,7 @@ export function BoardCardView({
           now={now}
           title={
             <Link
+              prefetch={false}
               href={`/candidates/${card.candidate.id}?app=${card.id}`}
               data-board-link
               draggable={false}
@@ -179,8 +190,10 @@ export function BoardCardView({
               variant="outline"
               size="sm"
               className="flex-1 pointer-coarse:h-11"
+              aria-disabled={busy !== null}
               onClick={() => onOpen({ kind: 'decline', card, ghost: false })}
             >
+              {busy === 'decline' && spinner}
               {tActions('decline')}
             </Button>
           )}
@@ -189,8 +202,10 @@ export function BoardCardView({
               type="button"
               size="sm"
               className="flex-1 pointer-coarse:h-11"
+              aria-disabled={busy !== null}
               onClick={() => onOpen({ kind: 'accept', card, ghost: false })}
             >
+              {busy === 'accept' && spinner}
               {tActions('accept')}
             </Button>
           )}
