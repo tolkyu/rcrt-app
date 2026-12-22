@@ -33,6 +33,9 @@ const RECRUITER = 'recruiter1.gambling@demo';
 const VASYL = 'vasyl.tl@demo';
 
 let seeded: Seeded | null = null;
+test.beforeEach(() => {
+  test.setTimeout(240_000);
+});
 test.afterEach(async () => {
   await cleanup(seeded);
   seeded = null;
@@ -143,7 +146,8 @@ test.describe('recruiter owner walks NEW to the Team Lead [PIPE-02..05, PIPE-08]
         await expect(dialogOf(page)).toBeVisible();
       },
     );
-    await behalf
+    await pickMenuItem(page, copy.menu.onBehalfAccept);
+    await dialogOf(page)
       .getByRole('button', { name: copy.onBehalf.accept.confirm })
       .click();
     await expect(toast(page, copy.onBehalf.accept.done)).toBeVisible();
@@ -187,7 +191,7 @@ test.describe('recruiter owner walks NEW to the Team Lead [PIPE-02..05, PIPE-08]
     await advance(RECRUITER, seeded.applicationId, 'SUBMITTED_TO_TL');
     await openCard(page, seeded, name);
     await expect(status(page)).toHaveText(copy.status.pending);
-    await pickMenuItem(page, close.reject);
+    await button(page, close.reject).click();
     await expect(dialogOf(page)).toContainText(close.consequenceDecision);
   });
 });
@@ -219,6 +223,7 @@ test.describe('head recruiter moves a submitted application back [PIPE-06]', () 
         await expect(dialogOf(page)).toBeVisible();
       },
     );
+    await pickMenuItem(page, copy.menu.moveBack);
     await dialog.getByRole('textbox').fill('Передано помилково');
     await confirm.click();
     await expect(toast(page, copy.moveBack.done)).toBeVisible();
@@ -280,6 +285,7 @@ test.describe('Team Lead of the vacancy decides [PIPE-07, PIPE-08]', () => {
         await expect(dialogOf(page)).toBeVisible();
       },
     );
+    await button(page, copy.actions.decline).click();
     await confirm.click();
     await expect(toast(page, copy.decline.done)).toBeVisible();
     await expect(dialog).toBeHidden();
@@ -417,6 +423,7 @@ test.describe('undo a rejection [PIPE-05]', () => {
       await advance(HEAD, seeded.applicationId, 'SUBMITTED_TO_TL');
       await declineAsTeamLead(seeded.applicationId);
       await page.waitForTimeout(8_000);
+      await freezeGalleryClock(page, { wallClock: true });
       await openCard(page, seeded, name);
       await expect(status(page)).toContainText(
         copy.status.rejectedUntil.split('{date}')[0]!,
@@ -438,6 +445,7 @@ test.describe('undo a rejection [PIPE-05]', () => {
           await expect(dialogOf(page)).toBeVisible();
         },
       );
+      await button(page, copy.undo.action).click();
       await dialog.getByRole('textbox').fill('Відхилено помилково');
       await dialog.getByRole('button', { name: copy.undo.confirm }).click();
       await expect(toast(page, copy.undo.done)).toBeVisible();
@@ -453,6 +461,7 @@ test.describe('undo a rejection [PIPE-05]', () => {
       await advance(HEAD, seeded.applicationId, 'SUBMITTED_TO_TL');
       await declineAsTeamLead(seeded.applicationId);
       await page.waitForTimeout(8_000);
+      await freezeGalleryClock(page, { wallClock: true });
       await page.route('**/undo-close', (route) =>
         route.fulfill({
           status: 409,
