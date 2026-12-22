@@ -85,12 +85,21 @@ describe('CSP', () => {
       false,
       'https://project.supabase.co',
     );
-    expect(csp).toContain("connect-src 'self' https://project.supabase.co;");
+    expect(csp).toContain(
+      "connect-src 'self' https://project.supabase.co wss://project.supabase.co;",
+    );
     expect(csp).toContain('frame-src https://project.supabase.co;');
     expect(csp).toContain(
       "img-src 'self' data: blob: https://project.supabase.co;",
     );
     expect(csp).toContain("object-src 'none'");
+  });
+  it('allows the unencrypted socket of a local Supabase stack', () => {
+    expect(
+      contentSecurityPolicy('n', false, 'http://127.0.0.1:55321'),
+    ).toContain(
+      "connect-src 'self' http://127.0.0.1:55321 ws://127.0.0.1:55321;",
+    );
   });
   it.each([undefined, '', 'not a url', 'javascript:alert(1)', 'ftp://host'])(
     'adds no storage origin for %j',
@@ -107,7 +116,9 @@ describe('CSP', () => {
         false,
         'https://user:pass@project.supabase.co/storage/v1?x=1',
       ),
-    ).toContain("connect-src 'self' https://project.supabase.co;");
+    ).toContain(
+      "connect-src 'self' https://project.supabase.co wss://project.supabase.co;",
+    );
   });
   it('permits eval only during local Next development', () => {
     expect(contentSecurityPolicy('test-nonce', true)).toContain('unsafe-eval');

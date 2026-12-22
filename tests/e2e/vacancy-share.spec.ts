@@ -18,6 +18,7 @@ import {
 import { openHydrated, waitForHydration } from '../support/hydration';
 import { demoVacancy } from '../support/vacancy-demo';
 import { vacancyRecordCounts } from '../support/vacancy-evidence-db';
+import { REALTIME_SESSION_PATH } from './support/realtime';
 
 const t = messages.vacancies;
 const target = demoVacancy(5);
@@ -265,7 +266,11 @@ test.describe('Admin presses «Поділитися» [STORY-UI-09-1]', () => {
     const before = await vacancyRecordCounts(target.id);
     const writes: string[] = [];
     page.on('request', (request) => {
-      if (request.method() !== 'GET') writes.push(request.url());
+      if (
+        request.method() !== 'GET' &&
+        new URL(request.url()).pathname !== REALTIME_SESSION_PATH
+      )
+        writes.push(request.url());
     });
 
     await shareButton(page).click();

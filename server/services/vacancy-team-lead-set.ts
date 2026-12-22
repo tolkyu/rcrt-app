@@ -9,7 +9,7 @@ import { hasAnyGrant, requirePermission } from '../authz/can';
 import type { VerticalId } from '../authz/types';
 import { hasGrantCovering, isTeamEditable } from '../authz/vacancy-assignment';
 import type { RequestContext } from '../context/request-context';
-import { appendEvent } from '../events';
+import { appendEvent, emitChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -138,6 +138,12 @@ export async function setVacancyTeamLead(
             to: body.teamLeadId,
             by: authors.auth.userId,
           },
+        });
+        await emitChange(tx, freshCtx, {
+          entityType: 'application',
+          entityId: application.id,
+          kind: 'team_lead_changed',
+          topic: { verticalId },
         });
         await writeAudit(tx, freshCtx, {
           action: 'application.team_lead_changed',

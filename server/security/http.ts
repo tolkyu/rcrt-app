@@ -12,6 +12,12 @@ export function isTrustedMutation(request: Request, appUrl: string) {
   );
 }
 
+function socketOriginOf(origin: string) {
+  const url = new URL(origin);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  return url.origin;
+}
+
 function storageOriginOf(value: string | undefined) {
   if (!value || !URL.canParse(value)) return null;
   const url = new URL(value);
@@ -30,7 +36,7 @@ export function contentSecurityPolicy(
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
-    `connect-src 'self'${storage ? ` ${storage}` : ''}${development ? ' ws://localhost:* ws://127.0.0.1:*' : ''}`,
+    `connect-src 'self'${storage ? ` ${storage} ${socketOriginOf(storage)}` : ''}${development ? ' ws://localhost:* ws://127.0.0.1:*' : ''}`,
     ...(storage ? [`frame-src ${storage}`] : []),
     `img-src 'self' data: blob:${storage ? ` ${storage}` : ''}`,
     "font-src 'self'",
