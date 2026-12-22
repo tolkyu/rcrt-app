@@ -6,7 +6,8 @@ import type {
 } from '../../lib/schemas/application';
 import { application } from '../db/schema';
 import { applicationWriteWhere } from '../authz/candidate-scope';
-import { tlDecisionPermission } from '../authz/application-tl-decision';
+import { TL_DECISION_PERMISSIONS } from '../authz/application-tl-decision';
+import { can } from '../authz/can';
 import type { AuthContext } from '../authz/context';
 import { STAGES, type UserId, type VerticalId } from '../authz/types';
 import type { RequestContext } from '../context/request-context';
@@ -40,8 +41,8 @@ const tlDecisionWhere = (auth: AuthContext) =>
   )!;
 
 function tlDecisionGrants(auth: AuthContext, locked: LockedApplication) {
-  const permission = tlDecisionPermission(auth, {
-    type: 'application',
+  const resource = {
+    type: 'application' as const,
     id: locked.id,
     verticalId: locked.verticalId as VerticalId,
     stage: locked.stage,
@@ -50,8 +51,12 @@ function tlDecisionGrants(auth: AuthContext, locked: LockedApplication) {
     sourcerId: locked.sourcerId as UserId,
     teamLeadId: locked.teamLeadId as UserId | null,
     splitRecipientIds: [],
-  });
-  return new Set(permission ? [permission] : []);
+  } as const;
+  return new Set(
+    TL_DECISION_PERMISSIONS.filter((permission) =>
+      can(auth, permission, resource),
+    ),
+  );
 }
 
 const decision = {
@@ -83,6 +88,9 @@ export const acceptByTeamLead = (
       tlDecidedBy: ctx.auth.userId,
       tlRemindOn: null,
       tlEscalateOn: null,
+    }),
+    details: ({ locked }) => ({
+      onBehalf: onBehalfOf(locked, ctx.auth.userId),
     }),
     afterWrite: async (tx, actor, { locked }) => {
       await appendEvent(tx, actor, {
