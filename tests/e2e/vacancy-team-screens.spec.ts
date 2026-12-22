@@ -93,13 +93,14 @@ async function snap(
   info: TestInfo,
   file: string,
   theme: 'light' | 'dark',
+  phase: 'phase-2' | 'phase-3' = 'phase-2',
 ) {
   await scanState(page, info);
   await captureScreen(
     page,
     info,
     `${file}-${viewportOf(info)}-${theme}.png`,
-    'phase-2',
+    phase,
   );
 }
 
@@ -238,32 +239,74 @@ test.describe('urgency on the card [STORY-VAC-08-2, SHOT-01..03, D125]', () => {
   });
 });
 
-test.describe('team dialogs of the Head Recruiter [STORY-VAC-03-1, STORY-VAC-03-2, SHOT-01..03, D125]', () => {
+test.describe('Team Lead changes of the Head Recruiter [D189, SHOT-01..03, D125]', () => {
   test.use({ storageState: sessionFile(HEAD) });
 
-  test('D189 changed captures: assigned control, change dialog and removed team', async ({ page, isMobile }, info) => {
-    const assigned = await fixture(page, { status: 'OPEN', teamLead: 'vasyl.tl@demo' }, 'V-0012');
+  test('D189 changed captures: assigned control, change dialog and removed team', async ({
+    page,
+    isMobile,
+  }, info) => {
+    const assigned = await fixture(
+      page,
+      { status: 'OPEN', teamLead: 'vasyl.tl@demo' },
+      'V-0012',
+    );
     await setTheme(page, 'light');
     await openCard(page, assigned);
     await expect(button(teamSection(page), tt.changeTeamLead)).toBeVisible();
-    await snap(page, info, '119-head-recruiter-vacancy-team-assigned', 'light');
-    for (const theme of isMobile ? ['light'] as const : ['light', 'dark'] as const) {
+    await snap(
+      page,
+      info,
+      '119-head-recruiter-vacancy-team-assigned',
+      'light',
+      'phase-3',
+    );
+    for (const theme of isMobile
+      ? (['light'] as const)
+      : (['light', 'dark'] as const)) {
       await setTheme(page, theme);
       await openCard(page, assigned);
       await button(teamSection(page), tt.changeTeamLead).click();
       const picker = dialogNamed(page, tt.teamLeadDialog.changeTitle);
-      await expect(picker.getByRole('radio', { name: /Василь Мороз/ })).toBeChecked();
-      await expect(picker.getByRole('radio', { name: tt.teamLeadDialog.removeOption, exact: true })).toBeVisible();
-      await snap(page, info, '119-head-recruiter-vacancy-team-change-dialog', theme);
+      await expect(
+        picker.getByRole('radio', { name: /Василь Мороз/ }),
+      ).toBeChecked();
+      await expect(
+        picker.getByRole('radio', {
+          name: tt.teamLeadDialog.removeOption,
+          exact: true,
+        }),
+      ).toBeVisible();
+      await snap(
+        page,
+        info,
+        '119-head-recruiter-vacancy-team-change-dialog',
+        theme,
+        'phase-3',
+      );
     }
     const picker = dialogNamed(page, tt.teamLeadDialog.changeTitle);
-    await picker.getByRole('radio', { name: tt.teamLeadDialog.removeOption, exact: true }).check();
+    await picker
+      .getByRole('radio', { name: tt.teamLeadDialog.removeOption, exact: true })
+      .check();
     await button(picker, tt.teamLeadDialog.save).click();
     await expect(picker).toHaveCount(0);
     await setTheme(page, 'light');
-    await expect(teamSection(page).getByText(tt.noTeamLead, { exact: true })).toBeVisible();
-    await snap(page, info, '119-head-recruiter-vacancy-team-removed', 'light');
+    await expect(
+      teamSection(page).getByText(tt.noTeamLead, { exact: true }),
+    ).toBeVisible();
+    await snap(
+      page,
+      info,
+      '119-head-recruiter-vacancy-team-removed',
+      'light',
+      'phase-3',
+    );
   });
+});
+
+test.describe('team dialogs of the Head Recruiter [STORY-VAC-03-1, STORY-VAC-03-2, SHOT-01..03, D125]', () => {
+  test.use({ storageState: sessionFile(HEAD) });
   test.skip(({ isMobile }) => isMobile, DESKTOP_ONLY);
 
   test('T1, T2: a recruiter-initiated vacancy with nobody assigned', async ({

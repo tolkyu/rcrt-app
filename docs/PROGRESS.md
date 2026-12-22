@@ -1,5 +1,14 @@
 # PROGRESS
 
+## Phase 3 S13 — Team Lead change checkpoint — 2026-12-22
+
+- Branch `tolkyu/p3-s13-vacancy-tl`; WIP `5e9f7ea6` pushed before resuming QA. S1 `b839f513` integrated; main integration waits for PR 92. No S13 PR opened; Claude owns publication and the separate security review.
+- D134 rejects actual published-position changes with active applications; same-position and unrelated edits retain their behavior. D189 permits replacement only before any active SUBMITTED_TO_TL-or-later application, propagates NEW/IN_WORK Team Lead/version/updatedAt, and permits removal only with zero active applications. Closed history, stages, counters and activity timestamps stay intact.
+- Reviewer found an implicit event-FK deadlock with vacancy FOR UPDATE. Coordinator approved FOR NO KEY UPDATE, compatible with FK KEY SHARE and still serializing against create/transition SHARE; ADR-024 §5.2 corrected. Exact-set ordered merge prelocking added. Transfer, candidate delete, owner reassign and vacancy delete inspected; no additional bulk-lock-order repair required.
+- Targeted SQL: three invariant/eligibility/published-edit files passed (166 tests); two race files passed (20 tests), including actual create, close/reassign both orders, ordered merge and protocol-only submit (S4 is not integrated yet). Initial Date serialization and self-benefit fixture failures repaired without relaxing product guards. Disposable PostgreSQL removed; shared lock untouched by SQL.
+- Focused units: authz/MFA/contracts/team UI 176 cases across five files (171 initial, then expanded UI 45); history/event/audit catalog checks 151 cases; D134 owning checks 100 cases. Independent source review approved the lock correction; runtime acceptance remains bounded by these targeted checks.
+- Production build and all 26 size budgets pass. Vacancy card 167.57/180 kB; vacancy edit 181.47/185 kB. Typecheck passed. OpenAPI/Postman regenerated; changed E2E and captures remain in progress. Detailed local evidence: `.cache/p3-s13/` (ignored, no private QA artifacts committed).
+
 ## Phase 2 close - 2026-12-20
 
 - PR 85 (attachments), PR 87 (former-employee flag, merge duplicates) merged on green CI; all five D176 functions are on main.

@@ -99,8 +99,14 @@ async function overlap<T>(
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
+  let ownerPid = 0;
   const owner = drizzle(admin, { schema }).transaction(async (tx) => {
     await tx.execute(sql`set local lock_timeout='3s'`);
+    const [backend] = await tx.execute<{ pid: number }>(
+      sql`select pg_backend_pid() as pid`,
+    );
+    if (!backend) throw new Error('Missing barrier backend');
+    ownerPid = backend.pid;
     await before(tx);
     ready();
     await held;
@@ -114,7 +120,7 @@ async function overlap<T>(
     const deadline = Date.now() + 10_000;
     for (;;) {
       const waiting =
-        await probe`select 1 from pg_stat_activity where datname=current_database() and wait_event_type='Lock' and state='active' and query ilike ${`%${waitsOn}%`}`;
+        await probe`select 1 from pg_stat_activity where datname=current_database() and wait_event_type='Lock' and state='active' and ${ownerPid}=any(pg_blocking_pids(pid)) and query ilike ${`%${waitsOn}%`}`;
       if (waiting.length) break;
       if (Date.now() > deadline) throw new Error('D189 write never queued');
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -156,6 +162,7 @@ describe('Team Lead locks [D189, ADR024 5.2]', () => {
     '%s owning the application finishes its event insert before queued propagation',
     async (operation) => {
       const w = await fixture();
+      const manager = await addUser(db, { roles: rolesOf(world).head });
       const replacementOwner = await addUser(db, {
         roles: rolesOf(world).recruiter,
       });
@@ -183,7 +190,7 @@ describe('Team Lead locks [D189, ADR024 5.2]', () => {
             );
           else
             await reassignApplicationOwners(
-              ctx(w, tx),
+              contextFor(tx, manager, rolesOf(world).head),
               {
                 items: [
                   {
@@ -221,12 +228,16 @@ describe('Team Lead locks [D189, ADR024 5.2]', () => {
       expect(
         events.filter(({ type }) => type === 'application.team_lead_changed'),
       ).toHaveLength(operation === 'close' ? 0 : 1);
+      expect(
+        events.filter(({ type }) => type === 'application.owner_reassigned'),
+      ).toHaveLength(operation === 'reassign' ? 1 : 0);
     },
   );
   it.each(['close', 'reassign'] as const)(
     'propagation owning the application commits before queued %s receives stale state',
     async (operation) => {
       const w = await fixture();
+      const manager = await addUser(db, { roles: rolesOf(world).head });
       const replacementOwner = await addUser(db, {
         roles: rolesOf(world).recruiter,
       });
@@ -257,7 +268,7 @@ describe('Team Lead locks [D189, ADR024 5.2]', () => {
                   randomUUID(),
                 )
               : reassignApplicationOwners(
-                  ctx(w),
+                  contextFor(db, manager, rolesOf(world).head),
                   {
                     items: [
                       {
@@ -284,6 +295,13 @@ describe('Team Lead locks [D189, ADR024 5.2]', () => {
         teamLeadId: w.lead,
         version: 2,
       });
+      const events = await db
+        .select()
+        .from(schema.entityEvent)
+        .where(eq(schema.entityEvent.applicationId, created.id));
+      expect(
+        events.filter(({ type }) => type === 'application.owner_reassigned'),
+      ).toHaveLength(0);
     },
   );
   it('a transition protocol holding vacancy SHARE commits SUBMITTED before the queued replacement guard', async () => {

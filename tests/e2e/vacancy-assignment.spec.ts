@@ -2,7 +2,11 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { sessionFile, type E2EUser } from '../support/e2e-session';
 import { problemFulfill } from '../support/problem';
-import { addDeleteCandidate, removeDeleteWorld, type DeleteWorld } from '../support/vacancy-delete-db';
+import {
+  addDeleteCandidate,
+  removeDeleteWorld,
+  type DeleteWorld,
+} from '../support/vacancy-delete-db';
 import { addTeamFixture, removeTeamFixtures } from '../support/vacancy-team-db';
 import {
   SEEDED,
@@ -321,43 +325,84 @@ test.describe('a Head Recruiter shapes the team [STORY-VAC-03-1, STORY-VAC-03-2,
   test.use({ storageState: sessionFile(HEAD) });
 
   for (const status of ['OPEN', 'ON_HOLD'] as const)
-    test(`D189 changes and removes the Team Lead on ${status}`, async ({ page }) => {
-      const fixture = await addTeamFixture({ title: uniqueTitle('D189'), status, teamLead: 'vasyl.tl@demo' });
+    test(`D189 changes and removes the Team Lead on ${status}`, async ({
+      page,
+    }) => {
+      const fixture = await addTeamFixture({
+        title: uniqueTitle('D189'),
+        status,
+        teamLead: 'vasyl.tl@demo',
+      });
       await openCard(page, fixture);
       const team = teamSection(page);
       await button(team, tt.changeTeamLead).click();
       const picker = dialogNamed(page, tt.teamLeadDialog.changeTitle);
-      const current = picker.getByRole('radio', { name: new RegExp(SEEDED.vasyl) });
+      const current = picker.getByRole('radio', {
+        name: new RegExp(SEEDED.vasyl),
+      });
       await expect(current).toBeChecked();
-      await expect(button(picker, tt.teamLeadDialog.save)).toHaveAttribute('aria-disabled', 'true');
+      await expect(button(picker, tt.teamLeadDialog.save)).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
       await picker.getByRole('radio', { name: /Тарас Лисенко/ }).check();
       await button(picker, tt.teamLeadDialog.save).click();
       await expect(picker).toHaveCount(0);
       await expect(subheading(page, tt.teamLead)).toBeFocused();
-      expect((await detailOf(page.request, fixture.id)).teamLead?.fullName).toBe('Тарас Лисенко');
+      expect(
+        (await detailOf(page.request, fixture.id)).teamLead?.fullName,
+      ).toBe('Тарас Лисенко');
       await button(team, tt.changeTeamLead).click();
-      await picker.getByRole('radio', { name: tt.teamLeadDialog.removeOption, exact: true }).check();
+      await picker
+        .getByRole('radio', {
+          name: tt.teamLeadDialog.removeOption,
+          exact: true,
+        })
+        .check();
       await button(picker, tt.teamLeadDialog.save).click();
       await expect(picker).toHaveCount(0);
-      await expect(team.getByText(tt.noTeamLead, { exact: true })).toBeVisible();
+      await expect(
+        team.getByText(tt.noTeamLead, { exact: true }),
+      ).toBeVisible();
       await expect(subheading(page, tt.teamLead)).toBeFocused();
       expect((await detailOf(page.request, fixture.id)).teamLead).toBeNull();
     });
 
-  test('D189 refuses removal with a real active application and retains the choice', async ({ page }) => {
-    const fixture = await addTeamFixture({ title: uniqueTitle('D189 active'), status: 'OPEN', teamLead: 'vasyl.tl@demo' });
-    const world: DeleteWorld = { vacancyId: fixture.id, title: fixture.title, candidateIds: [], applicationIds: [] };
+  test('D189 refuses removal with a real active application and retains the choice', async ({
+    page,
+  }) => {
+    const fixture = await addTeamFixture({
+      title: uniqueTitle('D189 active'),
+      status: 'OPEN',
+      teamLead: 'vasyl.tl@demo',
+    });
+    const world: DeleteWorld = {
+      vacancyId: fixture.id,
+      title: fixture.title,
+      candidateIds: [],
+      applicationIds: [],
+    };
     candidateWorlds.push(world);
-    await addDeleteCandidate(world, { name: 'D189 active candidate', owner: 'recruiter1.gambling@demo' });
+    await addDeleteCandidate(world, {
+      name: 'D189 active candidate',
+      owner: 'recruiter1.gambling@demo',
+    });
     await openCard(page, fixture);
     await button(teamSection(page), tt.changeTeamLead).click();
     const picker = dialogNamed(page, tt.teamLeadDialog.changeTitle);
-    const removal = picker.getByRole('radio', { name: tt.teamLeadDialog.removeOption, exact: true });
+    const removal = picker.getByRole('radio', {
+      name: tt.teamLeadDialog.removeOption,
+      exact: true,
+    });
     await removal.check();
     await button(picker, tt.teamLeadDialog.save).click();
-    await expect(picker.getByText(tt.teamLeadDialog.removeBlocked)).toBeVisible();
+    await expect(
+      picker.getByText(tt.teamLeadDialog.removeBlocked),
+    ).toBeVisible();
     await expect(removal).toBeChecked();
-    expect((await detailOf(page.request, fixture.id)).teamLead?.fullName).toBe(SEEDED.vasyl);
+    expect((await detailOf(page.request, fixture.id)).teamLead?.fullName).toBe(
+      SEEDED.vasyl,
+    );
   });
 
   test('assigns two recruiters, removes one, then the last: the vacancy returns to the pool', async ({
@@ -497,8 +542,8 @@ test.describe('a Head Recruiter shapes the team [STORY-VAC-03-1, STORY-VAC-03-2,
 });
 
 const noTeamControls = (scope: Page | Locator) =>
-  [tt.assign, tt.claim, tt.setTeamLead, tt.changeTeamLead, ts.reopen].map((name) =>
-    expect(button(scope, name)).toHaveCount(0),
+  [tt.assign, tt.claim, tt.setTeamLead, tt.changeTeamLead, ts.reopen].map(
+    (name) => expect(button(scope, name)).toHaveCount(0),
   );
 
 const READERS = [
