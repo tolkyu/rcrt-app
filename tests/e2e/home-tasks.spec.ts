@@ -150,6 +150,7 @@ test.describe('team lead', () => {
   test('the block links each row to the candidate card and shows overdue as text with an icon [UI-01]', async ({
     page,
   }) => {
+    await installFixedClock(page);
     await page.route(TASKS_URL, (route) =>
       route.fulfill({ json: served(LEAD) }),
     );
@@ -174,6 +175,7 @@ test.describe('team lead', () => {
   test('«Показати ще» opens ten more rows in place without a request [UI-01]', async ({
     page,
   }) => {
+    await installFixedClock(page);
     const many = Array.from({ length: 6 }, (_, index) => ({
       ...base(index + 1),
       kind: 'START_SCREENING' as const,
@@ -195,6 +197,7 @@ test.describe('team lead', () => {
   test('a failing load shows an error inside the block only, and the retry reloads it [UI-01]', async ({
     page,
   }) => {
+    await installFixedClock(page);
     let failing = true;
     await page.route(TASKS_URL, (route) =>
       failing
