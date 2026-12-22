@@ -17110,7 +17110,7 @@
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
-                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"actorKind\":{\"type\":\"string\",\"enum\":[\"USER\",\"SYSTEM\",\"ADMIN_FORCE\"]},\"action\":{\"type\":\"string\"},\"result\":{\"type\":\"string\",\"enum\":[\"SUCCESS\",\"DENIED\"]},\"entity\":{\"type\":[\"object\",\"null\"],\"properties\":{\"type\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"label\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"type\",\"id\",\"label\"]},\"ip\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"actorKind\",\"action\",\"result\",\"entity\",\"ip\"]}},\"nextCursor\":{\"type\":[\"string\",\"null\"]},\"prevCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\",\"prevCursor\"]}));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"actorKind\":{\"type\":\"string\",\"enum\":[\"USER\",\"SYSTEM\",\"ADMIN_FORCE\"]},\"action\":{\"type\":\"string\"},\"result\":{\"type\":\"string\",\"enum\":[\"SUCCESS\",\"DENIED\"]},\"entity\":{\"type\":[\"object\",\"null\"],\"properties\":{\"type\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"label\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"type\",\"id\",\"label\"]},\"ip\":{\"type\":[\"string\",\"null\"]},\"fileKind\":{\"type\":[\"string\",\"null\"],\"enum\":[\"CV\",\"ATTACHMENT\",null]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"actorKind\",\"action\",\"result\",\"entity\",\"ip\",\"fileKind\"]}},\"nextCursor\":{\"type\":[\"string\",\"null\"]},\"prevCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\",\"prevCursor\"]}));",
                   "const page = pm.response.json();",
                   "pm.test('first page: two rows, older ones follow, nothing newer', () => {",
                   "  pm.expect(page.items).to.have.lengthOf(2);",
@@ -17176,7 +17176,7 @@
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
-                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"actorKind\":{\"type\":\"string\",\"enum\":[\"USER\",\"SYSTEM\",\"ADMIN_FORCE\"]},\"action\":{\"type\":\"string\"},\"result\":{\"type\":\"string\",\"enum\":[\"SUCCESS\",\"DENIED\"]},\"entity\":{\"type\":[\"object\",\"null\"],\"properties\":{\"type\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"label\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"type\",\"id\",\"label\"]},\"ip\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"actorKind\",\"action\",\"result\",\"entity\",\"ip\"]}},\"nextCursor\":{\"type\":[\"string\",\"null\"]},\"prevCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\",\"prevCursor\"]}));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"actorKind\":{\"type\":\"string\",\"enum\":[\"USER\",\"SYSTEM\",\"ADMIN_FORCE\"]},\"action\":{\"type\":\"string\"},\"result\":{\"type\":\"string\",\"enum\":[\"SUCCESS\",\"DENIED\"]},\"entity\":{\"type\":[\"object\",\"null\"],\"properties\":{\"type\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"label\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"type\",\"id\",\"label\"]},\"ip\":{\"type\":[\"string\",\"null\"]},\"fileKind\":{\"type\":[\"string\",\"null\"],\"enum\":[\"CV\",\"ATTACHMENT\",null]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"actorKind\",\"action\",\"result\",\"entity\",\"ip\",\"fileKind\"]}},\"nextCursor\":{\"type\":[\"string\",\"null\"]},\"prevCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\",\"prevCursor\"]}));",
                   "const page = pm.response.json();",
                   "const newest = JSON.parse(pm.collectionVariables.get('audit_newest_ids'));",
                   "pm.test('older page continues after the first one', () => {",
@@ -17239,7 +17239,7 @@
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
-                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"actorKind\":{\"type\":\"string\",\"enum\":[\"USER\",\"SYSTEM\",\"ADMIN_FORCE\"]},\"action\":{\"type\":\"string\"},\"result\":{\"type\":\"string\",\"enum\":[\"SUCCESS\",\"DENIED\"]},\"entity\":{\"type\":[\"object\",\"null\"],\"properties\":{\"type\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"label\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"type\",\"id\",\"label\"]},\"ip\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"actorKind\",\"action\",\"result\",\"entity\",\"ip\"]}},\"nextCursor\":{\"type\":[\"string\",\"null\"]},\"prevCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\",\"prevCursor\"]}));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"actorKind\":{\"type\":\"string\",\"enum\":[\"USER\",\"SYSTEM\",\"ADMIN_FORCE\"]},\"action\":{\"type\":\"string\"},\"result\":{\"type\":\"string\",\"enum\":[\"SUCCESS\",\"DENIED\"]},\"entity\":{\"type\":[\"object\",\"null\"],\"properties\":{\"type\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"label\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"type\",\"id\",\"label\"]},\"ip\":{\"type\":[\"string\",\"null\"]},\"fileKind\":{\"type\":[\"string\",\"null\"],\"enum\":[\"CV\",\"ATTACHMENT\",null]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"actorKind\",\"action\",\"result\",\"entity\",\"ip\",\"fileKind\"]}},\"nextCursor\":{\"type\":[\"string\",\"null\"]},\"prevCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\",\"prevCursor\"]}));",
                   "pm.test('same rows as the first page, newest first', () => {",
                   "  const page = pm.response.json();",
                   "  const newest = JSON.parse(pm.collectionVariables.get('audit_newest_ids'));",
@@ -17294,7 +17294,7 @@
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
-                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"actorKind\":{\"type\":\"string\",\"enum\":[\"USER\",\"SYSTEM\",\"ADMIN_FORCE\"]},\"action\":{\"type\":\"string\"},\"result\":{\"type\":\"string\",\"enum\":[\"SUCCESS\",\"DENIED\"]},\"entity\":{\"type\":[\"object\",\"null\"],\"properties\":{\"type\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"label\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"type\",\"id\",\"label\"]},\"ip\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"actorKind\",\"action\",\"result\",\"entity\",\"ip\"]}},\"nextCursor\":{\"type\":[\"string\",\"null\"]},\"prevCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\",\"prevCursor\"]}));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"actorKind\":{\"type\":\"string\",\"enum\":[\"USER\",\"SYSTEM\",\"ADMIN_FORCE\"]},\"action\":{\"type\":\"string\"},\"result\":{\"type\":\"string\",\"enum\":[\"SUCCESS\",\"DENIED\"]},\"entity\":{\"type\":[\"object\",\"null\"],\"properties\":{\"type\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"label\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"type\",\"id\",\"label\"]},\"ip\":{\"type\":[\"string\",\"null\"]},\"fileKind\":{\"type\":[\"string\",\"null\"],\"enum\":[\"CV\",\"ATTACHMENT\",null]}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"actorKind\",\"action\",\"result\",\"entity\",\"ip\",\"fileKind\"]}},\"nextCursor\":{\"type\":[\"string\",\"null\"]},\"prevCursor\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"items\",\"nextCursor\",\"prevCursor\"]}));",
                   "pm.test('only the requested security actions', () => {",
                   "  const { items } = pm.response.json();",
                   "  pm.expect(items).to.have.length.above(0);",
@@ -17841,7 +17841,7 @@
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
-                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"actorKind\":{\"type\":\"string\",\"enum\":[\"USER\",\"SYSTEM\",\"ADMIN_FORCE\"]},\"action\":{\"type\":\"string\"},\"result\":{\"type\":\"string\",\"enum\":[\"SUCCESS\",\"DENIED\"]},\"entity\":{\"type\":[\"object\",\"null\"],\"properties\":{\"type\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"label\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"type\",\"id\",\"label\"]},\"ip\":{\"type\":[\"string\",\"null\"]},\"before\":{\"type\":[\"object\",\"array\",\"string\",\"number\",\"boolean\",\"null\"]},\"after\":{\"type\":[\"object\",\"array\",\"string\",\"number\",\"boolean\",\"null\"]},\"details\":{\"type\":[\"object\",\"array\",\"string\",\"number\",\"boolean\",\"null\"]},\"userAgent\":{\"type\":[\"string\",\"null\"]},\"requestId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"detailLabels\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"actorKind\",\"action\",\"result\",\"entity\",\"ip\",\"before\",\"after\",\"details\",\"userAgent\",\"requestId\",\"detailLabels\"]}));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"occurredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"actor\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"},\"isActive\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"fullName\",\"isActive\"]},\"actorKind\":{\"type\":\"string\",\"enum\":[\"USER\",\"SYSTEM\",\"ADMIN_FORCE\"]},\"action\":{\"type\":\"string\"},\"result\":{\"type\":\"string\",\"enum\":[\"SUCCESS\",\"DENIED\"]},\"entity\":{\"type\":[\"object\",\"null\"],\"properties\":{\"type\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"label\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"type\",\"id\",\"label\"]},\"ip\":{\"type\":[\"string\",\"null\"]},\"fileKind\":{\"type\":[\"string\",\"null\"],\"enum\":[\"CV\",\"ATTACHMENT\",null]},\"before\":{\"type\":[\"object\",\"array\",\"string\",\"number\",\"boolean\",\"null\"]},\"after\":{\"type\":[\"object\",\"array\",\"string\",\"number\",\"boolean\",\"null\"]},\"details\":{\"type\":[\"object\",\"array\",\"string\",\"number\",\"boolean\",\"null\"]},\"userAgent\":{\"type\":[\"string\",\"null\"]},\"requestId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"detailLabels\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"id\",\"occurredAt\",\"actor\",\"actorKind\",\"action\",\"result\",\"entity\",\"ip\",\"fileKind\",\"before\",\"after\",\"details\",\"userAgent\",\"requestId\",\"detailLabels\"]}));",
                   "pm.test('the requested record', () => {",
                   "  pm.expect(pm.response.json().id).to.equal(",
                   "    pm.collectionVariables.get('audit_record_id'),",
@@ -55433,9 +55433,9 @@
           ]
         },
         {
-          "name": "startScreening — an unknown application is 404 for the Head Recruiter",
+          "name": "startScreening — an unknown application is 404 for Admin",
           "request": {
-            "name": "startScreening — an unknown application is 404 for the Head Recruiter",
+            "name": "startScreening — an unknown application is 404 for Admin",
             "description": {},
             "url": {
               "path": ["applications", ":applicationId", "start-screening"],
@@ -55471,11 +55471,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token_head_recruiter_gambling}}",
-                  "type": "string"
-                }
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
               ]
             },
             "body": {
@@ -55611,11 +55607,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token_head_recruiter_gambling}}",
-                  "type": "string"
-                }
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
               ]
             },
             "body": {
@@ -55682,11 +55674,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token_head_recruiter_gambling}}",
-                  "type": "string"
-                }
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
               ]
             },
             "body": {
@@ -56037,9 +56025,9 @@
           ]
         },
         {
-          "name": "submitToTeamLead — an unknown application is 404 for the Head Recruiter",
+          "name": "submitToTeamLead — an unknown application is 404 for Admin",
           "request": {
-            "name": "submitToTeamLead — an unknown application is 404 for the Head Recruiter",
+            "name": "submitToTeamLead — an unknown application is 404 for Admin",
             "description": {},
             "url": {
               "path": ["applications", ":applicationId", "submit-to-tl"],
@@ -56072,11 +56060,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token_head_recruiter_gambling}}",
-                  "type": "string"
-                }
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
               ]
             },
             "body": {
@@ -56206,11 +56190,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token_head_recruiter_gambling}}",
-                  "type": "string"
-                }
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
               ]
             },
             "body": {
@@ -56274,11 +56254,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token_head_recruiter_gambling}}",
-                  "type": "string"
-                }
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
               ]
             },
             "body": {

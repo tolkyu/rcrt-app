@@ -85,6 +85,7 @@ const event = (
   entity,
   ip,
   result,
+  fileKind: null,
 });
 
 /** Newest first, as `/audit` answers; ids descend with time. */

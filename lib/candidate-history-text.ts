@@ -115,18 +115,19 @@ export function describeHistoryEvent(
           : 'history.events.flagClearedBare',
       );
     case 'candidate.file_uploaded':
+      return t(
+        event.data?.kind === 'CV'
+          ? 'history.events.cvUploaded'
+          : 'history.events.fileUploaded',
+      );
     case 'candidate.file_removed': {
-      const action =
-        event.type === 'candidate.file_uploaded'
-          ? 'fileUploaded'
-          : 'fileRemoved';
       const kind =
         event.data?.kind === 'ATTACHMENT' ? 'OTHER' : event.data?.kind;
       return kind === 'CV' || kind === 'OTHER'
-        ? t(`history.events.${action}Kind`, {
+        ? t('history.events.fileRemovedKind', {
             kind: t(`history.fileKinds.${kind}`),
           })
-        : t(`history.events.${action}`);
+        : t('history.events.fileRemoved');
     }
     case 'candidate.created':
       return t('history.events.created');
