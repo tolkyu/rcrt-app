@@ -1,0 +1,170 @@
+'use client';
+
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import type { KeyboardEvent } from 'react';
+import { Avatar } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import {
+  cardDecisions,
+  daysInStage,
+  formatBoardVacancyNumber,
+  isDecisionCard,
+} from '@/lib/application-board';
+import type { BoardCard } from '@/lib/schemas/application-board';
+import { cn } from '@/lib/utils';
+import BoardCardMenu from './board-card-menu';
+import type { OpenBoardAction } from './board-types';
+
+const subStateKey = (card: BoardCard) => {
+  if (card.stage === 'NEW') return 'new';
+  if (card.stage === 'IN_WORK') return 'inWork';
+  if (card.stage !== 'SUBMITTED_TO_TL') return null;
+  if (card.tlDecision === 'ACCEPTED') return 'accepted';
+  return isDecisionCard(card) ? 'pendingOwn' : 'pending';
+};
+
+function openMenu(root: HTMLElement) {
+  const trigger = [
+    ...root.querySelectorAll<HTMLElement>('[data-slot="row-actions-trigger"]'),
+  ].find((item) => item.checkVisibility());
+  if (!trigger) return;
+  trigger.focus();
+  if (trigger.getAttribute('aria-haspopup') === 'dialog') trigger.click();
+  else
+    trigger.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+}
+
+export function BoardCardBody({ card, now }: { card: BoardCard; now: Date }) {
+  const t = useTranslations('candidates.board.card');
+  const tState = useTranslations('applications.pipeline.status');
+  const name = card.candidate.fullName ?? t('unnamed');
+  const subState = subStateKey(card);
+  const days = daysInStage(card.stageEnteredAt, now);
+  return (
+    <>
+      <span className="flex items-start gap-2 pr-10">
+        <Avatar name={name} className="size-8 text-xs" />
+        <span
+          title={name}
+          className="text-foreground line-clamp-2 min-w-0 text-sm leading-5 font-medium [overflow-wrap:anywhere]"
+        >
+          {name}
+        </span>
+      </span>
+      <span
+        title={card.vacancy.title}
+        className="text-muted-foreground block truncate text-xs"
+      >
+        {t('vacancy', {
+          number: formatBoardVacancyNumber(card.vacancy.number),
+          title: card.vacancy.title,
+        })}
+      </span>
+      {subState && (
+        <span className="text-foreground block truncate text-xs">
+          {tState(subState)}
+        </span>
+      )}
+      <span className="text-muted-foreground flex items-center gap-2 text-xs">
+        <Avatar
+          name={card.owner.fullName}
+          title={t('owner', { name: card.owner.fullName })}
+          className="size-5 text-[10px]"
+        />
+        <span>{days > 0 ? t('inStageDays', { days }) : t('justNow')}</span>
+      </span>
+    </>
+  );
+}
+
+export function BoardCardView({
+  card,
+  stageLabel,
+  now,
+  dragging,
+  onOpen,
+}: {
+  card: BoardCard;
+  stageLabel: string;
+  now: Date;
+  dragging: boolean;
+  onOpen: OpenBoardAction;
+}) {
+  const t = useTranslations('candidates.board.card');
+  const tState = useTranslations('applications.pipeline.status');
+  const tActions = useTranslations('applications.pipeline.actions');
+  const name = card.candidate.fullName ?? t('unnamed');
+  const subState = subStateKey(card);
+  const decisions = cardDecisions(card);
+  const onKeyDown = (event: KeyboardEvent<HTMLLIElement>) => {
+    if (
+      event.key.toLowerCase() === 'm' &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      event.target instanceof HTMLAnchorElement
+    ) {
+      event.preventDefault();
+      openMenu(event.currentTarget);
+    }
+  };
+  return (
+    <li
+      data-board-card={card.id}
+      data-dragging={dragging || undefined}
+      onKeyDown={onKeyDown}
+      className={cn(
+        'border-border bg-surface relative flex min-h-24 flex-col rounded-xl border',
+        dragging && 'opacity-50',
+      )}
+    >
+      <Link
+        href={`/candidates/${card.candidate.id}?app=${card.id}`}
+        data-board-link
+        aria-label={t('link', {
+          name,
+          vacancy: t('vacancy', {
+            number: formatBoardVacancyNumber(card.vacancy.number),
+            title: card.vacancy.title,
+          }),
+          stage: stageLabel,
+          state: subState ? tState(subState) : stageLabel,
+        })}
+        className="focus-visible:ring-ring hover:bg-surface-muted flex min-w-0 flex-1 flex-col gap-1.5 rounded-xl p-3 outline-none focus-visible:ring-2"
+      >
+        <BoardCardBody card={card} now={now} />
+      </Link>
+      <span className="absolute top-2 right-2">
+        <BoardCardMenu card={card} name={name} onOpen={onOpen} />
+      </span>
+      {decisions.length > 0 && (
+        <span className="flex gap-2 px-3 pb-3">
+          {decisions.includes('decline') && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="flex-1 pointer-coarse:h-11"
+              onClick={() => onOpen({ kind: 'decline', card, ghost: false })}
+            >
+              {tActions('decline')}
+            </Button>
+          )}
+          {decisions.includes('accept') && (
+            <Button
+              type="button"
+              size="sm"
+              className="flex-1 pointer-coarse:h-11"
+              onClick={() => onOpen({ kind: 'accept', card, ghost: false })}
+            >
+              {tActions('accept')}
+            </Button>
+          )}
+        </span>
+      )}
+    </li>
+  );
+}

@@ -13,6 +13,7 @@ export function refreshApplicationCaches(
   const targets: InvalidateQueryFilters[] = [
     { queryKey: queryKeys.candidate(candidateId) },
     { queryKey: queryKeys.candidatesAll() },
+    { queryKey: queryKeys.applicationsAll() },
     { queryKey: queryKeys.vacancyApplicationsAll(vacancyId) },
     { queryKey: queryKeys.vacancyPoolAll(vacancyId) },
     { queryKey: queryKeys.vacancyHistory(vacancyId) },

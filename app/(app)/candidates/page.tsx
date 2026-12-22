@@ -1,12 +1,11 @@
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 import { CandidatesListSkeleton } from '@/components/candidates/candidates-list-skeleton';
 import { CandidatesView } from '@/components/candidates/candidates-view';
+import { CandidatesViewSwitch } from '@/components/candidates/candidates-view-switch';
 import { PageHeader } from '@/components/shell/page-header';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -29,25 +28,13 @@ import {
 } from '@/server/services/candidate';
 import { effectiveGrants } from '@/server/services/me';
 import { requireSession } from '../_lib/session';
+import { createCandidateAction } from './_lib/create-action';
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('candidates');
   return { title: t('metaTitle') };
-}
-
-async function createCandidateAction() {
-  const [ctx, t] = await Promise.all([
-    requireSession(),
-    getTranslations('candidates.actions'),
-  ]);
-  if (!hasAnyGrant(ctx.auth, 'candidate.create')) return undefined;
-  return (
-    <Button asChild className="h-11 w-full md:h-10 md:w-auto">
-      <Link href="/candidates/new">{t('create')}</Link>
-    </Button>
-  );
 }
 
 async function CandidatesFallback() {
@@ -64,6 +51,7 @@ async function CandidatesFallback() {
         subtitle={t('subtitle')}
         primary={createAction}
       />
+      <CandidatesViewSwitch current="table" />
       <Skeleton className="mb-4 h-40 w-full" />
       <Card className="overflow-hidden p-0">
         <CandidatesListSkeleton />
@@ -111,6 +99,7 @@ async function CandidatesContent({ params }: { params: SearchParams }) {
         canSearchContacts={hasAnyGrant(ctx.auth, 'candidate.contacts.read')}
         canFilterPool={canFilterPool}
         createAction={createAction}
+        viewSwitch={<CandidatesViewSwitch current="table" />}
       />
     </HydrationBoundary>
   );

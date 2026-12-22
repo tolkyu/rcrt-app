@@ -1,0 +1,175 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type FocusEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
+import {
+  dropVerdict,
+  findBoardCard,
+  movableCard,
+  type BoardMove,
+} from '@/lib/application-board';
+import type {
+  ApplicationBoard,
+  BoardCard,
+  BoardStage,
+} from '@/lib/schemas/application-board';
+import { BoardCardBody } from './board-card';
+import type { ColumnDrop } from './board-column';
+import type {
+  BoardDndLabels,
+  BoardDndProps,
+  BoardDragState,
+} from './board-dnd';
+
+const coarse = () => window.matchMedia('(pointer: coarse)').matches;
+
+export function useBoardDnd({
+  board,
+  stages,
+  now,
+  onDrop,
+}: {
+  board: ApplicationBoard | undefined;
+  stages: readonly BoardStage[];
+  now: Date;
+  onDrop: (card: BoardCard, move: BoardMove) => void;
+}) {
+  const t = useTranslations('candidates.board');
+  const tStages = useTranslations('candidates.stages');
+  const tActions = useTranslations('applications.pipeline.actions');
+  const tMenu = useTranslations('applications.pipeline.menu');
+  const [Dnd, setDnd] = useState<ComponentType<BoardDndProps> | null>(null);
+  const [drag, setDrag] = useState<BoardDragState | null>(null);
+  const requested = useRef(false);
+  const latest = useRef(board);
+  latest.current = board;
+
+  const request = useCallback(() => {
+    if (requested.current || coarse()) return;
+    requested.current = true;
+    import('./board-dnd')
+      .then((module) => setDnd(() => module.default))
+      .catch(() => {
+        requested.current = false;
+      });
+  }, []);
+
+  const intent = {
+    onPointerEnter: (event: PointerEvent<HTMLElement>) => {
+      if (event.pointerType === 'mouse') request();
+    },
+    onPointerDownCapture: (event: PointerEvent<HTMLElement>) => {
+      if (event.pointerType !== 'touch') request();
+    },
+    onFocusCapture: (_event: FocusEvent<HTMLElement>) => request(),
+  };
+
+  const labels = useMemo<BoardDndLabels>(() => {
+    const card = (id: string) => findBoardCard(latest.current, id);
+    const nameOf = (value: BoardCard) =>
+      value.candidate.fullName ?? t('card.unnamed');
+    const action = (move: BoardMove) =>
+      move.kind === 'start'
+        ? tActions('start')
+        : move.kind === 'submit'
+          ? tActions('submit')
+          : tMenu('moveBack');
+    const cancel = (id: string) => {
+      const value = card(id);
+      return value
+        ? t('dnd.cancel', { stage: tStages(value.stage) })
+        : undefined;
+    };
+    return {
+      instructions: t('dnd.instructions'),
+      pickup: (id) => {
+        const value = card(id);
+        return value
+          ? t('dnd.pickup', {
+              name: nameOf(value),
+              stage: tStages(value.stage),
+            })
+          : undefined;
+      },
+      over: (id, stage) => {
+        const value = card(id);
+        if (!value || value.stage === stage) return undefined;
+        const verdict = dropVerdict(value, stage);
+        return verdict.allowed
+          ? t('dnd.overAllowed', {
+              stage: tStages(stage),
+              action: action(verdict.move),
+            })
+          : t('dnd.overForbidden', {
+              stage: tStages(stage),
+              reason: verdict.reason ? t(`drop.${verdict.reason}`) : '',
+            });
+      },
+      drop: (id, stage) => {
+        const value = card(id);
+        if (!value) return undefined;
+        const verdict = dropVerdict(value, stage);
+        return verdict.allowed
+          ? t('dnd.drop', { action: action(verdict.move), name: nameOf(value) })
+          : cancel(id);
+      },
+      cancel,
+    };
+  }, [t, tStages, tActions, tMenu]);
+
+  const dragged = drag ? findBoardCard(board, drag.cardId) : undefined;
+  const dropFor = (stage: BoardStage): ColumnDrop => {
+    if (!dragged || dragged.stage === stage) return 'idle';
+    return dropVerdict(dragged, stage).allowed ? 'allowed' : 'forbidden';
+  };
+  const reasonFor = (stage: BoardStage): string | null => {
+    if (!dragged || drag?.over !== stage) return null;
+    const verdict = dropVerdict(dragged, stage);
+    return !verdict.allowed && verdict.reason
+      ? t(`drop.${verdict.reason}`)
+      : null;
+  };
+
+  const cards = board?.columns.flatMap((column) => column.items) ?? [];
+  const layer: ReactNode = Dnd ? (
+    <Dnd
+      cards={cards}
+      stages={stages}
+      movable={movableCard}
+      labels={labels}
+      activeId={drag?.cardId ?? null}
+      overlay={(id) => {
+        const value = findBoardCard(latest.current, id);
+        return value ? (
+          <div className="border-border bg-surface w-72 cursor-grabbing rounded-xl border p-3 shadow-lg">
+            <BoardCardBody card={value} now={now} />
+          </div>
+        ) : null;
+      }}
+      onState={setDrag}
+      onDrop={(id, stage) => {
+        const value = findBoardCard(latest.current, id);
+        if (!value) return;
+        const verdict = dropVerdict(value, stage);
+        if (verdict.allowed) onDrop(value, verdict.move);
+      }}
+    />
+  ) : null;
+
+  return {
+    intent,
+    layer,
+    draggingId: drag?.cardId ?? null,
+    dropFor,
+    reasonFor,
+  };
+}

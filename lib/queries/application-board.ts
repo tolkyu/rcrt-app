@@ -2,6 +2,7 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
 import { boardApiSearch, type BoardFilters } from '@/lib/application-board';
 import { queryKeys } from '@/lib/query-keys';
+import { VACANCY_SEARCH_MIN } from '@/lib/vacancy-filters';
 import type {
   ApplicationBoard,
   BoardColumn,
@@ -104,8 +105,34 @@ export const applicationDetailQuery = (id: string) =>
     queryFn: ({ signal }) =>
       apiRequest(`/applications/${encodeURIComponent(id)}`, {
         schema: async () =>
-          (await import('@/lib/schemas/candidate-card')).applicationDetailSchema,
+          (await import('@/lib/schemas/candidate-card'))
+            .applicationDetailSchema,
         signal,
         background: true,
       }),
   });
+
+export interface BoardVacancyOption {
+  readonly id: string;
+  readonly label: string;
+}
+
+export async function searchBoardVacancies(
+  verticalId: string,
+  query: string,
+  signal: AbortSignal,
+): Promise<readonly BoardVacancyOption[]> {
+  const search = new URLSearchParams({ vertical: verticalId, limit: '25' });
+  const q = query.trim();
+  if (Array.from(q).length >= VACANCY_SEARCH_MIN) search.set('q', q);
+  const page = await apiRequest(`/vacancies?${search}`, {
+    schema: async () =>
+      (await import('@/lib/schemas/vacancy')).vacancyPageSchema,
+    signal,
+    background: true,
+  });
+  return page.items.map((item) => ({
+    id: item.id,
+    label: `${item.number} · ${item.title}`,
+  }));
+}

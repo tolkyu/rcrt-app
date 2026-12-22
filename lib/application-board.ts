@@ -210,10 +210,8 @@ export function moveCardInBoard(
   applicationId: string,
   next: { stage: BoardStage; version: number; stageEnteredAt: string },
 ): ApplicationBoard {
-  const card = board.columns
-    .flatMap((column) => column.items)
-    .find((item) => item.id === applicationId);
-  if (!card) return board;
+  const card = findBoardCard(board, applicationId);
+  if (!card || card.stage === next.stage) return board;
   const moved: BoardCard = {
     ...card,
     stage: next.stage,
@@ -248,3 +246,52 @@ export const findBoardCard = (
   board?.columns
     .flatMap((column) => column.items)
     .find((item) => item.id === applicationId);
+
+export const sortVerticals = <T extends { readonly name: string }>(
+  verticals: readonly T[],
+): readonly T[] =>
+  [...verticals].sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+
+/** URL first, then the last used vertical, then the first by name; a stale id never wins. */
+export function resolveBoardVertical(
+  verticals: readonly { readonly id: string; readonly name: string }[],
+  preferred: readonly (string | null | undefined)[],
+): string | null {
+  for (const id of preferred)
+    if (id && verticals.some((vertical) => vertical.id === id)) return id;
+  return sortVerticals(verticals)[0]?.id ?? null;
+}
+
+export function canFilterMine(grants: Me['grants']): boolean {
+  return grants.some(
+    (grant) =>
+      grant.permission === 'application.read' &&
+      (grant.scope === 'GLOBAL' ||
+        grant.scope === 'VERTICAL' ||
+        grant.scope === 'OWN'),
+  );
+}
+
+export const formatBoardVacancyNumber = (digits: string): string =>
+  `V-${digits.padStart(4, '0')}`;
+
+export function daysInStage(enteredAt: string, now: Date): number {
+  return Math.max(
+    0,
+    Math.floor((now.getTime() - Date.parse(enteredAt)) / 86_400_000),
+  );
+}
+
+export function removeCardFromBoard(
+  board: ApplicationBoard,
+  applicationId: string,
+): ApplicationBoard {
+  return {
+    columns: board.columns.map((column) => {
+      const items = column.items.filter((item) => item.id !== applicationId);
+      return items.length === column.items.length
+        ? column
+        : { ...column, count: Math.max(column.count - 1, 0), items };
+    }),
+  };
+}
