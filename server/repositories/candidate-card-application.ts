@@ -58,7 +58,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       handoverDueAt: application.handoverDueAt,
       handoverAt: application.handoverAt,
       routed: application.routed,
-      systemRejection: sql<boolean>`coalesce(not ${rejectionReason.offeredInForm}, false)`,
+      systemRejection: sql<boolean>`coalesce(not (${rejectionReason.offeredInForm} or ${rejectionReason.offeredToTeamLead}), false)`,
       vacancyStatus: vacancy.status,
       vacancyTeamLeadId: vacancy.teamLeadId,
       vacancyDeleted: sql<boolean>`${vacancy.deletedAt} is not null`,
