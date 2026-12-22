@@ -640,9 +640,10 @@ describe('reversibility of migration 0035', () => {
 
     await db.admin.begin(async (tx) => {
       await tx.unsafe('set local role app_migrator');
+      await tx.unsafe('drop index app.application_tl_recorded_idx');
       for (const statement of ROLLBACK) await tx.unsafe(statement);
       await tx.unsafe('reset role');
-      await tx`delete from drizzle.__drizzle_migrations where created_at = ${entry!.when}`;
+      await tx`delete from drizzle.__drizzle_migrations where created_at >= ${entry!.when}`;
     });
     const gone =
       await db.admin`select table_name, column_name from information_schema.columns
@@ -658,6 +659,9 @@ describe('reversibility of migration 0035', () => {
     expect(leftover).toEqual({ n: 0 });
     await migrateDatabase(db.source.DATABASE_MIGRATION_URL);
     expect(await closedFrom()).toEqual(before);
+    const [recorded] =
+      await db.admin`select count(*)::int as n from pg_indexes where schemaname = 'app' and indexname = 'application_tl_recorded_idx'`;
+    expect(recorded).toEqual({ n: 1 });
     const [flags] =
       await db.admin`select count(*) filter (where offered_to_team_lead)::int as on_count
       from app.rejection_reason`;
