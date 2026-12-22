@@ -1,5 +1,5 @@
+import type { BLOCK_TEXT } from './application-actions';
 import type { PipelineKind } from './application-pipeline';
-import type { BlockReasonCode } from './application-actions';
 import { ACTIVE_APPLICATION_STAGES } from './candidate-options';
 import type { CloseKind } from './candidate-close';
 import type { Me } from './schemas/me';
@@ -147,20 +147,11 @@ export type DropReason =
   | 'builtLater'
   | 'teamLead'
   | 'otherOwner'
-  | 'onHold'
-  | 'notOpen'
-  | 'noTeamLead';
+  | keyof typeof BLOCK_TEXT;
 
 export type DropVerdict =
   | { readonly allowed: true; readonly move: BoardMove }
   | { readonly allowed: false; readonly reason: DropReason | null };
-
-const BLOCK_REASON: Record<BlockReasonCode, DropReason> = {
-  VACANCY_ON_HOLD: 'onHold',
-  VACANCY_CLOSED: 'notOpen',
-  NO_TEAM_LEAD: 'noTeamLead',
-  OTHER_OWNER: 'otherOwner',
-};
 
 const FORWARD_ACTION = {
   NEW: 'START_SCREENING',
@@ -172,7 +163,8 @@ function blockedReason(card: BoardCard, stage: BoardStage): DropReason | null {
   const blocked = card.blocked.find(
     (item) => item.action === FORWARD_ACTION[stage],
   );
-  return blocked ? BLOCK_REASON[blocked.reason] : null;
+  if (!blocked) return null;
+  return blocked.reason === 'OTHER_OWNER' ? 'otherOwner' : blocked.reason;
 }
 
 export function dropVerdict(card: BoardCard, target: BoardStage): DropVerdict {

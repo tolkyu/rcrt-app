@@ -238,7 +238,7 @@ describe('dropVerdict', () => {
         blocked: [{ action: 'START_SCREENING', reason: 'VACANCY_ON_HOLD' }],
       }),
       'IN_WORK',
-      'onHold',
+      'VACANCY_ON_HOLD',
     ],
     [
       'NEW to IN_WORK, vacancy closed',
@@ -246,7 +246,7 @@ describe('dropVerdict', () => {
         blocked: [{ action: 'START_SCREENING', reason: 'VACANCY_CLOSED' }],
       }),
       'IN_WORK',
-      'notOpen',
+      'VACANCY_CLOSED',
     ],
     [
       'NEW to IN_WORK, other recruiter',
@@ -264,7 +264,7 @@ describe('dropVerdict', () => {
         blocked: [{ action: 'SUBMIT_TO_TL', reason: 'NO_TEAM_LEAD' }],
       }),
       'SUBMITTED_TO_TL',
-      'noTeamLead',
+      'NO_TEAM_LEAD',
     ],
     [
       'NEW to SUBMITTED skips a stage',
