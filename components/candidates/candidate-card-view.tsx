@@ -43,7 +43,6 @@ import { CandidateCardPhoto } from './candidate-card-photo';
 import { CandidateCardProfile } from './candidate-card-profile';
 import { CandidateCardSkeleton } from './candidate-card-skeleton';
 import type { PipelineOpening } from './candidate-pipeline-host';
-import { CandidatePipelinePanel } from './candidate-pipeline-panel';
 import { CandidateCvSection } from './candidate-cv-section';
 import {
   CandidateCardLoadError,
@@ -58,6 +57,13 @@ import {
 import { focusTargetAfterClose } from './candidate-card-action-focus';
 import { useCandidateCardAccess } from './use-candidate-card-access';
 
+const loadPipelinePanel = () => import('./candidate-pipeline-panel');
+if (typeof window !== 'undefined') loadPipelinePanel().catch(() => undefined);
+const CandidatePipelinePanel = lazy(() =>
+  loadPipelinePanel().then((module) => ({
+    default: module.CandidatePipelinePanel,
+  })),
+);
 const CandidatePipelineHost = lazy(() => import('./candidate-pipeline-host'));
 const CandidateCardMutationDialogs = lazy(
   () => import('./candidate-card-mutation-dialogs'),
@@ -495,32 +501,38 @@ function CandidateCardBody({
         />
         {selected && <CandidateReadonlyStepper application={selected} />}
         {selected && (
-          <CandidatePipelinePanel
-            candidateId={candidateId}
-            application={selected}
-            grants={grants}
-            onPipeline={({ kind, onBehalf }) => {
-              if (!access.enabled()) return;
-              setClosing(null);
-              setPipelining({
-                kind,
-                onBehalf,
-                applicationId: selected.id,
-                version: selected.version,
-                token: crypto.randomUUID(),
-              });
-            }}
-            onClose={(kind) => {
-              if (!access.enabled()) return;
-              setPipelining(null);
-              setClosing({
-                kind,
-                applicationId: selected.id,
-                version: selected.version,
-                token: crypto.randomUUID(),
-              });
-            }}
-          />
+          <LoadBoundary
+            fallback={<ChunkFailed message={tPipelineError('loadFailed')} />}
+          >
+            <Suspense fallback={null}>
+              <CandidatePipelinePanel
+                candidateId={candidateId}
+                application={selected}
+                grants={grants}
+                onPipeline={({ kind, onBehalf }) => {
+                  if (!access.enabled()) return;
+                  setClosing(null);
+                  setPipelining({
+                    kind,
+                    onBehalf,
+                    applicationId: selected.id,
+                    version: selected.version,
+                    token: crypto.randomUUID(),
+                  });
+                }}
+                onClose={(kind) => {
+                  if (!access.enabled()) return;
+                  setPipelining(null);
+                  setClosing({
+                    kind,
+                    applicationId: selected.id,
+                    version: selected.version,
+                    token: crypto.randomUUID(),
+                  });
+                }}
+              />
+            </Suspense>
+          </LoadBoundary>
         )}
       </div>
       <div className={cn('lg:order-last', paneClass(tab === 'info'))}>
