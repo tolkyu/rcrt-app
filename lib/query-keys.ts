@@ -5,6 +5,7 @@ import type { VacancyApplicationState } from './schemas/vacancy-application';
 export const queryKeys = {
   me: () => ['me'] as const,
   dashboardKpi: () => ['dashboard', 'kpi'] as const,
+  myTasks: () => ['tasks', 'me'] as const,
   mySessions: () => ['me', 'sessions'] as const,
   myMfa: () => ['me', 'mfa'] as const,
   myLoginHistory: () => ['me', 'login-history'] as const,
