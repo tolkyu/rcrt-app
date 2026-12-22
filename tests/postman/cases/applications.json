@@ -1166,5 +1166,695 @@
     },
     "status": 404,
     "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "no token for the Team Lead audience",
+    "as": null,
+    "query": {
+      "audience": "TEAM_LEAD"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "Finance has no application access for the Team Lead audience",
+    "as": "finance",
+    "query": {
+      "audience": "TEAM_LEAD"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "HR cannot decline for the Team Lead",
+    "as": "hr",
+    "query": {
+      "audience": "TEAM_LEAD"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "the Team Lead gets the Team Lead reasons",
+    "as": "tl_vasyl",
+    "query": {
+      "audience": "TEAM_LEAD"
+    },
+    "status": 200
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "the Head Recruiter gets the Team Lead reasons, as on behalf",
+    "as": "head_recruiter_gambling",
+    "query": {
+      "audience": "TEAM_LEAD"
+    },
+    "status": 200
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "a Recruiter of Крипто gets the Team Lead reasons, as the owner on behalf",
+    "as": "recruiter_crypto",
+    "query": {
+      "audience": "TEAM_LEAD"
+    },
+    "status": 200
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "an unknown audience is a field error",
+    "as": "head_recruiter_gambling",
+    "query": {
+      "audience": "HR"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "moveApplicationBack",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-move-back-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "comment": "Потрібне уточнення"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "moveApplicationBack",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-move-back-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "moveApplicationBack",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-move-back-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "comment": "Потрібне уточнення"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "moveApplicationBack",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR cannot move an application back",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-move-back-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "comment": "Потрібне уточнення"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "moveApplicationBack",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Team Lead cannot move an application back, whatever the body",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-move-back-0005"
+    },
+    "body": {},
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "moveApplicationBack",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a Recruiter cannot move an application back",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-move-back-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "comment": "Потрібне уточнення"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "moveApplicationBack",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for the Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-move-back-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "comment": "Потрібне уточнення"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "moveApplicationBack",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an empty comment is a field error",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-move-back-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "comment": ""
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "moveApplicationBack",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a missing comment is a field error",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-move-back-0009"
+    },
+    "body": {
+      "expectedVersion": 1
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "moveApplicationBack",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-move-back-0010"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "comment": "Потрібне уточнення",
+      "stage": "IN_WORK"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "no token",
+    "as": null,
+    "code": "UNAUTHENTICATED",
+    "status": 401
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "Finance has no application access",
+    "as": "finance",
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "code": "MFA_REQUIRED",
+    "status": 401
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for the Head Recruiter",
+    "as": "head_recruiter_gambling",
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "HR does not see an application that has not reached POLYGRAPH",
+    "as": "hr",
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "a Recruiter of Крипто does not see an application of Гемблінг",
+    "as": "recruiter_crypto",
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "a Team Lead does not see the application of the next Team Lead",
+    "as": "tl_vasyl",
+    "code": "NOT_FOUND",
+    "status": 404
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "450d3339-8c65-41a0-a6cb-a0611de0014d"
+    },
+    "name": "Team Lead reads his own application on probation, with no actions",
+    "as": "tl_vasyl",
+    "script": "application-tl-vasyl",
+    "status": 200
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "5b15e735-ac9c-4729-a01c-8ab52a1694d3"
+    },
+    "name": "Head Recruiter reads the ended application with no decline comment",
+    "as": "head_recruiter_gambling",
+    "script": "application-head-rejected",
+    "status": 200
+  },
+  {
+    "operation": "getApplication",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "Head Recruiter reads the submitted application and may record the decision on behalf",
+    "as": "head_recruiter_gambling",
+    "script": "application-head-submitted",
+    "status": 200
+  },
+  {
+    "operation": "acceptByTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-tl-accept-0001"
+    },
+    "body": {
+      "expectedVersion": 1
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "acceptByTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-tl-accept-0002"
+    },
+    "body": {
+      "expectedVersion": 1
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "acceptByTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR cannot decide for the Team Lead",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-tl-accept-0003"
+    },
+    "body": {
+      "expectedVersion": 1
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "acceptByTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for an Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-tl-accept-0004"
+    },
+    "body": {
+      "expectedVersion": 1
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "acceptByTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a missing version is a field error",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-tl-accept-0005"
+    },
+    "body": {},
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.expectedVersion",
+        "code": "invalid_type"
+      }
+    ]
+  },
+  {
+    "operation": "acceptByTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-tl-accept-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "stage": "REJECTED"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "declineByTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-tl-decline-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "TL_DECLINED_PROFILE"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "declineByTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-tl-decline-0002"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "TL_DECLINED_PROFILE"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "declineByTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR cannot decide for the Team Lead",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-tl-decline-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "TL_DECLINED_PROFILE"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "declineByTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for an Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-tl-decline-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "TL_DECLINED_PROFILE"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "declineByTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a malformed reason code is a field error",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-tl-decline-0005"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "not a code"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.reasonCode",
+        "code": "invalid_format"
+      }
+    ]
+  },
+  {
+    "operation": "declineByTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-tl-decline-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "TL_DECLINED_PROFILE",
+      "stage": "REJECTED"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "undoApplicationClose",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-undo-close-0001"
+    },
+    "body": {
+      "expectedVersion": 2
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "undoApplicationClose",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-undo-close-0002"
+    },
+    "body": {
+      "expectedVersion": 2
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "undoApplicationClose",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR cannot undo a rejection",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-undo-close-0003"
+    },
+    "body": {
+      "expectedVersion": 2
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "undoApplicationClose",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for an Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-undo-close-0004"
+    },
+    "body": {
+      "expectedVersion": 2
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "undoApplicationClose",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-undo-close-0005"
+    },
+    "body": {
+      "expectedVersion": 2,
+      "stage": "SUBMITTED_TO_TL"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "finalizeHandover",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED",
+    "body": {}
+  },
+  {
+    "operation": "finalizeHandover",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND",
+    "body": {}
+  },
+  {
+    "operation": "finalizeHandover",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for an Admin",
+    "as": "admin",
+    "status": 404,
+    "code": "NOT_FOUND",
+    "body": {}
+  },
+  {
+    "operation": "finalizeHandover",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for HR",
+    "as": "hr",
+    "status": 404,
+    "code": "NOT_FOUND",
+    "body": {}
   }
 ]

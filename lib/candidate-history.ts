@@ -5,6 +5,11 @@ export type HistoryFilter = (typeof HISTORY_FILTERS)[number];
 const STAGE_TYPES = [
   'application.created',
   'application.stage_changed',
+  'application.tl_accepted',
+  'application.handed_over',
+  'application.handover_revoked',
+  'interview.scheduled',
+  'interview.completed',
 ] as const;
 export const FLAG_EVENT_TYPES = [
   'candidate.flag_set',
@@ -25,9 +30,10 @@ export const BARE_HISTORY_TYPES = [
   'candidate.photo_set',
   'candidate.photo_removed',
   'application.owner_reassigned',
+  'application.handed_over',
+  'application.handover_revoked',
 ] as const;
 
-/** Default-deny: only these types ever reach a card; interview, offer, bonus and comment events join with their phases. */
 export const HISTORY_EVENT_TYPES = [
   ...STAGE_TYPES,
   ...FIELD_TYPES,
@@ -47,7 +53,6 @@ const BY_FILTER: Record<HistoryFilter, readonly HistoryEventType[]> = {
   files: FILE_TYPES,
 };
 
-/** Flag events are bonus context (N-13): only readers who see the flag may see them. */
 export function historyTypes(
   filter: HistoryFilter,
   canSeeFlags: boolean,

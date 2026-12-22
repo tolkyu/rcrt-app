@@ -157,6 +157,33 @@ Reuse `claimIdempotencyKey` (`user + operation + key`, TTL as Phase 2). Operatio
 
 `moveStageCount(tx, vacancyId, from, to)` updates the two `vacancy_stage_count` rows in `STAGES` order, `STAGE_COUNT_DRIFT` kept. Undo and move back use the same helper. Nightly recount (`recountStageCounts`) stays the safety net.
 
+### 5.5 S6 as built (close, move back, reasons audience)
+
+- `reject` and `withdraw` now run through `applyTransition` (same operation names, request hash, status codes, event and audit shape at `NEW`; `via` is absent for them). They write `closed_from_stage`, cancel an open `SCHEDULED` screening (`cancelled_at = now`) in the same transaction and keep `tl_decision`, reminders and `max_stage_reached` so that undo (S5) can restore the sub-state.
+- `move-back` (T25): clears `tl_decision`, `tl_decided_at/by`, both reminder dates; keeps `submitted_at` and `team_lead_id`; re-opens the latest `COMPLETED` screening as `SCHEDULED`; sets `max_stage_reached` to the target rank (Team Lead scope shrinks). Body `{expectedVersion, comment}`, comment required, only in the purgeable side row.
+- Hooks for S5 in `TransitionDefinition`: `via` may be `null`; `details(step)` returns `reasonCode`, `onBehalf`, `window` (payload and audit `after`) and `comment` (side row only); `canUndoClose` feeds the machine; `recomputesMaxStage`. No separate audit action: the audit row keeps `application.stage_changed` with `via` in `after` (the viewer label list stays closed); S5 adds an action override if it needs one.
+- `GET /rejection-reasons?audience=RECRUITER|TEAM_LEAD`: `RECRUITER` needs `application.reject.recruiting`, `TEAM_LEAD` needs `application.tl_decision` or `.on_behalf` and lists `offered_to_team_lead` reasons. The route no longer sets `requireGrant`; the service checks the grant, so an invalid `audience` (400) is answered before a missing grant (403).
+
+### 5.6 S5a as built (Team Lead decision, hand-over)
+
+- `tl-accept` keeps the stage: no `stage_changed` event and no counter step; it writes `application.tl_accepted {onBehalf}` and the audit action `application.tl_accepted` (label «Рішення тімліда: прийнято»). `applyTransition` gets `writeWhere`, `grants` and `inPlaceAudit`; `afterWrite` is optional.
+- Authorization is per code and per row: write scope is `team_lead_id = me AND tl_decision scope` OR `team_lead_id IS DISTINCT FROM me AND on_behalf scope`; the machine receives only the codes `can()` grants for that row. `tlDecisionPermission` is not used because it returns the first match, which is `tl_decision` for every Admin (global grant) and then refuses an on-behalf call.
+- `tl-decline` sets `tl_decided_at/by` (source of the on-behalf flag and of the PIPE-08 task), keeps `tl_decision = PENDING` and both reminder dates; the undo (S5b) must clear `tl_decided_at/by` together with `handover_*`, `tl_rejected_at` and `closed_*`.
+- Finalize sets only `handover_at`: no `version` or `updated_at` bump, so an undo with the version the client already holds still works inside the grace window.
+- Finalize runs in the lock order candidate `NO KEY UPDATE` → vacancy `FOR SHARE` → application `FOR UPDATE`; the cron takes the application with `SKIP LOCKED`, one transaction per row, keyset batches by `(handover_due_at, id)`.
+- Cron answers 404 without a valid secret, as ADR-004 and `files-cleanup`. The finalize route needs `Content-Type: application/json` like every unsafe route, with an empty or `{}` body.
+
+### 5.7 S5b as built (undo of a rejection, D196)
+
+- `POST /applications/{id}/undo-close` runs through `applyTransition` (`application.undo_close`, `{expectedVersion, comment?}`). Two paths as in §6: the decider (5 s + 2 s grace; only Team Lead declines carry `handover_due_at`, so a recruiter reject gets no 5-second path, D196 rule 6) and `application.reject.undo` (Head Recruiter of the vertical, Admin; 7 Kyiv days).
+- Grants per row: `tlDecisionGrants` plus `can(reject.undo)`; `canUndoClose` is a function of those grants, so own vs on-behalf comes from the row, never from the first matching grant. The write scope is `tlDecisionWhere OR reject.undo`.
+- Restores `closed_from_stage`; clears `closed_*`, `tl_rejected_at`, `handover_*`; clears `tl_decided_at/by` only when the close was a decline (`tl_rejected_at` set), so an accepted decision survives the undo of a recruiter reject. A restored `SUBMITTED_TO_TL` row gets `team_lead_id` of the vacancy now (D196 rule 3) and, while `tl_decision = PENDING`, `tl_remind_on/tl_escalate_on` = undo day +2/+4 working days (rule 4).
+- The screening that the reject cancelled (`cancelled_at = closed_at`) returns to `SCHEDULED` with its Meet link (rule 1). `application.handover_revoked` is written when `handover_at` was set.
+- Vacancy `CANCELLED` or deleted: 409 `VACANCY_NOT_OPEN`; `OPEN`, `ON_HOLD`, `FILLED` allowed (rule 2). Another active application of the candidate for the position: 409 `ACTIVE_APPLICATION_IN_GROUP` (rule 5). New refusal `VACANCY_HAS_NO_TEAM_LEAD` when a `SUBMITTED_TO_TL` restore finds no Team Lead on the vacancy (the application would have no decider); approved by the owner in D197 (2026-12-22).
+- A system reason (`offered_in_form = false`) is `UNDO_NOT_AVAILABLE`. A caller who is neither the decider nor holds `reject.undo` gets 403; the loser of a race with the decider path can see 403 instead of `STALE_STATE` because the application is no longer closed.
+- D196 item 8: `tlSummary` max 500 (`APPLICATION_TL_SUMMARY_MAX`), `screeningNotes` stay 2000.
+- Copy keys: `applications.pipeline.undoErrors.{inGroup,expired,passedOn,noTeamLead,vacancyClosed,notAvailable}` (last three: D197).
+
 ## 6. The 5-second undo (D179, D181)
 
 A serverless function cannot hold a timer. Options:

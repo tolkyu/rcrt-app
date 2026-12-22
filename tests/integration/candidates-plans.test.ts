@@ -31,8 +31,8 @@ import {
   getCandidateCard,
   getCandidateHistory,
 } from '../../server/services/candidate-card';
+import { candidateCardApplicationsQuery } from '../../server/repositories/candidate-card-application';
 import {
-  candidateCardApplicationsQuery,
   candidateCardRowQuery,
   candidateListQuery,
   candidateOwnersQuery,

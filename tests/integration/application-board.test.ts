@@ -379,8 +379,8 @@ describe('board paging and bound cursors', () => {
       const sessionId = randomUUID();
       const at = ctx.clock.now();
       await db.admin`update app.app_user set auth_user_id = ${authUserId} where id = ${ctx.auth.userId}`;
-      await db.admin`insert into auth.sessions (id, user_id, created_at) values (${sessionId}, ${authUserId}, ${at})`;
-      await db.admin`insert into app.user_session (session_id, user_id, method, started_at, last_seen_at, mfa_verified_at) values (${sessionId}, ${ctx.auth.userId}, 'MAGIC_LINK', ${at}, ${at}, ${aal === 'aal2' ? at : null})`;
+      await db.admin`insert into auth.sessions (id, user_id, created_at) values (${sessionId}, ${authUserId}, ${at.toISOString()}::timestamptz)`;
+      await db.admin`insert into app.user_session (session_id, user_id, method, started_at, last_seen_at, mfa_verified_at) values (${sessionId}, ${ctx.auth.userId}, 'MAGIC_LINK', ${at.toISOString()}::timestamptz, ${at.toISOString()}::timestamptz, ${aal === 'aal2' ? at.toISOString() : null}::timestamptz)`;
       const defineRoute = createRouteFactory({
         db: () => ctx.db,
         clock: ctx.clock,

@@ -20,6 +20,42 @@ const HISTORY_FIELDS = [
   'summary',
 ] as const;
 
+type StageChange = Extract<
+  CandidateHistoryEvent,
+  { type: 'application.stage_changed' }
+>['data'] &
+  object;
+
+function describeStageChange(data: StageChange, t: Translate): string {
+  switch (data.via) {
+    case 'START_SCREENING':
+      return t('history.events.stageStartScreening');
+    case 'SUBMIT_TO_TL':
+      return t('history.events.stageSubmitted');
+    case 'TL_DECLINE':
+      return t(
+        data.onBehalf
+          ? 'history.events.stageTlDeclineOnBehalf'
+          : 'history.events.stageTlDecline',
+      );
+    case 'MOVE_BACK':
+      return t('history.events.stageMovedBack');
+    case 'UNDO_REJECT':
+      return t('history.events.stageUndoReject', {
+        to: t(`stages.${data.to}`),
+      });
+    case undefined:
+      return t('history.events.stageChanged', {
+        from: t(`stages.${data.from}`),
+        to: t(`stages.${data.to}`),
+      });
+    default: {
+      const unreachable: never = data.via;
+      return unknownHistoryEvent(unreachable, t);
+    }
+  }
+}
+
 export function describeHistoryEvent(
   event: CandidateHistoryEvent | undefined,
   t: Translate,
@@ -32,11 +68,30 @@ export function describeHistoryEvent(
         : t('history.events.applicationCreated');
     case 'application.stage_changed':
       return event.data
-        ? t('history.events.stageChanged', {
-            from: t(`stages.${event.data.from}`),
-            to: t(`stages.${event.data.to}`),
-          })
+        ? describeStageChange(event.data, t)
         : t('history.events.stageChangedBare');
+    case 'interview.scheduled':
+      return t(
+        event.data
+          ? 'history.events.interviewScheduled'
+          : 'history.events.interviewScheduledBare',
+      );
+    case 'interview.completed':
+      return t(
+        event.data
+          ? 'history.events.interviewCompleted'
+          : 'history.events.interviewCompletedBare',
+      );
+    case 'application.tl_accepted':
+      return t(
+        event.data?.onBehalf
+          ? 'history.events.tlAcceptedOnBehalf'
+          : 'history.events.tlAccepted',
+      );
+    case 'application.handed_over':
+      return t('history.events.handedOver');
+    case 'application.handover_revoked':
+      return t('history.events.handoverRevoked');
     case 'candidate.updated': {
       if (!event.data?.fields.length) return t('history.events.updatedBare');
       const fields = event.data.fields.map((code) => {
