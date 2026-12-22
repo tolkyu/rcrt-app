@@ -118,6 +118,8 @@ const INDEXES: Record<string, string> = {
     'btree (sourcer_id, created_at DESC, id DESC, candidate_id) WHERE (deleted_at IS NULL)',
   application_team_lead_idx:
     'btree (team_lead_id, candidate_id) WHERE ((deleted_at IS NULL) AND (max_stage_reached >= 3))',
+  application_tl_recorded_idx:
+    'btree (team_lead_id, tl_decided_at DESC) WHERE ((deleted_at IS NULL) AND (tl_decided_by <> team_lead_id))',
   application_vacancy_activity_idx:
     'btree (vacancy_id, last_activity_at DESC, id DESC) WHERE (deleted_at IS NULL)',
   application_vacancy_stage_idx:

@@ -1,0 +1,20 @@
+import { myTasksSchema } from '@/lib/schemas/tasks';
+import { defineRoute } from '@/server/http/route';
+import { listMyTasks } from '@/server/services/tasks';
+
+export const dynamic = 'force-dynamic';
+
+export const GET = defineRoute(
+  {
+    method: 'GET',
+    path: '/me/tasks',
+    operationId: 'listMyTasks',
+    permission: 'application.read',
+    summary:
+      'Open tasks derived from application state for the caller: Team Lead decisions and recorded decisions, own screenings and handovers, silent Team Leads for Head Recruiter and Admin (D196)',
+    tags: ['Tasks'],
+    response: myTasksSchema,
+    errors: [404],
+  },
+  (ctx) => listMyTasks(ctx),
+);

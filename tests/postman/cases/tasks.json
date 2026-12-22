@@ -1,0 +1,37 @@
+[
+  {
+    "operation": "listMyTasks",
+    "name": "Admin reads the silent Team Lead items only",
+    "as": "admin",
+    "status": 200,
+    "script": "tasks-admin"
+  },
+  {
+    "operation": "listMyTasks",
+    "name": "Team Lead reads own tasks",
+    "as": "tl_vasyl",
+    "status": 200,
+    "script": "tasks-tl-vasyl"
+  },
+  {
+    "operation": "listMyTasks",
+    "name": "HR has no tasks",
+    "as": "hr",
+    "status": 200,
+    "script": "tasks-hr"
+  },
+  {
+    "operation": "listMyTasks",
+    "name": "Finance has no tasks",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listMyTasks",
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  }
+]

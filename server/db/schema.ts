@@ -1322,6 +1322,11 @@ export const application = app
         .where(
           sql`${t.deletedAt} IS NULL AND ${t.stage} IN (${sql.raw(activeStageList)}) AND ${t.maxStageReached} >= 3`,
         ),
+      index('application_tl_recorded_idx')
+        .on(t.teamLeadId, t.tlDecidedAt.desc().nullsFirst())
+        .where(
+          sql`${t.deletedAt} IS NULL AND ${t.tlDecidedBy} <> ${t.teamLeadId}`,
+        ),
       index('application_handover_due_idx')
         .on(t.handoverDueAt)
         .where(sql`${t.handoverAt} IS NULL AND ${t.handoverDueAt} IS NOT NULL`),

@@ -134,6 +134,7 @@ export default function AddToVacancyDialog({
           queryKey: queryKeys.candidate(candidate.id),
         }),
         queryClient.invalidateQueries({ queryKey: queryKeys.candidatesAll() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.tasksMe() }),
       ]),
   });
 

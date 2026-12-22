@@ -1,0 +1,1 @@
+CREATE INDEX "application_tl_recorded_idx" ON "app"."application" USING btree ("team_lead_id","tl_decided_at" DESC NULLS FIRST) WHERE "app"."application"."deleted_at" IS NULL AND "app"."application"."tl_decided_by" <> "app"."application"."team_lead_id";

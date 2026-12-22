@@ -80,6 +80,7 @@ function mount(
   client.setQueryData(queryKeys.candidate(ID), { fullName: 'Ігор' });
   client.setQueryData(queryKeys.candidatesAll(), { items: [ID] });
   client.setQueryData(queryKeys.dashboardKpi(), {});
+  client.setQueryData(queryKeys.tasksMe(), {});
   client.setQueryData(queryKeys.vacancyStageCounts(VACANCY), {});
   client.setQueryData(queryKeys.me(), { user: { id: ACTOR }, grants: [] });
   prepare?.(client);
@@ -193,6 +194,7 @@ describe('withdraw dialog [STORY-CAND-03-4]', () => {
       queryKeys.candidate(ID),
       queryKeys.candidatesAll(),
       queryKeys.dashboardKpi(),
+      queryKeys.tasksMe(),
       queryKeys.vacancyStageCounts(VACANCY),
     ])
       expect(invalidated(key)).toBe(true);
