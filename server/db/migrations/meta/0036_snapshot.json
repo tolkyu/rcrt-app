@@ -1,5 +1,5 @@
 {
-  "id": "75d90115-07eb-43a8-a2cc-6d4a7fd858f2",
+  "id": "c887e3bc-60a5-4700-9e1d-923f1863a5cb",
   "prevId": "64adab4d-46bd-40f0-bae2-9938bbae8c4a",
   "version": "7",
   "dialect": "postgresql",
@@ -68,16 +68,12 @@
         "app_setting_updated_by_app_user_id_fk": {
           "name": "app_setting_updated_by_app_user_id_fk",
           "tableFrom": "app_setting",
+          "columnsFrom": ["updated_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
@@ -206,14 +202,14 @@
           "columns": [
             {
               "expression": "(NOT \"is_active\")",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             },
             {
               "expression": "\"full_name\" COLLATE \"uk-UA-x-icu\"",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             },
             {
@@ -224,56 +220,44 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "app_user_deactivated_by_app_user_id_fk": {
           "name": "app_user_deactivated_by_app_user_id_fk",
           "tableFrom": "app_user",
+          "columnsFrom": ["deactivated_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "deactivated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "app_user_created_by_app_user_id_fk": {
           "name": "app_user_created_by_app_user_id_fk",
           "tableFrom": "app_user",
+          "columnsFrom": ["created_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "app_user_auth_user_id_uq": {
           "name": "app_user_auth_user_id_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "auth_user_id"
-          ]
+          "columns": ["auth_user_id"],
+          "nullsNotDistinct": false
         },
         "app_user_email_uq": {
           "name": "app_user_email_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -559,10 +543,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"application\".\"deleted_at\" IS NULL AND \"app\".\"application\".\"stage\" IN ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"application\".\"deleted_at\" IS NULL AND \"app\".\"application\".\"stage\" IN ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION')",
+          "concurrently": false
         },
         "application_board_owner_idx": {
           "name": "application_board_owner_idx",
@@ -593,10 +577,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"application\".\"deleted_at\" IS NULL AND \"app\".\"application\".\"stage\" IN ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"application\".\"deleted_at\" IS NULL AND \"app\".\"application\".\"stage\" IN ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION')",
+          "concurrently": false
         },
         "application_board_sourcer_idx": {
           "name": "application_board_sourcer_idx",
@@ -627,10 +611,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"application\".\"deleted_at\" IS NULL AND \"app\".\"application\".\"stage\" IN ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"application\".\"deleted_at\" IS NULL AND \"app\".\"application\".\"stage\" IN ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION')",
+          "concurrently": false
         },
         "application_board_team_lead_idx": {
           "name": "application_board_team_lead_idx",
@@ -661,32 +645,10 @@
             }
           ],
           "isUnique": false,
+          "with": {},
+          "method": "btree",
           "where": "\"app\".\"application\".\"deleted_at\" IS NULL AND \"app\".\"application\".\"stage\" IN ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION') AND \"app\".\"application\".\"max_stage_reached\" >= 3",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "application_tl_recorded_idx": {
-          "name": "application_tl_recorded_idx",
-          "columns": [
-            {
-              "expression": "team_lead_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "tl_decided_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "first"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"app\".\"application\".\"deleted_at\" IS NULL AND \"app\".\"application\".\"tl_decided_by\" <> \"app\".\"application\".\"team_lead_id\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "application_handover_due_idx": {
           "name": "application_handover_due_idx",
@@ -699,10 +661,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"application\".\"handover_at\" IS NULL AND \"app\".\"application\".\"handover_due_at\" IS NOT NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"application\".\"handover_at\" IS NULL AND \"app\".\"application\".\"handover_due_at\" IS NOT NULL",
+          "concurrently": false
         },
         "application_vacancy_activity_idx": {
           "name": "application_vacancy_activity_idx",
@@ -727,10 +689,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"application\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"application\".\"deleted_at\" IS NULL",
+          "concurrently": false
         },
         "application_vacancy_stage_idx": {
           "name": "application_vacancy_stage_idx",
@@ -761,10 +723,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"application\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"application\".\"deleted_at\" IS NULL",
+          "concurrently": false
         },
         "application_candidate_idx": {
           "name": "application_candidate_idx",
@@ -783,10 +745,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"application\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"application\".\"deleted_at\" IS NULL",
+          "concurrently": false
         },
         "application_owner_idx": {
           "name": "application_owner_idx",
@@ -805,10 +767,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"application\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"application\".\"deleted_at\" IS NULL",
+          "concurrently": false
         },
         "application_team_lead_idx": {
           "name": "application_team_lead_idx",
@@ -827,10 +789,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"application\".\"deleted_at\" IS NULL AND \"app\".\"application\".\"max_stage_reached\" >= 3",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"application\".\"deleted_at\" IS NULL AND \"app\".\"application\".\"max_stage_reached\" >= 3",
+          "concurrently": false
         },
         "application_vertical_stage_idx": {
           "name": "application_vertical_stage_idx",
@@ -855,10 +817,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"application\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"application\".\"deleted_at\" IS NULL",
+          "concurrently": false
         },
         "application_active_in_group_uq": {
           "name": "application_active_in_group_uq",
@@ -877,10 +839,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"app\".\"application\".\"deleted_at\" IS NULL AND \"app\".\"application\".\"stage\" IN ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"application\".\"deleted_at\" IS NULL AND \"app\".\"application\".\"stage\" IN ('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION')",
+          "concurrently": false
         },
         "application_sourcer_idx": {
           "name": "application_sourcer_idx",
@@ -911,209 +873,150 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"application\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"application\".\"deleted_at\" IS NULL",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "application_candidate_id_candidate_id_fk": {
           "name": "application_candidate_id_candidate_id_fk",
           "tableFrom": "application",
+          "columnsFrom": ["candidate_id"],
           "tableTo": "candidate",
           "schemaTo": "app",
-          "columnsFrom": [
-            "candidate_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "application_team_lead_id_app_user_id_fk": {
           "name": "application_team_lead_id_app_user_id_fk",
           "tableFrom": "application",
+          "columnsFrom": ["team_lead_id"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "team_lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "application_owner_id_app_user_id_fk": {
           "name": "application_owner_id_app_user_id_fk",
           "tableFrom": "application",
+          "columnsFrom": ["owner_id"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "application_sourcer_id_app_user_id_fk": {
           "name": "application_sourcer_id_app_user_id_fk",
           "tableFrom": "application",
+          "columnsFrom": ["sourcer_id"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "sourcer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "application_tl_decided_by_app_user_id_fk": {
           "name": "application_tl_decided_by_app_user_id_fk",
           "tableFrom": "application",
+          "columnsFrom": ["tl_decided_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "tl_decided_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "application_routed_from_application_id_application_id_fk": {
           "name": "application_routed_from_application_id_application_id_fk",
           "tableFrom": "application",
+          "columnsFrom": ["routed_from_application_id"],
           "tableTo": "application",
           "schemaTo": "app",
-          "columnsFrom": [
-            "routed_from_application_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "application_reactivated_from_application_id_application_id_fk": {
           "name": "application_reactivated_from_application_id_application_id_fk",
           "tableFrom": "application",
+          "columnsFrom": ["reactivated_from_application_id"],
           "tableTo": "application",
           "schemaTo": "app",
-          "columnsFrom": [
-            "reactivated_from_application_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "application_closed_reason_code_rejection_reason_code_fk": {
           "name": "application_closed_reason_code_rejection_reason_code_fk",
           "tableFrom": "application",
+          "columnsFrom": ["closed_reason_code"],
           "tableTo": "rejection_reason",
           "schemaTo": "app",
-          "columnsFrom": [
-            "closed_reason_code"
-          ],
-          "columnsTo": [
-            "code"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["code"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "application_closed_by_app_user_id_fk": {
           "name": "application_closed_by_app_user_id_fk",
           "tableFrom": "application",
+          "columnsFrom": ["closed_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "closed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "application_created_by_app_user_id_fk": {
           "name": "application_created_by_app_user_id_fk",
           "tableFrom": "application",
+          "columnsFrom": ["created_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "application_deleted_by_app_user_id_fk": {
           "name": "application_deleted_by_app_user_id_fk",
           "tableFrom": "application",
+          "columnsFrom": ["deleted_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "deleted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "application_vacancy_vertical_fk": {
           "name": "application_vacancy_vertical_fk",
           "tableFrom": "application",
+          "columnsFrom": ["vacancy_id", "vertical_id"],
           "tableTo": "vacancy",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vacancy_id",
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id",
-            "vertical_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id", "vertical_id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "application_position_vertical_fk": {
           "name": "application_position_vertical_fk",
           "tableFrom": "application",
+          "columnsFrom": ["position_id", "vertical_id"],
           "tableTo": "position",
           "schemaTo": "app",
-          "columnsFrom": [
-            "position_id",
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id",
-            "vertical_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id", "vertical_id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "application_id_vertical_uq": {
           "name": "application_id_vertical_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "vertical_id"
-          ]
+          "columns": ["id", "vertical_id"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1179,15 +1082,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "audit_log_id_seq",
-            "schema": "app",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "app",
+            "type": "always"
           }
         },
         "occurred_at": {
@@ -1294,9 +1197,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "audit_log_actor_idx": {
           "name": "audit_log_actor_idx",
@@ -1321,9 +1224,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "audit_log_action_idx": {
           "name": "audit_log_action_idx",
@@ -1348,9 +1251,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "audit_log_result_idx": {
           "name": "audit_log_result_idx",
@@ -1375,9 +1278,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "audit_log_entity_type_idx": {
           "name": "audit_log_entity_type_idx",
@@ -1402,9 +1305,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "audit_log_entity_idx": {
           "name": "audit_log_entity_idx",
@@ -1435,9 +1338,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "audit_log_candidate_idx": {
           "name": "audit_log_candidate_idx",
@@ -1450,40 +1353,32 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"audit_log\".\"candidate_id\" IS NOT NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"audit_log\".\"candidate_id\" IS NOT NULL",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "audit_log_actor_id_app_user_id_fk": {
           "name": "audit_log_actor_id_app_user_id_fk",
           "tableFrom": "audit_log",
+          "columnsFrom": ["actor_id"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "audit_log_candidate_id_candidate_id_fk": {
           "name": "audit_log_candidate_id_candidate_id_fk",
           "tableFrom": "audit_log",
+          "columnsFrom": ["candidate_id"],
           "tableTo": "candidate",
           "schemaTo": "app",
-          "columnsFrom": [
-            "candidate_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
@@ -1522,15 +1417,15 @@
           "primaryKey": false,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "candidate_public_no_seq",
-            "schema": "app",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "app",
+            "type": "always"
           }
         },
         "vertical_id": {
@@ -1800,10 +1695,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL",
+          "concurrently": false
         },
         "candidate_sourcer_activity_idx": {
           "name": "candidate_sourcer_activity_idx",
@@ -1828,10 +1723,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL",
+          "concurrently": false
         },
         "candidate_owner_activity_idx": {
           "name": "candidate_owner_activity_idx",
@@ -1856,42 +1751,42 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL",
+          "concurrently": false
         },
         "candidate_search_name_idx": {
           "name": "candidate_search_name_idx",
           "columns": [
             {
               "expression": "\"search_name\" gin_trgm_ops",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "gin",
-          "with": {}
+          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL",
+          "concurrently": false
         },
         "candidate_search_contacts_idx": {
           "name": "candidate_search_contacts_idx",
           "columns": [
             {
               "expression": "\"search_contacts\" gin_trgm_ops",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "gin",
-          "with": {}
+          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL",
+          "concurrently": false
         },
         "candidate_deleted_idx": {
           "name": "candidate_deleted_idx",
@@ -1916,10 +1811,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"candidate\".\"deleted_at\" IS NOT NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"candidate\".\"deleted_at\" IS NOT NULL",
+          "concurrently": false
         },
         "candidate_email_uq": {
           "name": "candidate_email_uq",
@@ -1932,10 +1827,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL AND \"app\".\"candidate\".\"purged_at\" IS NULL AND \"app\".\"candidate\".\"email_normalized\" IS NOT NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL AND \"app\".\"candidate\".\"purged_at\" IS NULL AND \"app\".\"candidate\".\"email_normalized\" IS NOT NULL",
+          "concurrently": false
         },
         "candidate_phone_uq": {
           "name": "candidate_phone_uq",
@@ -1948,10 +1843,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL AND \"app\".\"candidate\".\"purged_at\" IS NULL AND \"app\".\"candidate\".\"phone_e164\" IS NOT NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL AND \"app\".\"candidate\".\"purged_at\" IS NULL AND \"app\".\"candidate\".\"phone_e164\" IS NOT NULL",
+          "concurrently": false
         },
         "candidate_telegram_uq": {
           "name": "candidate_telegram_uq",
@@ -1964,10 +1859,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL AND \"app\".\"candidate\".\"purged_at\" IS NULL AND \"app\".\"candidate\".\"telegram_normalized\" IS NOT NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL AND \"app\".\"candidate\".\"purged_at\" IS NULL AND \"app\".\"candidate\".\"telegram_normalized\" IS NOT NULL",
+          "concurrently": false
         },
         "candidate_linkedin_uq": {
           "name": "candidate_linkedin_uq",
@@ -1980,10 +1875,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL AND \"app\".\"candidate\".\"purged_at\" IS NULL AND \"app\".\"candidate\".\"linkedin_normalized\" IS NOT NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL AND \"app\".\"candidate\".\"purged_at\" IS NULL AND \"app\".\"candidate\".\"linkedin_normalized\" IS NOT NULL",
+          "concurrently": false
         },
         "candidate_tags_idx": {
           "name": "candidate_tags_idx",
@@ -1996,10 +1891,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "gin",
-          "with": {}
+          "where": "\"app\".\"candidate\".\"deleted_at\" IS NULL",
+          "concurrently": false
         },
         "candidate_merged_into_idx": {
           "name": "candidate_merged_into_idx",
@@ -2012,141 +1907,105 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"candidate\".\"merged_into_id\" IS NOT NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"candidate\".\"merged_into_id\" IS NOT NULL",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "candidate_vertical_id_vertical_id_fk": {
           "name": "candidate_vertical_id_vertical_id_fk",
           "tableFrom": "candidate",
+          "columnsFrom": ["vertical_id"],
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "candidate_sourcer_id_app_user_id_fk": {
           "name": "candidate_sourcer_id_app_user_id_fk",
           "tableFrom": "candidate",
+          "columnsFrom": ["sourcer_id"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "sourcer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "candidate_owner_id_app_user_id_fk": {
           "name": "candidate_owner_id_app_user_id_fk",
           "tableFrom": "candidate",
+          "columnsFrom": ["owner_id"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "candidate_merged_into_id_candidate_id_fk": {
           "name": "candidate_merged_into_id_candidate_id_fk",
           "tableFrom": "candidate",
+          "columnsFrom": ["merged_into_id"],
           "tableTo": "candidate",
           "schemaTo": "app",
-          "columnsFrom": [
-            "merged_into_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "candidate_photo_file_id_file_object_id_fk": {
           "name": "candidate_photo_file_id_file_object_id_fk",
           "tableFrom": "candidate",
+          "columnsFrom": ["photo_file_id"],
           "tableTo": "file_object",
           "schemaTo": "app",
-          "columnsFrom": [
-            "photo_file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "candidate_purged_by_app_user_id_fk": {
           "name": "candidate_purged_by_app_user_id_fk",
           "tableFrom": "candidate",
+          "columnsFrom": ["purged_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "purged_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "candidate_created_by_app_user_id_fk": {
           "name": "candidate_created_by_app_user_id_fk",
           "tableFrom": "candidate",
+          "columnsFrom": ["created_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "candidate_deleted_by_app_user_id_fk": {
           "name": "candidate_deleted_by_app_user_id_fk",
           "tableFrom": "candidate",
+          "columnsFrom": ["deleted_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "deleted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "candidate_photo_file_uq": {
           "name": "candidate_photo_file_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "photo_file_id"
-          ]
+          "columns": ["photo_file_id"],
+          "nullsNotDistinct": false
         },
         "candidate_public_no_uq": {
           "name": "candidate_public_no_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "public_no"
-          ]
+          "columns": ["public_no"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2287,87 +2146,65 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"candidate_file\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"candidate_file\".\"deleted_at\" IS NULL",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "candidate_file_candidate_id_candidate_id_fk": {
           "name": "candidate_file_candidate_id_candidate_id_fk",
           "tableFrom": "candidate_file",
+          "columnsFrom": ["candidate_id"],
           "tableTo": "candidate",
           "schemaTo": "app",
-          "columnsFrom": [
-            "candidate_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "candidate_file_file_object_id_file_object_id_fk": {
           "name": "candidate_file_file_object_id_file_object_id_fk",
           "tableFrom": "candidate_file",
+          "columnsFrom": ["file_object_id"],
           "tableTo": "file_object",
           "schemaTo": "app",
-          "columnsFrom": [
-            "file_object_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "candidate_file_created_by_app_user_id_fk": {
           "name": "candidate_file_created_by_app_user_id_fk",
           "tableFrom": "candidate_file",
+          "columnsFrom": ["created_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "candidate_file_deleted_by_app_user_id_fk": {
           "name": "candidate_file_deleted_by_app_user_id_fk",
           "tableFrom": "candidate_file",
+          "columnsFrom": ["deleted_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "deleted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "candidate_file_object_uq": {
           "name": "candidate_file_object_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "file_object_id"
-          ]
+          "columns": ["file_object_id"],
+          "nullsNotDistinct": false
         },
         "candidate_file_version_uq": {
           "name": "candidate_file_version_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "candidate_id",
-            "kind",
-            "version"
-          ]
+          "columns": ["candidate_id", "kind", "version"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2449,91 +2286,69 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "candidate_vertical_transfer_candidate_id_candidate_id_fk": {
           "name": "candidate_vertical_transfer_candidate_id_candidate_id_fk",
           "tableFrom": "candidate_vertical_transfer",
+          "columnsFrom": ["candidate_id"],
           "tableTo": "candidate",
           "schemaTo": "app",
-          "columnsFrom": [
-            "candidate_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "candidate_vertical_transfer_from_vertical_id_vertical_id_fk": {
           "name": "candidate_vertical_transfer_from_vertical_id_vertical_id_fk",
           "tableFrom": "candidate_vertical_transfer",
+          "columnsFrom": ["from_vertical_id"],
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "from_vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "candidate_vertical_transfer_to_vertical_id_vertical_id_fk": {
           "name": "candidate_vertical_transfer_to_vertical_id_vertical_id_fk",
           "tableFrom": "candidate_vertical_transfer",
+          "columnsFrom": ["to_vertical_id"],
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "to_vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "candidate_vertical_transfer_transferred_by_app_user_id_fk": {
           "name": "candidate_vertical_transfer_transferred_by_app_user_id_fk",
           "tableFrom": "candidate_vertical_transfer",
+          "columnsFrom": ["transferred_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "transferred_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "candidate_vertical_transfer_event_id_entity_event_id_fk": {
           "name": "candidate_vertical_transfer_event_id_entity_event_id_fk",
           "tableFrom": "candidate_vertical_transfer",
+          "columnsFrom": ["event_id"],
           "tableTo": "entity_event",
           "schemaTo": "app",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "candidate_vertical_transfer_event_uq": {
           "name": "candidate_vertical_transfer_event_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "event_id"
-          ]
+          "columns": ["event_id"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2555,15 +2370,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "change_feed_id_seq",
-            "schema": "app",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "app",
+            "type": "always"
           }
         },
         "created_at": {
@@ -2622,39 +2437,31 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "change_feed_vertical_id_vertical_id_fk": {
           "name": "change_feed_vertical_id_vertical_id_fk",
           "tableFrom": "change_feed",
+          "columnsFrom": ["vertical_id"],
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "change_feed_user_id_app_user_id_fk": {
           "name": "change_feed_user_id_app_user_id_fk",
           "tableFrom": "change_feed",
+          "columnsFrom": ["user_id"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
@@ -2678,15 +2485,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "entity_event_id_seq",
-            "schema": "app",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "app",
+            "type": "always"
           }
         },
         "occurred_at": {
@@ -2793,10 +2600,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"entity_event\".\"candidate_id\" IS NOT NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"entity_event\".\"candidate_id\" IS NOT NULL",
+          "concurrently": false
         },
         "entity_event_vacancy_idx": {
           "name": "entity_event_vacancy_idx",
@@ -2821,10 +2628,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"entity_event\".\"vacancy_id\" IS NOT NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"entity_event\".\"vacancy_id\" IS NOT NULL",
+          "concurrently": false
         },
         "entity_event_application_idx": {
           "name": "entity_event_application_idx",
@@ -2849,10 +2656,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"entity_event\".\"application_id\" IS NOT NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"entity_event\".\"application_id\" IS NOT NULL",
+          "concurrently": false
         },
         "entity_event_type_idx": {
           "name": "entity_event_type_idx",
@@ -2871,9 +2678,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "entity_event_subject_idx": {
           "name": "entity_event_subject_idx",
@@ -2904,81 +2711,61 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "entity_event_actor_id_app_user_id_fk": {
           "name": "entity_event_actor_id_app_user_id_fk",
           "tableFrom": "entity_event",
+          "columnsFrom": ["actor_id"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "entity_event_vertical_id_vertical_id_fk": {
           "name": "entity_event_vertical_id_vertical_id_fk",
           "tableFrom": "entity_event",
+          "columnsFrom": ["vertical_id"],
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "entity_event_vacancy_id_vacancy_id_fk": {
           "name": "entity_event_vacancy_id_vacancy_id_fk",
           "tableFrom": "entity_event",
+          "columnsFrom": ["vacancy_id"],
           "tableTo": "vacancy",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vacancy_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "entity_event_candidate_id_candidate_id_fk": {
           "name": "entity_event_candidate_id_candidate_id_fk",
           "tableFrom": "entity_event",
+          "columnsFrom": ["candidate_id"],
           "tableTo": "candidate",
           "schemaTo": "app",
-          "columnsFrom": [
-            "candidate_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "entity_event_application_id_application_id_fk": {
           "name": "entity_event_application_id_application_id_fk",
           "tableFrom": "entity_event",
+          "columnsFrom": ["application_id"],
           "tableTo": "application",
           "schemaTo": "app",
-          "columnsFrom": [
-            "application_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
@@ -3026,16 +2813,12 @@
         "entity_event_pii_event_id_entity_event_id_fk": {
           "name": "entity_event_pii_event_id_entity_event_id_fk",
           "tableFrom": "entity_event_pii",
+          "columnsFrom": ["event_id"],
           "tableTo": "entity_event",
           "schemaTo": "app",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
@@ -3197,50 +2980,40 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"file_object\".\"status\" = 'PENDING' OR (\"app\".\"file_object\".\"status\" IN ('PURGED','REJECTED') AND \"app\".\"file_object\".\"storage_deleted_at\" IS NULL)",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"file_object\".\"status\" = 'PENDING' OR (\"app\".\"file_object\".\"status\" IN ('PURGED','REJECTED') AND \"app\".\"file_object\".\"storage_deleted_at\" IS NULL)",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "file_object_vertical_id_vertical_id_fk": {
           "name": "file_object_vertical_id_vertical_id_fk",
           "tableFrom": "file_object",
+          "columnsFrom": ["vertical_id"],
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "file_object_uploaded_by_app_user_id_fk": {
           "name": "file_object_uploaded_by_app_user_id_fk",
           "tableFrom": "file_object",
+          "columnsFrom": ["uploaded_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "uploaded_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "file_object_storage_key_uq": {
           "name": "file_object_storage_key_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "storage_key"
-          ]
+          "columns": ["storage_key"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -3361,9 +3134,9 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "idempotency_key_created_idx": {
           "name": "idempotency_key_created_idx",
@@ -3376,25 +3149,21 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "idempotency_key_user_id_app_user_id_fk": {
           "name": "idempotency_key_user_id_app_user_id_fk",
           "tableFrom": "idempotency_key",
+          "columnsFrom": ["user_id"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
@@ -3520,10 +3289,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"app\".\"interview\".\"status\" IN ('SCHEDULED','RESCHEDULE_PENDING')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"interview\".\"status\" IN ('SCHEDULED','RESCHEDULE_PENDING')",
+          "concurrently": false
         },
         "interview_application_idx": {
           "name": "interview_application_idx",
@@ -3542,67 +3311,51 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "interview_application_id_application_id_fk": {
           "name": "interview_application_id_application_id_fk",
           "tableFrom": "interview",
+          "columnsFrom": ["application_id"],
           "tableTo": "application",
           "schemaTo": "app",
-          "columnsFrom": [
-            "application_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "interview_interviewer_id_app_user_id_fk": {
           "name": "interview_interviewer_id_app_user_id_fk",
           "tableFrom": "interview",
+          "columnsFrom": ["interviewer_id"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "interviewer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "interview_result_recorded_by_app_user_id_fk": {
           "name": "interview_result_recorded_by_app_user_id_fk",
           "tableFrom": "interview",
+          "columnsFrom": ["result_recorded_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "result_recorded_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "interview_created_by_app_user_id_fk": {
           "name": "interview_created_by_app_user_id_fk",
           "tableFrom": "interview",
+          "columnsFrom": ["created_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
@@ -3658,15 +3411,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "job_run_id_seq",
-            "schema": "app",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "app",
+            "type": "always"
           }
         },
         "job_name": {
@@ -3733,11 +3486,8 @@
       "uniqueConstraints": {
         "job_run_key_uq": {
           "name": "job_run_key_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "job_name",
-            "run_key"
-          ]
+          "columns": ["job_name", "run_key"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -3839,50 +3589,39 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "position_vertical_id_vertical_id_fk": {
           "name": "position_vertical_id_vertical_id_fk",
           "tableFrom": "position",
+          "columnsFrom": ["vertical_id"],
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "position_created_by_app_user_id_fk": {
           "name": "position_created_by_app_user_id_fk",
           "tableFrom": "position",
+          "columnsFrom": ["created_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "position_id_vertical_uq": {
           "name": "position_id_vertical_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "vertical_id"
-          ]
+          "columns": ["id", "vertical_id"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -3934,19 +3673,16 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "rate_limit_bucket_key_window_start_pk": {
           "name": "rate_limit_bucket_key_window_start_pk",
-          "columns": [
-            "key",
-            "window_start"
-          ]
+          "columns": ["key", "window_start"]
         }
       },
       "uniqueConstraints": {},
@@ -4125,31 +3861,27 @@
             },
             {
               "expression": "lower(\"name\")",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "saved_filter_user_id_app_user_id_fk": {
           "name": "saved_filter_user_id_app_user_id_fk",
           "tableFrom": "saved_filter",
+          "columnsFrom": ["user_id"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
@@ -4223,53 +3955,38 @@
         "team_lead_priority_vertical_id_vertical_id_fk": {
           "name": "team_lead_priority_vertical_id_vertical_id_fk",
           "tableFrom": "team_lead_priority",
+          "columnsFrom": ["vertical_id"],
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "team_lead_priority_user_id_app_user_id_fk": {
           "name": "team_lead_priority_user_id_app_user_id_fk",
           "tableFrom": "team_lead_priority",
+          "columnsFrom": ["user_id"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "team_lead_priority_updated_by_app_user_id_fk": {
           "name": "team_lead_priority_updated_by_app_user_id_fk",
           "tableFrom": "team_lead_priority",
+          "columnsFrom": ["updated_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {
         "team_lead_priority_vertical_id_user_id_pk": {
           "name": "team_lead_priority_vertical_id_user_id_pk",
-          "columns": [
-            "vertical_id",
-            "user_id"
-          ]
+          "columns": ["vertical_id", "user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -4392,10 +4109,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"app\".\"user_invite\".\"status\" = 'PENDING'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"user_invite\".\"status\" = 'PENDING'",
+          "concurrently": false
         },
         "user_invite_latest_idx": {
           "name": "user_invite_latest_idx",
@@ -4408,8 +4125,8 @@
             },
             {
               "expression": "(\"status\" = 'PENDING') DESC",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             },
             {
@@ -4426,63 +4143,49 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "user_invite_user_id_app_user_id_fk": {
           "name": "user_invite_user_id_app_user_id_fk",
           "tableFrom": "user_invite",
+          "columnsFrom": ["user_id"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "user_invite_invited_by_app_user_id_fk": {
           "name": "user_invite_invited_by_app_user_id_fk",
           "tableFrom": "user_invite",
+          "columnsFrom": ["invited_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "invited_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "user_invite_revoked_by_app_user_id_fk": {
           "name": "user_invite_revoked_by_app_user_id_fk",
           "tableFrom": "user_invite",
+          "columnsFrom": ["revoked_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "revoked_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "user_invite_token_hash_uq": {
           "name": "user_invite_token_hash_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
+          "columns": ["token_hash"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -4575,66 +4278,50 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"user_role\".\"role\" = 'TEAM_LEAD'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"user_role\".\"role\" = 'TEAM_LEAD'",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "user_role_user_id_app_user_id_fk": {
           "name": "user_role_user_id_app_user_id_fk",
           "tableFrom": "user_role",
+          "columnsFrom": ["user_id"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "user_role_vertical_id_vertical_id_fk": {
           "name": "user_role_vertical_id_vertical_id_fk",
           "tableFrom": "user_role",
+          "columnsFrom": ["vertical_id"],
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "user_role_created_by_app_user_id_fk": {
           "name": "user_role_created_by_app_user_id_fk",
           "tableFrom": "user_role",
+          "columnsFrom": ["created_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "user_role_uq": {
           "name": "user_role_uq",
-          "nullsNotDistinct": true,
-          "columns": [
-            "user_id",
-            "role",
-            "vertical_id"
-          ]
+          "columns": ["user_id", "role", "vertical_id"],
+          "nullsNotDistinct": true
         }
       },
       "policies": {},
@@ -4729,26 +4416,22 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"user_session\".\"ended_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"user_session\".\"ended_at\" IS NULL",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "user_session_user_id_app_user_id_fk": {
           "name": "user_session_user_id_app_user_id_fk",
           "tableFrom": "user_session",
+          "columnsFrom": ["user_id"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {},
@@ -4791,15 +4474,15 @@
           "primaryKey": false,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "vacancy_public_no_seq",
-            "schema": "app",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "app",
+            "type": "always"
           }
         },
         "vertical_id": {
@@ -5010,10 +4693,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"vacancy\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"vacancy\".\"deleted_at\" IS NULL",
+          "concurrently": false
         },
         "vacancy_status_list_idx": {
           "name": "vacancy_status_list_idx",
@@ -5032,10 +4715,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"vacancy\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"vacancy\".\"deleted_at\" IS NULL",
+          "concurrently": false
         },
         "vacancy_priority_list_idx": {
           "name": "vacancy_priority_list_idx",
@@ -5054,10 +4737,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"vacancy\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"vacancy\".\"deleted_at\" IS NULL",
+          "concurrently": false
         },
         "vacancy_team_lead_list_idx": {
           "name": "vacancy_team_lead_list_idx",
@@ -5076,10 +4759,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"vacancy\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"vacancy\".\"deleted_at\" IS NULL",
+          "concurrently": false
         },
         "vacancy_position_idx": {
           "name": "vacancy_position_idx",
@@ -5098,10 +4781,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"vacancy\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"vacancy\".\"deleted_at\" IS NULL",
+          "concurrently": false
         },
         "vacancy_position_open_idx": {
           "name": "vacancy_position_open_idx",
@@ -5120,10 +4803,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"vacancy\".\"deleted_at\" IS NULL AND \"app\".\"vacancy\".\"status\" = 'OPEN'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"vacancy\".\"deleted_at\" IS NULL AND \"app\".\"vacancy\".\"status\" = 'OPEN'",
+          "concurrently": false
         },
         "vacancy_cloned_from_idx": {
           "name": "vacancy_cloned_from_idx",
@@ -5136,10 +4819,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"vacancy\".\"cloned_from_vacancy_id\" IS NOT NULL",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"vacancy\".\"cloned_from_vacancy_id\" IS NOT NULL",
+          "concurrently": false
         },
         "vacancy_draft_author_idx": {
           "name": "vacancy_draft_author_idx",
@@ -5158,132 +4841,101 @@
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"vacancy\".\"deleted_at\" IS NULL AND \"app\".\"vacancy\".\"status\" = 'DRAFT'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"app\".\"vacancy\".\"deleted_at\" IS NULL AND \"app\".\"vacancy\".\"status\" = 'DRAFT'",
+          "concurrently": false
         },
         "vacancy_title_trgm_idx": {
           "name": "vacancy_title_trgm_idx",
           "columns": [
             {
               "expression": "\"title\" gin_trgm_ops",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "where": "\"app\".\"vacancy\".\"deleted_at\" IS NULL",
-          "concurrently": false,
+          "with": {},
           "method": "gin",
-          "with": {}
+          "where": "\"app\".\"vacancy\".\"deleted_at\" IS NULL",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "vacancy_vertical_id_vertical_id_fk": {
           "name": "vacancy_vertical_id_vertical_id_fk",
           "tableFrom": "vacancy",
+          "columnsFrom": ["vertical_id"],
           "tableTo": "vertical",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "vacancy_team_lead_id_app_user_id_fk": {
           "name": "vacancy_team_lead_id_app_user_id_fk",
           "tableFrom": "vacancy",
+          "columnsFrom": ["team_lead_id"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "team_lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "vacancy_created_by_app_user_id_fk": {
           "name": "vacancy_created_by_app_user_id_fk",
           "tableFrom": "vacancy",
+          "columnsFrom": ["created_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "vacancy_deleted_by_app_user_id_fk": {
           "name": "vacancy_deleted_by_app_user_id_fk",
           "tableFrom": "vacancy",
+          "columnsFrom": ["deleted_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "deleted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "vacancy_position_vertical_fk": {
           "name": "vacancy_position_vertical_fk",
           "tableFrom": "vacancy",
+          "columnsFrom": ["position_id", "vertical_id"],
           "tableTo": "position",
           "schemaTo": "app",
-          "columnsFrom": [
-            "position_id",
-            "vertical_id"
-          ],
-          "columnsTo": [
-            "id",
-            "vertical_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id", "vertical_id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "vacancy_cloned_from_fk": {
           "name": "vacancy_cloned_from_fk",
           "tableFrom": "vacancy",
+          "columnsFrom": ["cloned_from_vacancy_id"],
           "tableTo": "vacancy",
           "schemaTo": "app",
-          "columnsFrom": [
-            "cloned_from_vacancy_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "vacancy_public_no_uq": {
           "name": "vacancy_public_no_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "public_no"
-          ]
+          "columns": ["public_no"],
+          "nullsNotDistinct": false
         },
         "vacancy_id_vertical_uq": {
           "name": "vacancy_id_vertical_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "vertical_id"
-          ]
+          "columns": ["id", "vertical_id"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -5407,62 +5059,47 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "vacancy_recruiter_vacancy_id_vacancy_id_fk": {
           "name": "vacancy_recruiter_vacancy_id_vacancy_id_fk",
           "tableFrom": "vacancy_recruiter",
+          "columnsFrom": ["vacancy_id"],
           "tableTo": "vacancy",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vacancy_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "vacancy_recruiter_user_id_app_user_id_fk": {
           "name": "vacancy_recruiter_user_id_app_user_id_fk",
           "tableFrom": "vacancy_recruiter",
+          "columnsFrom": ["user_id"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         },
         "vacancy_recruiter_assigned_by_app_user_id_fk": {
           "name": "vacancy_recruiter_assigned_by_app_user_id_fk",
           "tableFrom": "vacancy_recruiter",
+          "columnsFrom": ["assigned_by"],
           "tableTo": "app_user",
           "schemaTo": "app",
-          "columnsFrom": [
-            "assigned_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {
         "vacancy_recruiter_vacancy_id_user_id_pk": {
           "name": "vacancy_recruiter_vacancy_id_user_id_pk",
-          "columns": [
-            "vacancy_id",
-            "user_id"
-          ]
+          "columns": ["vacancy_id", "user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -5499,25 +5136,18 @@
         "vacancy_stage_count_vacancy_id_vacancy_id_fk": {
           "name": "vacancy_stage_count_vacancy_id_vacancy_id_fk",
           "tableFrom": "vacancy_stage_count",
+          "columnsFrom": ["vacancy_id"],
           "tableTo": "vacancy",
           "schemaTo": "app",
-          "columnsFrom": [
-            "vacancy_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {
         "vacancy_stage_count_vacancy_id_stage_pk": {
           "name": "vacancy_stage_count_vacancy_id_stage_pk",
-          "columns": [
-            "vacancy_id",
-            "stage"
-          ]
+          "columns": ["vacancy_id", "stage"]
         }
       },
       "uniqueConstraints": {},
@@ -5593,15 +5223,15 @@
           "columns": [
             {
               "expression": "lower(\"name\")",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -5625,11 +5255,10 @@
   "schemas": {
     "app": "app"
   },
-  "sequences": {},
-  "roles": {},
-  "policies": {},
   "views": {
     "app.auth_mfa_totp": {
+      "name": "auth_mfa_totp",
+      "schema": "app",
       "columns": {
         "id": {
           "name": "id",
@@ -5644,12 +5273,12 @@
           "notNull": true
         }
       },
-      "name": "auth_mfa_totp",
-      "schema": "app",
-      "isExisting": true,
-      "materialized": false
+      "materialized": false,
+      "isExisting": true
     },
     "app.auth_session_status": {
+      "name": "auth_session_status",
+      "schema": "app",
       "columns": {
         "id": {
           "name": "id",
@@ -5676,12 +5305,13 @@
           "notNull": false
         }
       },
-      "name": "auth_session_status",
-      "schema": "app",
-      "isExisting": true,
-      "materialized": false
+      "materialized": false,
+      "isExisting": true
     }
   },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
   "_meta": {
     "columns": {},
     "schemas": {},

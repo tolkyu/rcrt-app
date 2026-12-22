@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { ApiError, apiRequest } from '@/lib/api-client';
+import { tabMutationId } from '@/lib/tab-mutation-id';
 
 const okSchema = z.object({ ok: z.boolean() });
 
@@ -63,10 +64,16 @@ describe('apiRequest: same-origin /api/v1 client [FND-5, T4-B03]', () => {
         Accept: 'application/json',
         'Content-Type': 'application/json',
         'X-CSRF-Protection': '1',
+        'X-Mutation-Id': tabMutationId(),
       });
       expect(init.body).toBe(JSON.stringify({ fullName: 'Марія Шевченко' }));
     },
   );
+
+  it('keeps one mutation id for the lifetime of the tab', () => {
+    expect(tabMutationId()).toMatch(/^[0-9a-f-]{36}$/);
+    expect(tabMutationId()).toBe(tabMutationId());
+  });
 
   it('a mutation without a body sends an empty JSON object', async () => {
     const fetchMock = stubFetch(json({ ok: true }));

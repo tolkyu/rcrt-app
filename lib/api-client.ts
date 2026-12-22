@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { tabMutationId } from './tab-mutation-id';
 
 export interface ApiFieldError {
   readonly path: string;
@@ -65,7 +66,11 @@ export async function apiRequest<S extends z.ZodType>(
       ...headers,
       ...(background ? { 'X-Activity': 'background' } : {}),
       ...(mutation
-        ? { 'Content-Type': 'application/json', 'X-CSRF-Protection': '1' }
+        ? {
+            'Content-Type': 'application/json',
+            'X-CSRF-Protection': '1',
+            'X-Mutation-Id': tabMutationId(),
+          }
         : {}),
     },
     ...(mutation ? { body: JSON.stringify(body ?? {}) } : {}),
