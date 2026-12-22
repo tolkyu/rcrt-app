@@ -114,6 +114,10 @@ export const auditEntrySchema = z
     result: z.enum(['SUCCESS', 'DENIED']),
     entity: entitySchema.nullable(),
     ip: z.string().nullable(),
+    fileKind: z.enum(['CV', 'ATTACHMENT']).nullable().meta({
+      description:
+        'Kind of the uploaded file for `candidate.file_uploaded` rows (CV or other file); null for every other action and for rows stored without a kind. Never the file name.',
+    }),
   })
   .meta({ id: 'AuditEntry' });
 export type AuditEntry = z.infer<typeof auditEntrySchema>;

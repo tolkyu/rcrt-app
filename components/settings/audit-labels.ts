@@ -16,7 +16,9 @@ const shortId = (id: string) => `#${id.slice(0, 8)}`;
 
 export function useAuditLabels() {
   const t = useTranslations('settings.audit');
-  const action = (code: string) => {
+  const action = (code: string, fileKind?: AuditEntry['fileKind']) => {
+    if (code === 'candidate.file_uploaded' && fileKind === 'CV')
+      return t('fileUploadedCv');
     const key = `actions.${code}` as `actions.${ActionCode}`;
     return t.has(key) ? t(key) : t('actionUnknown', { code });
   };

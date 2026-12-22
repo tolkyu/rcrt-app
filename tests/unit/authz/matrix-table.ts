@@ -1,4 +1,3 @@
-/** docs/test-plan.md §3.2 (owner decisions D65–D67: rows 012, 021, 025, 092) (rows 001–090) + 091 `vertical.read` (STORY-VIS-02-1) + 093 `position.read` (ADR-013). Columns: ADM HREC REC HHR HR TL FIN. */
 export const MATRIX = `
 001 | vacancy.read | G | V | asg+uo | V | V | own | 404
 002 | vacancy.create | G | V | V | 403 | 403 | V | 404
@@ -95,4 +94,6 @@ export const MATRIX = `
 092 | vertical.read | G | V | V | V | V | V | 404
 093 | candidate.bonus_flags.clear | G | 403 | 403 | 403 | 403 | 403 | 404
 094 | position.read | G | V | V | V | V | V | 404
+095 | application.tl_decision.on_behalf | G | V | own | 403 | 403 | 403 | 404
+096 | application.reject.undo | G | V | 403 | 403 | 403 | 403 | 404
 `;

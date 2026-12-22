@@ -2,7 +2,7 @@
 
 ## Phase 3 S13 — Team Lead change checkpoint — 2026-12-22
 
-- Branch `tolkyu/p3-s13-vacancy-tl`; WIP `5e9f7ea6` pushed before resuming QA. S1 `b839f513` integrated; main integration waits for PR 92. No S13 PR opened; Claude owns publication and the separate security review.
+- Branch `tolkyu/p3-s13-vacancy-tl`; WIP `5e9f7ea6` pushed before resuming QA. S1 `b839f513` and main `c8bb3924` (PR 92) integrated; merge conflicts were only PROGRESS and the generated latest gallery. No S13 PR opened; Claude owns publication and the separate security review.
 - D134 rejects actual published-position changes with active applications; same-position and unrelated edits retain their behavior. D189 permits replacement only before any active SUBMITTED_TO_TL-or-later application, propagates NEW/IN_WORK Team Lead/version/updatedAt, and permits removal only with zero active applications. Closed history, stages, counters and activity timestamps stay intact.
 - Reviewer found an implicit event-FK deadlock with vacancy FOR UPDATE. Coordinator approved FOR NO KEY UPDATE, compatible with FK KEY SHARE and still serializing against create/transition SHARE; ADR-024 §5.2 corrected. Exact-set ordered merge prelocking added. Transfer, candidate delete, owner reassign and vacancy delete inspected; no additional bulk-lock-order repair required.
 - Targeted SQL: three invariant/eligibility/published-edit files passed (166 tests); two race files passed (20 tests), including actual create, close/reassign both orders, ordered merge and protocol-only submit (S4 is not integrated yet). Initial Date serialization and self-benefit fixture failures repaired without relaxing product guards. Disposable PostgreSQL removed; shared lock untouched by SQL.
@@ -12,6 +12,11 @@
 - Separate security review at `03ffa722` approved with no blocking findings. Position guard authority: PRD VAC-08 and owner decision D134 (2026-11-24/Q-196): «From Phase 3: allowed only while the vacancy has no active applications.» Null-to-Team-Lead, including after removal, retains `vacancy.team_lead_assigned` and «Тімліда призначено»; replacement/removal uses the new vacancy changed event. The application TL event remains outside candidate history under the explicit S7 ownership decision.
 - New API errors (all HTTP 409, documented in OpenAPI): `POSITION_CHANGE_BLOCKED` — actual published-position change with active applications (D134); `TEAM_LEAD_CHANGE_BLOCKED` — active SUBMITTED_TO_TL-or-later application (D189); `TEAM_LEAD_REMOVE_BLOCKED` — removal with any active application (D189). Existing authz/eligibility/status/version codes retain their behavior.
 - Gaps: PR 92/main integration pending; one mobile capture completeness rerun awaits a new window. Nonblocking UX follow-up: the existing «Оберіть тімліда» hint can be clearer when the current TL is preselected. No physical-device safe-area/keyboard/gesture claim, no new dedicated late-success-after-unmount test. Full hosted CI remains the coordinator's PR gate.
+## Copy D195 - 2026-12-21
+
+- Owner approved the seven Phase 2 copy proposals (D195). Network, rate-limit, MFA-for-action and window-failure texts are unified in `messages/uk.json`; the sign-in MFA screen and messages that say what was not saved keep their wording.
+- Candidate history: a CV upload reads «Завантажено резюме», any other file «Завантажено файл» (kind already in the event data). Audit viewer: the same two texts for `candidate.file_uploaded`; `AuditEntry.fileKind` (CV, ATTACHMENT or null, never a file name) comes from the same list query and the record detail, and rows without a kind read «Завантажено файл». `candidate.file_removed` reads «Вилучено файл» for both kinds. The action filter lists one generic label per code.
+- ADR-024 is Accepted; Phase 3 may start.
 
 ## Phase 2 close - 2026-12-20
 

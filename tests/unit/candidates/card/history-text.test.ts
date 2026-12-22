@@ -35,7 +35,7 @@ const sentences = [
   ['candidate.updated', 'Оновлено профіль кандидата'],
   ['candidate.flag_set', 'Додано позначку кандидата'],
   ['candidate.flag_cleared', 'Знято позначку кандидата'],
-  ['candidate.file_uploaded', 'Додано файл'],
+  ['candidate.file_uploaded', 'Завантажено файл'],
   ['candidate.file_removed', 'Видалено файл'],
   ['candidate.created', 'Створено кандидата'],
   ['candidate.merged', 'Обʼєднано профілі кандидатів'],
@@ -136,11 +136,11 @@ describe('projected history sentences with real Ukrainian translations', () => {
     },
   );
   it.each([
-    ['candidate.file_uploaded', 'CV', 'Додано файл: Резюме'],
-    ['candidate.file_uploaded', 'OTHER', 'Додано файл: Інший файл'],
+    ['candidate.file_uploaded', 'CV', 'Завантажено резюме'],
+    ['candidate.file_uploaded', 'OTHER', 'Завантажено файл'],
     ['candidate.file_removed', 'CV', 'Видалено файл: Резюме'],
     ['candidate.file_removed', 'OTHER', 'Видалено файл: Інший файл'],
-    ['candidate.file_uploaded', 'PRIVATE_SECRET', 'Додано файл'],
+    ['candidate.file_uploaded', 'PRIVATE_SECRET', 'Завантажено файл'],
     ['candidate.file_removed', 'PRIVATE_SECRET', 'Видалено файл'],
   ] satisfies [HistoryEventType, string, string][])(
     'uses only trusted file labels for %s %s',

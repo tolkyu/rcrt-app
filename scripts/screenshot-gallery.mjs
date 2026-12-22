@@ -1684,7 +1684,7 @@ groups2.push({
     {
       file: '97-candidate-files-remove-error',
       dir: VAC,
-      heading: 'Вилучення файлу — потрібна двофакторна перевірка',
+      heading: 'Вилучення файлу — потрібен код підтвердження',
       variants: ['desktop-light', 'mobile-light'],
     },
   ],

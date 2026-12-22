@@ -6,6 +6,8 @@ import {
   TL_ESCALATE_WORKING_DAYS,
   TL_REMIND_WORKING_DAYS,
 } from '../../../lib/interview-options';
+import { kyivDate } from '../../../lib/kyiv-date';
+import { addWorkingDays } from '../../domain/pipeline/working-days';
 import type { application, interview } from '../schema';
 
 type Insert<T extends { $inferInsert: unknown }> = T['$inferInsert'];
@@ -37,23 +39,10 @@ export interface PipelineSeedInput {
   readonly routedIn: boolean;
 }
 
-const KYIV_DATE = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Europe/Kyiv',
-});
 type ActiveStage = (typeof ACTIVE_APPLICATION_STAGES)[number];
 const isActiveStage = (stage: string): stage is ActiveStage =>
   ACTIVE_APPLICATION_STAGES.some((active) => active === stage);
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
-
-function addWorkingDays(date: string, days: number): string {
-  const day = new Date(`${date}T00:00:00Z`);
-  for (let left = days; left > 0;) {
-    day.setUTCDate(day.getUTCDate() + 1);
-    const weekday = day.getUTCDay();
-    if (weekday !== 0 && weekday !== 6) left--;
-  }
-  return day.toISOString().slice(0, 10);
-}
 
 function meetUrl(applicationId: string): string {
   const bytes = createHash('sha256').update(applicationId).digest();
@@ -84,7 +73,7 @@ export function pipelineSeed(input: PipelineSeedInput): {
   const submitted = path.find((s) => s.stage === 'SUBMITTED_TO_TL');
   const submittedOn =
     end === 'SUBMITTED_TO_TL' && submitted && !input.decided
-      ? KYIV_DATE.format(submitted.at)
+      ? kyivDate(submitted.at)
       : null;
   const handoverDueAt =
     declined && closedAt
