@@ -1,0 +1,233 @@
+'use client';
+
+import { Link2Off } from 'lucide-react';
+import { useFormatter, useTranslations } from 'next-intl';
+import { lazy, Suspense, useId } from 'react';
+import { Button } from '@/components/ui/button';
+import { LoadBoundary } from '@/components/ui/load-boundary';
+import { StickyActionBar } from '@/components/ui/sticky-action-bar';
+import type { CloseKind } from '@/lib/candidate-close';
+import {
+  onBehalfNoticeActive,
+  type PipelineKind,
+} from '@/lib/application-pipeline';
+import { DATE_ONLY } from '@/lib/format';
+import type { CandidateCard } from '@/lib/schemas/candidate-card';
+import { cn } from '@/lib/utils';
+import { CandidateCloseActions } from './candidate-close-actions';
+import type { PipelineMenuItem } from './candidate-pipeline-menu';
+
+const CandidatePipelineMenu = lazy(() => import('./candidate-pipeline-menu'));
+
+type Application = CandidateCard['applications'][number];
+
+export interface PipelineOpen {
+  kind: PipelineKind;
+  onBehalf: boolean;
+}
+
+const hasAction = (application: Application, code: string) =>
+  application.actions.find((item) => item.action === code);
+
+function Status({
+  application,
+  viewerIsTeamLead,
+  id,
+}: {
+  application: Application;
+  viewerIsTeamLead: boolean;
+  id: string;
+}) {
+  const t = useTranslations('applications.pipeline.status');
+  const format = useFormatter();
+  const at = application.decidedAt
+    ? format.dateTime(new Date(application.decidedAt), DATE_ONLY)
+    : null;
+  const recordedForYou =
+    viewerIsTeamLead &&
+    application.subState === 'TL_ACCEPTED' &&
+    application.onBehalf &&
+    application.decidedAt != null &&
+    onBehalfNoticeActive(application.decidedAt, new Date());
+  const line =
+    application.stage === 'NEW'
+      ? t('new')
+      : application.stage === 'IN_WORK'
+        ? t('inWork')
+        : application.subState === 'TL_PENDING'
+          ? t(viewerIsTeamLead ? 'pendingOwn' : 'pending')
+          : [t(application.onBehalf ? 'acceptedOnBehalf' : 'accepted'), at]
+              .filter(Boolean)
+              .join(' · ');
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <p id={id} role="status" className="text-sm font-medium">
+        {line}
+      </p>
+      {application.stage === 'IN_WORK' && !application.meetLinkStored && (
+        <span className="bg-warning-subtle text-warning-text inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium">
+          <Link2Off aria-hidden="true" className="size-3.5" />
+          {t('noMeet')}
+        </span>
+      )}
+      {recordedForYou && (
+        <span className="bg-info-subtle text-info-text inline-flex rounded-full px-2 py-0.5 text-xs font-medium">
+          {t('recordedForYou')}
+        </span>
+      )}
+    </div>
+  );
+}
+
+const PIPELINE_STAGES: readonly Application['stage'][] = [
+  'NEW',
+  'IN_WORK',
+  'SUBMITTED_TO_TL',
+];
+
+export function CandidatePipelinePanel({
+  application,
+  viewerIsTeamLead,
+  onPipeline,
+  onClose,
+}: {
+  application: Application;
+  viewerIsTeamLead: boolean;
+  onPipeline: (open: PipelineOpen) => void;
+  onClose: (kind: CloseKind) => void;
+}) {
+  const t = useTranslations('applications.pipeline');
+  const statusId = useId();
+  const start = hasAction(application, 'START_SCREENING');
+  const submit = hasAction(application, 'SUBMIT_TO_TL');
+  const accept = hasAction(application, 'TL_ACCEPT');
+  const decline = hasAction(application, 'TL_DECLINE');
+  const moveBack = hasAction(application, 'MOVE_BACK');
+  const canReject = hasAction(application, 'REJECT') !== undefined;
+  const canWithdraw = hasAction(application, 'WITHDRAW') !== undefined;
+  const ownDecision = accept?.onBehalf === false;
+  const primary = Boolean(start ?? submit) || ownDecision;
+  const desktop: PipelineMenuItem[] = [
+    ...(accept?.onBehalf ? (['onBehalfAccept'] as const) : []),
+    ...(decline?.onBehalf ? (['onBehalfDecline'] as const) : []),
+    ...(moveBack ? (['moveBack'] as const) : []),
+  ];
+  const phone: PipelineMenuItem[] = [
+    ...desktop,
+    ...(primary && canReject ? (['reject'] as const) : []),
+    ...(primary && canWithdraw ? (['withdraw'] as const) : []),
+  ];
+  const select = (item: PipelineMenuItem) => {
+    if (item === 'reject' || item === 'withdraw') return onClose(item);
+    if (item === 'onBehalfAccept')
+      return onPipeline({ kind: 'accept', onBehalf: true });
+    if (item === 'onBehalfDecline')
+      return onPipeline({ kind: 'decline', onBehalf: true });
+    onPipeline({ kind: 'moveBack', onBehalf: false });
+  };
+  const open = (kind: PipelineKind) => () =>
+    onPipeline({ kind, onBehalf: false });
+  const primaryButtons = (className?: string) => (
+    <>
+      {start && (
+        <Button
+          data-card-action="start"
+          type="button"
+          className={cn('h-11', className)}
+          onClick={open('start')}
+        >
+          {t('actions.start')}
+        </Button>
+      )}
+      {submit && (
+        <Button
+          data-card-action="submit"
+          type="button"
+          className={cn('h-11', className)}
+          onClick={open('submit')}
+        >
+          {t('actions.submit')}
+        </Button>
+      )}
+      {ownDecision && decline && (
+        <Button
+          data-card-action="decline"
+          type="button"
+          variant="destructive-soft"
+          className={cn('h-11', className)}
+          onClick={open('decline')}
+        >
+          {t('actions.decline')}
+        </Button>
+      )}
+      {ownDecision && (
+        <Button
+          data-card-action="accept"
+          type="button"
+          className={cn('h-11', className)}
+          onClick={open('accept')}
+        >
+          {t('actions.accept')}
+        </Button>
+      )}
+    </>
+  );
+  if (!PIPELINE_STAGES.includes(application.stage))
+    return (
+      <CandidateCloseActions
+        canReject={canReject}
+        canWithdraw={canWithdraw}
+        onSelect={onClose}
+      />
+    );
+  return (
+    <div
+      role="group"
+      data-pipeline-status=""
+      tabIndex={-1}
+      aria-labelledby={statusId}
+      className="border-border bg-surface flex flex-col gap-3 rounded-xl border p-4 outline-none"
+    >
+      <Status
+        id={statusId}
+        application={application}
+        viewerIsTeamLead={viewerIsTeamLead}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <div className={cn('contents', primary && 'max-md:hidden')}>
+          {primaryButtons()}
+        </div>
+        <div className={cn('contents', primary && 'max-md:hidden')}>
+          <CandidateCloseActions
+            canReject={canReject}
+            canWithdraw={canWithdraw}
+            onSelect={onClose}
+          />
+        </div>
+        {phone.length > 0 && (
+          <LoadBoundary fallback={null}>
+            <Suspense
+              fallback={
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'inline-block h-11 w-24',
+                    desktop.length === 0 && 'md:hidden',
+                  )}
+                />
+              }
+            >
+              <CandidatePipelineMenu
+                desktop={desktop}
+                phone={phone}
+                title={t('actions.moreTitle')}
+                onSelect={select}
+              />
+            </Suspense>
+          </LoadBoundary>
+        )}
+      </div>
+      {primary && <StickyActionBar>{primaryButtons()}</StickyActionBar>}
+    </div>
+  );
+}

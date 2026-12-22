@@ -53,6 +53,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       teamLeadId: application.teamLeadId,
       tlDecision: application.tlDecision,
       tlDecidedBy: application.tlDecidedBy,
+      tlDecidedAt: application.tlDecidedAt,
       closedBy: application.closedBy,
       closedFromStage: application.closedFromStage,
       handoverDueAt: application.handoverDueAt,

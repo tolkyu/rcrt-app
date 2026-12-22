@@ -133,6 +133,7 @@ export const rejectionReasonQuerySchema = z
 export type RejectionReasonQuery = z.output<typeof rejectionReasonQuerySchema>;
 
 export const APPLICATION_SCREENING_TEXT_MAX = 2000;
+export const APPLICATION_TL_SUMMARY_MAX = 500;
 
 const meetUrl = z.string().trim().regex(new RegExp(MEET_URL_PATTERN)).meta({
   description:
@@ -173,7 +174,7 @@ export const submitToTeamLeadSchema = z
       description:
         'Screening notes; kept only in the purgeable side row of the event.',
     }),
-    tlSummary: multilineReason(APPLICATION_SCREENING_TEXT_MAX).meta({
+    tlSummary: multilineReason(APPLICATION_TL_SUMMARY_MAX).meta({
       description:
         'Summary for the Team Lead; kept only in the purgeable side row of the event.',
     }),

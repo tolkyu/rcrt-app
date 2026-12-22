@@ -9,7 +9,10 @@ export const queryKeys = {
   myMfa: () => ['me', 'mfa'] as const,
   myLoginHistory: () => ['me', 'login-history'] as const,
   verticals: () => ['verticals'] as const,
-  rejectionReasons: () => ['rejection-reasons'] as const,
+  rejectionReasons: (audience?: 'TEAM_LEAD') =>
+    audience
+      ? (['rejection-reasons', audience] as const)
+      : (['rejection-reasons'] as const),
   positionsAll: () => ['positions'] as const,
   positions: (filters: Readonly<{ status: string; verticalId?: string }>) =>
     ['positions', filters] as const,

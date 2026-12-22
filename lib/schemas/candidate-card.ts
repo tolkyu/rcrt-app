@@ -92,6 +92,10 @@ export const candidateCardApplicationSchema = z
       description:
         'The Team Lead decision was recorded by someone other than the Team Lead of the application.',
     }),
+    decidedAt: z.iso.datetime().nullable().optional().meta({
+      description:
+        'When the Team Lead decision was recorded; `null` until then.',
+    }),
     meetLinkStored: z.boolean().meta({
       description:
         'The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is never returned here.',

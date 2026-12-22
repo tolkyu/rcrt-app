@@ -18,7 +18,7 @@ import { UNDO_POLICY } from './application-transition';
 
 type Pipeline = Pick<
   CandidateCardApplication,
-  'subState' | 'onBehalf' | 'actions' | 'screening' | 'meetLinkStored'
+  'subState' | 'onBehalf' | 'actions' | 'screening' | 'meetLinkStored' | 'decidedAt'
 >;
 
 const LISTING_MEET_URL = 'listing';
@@ -119,6 +119,7 @@ export function presentPipeline(
   return {
     subState,
     meetLinkStored: app.meetLinkStored,
+    decidedAt: app.tlDecidedAt?.toISOString() ?? null,
     onBehalf: app.tlDecidedBy !== null && app.tlDecidedBy !== app.teamLeadId,
     actions,
     ...(readsScreening(ctx.auth, app.maxStageReached)
