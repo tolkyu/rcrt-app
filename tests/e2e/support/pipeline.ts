@@ -166,8 +166,59 @@ export async function cleanup(seeded: Seeded | null) {
   await api.dispose();
 }
 
-export const candidateName = (info: TestInfo, label: string) =>
-  `Пайплайн ${label} ${info.project.name}`;
+const GIVEN_NAMES = [
+  'Андрій',
+  'Ірина',
+  'Богдан',
+  'Соломія',
+  'Остап',
+  'Леся',
+  'Назар',
+  'Мирослава',
+  'Захар',
+  'Влада',
+  'Тарас',
+  'Орися',
+  'Кирило',
+  'Злата',
+];
+const FAMILY_NAMES = [
+  'Гнатюк',
+  'Карпенко',
+  'Мельничук',
+  'Савчук',
+  'Бондаренко',
+  'Яковенко',
+  'Гриценко',
+  'Лисенко',
+  'Паламарчук',
+  'Хоменко',
+  'Дорошенко',
+  'Остапчук',
+  'Сидоренко',
+  'Волошин',
+];
+const issued = new Map<string, string>();
+
+export const candidateName = (info: TestInfo, label: string) => {
+  const key = `${info.project.name}:${label}`;
+  const known = issued.get(key);
+  if (known) return known;
+  const hash = [...key].reduce(
+    (sum, ch) => (sum * 31 + ch.charCodeAt(0)) >>> 0,
+    7,
+  );
+  const taken = new Set(issued.values());
+  let step = 0;
+  let name: string;
+  do {
+    const seed = hash + step * 17;
+    name = `${GIVEN_NAMES[seed % GIVEN_NAMES.length]} ${FAMILY_NAMES[(seed >>> 4) % FAMILY_NAMES.length]}`;
+    step += 1;
+  } while (taken.has(name));
+  issued.set(key, name);
+  return name;
+};
 
 export const status = (page: Page) =>
   page.locator('[data-pipeline-status] [role="status"]');
