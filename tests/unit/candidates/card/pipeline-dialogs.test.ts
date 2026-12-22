@@ -1,0 +1,508 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import PipelineDialog from '@/components/applications/pipeline-dialog';
+import { candidatesClientMessages } from '@/lib/i18n/candidates-messages';
+import type { PipelineKind } from '@/lib/application-pipeline';
+import { queryKeys } from '@/lib/query-keys';
+import {
+  candidateCardApplicationSchema,
+  candidateCardSchema,
+} from '@/lib/schemas/candidate-card';
+import messages from '../../../../messages/uk.json' with { type: 'json' };
+
+const copy = messages.applications.pipeline;
+const CANDIDATE = 'abcdefab-abcd-4abc-8abc-abcdefabcdef';
+const APPLICATION = '00000000-0000-4000-8000-000000000011';
+const VACANCY = '00000000-0000-4000-8000-000000000012';
+const ACTOR = '00000000-0000-4000-8000-000000000001';
+const MEET = 'https://meet.google.com/abc-defg-hij';
+const NAME = 'Ігор Тестовий';
+
+const toast = vi.hoisted(() => ({
+  success: vi.fn<(...args: unknown[]) => void>(),
+}));
+vi.mock('@/lib/toast', () => ({ toast }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => `/candidates/${CANDIDATE}`,
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+const fetchMock = vi.fn<typeof fetch>();
+const onClose = vi.fn<() => void>();
+const onDone = vi.fn<() => void>();
+let client: QueryClient;
+
+const application = (overrides: Record<string, unknown> = {}) =>
+  candidateCardApplicationSchema.parse({
+    id: APPLICATION,
+    version: 4,
+    canReject: true,
+    canWithdraw: true,
+    subState: null,
+    meetLinkStored: false,
+    onBehalf: false,
+    actions: [],
+    stage: 'IN_WORK',
+    reachedStage: 'IN_WORK',
+    stageEnteredAt: '2026-11-01T09:00:00.000Z',
+    closedAt: null,
+    vacancy: { id: VACANCY, number: 'V-0001', title: 'Тестова вакансія' },
+    owner: { id: ACTOR, fullName: 'Відповідальний', isActive: true },
+    ...overrides,
+  });
+
+const card = (applications: unknown[]) =>
+  candidateCardSchema.parse({
+    id: CANDIDATE,
+    publicNo: '1',
+    version: 1,
+    photoFileId: null,
+    canEdit: false,
+    fullName: NAME,
+    currentTitle: null,
+    currentCompany: null,
+    location: null,
+    linkedinUrl: null,
+    portfolioUrls: [],
+    tags: [],
+    sourceChannel: 'REFERRAL',
+    expectedSalary: null,
+    owner: { id: ACTOR, fullName: 'Відповідальний', isActive: true },
+    lastActivityAt: '2026-12-07T10:00:00.000Z',
+    contacts: { email: null, phone: null, telegram: null },
+    status: 'ACTIVE',
+    canDelete: false,
+    canTransfer: false,
+    canSetFormerEmployee: false,
+    canClearFormerEmployee: false,
+    canMerge: false,
+    verticalId: VACANCY,
+    canAddToVacancy: false,
+    applications,
+  });
+
+const ACTION_OF: Record<PipelineKind, string> = {
+  start: 'START_SCREENING',
+  submit: 'SUBMIT_TO_TL',
+  accept: 'TL_ACCEPT',
+  decline: 'TL_DECLINE',
+  moveBack: 'MOVE_BACK',
+};
+
+function mount(kind: PipelineKind, { onBehalf = false, stored = false } = {}) {
+  const value = application({ meetLinkStored: stored });
+  client = new QueryClient({
+    defaultOptions: { queries: { retry: false, retryDelay: 0 } },
+  });
+  client.setQueryData(
+    queryKeys.candidate(CANDIDATE),
+    card([
+      {
+        ...value,
+        actions: [
+          {
+            action: ACTION_OF[kind],
+            to: 'IN_WORK',
+            onBehalf,
+            undoWindow: null,
+          },
+        ],
+      },
+    ]),
+  );
+  client.setQueryData(queryKeys.candidatesAll(), { items: [] });
+  client.setQueryData(queryKeys.dashboardKpi(), {});
+  return render(
+    createElement(QueryClientProvider, {
+      client,
+      children: createElement(NextIntlClientProvider, {
+        locale: 'uk',
+        timeZone: 'Europe/Kyiv',
+        messages: candidatesClientMessages(messages),
+        children: createElement(PipelineDialog, {
+          kind,
+          onBehalf,
+          openedVersion: value.version,
+          candidate: { id: CANDIDATE, fullName: NAME },
+          application: value,
+          capture: () => ({ isCurrent: () => true }),
+          onClose,
+          onDone,
+          onCloseAutoFocus: () => undefined,
+        }),
+      }),
+    }),
+  );
+}
+
+const posts = () =>
+  fetchMock.mock.calls
+    .filter(([, init]) => init?.method === 'POST')
+    .map(([url, init]) => ({
+      url: String(url),
+      body: JSON.parse(String(init?.body)) as unknown,
+      key: new Headers(init?.headers).get('Idempotency-Key'),
+    }));
+const REASONS = {
+  items: [
+    {
+      code: 'TL_DECLINED_PROFILE',
+      label: 'Профіль не підійшов тімліду',
+      requiresComment: false,
+    },
+    {
+      code: 'SALARY_MISMATCH',
+      label: 'Невідповідність зарплатних очікувань',
+      requiresComment: false,
+    },
+    { code: 'OTHER', label: 'Інше', requiresComment: true },
+  ],
+};
+const applicationReply = () =>
+  Response.json({
+    id: APPLICATION,
+    candidateId: CANDIDATE,
+    vacancyId: VACANCY,
+    verticalId: VACANCY,
+    positionId: null,
+    stage: 'IN_WORK',
+    ownerId: ACTOR,
+    sourcerId: ACTOR,
+    sourceType: 'DIRECT',
+    version: 5,
+    stageEnteredAt: '2026-11-20T08:00:00.000Z',
+    createdAt: '2026-11-20T08:00:00.000Z',
+  });
+const serve = (post: () => Response | Promise<Response>) =>
+  fetchMock.mockImplementation((_url, init) =>
+    Promise.resolve(init?.method === 'POST' ? post() : Response.json(REASONS)),
+  );
+const refusal = (status: number, code: string) => () =>
+  Response.json({ code }, { status });
+const button = (name: string) => screen.getByRole('button', { name });
+const confirmBlocked = (name: string) =>
+  button(name).getAttribute('aria-disabled') === 'true';
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(new RegExp(label)), {
+    target: { value },
+  });
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  onClose.mockReset();
+  onDone.mockReset();
+  toast.success.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+  Element.prototype.scrollIntoView = () => undefined;
+  Element.prototype.hasPointerCapture = () => false;
+});
+afterEach(() => {
+  cleanup();
+  client.clear();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('start screening [PIPE-02]', () => {
+  it('defaults to the next full Kyiv hour and sends the UTC instant once', async () => {
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2026-11-16T08:20:00Z'),
+    });
+    serve(applicationReply);
+    mount('start');
+    const field = screen.getByLabelText(new RegExp(copy.start.scheduledAt));
+    expect((field as HTMLInputElement).value).toBe('2026-11-16T11:00');
+    type(copy.start.meetUrl, `  ${MEET}  `);
+    fireEvent.click(button(copy.start.confirm));
+    fireEvent.click(button(copy.start.confirm));
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    expect(posts()).toEqual([
+      {
+        url: `/api/v1/applications/${APPLICATION}/start-screening`,
+        body: {
+          expectedVersion: 4,
+          scheduledAt: '2026-11-16T09:00:00.000Z',
+          meetUrl: MEET,
+        },
+        key: expect.any(String) as string,
+      },
+    ]);
+    expect(toast.success).toHaveBeenCalledWith(copy.start.done);
+    expect(
+      client.getQueryState(queryKeys.candidate(CANDIDATE))?.isInvalidated,
+    ).toBe(true);
+  });
+
+  it('accepts a time in the past and omits an empty link', async () => {
+    serve(applicationReply);
+    mount('start');
+    type(copy.start.scheduledAt, '2026-01-05T10:00');
+    fireEvent.click(button(copy.start.confirm));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(posts()[0]?.body).toEqual({
+      expectedVersion: 4,
+      scheduledAt: '2026-01-05T08:00:00.000Z',
+    });
+  });
+
+  it.each([
+    ['an empty time', copy.start.scheduledAt, '', copy.start.needTime],
+    [
+      'a bad link',
+      copy.start.meetUrl,
+      'https://example.com/x',
+      messages.applications.pipeline.meet.invalid,
+    ],
+  ])('blocks %s without a request', (_name, label, value, reason) => {
+    mount('start');
+    type(label, value);
+    expect(confirmBlocked(copy.start.confirm)).toBe(true);
+    expect(screen.getByText(reason)).toBeTruthy();
+    fireEvent.click(button(copy.start.confirm));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('submit to the Team Lead [PIPE-04]', () => {
+  const fill = () => {
+    type(copy.submit.notes, '  Нотатки зі скринінгу ');
+    type(copy.submit.summary, 'Підсумок');
+  };
+
+  it.each([
+    ['link missing', false, '', '', '', copy.submit.meetRequired],
+    ['notes missing', true, '', '', 'Підсумок', copy.submit.needNotes],
+    ['summary missing', true, '', 'Нотатки', '', copy.submit.needSummary],
+    [
+      'summary too long',
+      true,
+      '',
+      'Нотатки',
+      'а'.repeat(501),
+      copy.submit.tooLong.replace('{max}', '500'),
+    ],
+    [
+      'notes too long',
+      true,
+      '',
+      'а'.repeat(2001),
+      'Підсумок',
+      copy.submit.tooLong.replace('{max}', '2000'),
+    ],
+  ])('blocks when %s', (_name, stored, meet, notes, summary, reason) => {
+    mount('submit', { stored });
+    if (meet) type(copy.submit.meetUrl, meet);
+    if (notes) type(copy.submit.notes, notes);
+    if (summary) type(copy.submit.summary, summary);
+    expect(confirmBlocked(copy.submit.confirm)).toBe(true);
+    expect(screen.getByText(reason)).toBeTruthy();
+    fireEvent.click(button(copy.submit.confirm));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('does not ask for a link that is stored and sends none', async () => {
+    serve(applicationReply);
+    mount('submit', { stored: true });
+    fill();
+    fireEvent.click(button(copy.submit.confirm));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(posts()[0]?.body).toEqual({
+      expectedVersion: 4,
+      screeningNotes: 'Нотатки зі скринінгу',
+      tlSummary: 'Підсумок',
+    });
+    expect(toast.success).toHaveBeenCalledWith(copy.submit.done, {
+      description: copy.submit.doneDescription.replace('{name}', NAME),
+    });
+  });
+
+  it('shows the missing link under the field when the server asks for it', async () => {
+    serve(refusal(409, 'MEET_LINK_REQUIRED'));
+    mount('submit', { stored: true });
+    fill();
+    fireEvent.click(button(copy.submit.confirm));
+    await waitFor(() =>
+      expect(
+        screen
+          .getByLabelText(new RegExp(copy.submit.meetUrl))
+          .getAttribute('aria-invalid'),
+      ).toBe('true'),
+    );
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('reuses the key on a lost connection and takes a new one for a changed body', async () => {
+    let attempts = 0;
+    serve(() => {
+      attempts += 1;
+      if (attempts === 1) throw new TypeError('Failed to fetch');
+      return refusal(500, 'INTERNAL')();
+    });
+    mount('submit', { stored: true });
+    fill();
+    fireEvent.click(button(copy.submit.confirm));
+    expect(await screen.findByText(copy.error.network)).toBeTruthy();
+    fireEvent.click(button(copy.submit.confirm));
+    await screen.findByText(copy.error.failed);
+    type(copy.submit.summary, 'Інший підсумок');
+    fireEvent.click(button(copy.submit.confirm));
+    await waitFor(() => expect(posts()).toHaveLength(3));
+    const keys = posts().map((item) => item.key);
+    expect(keys[0]).toBe(keys[1]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it.each([
+    [429, 'RATE_LIMITED', copy.error.rateLimited],
+    [409, 'VACANCY_ON_HOLD', copy.error.onHold],
+    [409, 'VACANCY_NOT_OPEN', copy.error.notOpen],
+    [409, 'VACANCY_HAS_NO_TEAM_LEAD', copy.error.noTeamLead],
+    [400, 'VALIDATION_FAILED', copy.error.invalid],
+  ])('keeps the dialog open on %s %s', async (status, code, text) => {
+    serve(refusal(status, code));
+    mount('submit', { stored: true });
+    fill();
+    fireEvent.click(button(copy.submit.confirm));
+    expect((await screen.findByRole('alert')).textContent).toContain(text);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(confirmBlocked(copy.submit.confirm)).toBe(false);
+  });
+
+  it.each([
+    [409, 'STALE_STATE', copy.error.stale],
+    [403, 'FORBIDDEN', copy.error.forbidden],
+    [404, 'NOT_FOUND', copy.error.gone],
+  ])(
+    'retires the dialog on %s %s and refreshes the card',
+    async (status, code, text) => {
+      serve(refusal(status, code));
+      mount('submit', { stored: true });
+      fill();
+      fireEvent.click(button(copy.submit.confirm));
+      expect((await screen.findByRole('alert')).textContent).toContain(text);
+      expect(screen.queryByLabelText(new RegExp(copy.submit.notes))).toBeNull();
+      expect(
+        client.getQueryState(queryKeys.candidate(CANDIDATE))?.isInvalidated,
+      ).toBe(true);
+    },
+  );
+
+  it('offers the way to verify when the session needs a code', async () => {
+    serve(refusal(401, 'MFA_REQUIRED'));
+    mount('submit', { stored: true });
+    fill();
+    fireEvent.click(button(copy.submit.confirm));
+    await screen.findByText(copy.error.mfaRequired);
+    const link = screen.getByRole('link', { name: copy.error.mfaVerify });
+    expect(link.getAttribute('href')).toBe(
+      `/mfa/verify?next=${encodeURIComponent(`/candidates/${CANDIDATE}`)}`,
+    );
+  });
+
+  it('retires when the opened card changes under it', async () => {
+    mount('submit', { stored: true });
+    client.setQueryData(
+      queryKeys.candidate(CANDIDATE),
+      card([{ ...application(), version: 9, actions: [] }]),
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      copy.error.stale,
+    );
+  });
+});
+
+describe('Team Lead decision [PIPE-07, PIPE-08]', () => {
+  it('accepts with the opened version and no banner for the Team Lead', async () => {
+    serve(applicationReply);
+    mount('accept');
+    expect(screen.queryByTestId('on-behalf-banner')).toBeNull();
+    fireEvent.click(button(copy.accept.confirm));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(posts()).toEqual([
+      {
+        url: `/api/v1/applications/${APPLICATION}/tl-accept`,
+        body: { expectedVersion: 4 },
+        key: expect.any(String) as string,
+      },
+    ]);
+    expect(toast.success).toHaveBeenCalledWith(copy.accept.done);
+  });
+
+  it('shows the on-behalf banner and its own copy', async () => {
+    serve(applicationReply);
+    mount('accept', { onBehalf: true });
+    expect(screen.getByTestId('on-behalf-banner').textContent).toBe(
+      copy.onBehalf.banner,
+    );
+    fireEvent.click(button(copy.onBehalf.accept.confirm));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(toast.success).toHaveBeenCalledWith(copy.onBehalf.accept.done);
+  });
+
+  it('declines with the default reason and no comment', async () => {
+    serve(applicationReply);
+    mount('decline');
+    await waitFor(() =>
+      expect(confirmBlocked(copy.decline.confirm)).toBe(false),
+    );
+    fireEvent.click(button(copy.decline.confirm));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(posts()[0]).toMatchObject({
+      url: `/api/v1/applications/${APPLICATION}/tl-decline`,
+      body: { expectedVersion: 4, reasonCode: 'TL_DECLINED_PROFILE' },
+    });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      '/api/v1/rejection-reasons?audience=TEAM_LEAD',
+    );
+  });
+
+  it('needs a comment for the reason «Інше»', async () => {
+    serve(applicationReply);
+    mount('decline');
+    const field = await screen.findByRole('combobox');
+    await waitFor(() =>
+      expect((field as HTMLButtonElement).disabled).toBe(false),
+    );
+    fireEvent.keyDown(field, { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('option', { name: 'Інше' }));
+    expect(confirmBlocked(copy.decline.confirm)).toBe(true);
+    expect(screen.getByText(copy.decline.needComment)).toBeTruthy();
+    type(copy.decline.comment, ' Не підходить ');
+    expect(confirmBlocked(copy.decline.confirm)).toBe(false);
+    fireEvent.click(button(copy.decline.confirm));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(posts()[0]?.body).toEqual({
+      expectedVersion: 4,
+      reasonCode: 'OTHER',
+      comment: 'Не підходить',
+    });
+  });
+});
+
+describe('move back [PIPE-06]', () => {
+  it('needs a reason and sends it with the version', async () => {
+    serve(applicationReply);
+    mount('moveBack');
+    expect(confirmBlocked(copy.moveBack.confirm)).toBe(true);
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: ' Помилкова передача ' },
+    });
+    fireEvent.click(button(copy.moveBack.confirm));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(posts()[0]).toMatchObject({
+      url: `/api/v1/applications/${APPLICATION}/move-back`,
+      body: { expectedVersion: 4, comment: 'Помилкова передача' },
+    });
+    expect(toast.success).toHaveBeenCalledWith(copy.moveBack.done);
+  });
+});

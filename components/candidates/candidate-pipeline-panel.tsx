@@ -103,8 +103,8 @@ export function CandidatePipelinePanel({
   const accept = hasAction(application, 'TL_ACCEPT');
   const decline = hasAction(application, 'TL_DECLINE');
   const moveBack = hasAction(application, 'MOVE_BACK');
-  const canReject = hasAction(application, 'REJECT') !== undefined;
-  const canWithdraw = hasAction(application, 'WITHDRAW') !== undefined;
+  const canReject = application.canReject;
+  const canWithdraw = application.canWithdraw;
   const ownDecision = accept?.onBehalf === false;
   const primary = Boolean(start ?? submit) || ownDecision;
   const desktop: PipelineMenuItem[] = [

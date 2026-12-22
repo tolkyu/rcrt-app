@@ -1639,3 +1639,39 @@ it('isolates close/reopen history from callbacks of the old generation', async (
   });
   expect(next?.capture().isCurrent()).toBe(true);
 });
+it('opens the pipeline dialog from the panel and closes it on cancel', async () => {
+  cards.set(
+    ID,
+    ok(
+      buildCard(ID, NAME, [
+        {
+          ...application(1, 'IN_WORK', 'V-0001'),
+          actions: [
+            {
+              action: 'SUBMIT_TO_TL',
+              to: 'SUBMITTED_TO_TL',
+              onBehalf: false,
+              undoWindow: null,
+            },
+          ],
+        },
+      ]),
+    ),
+  );
+  mount();
+  await ready(NAME);
+  expect(
+    document.querySelector('[data-pipeline-status]')?.textContent,
+  ).toContain(messages.applications.pipeline.status.inWork);
+  fireEvent.click(
+    screen.getAllByRole('button', {
+      name: messages.applications.pipeline.actions.submit,
+    })[0] as HTMLElement,
+  );
+  const dialog = await screen.findByRole('alertdialog');
+  expect(dialog.textContent).toContain(
+    messages.applications.pipeline.submit.title,
+  );
+  fireEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+});

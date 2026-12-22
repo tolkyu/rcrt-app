@@ -2,7 +2,14 @@
 
 import { CircleAlert, LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from 'react';
 import { hasVisibleChar } from '@/lib/visible-text';
 import { trimmedTextLength } from '@/lib/text-length';
 import { cn } from '@/lib/utils';
@@ -45,6 +52,7 @@ export interface ConfirmDialogProps {
   blockedReason?: string | null;
   blockedById?: string | undefined;
   focusConfirm?: boolean;
+  initialFocus?: RefObject<HTMLElement | null>;
 }
 
 const WARN_SHARE = 0.9;
@@ -71,7 +79,7 @@ function ConfirmBody({
   confirmRef,
 }: Omit<
   ConfirmDialogProps,
-  'open' | 'onOpenChange' | 'onCloseAutoFocus' | 'focusConfirm'
+  'open' | 'onOpenChange' | 'onCloseAutoFocus' | 'focusConfirm' | 'initialFocus'
 > & { confirmRef: Ref<HTMLButtonElement> }) {
   const t = useTranslations('common');
   const fieldId = useId();
@@ -246,6 +254,7 @@ export function ConfirmDialog({
   onOpenChange,
   onCloseAutoFocus,
   focusConfirm = false,
+  initialFocus,
   ...body
 }: ConfirmDialogProps) {
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -257,10 +266,10 @@ export function ConfirmDialog({
       <AlertDialogContent
         onCloseAutoFocus={onCloseAutoFocus}
         onOpenAutoFocus={
-          focusConfirm
+          focusConfirm || initialFocus
             ? (event) => {
                 event.preventDefault();
-                confirmRef.current?.focus();
+                (initialFocus?.current ?? confirmRef.current)?.focus();
               }
             : undefined
         }

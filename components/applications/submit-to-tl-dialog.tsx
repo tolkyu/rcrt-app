@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useId, useState } from 'react';
+import { useId, useRef, useState, type Ref } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormField } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
@@ -24,7 +24,7 @@ function TextField({
   max,
   hint,
   pending,
-  autoFocus = false,
+  inputRef,
   onChange,
 }: {
   id: string;
@@ -33,7 +33,7 @@ function TextField({
   max: number;
   hint: string;
   pending: boolean;
-  autoFocus?: boolean;
+  inputRef?: Ref<HTMLTextAreaElement>;
   onChange: (value: string) => void;
 }) {
   const length = reasonLength(value);
@@ -48,7 +48,7 @@ function TextField({
       {(control) => (
         <Textarea
           {...control}
-          autoFocus={autoFocus}
+          ref={inputRef}
           value={value}
           readOnly={pending}
           aria-readonly={pending || undefined}
@@ -71,6 +71,8 @@ export default function SubmitToTeamLeadDialog({
   const t = useTranslations('applications.pipeline.submit');
   const tMeet = useTranslations('applications.pipeline.meet');
   const meetId = useId();
+  const meetRef = useRef<HTMLInputElement>(null);
+  const notesRef = useRef<HTMLTextAreaElement>(null);
   const notesId = useId();
   const summaryId = useId();
   const [meetUrl, setMeetUrl] = useState('');
@@ -117,6 +119,7 @@ export default function SubmitToTeamLeadDialog({
       clampDescription
       consequence={[t('consequenceStage'), t('consequenceRemind')]}
       confirmLabel={t('confirm')}
+      initialFocus={meetFirst ? meetRef : notesRef}
       pending={pending}
       error={
         failure && failure !== 'meetRequired' ? (
@@ -146,7 +149,7 @@ export default function SubmitToTeamLeadDialog({
         hint={application.meetLinkStored ? t('meetStored') : undefined}
         value={meetUrl}
         readOnly={pending}
-        autoFocus={meetFirst}
+        inputRef={meetRef}
         serverError={failure === 'meetRequired' ? t('meetRequired') : null}
         onChange={setMeetUrl}
       />
@@ -157,7 +160,7 @@ export default function SubmitToTeamLeadDialog({
         max={APPLICATION_SCREENING_TEXT_MAX}
         hint={t('visibility')}
         pending={pending}
-        autoFocus={!meetFirst}
+        inputRef={notesRef}
         onChange={setNotes}
       />
       <TextField

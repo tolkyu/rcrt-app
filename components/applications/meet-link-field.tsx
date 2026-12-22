@@ -2,7 +2,7 @@
 
 import { ExternalLink } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { MEET_URL_PATTERN } from '@/lib/interview-options';
@@ -20,7 +20,7 @@ export function MeetLinkField({
   required = false,
   readOnly = false,
   serverError,
-  autoFocus = false,
+  inputRef,
 }: {
   id: string;
   label: string;
@@ -30,7 +30,7 @@ export function MeetLinkField({
   required?: boolean;
   readOnly?: boolean;
   serverError?: string | null;
-  autoFocus?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
 }) {
   const t = useTranslations('applications.pipeline.meet');
   const [touched, setTouched] = useState(false);
@@ -54,7 +54,7 @@ export function MeetLinkField({
             inputMode="url"
             autoComplete="off"
             spellCheck={false}
-            autoFocus={autoFocus}
+            ref={inputRef}
             value={value}
             readOnly={readOnly}
             aria-readonly={readOnly || undefined}

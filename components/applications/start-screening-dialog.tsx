@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
@@ -28,6 +28,7 @@ export default function StartScreeningDialog({
   const tMeet = useTranslations('applications.pipeline.meet');
   const timeId = useId();
   const meetId = useId();
+  const timeRef = useRef<HTMLInputElement>(null);
   const [scheduled, setScheduled] = useState(() =>
     nextFullHourInput(new Date()),
   );
@@ -60,6 +61,7 @@ export default function StartScreeningDialog({
       clampDescription
       consequence={[t('consequenceStage'), t('consequenceHistory')]}
       confirmLabel={t('confirm')}
+      initialFocus={timeRef}
       pending={pending}
       error={failure ? <PipelineError failure={failure} /> : null}
       confirmBlocked={blocker !== null}
@@ -86,6 +88,7 @@ export default function StartScreeningDialog({
         {(control) => (
           <Input
             {...control}
+            ref={timeRef}
             type="datetime-local"
             value={scheduled}
             readOnly={pending}
