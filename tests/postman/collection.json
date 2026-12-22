@@ -56993,9 +56993,9 @@
           ]
         },
         {
-          "name": "moveApplicationBack — an unknown application is 404 for the Head Recruiter",
+          "name": "moveApplicationBack — an unknown application is 404 for the Admin",
           "request": {
-            "name": "moveApplicationBack — an unknown application is 404 for the Head Recruiter",
+            "name": "moveApplicationBack — an unknown application is 404 for the Admin",
             "description": {},
             "url": {
               "path": ["applications", ":applicationId", "move-back"],
@@ -57028,11 +57028,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token_head_recruiter_gambling}}",
-                  "type": "string"
-                }
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
               ]
             },
             "body": {
@@ -57095,11 +57091,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token_head_recruiter_gambling}}",
-                  "type": "string"
-                }
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
               ]
             },
             "body": {
@@ -57162,11 +57154,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token_head_recruiter_gambling}}",
-                  "type": "string"
-                }
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
               ]
             },
             "body": {
@@ -57229,11 +57217,7 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{token_head_recruiter_gambling}}",
-                  "type": "string"
-                }
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
               ]
             },
             "body": {
