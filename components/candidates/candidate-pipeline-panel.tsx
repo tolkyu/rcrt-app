@@ -1,9 +1,8 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
 import { Link2Off } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { lazy, Suspense, useEffect, useId, useState } from 'react';
+import { lazy, Suspense, useId } from 'react';
 import { Button } from '@/components/ui/button';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import { StickyActionBar } from '@/components/ui/sticky-action-bar';
@@ -14,12 +13,6 @@ import {
   UNDO_DAYS,
   type PipelineKind,
 } from '@/lib/application-pipeline';
-import {
-  UNDO_VISIBLE_MS,
-  useUndoBusy,
-  useUndoReject,
-} from '@/components/applications/use-undo-reject';
-import { refreshApplicationCaches } from '@/lib/application-refresh';
 import { DATE_ONLY } from '@/lib/format';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import { cn } from '@/lib/utils';
@@ -27,6 +20,9 @@ import { CandidateCloseActions } from './candidate-close-actions';
 import type { PipelineMenuItem } from './candidate-pipeline-menu';
 
 const CandidatePipelineMenu = lazy(() => import('./candidate-pipeline-menu'));
+const CandidatePipelineQuickUndo = lazy(
+  () => import('./candidate-pipeline-undo'),
+);
 const CandidatePipelineBlocked = lazy(
   () => import('./candidate-pipeline-blocked'),
 );
@@ -124,29 +120,6 @@ const PIPELINE_STAGES: readonly Application['stage'][] = [
   'SUBMITTED_TO_TL',
 ];
 
-const windowLeft = (closedAt: string | null) =>
-  Date.parse(closedAt ?? '') + UNDO_VISIBLE_MS - Date.now();
-
-function useWindowOpen(
-  closedAt: string | null,
-  enabled: boolean,
-  refresh: () => void,
-) {
-  const [endedFor, setEndedFor] = useState<string | null>(null);
-  useEffect(() => {
-    if (!enabled || !closedAt) return;
-    const timer = setTimeout(
-      () => {
-        setEndedFor(closedAt);
-        refresh();
-      },
-      Math.max(windowLeft(closedAt), 0),
-    );
-    return () => clearTimeout(timer);
-  }, [closedAt, enabled, refresh]);
-  return enabled && endedFor !== closedAt && windowLeft(closedAt) > 0;
-}
-
 export function CandidatePipelinePanel({
   candidateId,
   application,
@@ -164,16 +137,7 @@ export function CandidatePipelinePanel({
 }) {
   const t = useTranslations('applications.pipeline');
   const statusId = useId();
-  const undoReject = useUndoReject();
-  const undoBusy = useUndoBusy(application.id);
-  const queryClient = useQueryClient();
-  const vacancyId = application.vacancy.id;
   const undoAction = hasAction(application, 'UNDO_REJECT');
-  const quickUndo = useWindowOpen(
-    application.closedAt,
-    undoAction?.undoWindow === '5S',
-    () => refreshApplicationCaches(queryClient, candidateId, vacancyId),
-  );
   const start = hasAction(application, 'START_SCREENING');
   const submit = hasAction(application, 'SUBMIT_TO_TL');
   const accept = hasAction(application, 'TL_ACCEPT');
@@ -296,25 +260,15 @@ export function CandidatePipelinePanel({
             onSelect={onClose}
           />
         </div>
-        {undoAction?.undoWindow === '5S' && quickUndo && (
-          <Button
-            data-card-action="undo"
-            type="button"
-            variant="outline"
-            className="h-11"
-            disabled={undoBusy}
-            aria-busy={undoBusy || undefined}
-            onClick={() =>
-              undoReject.undo({
-                candidateId,
-                applicationId: application.id,
-                vacancyId: application.vacancy.id,
-                version: application.version,
-              })
-            }
-          >
-            {t('actions.undoNow')}
-          </Button>
+        {undoAction?.undoWindow === '5S' && (
+          <LoadBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <CandidatePipelineQuickUndo
+                candidateId={candidateId}
+                application={application}
+              />
+            </Suspense>
+          </LoadBoundary>
         )}
         {undoAction?.undoWindow === '7D' && (
           <Button
