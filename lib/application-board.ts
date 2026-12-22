@@ -72,7 +72,6 @@ export function boardApiSearch(
   return search.toString();
 }
 
-/** First stage of the viewer's read scope: Team Lead sees from «У тімліда», HR from the polygraph, everyone else all columns. */
 export function visibleBoardStages(
   grants: Me['grants'],
 ): readonly BoardStage[] {
@@ -148,7 +147,6 @@ export type DropVerdict =
   | { readonly allowed: true; readonly move: BoardMove }
   | { readonly allowed: false; readonly reason: DropReason | null };
 
-/** Allowed only when the server listed the action; the reason merely explains a refusal. */
 export function dropVerdict(card: BoardCard, target: BoardStage): DropVerdict {
   const move = cardMoves(card).find((item) => item.to === target);
   if (move) return { allowed: true, move };
@@ -204,7 +202,6 @@ export function appendColumnPage(
   });
 }
 
-/** Moves one card to the head of its new column after a confirmed write; the refetch that follows supplies the final actions. */
 export function moveCardInBoard(
   board: ApplicationBoard,
   applicationId: string,
@@ -252,7 +249,6 @@ export const sortVerticals = <T extends { readonly name: string }>(
 ): readonly T[] =>
   [...verticals].sort((a, b) => a.name.localeCompare(b.name, 'uk'));
 
-/** URL first, then the last used vertical, then the first by name; a stale id never wins. */
 export function resolveBoardVertical(
   verticals: readonly { readonly id: string; readonly name: string }[],
   preferred: readonly (string | null | undefined)[],
@@ -293,5 +289,31 @@ export function removeCardFromBoard(
         ? column
         : { ...column, count: Math.max(column.count - 1, 0), items };
     }),
+  };
+}
+
+export type MenuTarget =
+  | { readonly stage: BoardStage; readonly move: BoardMove }
+  | { readonly stage: BoardStage; readonly reason: DropReason };
+
+export interface CardMenuPlan {
+  readonly targets: readonly MenuTarget[];
+  readonly closes: readonly CloseKind[];
+  readonly usable: boolean;
+}
+
+export function cardMenuPlan(card: BoardCard): CardMenuPlan {
+  const targets = BOARD_BUILT_STAGES.filter(
+    (stage) => stage !== card.stage,
+  ).flatMap((stage): MenuTarget[] => {
+    const verdict = dropVerdict(card, stage);
+    if (verdict.allowed) return [{ stage, move: verdict.move }];
+    return verdict.reason ? [{ stage, reason: verdict.reason }] : [];
+  });
+  const closes = cardCloseKinds(card);
+  return {
+    targets,
+    closes,
+    usable: closes.length > 0 || targets.some((target) => 'move' in target),
   };
 }

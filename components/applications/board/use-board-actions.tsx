@@ -86,6 +86,7 @@ export function useBoardActions(
   const alive = useRef(true);
   const counter = useRef(0);
   const completed = useRef(false);
+  const busy = useRef(false);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -99,7 +100,7 @@ export function useBoardActions(
       .catch(() => undefined);
   }, [client]);
 
-  const open = useCallback<OpenBoardAction>(
+  const load = useCallback<OpenBoardAction>(
     async (opening, wanted = () => true) => {
       let detail: ApplicationDetail;
       try {
@@ -133,6 +134,19 @@ export function useBoardActions(
       return true;
     },
     [client, refresh, t, tBoard],
+  );
+
+  const open = useCallback<OpenBoardAction>(
+    async (opening, wanted = () => true) => {
+      if (busy.current) return false;
+      busy.current = true;
+      try {
+        return await load(opening, wanted);
+      } finally {
+        busy.current = false;
+      }
+    },
+    [load],
   );
 
   const key = queryKeys.applicationBoard(filters);

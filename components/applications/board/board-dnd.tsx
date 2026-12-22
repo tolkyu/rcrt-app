@@ -58,7 +58,6 @@ const EVENTS = { onMouseDown: 'mousedown', onKeyDown: 'keydown' } as const;
 const collision: CollisionDetection = (args) =>
   args.pointerCoordinates ? pointerWithin(args) : rectIntersection(args);
 
-/** Arrow keys hop between whole columns instead of nudging the card by pixels. */
 const columnHop: KeyboardCoordinateGetter = (
   event,
   { context: { droppableRects, droppableContainers, collisionRect } },

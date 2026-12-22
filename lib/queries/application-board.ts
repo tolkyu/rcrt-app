@@ -28,7 +28,6 @@ export const requestBoardColumn = (
     },
   );
 
-/** A refetch keeps the pages a user already opened, so «Показати ще» is not undone by a refresh. */
 async function restoreOpenedPages(
   filters: BoardFilters,
   fresh: ApplicationBoard,

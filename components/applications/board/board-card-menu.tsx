@@ -8,11 +8,7 @@ import {
   type RowMenuHandle,
 } from '@/components/ui/row-actions-menu';
 import { RowActionsSheet } from '@/components/ui/row-actions-sheet';
-import {
-  BOARD_BUILT_STAGES,
-  cardCloseKinds,
-  dropVerdict,
-} from '@/lib/application-board';
+import { cardMenuPlan } from '@/lib/application-board';
 import type { BoardCard } from '@/lib/schemas/application-board';
 import type { OpenBoardAction } from './board-types';
 
@@ -43,33 +39,28 @@ export default function BoardCardMenu({
         });
     };
 
-  const moves: RowAction[] = BOARD_BUILT_STAGES.filter(
-    (stage) => stage !== card.stage,
-  ).flatMap((stage): RowAction[] => {
-    const verdict = dropVerdict(card, stage);
-    const id = `move-${stage}`;
-    if (verdict.allowed)
-      return [
-        {
-          id,
-          label: tStages(stage),
-          pending: pending === id,
-          onSelect: run(id, (wanted) =>
-            onOpen({ kind: verdict.move.kind, card, ghost: false }, wanted),
-          ),
-        },
-      ];
-    if (!verdict.reason) return [];
-    return [
-      {
+  const plan = cardMenuPlan(card);
+  if (!plan.usable) return null;
+  const moves = plan.targets.map((target): RowAction => {
+    const id = `move-${target.stage}`;
+    if (!('move' in target))
+      return {
         id,
-        label: tStages(stage),
-        disabledReason: t(`drop.${verdict.reason}`),
+        label: tStages(target.stage),
+        disabledReason: t(`drop.${target.reason}`),
         onSelect: () => undefined,
-      },
-    ];
+      };
+    const { move } = target;
+    return {
+      id,
+      label: tStages(target.stage),
+      pending: pending === id,
+      onSelect: run(id, (wanted) =>
+        onOpen({ kind: move.kind, card, ghost: false }, wanted),
+      ),
+    };
   });
-  const closes: RowAction[] = cardCloseKinds(card).map((kind) => ({
+  const closes = plan.closes.map((kind): RowAction => ({
     id: kind,
     label: tClose(kind),
     destructive: true,
@@ -79,7 +70,6 @@ export default function BoardCardMenu({
     ),
   }));
   const actions = [...moves, ...closes];
-  if (!actions.some((action) => !action.disabledReason)) return null;
   const label = t('menu.triggerFor', { name });
   return (
     <>
