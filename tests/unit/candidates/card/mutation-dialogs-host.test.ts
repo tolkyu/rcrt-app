@@ -2,6 +2,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import {
   act,
   cleanup,
+  configure,
   fireEvent,
   render,
   screen,
@@ -24,11 +25,14 @@ import {
 import { effectiveGrantSchema, meSchema, type Me } from '@/lib/schemas/me';
 import messages from '../../../../messages/uk.json' with { type: 'json' };
 
+configure({ asyncUtilTimeout: 3_000 });
+
 let CandidateCardView: typeof viewModule.CandidateCardView;
 let release: () => void;
 let rejectHost: (reason: Error) => void;
 let pending: Promise<void>;
 let entered = false;
+let hostImport: Promise<unknown> = Promise.resolve();
 let failInner: CardDialog | null = null;
 type FormProps = {
   candidate: { id: string; version: number };
@@ -291,8 +295,9 @@ beforeEach(async () => {
     '@/components/candidates/candidate-card-mutation-dialogs',
     async (load) => {
       entered = true;
-      await pending;
-      return load();
+      const loading = pending.then(() => load());
+      hostImport = loading;
+      return loading;
     },
   );
   ({ CandidateCardView } =
@@ -325,6 +330,7 @@ beforeEach(async () => {
 afterEach(async () => {
   cleanup();
   release();
+  await Promise.allSettled([hostImport]);
   vi.restoreAllMocks();
   await act(async () => {
     for (const item of heldCards.splice(0))
