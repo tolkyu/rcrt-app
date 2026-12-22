@@ -283,6 +283,25 @@ test.describe('recruiter board [D138, UI-01, UI-05, UI-07]', () => {
     await expect(cardOf(page, item)).toHaveCount(0);
   });
 
+  test('closes the dialog with the approved toast when the submit is stale', async ({
+    page,
+  }, info) => {
+    const item = await seed(info, 'запізнення дошки');
+    await page.route(`**${REALTIME_SESSION_PATH}`, (route) => route.abort());
+    await openBoard(page);
+    await chooseMenu(page, item, stages.IN_WORK);
+    await expect(
+      dialogOf(page).getByRole('button', { name: copy.start.confirm }),
+    ).toBeVisible();
+    await bumpVersion(RECRUITER, item.applicationId);
+    await dialogOf(page)
+      .getByRole('button', { name: copy.start.confirm })
+      .click();
+    await expect(toast(page, board.staleToast)).toBeVisible();
+    await expect(dialogOf(page)).toHaveCount(0);
+    await expect(cardOf(page, item)).toHaveCount(0);
+  });
+
   test('keeps the filters in the URL', async ({ page }, info) => {
     const item = await seed(info, 'фільтр дошки');
     await openBoard(page, '/candidates/board');

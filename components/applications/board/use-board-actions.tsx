@@ -179,6 +179,12 @@ export function useBoardActions(
     focusBoardCard(current.opening.card.id, target);
   };
 
+  const retired = () => {
+    close();
+    toast.error(tBoard('staleToast'));
+    refresh();
+  };
+
   let dialog: ReactNode = null;
   if (active) {
     const { opening, detail, token } = active;
@@ -200,6 +206,7 @@ export function useBoardActions(
             capture={capture}
             onClose={close}
             onClosed={() => finish(active)}
+            onRetired={retired}
             onCloseAutoFocus={autoFocus(active)}
           />
         ) : (
@@ -213,6 +220,7 @@ export function useBoardActions(
             capture={capture}
             onClose={close}
             onDone={() => finish(active)}
+            onRetired={retired}
             onCloseAutoFocus={autoFocus(active)}
           />
         )}
