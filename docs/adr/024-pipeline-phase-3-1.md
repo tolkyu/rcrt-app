@@ -179,10 +179,10 @@ Reuse `claimIdempotencyKey` (`user + operation + key`, TTL as Phase 2). Operatio
 - Grants per row: `tlDecisionGrants` plus `can(reject.undo)`; `canUndoClose` is a function of those grants, so own vs on-behalf comes from the row, never from the first matching grant. The write scope is `tlDecisionWhere OR reject.undo`.
 - Restores `closed_from_stage`; clears `closed_*`, `tl_rejected_at`, `handover_*`; clears `tl_decided_at/by` only when the close was a decline (`tl_rejected_at` set), so an accepted decision survives the undo of a recruiter reject. A restored `SUBMITTED_TO_TL` row gets `team_lead_id` of the vacancy now (D196 rule 3) and, while `tl_decision = PENDING`, `tl_remind_on/tl_escalate_on` = undo day +2/+4 working days (rule 4).
 - The screening that the reject cancelled (`cancelled_at = closed_at`) returns to `SCHEDULED` with its Meet link (rule 1). `application.handover_revoked` is written when `handover_at` was set.
-- Vacancy `CANCELLED` or deleted: 409 `VACANCY_NOT_OPEN`; `OPEN`, `ON_HOLD`, `FILLED` allowed (rule 2). Another active application of the candidate for the position: 409 `ACTIVE_APPLICATION_IN_GROUP` (rule 5). New refusal `VACANCY_HAS_NO_TEAM_LEAD` when a `SUBMITTED_TO_TL` restore finds no Team Lead on the vacancy (not in the owner rules; the application would have no decider).
+- Vacancy `CANCELLED` or deleted: 409 `VACANCY_NOT_OPEN`; `OPEN`, `ON_HOLD`, `FILLED` allowed (rule 2). Another active application of the candidate for the position: 409 `ACTIVE_APPLICATION_IN_GROUP` (rule 5). New refusal `VACANCY_HAS_NO_TEAM_LEAD` when a `SUBMITTED_TO_TL` restore finds no Team Lead on the vacancy (the application would have no decider); approved by the owner in D197 (2026-12-22).
 - A system reason (`offered_in_form = false`) is `UNDO_NOT_AVAILABLE`. A caller who is neither the decider nor holds `reject.undo` gets 403; the loser of a race with the decider path can see 403 instead of `STALE_STATE` because the application is no longer closed.
 - D196 item 8: `tlSummary` max 500 (`APPLICATION_TL_SUMMARY_MAX`), `screeningNotes` stay 2000.
-- Copy keys: `applications.pipeline.undoErrors.{inGroup,expired,passedOn}`.
+- Copy keys: `applications.pipeline.undoErrors.{inGroup,expired,passedOn,noTeamLead,vacancyClosed,notAvailable}` (last three: D197).
 
 ## 6. The 5-second undo (D179, D181)
 
