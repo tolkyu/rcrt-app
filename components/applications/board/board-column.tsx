@@ -34,8 +34,7 @@ export function useColumnCount() {
       : format.number(column.count);
 }
 
-const isOverCap = (column: BoardColumn) =>
-  column.countCapped || column.count >= BOARD_COUNT_CAP;
+const isOverCap = (column: BoardColumn) => column.countCapped;
 
 export function BoardColumnView({
   column,

@@ -79,16 +79,16 @@ export function boardStatement(args: BoardRead): SQL {
     args.filters.vacancyId
       ? eq(application.vacancyId, args.filters.vacancyId)
       : undefined,
-    args.filters.mine ? eq(application.ownerId, args.userId) : undefined,
     sql`exists (select 1 from ${candidate} where ${candidate.id} = ${application.candidateId} and ${isNull(candidate.deletedAt)} and ${isNull(candidate.mergedIntoId)} and ${candidate.verticalId} = ${application.verticalId})`,
     sql`exists (select 1 from ${vacancy} where ${vacancy.id} = ${application.vacancyId} and ${isNull(vacancy.deletedAt)} and ${vacancy.openedAt} is not null)`,
   );
-  const arms = args.ownArms
-    ? [
-        sql`${application.ownerId} = ${args.userId}`,
-        sql`${application.sourcerId} = ${args.userId} and ${application.ownerId} <> ${args.userId}`,
-      ]
-    : [sql`true`];
+  const arms =
+    args.ownArms || args.filters.mine
+      ? [
+          sql`${application.ownerId} = ${args.userId}`,
+          sql`${application.sourcerId} = ${args.userId} and ${application.ownerId} <> ${args.userId}`,
+        ]
+      : [sql`true`];
   const position = args.cursor
     ? sql`and (${application.stageEnteredAt}, ${application.id}) < (${args.cursor.lastActivityAt}::timestamptz, ${args.cursor.id}::uuid)`
     : sql``;

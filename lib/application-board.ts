@@ -142,12 +142,7 @@ export const isDecisionCard = (card: BoardCard) =>
   cardDecisions(card).length > 0;
 
 export type DropReason =
-  | 'notAdjacent'
-  | 'back'
-  | 'builtLater'
-  | 'teamLead'
-  | 'otherOwner'
-  | keyof typeof BLOCK_TEXT;
+  'notAdjacent' | 'back' | 'builtLater' | 'teamLead' | keyof typeof BLOCK_TEXT;
 
 export type DropVerdict =
   | { readonly allowed: true; readonly move: BoardMove }
@@ -163,8 +158,8 @@ function blockedReason(card: BoardCard, stage: BoardStage): DropReason | null {
   const blocked = card.blocked.find(
     (item) => item.action === FORWARD_ACTION[stage],
   );
-  if (!blocked) return null;
-  return blocked.reason === 'OTHER_OWNER' ? 'otherOwner' : blocked.reason;
+  if (!blocked || blocked.reason === 'OTHER_OWNER') return null;
+  return blocked.reason;
 }
 
 export function dropVerdict(card: BoardCard, target: BoardStage): DropVerdict {
@@ -182,15 +177,6 @@ export function dropVerdict(card: BoardCard, target: BoardStage): DropVerdict {
 }
 
 export const movableCard = (card: BoardCard) => cardMoves(card).length > 0;
-
-export function countText(
-  count: number,
-  capped: boolean,
-  format: (value: number) => string,
-  over: string,
-): string {
-  return capped || count > BOARD_COUNT_CAP ? over : format(count);
-}
 
 const replaceColumn = (
   board: ApplicationBoard,
@@ -247,6 +233,8 @@ export function moveCardInBoard(
           count: left
             ? column.count
             : Math.min(column.count + 1, BOARD_COUNT_CAP),
+          countCapped:
+            column.countCapped || (!left && column.count >= BOARD_COUNT_CAP),
           items: [moved, ...without],
         };
       return left

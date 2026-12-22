@@ -249,15 +249,6 @@ describe('dropVerdict', () => {
       'VACANCY_CLOSED',
     ],
     [
-      'NEW to IN_WORK, other recruiter',
-      card({
-        isOwner: false,
-        blocked: [{ action: 'START_SCREENING', reason: 'OTHER_OWNER' }],
-      }),
-      'IN_WORK',
-      'otherOwner',
-    ],
-    [
       'IN_WORK to SUBMITTED without a Team Lead',
       card({
         stage: 'IN_WORK',

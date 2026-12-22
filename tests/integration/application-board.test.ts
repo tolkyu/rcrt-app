@@ -156,12 +156,14 @@ describe('board role scope and VIS-02 counts', () => {
       context('recruiter1.gambling@demo'),
       query({ mine: 'true' }),
     );
+    const own = idsSchema.parse(
+      await db.admin`select id, stage from app.application where deleted_at is null and vertical_id = ${G} and stage = any(${ACTIVE_APPLICATION_STAGES}::text[]) and (owner_id = ${user('recruiter1.gambling@demo')} or sourcer_id = ${user('recruiter1.gambling@demo')})`,
+    );
     expect(
-      rowsOf(mine).every(
-        (card) =>
-          card.isOwner && card.owner.id === user('recruiter1.gambling@demo'),
-      ),
-    ).toBe(true);
+      rowsOf(mine)
+        .map((card) => card.id)
+        .sort(),
+    ).toEqual(own.map((row) => row.id).sort());
     const foreign = await listApplicationBoard(
       context('admin@demo'),
       query({ vacancyId: demoVacancyId('crypto-trader-open') }),
@@ -171,6 +173,29 @@ describe('board role scope and VIS-02 counts', () => {
         (column) => column.count === 0 && column.items.length === 0,
       ),
     ).toBe(true);
+  });
+  it('keeps a sourced card of another owner under mine and drops unrelated cards', async () => {
+    const head = user('head.recruiter.gambling@demo');
+    const rows = idsSchema.parse(
+      await db.admin`select id, stage from app.application where deleted_at is null and vertical_id = ${G} and stage = 'NEW' and owner_id <> ${head} and sourcer_id <> ${head} order by id limit 2`,
+    );
+    const [sourced, unrelated] = rows;
+    if (!sourced || !unrelated) throw new Error('Expected two foreign cards');
+    const [before] =
+      await db.admin`select sourcer_id from app.application where id = ${sourced.id}`;
+    await db.admin`update app.application set sourcer_id = ${head} where id = ${sourced.id}`;
+    try {
+      const ids = rowsOf(
+        await listApplicationBoard(
+          context('head.recruiter.gambling@demo'),
+          query({ mine: 'true' }),
+        ),
+      ).map((card) => card.id);
+      expect(ids).toContain(sourced.id);
+      expect(ids).not.toContain(unrelated.id);
+    } finally {
+      await db.admin`update app.application set sourcer_id = ${String(before?.sourcer_id)} where id = ${sourced.id}`;
+    }
   });
   it('runs one database statement for all columns including per-row actions', async () => {
     const captured: string[] = [];
@@ -497,6 +522,36 @@ describe('board card facts per role', () => {
       });
     },
   );
+
+  it('pins the screening time and Team Lead name of a moved-back card for Team Lead and HR', async () => {
+    await db.admin`update app.application set max_stage_reached = 5, team_lead_id = ${user('vasyl.tl@demo')} where id = ${inWork}`;
+    try {
+      const lead = (await cardsFor('vasyl.tl@demo')).get(inWork);
+      expect(lead).toMatchObject({
+        screeningAt: SCHEDULED,
+        teamLeadName: null,
+        blocked: [],
+      });
+      const hr = (await cardsFor('hr@demo')).get(inWork);
+      expect(hr).toMatchObject({
+        screeningAt: null,
+        teamLeadName: null,
+        blocked: [],
+      });
+    } finally {
+      await db.admin`update app.application set max_stage_reached = 2, team_lead_id = null where id = ${inWork}`;
+    }
+  });
+
+  it('gives no other-owner reason on the board to a sourcer who cannot move the card', async () => {
+    await db.admin`update app.application set sourcer_id = ${user('recruiter2.gambling@demo')} where id = ${fresh}`;
+    try {
+      const card = (await cardsFor('recruiter2.gambling@demo')).get(fresh);
+      expect(card).toMatchObject({ actions: [], blocked: [] });
+    } finally {
+      await db.admin`update app.application set sourcer_id = ${user(recruiter)} where id = ${fresh}`;
+    }
+  });
 
   it('explains an on-hold vacancy with the same reason the card uses', async () => {
     await setVacancy('ON_HOLD', user('vasyl.tl@demo'));
