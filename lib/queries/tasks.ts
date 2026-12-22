@@ -5,7 +5,7 @@ import { retryServerErrors } from './vacancy-detail';
 
 export const myTasksQuery = () =>
   queryOptions({
-    queryKey: queryKeys.myTasks(),
+    queryKey: queryKeys.tasksMe(),
     retry: retryServerErrors,
     queryFn: ({ signal }) =>
       apiRequest('/me/tasks', {

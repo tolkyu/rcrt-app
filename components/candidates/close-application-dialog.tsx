@@ -106,6 +106,7 @@ export default function CloseApplicationDialog({
       { queryKey: queryKeys.vacancy(vacancyId), exact: true },
       { queryKey: queryKeys.vacanciesAll() },
       { queryKey: queryKeys.dashboardKpi() },
+      { queryKey: queryKeys.tasksMe() },
       { queryKey: queryKeys.globalSearchAll() },
     ];
     for (const target of targets)
