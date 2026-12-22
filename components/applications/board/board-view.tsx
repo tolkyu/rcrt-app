@@ -21,7 +21,6 @@ import { ApiError } from '@/lib/api-client';
 import {
   boardUrlSearch,
   canFilterMine,
-  findBoardCard,
   formatBoardVacancyNumber,
   parseBoardUrl,
   sortVerticals,

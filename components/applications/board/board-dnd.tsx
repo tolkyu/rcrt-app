@@ -91,7 +91,9 @@ function DraggableAttach({ id }: { id: string }) {
   const { setNodeRef, setActivatorNodeRef, listeners, attributes } =
     useDraggable({ id });
   const latest = useRef(listeners);
-  latest.current = listeners;
+  useEffect(() => {
+    latest.current = listeners;
+  });
   const describedBy = attributes['aria-describedby'];
   const roleDescription = attributes['aria-roledescription'];
   useEffect(() => {

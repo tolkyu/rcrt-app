@@ -7,7 +7,6 @@ import {
   useRef,
   useState,
   type ComponentType,
-  type FocusEvent,
   type PointerEvent,
   type ReactNode,
 } from 'react';
@@ -50,8 +49,6 @@ export function useBoardDnd({
   const [Dnd, setDnd] = useState<ComponentType<BoardDndProps> | null>(null);
   const [drag, setDrag] = useState<BoardDragState | null>(null);
   const requested = useRef(false);
-  const latest = useRef(board);
-  latest.current = board;
 
   const request = useCallback(() => {
     if (requested.current || coarse()) return;
@@ -70,11 +67,11 @@ export function useBoardDnd({
     onPointerDownCapture: (event: PointerEvent<HTMLElement>) => {
       if (event.pointerType !== 'touch') request();
     },
-    onFocusCapture: (_event: FocusEvent<HTMLElement>) => request(),
+    onFocusCapture: request,
   };
 
   const labels = useMemo<BoardDndLabels>(() => {
-    const card = (id: string) => findBoardCard(latest.current, id);
+    const card = (id: string) => findBoardCard(board, id);
     const nameOf = (value: BoardCard) =>
       value.candidate.fullName ?? t('card.unnamed');
     const action = (move: BoardMove) =>
@@ -124,7 +121,7 @@ export function useBoardDnd({
       },
       cancel,
     };
-  }, [t, tStages, tActions, tMenu]);
+  }, [board, t, tStages, tActions, tMenu]);
 
   const dragged = drag ? findBoardCard(board, drag.cardId) : undefined;
   const dropFor = (stage: BoardStage): ColumnDrop => {
@@ -148,7 +145,7 @@ export function useBoardDnd({
       labels={labels}
       activeId={drag?.cardId ?? null}
       overlay={(id) => {
-        const value = findBoardCard(latest.current, id);
+        const value = findBoardCard(board, id);
         return value ? (
           <div className="border-border bg-surface w-72 cursor-grabbing rounded-xl border p-3 shadow-lg">
             <BoardCardBody card={value} now={now} />
@@ -157,7 +154,7 @@ export function useBoardDnd({
       }}
       onState={setDrag}
       onDrop={(id, stage) => {
-        const value = findBoardCard(latest.current, id);
+        const value = findBoardCard(board, id);
         if (!value) return;
         const verdict = dropVerdict(value, stage);
         if (verdict.allowed) onDrop(value, verdict.move);

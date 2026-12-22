@@ -99,23 +99,23 @@ export function BoardCardView({
   const name = card.candidate.fullName ?? t('unnamed');
   const subState = subStateKey(card);
   const decisions = cardDecisions(card);
-  const onKeyDown = (event: KeyboardEvent<HTMLLIElement>) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLAnchorElement>) => {
+    const item = event.currentTarget.closest('li');
     if (
+      item &&
       event.key.toLowerCase() === 'm' &&
       !event.ctrlKey &&
       !event.metaKey &&
-      !event.altKey &&
-      event.target instanceof HTMLAnchorElement
+      !event.altKey
     ) {
       event.preventDefault();
-      openMenu(event.currentTarget);
+      openMenu(item);
     }
   };
   return (
     <li
       data-board-card={card.id}
       data-dragging={dragging || undefined}
-      onKeyDown={onKeyDown}
       className={cn(
         'border-border bg-surface relative flex min-h-24 flex-col rounded-xl border',
         dragging && 'opacity-50',
@@ -124,6 +124,7 @@ export function BoardCardView({
       <Link
         href={`/candidates/${card.candidate.id}?app=${card.id}`}
         data-board-link
+        onKeyDown={onKeyDown}
         aria-label={t('link', {
           name,
           vacancy: t('vacancy', {
