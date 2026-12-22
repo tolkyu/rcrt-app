@@ -4,7 +4,9 @@ import {
   HISTORY_EVENT_TYPES,
   historyTypes,
 } from '@/lib/candidate-history';
+import { STAGE_CHANGE_VIA } from '@/lib/application-actions';
 import { candidateHistoryEventSchema } from '@/lib/schemas/candidate-card';
+import { STAGE_CHANGE_VIA as SERVER_VIA } from '@/server/events';
 
 describe('history filters [STORY-CAND-04-2]', () => {
   it('«Усі» is the whole allowlist; the other filters take parts of it', () => {
@@ -12,6 +14,11 @@ describe('history filters [STORY-CAND-04-2]', () => {
     expect(historyTypes('stages', true)).toEqual([
       'application.created',
       'application.stage_changed',
+      'application.tl_accepted',
+      'application.handed_over',
+      'application.handover_revoked',
+      'interview.scheduled',
+      'interview.completed',
     ]);
     expect(historyTypes('fields', true)).toEqual([
       'candidate.updated',
@@ -43,6 +50,9 @@ describe('history filters [STORY-CAND-04-2]', () => {
     const data: Record<string, unknown> = {
       'application.created': { sourceType: 'DIRECT' },
       'application.stage_changed': { from: 'NEW', to: 'IN_WORK' },
+      'interview.scheduled': { kind: 'SCREENING' },
+      'interview.completed': { kind: 'SCREENING' },
+      'application.tl_accepted': { onBehalf: false },
       'candidate.updated': { fields: ['phone'] },
       'candidate.flag_set': { flag: 'FORMER_EMPLOYEE' },
       'candidate.flag_cleared': { flag: 'FORMER_EMPLOYEE' },
@@ -58,5 +68,48 @@ describe('history filters [STORY-CAND-04-2]', () => {
         }).success,
         type,
       ).toBe(true);
+  });
+
+  it('the stage-change via list is the one the event registry writes', () => {
+    expect([...STAGE_CHANGE_VIA]).toEqual([...SERVER_VIA]);
+  });
+
+  it('a stage change keeps via, onBehalf and window and drops unknown keys', () => {
+    const parsed = candidateHistoryEventSchema.parse({
+      id: '1',
+      occurredAt: '2026-11-14T09:00:00.000Z',
+      actor: null,
+      applicationId: null,
+      type: 'application.stage_changed',
+      data: {
+        from: 'SUBMITTED_TO_TL',
+        to: 'REJECTED',
+        via: 'TL_DECLINE',
+        onBehalf: true,
+        window: '5S',
+        comment: 'private',
+      },
+    });
+    expect(parsed).toMatchObject({
+      data: { via: 'TL_DECLINE', onBehalf: true, window: '5S' },
+    });
+    expect(JSON.stringify(parsed)).not.toContain('private');
+  });
+
+  it('rejects an unknown via or window', () => {
+    for (const data of [
+      { from: 'NEW', to: 'IN_WORK', via: 'OTHER' },
+      { from: 'NEW', to: 'IN_WORK', window: '1D' },
+    ])
+      expect(
+        candidateHistoryEventSchema.safeParse({
+          id: '1',
+          occurredAt: '2026-11-14T09:00:00.000Z',
+          actor: null,
+          applicationId: null,
+          type: 'application.stage_changed',
+          data,
+        }).success,
+      ).toBe(false);
   });
 });

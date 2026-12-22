@@ -9,7 +9,6 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import {
   ACTIVE_APPLICATION_STAGES,
@@ -206,8 +205,6 @@ export async function listCandidateVacancies(
   return z.array(optionVacancySchema).parse([...rows]);
 }
 
-export const CARD_APPLICATIONS_MAX = 100;
-
 export function candidateCardRowQuery(
   db: DbExecutor,
   candidateId: string,
@@ -281,48 +278,6 @@ export async function findCandidateCardRow(
 export type CandidateCardRow = NonNullable<
   Awaited<ReturnType<typeof findCandidateCardRow>>
 >;
-
-export function candidateCardApplicationsQuery(
-  db: DbExecutor,
-  candidateId: string,
-  scopes: CandidateCardScopes,
-) {
-  const owner = alias(appUser, 'application_owner');
-  return db
-    .select({
-      id: application.id,
-      version: application.version,
-      canReject: sql<boolean>`coalesce(${scopes.reject}, false)`,
-      canWithdraw: sql<boolean>`coalesce(${scopes.withdraw}, false)`,
-      stage: application.stage,
-      maxStageReached: application.maxStageReached,
-      stageEnteredAt: application.stageEnteredAt,
-      closedAt: application.closedAt,
-      lastActivityAt: application.lastActivityAt,
-      routedFromApplicationId: application.routedFromApplicationId,
-      probationDays: vacancy.probationDays,
-      vacancy: {
-        id: vacancy.id,
-        publicNo: vacancy.publicNo,
-        title: vacancy.title,
-      },
-      owner: {
-        id: owner.id,
-        fullName: owner.fullName,
-        isActive: owner.isActive,
-      },
-    })
-    .from(application)
-    .innerJoin(vacancy, eq(vacancy.id, application.vacancyId))
-    .innerJoin(owner, eq(owner.id, application.ownerId))
-    .where(and(eq(application.candidateId, candidateId), scopes.application))
-    .orderBy(
-      sql`${application.closedAt} is null desc`,
-      desc(application.stageEnteredAt),
-      desc(application.id),
-    )
-    .limit(CARD_APPLICATIONS_MAX);
-}
 
 export type NewCandidate = typeof candidate.$inferInsert;
 export type CandidateKeyKind = 'EMAIL' | 'PHONE' | 'TELEGRAM' | 'LINKEDIN';

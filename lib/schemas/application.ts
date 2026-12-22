@@ -105,6 +105,33 @@ export type WithdrawApplicationInput = z.output<
   typeof withdrawApplicationSchema
 >;
 
+export const moveApplicationBackSchema = z
+  .object({
+    expectedVersion,
+    comment: multilineReason(APPLICATION_CLOSE_COMMENT_MAX).meta({
+      description:
+        'Why the application goes back (T25); kept only in the purgeable side row of the event.',
+    }),
+  })
+  .strict()
+  .meta({ id: 'MoveApplicationBack' });
+export type MoveApplicationBackInput = z.output<
+  typeof moveApplicationBackSchema
+>;
+
+export const REJECTION_REASON_AUDIENCES = ['RECRUITER', 'TEAM_LEAD'] as const;
+
+export const rejectionReasonQuerySchema = z
+  .object({
+    audience: z.enum(REJECTION_REASON_AUDIENCES).optional().meta({
+      description:
+        'Who picks the reason. `RECRUITER` (default) needs the right to reject; `TEAM_LEAD` needs the Team Lead decision right, also on behalf of the Team Lead.',
+    }),
+  })
+  .strict()
+  .meta({ id: 'RejectionReasonQuery' });
+export type RejectionReasonQuery = z.output<typeof rejectionReasonQuerySchema>;
+
 export const APPLICATION_SCREENING_TEXT_MAX = 2000;
 
 const meetUrl = z.string().trim().regex(new RegExp(MEET_URL_PATTERN)).meta({
@@ -154,3 +181,29 @@ export const submitToTeamLeadSchema = z
   .strict()
   .meta({ id: 'SubmitToTeamLead' });
 export type SubmitToTeamLeadInput = z.output<typeof submitToTeamLeadSchema>;
+
+export const acceptByTeamLeadSchema = z
+  .object({ expectedVersion })
+  .strict()
+  .meta({ id: 'AcceptByTeamLead' });
+export type AcceptByTeamLeadInput = z.output<typeof acceptByTeamLeadSchema>;
+
+export const declineByTeamLeadSchema = z
+  .object({
+    expectedVersion,
+    reasonCode: z
+      .string()
+      .regex(/^[A-Z][A-Z0-9_]*$/)
+      .max(60)
+      .meta({
+        description:
+          'One of `TL_DECLINED_PROFILE`, `SALARY_MISMATCH`, `OTHER` (D194 Q4); `OTHER` requires a comment.',
+      }),
+    comment: closeComment.meta({
+      description:
+        'Free text of the decision; kept only in the purgeable side row of the event.',
+    }),
+  })
+  .strict()
+  .meta({ id: 'DeclineByTeamLead' });
+export type DeclineByTeamLeadInput = z.output<typeof declineByTeamLeadSchema>;

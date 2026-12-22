@@ -1,4 +1,4 @@
-import { or } from 'drizzle-orm';
+import { or, type SQL } from 'drizzle-orm';
 import { APPLICATION_STAGES } from '../../lib/candidate-options';
 import {
   idempotencyKeySchema,
@@ -7,6 +7,7 @@ import {
 import type { ApplicationDto } from '../../lib/schemas/application';
 import { writeAudit } from '../audit';
 import { hasAnyGrant, requirePermission } from '../authz/can';
+import type { AuthContext } from '../authz/context';
 import {
   applicationReadWhere,
   applicationWriteWhere,
@@ -20,7 +21,10 @@ import {
   type ApplicationState,
   type TransitionPlan,
 } from '../domain/pipeline/machine';
-import type { PipelineAction } from '../domain/pipeline/transitions';
+import type {
+  PipelineAction,
+  PipelinePermission,
+} from '../domain/pipeline/transitions';
 import { appendEvent, emitChange, type STAGE_CHANGE_VIA } from '../events';
 import {
   ConflictError,
@@ -71,6 +75,13 @@ export interface TransitionPreparation {
   readonly state: Partial<ApplicationState>;
 }
 
+export interface TransitionDetails {
+  readonly reasonCode?: string;
+  readonly onBehalf?: boolean;
+  readonly window?: '5S' | '7D';
+  readonly comment?: string;
+}
+
 export interface TransitionDefinition<
   B extends { readonly expectedVersion: number },
   P extends TransitionPreparation,
@@ -81,7 +92,15 @@ export interface TransitionDefinition<
     ApplicationWritePermission,
     ...ApplicationWritePermission[],
   ];
-  readonly via: (typeof STAGE_CHANGE_VIA)[number];
+  readonly via: (typeof STAGE_CHANGE_VIA)[number] | null;
+  readonly canUndoClose?: boolean;
+  readonly recomputesMaxStage?: boolean;
+  readonly writeWhere?: (auth: AuthContext) => SQL;
+  readonly grants?: (
+    auth: AuthContext,
+    locked: LockedApplication,
+  ) => ReadonlySet<PipelinePermission>;
+  readonly inPlaceAudit?: { readonly action: 'application.tl_accepted' };
   readonly body: B;
   readonly prepare: (
     tx: DbExecutor,
@@ -89,7 +108,8 @@ export interface TransitionDefinition<
     now: Date,
   ) => Promise<P>;
   readonly columns: (step: TransitionStep<P>) => ApplicationTransitionColumns;
-  readonly afterWrite: (
+  readonly details?: (step: TransitionStep<P>) => TransitionDetails;
+  readonly afterWrite?: (
     tx: DbExecutor,
     ctx: RequestContext,
     step: TransitionStep<P>,
@@ -154,11 +174,13 @@ export async function applyTransition<
     if (!vacancy) throw new NotFoundError();
     const locked = await lockApplicationForTransition(tx, applicationId, {
       read: readable,
-      write: or(
-        ...definition.permissions.map((code) =>
-          applicationWriteWhere(auth, code),
-        ),
-      )!,
+      write:
+        definition.writeWhere?.(auth) ??
+        or(
+          ...definition.permissions.map((code) =>
+            applicationWriteWhere(auth, code),
+          ),
+        )!,
     });
     if (!locked) throw new NotFoundError();
     if (
@@ -187,12 +209,14 @@ export async function applyTransition<
       definition.action,
       {
         actorId: ctx.auth.userId,
-        permissions: new Set(
-          definition.permissions.filter((code) => hasAnyGrant(auth, code)),
-        ),
+        permissions:
+          definition.grants?.(auth, locked) ??
+          new Set(
+            definition.permissions.filter((code) => hasAnyGrant(auth, code)),
+          ),
         clock: { now: () => now },
         undoPolicy: UNDO_POLICY,
-        canUndoClose: false,
+        canUndoClose: definition.canUndoClose ?? false,
       },
       definition.body.expectedVersion,
     );
@@ -205,31 +229,48 @@ export async function applyTransition<
       expectedVersion: definition.body.expectedVersion,
       from: locked.stage,
       to,
-      maxStageReached: Math.max(locked.maxStageReached, rank(to)),
+      maxStageReached: definition.recomputesMaxStage
+        ? rank(to)
+        : Math.max(locked.maxStageReached, rank(to)),
       columns: definition.columns(step),
       now,
     });
     if (!applied) throw new ConflictError('STALE_STATE');
     await moveStageCount(tx, locked.vacancyId, locked.stage, to);
     await touchCandidateActivity(tx, locked.candidateId, now);
-    await appendEvent(tx, ctx, {
-      type: 'application.stage_changed',
-      subjectType: 'application',
-      subjectId: locked.id,
-      verticalId: locked.verticalId,
-      vacancyId: locked.vacancyId,
-      candidateId: locked.candidateId,
-      applicationId: locked.id,
-      payload: { from: locked.stage, to, via: definition.via },
-    });
-    await definition.afterWrite(tx, ctx, step);
+    const { comment, reasonCode, onBehalf, window } =
+      definition.details?.(step) ?? {};
+    const facts = {
+      ...(definition.via ? { via: definition.via } : {}),
+      ...(reasonCode === undefined ? {} : { reasonCode }),
+      ...(onBehalf === undefined ? {} : { onBehalf }),
+      ...(window === undefined ? {} : { window }),
+    };
+    const stageChanged = to !== locked.stage;
+    if (stageChanged)
+      await appendEvent(tx, ctx, {
+        type: 'application.stage_changed',
+        subjectType: 'application',
+        subjectId: locked.id,
+        verticalId: locked.verticalId,
+        vacancyId: locked.vacancyId,
+        candidateId: locked.candidateId,
+        applicationId: locked.id,
+        payload: { from: locked.stage, to, ...facts },
+        pii: comment ? { comment } : null,
+      });
+    await definition.afterWrite?.(tx, ctx, step);
+    const audit = stageChanged
+      ? ({ action: 'application.stage_changed' } as const)
+      : definition.inPlaceAudit;
+    if (!audit) throw new Error('IN_PLACE_TRANSITION_WITHOUT_AUDIT');
     await writeAudit(tx, ctx, {
-      action: 'application.stage_changed',
+      action: audit.action,
       entityType: 'application',
       entityId: locked.id,
       candidateId: locked.candidateId,
       before: { stage: locked.stage, version: locked.version },
-      after: { stage: to, version: applied.version, via: definition.via },
+      after: { stage: to, version: applied.version, ...facts },
     });
     await emitChange(tx, ctx, {
       entityType: 'application',
