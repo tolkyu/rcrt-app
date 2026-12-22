@@ -147,7 +147,7 @@ export function BoardCardView({
       data-board-card={card.id}
       data-dragging={dragging || undefined}
       className={cn(
-        'border-border bg-surface has-[[data-board-link]:hover]:bg-surface-muted relative isolate flex min-h-24 flex-col rounded-xl border',
+        'border-border bg-surface has-[[data-board-link]:hover]:bg-surface-muted relative z-0 flex min-h-24 flex-col rounded-xl border',
         dragging && 'opacity-50',
       )}
     >
