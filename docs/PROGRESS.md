@@ -6,7 +6,7 @@
 - New index `application_tl_recorded_idx (team_lead_id, tl_decided_at DESC) WHERE deleted_at IS NULL AND tl_decided_by <> team_lead_id` (migration 0037): «Зафіксовано за вас» reads closed (declined) rows that IDX-01..03 do not cover. Plan test on the PERF-01 seed: no seq scan on `application`, each role under 40 ms.
 - Gaps: no personal tasks (Phase 5); reminders delivery (Phase 5).
 - Team Lead on a phone: «Відхилити» and «Прийняти» on `TL_DECISION` rows open the card dialogs, loaded lazily.
-- Gap: the candidate card route is 185.02 kB against the 185 kB limit (`main` plus S8 alone: 184.99 kB). The only difference is the webpack chunk map (+38 B): a second route now loads the S8 dialogs. S8 must free at least 40 B before the merge.
+- Sizes with the final S8 code: the candidate card route is 182.61 kB of 185 kB (S12 adds 38 B to the webpack chunk map), `/home` is 154.05 kB of 180 kB.
 
 ## Phase 3.1 merges - 2026-12-22
 
