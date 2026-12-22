@@ -146,6 +146,22 @@
             "items": { "$ref": "#/components/schemas/ApplicationAction" },
             "description": "Pipeline actions the caller may run on this application now, derived from the pipeline state machine (D179). Each one has its own endpoint."
           },
+          "blocked": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockedApplicationAction"
+            },
+            "description": "Actions that would be offered if the vacancy or the owner allowed them, with the reason; computed by the same state machine as `actions`."
+          },
+          "screeningAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data."
+          },
+          "teamLeadName": {
+            "type": ["string", "null"],
+            "description": "Team Lead who will decide (or decides now): the vacancy Team Lead at `IN_WORK`, the assigned one while the decision is pending; `null` otherwise."
+          },
           "screening": {
             "type": ["object", "null"],
             "properties": {
@@ -270,6 +286,25 @@
           }
         },
         "required": ["action", "to", "onBehalf", "undoWindow"]
+      },
+      "BlockedApplicationAction": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["START_SCREENING", "SUBMIT_TO_TL", "TL_ACCEPT"]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "VACANCY_ON_HOLD",
+              "VACANCY_CLOSED",
+              "NO_TEAM_LEAD",
+              "OTHER_OWNER"
+            ]
+          }
+        },
+        "required": ["action", "reason"]
       },
       "StartScreening": {
         "type": "object",
@@ -1030,6 +1065,22 @@
             "type": "array",
             "items": { "$ref": "#/components/schemas/ApplicationAction" },
             "description": "Pipeline actions the caller may run on this application now, derived from the pipeline state machine (D179). Each one has its own endpoint."
+          },
+          "blocked": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockedApplicationAction"
+            },
+            "description": "Actions that would be offered if the vacancy or the owner allowed them, with the reason; computed by the same state machine as `actions`."
+          },
+          "screeningAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data."
+          },
+          "teamLeadName": {
+            "type": ["string", "null"],
+            "description": "Team Lead who will decide (or decides now): the vacancy Team Lead at `IN_WORK`, the assigned one while the decision is pending; `null` otherwise."
           },
           "screening": {
             "type": ["object", "null"],

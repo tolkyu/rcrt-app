@@ -158,6 +158,7 @@ describe('GET /applications/{id} over HTTP [CAND-04, VIS-02]', () => {
       expect(Object.keys(body).sort()).toEqual(
         [
           'actions',
+          'blocked',
           'candidateId',
           'closedAt',
           'decidedAt',
@@ -170,6 +171,7 @@ describe('GET /applications/{id} over HTTP [CAND-04, VIS-02]', () => {
           'stage',
           'stageEnteredAt',
           'subState',
+          'teamLeadName',
           'vacancy',
           'version',
           'canReject',
