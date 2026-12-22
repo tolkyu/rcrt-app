@@ -92,6 +92,15 @@
 | Every message                     | Policy is `SELECT` for `authenticated` on `extension = 'broadcast'`; no INSERT, UPDATE or DELETE policy; presence is hidden                                                                                            |
 | CSP                               | `connect-src` gains the `ws(s)` origin of `SUPABASE_URL` only                                                                                                                                                          |
 
+| `mutationId` in the payload | Stays in vertical payloads. Own-echo suppression has no other source, so dropping it would refetch after every own write. Accepted risk: members of a vertical can link events that come from one tab; the id is random per tab and maps to no user |
+| Token route limit | `POST /api/v1/auth/realtime` allows 30 calls per user per 15 minutes (429 `RATE_LIMITED`) |
+| Bridge renewal | When renewal finds no session or no topics, the bridge closes the socket and stops renewing |
+
+Accepted limits (stale UI only, ids stay opaque; the refetch always passes scoped queries):
+
+- An open socket keeps receiving until its token expires (about one hour) after a role is revoked or the user logs out. The policy is checked at join, not per message.
+- A vertical role granted during a session is picked up only on the next page load, because the topic list is fixed at connect time.
+
 The migration installs the trigger and policy only when `realtime.send`, `realtime.messages`, `auth.uid()`, `auth.jwt()` and the `authenticated` role exist; plain PostgreSQL skips it.
 
 ### Invalidation map

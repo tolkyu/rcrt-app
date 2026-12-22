@@ -8248,6 +8248,14 @@
               }
             }
           },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected error",
             "content": {

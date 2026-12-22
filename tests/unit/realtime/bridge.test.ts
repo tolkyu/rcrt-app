@@ -159,6 +159,34 @@ describe('change feed bridge [ADR-007, PERF-03]', () => {
     stop();
   });
 
+  it.each([
+    ['session loss', null],
+    ['roles revoked', session({ topics: [] })],
+  ])(
+    'closes the connection and stops renewing after %s',
+    async (_name, next) => {
+      const load = vi
+        .fn<FeedDependencies['loadSession']>()
+        .mockResolvedValueOnce(
+          session({
+            expiresAt: new Date(NOW.getTime() + 120_000).toISOString(),
+          }),
+        )
+        .mockResolvedValue(next);
+      const h = harness({ loadSession: load });
+      const stop = startChangeFeed(h.deps);
+      await settle();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(h.connection.close).toHaveBeenCalledTimes(1);
+      expect(h.connection.setAccessToken).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(FEED_RETRY_MS * 3);
+      expect(load).toHaveBeenCalledTimes(2);
+      stop();
+      expect(h.connection.close).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('swaps the access token before the old one expires', async () => {
     const tokens = [
       session({ expiresAt: new Date(NOW.getTime() + 120_000).toISOString() }),

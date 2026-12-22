@@ -7,6 +7,7 @@ import type { AuthCookieStore } from '../../server/auth/cookies';
 import type { RequestContext } from '../../server/context/request-context';
 import * as schema from '../../server/db/schema';
 import type { AuthDependencies } from '../../server/services/auth/deps';
+import { AUTH_LIMITS } from '../../server/security/rate-limit';
 import { issueRealtimeSession } from '../../server/services/realtime-session';
 import {
   adminDb,
@@ -14,6 +15,7 @@ import {
   committedWorld,
   contextFor,
   now,
+  runtimeDb,
 } from '../support/committed-world';
 
 const SUPABASE_URL = 'https://project.supabase.co';
@@ -41,6 +43,7 @@ function harness(
   const discard = vi.fn();
   const cookies = { discard } as unknown as AuthCookieStore;
   const deps = {
+    rateLimitSecret: () => 'realtime-session-test-secret-0123456789',
     createClient: () =>
       ({ currentAccessToken: async () => token }) as unknown as AuthClient,
     verifyIdentity: async () =>
@@ -172,5 +175,26 @@ describe('POST /api/v1/auth/realtime service [DG-11, ADR-007]', () => {
       issueRealtimeSession(h.deps, ctx, h.cookies),
     ).rejects.toMatchObject({ status: 401 });
     expect(h.discard).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers 429 after the per-user budget and keeps other users unaffected', async () => {
+    const world = await committedWorld();
+    const ctx = contextFor(world.recruiterId, world.verticalId);
+    const h = harness(ctx, tokenWith({ exp: EXPIRES }));
+    for (let call = 0; call < AUTH_LIMITS.realtimeSessionPerUser; call++)
+      await issueRealtimeSession(h.deps, ctx, h.cookies);
+    await expect(
+      issueRealtimeSession(h.deps, ctx, h.cookies),
+    ).rejects.toMatchObject({ status: 429, code: 'RATE_LIMITED' });
+    const other = contextFor(
+      world.headId,
+      world.verticalId,
+      runtimeDb,
+      'HEAD_RECRUITER',
+    );
+    const o = harness(other, tokenWith({ exp: EXPIRES }));
+    await expect(
+      issueRealtimeSession(o.deps, other, o.cookies),
+    ).resolves.toMatchObject({ expiresAt: '2026-12-22T11:00:00.000Z' });
   });
 });

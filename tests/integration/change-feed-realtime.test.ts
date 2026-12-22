@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as schema from '../../server/db/schema';
+import {
+  assessRealtimeDrift,
+  readRealtimeState,
+} from '../../scripts/realtime-drift-check';
 import { listRealtimeVerticalIds } from '../../server/repositories/realtime-topic';
 import { createTemporaryDatabase } from './temporary-database';
 
@@ -190,6 +194,17 @@ describe('change feed migration on a database with Supabase Realtime [ADR-007, D
           values (${`vertical:${fixtures.verticalA}`}, 'broadcast', 'change', '{"spoof":true}', true)`;
       }),
     ).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('passes the post-deploy drift query here and fails it where the migration skipped Realtime', async () => {
+    expect(assessRealtimeDrift(await readRealtimeState(stubbed.admin))).toEqual(
+      [],
+    );
+    expect(assessRealtimeDrift(await readRealtimeState(plain.admin))).toEqual([
+      'change_feed_broadcast trigger',
+      'realtime.messages row security',
+      'change_feed_receive policy',
+    ]);
   });
 
   it('is skipped on a database without Realtime: no schema, no trigger, feed rows still written', async () => {

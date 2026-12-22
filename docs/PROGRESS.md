@@ -3,7 +3,7 @@
 ## Phase 3.1 S11 change feed - 2026-12-22
 
 - Migration 0036: `AFTER INSERT` trigger on `change_feed` sends private broadcasts, `realtime.messages` SELECT policy through `app_realtime.can_subscribe`. `RealtimeBridge` in the app shell, key mapping in `lib/realtime-events.ts`, token and topic route `POST /api/v1/auth/realtime`. `emitChange` added to application create, owner reassign and the vacancy-delete close.
-- Gaps: not run against a live Supabase Realtime server (tests use a stub `realtime` schema); the Realtime project setting "private channels only" is a manual step per environment; candidate and vacancy writers still emit no change row; own-echo suppression covers `apiRequest` only; security review pending (ADR-024 §16).
+- Gaps: not run against a live Supabase Realtime server (tests use a stub `realtime` schema); the Realtime project setting "private channels only" is a manual step per environment; candidate and vacancy writers still emit no change row; own-echo suppression covers `apiRequest` only; security review approved; follow-ups done (token route rate limit, bridge stops on lost session, `pnpm realtime:drift`, deploy checklist).
 
 ## Copy D195 - 2026-12-21
 

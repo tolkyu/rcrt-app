@@ -16,7 +16,7 @@ export const POST = defineAuthenticatedAuthRoute(
     tags: ['Auth'],
     body: emptyRequestSchema,
     response: realtimeSessionSchema,
-    errors: [401],
+    errors: [401, 429],
   },
   (ctx, _body, cookies) => issueRealtimeSession(authDependencies, ctx, cookies),
 );

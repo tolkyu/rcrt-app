@@ -398,6 +398,7 @@ describe('vacancy read paths cannot bypass the draft rule [D92]', () => {
   });
 
   const EVENT_MODULES = [
+    'scripts/realtime-drift-check.ts',
     'server/authz/vacancy-scope.ts',
     'server/authz/candidate-scope.ts',
     'server/db/seed/candidates.ts',

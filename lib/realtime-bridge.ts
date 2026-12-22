@@ -79,7 +79,13 @@ export function startChangeFeed(deps: FeedDependencies): () => void {
 
   const refresh = async () => {
     const session = await deps.loadSession();
-    if (stopped || !session || !connection) return;
+    if (stopped) return;
+    if (!session || session.topics.length === 0) {
+      connection?.close();
+      connection = null;
+      return;
+    }
+    if (!connection) return;
     connection.setAccessToken(session.accessToken);
     schedule(refresh, refreshDelay(session));
   };
