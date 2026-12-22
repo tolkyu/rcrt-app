@@ -117,3 +117,26 @@ export async function reopenCompletedScreening(
     .returning({ id: interview.id });
   return row?.id ?? null;
 }
+
+export async function restoreCancelledScreening(
+  db: DbExecutor,
+  change: {
+    readonly applicationId: string;
+    readonly cancelledAt: Date;
+    readonly now: Date;
+  },
+) {
+  const [row] = await db
+    .update(interview)
+    .set({ status: 'SCHEDULED', cancelledAt: null, updatedAt: change.now })
+    .where(
+      and(
+        eq(interview.applicationId, change.applicationId),
+        eq(interview.kind, 'SCREENING'),
+        eq(interview.status, 'CANCELLED'),
+        eq(interview.cancelledAt, change.cancelledAt),
+      ),
+    )
+    .returning({ id: interview.id });
+  return row?.id ?? null;
+}

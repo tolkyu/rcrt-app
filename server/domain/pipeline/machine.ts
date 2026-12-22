@@ -138,6 +138,11 @@ export function plan(
       return { ok: false, code: 'ACTIVE_APPLICATION_IN_GROUP' };
     if (state.undo.closedFromStage === null)
       return { ok: false, code: 'UNDO_NOT_AVAILABLE' };
+    if (
+      state.undo.closedFromStage === 'SUBMITTED_TO_TL' &&
+      state.vacancyTeamLeadId === null
+    )
+      return { ok: false, code: 'VACANCY_HAS_NO_TEAM_LEAD' };
     return {
       ok: true,
       action,
