@@ -292,6 +292,13 @@ export const candidateHistoryEventSchema = z
     }),
     z.object({
       ...eventBase,
+      type: z.literal('application.team_lead_changed'),
+      data: z
+        .object({ from: z.string().nullable(), to: z.string().nullable() })
+        .optional(),
+    }),
+    z.object({
+      ...eventBase,
       type: z.literal('candidate.updated'),
       data: z
         .object({ fields: z.array(fieldCode).max(30) })

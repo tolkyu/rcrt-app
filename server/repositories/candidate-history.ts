@@ -22,6 +22,12 @@ export function candidateEventsQuery(
       occurredAt: entityEvent.occurredAt,
       applicationId: entityEvent.applicationId,
       payload: entityEvent.payload,
+      teamLeadFrom: sql<
+        string | null
+      >`case when ${entityEvent.type} = 'application.team_lead_changed' then (select u.full_name from ${appUser} u where u.id::text = ${entityEvent.payload}->>'from') end`,
+      teamLeadTo: sql<
+        string | null
+      >`case when ${entityEvent.type} = 'application.team_lead_changed' then (select u.full_name from ${appUser} u where u.id::text = ${entityEvent.payload}->>'to') end`,
       actor: {
         id: appUser.id,
         fullName: appUser.fullName,

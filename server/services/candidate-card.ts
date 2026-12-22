@@ -220,6 +220,10 @@ const tlAccepted = z.object({ onBehalf: z.boolean() });
 const updated = z.object({
   fields: z.array(z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)).max(30),
 });
+const teamLeadChanged = z.object({
+  from: z.uuid().nullable(),
+  to: z.uuid(),
+});
 const flag = z.object({ flag: z.literal('FORMER_EMPLOYEE') });
 const fileKind = z.object({ kind: z.string().regex(/^[A-Z_]{1,30}$/) });
 
@@ -258,6 +262,14 @@ function presentEvent(
       return { ...base, type, ...payloadData(interviewKind, row) };
     case 'application.tl_accepted':
       return { ...base, type, ...payloadData(tlAccepted, row) };
+    case 'application.team_lead_changed':
+      return {
+        ...base,
+        type,
+        ...(payloadData(teamLeadChanged, row).data
+          ? { data: { from: row.teamLeadFrom, to: row.teamLeadTo } }
+          : {}),
+      };
     case 'candidate.updated':
       return { ...base, type, ...payloadData(updated, row) };
     case 'candidate.flag_set':
