@@ -1409,6 +1409,37 @@
                 "description": "`null` for the system."
               },
               "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": {
+                "type": "string",
+                "enum": ["application.team_lead_changed"]
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "from": { "type": ["string", "null"] },
+                  "to": { "type": ["string", "null"] }
+                },
+                "required": ["from", "to"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
               "type": { "type": "string", "enum": ["candidate.updated"] },
               "data": {
                 "type": "object",
@@ -6874,6 +6905,17 @@
                             "enum": ["PENDING", "ACCEPTED", null]
                           },
                           "isOwner": { "type": "boolean" },
+                          "teamLeadName": { "type": ["string", "null"] },
+                          "screeningAt": {
+                            "type": ["string", "null"],
+                            "format": "date-time"
+                          },
+                          "blocked": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/BlockedApplicationAction"
+                            }
+                          },
                           "actions": {
                             "type": "array",
                             "items": {
@@ -6926,6 +6968,9 @@
                           "stageEnteredAt",
                           "tlDecision",
                           "isOwner",
+                          "teamLeadName",
+                          "screeningAt",
+                          "blocked",
                           "actions"
                         ],
                         "additionalProperties": false
@@ -7113,6 +7158,17 @@
                                   "enum": ["PENDING", "ACCEPTED", null]
                                 },
                                 "isOwner": { "type": "boolean" },
+                                "teamLeadName": { "type": ["string", "null"] },
+                                "screeningAt": {
+                                  "type": ["string", "null"],
+                                  "format": "date-time"
+                                },
+                                "blocked": {
+                                  "type": "array",
+                                  "items": {
+                                    "$ref": "#/components/schemas/BlockedApplicationAction"
+                                  }
+                                },
                                 "actions": {
                                   "type": "array",
                                   "items": {
@@ -7165,6 +7221,9 @@
                                 "stageEnteredAt",
                                 "tlDecision",
                                 "isOwner",
+                                "teamLeadName",
+                                "screeningAt",
+                                "blocked",
                                 "actions"
                               ],
                               "additionalProperties": false

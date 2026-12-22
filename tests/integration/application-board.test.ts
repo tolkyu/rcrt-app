@@ -109,6 +109,9 @@ describe('board role scope and VIS-02 counts', () => {
             'tlDecision',
             'isOwner',
             'actions',
+            'teamLeadName',
+            'screeningAt',
+            'blocked',
           ].sort(),
         );
         expect(Object.keys(card.candidate).sort()).toEqual(
@@ -119,6 +122,9 @@ describe('board role scope and VIS-02 counts', () => {
           !['NEW', 'IN_WORK', 'SUBMITTED_TO_TL'].includes(card.stage)
         )
           expect(card.actions).toEqual([]);
+        if (kind === 'tl' || kind === 'hr')
+          expect(card.teamLeadName).toBeNull();
+        if (card.stage !== 'IN_WORK') expect(card.screeningAt).toBeNull();
       }
     },
   );
@@ -305,8 +311,8 @@ describe('board paging and bound cursors', () => {
       select ${vacancyId}, vertical_id, position_id, 'Board paging', created_by, 'OPEN', now() from app.vacancy where id = ${demoVacancyId('vasyl-facebook-senior')}`;
     await db.admin`with people as (insert into app.candidate (vertical_id, full_name, search_name, sourcer_id, owner_id, sourcer_since, last_activity_at)
       select ${G}, 'Board paging ' || n, 'board paging ' || n, ${user('recruiter1.gambling@demo')}, ${user('recruiter1.gambling@demo')}, now(), now() from generate_series(1, 1005) n returning id)
-      insert into app.application (candidate_id, vacancy_id, vertical_id, position_id, owner_id, sourcer_id, source_type, stage, stage_entered_at, last_activity_at)
-      select people.id, v.id, v.vertical_id, v.position_id, ${user('recruiter1.gambling@demo')}, ${user('recruiter1.gambling@demo')}, 'DIRECT', 'NEW', '2026-12-21T12:00:00.123456Z', now()
+      insert into app.application (candidate_id, vacancy_id, vertical_id, position_id, owner_id, sourcer_id, source_type, stage, max_stage_reached, stage_entered_at, last_activity_at)
+      select people.id, v.id, v.vertical_id, v.position_id, ${user('recruiter1.gambling@demo')}, ${user('recruiter1.gambling@demo')}, 'DIRECT', 'NEW', 1, '2026-12-21T12:00:00.123456Z', now()
       from people cross join app.vacancy v where v.id = ${vacancyId}`;
     filters = query({ vacancyId });
   });
@@ -436,5 +442,87 @@ describe('board paging and bound cursors', () => {
     expect(
       boardQuerySchema.safeParse({ verticalId: G, mine: 'yes' }).success,
     ).toBe(false);
+  });
+});
+
+describe('board card facts per role', () => {
+  const SCHEDULED = '2026-11-16T09:00:00.000Z';
+  const recruiter = 'recruiter1.gambling@demo';
+  const head = 'head.recruiter.gambling@demo';
+  let vacancyId: string;
+  let inWork: string;
+  let fresh: string;
+
+  const add = async (stage: 'NEW' | 'IN_WORK') => {
+    const id = randomUUID();
+    const owner = user(recruiter);
+    await db.admin`with person as (insert into app.candidate (vertical_id, full_name, search_name, sourcer_id, owner_id, sourcer_since, last_activity_at)
+      values (${G}, ${`Фактова Картка ${stage}`}, ${`фактова картка ${stage.toLowerCase()}`}, ${owner}, ${owner}, now(), now()) returning id)
+      insert into app.application (id, candidate_id, vacancy_id, vertical_id, position_id, owner_id, sourcer_id, source_type, stage, max_stage_reached, stage_entered_at, last_activity_at)
+      select ${id}, person.id, v.id, v.vertical_id, v.position_id, ${owner}, ${owner}, 'DIRECT', ${stage}, app.stage_rank(${stage}), now(), now()
+      from person cross join app.vacancy v where v.id = ${vacancyId}`;
+    return id;
+  };
+  const cardsFor = async (email: string) =>
+    new Map(
+      rowsOf(
+        await listApplicationBoard(context(email), query({ vacancyId })),
+      ).map((card) => [card.id, card]),
+    );
+  const setVacancy = (status: 'OPEN' | 'ON_HOLD', teamLeadId: string | null) =>
+    db.admin`update app.vacancy set status = ${status}, team_lead_id = ${teamLeadId} where id = ${vacancyId}`;
+
+  beforeAll(async () => {
+    vacancyId = randomUUID();
+    await db.admin`insert into app.vacancy (id, vertical_id, position_id, title, created_by, team_lead_id, status, opened_at)
+      select ${vacancyId}, vertical_id, position_id, 'Факти картки', created_by, ${user('vasyl.tl@demo')}, 'OPEN', now() from app.vacancy where id = ${demoVacancyId('vasyl-facebook-senior')}`;
+    fresh = await add('NEW');
+    inWork = await add('IN_WORK');
+    await db.admin`insert into app.interview (application_id, kind, status, scheduled_at)
+      values (${inWork}, 'SCREENING', 'SCHEDULED', ${SCHEDULED})`;
+  });
+
+  it.each([recruiter, head, 'admin@demo'])(
+    'gives %s the Team Lead name and the screening time',
+    async (email) => {
+      const cards = await cardsFor(email);
+      expect(cards.get(inWork)).toMatchObject({
+        teamLeadName: expect.any(String),
+        screeningAt: SCHEDULED,
+      });
+      expect(cards.get(fresh)).toMatchObject({
+        teamLeadName: null,
+        screeningAt: null,
+        blocked: [],
+      });
+    },
+  );
+
+  it('explains an on-hold vacancy with the same reason the card uses', async () => {
+    await setVacancy('ON_HOLD', user('vasyl.tl@demo'));
+    try {
+      const card = (await cardsFor(recruiter)).get(fresh);
+      expect(card?.actions.map((item) => item.action)).not.toContain(
+        'START_SCREENING',
+      );
+      expect(card?.blocked).toEqual([
+        { action: 'START_SCREENING', reason: 'VACANCY_ON_HOLD' },
+      ]);
+    } finally {
+      await setVacancy('OPEN', user('vasyl.tl@demo'));
+    }
+  });
+
+  it('explains a vacancy without a Team Lead on the submit move', async () => {
+    await setVacancy('OPEN', null);
+    try {
+      const card = (await cardsFor(recruiter)).get(inWork);
+      expect(card?.teamLeadName).toBeNull();
+      expect(card?.blocked).toEqual([
+        { action: 'SUBMIT_TO_TL', reason: 'NO_TEAM_LEAD' },
+      ]);
+    } finally {
+      await setVacancy('OPEN', user('vasyl.tl@demo'));
+    }
   });
 });
