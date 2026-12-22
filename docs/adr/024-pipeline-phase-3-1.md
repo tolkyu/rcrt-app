@@ -325,6 +325,8 @@ Board filters in a readable vertical: an unknown or out-of-scope `vacancyId` ret
 | Team Lead          | Footer buttons «Прийняти» / «Відхилити», no `⋯` menu                                         |
 | Card link          | `?app=` (the parameter the candidate card reads; the UX text `?application=` is wrong)       |
 | Drag               | Kept: chunk imported on mouse enter, press or focus of the board; skipped on coarse pointers |
+| Other recruiter    | No D198 sentence on a board card: a card the user cannot move has no menu                    |
+| Withdrawn access   | 401, 403, 404, MFA or a changed actor or grant closes the board and clears its cache         |
 
 **Tasks (derived).**
 
