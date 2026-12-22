@@ -1090,6 +1090,84 @@
     ]
   },
   {
+    "operation": "listApplicationBoard",
+    "name": "Admin reads seven scoped board columns without contacts",
+    "as": "admin",
+    "query": {
+      "verticalId": "642fca3c-ce33-4a80-a5e4-159390faf912"
+    },
+    "status": 200,
+    "script": "application-board-read"
+  },
+  {
+    "operation": "listApplicationBoard",
+    "name": "Admin must choose a vertical",
+    "as": "admin",
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "listApplicationBoard",
+    "name": "Admin cannot add an unmeasured position filter",
+    "as": "admin",
+    "query": {
+      "verticalId": "642fca3c-ce33-4a80-a5e4-159390faf912",
+      "positionId": "11111111-1111-4111-8111-111111111111"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "listBoardColumn",
+    "name": "Admin reads the NEW column",
+    "as": "admin",
+    "params": {
+      "stage": "NEW"
+    },
+    "query": {
+      "verticalId": "642fca3c-ce33-4a80-a5e4-159390faf912"
+    },
+    "status": 200,
+    "script": "application-board-read"
+  },
+  {
+    "operation": "listBoardColumn",
+    "name": "a terminal board column is 404 for Admin",
+    "as": "admin",
+    "params": {
+      "stage": "REJECTED"
+    },
+    "query": {
+      "verticalId": "642fca3c-ce33-4a80-a5e4-159390faf912"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listBoardColumn",
+    "name": "Admin cannot forge a column cursor",
+    "as": "admin",
+    "params": {
+      "stage": "NEW"
+    },
+    "query": {
+      "verticalId": "642fca3c-ce33-4a80-a5e4-159390faf912",
+      "cursor": "AAAA"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "listApplicationBoard",
+    "name": "Finance cannot read the board",
+    "as": "finance",
+    "query": {
+      "verticalId": "642fca3c-ce33-4a80-a5e4-159390faf912"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
     "operation": "listRejectionReasons",
     "name": "no token for the Team Lead audience",
     "as": null,
