@@ -71,7 +71,13 @@ export async function createVacancyWorld(sql: Sql) {
   ): Promise<string> {
     const row = vacancyRow(overrides);
     const rowId = row.id as string;
-    await sql`insert into app.vacancy ${sql(row)}`;
+    const values = Object.fromEntries(
+      Object.entries(row).map(([key, value]) => [
+        key,
+        value instanceof Date ? value.toISOString() : value,
+      ]),
+    );
+    await sql`insert into app.vacancy ${sql(values)}`;
     created.push(rowId);
     if (recruiters.length)
       await sql`insert into app.vacancy_recruiter ${sql(

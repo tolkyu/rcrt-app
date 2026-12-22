@@ -3311,25 +3311,59 @@
   },
   {
     "operation": "setVacancyTeamLead",
-    "name": "another Team Lead cannot replace the first",
+    "as": "admin",
+    "params": {
+      "vacancyId": "{{team_c_id}}"
+    },
+    "status": 200,
+    "script": "team-lead-set",
+    "name": "D189 Admin removes the Team Lead without active applications",
+    "body": "{\"teamLeadId\":null,\"expectedVersion\":{{team_c_version}}}"
+  },
+  {
+    "operation": "setVacancyTeamLead",
+    "as": "admin",
+    "params": {
+      "vacancyId": "{{team_c_id}}"
+    },
+    "status": 200,
+    "script": "team-lead-set",
+    "name": "D189 Admin reassigns the Team Lead after removal",
+    "body": "{\"teamLeadId\":\"{{team_tl_crypto_id}}\",\"expectedVersion\":{{team_c_version}}}"
+  },
+  {
+    "operation": "setVacancyTeamLead",
+    "name": "replacement rejects a Team Lead from another vertical",
     "as": "admin",
     "params": {
       "vacancyId": "{{team_c_id}}"
     },
     "body": "{\"teamLeadId\":\"{{team_vasyl_id}}\",\"expectedVersion\":{{team_c_version}}}",
-    "status": 409,
-    "code": "TEAM_LEAD_ALREADY_SET"
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.teamLeadId",
+        "code": "invalid_team_lead"
+      }
+    ]
   },
   {
     "operation": "setVacancyTeamLead",
-    "name": "Head Recruiter cannot replace the Team Lead given at creation",
+    "name": "Head Recruiter replacement rejects a Team Lead from another vertical",
     "as": "head_recruiter_gambling",
     "params": {
       "vacancyId": "{{team_g_id}}"
     },
     "body": "{\"teamLeadId\":\"{{team_tl_crypto_id}}\",\"expectedVersion\":{{team_g_version}}}",
-    "status": 409,
-    "code": "TEAM_LEAD_ALREADY_SET"
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.teamLeadId",
+        "code": "invalid_team_lead"
+      }
+    ]
   },
   {
     "operation": "unassignVacancyRecruiter",
@@ -4760,7 +4794,10 @@
       "vacancyId": "{{vacancy_gambling_id}}"
     },
     "query": {
-      "state": ["active", "closed"]
+      "state": [
+        "active",
+        "closed"
+      ]
     },
     "status": 400,
     "code": "VALIDATION_FAILED"

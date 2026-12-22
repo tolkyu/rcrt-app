@@ -2,7 +2,7 @@ import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import type { DbExecutor } from '../db';
-import { candidate } from '../db/schema';
+import { application, candidate } from '../db/schema';
 
 const activeStages = sql.join(
   ACTIVE_APPLICATION_STAGES.map((stage) => sql`${stage}`),
@@ -73,10 +73,20 @@ export async function moveApplications(
   toId: string,
   now: Date,
 ): Promise<number> {
+  const moving = await db
+    .select({ id: application.id })
+    .from(application)
+    .where(eq(application.candidateId, fromId))
+    .orderBy(application.id)
+    .for('update');
+  if (moving.length === 0) return 0;
   const rows = await db.execute(sql`
     update app.application
     set candidate_id = ${toId}::uuid, version = version + 1, updated_at = ${now.toISOString()}::timestamptz
-    where candidate_id = ${fromId}::uuid
+    where id in (${sql.join(
+      moving.map(({ id }) => sql`${id}::uuid`),
+      sql`, `,
+    )})
     returning id
   `);
   return rows.length;

@@ -367,6 +367,51 @@ export async function hasActiveVacancyApplications(
   return row !== undefined;
 }
 
+export async function lockVacancyForTeamLead(db: DbExecutor, id: string) {
+  const [row] = await db
+    .select(scalarColumns)
+    .from(vacancy)
+    .where(eq(vacancy.id, id))
+    .for('no key update');
+  return row ?? null;
+}
+
+export async function lockVacancyTeamLeadApplications(
+  db: DbExecutor,
+  vacancyId: string,
+) {
+  return db
+    .select({
+      id: application.id,
+      candidateId: application.candidateId,
+      teamLeadId: application.teamLeadId,
+      stage: application.stage,
+      version: application.version,
+    })
+    .from(application)
+    .where(
+      and(eq(application.vacancyId, vacancyId), isNull(application.deletedAt)),
+    )
+    .orderBy(application.id)
+    .for('update');
+}
+
+export async function updateVacancyApplicationTeamLead(
+  db: DbExecutor,
+  id: string,
+  teamLeadId: string,
+  now: Date,
+) {
+  await db
+    .update(application)
+    .set({
+      teamLeadId,
+      version: sql`${application.version} + 1`,
+      updatedAt: now,
+    })
+    .where(eq(application.id, id));
+}
+
 export interface VacancyExpectation {
   readonly status: VacancyStatus;
   readonly version?: number;

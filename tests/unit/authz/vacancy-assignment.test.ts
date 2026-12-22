@@ -125,10 +125,10 @@ describe('canAssignRecruiters and canSetTeamLead [D130-1, D130-3]', () => {
     expect(canSetTeamLead(auth, { ...vacancy, teamLead: null })).toBe(expected);
   });
 
-  it('a set Team Lead hides the Team Lead action but not the recruiter one', () => {
+  it('a set Team Lead can be changed by the covering manager [D189]', () => {
     const auth = roleContext('HEAD_RECRUITER');
     expect(canSetTeamLead(auth, { ...open, teamLead: { id: OTHER } })).toBe(
-      false,
+      true,
     );
     expect(canAssignRecruiters(auth, open)).toBe(true);
   });

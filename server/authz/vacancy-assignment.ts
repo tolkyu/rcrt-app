@@ -62,11 +62,9 @@ export const canAssignRecruiters = (
   hasGrantCovering(ctx, 'vacancy.assign_recruiters', vacancy.verticalId) &&
   isTeamEditable(vacancy.status);
 
-/** D130-3: only the first Team Lead assignment exists in Phase 2. */
 export const canSetTeamLead = (
   ctx: AuthContext,
   vacancy: Facts & { readonly teamLead: unknown },
 ): boolean =>
   hasGrantCovering(ctx, 'vacancy.team_lead.set', vacancy.verticalId) &&
-  isTeamEditable(vacancy.status) &&
-  vacancy.teamLead === null;
+  isTeamEditable(vacancy.status);

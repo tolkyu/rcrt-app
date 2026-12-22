@@ -87,7 +87,7 @@ export function TeamPanel({
   const stepUp =
     vacancy.needsMfa && (status === 'OPEN' || status === 'ON_HOLD');
   const stepUpAssign = stepUp && !vacancy.canAssignRecruiters;
-  const stepUpTeamLead = stepUp && !teamLead && !vacancy.canSetTeamLead;
+  const stepUpTeamLead = stepUp && !vacancy.canSetTeamLead;
   const shown = expanded ? recruiters : recruiters.slice(0, VISIBLE);
 
   const close = (next: TeamNext | null) => {
@@ -135,19 +135,23 @@ export function TeamPanel({
         ) : (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <p className="text-sm">{t('noTeamLead')}</p>
+          </div>
+        )}
+        {(vacancy.canSetTeamLead || stepUpTeamLead) && (
+          <div className="mt-2 flex flex-wrap gap-2">
             {vacancy.canSetTeamLead && (
               <Button
                 variant="outline"
                 className="h-11"
                 onClick={() => setDialog({ kind: 'teamLead' })}
               >
-                {t('setTeamLead')}
+                {t(teamLead ? 'changeTeamLead' : 'setTeamLead')}
               </Button>
             )}
             {stepUpTeamLead && (
               <StepUpAction>
                 <Button variant="outline" className="h-11">
-                  {t('setTeamLead')}
+                  {t(teamLead ? 'changeTeamLead' : 'setTeamLead')}
                 </Button>
               </StepUpAction>
             )}

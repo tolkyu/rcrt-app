@@ -147,7 +147,7 @@ Guards in 3.1: `VACANCY_ON_HOLD` and `VACANCY_NOT_OPEN` for forward actions only
 4. Guards (pure `plan()`), version CAS, `moveStageCount`, application/candidate `last_activity_at`, interview row, `max_stage_reached`, event(+pii), audit, `emitChange`.
 5. External effects (emails) never inside the transaction (3.2).
 
-Lock-order consequence for D189/D152: vacancy writers take users → vacancy `FOR UPDATE` → applications ordered by id, never a candidate lock after an application lock.
+Lock-order consequence for D189/D152: vacancy writers take users → vacancy `FOR NO KEY UPDATE` → applications ordered by id, never a candidate lock after an application lock. This serializes with transition/create `FOR SHARE` while remaining compatible with the event foreign key's `FOR KEY SHARE`; changing Team Lead or position does not change a referenced vacancy key.
 
 ### 5.3 Idempotency
 
