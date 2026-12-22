@@ -48,6 +48,7 @@ const person = (id: string, fullName: string) => ({ id, fullName });
 const preview = (overrides: Record<string, unknown> = {}) => ({
   vacancyVersion: 4,
   baseline: 'seal-1',
+  moveTargets: [],
   rejectionReasons: [
     { code: 'DUPLICATE', label: 'Дублікат', requiresComment: false },
     { code: 'OTHER', label: 'Інше', requiresComment: true },

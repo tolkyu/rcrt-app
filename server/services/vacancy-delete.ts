@@ -1,13 +1,15 @@
+import { formatVacancyNumber } from '../../lib/schemas/vacancy';
 import {
   idempotencyKeySchema,
   IDEMPOTENCY_TTL_MS,
 } from '../../lib/idempotency';
-import type {
-  DeleteVacancyInput,
-  VacancyDeletePreview,
+import {
+  VACANCY_DELETE_ACTIVE_MAX,
+  type DeleteVacancyInput,
+  type VacancyDeletePreview,
 } from '../../lib/schemas/vacancy-delete';
 import { writeAudit } from '../audit';
-import { hasAnyGrant, requirePermission } from '../authz/can';
+import { can, hasAnyGrant, requirePermission } from '../authz/can';
 import {
   applicationReadWhere,
   applicationWriteWhere,
@@ -22,6 +24,7 @@ import {
 import {
   findVisibleVacancyOrThrow,
   vacancyReadWhere,
+  vacancyWorkWhere,
 } from '../authz/vacancy-scope';
 import {
   loadAuthContext,
@@ -31,8 +34,12 @@ import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import { rateLimitSecret } from '../config/runtime';
 import type { DbExecutor } from '../db';
 import { rejectReasonRefusal } from '../domain/pipeline/close-application';
-import { planVacancyDelete } from '../domain/vacancy-delete/plan';
-import { appendEvent } from '../events';
+import {
+  planVacancyDelete,
+  stageDeltas,
+  type PlannedMove,
+} from '../domain/vacancy-delete/plan';
+import { appendEvent, emitChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -42,8 +49,11 @@ import {
 } from '../http/errors';
 import { uuidOf } from '../http/params';
 import {
+  ActiveApplicationInGroupError,
   findOfferedRejectionReason,
   listOfferedRejectionReasons,
+  moveApplicationRows,
+  touchCandidateActivity,
 } from '../repositories/application';
 import { claimIdempotencyKey } from '../repositories/idempotency';
 import { updateVacancy } from '../repositories/vacancy';
@@ -51,11 +61,14 @@ import {
   findMaxStageRank,
   findVacancyForDelete,
   findVacancyDeleteReplay,
+  listMoveTargets,
   listRetainedCandidateIds,
   lockCandidatesInOrder,
+  lockMoveTarget,
   lockRetainedApplications,
   readDeleteSnapshot,
 } from '../repositories/vacancy-delete';
+import { applyStageDeltas } from '../repositories/vacancy-stage-count';
 import { requestHash } from '../security/idempotency';
 import {
   matchesDeleteBaseline,
@@ -63,6 +76,7 @@ import {
 } from '../security/vacancy-delete-baseline';
 import { writeApplicationClose } from './shared/application-close-write';
 import { lockAuthors } from './shared/lock-authors';
+import { mayAddToVacancy, vacancyRef } from './shared/vacancy-add-access';
 import { consumeVacancyWriteLimit } from './vacancy';
 
 const OPERATION = 'vacancy.delete';
@@ -98,6 +112,35 @@ const accessOf = (auth: AuthContext) => ({
   candidateRead: candidateReadWhere(auth),
 });
 
+async function readMoveTargets(
+  db: DbExecutor,
+  auth: AuthContext,
+  source: {
+    readonly id: string;
+    readonly verticalId: string;
+    readonly positionId: string | null;
+  },
+): Promise<VacancyDeletePreview['moveTargets']> {
+  if (!source.positionId) return [];
+  const rows = await listMoveTargets(db, {
+    scope: vacancyWorkWhere(auth),
+    sourceId: source.id,
+    positionId: source.positionId,
+    verticalId: source.verticalId,
+  });
+  return rows
+    .filter((row) => can(auth, 'application.create', vacancyRef(row)))
+    .map((row) => ({
+      id: row.id,
+      number: formatVacancyNumber(row.number),
+      title: row.title,
+      teamLead:
+        row.teamLeadId && row.teamLeadName !== null
+          ? { id: row.teamLeadId, fullName: row.teamLeadName }
+          : null,
+    }));
+}
+
 export async function previewVacancyDelete(
   ctx: RequestContext,
   rawId: string,
@@ -109,11 +152,12 @@ export async function previewVacancyDelete(
     findVacancyForDelete(ctx.db, scope, id, false),
   );
   await assertMayDelete(ctx.db, ctx.auth, row);
-  const [retained, rejectionReasons] = await Promise.all([
+  const [retained, rejectionReasons, moveTargets] = await Promise.all([
     readDeleteSnapshot(ctx.db, id, accessOf(ctx.auth)),
     listOfferedRejectionReasons(ctx.db),
+    readMoveTargets(ctx.db, ctx.auth, row),
   ]);
-  if (retained.some(({ pastNew }) => pastNew))
+  if (retained.some(({ pastInWork }) => pastInWork))
     throw new ConflictError('VACANCY_HAS_ACTIVE_APPLICATIONS');
   return {
     vacancyVersion: row.version,
@@ -124,7 +168,7 @@ export async function previewVacancyDelete(
     ),
     rejectionReasons,
     applications: retained
-      .filter(({ stage, visible }) => stage === 'NEW' && visible)
+      .filter(({ stage, visible }) => activeStages.has(stage) && visible)
       .map((item) => ({
         id: item.id,
         version: item.version,
@@ -132,7 +176,137 @@ export async function previewVacancyDelete(
         owner: { id: item.ownerId, fullName: item.ownerName },
         decidable: item.decidable,
       })),
+    moveTargets,
   };
+}
+
+const moveTargetIds = (body: DeleteVacancyInput) =>
+  body.applications.flatMap(({ decision }) =>
+    decision.action === 'MOVE' ? [decision.targetVacancyId] : [],
+  );
+
+type MoveTarget = NonNullable<Awaited<ReturnType<typeof lockMoveTarget>>>;
+
+async function lockVacancies(
+  tx: DbExecutor,
+  auth: AuthContext,
+  sourceId: string,
+  body: DeleteVacancyInput,
+) {
+  const readable = vacancyReadWhere(auth);
+  const targets = new Map<string, MoveTarget>();
+  let source: Awaited<ReturnType<typeof findVacancyForDelete>> = null;
+  for (const vacancyId of [
+    ...new Set([sourceId, ...moveTargetIds(body)]),
+  ].sort()) {
+    if (vacancyId === sourceId) {
+      source = await findVacancyForDelete(tx, readable, sourceId, true);
+      continue;
+    }
+    const target = await lockMoveTarget(tx, readable, vacancyId);
+    if (target) targets.set(vacancyId, target);
+  }
+  return { source, targets };
+}
+
+async function assertMoveTargets(
+  tx: DbExecutor,
+  auth: AuthContext,
+  source: NonNullable<Awaited<ReturnType<typeof findVacancyForDelete>>>,
+  targets: ReadonlyMap<string, MoveTarget>,
+  body: DeleteVacancyInput,
+) {
+  const errors = body.applications.flatMap(({ decision }, index) => {
+    if (decision.action !== 'MOVE') return [];
+    const path = `body.applications.${index}.decision.targetVacancyId`;
+    if (decision.targetVacancyId === source.id)
+      return [{ path, code: 'invalid_target' }];
+    const target = targets.get(decision.targetVacancyId);
+    if (!target) return [{ path, code: 'unknown_vacancy' }];
+    return target.positionId !== source.positionId ||
+      target.verticalId !== source.verticalId
+      ? [{ path, code: 'invalid_target' }]
+      : [];
+  });
+  if (errors.length) throw new ValidationError(errors);
+  const chosen = [...targets.values()];
+  if (chosen.some(({ deletedAt }) => deletedAt !== null))
+    throw new ConflictError('VACANCY_NOT_OPEN');
+  const workScope = vacancyWorkWhere(auth);
+  for (const target of chosen)
+    if (!(await mayAddToVacancy(tx, auth, target, workScope)))
+      throw new ForbiddenError();
+  if (chosen.some(({ status }) => status !== 'OPEN'))
+    throw new ConflictError('VACANCY_NOT_OPEN');
+}
+
+async function writeMoves(
+  ctx: RequestContext,
+  tx: DbExecutor,
+  input: {
+    readonly sourceId: string;
+    readonly moves: readonly PlannedMove[];
+    readonly targets: ReadonlyMap<string, MoveTarget>;
+    readonly previousTeamLeads: ReadonlyMap<string, string | null>;
+    readonly now: Date;
+  },
+) {
+  const byTarget = new Map<string, PlannedMove[]>();
+  for (const move of input.moves)
+    byTarget.set(move.targetVacancyId, [
+      ...(byTarget.get(move.targetVacancyId) ?? []),
+      move,
+    ]);
+  for (const [targetVacancyId, moves] of byTarget) {
+    const { teamLeadId } = input.targets.get(targetVacancyId)!;
+    const moved = await moveApplicationRows(tx, {
+      ids: moves.map(({ applicationId }) => applicationId),
+      vacancyId: targetVacancyId,
+      teamLeadId,
+      now: input.now,
+    }).catch((error: unknown) => {
+      if (error instanceof ActiveApplicationInGroupError)
+        throw new ConflictError('ACTIVE_APPLICATION_IN_GROUP');
+      throw error;
+    });
+    if (moved.length !== moves.length) throw new ConflictError('STALE_STATE');
+    await touchCandidateActivity(
+      tx,
+      moved.map(({ candidateId }) => candidateId),
+      input.now,
+    );
+    for (const row of moved) {
+      const envelope = {
+        subjectType: 'application',
+        subjectId: row.id,
+        verticalId: row.verticalId,
+        vacancyId: targetVacancyId,
+        candidateId: row.candidateId,
+        applicationId: row.id,
+      };
+      await appendEvent(tx, ctx, {
+        ...envelope,
+        type: 'application.vacancy_changed',
+        payload: {
+          fromVacancyId: input.sourceId,
+          toVacancyId: targetVacancyId,
+        },
+      });
+      const previous = input.previousTeamLeads.get(row.id) ?? null;
+      if (teamLeadId && teamLeadId !== previous)
+        await appendEvent(tx, ctx, {
+          ...envelope,
+          type: 'application.team_lead_changed',
+          payload: { from: previous, to: teamLeadId, by: ctx.auth.userId },
+        });
+      await emitChange(tx, ctx, {
+        entityType: 'application',
+        entityId: row.id,
+        kind: 'vacancy_changed',
+        topic: { verticalId: row.verticalId },
+      });
+    }
+  }
 }
 
 async function reasonRefusals(
@@ -232,15 +406,17 @@ export async function deleteVacancy(
       throw new ForbiddenError();
     const invalid = await reasonRefusals(tx, body);
     if (invalid) throw invalid;
+    if (body.applications.length > VACANCY_DELETE_ACTIVE_MAX)
+      throw new ConflictError('VACANCY_DELETE_TOO_MANY');
 
     const locked = new Set(
       await lockCandidatesInOrder(tx, await listRetainedCandidateIds(tx, id)),
     );
-    const row = await findVacancyForDelete(tx, readable, id, true);
+    const { source: row, targets } = await lockVacancies(tx, auth, id, body);
     if (!row) throw new NotFoundError();
     await assertMayDelete(tx, auth, row);
     const retained = await lockRetainedApplications(tx, id, accessOf(auth));
-    if (retained.some(({ pastNew }) => pastNew))
+    if (retained.some(({ pastInWork }) => pastInWork))
       throw new ConflictError('VACANCY_HAS_ACTIVE_APPLICATIONS');
     if (
       retained.some(({ candidateId }) => !locked.has(candidateId)) ||
@@ -253,24 +429,42 @@ export async function deleteVacancy(
     )
       throw new ConflictError('STALE_STATE');
 
-    const plan = planVacancyDelete(
-      retained.filter(({ stage }) => activeStages.has(stage)),
-      body,
-    );
+    const active = retained.filter(({ stage }) => activeStages.has(stage));
+    const plan = planVacancyDelete(active, body);
     if (plan.refusal) throw new ConflictError(plan.refusal);
     if (row.version !== body.expectedVersion)
       throw new ConflictError('STALE_STATE');
+
+    await assertMoveTargets(tx, auth, row, targets, body);
+    if (
+      plan.moves.length > 0 &&
+      active.some(({ positionId }) => positionId !== row.positionId)
+    )
+      throw new Error('APPLICATION_POSITION_DRIFT');
 
     for (const close of plan.closes)
       await writeApplicationClose(writeContext, tx, {
         id: close.applicationId,
         storedVersion: close.storedVersion,
         expectedVersion: close.storedVersion,
+        fromStage: close.fromStage,
         stage: 'REJECTED',
         reasonCode: close.reasonCode,
         comment: close.comment,
         now,
       });
+
+    await writeMoves(writeContext, tx, {
+      sourceId: id,
+      moves: plan.moves,
+      targets,
+      previousTeamLeads: new Map(
+        active.map((item) => [item.id, item.teamLeadId]),
+      ),
+      now,
+    });
+    for (const { vacancyId, deltas } of stageDeltas(id, plan))
+      await applyStageDeltas(tx, vacancyId, deltas);
 
     const applied = await updateVacancy(
       tx,

@@ -17,6 +17,7 @@ const preview: VacancyDeletePreview = {
     { code: 'DUPLICATE', label: 'Дублікат', requiresComment: false },
     { code: 'OTHER', label: 'Інше', requiresComment: true },
   ],
+  moveTargets: [],
   applications: [
     {
       id: '11111111-1111-4111-8111-111111111111',
