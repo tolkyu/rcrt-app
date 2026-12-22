@@ -2635,9 +2635,115 @@ groups2.push(
   },
 );
 
+const groups3 = [
+  {
+    screen: 'Картка кандидата: дії з заявкою',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '311-recruiter-candidate-pipeline-new',
+        dir: 'phase-3',
+        heading: 'Нова заявка',
+      },
+      {
+        file: '311-recruiter-candidate-pipeline-in-work',
+        dir: 'phase-3',
+        heading: 'Заявка в роботі',
+      },
+      {
+        file: '311-recruiter-candidate-pipeline-pending',
+        dir: 'phase-3',
+        heading: 'Очікує рішення тімліда',
+      },
+      {
+        file: '311-recruiter-candidate-pipeline-decided',
+        dir: 'phase-3',
+        heading: 'Рішення тімліда прийнято',
+      },
+      {
+        file: '311-recruiter-candidate-start-dialog',
+        dir: 'phase-3',
+        heading: 'Почати скринінг',
+      },
+      {
+        file: '311-recruiter-candidate-submit-dialog',
+        dir: 'phase-3',
+        heading: 'Передати тімліду',
+      },
+      {
+        file: '311-recruiter-candidate-on-behalf-dialog',
+        dir: 'phase-3',
+        heading: 'Рішення за тімліда',
+      },
+    ],
+  },
+  {
+    screen: 'Картка кандидата: рішення тімліда',
+    role: 'Тімлід',
+    roles: ['Тімлід'],
+    states: [
+      {
+        file: '311-team-lead-candidate-pipeline-pending',
+        dir: 'phase-3',
+        heading: 'Заявка чекає на рішення',
+      },
+      {
+        file: '311-team-lead-candidate-pipeline-decided',
+        dir: 'phase-3',
+        heading: 'Рішення прийнято',
+      },
+      {
+        file: '311-team-lead-candidate-decline-dialog',
+        dir: 'phase-3',
+        heading: 'Відхилити кандидата',
+      },
+      {
+        file: '311-team-lead-candidate-undo-toast',
+        dir: 'phase-3',
+        heading: 'Скасувати відмову протягом 5 секунд',
+      },
+      {
+        file: '311-team-lead-candidate-undo-done',
+        dir: 'phase-3',
+        heading: 'Відмову скасовано',
+      },
+      {
+        file: '311-team-lead-candidate-undo-expired',
+        dir: 'phase-3',
+        heading: 'Час на скасування минув',
+        variants: ['desktop-light', 'mobile-light'],
+      },
+    ],
+  },
+  {
+    screen: 'Картка кандидата: повернення і скасування',
+    role: 'Головний рекрутер',
+    roles: ['Головний рекрутер'],
+    states: [
+      {
+        file: '311-head-recruiter-candidate-move-back-dialog',
+        dir: 'phase-3',
+        heading: 'Повернути на попередній етап',
+      },
+      {
+        file: '311-head-recruiter-candidate-undo-dialog',
+        dir: 'phase-3',
+        heading: 'Скасувати відмову протягом 7 днів',
+      },
+      {
+        file: '311-head-recruiter-candidate-undo-no-team-lead',
+        dir: 'phase-3',
+        heading: 'Скасування без тімліда',
+      },
+    ],
+  },
+];
+
 const listed = {
   'phase-1': new Set(),
   'phase-2': new Set(),
+  'phase-3': new Set(),
   foundation: new Set(),
 };
 const anchor = (file) => `s-${file}`;
@@ -2690,6 +2796,7 @@ ${tableOfContents(groups2)}
 </ul></nav>`;
 const sections = sectionsOf(groups);
 const sections2 = sectionsOf(groups2);
+const sections3 = sectionsOf(groups3);
 for (const [dir, names] of Object.entries(listed)) {
   const unlisted = readdirSync(`screenshots/${dir}`).filter(
     (name) => name.endsWith('.png') && !names.has(name),
@@ -2704,6 +2811,20 @@ const gallery2 = html('Hiring — фаза 2', [intro2, ...sections2].join('\n')
 writeFileSync('screenshots/phase-1/index.html', gallery);
 mkdirSync('screenshots/phase-2', { recursive: true });
 writeFileSync('screenshots/phase-2/index.html', gallery2);
+mkdirSync('screenshots/phase-3', { recursive: true });
+writeFileSync(
+  'screenshots/phase-3/index.html',
+  html(
+    'Hiring — фаза 3',
+    [
+      `<p>Фаза 3.1: дії з заявкою на картці кандидата. Теми: світла й темна. Екрани: компʼютер 1440×900 і телефон 390×844.</p>
+<nav aria-label="Розділи"><ul>
+${tableOfContents(groups3)}
+</ul></nav>`,
+      ...sections3,
+    ].join('\n'),
+  ),
+);
 writeFileSync('screenshots/latest/index.html', gallery2);
 
 const notFound = groups[0].states.find((state) => state.dir === 'foundation');
