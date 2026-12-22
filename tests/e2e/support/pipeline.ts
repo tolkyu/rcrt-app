@@ -225,7 +225,7 @@ export const status = (page: Page) =>
 export const button = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true });
 export const dialogOf = (page: Page) =>
-  page.locator('[role="alertdialog"], [role="dialog"]');
+  page.locator('[role="alertdialog"], [data-slot="dialog-content"]');
 export const toast = (page: Page, text: string) =>
   page.locator('[data-slot="toast"]').filter({ hasText: text });
 
