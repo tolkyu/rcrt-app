@@ -10,9 +10,11 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
+import { Button } from '@/components/ui/button';
 import { DATE_ONLY } from '@/lib/format';
 import type { TaskItem } from '@/lib/schemas/tasks';
 import { cn } from '@/lib/utils';
+import type { DecisionKind, DecisionTask } from './task-decision';
 
 const TINT = {
   new: 'bg-stage-new-bg text-stage-new-fg',
@@ -39,7 +41,19 @@ function look(item: TaskItem): { icon: LucideIcon; tint: string } {
   }
 }
 
-export function MyTaskRow({ item }: { item: TaskItem }) {
+export function MyTaskRow({
+  item,
+  deciding,
+  onDecide,
+}: {
+  item: TaskItem;
+  deciding: boolean;
+  onDecide: (
+    item: DecisionTask,
+    kind: DecisionKind,
+    opener: HTMLElement,
+  ) => void;
+}) {
   const t = useTranslations('dashboard.tasks');
   const format = useFormatter();
   const { icon: Icon, tint } = look(item);
@@ -123,6 +137,24 @@ export function MyTaskRow({ item }: { item: TaskItem }) {
           {item.kind === 'TL_DECISION' && item.overdue ? t('overdue') : date}
         </span>
       </Link>
+      {item.kind === 'TL_DECISION' && (
+        <div className="flex gap-2 px-4 pb-3 md:hidden">
+          {(['decline', 'accept'] as const).map((kind) => (
+            <Button
+              key={kind}
+              variant={kind === 'accept' ? 'default' : 'destructive-soft'}
+              className="h-11 flex-1"
+              aria-label={t(`decide.${kind}Label`, { name: candidate })}
+              aria-disabled={deciding || undefined}
+              onClick={(event) => {
+                if (!deciding) onDecide(item, kind, event.currentTarget);
+              }}
+            >
+              {t(`decide.${kind}`)}
+            </Button>
+          ))}
+        </div>
+      )}
     </li>
   );
 }

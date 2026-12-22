@@ -14,6 +14,10 @@ export function hasTaskScopes(auth: AuthContext): boolean {
   );
 }
 
+export function canDecideTasks(auth: AuthContext): boolean {
+  return applicationTaskScopes(auth).decide !== null;
+}
+
 function requiredAt(row: TaskRow): string {
   if (row.at === null) throw new Error('TASK_ROW_WITHOUT_DATE');
   return row.at;

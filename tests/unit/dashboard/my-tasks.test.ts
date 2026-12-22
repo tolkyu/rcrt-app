@@ -30,6 +30,35 @@ vi.mock('@/lib/queries/tasks', () => ({
     }),
 }));
 
+const card = vi.hoisted(() => ({
+  load: (): Promise<unknown> => Promise.resolve(null),
+}));
+vi.mock('@/lib/queries/candidate-card', () => ({
+  candidateCardQuery: (id: string) =>
+    queryOptions({
+      queryKey: ['candidate', id],
+      queryFn: () => card.load(),
+      retry: false,
+    }),
+}));
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/toast', () => ({ toast: { error: toastError } }));
+vi.mock('@/components/applications/pipeline-dialog', () => ({
+  default: (props: {
+    kind: string;
+    onBehalf: boolean;
+    openedVersion: number;
+    candidate: { fullName: string };
+    onClose: () => void;
+  }) =>
+    createElement(
+      'div',
+      { role: 'dialog' },
+      `${props.kind} ${props.onBehalf} ${props.openedVersion} ${props.candidate.fullName}`,
+      createElement('button', { onClick: props.onClose }, 'close-stub'),
+    ),
+}));
+
 const t = messages.dashboard.tasks;
 
 const base = (n: number) => ({
@@ -111,7 +140,7 @@ describe('My tasks block [STORY-UI-01-3, D196]', () => {
       '/candidates/11111111-0000-4000-8000-000000000001?app=00000000-0000-4000-8000-000000000001',
     );
     expect(hrefs).toHaveLength(5);
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(2);
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
@@ -198,5 +227,75 @@ describe('My tasks block [STORY-UI-01-3, D196]', () => {
     );
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(await screen.findByRole('list')).toBeTruthy();
+  });
+});
+
+const decisionTask: TaskItem = {
+  ...base(1),
+  kind: 'TL_DECISION',
+  overdue: false,
+  recruiterName: null,
+  recruiterSummary: null,
+};
+
+const serveCard = (actions: { action: string; onBehalf: boolean }[]) => {
+  card.load = () =>
+    Promise.resolve({
+      id: decisionTask.candidateId,
+      fullName: 'Кандидат 1',
+      applications: [{ id: decisionTask.applicationId, version: 7, actions }],
+    });
+};
+
+const button = (label: string) =>
+  screen.findByRole('button', {
+    name: label.replace('{name}', 'Кандидат 1'),
+  });
+
+describe('Team Lead decision from the home block [STORY-UI-01-3, PIPE-09]', () => {
+  it('offers the two buttons on a pending decision only, outside the row link', async () => {
+    serve([decisionTask, { ...base(2), kind: 'START_SCREENING' }]);
+    show();
+    const accept = await button(t.decide.acceptLabel);
+    expect(accept.closest('a')).toBeNull();
+    expect(screen.getAllByRole('button', { name: /кандидата/ })).toHaveLength(
+      2,
+    );
+  });
+
+  it('opens the pipeline dialog with the version of a freshly read card', async () => {
+    serve([decisionTask]);
+    serveCard([{ action: 'TL_DECLINE', onBehalf: false }]);
+    show();
+    const decline = await button(t.decide.declineLabel);
+    fireEvent.click(decline);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('decline false 7 Кандидат 1');
+    fireEvent.click(within(dialog).getByRole('button'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['stale', () => serveCard([{ action: 'TL_ACCEPT', onBehalf: true }])],
+    [
+      'loadFailed',
+      () => {
+        card.load = () => Promise.reject(new Error('offline'));
+      },
+    ],
+  ] as const)('tells why no dialog opens: %s', async (failure, prepare) => {
+    toastError.mockClear();
+    serve([decisionTask]);
+    prepare();
+    show();
+    fireEvent.click(await button(t.decide.acceptLabel));
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        messages.applications.pipeline.error[failure],
+        expect.anything(),
+      ),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

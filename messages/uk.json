@@ -167,6 +167,13 @@
         "START_SCREENING": "З {date}",
         "HAND_OVER": "Скринінг {date}",
         "TL_SILENT": "З {date}"
+      },
+      "decide": {
+        "accept": "Прийняти",
+        "decline": "Відхилити",
+        "acceptLabel": "Прийняти кандидата {name}",
+        "declineLabel": "Відхилити кандидата {name}",
+        "failed": "Не вдалося відкрити вікно рішення. Спробуйте ще раз."
       }
     }
   },

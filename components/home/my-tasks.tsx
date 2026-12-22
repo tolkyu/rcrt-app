@@ -3,13 +3,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { CircleCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { lazy, useCallback, useState } from 'react';
 import { SectionError } from '@/components/states/section-error';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { LazyDialog } from '@/components/vacancies/lazy-dialog';
 import { myTasksQuery } from '@/lib/queries/tasks';
 import { TASK_LIST_CAP } from '@/lib/task-options';
 import { MyTaskRow } from './my-task-row';
+import type { DecisionKind, DecisionTask } from './task-decision';
+
+const TaskDecision = lazy(() => import('./task-decision'));
 
 const FIRST_PAGE = 5;
 const STEP = 10;
@@ -45,6 +49,12 @@ export function MyTasks() {
   const t = useTranslations('dashboard.tasks');
   const query = useQuery(myTasksQuery());
   const [shown, setShown] = useState(FIRST_PAGE);
+  const [decision, setDecision] = useState<{
+    item: DecisionTask;
+    kind: DecisionKind;
+    opener: HTMLElement;
+  } | null>(null);
+  const closeDecision = useCallback(() => setDecision(null), []);
   if (query.isPending)
     return (
       <>
@@ -54,7 +64,7 @@ export function MyTasks() {
         <MyTasksSkeleton />
       </>
     );
-  if (query.isError)
+  if (query.data === undefined)
     return (
       <section aria-labelledby="my-tasks-heading" className={BLOCK}>
         <h2 id="my-tasks-heading" className={`${HEADING} p-4`}>
@@ -101,6 +111,10 @@ export function MyTasks() {
               <MyTaskRow
                 key={`${item.kind}:${item.applicationId}`}
                 item={item}
+                deciding={decision?.item.applicationId === item.applicationId}
+                onDecide={(task, kind, opener) =>
+                  setDecision({ item: task, kind, opener })
+                }
               />
             ))}
           </ul>
@@ -116,6 +130,19 @@ export function MyTasks() {
             </div>
           )}
         </>
+      )}
+      {decision && (
+        <LazyDialog
+          open
+          failedMessage={t('decide.failed')}
+          onFailed={closeDecision}
+        >
+          <TaskDecision
+            key={`${decision.kind}:${decision.item.applicationId}`}
+            {...decision}
+            onClose={closeDecision}
+          />
+        </LazyDialog>
       )}
     </section>
   );
