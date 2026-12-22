@@ -52,12 +52,12 @@ const nullText = sql`null::text`;
 function armSql(scopes: ApplicationTaskScopes, scope: SQL, arm: Arm): SQL {
   return sql`(select ${arm.kind}::text as kind, ${application.id} as application_id,
       ${application.candidateId} as candidate_id, ${candidate.fullName} as candidate_name,
-      ${vacancy.id} as vacancy_id, ${vacancy.title} as vacancy_title,
+      ${application.vacancyId} as vacancy_id,
+      (select ${vacancy.title} from ${vacancy} where ${vacancy.id} = ${application.vacancyId}) as vacancy_title,
       ${instantText(arm.at)} as at, ${arm.sortAt} as sort_at, ${arm.overdue} as overdue,
       ${arm.outcome} as outcome, ${arm.person} as person_name, ${arm.meetMissing} as meet_missing
     from ${application}
     join ${candidate} on ${candidate.id} = ${application.candidateId}
-    join ${vacancy} on ${vacancy.id} = ${application.vacancyId}
     ${arm.joins}
     where ${scopes.read} and ${scopes.candidate} and ${scope} and ${arm.where}
     order by ${arm.order}
