@@ -3,11 +3,13 @@ import {
   APPLICATION_ACTIONS,
   type ApplicationActionCode,
 } from '../../lib/application-actions';
+import { kyivDate } from '../../lib/kyiv-date';
 import type { CandidateCardApplication } from '../../lib/schemas/candidate-card';
 import { readsScreening } from '../authz/application-screening';
 import type { RequestContext } from '../context/request-context';
 import {
   availableActions,
+  blockedActions,
   type ApplicationState,
   type MachineContext,
 } from '../domain/pipeline/machine';
@@ -18,7 +20,17 @@ import { UNDO_POLICY } from './application-transition';
 
 type Pipeline = Pick<
   CandidateCardApplication,
-  'subState' | 'onBehalf' | 'actions' | 'screening' | 'meetLinkStored'
+  | 'subState'
+  | 'onBehalf'
+  | 'overdue'
+  | 'actions'
+  | 'blocked'
+  | 'screening'
+  | 'screeningAt'
+  | 'teamLeadName'
+  | 'verticalId'
+  | 'meetLinkStored'
+  | 'decidedAt'
 >;
 
 const LISTING_MEET_URL = 'listing';
@@ -71,8 +83,23 @@ function machineOf(
     [app.canReject, 'application.reject.recruiting'],
     [app.canWithdraw, 'application.withdraw'],
   ];
+  const ownerMoves = [
+    'application.move.in_work',
+    'application.move.submitted_to_tl',
+  ] as const;
   return {
     actorId: ctx.auth.userId,
+    rolePermissions: new Set(
+      ownerMoves.filter((code) =>
+        ctx.auth.grants
+          .get(code)
+          ?.some(
+            (grant) =>
+              grant.verticalIds === 'ALL' ||
+              grant.verticalIds.some((id) => id === app.verticalId),
+          ),
+      ),
+    ),
     permissions: new Set(
       held.filter(([allowed]) => allowed).map(([, code]) => code),
     ),
@@ -110,7 +137,9 @@ export function presentPipeline(
         ? ('TL_PENDING' as const)
         : ('TL_ACCEPTED' as const)
       : null;
-  const actions = availableActions(stateOf(app), machineOf(ctx, app)).flatMap(
+  const state = stateOf(app);
+  const machine = machineOf(ctx, app);
+  const actions = availableActions(state, machine).flatMap(
     ({ action, to, onBehalf, undo }) =>
       isCardAction(action)
         ? [{ action, to, onBehalf, undoWindow: undo?.window ?? null }]
@@ -119,8 +148,17 @@ export function presentPipeline(
   return {
     subState,
     meetLinkStored: app.meetLinkStored,
+    decidedAt: app.tlDecidedAt?.toISOString() ?? null,
     onBehalf: app.tlDecidedBy !== null && app.tlDecidedBy !== app.teamLeadId,
+    overdue:
+      subState === 'TL_PENDING' &&
+      app.tlRemindOn !== null &&
+      app.tlRemindOn <= kyivDate(ctx.clock.now()),
     actions,
+    blocked: [...blockedActions(state, machine)],
+    teamLeadName: app.teamLeadName,
+    verticalId: app.verticalId,
+    ...(app.screeningAt === null ? {} : { screeningAt: app.screeningAt }),
     ...(readsScreening(ctx.auth, app.maxStageReached)
       ? { screening: screeningOf(app) }
       : {}),

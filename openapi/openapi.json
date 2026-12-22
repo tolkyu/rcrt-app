@@ -132,6 +132,11 @@
             "type": "boolean",
             "description": "The Team Lead decision was recorded by someone other than the Team Lead of the application."
           },
+          "decidedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the Team Lead decision was recorded; `null` until then."
+          },
           "meetLinkStored": {
             "type": "boolean",
             "description": "The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is never returned here."
@@ -140,6 +145,31 @@
             "type": "array",
             "items": { "$ref": "#/components/schemas/ApplicationAction" },
             "description": "Pipeline actions the caller may run on this application now, derived from the pipeline state machine (D179). Each one has its own endpoint."
+          },
+          "blocked": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockedApplicationAction"
+            },
+            "description": "Actions that would be offered if the vacancy or the owner allowed them, with the reason; computed by the same state machine as `actions`."
+          },
+          "screeningAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data."
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "The Team Lead decision is still pending and its reminder day (Europe/Kyiv) has come."
+          },
+          "verticalId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The vertical of the application."
+          },
+          "teamLeadName": {
+            "type": ["string", "null"],
+            "description": "Team Lead who will decide (or decides now): the vacancy Team Lead at `IN_WORK`, the assigned one while the decision is pending; `null` otherwise."
           },
           "screening": {
             "type": ["object", "null"],
@@ -265,6 +295,25 @@
           }
         },
         "required": ["action", "to", "onBehalf", "undoWindow"]
+      },
+      "BlockedApplicationAction": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["START_SCREENING", "SUBMIT_TO_TL", "TL_ACCEPT"]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "VACANCY_ON_HOLD",
+              "VACANCY_CLOSED",
+              "NO_TEAM_LEAD",
+              "OTHER_OWNER"
+            ]
+          }
+        },
+        "required": ["action", "reason"]
       },
       "StartScreening": {
         "type": "object",
@@ -1036,6 +1085,11 @@
             "type": "boolean",
             "description": "The Team Lead decision was recorded by someone other than the Team Lead of the application."
           },
+          "decidedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the Team Lead decision was recorded; `null` until then."
+          },
           "meetLinkStored": {
             "type": "boolean",
             "description": "The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is never returned here."
@@ -1044,6 +1098,31 @@
             "type": "array",
             "items": { "$ref": "#/components/schemas/ApplicationAction" },
             "description": "Pipeline actions the caller may run on this application now, derived from the pipeline state machine (D179). Each one has its own endpoint."
+          },
+          "blocked": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockedApplicationAction"
+            },
+            "description": "Actions that would be offered if the vacancy or the owner allowed them, with the reason; computed by the same state machine as `actions`."
+          },
+          "screeningAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data."
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "The Team Lead decision is still pending and its reminder day (Europe/Kyiv) has come."
+          },
+          "verticalId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The vertical of the application."
+          },
+          "teamLeadName": {
+            "type": ["string", "null"],
+            "description": "Team Lead who will decide (or decides now): the vacancy Team Lead at `IN_WORK`, the assigned one while the decision is pending; `null` otherwise."
           },
           "screening": {
             "type": ["object", "null"],
@@ -1328,6 +1407,37 @@
                 "type": "object",
                 "properties": { "onBehalf": { "type": "boolean" } },
                 "required": ["onBehalf"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": {
+                "type": "string",
+                "enum": ["application.team_lead_changed"]
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "from": { "type": ["string", "null"] },
+                  "to": { "type": ["string", "null"] }
+                },
+                "required": ["from", "to"]
               }
             },
             "required": ["id", "occurredAt", "actor", "applicationId", "type"]

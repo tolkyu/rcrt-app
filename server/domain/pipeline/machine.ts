@@ -1,3 +1,7 @@
+import {
+  BLOCKED_ACTIONS,
+  type BlockReasonCode,
+} from '../../../lib/application-actions';
 import type { Stage, VacancyStatus } from '../../authz/types';
 import {
   PIPELINE_ACTIONS,
@@ -30,6 +34,7 @@ export interface ApplicationState {
 export interface MachineContext {
   readonly actorId: string;
   readonly permissions: ReadonlySet<PipelinePermission>;
+  readonly rolePermissions?: ReadonlySet<PipelinePermission>;
   readonly clock: { now(): Date };
   readonly undoPolicy: UndoPolicy;
   readonly canUndoClose: boolean;
@@ -179,5 +184,45 @@ export function availableActions(
         undo: result.undo,
       },
     ];
+  });
+}
+
+export type BlockedActionCode = (typeof BLOCKED_ACTIONS)[number];
+
+export interface BlockedAction {
+  readonly action: BlockedActionCode;
+  readonly reason: BlockReasonCode;
+}
+
+const OWNER_ACTIONS: readonly BlockedActionCode[] = [
+  'START_SCREENING',
+  'SUBMIT_TO_TL',
+];
+
+export function blockedActions(
+  state: ApplicationState,
+  context: MachineContext,
+): readonly BlockedAction[] {
+  return BLOCKED_ACTIONS.flatMap((action): readonly BlockedAction[] => {
+    if (state.stage === null || transitionFor(action, state.stage) === null)
+      return [];
+    if (action === 'TL_ACCEPT' && state.tlDecision !== 'PENDING') return [];
+    const result = plan(state, action, context);
+    if (result.ok) return [];
+    switch (result.code) {
+      case 'VACANCY_ON_HOLD':
+        return [{ action, reason: 'VACANCY_ON_HOLD' }];
+      case 'VACANCY_NOT_OPEN':
+        return [{ action, reason: 'VACANCY_CLOSED' }];
+      case 'VACANCY_HAS_NO_TEAM_LEAD':
+        return [{ action, reason: 'NO_TEAM_LEAD' }];
+      case 'FORBIDDEN':
+        return OWNER_ACTIONS.includes(action) &&
+          context.rolePermissions?.has(PIPELINE_TRANSITIONS[action].permission)
+          ? [{ action, reason: 'OTHER_OWNER' }]
+          : [];
+      default:
+        return [];
+    }
   });
 }

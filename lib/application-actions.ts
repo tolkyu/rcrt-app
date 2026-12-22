@@ -15,6 +15,19 @@ export type ApplicationSubState = (typeof APPLICATION_SUB_STATES)[number];
 
 export const UNDO_WINDOWS = ['5S', '7D'] as const;
 
+export const BLOCKED_ACTIONS = [
+  'START_SCREENING',
+  'SUBMIT_TO_TL',
+  'TL_ACCEPT',
+] as const;
+export const BLOCK_REASONS = [
+  'VACANCY_ON_HOLD',
+  'VACANCY_CLOSED',
+  'NO_TEAM_LEAD',
+  'OTHER_OWNER',
+] as const;
+export type BlockReasonCode = (typeof BLOCK_REASONS)[number];
+
 export const STAGE_CHANGE_VIA = [
   'START_SCREENING',
   'SUBMIT_TO_TL',
@@ -22,3 +35,9 @@ export const STAGE_CHANGE_VIA = [
   'MOVE_BACK',
   'UNDO_REJECT',
 ] as const;
+
+export const BLOCK_TEXT = {
+  VACANCY_ON_HOLD: 'error.onHold',
+  VACANCY_CLOSED: 'error.notOpen',
+  NO_TEAM_LEAD: 'error.noTeamLead',
+} as const satisfies Partial<Record<BlockReasonCode, string>>;

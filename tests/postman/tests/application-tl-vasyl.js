@@ -6,6 +6,9 @@ pm.test(
     pm.expect(application.subState).to.equal(null);
     pm.expect(application.onBehalf).to.equal(false);
     pm.expect(application.actions).to.deep.equal([]);
+    pm.expect(application.blocked).to.deep.equal([]);
+    pm.expect(application.overdue).to.equal(false);
+    pm.expect(application.teamLeadName).to.equal(null);
   },
 );
 pm.test(
@@ -14,13 +17,16 @@ pm.test(
     pm.expect(Object.keys(application).sort()).to.deep.equal(
       [
         'actions',
+        'blocked',
         'candidateId',
         'canReject',
         'canWithdraw',
         'closedAt',
+        'decidedAt',
         'id',
         'meetLinkStored',
         'onBehalf',
+        'overdue',
         'owner',
         'probation',
         'reachedStage',
@@ -28,8 +34,10 @@ pm.test(
         'stage',
         'stageEnteredAt',
         'subState',
+        'teamLeadName',
         'vacancy',
         'version',
+        'verticalId',
       ].sort(),
     );
     pm.expect(pm.response.text()).to.not.match(

@@ -24,6 +24,7 @@ const activeStages = sql.join(
 
 function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
   const owner = alias(appUser, 'application_owner');
+  const teamLead = alias(appUser, 'application_team_lead');
   const { pipeline } = scopes;
   const can = (scope: SQL) => sql<boolean>`coalesce(${scope}, false)`;
   return db
@@ -31,6 +32,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       id: application.id,
       candidateId: application.candidateId,
       version: application.version,
+      verticalId: application.verticalId,
       canReject: can(scopes.reject),
       canWithdraw: can(scopes.withdraw),
       stage: application.stage,
@@ -52,7 +54,9 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       },
       teamLeadId: application.teamLeadId,
       tlDecision: application.tlDecision,
+      tlRemindOn: application.tlRemindOn,
       tlDecidedBy: application.tlDecidedBy,
+      tlDecidedAt: application.tlDecidedAt,
       closedBy: application.closedBy,
       closedFromStage: application.closedFromStage,
       handoverDueAt: application.handoverDueAt,
@@ -62,6 +66,14 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       vacancyStatus: vacancy.status,
       vacancyTeamLeadId: vacancy.teamLeadId,
       vacancyDeleted: sql<boolean>`${vacancy.deletedAt} is not null`,
+      teamLeadName: sql<
+        string | null
+      >`case when (${application.stage} = 'IN_WORK') or (${application.stage} = 'SUBMITTED_TO_TL' and ${application.tlDecision} = 'PENDING') then ${teamLead.fullName} end`,
+      screeningAt: scopes.screening
+        ? sql<
+            string | null
+          >`(select to_char(i.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') from ${interview} i where i.application_id = ${application.id} and i.kind = 'SCREENING' and ${application.stage} = 'IN_WORK' order by (i.status = 'SCHEDULED') desc, i.scheduled_at desc, i.id desc limit 1)`
+        : sql<string | null>`null::text`,
       meetLinkStored: scopes.screening
         ? sql<boolean>`coalesce((select i.meet_url is not null from ${interview} i where i.application_id = ${application.id} and i.kind = 'SCREENING' order by (i.status = 'SCHEDULED') desc, i.scheduled_at desc, i.id desc limit 1), false)`
         : sql<boolean>`false`,
@@ -83,6 +95,13 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
     .from(application)
     .innerJoin(vacancy, eq(vacancy.id, application.vacancyId))
     .innerJoin(owner, eq(owner.id, application.ownerId))
+    .leftJoin(
+      teamLead,
+      eq(
+        teamLead.id,
+        sql`case when ${application.stage} = 'IN_WORK' then ${vacancy.teamLeadId} else ${application.teamLeadId} end`,
+      ),
+    )
     .leftJoin(
       rejectionReason,
       eq(rejectionReason.code, application.closedReasonCode),

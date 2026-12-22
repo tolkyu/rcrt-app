@@ -89,6 +89,7 @@ function context(
   return {
     actorId: 'tl',
     permissions: grants,
+    rolePermissions: new Set(permissions),
     clock: { now: () => now },
     undoPolicy: { deciderGraceMs: 2000, headRecruiterDays: 7 },
     canUndoClose: false,

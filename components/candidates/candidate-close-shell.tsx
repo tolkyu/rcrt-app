@@ -104,9 +104,10 @@ class CloseLifetime {
 
 type Props = Omit<CloseApplicationDialogProps, 'reasons' | 'retire'> & {
   openedVersion: number;
+  onRetired?: () => void;
 };
 
-export default function CandidateCloseShell(props: Props) {
+export default function CandidateCloseShell({ onRetired, ...props }: Props) {
   const client = useQueryClient();
   const [lifetime] = useState(
     () =>
@@ -147,7 +148,10 @@ export default function CandidateCloseShell(props: Props) {
     <CloseApplicationDialog
       {...props}
       reasons={reasons}
-      retire={lifetime.dispose}
+      retire={(next) => {
+        if (next === 'stale') onRetired?.();
+        lifetime.dispose(next);
+      }}
       capture={() => {
         const access = props.capture();
         const shell = lifetime.capture();

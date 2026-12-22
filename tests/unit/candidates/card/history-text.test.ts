@@ -47,6 +47,7 @@ const sentences = [
   ['interview.scheduled', 'Заплановано співбесіду'],
   ['interview.completed', 'Співбесіду проведено'],
   ['application.tl_accepted', 'Тімлід прийняв кандидата'],
+  ['application.team_lead_changed', 'Тімліда змінено'],
   ['application.handed_over', 'Відмову тімліда передано далі'],
   ['application.handover_revoked', 'Передачу відмови скасовано'],
 ] satisfies readonly (readonly [HistoryEventType, string])[];
@@ -122,6 +123,23 @@ describe('projected history sentences with real Ukrainian translations', () => {
     expect(
       describeHistoryEvent(event('application.tl_accepted', { onBehalf }), t),
     ).toBe(expected);
+  });
+  it('names both Team Leads and falls back for an unreadable name', () => {
+    expect(
+      describeHistoryEvent(
+        event('application.team_lead_changed', {
+          from: 'Василь Мороз',
+          to: 'Тарас Лисенко',
+        }),
+        t,
+      ),
+    ).toBe('Тімліда змінено: Василь Мороз → Тарас Лисенко');
+    expect(
+      describeHistoryEvent(
+        event('application.team_lead_changed', { from: null, to: 'Тарас' }),
+        t,
+      ),
+    ).toBe('Тімліда змінено: Користувач недоступний → Тарас');
   });
   it.each(APPLICATION_STAGES)('supports actual supplied stage %s', (stage) => {
     const text = describeHistoryEvent(

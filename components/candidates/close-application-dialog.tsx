@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  type UseQueryResult,
-  useQueryClient,
-  type InvalidateQueryFilters,
-} from '@tanstack/react-query';
+import { type UseQueryResult, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useSubmissionLock } from '@/components/vacancies/use-submission-lock';
@@ -20,6 +16,7 @@ import {
   type CloseFailure,
   type CloseKind,
 } from '@/lib/candidate-close';
+import { refreshApplicationCaches } from '@/lib/application-refresh';
 import { queryKeys } from '@/lib/query-keys';
 import type { RejectionReasonOptions } from '@/lib/schemas/application';
 import { APPLICATION_CLOSE_COMMENT_MAX } from '@/lib/schemas/application';
@@ -95,22 +92,8 @@ export default function CloseApplicationDialog({
     if (mountedRef.current) setPending(false);
   };
 
-  const refresh = () => {
-    const vacancyId = application.vacancy.id;
-    const targets: InvalidateQueryFilters[] = [
-      { queryKey: queryKeys.candidate(candidate.id) },
-      { queryKey: queryKeys.candidatesAll() },
-      { queryKey: queryKeys.vacancyApplicationsAll(vacancyId) },
-      { queryKey: queryKeys.vacancyPoolAll(vacancyId) },
-      { queryKey: queryKeys.vacancyHistory(vacancyId) },
-      { queryKey: queryKeys.vacancy(vacancyId), exact: true },
-      { queryKey: queryKeys.vacanciesAll() },
-      { queryKey: queryKeys.dashboardKpi() },
-      { queryKey: queryKeys.globalSearchAll() },
-    ];
-    for (const target of targets)
-      queryClient.invalidateQueries(target).catch(() => undefined);
-  };
+  const refresh = () =>
+    refreshApplicationCaches(queryClient, candidate.id, application.vacancy.id);
 
   const run = async () => {
     const body = {
@@ -207,7 +190,12 @@ export default function CloseApplicationDialog({
       title={t(rejecting ? 'rejectTitle' : 'withdrawTitle')}
       description={candidate.fullName}
       clampDescription
-      consequence={[t('consequence', { vacancy: application.vacancy.title })]}
+      consequence={[
+        t('consequence', { vacancy: application.vacancy.title }),
+        ...(application.stage === 'SUBMITTED_TO_TL'
+          ? [t('consequenceDecision')]
+          : []),
+      ]}
       confirmLabel={t(rejecting ? 'rejectConfirm' : 'withdrawConfirm')}
       pending={pending}
       error={
