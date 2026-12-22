@@ -1257,8 +1257,8 @@
     "params": {
       "applicationId": "00000000-0000-4000-8000-00000000a001"
     },
-    "name": "an unknown application is 404 for the Head Recruiter",
-    "as": "head_recruiter_gambling",
+    "name": "an unknown application is 404 for the Admin",
+    "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-move-back-0007"
     },
@@ -1275,7 +1275,7 @@
       "applicationId": "00000000-0000-4000-8000-00000000a001"
     },
     "name": "an empty comment is a field error",
-    "as": "head_recruiter_gambling",
+    "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-move-back-0008"
     },
@@ -1292,7 +1292,7 @@
       "applicationId": "00000000-0000-4000-8000-00000000a001"
     },
     "name": "a missing comment is a field error",
-    "as": "head_recruiter_gambling",
+    "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-move-back-0009"
     },
@@ -1308,7 +1308,7 @@
       "applicationId": "00000000-0000-4000-8000-00000000a001"
     },
     "name": "a client-set stage is refused",
-    "as": "head_recruiter_gambling",
+    "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-move-back-0010"
     },
