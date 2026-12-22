@@ -37,13 +37,15 @@
 
 ## Other open items
 
-| #   | Item                                                                                        | Source                 |
-| --- | ------------------------------------------------------------------------------------------- | ---------------------- |
-| 1   | Vacancy history filters; `vacancy.cloned` outside the D137 allowlist                        | VAC-04-5 gaps          |
-| 2   | Hydration gating for table rows and other non-form targets                                  | PERF-04                |
-| 3   | Candidate card has a 185 kB limit (D193), other routes 180 kB: new card UI must load lazily | PERF-04                |
-| 4   | Not checked on real Android and iOS devices                                                 | PR 74 gap              |
-| 5   | CI cause of the select keyboard flake is not proven                                         | PR 77                  |
-| 6   | Confirm that candidate purge scrubs audit `after` free text (transfer/delete/merge reason)  | security note, Phase 5 |
-| 7   | `SUPABASE_URL` in every Vercel env (CSP for files)                                          | release checklist      |
-| 8   | A removed attachment object stays in storage until the purge job                            | security note, Phase 5 |
+| #   | Item                                                                                                                                                         | Source                  |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| 1   | Vacancy history filters; `vacancy.cloned` outside the D137 allowlist                                                                                         | VAC-04-5 gaps           |
+| 2   | Hydration gating for table rows and other non-form targets                                                                                                   | PERF-04                 |
+| 3   | Candidate card has a 185 kB limit (D193), other routes 180 kB: new card UI must load lazily                                                                  | PERF-04                 |
+| 4   | Not checked on real Android and iOS devices                                                                                                                  | PR 74 gap               |
+| 5   | CI cause of the select keyboard flake is not proven                                                                                                          | PR 77                   |
+| 6   | Confirm that candidate purge scrubs audit `after` free text (transfer/delete/merge reason)                                                                   | security note, Phase 5  |
+| 7   | `SUPABASE_URL` in every Vercel env (CSP for files)                                                                                                           | release checklist       |
+| 8   | A removed attachment object stays in storage until the purge job                                                                                             | security note, Phase 5  |
+| 9   | API test sign-in got `MFA_CODE_INVALID` with a fresh code (PR 83 run, `main` run 51120475969); cause unknown. CI now lists rejected Auth requests on failure | CI                      |
+| 10  | `verifyTotp` reports every Auth error as a wrong code, also a limit or an outage; needs a security-reviewed fix                                              | `server/auth/client.ts` |
