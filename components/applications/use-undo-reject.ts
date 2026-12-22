@@ -2,6 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
+import { useSyncExternalStore } from 'react';
 import { apiRequest } from '@/lib/api-client';
 import {
   classifyPipelineFailure,
@@ -25,7 +26,28 @@ export const UNDO_VISIBLE_MS = UNDO_WINDOW_MS + GRACE_MS;
 
 const toastId = (applicationId: string) => `undo:${applicationId}`;
 
-/** The 5-second undo of a Team Lead decline (T07 → T29): one toast, one request per click, the same key on a retry of that click. */
+const inFlight = new Set<string>();
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+const setBusy = (applicationId: string, busy: boolean) => {
+  if (busy) inFlight.add(applicationId);
+  else inFlight.delete(applicationId);
+  listeners.forEach((listener) => listener());
+};
+
+export function useUndoBusy(applicationId: string) {
+  return useSyncExternalStore(
+    subscribe,
+    () => inFlight.has(applicationId),
+    () => false,
+  );
+}
+
 export function useUndoReject() {
   const queryClient = useQueryClient();
   const t = useTranslations('applications.pipeline');
@@ -33,6 +55,8 @@ export function useUndoReject() {
 
   const run = (target: UndoTarget, key: string) => {
     const id = toastId(target.applicationId);
+    if (inFlight.has(target.applicationId)) return;
+    setBusy(target.applicationId, true);
     const refresh = () =>
       refreshApplicationCaches(
         queryClient,
@@ -48,6 +72,7 @@ export function useUndoReject() {
       () => true,
     ).then(
       (result) => {
+        setBusy(target.applicationId, false);
         refresh();
         toast.success(t('undo.done'), {
           id,
@@ -57,6 +82,7 @@ export function useUndoReject() {
         });
       },
       (error: unknown) => {
+        setBusy(target.applicationId, false);
         const failure = classifyPipelineFailure(error);
         const retryable = failure === 'network' || failure === 'failed';
         if (!retryable || RETIRING_FAILURES.includes(failure)) refresh();
@@ -93,7 +119,6 @@ export function useUndoReject() {
   return { undo, offer };
 }
 
-/** Finishes the hand-over once the window ended; a failure is ignored because the nightly job does the same (ADR-024 §6). */
 async function handOver(applicationId: string) {
   const { applicationSchema } = await import('@/lib/schemas/application');
   await apiRequest(

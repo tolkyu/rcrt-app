@@ -842,6 +842,37 @@ describe('history of the new pipeline events [HIST-01, HIST-02]', () => {
     expect(hr).not.toContain(NOTES);
   });
 
+  it('a Team Lead change reads with both names, and a broken payload keeps only the type', async () => {
+    const candidateId = await newCandidate();
+    const applicationId = await newApplication(candidateId);
+    await newEvent(
+      applicationId,
+      candidateId,
+      'application.team_lead_changed',
+      ago(-500),
+      { from: userId(VASYL), to: userId(TARAS), by: userId(HEAD) },
+    );
+    await newEvent(
+      applicationId,
+      candidateId,
+      'application.team_lead_changed',
+      ago(-400),
+      { from: 'not-an-id', to: userId(TARAS), by: userId(HEAD) },
+    );
+    for (const email of [ADMIN, HEAD, REC1]) {
+      const page = await history(email, candidateId);
+      const [broken, changed] = page.items.filter(
+        (item) => item.type === 'application.team_lead_changed',
+      );
+      expect(changed).toMatchObject({
+        data: { from: 'Василь Мороз', to: 'Тарас Лисенко' },
+      });
+      expect(broken).not.toHaveProperty('data');
+    }
+    await refused(() => history(FINANCE, candidateId));
+    await refused(() => history(RECC, candidateId));
+  });
+
   it('the stage filter carries the pipeline rows', async () => {
     const page = await getCandidateHistory(
       context(ADMIN),

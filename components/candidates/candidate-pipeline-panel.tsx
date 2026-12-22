@@ -1,9 +1,12 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { Link2Off } from 'lucide-react';
+import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import { lazy, Suspense, useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { DisabledReason } from '@/components/ui/disabled-reason';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import { StickyActionBar } from '@/components/ui/sticky-action-bar';
 import type { CloseKind } from '@/lib/candidate-close';
@@ -15,9 +18,12 @@ import {
 } from '@/lib/application-pipeline';
 import {
   UNDO_VISIBLE_MS,
+  useUndoBusy,
   useUndoReject,
 } from '@/components/applications/use-undo-reject';
+import { refreshApplicationCaches } from '@/lib/application-refresh';
 import { DATE_ONLY } from '@/lib/format';
+import type { BlockReasonCode } from '@/lib/application-actions';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import { cn } from '@/lib/utils';
 import { CandidateCloseActions } from './candidate-close-actions';
@@ -31,6 +37,19 @@ export interface PipelineOpen {
   kind: PipelineKind;
   onBehalf: boolean;
 }
+
+const SCREENING_AT = {
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+} as const;
+
+const BLOCK_TEXT = {
+  VACANCY_ON_HOLD: 'error.onHold',
+  VACANCY_CLOSED: 'error.notOpen',
+  NO_TEAM_LEAD: 'error.noTeamLead',
+} as const satisfies Partial<Record<BlockReasonCode, string>>;
 
 const hasAction = (application: Application, code: string) =>
   application.actions.find((item) => item.action === code);
@@ -46,6 +65,9 @@ function Status({
 }) {
   const t = useTranslations('applications.pipeline.status');
   const format = useFormatter();
+  const screeningAt = application.screeningAt
+    ? format.dateTime(new Date(application.screeningAt), SCREENING_AT)
+    : null;
   const at = application.decidedAt
     ? format.dateTime(new Date(application.decidedAt), DATE_ONLY)
     : null;
@@ -65,14 +87,20 @@ function Status({
     application.stage === 'NEW'
       ? t('new')
       : application.stage === 'IN_WORK'
-        ? t('inWork')
+        ? screeningAt
+          ? t('inWorkAt', { at: screeningAt })
+          : t('inWork')
         : application.stage === 'REJECTED'
           ? application.actions.find((item) => item.action === 'UNDO_REJECT')
               ?.undoWindow === '5S'
             ? t('rejectedWindow')
             : t('rejectedUntil', { date: undoUntil })
           : application.subState === 'TL_PENDING'
-            ? t(viewerIsTeamLead ? 'pendingOwn' : 'pending')
+            ? viewerIsTeamLead
+              ? t('pendingOwn')
+              : application.teamLeadName
+                ? t('pendingNamed', { name: application.teamLeadName })
+                : t('pending')
             : [t(application.onBehalf ? 'acceptedOnBehalf' : 'accepted'), at]
                 .filter(Boolean)
                 .join(' · ');
@@ -105,39 +133,52 @@ const PIPELINE_STAGES: readonly Application['stage'][] = [
 const windowLeft = (closedAt: string | null) =>
   Date.parse(closedAt ?? '') + UNDO_VISIBLE_MS - Date.now();
 
-function useWindowOpen(closedAt: string | null, enabled: boolean) {
-  const [open, setOpen] = useState(() => enabled && windowLeft(closedAt) > 0);
+function useWindowOpen(
+  closedAt: string | null,
+  enabled: boolean,
+  refresh: () => void,
+) {
+  const [endedFor, setEndedFor] = useState<string | null>(null);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !closedAt) return;
     const timer = setTimeout(
-      () => setOpen(false),
+      () => {
+        setEndedFor(closedAt);
+        refresh();
+      },
       Math.max(windowLeft(closedAt), 0),
     );
     return () => clearTimeout(timer);
-  }, [closedAt, enabled]);
-  return enabled && open;
+  }, [closedAt, enabled, refresh]);
+  return enabled && endedFor !== closedAt && windowLeft(closedAt) > 0;
 }
 
 export function CandidatePipelinePanel({
   candidateId,
   application,
   viewerIsTeamLead,
+  canSetTeamLead = false,
   onPipeline,
   onClose,
 }: {
   candidateId: string;
   application: Application;
   viewerIsTeamLead: boolean;
+  canSetTeamLead?: boolean;
   onPipeline: (open: PipelineOpen) => void;
   onClose: (kind: CloseKind) => void;
 }) {
   const t = useTranslations('applications.pipeline');
   const statusId = useId();
   const undoReject = useUndoReject();
+  const undoBusy = useUndoBusy(application.id);
+  const queryClient = useQueryClient();
+  const vacancyId = application.vacancy.id;
   const undoAction = hasAction(application, 'UNDO_REJECT');
   const quickUndo = useWindowOpen(
     application.closedAt,
     undoAction?.undoWindow === '5S',
+    () => refreshApplicationCaches(queryClient, candidateId, vacancyId),
   );
   const start = hasAction(application, 'START_SCREENING');
   const submit = hasAction(application, 'SUBMIT_TO_TL');
@@ -146,8 +187,9 @@ export function CandidatePipelinePanel({
   const moveBack = hasAction(application, 'MOVE_BACK');
   const canReject = application.canReject;
   const canWithdraw = application.canWithdraw;
-  const ownDecision = accept?.onBehalf === false;
-  const primary = Boolean(start ?? submit) || ownDecision;
+  const ownAccept = accept?.onBehalf === false;
+  const ownDecline = decline?.onBehalf === false;
+  const primary = Boolean(start ?? submit) || ownAccept || ownDecline;
   const desktop: PipelineMenuItem[] = [
     ...(accept?.onBehalf ? (['onBehalfAccept'] as const) : []),
     ...(decline?.onBehalf ? (['onBehalfDecline'] as const) : []),
@@ -190,7 +232,7 @@ export function CandidatePipelinePanel({
           {t('actions.submit')}
         </Button>
       )}
-      {ownDecision && decline && (
+      {ownDecline && (
         <Button
           data-card-action="decline"
           type="button"
@@ -201,7 +243,7 @@ export function CandidatePipelinePanel({
           {t('actions.decline')}
         </Button>
       )}
-      {ownDecision && (
+      {ownAccept && (
         <Button
           data-card-action="accept"
           type="button"
@@ -212,6 +254,47 @@ export function CandidatePipelinePanel({
         </Button>
       )}
     </>
+  );
+  const blockedButtons = (application.blocked ?? []).map(
+    ({ action, reason }) => {
+      const reasonText =
+        reason === 'OTHER_OWNER'
+          ? t('blocked.otherOwner', { owner: application.owner.fullName })
+          : t(BLOCK_TEXT[reason]);
+      const label =
+        action === 'START_SCREENING'
+          ? t('actions.start')
+          : action === 'SUBMIT_TO_TL'
+            ? t('actions.submit')
+            : t('actions.accept');
+      return (
+        <div key={action} className="flex flex-col gap-1.5">
+          <DisabledReason reason={reasonText}>
+            <Button
+              data-card-action={
+                action === 'START_SCREENING'
+                  ? 'start'
+                  : action === 'SUBMIT_TO_TL'
+                    ? 'submit'
+                    : 'accept'
+              }
+              type="button"
+              className="h-11"
+            >
+              {label}
+            </Button>
+          </DisabledReason>
+          {reason === 'NO_TEAM_LEAD' && canSetTeamLead && (
+            <Link
+              href={`/vacancies/${application.vacancy.id}`}
+              className="text-primary text-sm underline-offset-4 hover:underline"
+            >
+              {t('blocked.toVacancy')}
+            </Link>
+          )}
+        </div>
+      );
+    },
   );
   const undoPanel = application.stage === 'REJECTED' && undoAction;
   if (!PIPELINE_STAGES.includes(application.stage) && !undoPanel)
@@ -239,6 +322,7 @@ export function CandidatePipelinePanel({
         <div className={cn('contents', primary && 'max-md:hidden')}>
           {primaryButtons()}
         </div>
+        {blockedButtons}
         <div className={cn('contents', primary && 'max-md:hidden')}>
           <CandidateCloseActions
             canReject={canReject}
@@ -252,6 +336,8 @@ export function CandidatePipelinePanel({
             type="button"
             variant="outline"
             className="h-11"
+            disabled={undoBusy}
+            aria-busy={undoBusy || undefined}
             onClick={() =>
               undoReject.undo({
                 candidateId,
@@ -290,6 +376,7 @@ export function CandidatePipelinePanel({
               <CandidatePipelineMenu
                 desktop={desktop}
                 phone={phone}
+                label={t('actions.more')}
                 title={t('actions.moreTitle')}
                 onSelect={select}
               />

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -306,6 +307,86 @@ describe('undo on the card', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: copy.undo.action }));
     expect(onPipeline).toHaveBeenCalledWith({ kind: 'undo', onBehalf: false });
+  });
+
+  it('shows the quick undo after a live decline, without a remount', () => {
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2027-01-11T09:00:01Z'),
+    });
+    const submitted = rejected('5S', {
+      stage: 'SUBMITTED_TO_TL',
+      subState: 'TL_PENDING',
+      closedAt: null,
+      actions: [],
+    });
+    const view = wrap(panel(submitted));
+    expect(
+      screen.queryByRole('button', { name: copy.actions.undoNow }),
+    ).toBeNull();
+    view.rerender(
+      createElement(QueryClientProvider, {
+        client,
+        children: createElement(NextIntlClientProvider, {
+          locale: 'uk',
+          timeZone: 'Europe/Kyiv',
+          messages: candidatesClientMessages(messages),
+          children: panel(rejected('5S')),
+        }),
+      }),
+    );
+    expect(
+      screen.getByRole('button', { name: copy.actions.undoNow }),
+    ).toBeTruthy();
+  });
+
+  it('sends one request for a double click and disables the button meanwhile', async () => {
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2027-01-11T09:00:03Z'),
+    });
+    let finish: (response: Response) => void = () => undefined;
+    fetchMock.mockReturnValue(
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    wrap(panel(rejected('5S')));
+    const button = screen.getByRole('button', { name: copy.actions.undoNow });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(undoPosts()).toHaveLength(1));
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole('button', {
+            name: copy.actions.undoNow,
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(true),
+    );
+    finish(restored());
+    await waitFor(() => expect(last('success')?.title).toBe(copy.undo.done));
+    expect(undoPosts()).toHaveLength(1);
+    expect(last('error')).toBeUndefined();
+  });
+
+  it('refreshes the card when the window ends and drops the button', () => {
+    vi.useFakeTimers({ now: new Date('2027-01-11T09:00:01Z') });
+    wrap(panel(rejected('5S')));
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    expect(
+      screen.getByRole('button', { name: copy.actions.undoNow }),
+    ).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(7_100);
+    });
+    expect(
+      screen.queryByRole('button', { name: copy.actions.undoNow }),
+    ).toBeNull();
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: queryKeys.candidate(CANDIDATE),
+    });
   });
 
   it('shows no panel for a rejection without an undo', () => {

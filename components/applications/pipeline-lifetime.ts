@@ -30,7 +30,6 @@ class PipelineLifetime {
     this.generation += 1;
     for (const listener of this.listeners) listener();
   };
-  /** The dialog was opened for one version and one server-listed action; any other card state retires it. */
   private scan() {
     const state = this.client.getQueryState(
       queryKeys.candidate(this.candidateId),

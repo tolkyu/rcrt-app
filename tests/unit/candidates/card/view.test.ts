@@ -1668,10 +1668,10 @@ it('opens the pipeline dialog from the panel and closes it on cancel', async () 
       name: messages.applications.pipeline.actions.submit,
     })[0] as HTMLElement,
   );
-  const dialog = await screen.findByRole('alertdialog');
+  const dialog = await screen.findByRole('dialog');
   expect(dialog.textContent).toContain(
     messages.applications.pipeline.submit.title,
   );
   fireEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
-  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });

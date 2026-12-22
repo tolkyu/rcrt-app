@@ -54,6 +54,7 @@ const onClose = vi.fn<(kind: 'reject' | 'withdraw') => void>();
 function mount(
   value: ReturnType<typeof application>,
   viewerIsTeamLead = false,
+  canSetTeamLead = false,
 ) {
   return render(
     createElement(QueryClientProvider, {
@@ -66,6 +67,7 @@ function mount(
           candidateId: 'abcdefab-abcd-4abc-8abc-abcdefabcdef',
           application: value,
           viewerIsTeamLead,
+          canSetTeamLead,
           onPipeline,
           onClose,
         }),
@@ -175,7 +177,7 @@ describe('SUBMITTED_TO_TL', () => {
       onBehalf: false,
     });
     expect(
-      screen.queryByRole('button', { name: copy.actions.moreTitle }),
+      screen.queryByRole('button', { name: copy.actions.more }),
     ).toBeNull();
   });
 
@@ -195,7 +197,7 @@ describe('SUBMITTED_TO_TL', () => {
       screen.queryByRole('button', { name: copy.actions.accept }),
     ).toBeNull();
     const [more] = await screen.findAllByRole('button', {
-      name: copy.actions.moreTitle,
+      name: copy.actions.more,
     });
     fireEvent.pointerDown(more as HTMLElement, { button: 0 });
     fireEvent.click(more as HTMLElement);
@@ -266,5 +268,105 @@ describe('other stages', () => {
       messages.candidates.close.reject,
       messages.candidates.close.withdraw,
     ]);
+  });
+});
+
+describe('screening time, Team Lead name and block reasons [PIPE-02]', () => {
+  it('names the screening time on the Kyiv clock', () => {
+    mount(
+      application({
+        stage: 'IN_WORK',
+        actions: [action('SUBMIT_TO_TL', false, 'SUBMITTED_TO_TL')],
+        screeningAt: '2026-11-13T09:00:00.000Z',
+      }),
+    );
+    expect(screen.getByRole('status').textContent).toContain(
+      copy.status.inWorkAt.replace('{at}', '13.11, 11:00'),
+    );
+  });
+
+  it('names the Team Lead to a recruiter and not to the Team Lead', () => {
+    const pending = {
+      stage: 'SUBMITTED_TO_TL',
+      subState: 'TL_PENDING',
+      teamLeadName: 'Василь Мороз',
+    };
+    mount(application(pending));
+    expect(screen.getByRole('status').textContent).toBe(
+      copy.status.pendingNamed.replace('{name}', 'Василь Мороз'),
+    );
+    cleanup();
+    mount(application(pending), true);
+    expect(screen.getByRole('status').textContent).toBe(copy.status.pendingOwn);
+  });
+
+  it.each([
+    ['VACANCY_ON_HOLD', messages.applications.pipeline.error.onHold],
+    ['VACANCY_CLOSED', messages.applications.pipeline.error.notOpen],
+    ['NO_TEAM_LEAD', messages.applications.pipeline.error.noTeamLead],
+  ])('keeps a disabled submit button with the reason %s', (reason, text) => {
+    mount(
+      application({
+        stage: 'IN_WORK',
+        blocked: [{ action: 'SUBMIT_TO_TL', reason }],
+      }),
+    );
+    const [submit] = screen.getAllByRole('button', {
+      name: copy.actions.submit,
+    });
+    expect(submit?.getAttribute('aria-disabled')).toBe('true');
+    expect(submit?.getAttribute('aria-describedby')).toBeTruthy();
+    fireEvent.click(submit as HTMLElement);
+    expect(onPipeline).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain(text);
+  });
+
+  it('says whose application it is when the viewer is not the owner', () => {
+    mount(
+      application({
+        blocked: [{ action: 'START_SCREENING', reason: 'OTHER_OWNER' }],
+      }),
+    );
+    expect(document.body.textContent).toContain(
+      copy.blocked.otherOwner.replace('{owner}', 'Відповідальний'),
+    );
+  });
+
+  it('links to the vacancy only for who may set the Team Lead', () => {
+    const blocked = application({
+      stage: 'IN_WORK',
+      blocked: [{ action: 'SUBMIT_TO_TL', reason: 'NO_TEAM_LEAD' }],
+    });
+    mount(blocked);
+    expect(
+      screen.queryByRole('link', { name: copy.blocked.toVacancy }),
+    ).toBeNull();
+    cleanup();
+    mount(blocked, false, true);
+    expect(
+      screen
+        .getByRole('link', { name: copy.blocked.toVacancy })
+        .getAttribute('href'),
+    ).toBe(`/vacancies/${VACANCY}`);
+  });
+
+  it('keeps the decline open and disables accept while the vacancy is on hold', () => {
+    mount(
+      application({
+        stage: 'SUBMITTED_TO_TL',
+        subState: 'TL_PENDING',
+        actions: [action('TL_DECLINE', false, 'REJECTED')],
+        blocked: [{ action: 'TL_ACCEPT', reason: 'VACANCY_ON_HOLD' }],
+      }),
+      true,
+    );
+    expect(
+      screen.getAllByRole('button', { name: copy.actions.decline }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen
+        .getAllByRole('button', { name: copy.actions.accept })[0]
+        ?.getAttribute('aria-disabled'),
+    ).toBe('true');
   });
 });

@@ -10,32 +10,34 @@ export type PipelineMenuItem =
 export default function CandidatePipelineMenu({
   desktop,
   phone,
+  label,
   title,
   onSelect,
 }: {
   desktop: readonly PipelineMenuItem[];
   phone: readonly PipelineMenuItem[];
+  label: string;
   title: string;
   onSelect: (item: PipelineMenuItem) => void;
 }) {
   const t = useTranslations('applications.pipeline');
   const tClose = useTranslations('candidates.close');
-  const label = (item: PipelineMenuItem) =>
+  const itemLabel = (item: PipelineMenuItem) =>
     item === 'reject' || item === 'withdraw' ? tClose(item) : t(`menu.${item}`);
   const actions = (items: readonly PipelineMenuItem[]) =>
     items.map((item) => ({
       id: item,
-      label: label(item),
+      label: itemLabel(item),
       destructive: item === 'reject' || item === 'withdraw',
       onSelect: () => onSelect(item),
     }));
   return (
     <>
       <span data-card-more className="max-md:hidden">
-        <RowActionsMenu label={title} showLabel actions={actions(desktop)} />
+        <RowActionsMenu label={label} showLabel actions={actions(desktop)} />
       </span>
       <span data-card-more className="md:hidden">
-        <RowActionsSheet label={title} title={title} actions={actions(phone)} />
+        <RowActionsSheet label={label} title={title} actions={actions(phone)} />
       </span>
     </>
   );

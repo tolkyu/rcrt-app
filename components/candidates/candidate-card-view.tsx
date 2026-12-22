@@ -153,6 +153,9 @@ function CandidateCardBody({
       grant.permission === 'application.tl_decision' &&
       grant.scope === 'SUBMITTED_TO_ME',
   );
+  const canSetTeamLead = grants.some(
+    (grant) => grant.permission === 'vacancy.team_lead.set',
+  );
   const refocus = useRef(false);
   const cardOptions = candidateCardQuery(candidateId);
   const historyOptions = candidateHistoryQuery(candidateId, filter);
@@ -499,6 +502,7 @@ function CandidateCardBody({
             candidateId={candidateId}
             application={selected}
             viewerIsTeamLead={viewerIsTeamLead}
+            canSetTeamLead={canSetTeamLead}
             onPipeline={({ kind, onBehalf }) => {
               if (!access.enabled()) return;
               setClosing(null);

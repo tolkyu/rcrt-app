@@ -24,9 +24,9 @@ export interface PipelineActionOptions<K extends PipelineKind> {
   capture: () => { isCurrent: () => boolean };
   retire: (failure: PipelineFailure) => void;
   onDone: (application: ApplicationDto) => void;
+  onCommitted?: (application: ApplicationDto) => void;
 }
 
-/** One submit path for every pipeline dialog: synchronous lock, one Idempotency-Key per distinct body, refresh after any outcome that changes the card. */
 export function usePipelineAction<K extends PipelineKind>({
   kind,
   candidateId,
@@ -35,6 +35,7 @@ export function usePipelineAction<K extends PipelineKind>({
   capture,
   retire,
   onDone,
+  onCommitted,
 }: PipelineActionOptions<K>) {
   const queryClient = useQueryClient();
   const { mountedRef, busyRef, tryLock } = useSubmissionLock();
@@ -110,6 +111,7 @@ export function usePipelineAction<K extends PipelineKind>({
     } finally {
       refresh();
     }
+    onCommitted?.(result);
     if (showSuccess && current()) onDone(result);
   };
 

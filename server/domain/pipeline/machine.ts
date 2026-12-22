@@ -198,7 +198,6 @@ const OWNER_ACTIONS: readonly BlockedActionCode[] = [
   'SUBMIT_TO_TL',
 ];
 
-/** Same refusals as `plan`, so a hidden or disabled button always has the reason the server would give. */
 export function blockedActions(
   state: ApplicationState,
   context: MachineContext,

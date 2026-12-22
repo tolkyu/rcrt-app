@@ -102,7 +102,6 @@ const UNDO_TEXT: Readonly<Partial<Record<PipelineFailure, UndoTextKey>>> = {
   noTeamLead: 'noTeamLead',
 };
 
-/** Message key under `applications.pipeline`; an undo has its own copy for the vacancy and Team Lead refusals (D197). */
 export function pipelineFailureKey(
   failure: PipelineFailure,
   undo: boolean,
@@ -122,14 +121,12 @@ export function pipelineFailureKey(
 const NOTICE_DAYS = 3;
 export const UNDO_DAYS = 7;
 
-/** Kyiv calendar day `days` after the Kyiv day of `at`, as `yyyy-MM-dd`. */
 export function kyivDayAfter(at: string, days: number): string {
   const day = new Date(`${kyivDate(new Date(at))}T00:00:00Z`);
   day.setUTCDate(day.getUTCDate() + days);
   return day.toISOString().slice(0, 10);
 }
 
-/** «Зафіксовано за вас» stays until the end of the third Kyiv calendar day after the decision (D194). */
 export function onBehalfNoticeActive(decidedAt: string, now: Date): boolean {
   return kyivDate(now) <= kyivDayAfter(decidedAt, NOTICE_DAYS);
 }
