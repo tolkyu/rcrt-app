@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
+import { kyivDate } from '../../lib/kyiv-date';
 import type {
   ApplicationDetail,
   CandidateHistoryPage,
@@ -245,6 +246,7 @@ const fixtures = {} as Record<
   | 'inWorkNoLink'
   | 'onHold'
   | 'sourcerNew'
+  | 'movedBack'
   | 'onHoldSubmitted'
   | 'onHoldInWork'
   | 'cancelledInWork'
@@ -386,6 +388,16 @@ beforeAll(async () => {
   await fixture(
     'sourcerNew',
     { owner: REC1, sourcer: REC2 },
+    { sourcer: REC2, owner: REC1 },
+  );
+  await fixture(
+    'movedBack',
+    {
+      stage: 'IN_WORK',
+      maxStageReached: 5,
+      owner: REC1,
+      sourcer: REC2,
+    },
     { sourcer: REC2, owner: REC1 },
   );
   await fixture('onHoldSubmitted', {
@@ -569,6 +581,41 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
     });
   });
 
+  it('a pending decision is overdue from its reminder day on the Kyiv clock', async () => {
+    const candidateId = await newCandidate();
+    const id = await newApplication(candidateId, {
+      stage: 'SUBMITTED_TO_TL',
+      maxStageReached: 3,
+      tlDecision: 'PENDING',
+    });
+    const today = kyivDate(BASE);
+    const day = (offset: number) =>
+      new Date(Date.parse(`${today}T00:00:00Z`) + offset * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    const remind = async (
+      tlRemindOn: string,
+      tlDecision: 'PENDING' | 'ACCEPTED' = 'PENDING',
+    ) => {
+      await adminDb()
+        .update(schema.application)
+        .set({
+          tlRemindOn,
+          tlEscalateOn: day(30),
+          tlDecision,
+          ...(tlDecision === 'ACCEPTED'
+            ? { tlDecidedBy: userId(VASYL), tlDecidedAt: ago(-1000) }
+            : {}),
+        })
+        .where(eq(schema.application.id, id));
+      return (await application(VASYL, id)).overdue;
+    };
+    expect(await remind(day(1))).toBe(false);
+    expect(await remind(today)).toBe(true);
+    expect(await remind(day(-1))).toBe(true);
+    expect(await remind(day(-1), 'ACCEPTED')).toBe(false);
+  });
+
   it('forward actions follow the vacancy and the stored Meet link', async () => {
     expect(
       kinds(await application(REC1, fixtures.fresh!.application)),
@@ -645,6 +692,22 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
     },
   );
 
+  it.each([VASYL, HR, HEAD_HR])(
+    '%s reads an application back in work and sees no owner action at all',
+    async (email) => {
+      const detail = await application(email, fixtures.movedBack!.application);
+      expect(detail.blocked).toEqual([]);
+      expect(detail.actions).toEqual([]);
+    },
+  );
+
+  it('another recruiter in scope sees whose application it is', async () => {
+    const detail = await application(REC2, fixtures.movedBack!.application);
+    expect(detail.blocked).toEqual([
+      { action: 'SUBMIT_TO_TL', reason: 'OTHER_OWNER' },
+    ]);
+  });
+
   it('a closed vacancy and a vacancy without a Team Lead give their own reason', async () => {
     expect(
       (await application(REC1, fixtures.cancelledInWork!.application)).blocked,
@@ -672,7 +735,7 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
     }
   });
 
-  it('roles that read no screening data get no screening time, and nobody outside the scope gets a name', async () => {
+  it('an application past IN_WORK has no screening time or Team Lead name, and nobody outside the scope reads it', async () => {
     const hr = await application(HR, fixtures.polygraph!.application);
     expect(hr.screeningAt).toBeUndefined();
     expect(hr.teamLeadName).toBeNull();
@@ -872,6 +935,34 @@ describe('history of the new pipeline events [HIST-01, HIST-02]', () => {
     await refused(() => history(FINANCE, candidateId));
     await refused(() => history(RECC, candidateId));
   });
+
+  it.each([VASYL, HR, HEAD_HR])(
+    '%s reads a Team Lead change once the application is in their scope',
+    async (email) => {
+      const candidateId = await newCandidate();
+      const applicationId = await newApplication(candidateId, {
+        stage: 'POLYGRAPH',
+        maxStageReached: 5,
+        tlDecision: 'ACCEPTED',
+        tlDecidedBy: userId(VASYL),
+      });
+      await newEvent(
+        applicationId,
+        candidateId,
+        'application.team_lead_changed',
+        ago(-500),
+        { from: userId(TARAS), to: userId(VASYL), by: userId(HEAD) },
+      );
+      const page = await history(email, candidateId);
+      expect(
+        page.items.find(
+          (item) => item.type === 'application.team_lead_changed',
+        ),
+      ).toMatchObject({
+        data: { from: 'Тарас Лисенко', to: 'Василь Мороз' },
+      });
+    },
+  );
 
   it('the stage filter carries the pipeline rows', async () => {
     const page = await getCandidateHistory(

@@ -3,6 +3,7 @@ import {
   APPLICATION_ACTIONS,
   type ApplicationActionCode,
 } from '../../lib/application-actions';
+import { kyivDate } from '../../lib/kyiv-date';
 import type { CandidateCardApplication } from '../../lib/schemas/candidate-card';
 import { readsScreening } from '../authz/application-screening';
 import type { RequestContext } from '../context/request-context';
@@ -21,11 +22,13 @@ type Pipeline = Pick<
   CandidateCardApplication,
   | 'subState'
   | 'onBehalf'
+  | 'overdue'
   | 'actions'
   | 'blocked'
   | 'screening'
   | 'screeningAt'
   | 'teamLeadName'
+  | 'verticalId'
   | 'meetLinkStored'
   | 'decidedAt'
 >;
@@ -80,8 +83,23 @@ function machineOf(
     [app.canReject, 'application.reject.recruiting'],
     [app.canWithdraw, 'application.withdraw'],
   ];
+  const ownerMoves = [
+    'application.move.in_work',
+    'application.move.submitted_to_tl',
+  ] as const;
   return {
     actorId: ctx.auth.userId,
+    rolePermissions: new Set(
+      ownerMoves.filter((code) =>
+        ctx.auth.grants
+          .get(code)
+          ?.some(
+            (grant) =>
+              grant.verticalIds === 'ALL' ||
+              grant.verticalIds.some((id) => id === app.verticalId),
+          ),
+      ),
+    ),
     permissions: new Set(
       held.filter(([allowed]) => allowed).map(([, code]) => code),
     ),
@@ -132,9 +150,14 @@ export function presentPipeline(
     meetLinkStored: app.meetLinkStored,
     decidedAt: app.tlDecidedAt?.toISOString() ?? null,
     onBehalf: app.tlDecidedBy !== null && app.tlDecidedBy !== app.teamLeadId,
+    overdue:
+      subState === 'TL_PENDING' &&
+      app.tlRemindOn !== null &&
+      app.tlRemindOn <= kyivDate(ctx.clock.now()),
     actions,
     blocked: [...blockedActions(state, machine)],
     teamLeadName: app.teamLeadName,
+    verticalId: app.verticalId,
     ...(app.screeningAt === null ? {} : { screeningAt: app.screeningAt }),
     ...(readsScreening(ctx.auth, app.maxStageReached)
       ? { screening: screeningOf(app) }

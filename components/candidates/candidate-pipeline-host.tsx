@@ -1,14 +1,9 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
-import { lazy, useRef, type RefObject } from 'react';
-import { LazyDialog } from '@/components/vacancies/lazy-dialog';
+import { useRef, type RefObject } from 'react';
+import PipelineDialog from '@/components/applications/pipeline-dialog';
 import type { PipelineKind } from '@/lib/application-pipeline';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
-
-const PipelineDialog = lazy(
-  () => import('@/components/applications/pipeline-dialog'),
-);
 
 export interface PipelineOpening {
   kind: PipelineKind;
@@ -36,7 +31,7 @@ function focusAfterClose(
   (opener ?? status ?? root?.querySelector<HTMLElement>('h1'))?.focus();
 }
 
-export function CandidatePipelineHost({
+export default function CandidatePipelineHost({
   opening,
   candidate,
   application,
@@ -51,27 +46,24 @@ export function CandidatePipelineHost({
   root: RefObject<HTMLDivElement | null>;
   onClose: () => void;
 }) {
-  const t = useTranslations('applications.pipeline.error');
   const completed = useRef(false);
   return (
-    <LazyDialog open failedMessage={t('loadFailed')} onFailed={onClose}>
-      <PipelineDialog
-        kind={opening.kind}
-        onBehalf={opening.onBehalf}
-        openedVersion={opening.version}
-        candidate={candidate}
-        application={application}
-        capture={capture}
-        onClose={onClose}
-        onDone={() => {
-          completed.current = true;
-          onClose();
-        }}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          focusAfterClose(root.current, opening, completed.current);
-        }}
-      />
-    </LazyDialog>
+    <PipelineDialog
+      kind={opening.kind}
+      onBehalf={opening.onBehalf}
+      openedVersion={opening.version}
+      candidate={candidate}
+      application={application}
+      capture={capture}
+      onClose={onClose}
+      onDone={() => {
+        completed.current = true;
+        onClose();
+      }}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        focusAfterClose(root.current, opening, completed.current);
+      }}
+    />
   );
 }

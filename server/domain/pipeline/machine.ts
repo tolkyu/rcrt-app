@@ -34,6 +34,7 @@ export interface ApplicationState {
 export interface MachineContext {
   readonly actorId: string;
   readonly permissions: ReadonlySet<PipelinePermission>;
+  readonly rolePermissions?: ReadonlySet<PipelinePermission>;
   readonly clock: { now(): Date };
   readonly undoPolicy: UndoPolicy;
   readonly canUndoClose: boolean;
@@ -216,7 +217,8 @@ export function blockedActions(
       case 'VACANCY_HAS_NO_TEAM_LEAD':
         return [{ action, reason: 'NO_TEAM_LEAD' }];
       case 'FORBIDDEN':
-        return OWNER_ACTIONS.includes(action)
+        return OWNER_ACTIONS.includes(action) &&
+          context.rolePermissions?.has(PIPELINE_TRANSITIONS[action].permission)
           ? [{ action, reason: 'OTHER_OWNER' }]
           : [];
       default:

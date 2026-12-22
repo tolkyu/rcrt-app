@@ -130,12 +130,15 @@ test.describe('recruiter owner walks NEW to the Team Lead [PIPE-02..05, PIPE-08]
     await expect(status(page)).toHaveText(pendingLine);
     await expect(button(page, copy.actions.accept)).toHaveCount(0);
     await expect(button(page, copy.actions.decline)).toHaveCount(0);
+    await expect(page.locator('[data-card-screening]')).toContainText(
+      'Рекомендую',
+    );
     await capture(page, info, 'recruiter', 'pipeline-pending', seeded);
 
     await pickMenuItem(page, copy.menu.onBehalfAccept);
     const behalf = dialogOf(page);
     await expect(behalf.getByTestId('on-behalf-banner')).toHaveText(
-      copy.onBehalf.banner,
+      copy.onBehalf.bannerNamed.replace('{name}', 'Василь Мороз'),
     );
     await dialogOf(page)
       .getByRole('button', { name: messages.common.cancel })
@@ -248,6 +251,7 @@ test.describe('Team Lead of the vacancy decides [PIPE-07, PIPE-08]', () => {
     await expect(button(page, copy.actions.accept)).toBeVisible();
     await expect(button(page, copy.actions.decline)).toBeVisible();
     await expect(pipelineTrigger(page)).toHaveCount(0);
+    await expect(page.locator('[data-card-screening] summary')).toBeVisible();
     await checkAccessibility(page, info);
     await capture(page, info, 'team-lead', 'pipeline-pending', seeded);
     await button(page, copy.actions.accept).click();

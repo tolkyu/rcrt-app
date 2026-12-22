@@ -158,6 +158,15 @@
             "format": "date-time",
             "description": "Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data."
           },
+          "overdue": {
+            "type": "boolean",
+            "description": "The Team Lead decision is still pending and its reminder day (Europe/Kyiv) has come."
+          },
+          "verticalId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The vertical of the application."
+          },
           "teamLeadName": {
             "type": ["string", "null"],
             "description": "Team Lead who will decide (or decides now): the vacancy Team Lead at `IN_WORK`, the assigned one while the decision is pending; `null` otherwise."
@@ -1101,6 +1110,15 @@
             "type": ["string", "null"],
             "format": "date-time",
             "description": "Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data."
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "The Team Lead decision is still pending and its reminder day (Europe/Kyiv) has come."
+          },
+          "verticalId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The vertical of the application."
           },
           "teamLeadName": {
             "type": ["string", "null"],
