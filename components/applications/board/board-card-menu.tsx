@@ -1,16 +1,59 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { Ellipsis } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { LoadBoundary } from '@/components/ui/load-boundary';
 import {
   RowActionsMenu,
   type RowAction,
   type RowMenuHandle,
 } from '@/components/ui/row-actions-menu';
-import { RowActionsSheet } from '@/components/ui/row-actions-sheet';
 import { cardMenuPlan } from '@/lib/application-board';
 import type { BoardCard } from '@/lib/schemas/application-board';
 import type { OpenBoardAction } from './board-types';
+
+const loadSheet = () =>
+  import('@/components/ui/row-actions-sheet').then((module) => ({
+    default: module.RowActionsSheet,
+  }));
+const PhoneSheet = lazy(loadSheet);
+
+function PhoneMenu({
+  label,
+  title,
+  actions,
+}: {
+  label: string;
+  title: string;
+  actions: readonly RowAction[];
+}) {
+  const [requested, setRequested] = useState(false);
+  const placeholder = (
+    <Button
+      type="button"
+      variant="outline"
+      size="icon"
+      aria-label={label}
+      aria-haspopup="dialog"
+      data-slot="row-actions-trigger"
+      className="size-11 shrink-0"
+      onPointerEnter={() => void loadSheet().catch(() => undefined)}
+      onClick={() => setRequested(true)}
+    >
+      <Ellipsis aria-hidden="true" />
+    </Button>
+  );
+  if (!requested) return placeholder;
+  return (
+    <LoadBoundary fallback={placeholder} onError={() => setRequested(false)}>
+      <Suspense fallback={placeholder}>
+        <PhoneSheet defaultOpen label={label} title={title} actions={actions} />
+      </Suspense>
+    </LoadBoundary>
+  );
+}
 
 export default function BoardCardMenu({
   card,
@@ -77,11 +120,7 @@ export default function BoardCardMenu({
         <RowActionsMenu label={label} actions={actions} />
       </span>
       <span data-card-more className="md:hidden">
-        <RowActionsSheet
-          label={label}
-          title={t('menu.trigger')}
-          actions={actions}
-        />
+        <PhoneMenu label={label} title={t('menu.trigger')} actions={actions} />
       </span>
     </>
   );

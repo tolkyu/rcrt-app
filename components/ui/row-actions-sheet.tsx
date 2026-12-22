@@ -16,16 +16,18 @@ export function RowActionsSheet({
   label,
   title,
   actions,
+  defaultOpen = false,
 }: {
   /** Name of the trigger. */
   label: string;
   /** Heading of the sheet: what the actions act on. */
   title: string;
   actions: readonly RowAction[];
+  defaultOpen?: boolean;
 }) {
   const tCommon = useTranslations('common');
-  const [open, setOpen] = useState(false);
-  const openRef = useRef(false);
+  const [open, setOpen] = useState(defaultOpen);
+  const openRef = useRef(defaultOpen);
   const change = (next: boolean) => {
     openRef.current = next;
     setOpen(next);
