@@ -32,18 +32,10 @@ export default function CandidatePipelineMenu({
   return (
     <>
       <span data-card-more className="max-md:hidden">
-        <RowActionsMenu
-          label={t('actions.more')}
-          showLabel
-          actions={actions(desktop)}
-        />
+        <RowActionsMenu label={title} showLabel actions={actions(desktop)} />
       </span>
       <span data-card-more className="md:hidden">
-        <RowActionsSheet
-          label={t('actions.more')}
-          title={title}
-          actions={actions(phone)}
-        />
+        <RowActionsSheet label={title} title={title} actions={actions(phone)} />
       </span>
     </>
   );

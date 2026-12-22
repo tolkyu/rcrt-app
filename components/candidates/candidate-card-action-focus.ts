@@ -13,3 +13,17 @@ export function focusCardAction(root: HTMLElement | null, dialog: CardDialog) {
   const trigger = [...(triggers ?? [])].find(shown);
   (trigger ?? root?.querySelector<HTMLElement>('h1'))?.focus();
 }
+
+/** The close button when it is on screen, else the pipeline menu that holds it on a phone. */
+export function focusTargetAfterClose(
+  root: HTMLElement | null,
+  kind: 'reject' | 'withdraw',
+) {
+  const candidates = [
+    root?.querySelector<HTMLElement>(`[data-close-action="${kind}"]`),
+    ...(root?.querySelectorAll<HTMLElement>(
+      '[data-pipeline-status] [data-slot="row-actions-trigger"]',
+    ) ?? []),
+  ];
+  return candidates.find((element) => element && shown(element)) ?? null;
+}

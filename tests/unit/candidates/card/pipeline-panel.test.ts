@@ -170,7 +170,7 @@ describe('SUBMITTED_TO_TL', () => {
       onBehalf: false,
     });
     expect(
-      screen.queryByRole('button', { name: copy.actions.more }),
+      screen.queryByRole('button', { name: copy.actions.moreTitle }),
     ).toBeNull();
   });
 
@@ -190,7 +190,7 @@ describe('SUBMITTED_TO_TL', () => {
       screen.queryByRole('button', { name: copy.actions.accept }),
     ).toBeNull();
     const [more] = await screen.findAllByRole('button', {
-      name: copy.actions.more,
+      name: copy.actions.moreTitle,
     });
     fireEvent.pointerDown(more as HTMLElement, { button: 0 });
     fireEvent.click(more as HTMLElement);

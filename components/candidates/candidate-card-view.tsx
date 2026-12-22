@@ -58,6 +58,7 @@ import {
   CandidateActionHistory,
   type CandidateActionOpening,
 } from './candidate-action-opening';
+import { focusTargetAfterClose } from './candidate-card-action-focus';
 import { useCandidateCardAccess } from './use-candidate-card-access';
 
 const CandidateCardMutationDialogs = lazy(
@@ -362,9 +363,7 @@ function CandidateCardBody({
               event.preventDefault();
               const trigger = justClosed.current
                 ? null
-                : root.current?.querySelector<HTMLElement>(
-                    `[data-close-action="${closing.kind}"]`,
-                  );
+                : focusTargetAfterClose(root.current, closing.kind);
               justClosed.current = false;
               (trigger ?? root.current?.querySelector('h1'))?.focus();
             }}
