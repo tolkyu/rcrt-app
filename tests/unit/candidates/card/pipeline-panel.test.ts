@@ -5,6 +5,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -55,16 +56,19 @@ function mount(
   viewerIsTeamLead = false,
 ) {
   return render(
-    createElement(NextIntlClientProvider, {
-      locale: 'uk',
-      timeZone: 'Europe/Kyiv',
-      messages: candidatesClientMessages(messages),
-      children: createElement(CandidatePipelinePanel, {
-        candidateId: 'abcdefab-abcd-4abc-8abc-abcdefabcdef',
-        application: value,
-        viewerIsTeamLead,
-        onPipeline,
-        onClose,
+    createElement(QueryClientProvider, {
+      client: new QueryClient(),
+      children: createElement(NextIntlClientProvider, {
+        locale: 'uk',
+        timeZone: 'Europe/Kyiv',
+        messages: candidatesClientMessages(messages),
+        children: createElement(CandidatePipelinePanel, {
+          candidateId: 'abcdefab-abcd-4abc-8abc-abcdefabcdef',
+          application: value,
+          viewerIsTeamLead,
+          onPipeline,
+          onClose,
+        }),
       }),
     }),
   );

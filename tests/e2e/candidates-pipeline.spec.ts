@@ -1,7 +1,12 @@
 import { expect, test } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
-import { mfaPendingSessionFile, sessionFile } from '../support/e2e-session';
+import { captureScreen, viewportOf } from './screens';
+import {
+  E2E_ORIGIN,
+  mfaPendingSessionFile,
+  sessionFile,
+} from '../support/e2e-session';
 import { freezeGalleryClock } from './support/vacancy-gallery';
 import {
   advance,
@@ -11,6 +16,7 @@ import {
   capture,
   cleanup,
   copy,
+  declineAsTeamLead,
   dialogOf,
   MEET,
   openCard,
@@ -317,6 +323,173 @@ test.describe('who sees nothing to act on [PIPE-02..08]', () => {
       seeded = await seedApplication(HEAD, name);
       await page.goto(`/candidates/${seeded.candidateId}`);
       await expect(page).toHaveURL(/\/mfa\/verify/);
+    });
+  });
+});
+
+test.describe('undo a rejection [PIPE-05]', () => {
+  test.describe('Team Lead, 5 seconds', () => {
+    test.use({ storageState: sessionFile(VASYL) });
+
+    for (const theme of ['light', 'dark'] as const)
+      test(`offers the undo toast and restores the application (${theme})`, async ({
+        page,
+      }, info) => {
+        test.setTimeout(120_000);
+        const name = candidateName(info, `відміна ${theme}`);
+        seeded = await seedApplication(HEAD, name);
+        await advance(HEAD, seeded.applicationId, 'SUBMITTED_TO_TL');
+        await page
+          .context()
+          .addCookies([{ name: 'theme', value: theme, url: E2E_ORIGIN }]);
+        await openCard(page, seeded, name);
+        await button(page, copy.actions.decline).click();
+        await dialogOf(page)
+          .getByRole('button', { name: copy.decline.confirm })
+          .click();
+        const offered = toast(page, copy.decline.done);
+        await expect(offered).toBeVisible();
+        await expect(offered).toContainText(copy.undo.toastDescription);
+        await expect(status(page)).toHaveText(copy.status.rejectedWindow);
+        await captureScreen(
+          page,
+          info,
+          `311-team-lead-candidate-undo-toast-${viewportOf(info)}-${theme}.png`,
+          'phase-3',
+          { deviceViewport: true },
+        );
+        await offered
+          .getByRole('button', { name: copy.undo.toastAction })
+          .click();
+        await expect(toast(page, copy.undo.done)).toBeVisible();
+        await expect(status(page)).toHaveText(copy.status.pendingOwn);
+        await expect(button(page, copy.actions.accept)).toBeVisible();
+        await captureScreen(
+          page,
+          info,
+          `311-team-lead-candidate-undo-done-${viewportOf(info)}-${theme}.png`,
+          'phase-3',
+          { deviceViewport: true },
+        );
+      });
+
+    test('explains an expired window', async ({ page }, info) => {
+      const name = candidateName(info, 'вікно минуло');
+      seeded = await seedApplication(HEAD, name);
+      await advance(HEAD, seeded.applicationId, 'SUBMITTED_TO_TL');
+      await page.route('**/undo-close', (route) =>
+        route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'UNDO_WINDOW_EXPIRED' }),
+        }),
+      );
+      await openCard(page, seeded, name);
+      await button(page, copy.actions.decline).click();
+      await dialogOf(page)
+        .getByRole('button', { name: copy.decline.confirm })
+        .click();
+      await toast(page, copy.decline.done)
+        .getByRole('button', { name: copy.undo.toastAction })
+        .click();
+      await expect(
+        toast(page, messages.applications.pipeline.undoErrors.expired),
+      ).toBeVisible();
+      await captureScreen(
+        page,
+        info,
+        `311-team-lead-candidate-undo-expired-${viewportOf(info)}-light.png`,
+        'phase-3',
+        { deviceViewport: true },
+      );
+    });
+  });
+
+  test.describe('Head recruiter, 7 days', () => {
+    test.use({ storageState: sessionFile(HEAD) });
+
+    test('undoes a Team Lead decline after the quick window', async ({
+      page,
+    }, info) => {
+      test.setTimeout(120_000);
+      const name = candidateName(info, 'сім днів');
+      seeded = await seedApplication(HEAD, name);
+      await advance(HEAD, seeded.applicationId, 'SUBMITTED_TO_TL');
+      await declineAsTeamLead(seeded.applicationId);
+      await page.waitForTimeout(8_000);
+      await openCard(page, seeded, name);
+      await expect(status(page)).toContainText(
+        copy.status.rejectedUntil.split('{date}')[0]!,
+      );
+      await button(page, copy.undo.action).click();
+      const dialog = dialogOf(page);
+      await expect(
+        dialog.getByRole('heading', { name: copy.undo.title }),
+      ).toBeVisible();
+      await checkAccessibility(page, info);
+      await capture(
+        page,
+        info,
+        'head-recruiter',
+        'undo-dialog',
+        seeded,
+        async () => {
+          await button(page, copy.undo.action).click();
+          await expect(dialogOf(page)).toBeVisible();
+        },
+      );
+      await dialog.getByRole('textbox').fill('Відхилено помилково');
+      await dialog.getByRole('button', { name: copy.undo.confirm }).click();
+      await expect(toast(page, copy.undo.done)).toBeVisible();
+      await expect(status(page)).toHaveText(copy.status.pending);
+    });
+
+    test('shows the vacancy refusals inside the dialog', async ({
+      page,
+    }, info) => {
+      test.setTimeout(120_000);
+      const name = candidateName(info, 'без тімліда');
+      seeded = await seedApplication(HEAD, name);
+      await advance(HEAD, seeded.applicationId, 'SUBMITTED_TO_TL');
+      await declineAsTeamLead(seeded.applicationId);
+      await page.waitForTimeout(8_000);
+      await page.route('**/undo-close', (route) =>
+        route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'VACANCY_HAS_NO_TEAM_LEAD' }),
+        }),
+      );
+      await openCard(page, seeded, name);
+      await button(page, copy.undo.action).click();
+      await dialogOf(page)
+        .getByRole('button', { name: copy.undo.confirm })
+        .click();
+      await expect(dialogOf(page).getByRole('alert')).toHaveText(
+        messages.applications.pipeline.undoErrors.noTeamLead,
+      );
+      await checkAccessibility(page, info);
+      await capture(
+        page,
+        info,
+        'head-recruiter',
+        'undo-no-team-lead',
+        seeded,
+        async () => {
+          await page.route('**/undo-close', (route) =>
+            route.fulfill({
+              status: 409,
+              contentType: 'application/json',
+              body: JSON.stringify({ code: 'VACANCY_HAS_NO_TEAM_LEAD' }),
+            }),
+          );
+          await button(page, copy.undo.action).click();
+          await dialogOf(page)
+            .getByRole('button', { name: copy.undo.confirm })
+            .click();
+          await expect(dialogOf(page).getByRole('alert')).toBeVisible();
+        },
+      );
     });
   });
 });

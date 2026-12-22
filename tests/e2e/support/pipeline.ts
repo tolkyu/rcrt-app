@@ -115,6 +115,18 @@ export async function advance(
   await api.dispose();
 }
 
+export async function declineAsTeamLead(applicationId: string) {
+  const api = await as('vasyl.tl@demo');
+  await json(
+    await write(api, `/applications/${applicationId}/tl-decline`, {
+      expectedVersion: await versionOf(api, applicationId),
+      reasonCode: 'TL_DECLINED_PROFILE',
+    }),
+    200,
+  );
+  await api.dispose();
+}
+
 export async function bumpVersion(actor: E2EUser, applicationId: string) {
   const api = await as(actor);
   await json(
@@ -177,6 +189,7 @@ export async function capture(
   state: string,
   seeded: Seeded,
   prepare?: () => Promise<Locator | void>,
+  options?: Parameters<typeof captureScreen>[4],
 ) {
   await forEachTheme(page, async (theme) => {
     await openHydrated(page, `/candidates/${seeded.candidateId}`);
@@ -188,6 +201,7 @@ export async function capture(
       info,
       `311-${role}-candidate-${state}-${viewportOf(info)}-${theme}.png`,
       'phase-3',
+      options,
     );
     if (prepare) await page.keyboard.press('Escape');
   });
