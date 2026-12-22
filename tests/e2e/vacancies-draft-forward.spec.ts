@@ -15,6 +15,7 @@ import {
 } from './support/vacancy-draft-actions';
 import { toastWith } from './support/vacancy-edit';
 import { openMenu } from './support/vacancy-gallery';
+import { withoutLiveUpdates } from './support/realtime';
 
 const v = messages.vacancies;
 const WATCH_KEY = 'e2e-forward-old-card';
@@ -42,6 +43,8 @@ const watchOldCard = (page: Page, markers: readonly string[]) =>
   );
 
 test.use({ storageState: sessionFile('recruiter2.gambling@demo') });
+
+test.beforeEach(({ page }) => withoutLiveUpdates(page));
 
 test('Forward to the card of a draft deleted from its list row shows not-found, without old data or repeating requests [VAC-01, VAC-08, ADR-020]', async ({
   page,
