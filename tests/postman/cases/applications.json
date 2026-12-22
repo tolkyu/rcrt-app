@@ -1132,7 +1132,7 @@
   },
   {
     "operation": "listBoardColumn",
-    "name": "Admin cannot read a terminal board column",
+    "name": "a terminal board column is 404 for Admin",
     "as": "admin",
     "params": {
       "stage": "REJECTED"
@@ -1140,8 +1140,8 @@
     "query": {
       "verticalId": "642fca3c-ce33-4a80-a5e4-159390faf912"
     },
-    "status": 400,
-    "code": "VALIDATION_FAILED"
+    "status": 404,
+    "code": "NOT_FOUND"
   },
   {
     "operation": "listBoardColumn",
