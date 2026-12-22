@@ -596,7 +596,11 @@ describe('GET /api/v1/me/tasks: review fixes [UI-01, PIPE-09, D196]', () => {
       const held = await addVacancy(args, {
         verticalId: w.verticalId,
         positionId: (
-          await args.ctx.db.select().from(schema.position).limit(1)
+          await args.ctx.db
+            .select()
+            .from(schema.position)
+            .where(eq(schema.position.verticalId, w.verticalId))
+            .limit(1)
         )[0]!.id,
         createdBy: w.head.id,
         teamLeadId: w.teamLead.id,
