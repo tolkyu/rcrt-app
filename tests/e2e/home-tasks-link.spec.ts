@@ -4,6 +4,18 @@ import messages from '../../messages/uk.json' with { type: 'json' };
 import { demoVacancyId } from '../../server/db/seed/vacancies';
 import { MUTATION_HEADERS, sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
+import { viewportOf } from './screens';
+import {
+  advance,
+  button,
+  candidateName,
+  cleanup,
+  copy,
+  dialogOf,
+  seedApplication,
+  toast,
+  type Seeded,
+} from './support/pipeline';
 
 const HEAD = 'head.recruiter.gambling@demo';
 const FIRST = demoVacancyId('vasyl-facebook-senior');
@@ -74,4 +86,38 @@ test('a task link with ?app= opens a candidate with two applications on the righ
       },
     });
   }
+});
+
+test.describe('a Team Lead on a phone', () => {
+  test.use({ storageState: sessionFile('vasyl.tl@demo') });
+  let seeded: Seeded | null = null;
+  test.afterEach(() => cleanup(seeded));
+
+  test('decides from the task row with the card dialogs [UI-01, PIPE-09]', async ({
+    page,
+  }, testInfo) => {
+    test.skip(viewportOf(testInfo) !== 'mobile', 'mobile-only buttons');
+    const name = candidateName(testInfo, 'decide');
+    seeded = await seedApplication(HEAD, name);
+    await advance(HEAD, seeded.applicationId, 'SUBMITTED_TO_TL');
+    await openHydrated(page, '/home');
+    const tasks = messages.dashboard.tasks;
+    const label = (template: string) => template.replace('{name}', name);
+    const accept = button(page, label(tasks.decide.acceptLabel));
+    const decline = button(page, label(tasks.decide.declineLabel));
+    const more = button(page, tasks.showMore);
+    while (!(await accept.isVisible())) await more.click();
+
+    await decline.click();
+    await expect(dialogOf(page)).toContainText(copy.decline.title);
+    await expect(dialogOf(page)).toContainText(name);
+    await page.keyboard.press('Escape');
+    await expect(dialogOf(page)).toHaveCount(0);
+    await expect(decline).toBeFocused();
+
+    await accept.click();
+    await button(page, copy.accept.confirm).last().click();
+    await expect(toast(page, copy.accept.done)).toBeVisible();
+    await expect(accept).toHaveCount(0);
+  });
 });
