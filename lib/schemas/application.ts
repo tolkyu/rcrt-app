@@ -181,3 +181,29 @@ export const submitToTeamLeadSchema = z
   .strict()
   .meta({ id: 'SubmitToTeamLead' });
 export type SubmitToTeamLeadInput = z.output<typeof submitToTeamLeadSchema>;
+
+export const acceptByTeamLeadSchema = z
+  .object({ expectedVersion })
+  .strict()
+  .meta({ id: 'AcceptByTeamLead' });
+export type AcceptByTeamLeadInput = z.output<typeof acceptByTeamLeadSchema>;
+
+export const declineByTeamLeadSchema = z
+  .object({
+    expectedVersion,
+    reasonCode: z
+      .string()
+      .regex(/^[A-Z][A-Z0-9_]*$/)
+      .max(60)
+      .meta({
+        description:
+          'One of `TL_DECLINED_PROFILE`, `SALARY_MISMATCH`, `OTHER` (D194 Q4); `OTHER` requires a comment.',
+      }),
+    comment: closeComment.meta({
+      description:
+        'Free text of the decision; kept only in the purgeable side row of the event.',
+    }),
+  })
+  .strict()
+  .meta({ id: 'DeclineByTeamLead' });
+export type DeclineByTeamLeadInput = z.output<typeof declineByTeamLeadSchema>;
