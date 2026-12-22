@@ -2615,14 +2615,12 @@
       "mine": "Лише мої",
       "updated": "Оновлено {at, date, ::HH:mm}",
       "refresh": "Оновити",
-      "refreshing": "Оновлюємо дошку…",
       "stagesLabel": "Етапи",
       "empty": {
         "title": "У вертикалі «{vertical}» ще немає кандидатур",
         "add": "Додати кандидата"
       },
       "columnEmpty": "Немає кандидатів",
-      "count": "{count, number}",
       "countOver": "{limit}+",
       "countLabel": "{stage}: {count, number}",
       "countOverLabel": "{stage}: понад {limit}",
@@ -2640,13 +2638,11 @@
         "screening": "Скринінг {at, date, ::dd.MM, HH:mm}",
         "inStageDays": "{days} дн.",
         "justNow": "щойно",
-        "owner": "Відповідальний: {name}",
-        "ghost": "Місце для {name}"
+        "owner": "Відповідальний: {name}"
       },
       "menu": {
         "trigger": "Перемістити до…",
-        "triggerFor": "Перемістити до… · {name}",
-        "loading": "Завантажуємо картку…"
+        "triggerFor": "Перемістити до… · {name}"
       },
       "drop": {
         "notAdjacent": "Можна перемістити лише на сусідній етап.",
