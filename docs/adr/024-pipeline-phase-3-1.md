@@ -147,7 +147,7 @@ Guards in 3.1: `VACANCY_ON_HOLD` and `VACANCY_NOT_OPEN` for forward actions only
 4. Guards (pure `plan()`), version CAS, `moveStageCount`, application/candidate `last_activity_at`, interview row, `max_stage_reached`, event(+pii), audit, `emitChange`.
 5. External effects (emails) never inside the transaction (3.2).
 
-Lock-order consequence for D189/D152: vacancy writers take users → vacancy `FOR UPDATE` → applications ordered by id, never a candidate lock after an application lock.
+Lock-order consequence for D189/D152: vacancy writers take users → vacancy `FOR NO KEY UPDATE` → applications ordered by id, never a candidate lock after an application lock. This serializes with transition/create `FOR SHARE` while remaining compatible with the event foreign key's `FOR KEY SHARE`; changing Team Lead or position does not change a referenced vacancy key.
 
 ### 5.3 Idempotency
 
@@ -222,6 +222,8 @@ Option C details:
 | `application.handover_revoked`                                                 | `{}` (written by the undo when `handover_at` was set; same addressees as the `handed_over` it cancels)                         | —                           | allowlist add                  |
 
 Rules: one stage change = one `stage_changed` row (flags in the payload, no duplicate semantic event); a seed scan test keeps ADR-021 N-6 (no other application or vacancy id in a payload). `lib/candidate-history.ts` allowlist and the card Zod union are extended in S7; a type not in the allowlist never reaches a card.
+
+S13/D189: every null-to-Team-Lead assignment, including assignment after removal, emits the existing `vacancy.team_lead_assigned {teamLeadId, by}` and keeps the history copy «Тімліда призначено». Replacing or removing an existing Team Lead emits one `vacancy.team_lead_changed {from, to, by}`; `to: null` renders «Тімліда знято». Each application actually reassigned emits `application.team_lead_changed {from, to, by}`; S13 does not add it to the candidate timeline allowlist (S7 owns that extension). Vacancy history shows only the single vacancy event for the operation.
 
 Redaction by surface:
 

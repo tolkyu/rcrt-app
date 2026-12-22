@@ -27,6 +27,7 @@ import type { Me } from '@/lib/schemas/me';
 import { BottomNav } from './bottom-nav';
 import { BrandMark } from './brand';
 import { HeaderSwitcher, type SwitcherKind } from './header-switcher';
+import { RealtimeBridge } from './realtime-bridge';
 import { Sidebar } from './sidebar';
 import { UserMenu } from './user-menu';
 
@@ -124,6 +125,7 @@ export function AppShell({
   return (
     <HydrationGate>
       <div className="min-h-dvh">
+        <RealtimeBridge />
         <a
           href="#main"
           className="bg-primary text-primary-foreground sr-only z-60 rounded-lg px-4 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-3 focus:left-3"

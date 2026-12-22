@@ -63,7 +63,7 @@ describe('needsMfa [D63, STORY-VAC-02-1, VAC-03-1, VAC-03-2]', () => {
     ).toBe(true);
   });
 
-  it('an assigned Team Lead who is someone else leaves the Team Lead control closed but the rest unlockable', () => {
+  it('an assigned Team Lead still requires Admin step-up for changes [D189]', () => {
     expect(
       needsMfa(contextFor([ADMIN, recruiter], 'aal1'), {
         ...open,

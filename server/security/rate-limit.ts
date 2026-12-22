@@ -42,6 +42,7 @@ export const AUTH_LIMITS = {
   invitePerToken: 5,
   mfaFailuresPerUser: 5,
   mfaEnrollPerUser: 10,
+  realtimeSessionPerUser: 30,
   googlePerIp: 30,
 } as const;
 

@@ -321,6 +321,42 @@ async function history(ctx: RequestContext, vacancyId = world.v.assignedOpen) {
   } while (cursor);
   return items;
 }
+
+describe('Team Lead changes remain one vacancy history row [D189]', () => {
+  it.each([false, true])(
+    'resolves old and new names with removal=%s',
+    async (removed) => {
+      const vacancyId = await world.addVacancy();
+      await event(
+        {
+          type: 'vacancy.team_lead_changed',
+          payload: {
+            v: 1,
+            from: world.users.tlA,
+            to: removed ? null : world.users.tlB,
+            by: world.users.head,
+          },
+        },
+        undefined,
+        vacancyId,
+      );
+      const page = vacancyHistoryPageSchema.parse(
+        await listVacancyHistoryPage(context('head'), vacancyId, {}),
+      );
+      expect(page.items).toHaveLength(1);
+      expect(page.items[0]).toMatchObject({
+        type: 'vacancy.team_lead_changed',
+        data: {
+          from: 'Користувач tlA',
+          to: removed ? null : 'Користувач tlB',
+          removed,
+        },
+      });
+      expect(JSON.stringify(page.items[0])).not.toContain(world.users.tlA);
+      expect(JSON.stringify(page.items[0])).not.toContain(world.users.tlB);
+    },
+  );
+});
 const ids = (values: Map<string, string>, labels: readonly string[]) =>
   labels.map((label) => values.get(label)!).sort();
 const PUBLISHED = ['recruiter', 'updated', 'cancelled', 'broken'];
