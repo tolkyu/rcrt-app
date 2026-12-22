@@ -2738,6 +2738,31 @@ const groups3 = [
       },
     ],
   },
+  {
+    screen: 'Команда вакансії',
+    role: 'Керівник рекрутингу',
+    roles: ['Керівник рекрутингу'],
+    states: [
+      {
+        file: '119-head-recruiter-vacancy-team-assigned',
+        dir: 'phase-3',
+        heading: 'Призначений тімлід — дія «Змінити тімліда»',
+        variants: ['desktop-light', 'mobile-light'],
+      },
+      {
+        file: '119-head-recruiter-vacancy-team-change-dialog',
+        dir: 'phase-3',
+        heading: 'Вибір іншого тімліда або прибирання',
+        variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
+      },
+      {
+        file: '119-head-recruiter-vacancy-team-removed',
+        dir: 'phase-3',
+        heading: 'Вакансія без тімліда',
+        variants: ['desktop-light', 'mobile-light'],
+      },
+    ],
+  },
 ];
 
 const listed = {
@@ -2808,24 +2833,16 @@ for (const [dir, names] of Object.entries(listed)) {
 }
 const gallery = html('Hiring — фаза 1', [intro, ...sections].join('\n'));
 const gallery2 = html('Hiring — фаза 2', [intro2, ...sections2].join('\n'));
+const gallery3 = html(
+  'Hiring — фаза 3',
+  `<p>Дії з заявкою на картці кандидата: взяти в роботу, передати тімліду, рішення тімліда, скасування відмови. Теми: світла й темна. Екрани: компʼютер 1440×900 і телефон 390×844.</p><p>Керівник рекрутингу може змінити тімліда до передачі активної заявки на його розгляд. Прибрати тімліда можна, коли активних заявок немає. Ширина екрана: 1440 px і 390 px; темна тема показана для діалогу.</p><p><a href="../phase-2/index.html">Галерея фази 2</a></p>${sections3.join('\n')}`,
+);
 writeFileSync('screenshots/phase-1/index.html', gallery);
 mkdirSync('screenshots/phase-2', { recursive: true });
 writeFileSync('screenshots/phase-2/index.html', gallery2);
 mkdirSync('screenshots/phase-3', { recursive: true });
-writeFileSync(
-  'screenshots/phase-3/index.html',
-  html(
-    'Hiring — фаза 3',
-    [
-      `<p>Фаза 3.1: дії з заявкою на картці кандидата. Теми: світла й темна. Екрани: компʼютер 1440×900 і телефон 390×844.</p>
-<nav aria-label="Розділи"><ul>
-${tableOfContents(groups3)}
-</ul></nav>`,
-      ...sections3,
-    ].join('\n'),
-  ),
-);
-writeFileSync('screenshots/latest/index.html', gallery2);
+writeFileSync('screenshots/phase-3/index.html', gallery3);
+writeFileSync('screenshots/latest/index.html', gallery3);
 
 const notFound = groups[0].states.find((state) => state.dir === 'foundation');
 writeFileSync(

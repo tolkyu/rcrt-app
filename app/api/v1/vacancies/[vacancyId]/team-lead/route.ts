@@ -15,7 +15,7 @@ export const PUT = defineRoute(
     permission: 'vacancy.read',
     requireGrant: 'vacancy.team_lead.set',
     summary:
-      'Assign the first Team Lead of a vacancy at the `expectedVersion` the caller last saw (D130 (3); change and clear are not in Phase 2). Needs `vacancy.team_lead.set` for the vertical (Head Recruiter, Admin with aal2): a caller without the grant gets 403 and an unreadable vacancy is 404. The user must be an active, invited Team Lead of the vacancy vertical (D122), else 400 `invalid_team_lead` on `body.teamLeadId`. 409 `VACANCY_CLOSED` unless the vacancy is `OPEN` or `ON_HOLD`; 409 `TEAM_LEAD_ALREADY_SET` when another Team Lead is set; 409 `STALE_STATE` on a stale version; the Team Lead already set writes nothing and answers 200',
+      'Assign, change or remove a vacancy Team Lead at the expectedVersion last seen (D189). Needs vacancy.team_lead.set for the vertical (Head Recruiter, Admin with aal2): no grant is 403 and an unreadable vacancy is 404. A non-null target must be an active, invited Team Lead of the same vertical (D122), else 400 invalid_team_lead. 409 VACANCY_CLOSED outside OPEN/ON_HOLD; 409 TEAM_LEAD_CHANGE_BLOCKED when an active application is at SUBMITTED_TO_TL or later; 409 TEAM_LEAD_REMOVE_BLOCKED when removing with any active application; 409 STALE_STATE on stale version. Active NEW/IN_WORK applications move to the new Team Lead. The same target, including null, writes nothing and answers 200. Null-to-Team-Lead emits vacancy.team_lead_assigned; other actual changes emit vacancy.team_lead_changed.',
     tags: ['Vacancies'],
     params: vacancyIdParamsSchema,
     body: setVacancyTeamLeadSchema,

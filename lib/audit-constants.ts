@@ -33,6 +33,23 @@ export const AUDIT_ACTION_GROUPS = {
     'position.deactivated',
     'position.reactivated',
   ],
+  vacancies: [
+    'vacancy.created',
+    'vacancy.deleted',
+    'vacancy.recruiter_assigned',
+    'vacancy.recruiter_unassigned',
+    'vacancy.status_changed',
+    'vacancy.team_lead_assigned',
+    'vacancy.team_lead_changed',
+    'vacancy.updated',
+    'vacancy.urgency_changed',
+  ],
+  applications: [
+    'application.created',
+    'application.owner_reassigned',
+    'application.stage_changed',
+    'application.team_lead_changed',
+  ],
 } as const;
 export type AuditActionGroup = keyof typeof AUDIT_ACTION_GROUPS;
 export const AUDIT_ENTITY_TYPES = ['user', 'vertical', 'position'] as const;

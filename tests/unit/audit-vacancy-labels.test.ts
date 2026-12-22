@@ -4,16 +4,20 @@ import { describe, expect, it } from 'vitest';
 import messages from '@/messages/uk.json';
 
 const SERVICES = join(process.cwd(), 'server', 'services');
-const ACTION = /action:\s*'(vacancy\.[a-z_]+)'/g;
+const ACTION =
+  /action:\s*(?:'|row\.teamLeadId\s*===\s*null\s*\?\s*')(vacancy\.[a-z_]+)'(?:\s*:\s*'(vacancy\.[a-z_]+)')?/g;
 const labels: Record<string, string> = messages.settings.audit.actions.vacancy;
 
 function writtenVacancyActions(): string[] {
   const found = new Set<string>();
   for (const file of readdirSync(SERVICES).filter((f) => f.endsWith('.ts')))
-    for (const [, code] of readFileSync(join(SERVICES, file), 'utf8').matchAll(
-      ACTION,
-    ))
+    for (const [, code, alternative] of readFileSync(
+      join(SERVICES, file),
+      'utf8',
+    ).matchAll(ACTION)) {
       found.add(code!);
+      if (alternative) found.add(alternative);
+    }
   return [...found].sort();
 }
 
@@ -28,6 +32,7 @@ describe('audit viewer labels for vacancy actions [AUD, STORY-VAC-02-1, STORY-VA
       'vacancy.recruiter_unassigned',
       'vacancy.status_changed',
       'vacancy.team_lead_assigned',
+      'vacancy.team_lead_changed',
       'vacancy.updated',
       'vacancy.urgency_changed',
     ]);

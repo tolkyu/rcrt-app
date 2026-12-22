@@ -3,12 +3,14 @@ import {
   desc,
   eq,
   getTableColumns,
+  inArray,
   isNull,
   sql,
   type SQL,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import type { ResolvedVacancyListQuery } from '../../lib/schemas/vacancy';
 import { vacancyContentSchema } from '../../lib/schemas/vacancy-content';
 import { VACANCY_STATUSES } from '../../lib/vacancy-filters';
@@ -16,6 +18,7 @@ import type { UserId, VacancyStatus, VerticalId } from '../authz/types';
 import type { DbExecutor } from '../db';
 import {
   appUser,
+  application,
   position,
   vacancy,
   vacancyRecruiter,
@@ -344,6 +347,69 @@ export async function findVacancyState(db: DbExecutor, id: string) {
     .where(eq(vacancy.id, id))
     .limit(1);
   return row ?? null;
+}
+
+export async function hasActiveVacancyApplications(
+  db: DbExecutor,
+  vacancyId: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: application.id })
+    .from(application)
+    .where(
+      and(
+        eq(application.vacancyId, vacancyId),
+        isNull(application.deletedAt),
+        inArray(application.stage, [...ACTIVE_APPLICATION_STAGES]),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}
+
+export async function lockVacancyForTeamLead(db: DbExecutor, id: string) {
+  const [row] = await db
+    .select(scalarColumns)
+    .from(vacancy)
+    .where(eq(vacancy.id, id))
+    .for('no key update');
+  return row ?? null;
+}
+
+export async function lockVacancyTeamLeadApplications(
+  db: DbExecutor,
+  vacancyId: string,
+) {
+  return db
+    .select({
+      id: application.id,
+      candidateId: application.candidateId,
+      teamLeadId: application.teamLeadId,
+      stage: application.stage,
+      version: application.version,
+    })
+    .from(application)
+    .where(
+      and(eq(application.vacancyId, vacancyId), isNull(application.deletedAt)),
+    )
+    .orderBy(application.id)
+    .for('update');
+}
+
+export async function updateVacancyApplicationTeamLead(
+  db: DbExecutor,
+  id: string,
+  teamLeadId: string,
+  now: Date,
+) {
+  await db
+    .update(application)
+    .set({
+      teamLeadId,
+      version: sql`${application.version} + 1`,
+      updatedAt: now,
+    })
+    .where(eq(application.id, id));
 }
 
 export interface VacancyExpectation {

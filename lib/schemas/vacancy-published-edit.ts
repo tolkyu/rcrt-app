@@ -43,7 +43,11 @@ export const updatePublishedVacancySchema = z
       PUBLISHED_VACANCY_COLUMNS.some((key) => value[key] !== undefined),
     'empty_patch',
   )
-  .meta({ id: 'UpdatePublishedVacancyFields' });
+  .meta({
+    id: 'UpdatePublishedVacancyFields',
+    description:
+      'Updates authorized operational fields of an OPEN or ON_HOLD vacancy. An actual position change requires Head Recruiter of the vertical or Admin (aal2), an active position of the same vertical and no active applications (D134, VAC-08); otherwise 409 `POSITION_CHANGE_BLOCKED`. Same-position and unrelated edits retain their behavior. Position changes preserve the vacancy title and opening bonus.',
+  });
 export type UpdatePublishedVacancyInput = z.input<
   typeof updatePublishedVacancySchema
 >;
