@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
+import { kyivDate } from '../../lib/kyiv-date';
 import type {
   ApplicationDetail,
   CandidateHistoryPage,
@@ -578,6 +579,41 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
       onBehalf: false,
       decidedAt: null,
     });
+  });
+
+  it('a pending decision is overdue from its reminder day on the Kyiv clock', async () => {
+    const candidateId = await newCandidate();
+    const id = await newApplication(candidateId, {
+      stage: 'SUBMITTED_TO_TL',
+      maxStageReached: 3,
+      tlDecision: 'PENDING',
+    });
+    const today = kyivDate(BASE);
+    const day = (offset: number) =>
+      new Date(Date.parse(`${today}T00:00:00Z`) + offset * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    const remind = async (
+      tlRemindOn: string,
+      tlDecision: 'PENDING' | 'ACCEPTED' = 'PENDING',
+    ) => {
+      await adminDb()
+        .update(schema.application)
+        .set({
+          tlRemindOn,
+          tlEscalateOn: day(30),
+          tlDecision,
+          ...(tlDecision === 'ACCEPTED'
+            ? { tlDecidedBy: userId(VASYL), tlDecidedAt: ago(-1000) }
+            : {}),
+        })
+        .where(eq(schema.application.id, id));
+      return (await application(VASYL, id)).overdue;
+    };
+    expect(await remind(day(1))).toBe(false);
+    expect(await remind(today)).toBe(true);
+    expect(await remind(day(-1))).toBe(true);
+    expect(await remind(day(-1), 'ACCEPTED')).toBe(false);
   });
 
   it('forward actions follow the vacancy and the stored Meet link', async () => {

@@ -144,6 +144,11 @@ function Status({
           {t('noMeet')}
         </span>
       )}
+      {viewerIsTeamLead && application.overdue && (
+        <span className="bg-destructive-subtle text-error-text inline-flex rounded-full px-2 py-0.5 text-xs font-medium">
+          {t('overdue')}
+        </span>
+      )}
       {recordedForYou && (
         <span className="bg-info-subtle text-info-text inline-flex rounded-full px-2 py-0.5 text-xs font-medium">
           {t('recordedForYou')}

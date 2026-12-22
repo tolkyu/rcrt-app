@@ -165,6 +165,7 @@ describe('GET /applications/{id} over HTTP [CAND-04, VIS-02]', () => {
           'id',
           'meetLinkStored',
           'onBehalf',
+          'overdue',
           'owner',
           'reachedStage',
           'screening',

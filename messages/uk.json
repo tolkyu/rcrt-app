@@ -3099,6 +3099,7 @@
         "pendingOwn": "Очікує вашого рішення",
         "accepted": "Прийнято тімлідом",
         "acceptedOnBehalf": "Прийнято від імені тімліда",
+        "overdue": "Прострочено",
         "recordedForYou": "Зафіксовано за вас",
         "rejectedWindow": "Відмову зафіксовано",
         "rejectedUntil": "Відмова · можна скасувати до {date}"

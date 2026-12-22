@@ -3,6 +3,7 @@ import {
   APPLICATION_ACTIONS,
   type ApplicationActionCode,
 } from '../../lib/application-actions';
+import { kyivDate } from '../../lib/kyiv-date';
 import type { CandidateCardApplication } from '../../lib/schemas/candidate-card';
 import { readsScreening } from '../authz/application-screening';
 import type { RequestContext } from '../context/request-context';
@@ -21,6 +22,7 @@ type Pipeline = Pick<
   CandidateCardApplication,
   | 'subState'
   | 'onBehalf'
+  | 'overdue'
   | 'actions'
   | 'blocked'
   | 'screening'
@@ -148,6 +150,10 @@ export function presentPipeline(
     meetLinkStored: app.meetLinkStored,
     decidedAt: app.tlDecidedAt?.toISOString() ?? null,
     onBehalf: app.tlDecidedBy !== null && app.tlDecidedBy !== app.teamLeadId,
+    overdue:
+      subState === 'TL_PENDING' &&
+      app.tlRemindOn !== null &&
+      app.tlRemindOn <= kyivDate(ctx.clock.now()),
     actions,
     blocked: [...blockedActions(state, machine)],
     teamLeadName: app.teamLeadName,

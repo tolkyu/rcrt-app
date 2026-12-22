@@ -121,6 +121,10 @@ export const candidateCardApplicationSchema = z
       description:
         'Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data.',
     }),
+    overdue: z.boolean().optional().meta({
+      description:
+        'The Team Lead decision is still pending and its reminder day (Europe/Kyiv) has come.',
+    }),
     verticalId: z.uuid().optional().meta({
       description: 'The vertical of the application.',
     }),

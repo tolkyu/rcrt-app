@@ -495,3 +495,16 @@ describe('accessibility and load failure', () => {
     quiet.mockRestore();
   });
 });
+
+describe('overdue decision [PIPE-07, UX 1.3]', () => {
+  const pending = { stage: 'SUBMITTED_TO_TL', subState: 'TL_PENDING' };
+
+  it.each([
+    ['the Team Lead, overdue', true, true, true],
+    ['the Team Lead, in time', false, true, false],
+    ['another viewer', true, false, false],
+  ])('shows the chip to %s: %s', (_, overdue, teamLead, shown) => {
+    mount(application({ ...pending, overdue }), teamLead);
+    expect(screen.queryByText(copy.status.overdue) !== null).toBe(shown);
+  });
+});

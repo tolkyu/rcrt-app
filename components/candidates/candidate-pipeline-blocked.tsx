@@ -4,16 +4,10 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { DisabledReason } from '@/components/ui/disabled-reason';
-import type { BlockReasonCode } from '@/lib/application-actions';
+import { BLOCK_TEXT } from '@/lib/application-actions';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 
 type Application = CandidateCard['applications'][number];
-
-const BLOCK_TEXT = {
-  VACANCY_ON_HOLD: 'error.onHold',
-  VACANCY_CLOSED: 'error.notOpen',
-  NO_TEAM_LEAD: 'error.noTeamLead',
-} as const satisfies Partial<Record<BlockReasonCode, string>>;
 
 const BUTTON = {
   START_SCREENING: { card: 'start', label: 'actions.start' },

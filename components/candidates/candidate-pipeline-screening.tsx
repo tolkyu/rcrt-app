@@ -14,9 +14,7 @@ export default function CandidatePipelineScreening({
   return (
     <details data-card-screening="" className="group text-sm break-words">
       <summary className="focus-visible:ring-ring min-h-15 cursor-pointer rounded-md focus-visible:ring-2 focus-visible:outline-none">
-        <span className="text-muted-foreground block text-xs">
-          {t('summary')}
-        </span>
+        <span className="text-muted-foreground text-xs">{t('summary')}</span>
         <span className="line-clamp-2 whitespace-pre-line group-open:line-clamp-none">
           {screening?.summary}
         </span>
