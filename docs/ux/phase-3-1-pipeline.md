@@ -1,7 +1,7 @@
 # Phase 3.1 — pipeline UX spec (NEW → IN_WORK → SUBMITTED_TO_TL, Team Lead decision, undo, board, tasks)
 
 Source of behaviour: ADR-024 (§6, 7, 8, 11, 13, 14, 16 S8/S10/S12, 17), PRD D134/D138/D178/D179/D181/D182/D188/D189/D194/D195. Look: `design-system.md` v2, `glossary.md`. Where an older wireframe differs, this file wins (the three wireframes were aligned in the same change).
-Marks: **★** = new Ukrainian copy that needs owner approval · **Open Ox** = see §9. Reused keys are written without ★. Message keys live in `messages/uk.json`; namespaces: `applications.pipeline.*` (dialogs, toasts, errors), `candidates.board.*`, `dashboard.tasks.*`, `vacancies.team.*`, `candidates.history.events.*`.
+Status: **approved by the owner, D196 (2026-12-22, «все за реками»)**. Marks: **★** = new Ukrainian copy, approved D196 · **Open Ox** = question whose recommendation was approved D196, see §9. Reused keys are written without ★. Message keys live in `messages/uk.json`; namespaces: `applications.pipeline.*` (dialogs, toasts, errors), `candidates.board.*`, `dashboard.tasks.*`, `vacancies.team.*`, `candidates.history.events.*`.
 
 ## 0. Conventions
 
@@ -76,16 +76,16 @@ State blocks (button stays, `aria-disabled`; reject, withdraw, move back, undo s
 
 ### 1.4 Timeline (Історія) rows — `candidates.history.events.*` ★
 
-| Event (`via`)                     | Text                                                                                          |
-| --------------------------------- | --------------------------------------------------------------------------------------------- |
-| START_SCREENING                   | «Взято в роботу · скринінг {at}»                                                              |
-| SUBMIT_TO_TL                      | «Передано тімліду»                                                                            |
-| `tl_accepted`                     | «Тімлід прийняв кандидата» (+ «від імені тімліда» chip when `onBehalf`, actor = the recorder) |
-| TL_DECLINE                        | «Тімлід відхилив кандидата» + reason label (comment never shown, §7 ADR)                      |
-| MOVE_BACK                         | «Повернуто на етап «В роботі»»                                                                |
-| UNDO_REJECT                       | «Відмову скасовано»                                                                           |
-| `interview.scheduled/completed`   | «Скринінг-дзвінок {at}» / «Скринінг проведено» (notes and summary never in the feed)          |
-| `handed_over`, `handover_revoked` | not rendered in 3.1 (Open O9)                                                                 |
+| Event (`via`)                     | Text                                                                                                                                                 |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| START_SCREENING                   | «Взято в роботу · скринінг {at}»                                                                                                                     |
+| SUBMIT_TO_TL                      | «Передано тімліду»                                                                                                                                   |
+| `tl_accepted`                     | «Тімлід прийняв кандидата» (+ «від імені тімліда» chip when `onBehalf`, actor = the recorder); audit viewer label «Рішення тімліда: прийнято» (D196) |
+| TL_DECLINE                        | «Тімлід відхилив кандидата» + reason label (comment never shown, §7 ADR)                                                                             |
+| MOVE_BACK                         | «Повернуто на етап «В роботі»»                                                                                                                       |
+| UNDO_REJECT                       | «Відмову скасовано»                                                                                                                                  |
+| `interview.scheduled/completed`   | «Скринінг-дзвінок {at}» / «Скринінг проведено» (notes and summary never in the feed)                                                                 |
+| `handed_over`, `handover_revoked` | not rendered in 3.1 (Open O9)                                                                                                                        |
 
 ## 2. Dialogs
 
@@ -361,9 +361,11 @@ Fixed clock, seeded Ukrainian data, animations off, PNG name `<NN>-<role>-<scree
 | S12 tasks   | block absent                                                                                                                                                                                           | HR, FIN (redirect)                           | D × L                                                          |
 | S13 vacancy | Team block: allowed, blocked change (reason, touch text), blocked remove, change dialog, remove dialog, 409 inline                                                                                     | ADM, HRC                                     | D+M × L+D                                                      |
 
-## 9. Open (not decided in ADR/PRD; recommendation given)
+## 9. Decisions (approved D196, 2026-12-22: every recommendation below was approved)
 
-| #   | Question                                                                                                                       | Recommendation                                                                                             |
+Related D196 items from `OPEN_QUESTIONS.md` (Q-216…Q-221): cancelling a reject or withdraw cancels the screening, undo restores it with the Meet link · undo allowed on `ON_HOLD`/`FILLED` vacancies, refused on `CANCELLED`/deleted · after a Team Lead change an undone application goes to the current Team Lead · reminders after undo recomputed +2/+4 working days from the undo day · «Зафіксовано за вас» shown until the end of Kyiv day 3 · vacancy delete with an `IN_WORK` application offers the same three options as for `NEW`. Audit label for `application.tl_accepted`: «Рішення тімліда: прийнято».
+
+| #   | Question                                                                                                                       | Approved decision (D196)                                                                                   |
 | --- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
 | O1  | Does `/home` keep the candidates kanban block of the old dashboard wireframe? ADR places the board on «Кандидати» only         | No home board in 3.1; the home shows tasks (+ KPI later); the block returns only if the owner asks         |
 | O2  | «Найнято» (PROBATION_PASSED) column on the board? ADR lists NEW…PROBATION                                                      | Not in 3.1; add with 3.6 (limited to 30 days, link to the table)                                           |
@@ -379,5 +381,5 @@ Fixed clock, seeded Ukrainian data, animations off, PNG name `<NN>-<role>-<scree
 | O12 | «Показати всі» for tasks: no tasks page in 3.1                                                                                 | Expand in place (+10), arms already capped at 50                                                           |
 | O13 | D189 «removing with active applications is not allowed»: do NEW/IN_WORK count? ADR §14 suggests removal is possible before T05 | Literal D189 (any active application blocks removal; copy above); change stays allowed until SUBMITTED     |
 | O14 | D134 position-guard UI (which fields lock, when)                                                                               | Needs BA/ADR wording before S13 UI; spec only the `DisabledReason` pattern                                 |
-| O15 | After Accept there is no next action for the recruiter until 3.2 (interview)                                                   | Release 3.1 and 3.2 together for owner demos, or show status only; no «скоро» copy                         |
+| O15 | After Accept there is no next action for the recruiter until 3.2 (interview)                                                   | Show status only until 3.2; no «скоро» copy                                                                |
 | O16 | Decline copy has no routing sentence (3.3)                                                                                     | Add «Кандидата буде передано наступному тімліду…» only when routing ships                                  |
