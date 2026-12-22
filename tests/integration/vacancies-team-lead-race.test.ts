@@ -8,6 +8,10 @@ import * as schema from '../../server/db/schema';
 import { createApplication } from '../../server/services/application-create';
 import { withdrawApplication } from '../../server/services/application-close';
 import { reassignApplicationOwners } from '../../server/services/application-reassign';
+import {
+  startScreening,
+  submitToTeamLead,
+} from '../../server/services/application-transition-screening';
 import { mergeCandidates } from '../../server/services/candidate-merge';
 import { setVacancyTeamLead } from '../../server/services/vacancy-team-lead-set';
 import {
@@ -304,36 +308,136 @@ describe('Team Lead locks [D189, ADR024 5.2]', () => {
       ).toHaveLength(0);
     },
   );
-  it('a transition protocol holding vacancy SHARE commits SUBMITTED before the queued replacement guard', async () => {
-    const w = await fixture();
-    const created = await createApplication(
-      ctx(w),
-      { candidateId: w.loserId, vacancyId: w.vacancyId },
-      randomUUID(),
-    );
-    const refusal = await overlap(
-      async (tx) => {
-        await tx.execute(
-          sql`select id from app.vacancy where id=${w.vacancyId} for share`,
+  it.each(['submit', 'replacement'] as const)(
+    '%s holding the vacancy commits before the competing service refuses without partial writes',
+    async (first) => {
+      const w = await fixture();
+      const created = await createApplication(
+        ctx(w),
+        { candidateId: w.loserId, vacancyId: w.vacancyId },
+        randomUUID(),
+      );
+      await startScreening(
+        ctx(w),
+        created.id,
+        { expectedVersion: 1, scheduledAt: '2026-11-17T10:00:00+02:00' },
+        randomUUID(),
+      );
+      const interviews = () =>
+        db
+          .select()
+          .from(schema.interview)
+          .where(eq(schema.interview.applicationId, created.id))
+          .orderBy(schema.interview.id);
+      const counters = () =>
+        db
+          .select({
+            stage: schema.vacancyStageCount.stage,
+            count: schema.vacancyStageCount.count,
+          })
+          .from(schema.vacancyStageCount)
+          .where(eq(schema.vacancyStageCount.vacancyId, w.vacancyId))
+          .orderBy(schema.vacancyStageCount.stage);
+      const events = () =>
+        db
+          .select()
+          .from(schema.entityEvent)
+          .where(eq(schema.entityEvent.vacancyId, w.vacancyId))
+          .orderBy(schema.entityEvent.id);
+      const audits = () =>
+        db
+          .select()
+          .from(schema.auditLog)
+          .where(eq(schema.auditLog.entityId, created.id))
+          .orderBy(schema.auditLog.id);
+      const [beforeInterviews, beforeCounters, beforeEvents, beforeAudits] =
+        await Promise.all([interviews(), counters(), events(), audits()]);
+      expect(beforeInterviews).toHaveLength(1);
+      expect(beforeInterviews[0]).toMatchObject({ status: 'SCHEDULED' });
+      const meetUrl = 'https://meet.google.com/abc-defg-hij';
+      const submit = (executor: DbExecutor = db) =>
+        submitToTeamLead(
+          ctx(w, executor),
+          created.id,
+          {
+            expectedVersion: 2,
+            meetUrl,
+            screeningNotes: 'Нотатки скринінгу D189',
+            tlSummary: 'Підсумок для тімліда D189',
+          },
+          randomUUID(),
         );
-        await tx.execute(
-          sql`select id from app.application where id=${created.id} for update`,
-        );
-        await tx.execute(
-          sql`update app.application set stage='SUBMITTED_TO_TL',max_stage_reached=3,version=version+1 where id=${created.id}`,
-        );
-      },
-      async () => {},
-      () => problem(set(w)),
-      'for no key update',
-    );
-    expect(refusal).toEqual({ status: 409, code: 'TEAM_LEAD_CHANGE_BLOCKED' });
-    const [vacancy] = await db
-      .select()
-      .from(schema.vacancy)
-      .where(eq(schema.vacancy.id, w.vacancyId));
-    expect(vacancy).toMatchObject({ version: 1, teamLeadId: world.users.tlA });
-  });
+      const refusal = await overlap(
+        async (tx) => {
+          if (first === 'submit') await submit(tx);
+          else await set(w, tx);
+        },
+        async () => {},
+        () => problem(first === 'submit' ? set(w) : submit()),
+        first === 'submit' ? 'for no key update' : 'for share',
+      );
+      expect(refusal).toEqual({
+        status: 409,
+        code: first === 'submit' ? 'TEAM_LEAD_CHANGE_BLOCKED' : 'STALE_STATE',
+      });
+      const [application] = await db
+        .select()
+        .from(schema.application)
+        .where(eq(schema.application.id, created.id));
+      expect(application).toMatchObject({
+        stage: first === 'submit' ? 'SUBMITTED_TO_TL' : 'IN_WORK',
+        teamLeadId: first === 'submit' ? world.users.tlA : w.lead,
+        version: 3,
+        maxStageReached: first === 'submit' ? 3 : 2,
+        tlDecision: first === 'submit' ? 'PENDING' : null,
+        submittedAt: first === 'submit' ? NOW : null,
+      });
+      const [vacancy] = await db
+        .select()
+        .from(schema.vacancy)
+        .where(eq(schema.vacancy.id, w.vacancyId));
+      expect(vacancy).toMatchObject({
+        version: first === 'submit' ? 1 : 2,
+        teamLeadId: first === 'submit' ? world.users.tlA : w.lead,
+      });
+      const [afterInterviews, afterCounters, afterEvents, afterAudits] =
+        await Promise.all([interviews(), counters(), events(), audits()]);
+      if (first === 'submit') {
+        expect(afterInterviews).toHaveLength(1);
+        expect(afterInterviews[0]).toMatchObject({
+          id: beforeInterviews[0]!.id,
+          status: 'COMPLETED',
+          meetUrl,
+          completedAt: NOW,
+        });
+        expect(afterCounters.filter(({ count }) => count > 0)).toEqual([
+          { stage: 'SUBMITTED_TO_TL', count: 1 },
+        ]);
+      } else {
+        expect(afterInterviews).toEqual(beforeInterviews);
+        expect(afterCounters).toEqual(beforeCounters);
+      }
+      expect(
+        afterEvents
+          .filter(({ id }) => !beforeEvents.some((event) => event.id === id))
+          .map(({ type }) => type)
+          .sort(),
+      ).toEqual(
+        first === 'submit'
+          ? ['application.stage_changed', 'interview.completed']
+          : ['application.team_lead_changed', 'vacancy.team_lead_changed'],
+      );
+      expect(
+        afterAudits
+          .filter(({ id }) => !beforeAudits.some((audit) => audit.id === id))
+          .map(({ action }) => action),
+      ).toEqual([
+        first === 'submit'
+          ? 'application.stage_changed'
+          : 'application.team_lead_changed',
+      ]);
+    },
+  );
   it('creation queued behind replacement snapshots the replacement lead', async () => {
     const w = await fixture();
     const created = await overlap(
