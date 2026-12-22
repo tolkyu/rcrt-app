@@ -7,6 +7,8 @@ import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import {
   applicationBoardSchema,
   boardColumnQuerySchema,
+  boardColumnSchema,
+  boardStageSchema,
   boardQuerySchema,
   type BoardQuery,
 } from '../../lib/schemas/application-board';
@@ -17,6 +19,8 @@ import {
 } from '../../server/db/seed/vacancies';
 import { seedDemoCandidates } from '../../server/db/seed/candidates';
 import * as schema from '../../server/db/schema';
+import { createRouteFactory } from '../../server/http/define-route';
+import { createApiRegistry } from '../../server/http/openapi';
 import {
   listApplicationBoard,
   listBoardColumn,
@@ -38,7 +42,10 @@ const rowsOf = (board: Awaited<ReturnType<typeof listApplicationBoard>>) =>
   board.columns.flatMap((column) => column.items);
 
 beforeAll(async () => {
-  db = await createTemporaryDatabase();
+  db = await createTemporaryDatabase(async (admin) => {
+    await admin`create schema auth`;
+    await admin`create table auth.sessions (id uuid primary key, user_id uuid not null, not_after timestamptz, created_at timestamptz not null default now())`;
+  });
   await seedDemo(db.source);
   await seedDemoVacancies(db.source);
   await seedDemoCandidates(db.source);
@@ -364,6 +371,57 @@ describe('board paging and bound cursors', () => {
         code: 'VALIDATION_FAILED',
         status: 400,
       });
+  });
+  it('HTTP: an Admin-issued cursor works for Admin and is refused for HR with 400', async () => {
+    async function route(email: string, aal: 'aal1' | 'aal2') {
+      const ctx = context(email, { aal });
+      const authUserId = randomUUID();
+      const sessionId = randomUUID();
+      const at = ctx.clock.now();
+      await db.admin`update app.app_user set auth_user_id = ${authUserId} where id = ${ctx.auth.userId}`;
+      await db.admin`insert into auth.sessions (id, user_id, created_at) values (${sessionId}, ${authUserId}, ${at})`;
+      await db.admin`insert into app.user_session (session_id, user_id, method, started_at, last_seen_at, mfa_verified_at) values (${sessionId}, ${ctx.auth.userId}, 'MAGIC_LINK', ${at}, ${at}, ${aal === 'aal2' ? at : null})`;
+      const defineRoute = createRouteFactory({
+        db: () => ctx.db,
+        clock: ctx.clock,
+        appUrl: () => 'http://localhost:3100',
+        registry: createApiRegistry(),
+        verifyIdentity: async () => ({ authUserId, sessionId, aal }),
+      });
+      return defineRoute(
+        {
+          method: 'GET',
+          path: '/applications/board/{stage}',
+          operationId: 'listBoardColumn',
+          permission: 'application.read',
+          tags: ['Applications'],
+          summary: 'Board column HTTP fixture',
+          params: z.strictObject({ stage: boardStageSchema }),
+          query: boardColumnQuerySchema,
+          response: boardColumnSchema,
+          errors: [404],
+        },
+        (requestContext, { params, query: input }) =>
+          listBoardColumn(requestContext, params.stage, input),
+      );
+    }
+    const admin = await route('admin@demo', 'aal2');
+    const hr = await route('hr@demo', 'aal1');
+    const url = `http://localhost:3100/api/v1/applications/board/NEW?verticalId=${filters.verticalId}&vacancyId=${vacancyId}`;
+    const routeContext = { params: Promise.resolve({ stage: 'NEW' }) };
+    const first = await admin(new Request(url), routeContext);
+    expect(first.status).toBe(200);
+    const { nextCursor } = boardColumnSchema.parse(await first.json());
+    if (!nextCursor) throw new Error('Expected an Admin-issued board cursor');
+    const nextUrl = `${url}&cursor=${encodeURIComponent(nextCursor)}`;
+    const sameActor = await admin(new Request(nextUrl), routeContext);
+    expect(sameActor.status).toBe(200);
+    const otherActor = await hr(new Request(nextUrl), routeContext);
+    expect(otherActor.status).toBe(400);
+    expect(await otherActor.json()).toMatchObject({
+      code: 'VALIDATION_FAILED',
+      errors: [{ path: 'query.cursor', code: 'custom' }],
+    });
   });
   it('strictly validates query inputs and rejects cursor garbage', () => {
     expect(boardQuerySchema.safeParse({}).success).toBe(false);
