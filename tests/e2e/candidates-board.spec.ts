@@ -110,6 +110,7 @@ async function shot(
   role: string,
   state: string,
   prepare: () => Promise<void>,
+  keepFocus = false,
 ) {
   await forEachTheme(page, async (theme) => {
     await prepare();
@@ -119,7 +120,7 @@ async function shot(
       info,
       `312-${role}-board-${state}-${viewportOf(info)}-${theme}.png`,
       'phase-3',
-      { deviceViewport: true },
+      { deviceViewport: true, keepFocus },
     );
     await page.keyboard.press('Escape');
     await page.mouse.up();
@@ -345,16 +346,30 @@ test.describe('recruiter board [D138, UI-01, UI-05, UI-07]', () => {
       });
       return;
     }
-    await shot(page, info, 'recruiter', 'drag-allowed', async () => {
-      await reopen();
-      await armDrag(page, item);
-      await dragOver(page, item, 'IN_WORK');
-    });
-    await shot(page, info, 'recruiter', 'drag-forbidden', async () => {
-      await reopen();
-      await armDrag(page, item);
-      await dragOver(page, item, 'SUBMITTED_TO_TL');
-    });
+    await shot(
+      page,
+      info,
+      'recruiter',
+      'drag-allowed',
+      async () => {
+        await reopen();
+        await armDrag(page, item);
+        await dragOver(page, item, 'IN_WORK');
+      },
+      true,
+    );
+    await shot(
+      page,
+      info,
+      'recruiter',
+      'drag-forbidden',
+      async () => {
+        await reopen();
+        await armDrag(page, item);
+        await dragOver(page, item, 'SUBMITTED_TO_TL');
+      },
+      true,
+    );
     await shot(page, info, 'recruiter', 'drop-dialog', async () => {
       await reopen();
       await armDrag(page, item);
@@ -364,20 +379,27 @@ test.describe('recruiter board [D138, UI-01, UI-05, UI-07]', () => {
         dialogOf(page).getByRole('button', { name: copy.start.confirm }),
       ).toBeVisible();
     });
-    await shot(page, info, 'recruiter', 'keyboard-pickup', async () => {
-      await reopen();
-      await linkOf(page, item).focus();
-      await expect(linkOf(page, item)).toHaveAttribute(
-        'aria-roledescription',
-        /.+/,
-      );
-      await page.keyboard.press('Space');
-      await hopRight(page);
-      await expect(columnOf(page, 'IN_WORK')).toHaveAttribute(
-        'data-drop',
-        'allowed',
-      );
-    });
+    await shot(
+      page,
+      info,
+      'recruiter',
+      'keyboard-pickup',
+      async () => {
+        await reopen();
+        await linkOf(page, item).focus();
+        await expect(linkOf(page, item)).toHaveAttribute(
+          'aria-roledescription',
+          /.+/,
+        );
+        await page.keyboard.press('Space');
+        await hopRight(page);
+        await expect(columnOf(page, 'IN_WORK')).toHaveAttribute(
+          'data-drop',
+          'allowed',
+        );
+      },
+      true,
+    );
   });
 });
 

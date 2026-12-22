@@ -83,7 +83,7 @@ export function BoardToolbar(props: BoardToolbarProps) {
           verticalId={verticalId}
           value={vacancy}
           onChange={props.onVacancy}
-          className="w-72"
+          className="w-96"
         />
         {canMine && (
           <MineField

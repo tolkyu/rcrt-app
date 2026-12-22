@@ -75,7 +75,7 @@ export function BoardCardBody({
       </span>
       <span
         title={vacancyLine}
-        className="text-muted-foreground block truncate text-xs"
+        className="text-muted-foreground line-clamp-2 text-xs [overflow-wrap:anywhere]"
       >
         {vacancyLine}
       </span>
