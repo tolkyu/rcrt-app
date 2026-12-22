@@ -14,7 +14,7 @@ export const PATCH = defineRoute(
     operationId: 'updatePublishedVacancyFields',
     permission: 'vacancy.read',
     summary:
-      'Update authorized operational fields of an OPEN/ON_HOLD published vacancy. Fresh field grants precede status/version and merged validation. Private drafts remain hidden; a current no-op writes no history. Existing draft/content PATCH contracts are unchanged.',
+      'Update authorized operational fields of an OPEN/ON_HOLD published vacancy. Fresh field grants precede status/version and merged validation. D134/VAC-08: an actual position change is refused with 409 POSITION_CHANGE_BLOCKED when active applications exist; the position must be active in the same vertical and the actor must be Head Recruiter of the vertical or Admin with aal2. The vacancy title and opening bonus stay unchanged. Private drafts remain hidden; a current no-op writes no history. Existing draft/content PATCH contracts are unchanged.',
     tags: ['Vacancies'],
     params: vacancyIdParamsSchema,
     body: updatePublishedVacancySchema,

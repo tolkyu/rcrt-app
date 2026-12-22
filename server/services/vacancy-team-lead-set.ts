@@ -1,4 +1,5 @@
 import type { VacancyDetail } from '../../lib/schemas/vacancy';
+import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import {
   setVacancyTeamLeadSchema,
   type SetVacancyTeamLeadInput,
@@ -8,7 +9,7 @@ import { hasAnyGrant, requirePermission } from '../authz/can';
 import type { VerticalId } from '../authz/types';
 import { hasGrantCovering, isTeamEditable } from '../authz/vacancy-assignment';
 import type { RequestContext } from '../context/request-context';
-import { appendEvent } from '../events';
+import { appendEvent, emitChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -16,15 +17,16 @@ import {
   ValidationError,
 } from '../http/errors';
 import { uuidOf } from '../http/params';
-import { lockVacancy, updateVacancy } from '../repositories/vacancy';
+import {
+  lockVacancyForTeamLead,
+  lockVacancyTeamLeadApplications,
+  updateVacancy,
+  updateVacancyApplicationTeamLead,
+} from '../repositories/vacancy';
 import { consumeVacancyWriteLimit, lockAuthors, readVacancy } from './vacancy';
 
 const PERMISSION = 'vacancy.team_lead.set';
 
-/**
- * D130 (3): only the first Team Lead assignment exists in Phase 2. Judged on the locked row in ADR-017 order: status,
- * already set, eligibility on fresh role rows (D122), then version, so a stale caller learns the real reason first.
- */
 export async function setVacancyTeamLead(
   ctx: RequestContext,
   rawId: string,
@@ -41,48 +43,123 @@ export async function setVacancyTeamLead(
     const verticalId: VerticalId = current.vertical.id;
     if (!hasGrantCovering(ctx.auth, PERMISSION, verticalId))
       throw new ForbiddenError();
-    // Users before the vacancy (ADR-012 lock order); a grant withdrawn while waiting is 403.
-    const authors = await lockAuthors(ctx, tx, [body.teamLeadId]);
+    const authors = await lockAuthors(
+      ctx,
+      tx,
+      body.teamLeadId === null ? [] : [body.teamLeadId],
+    );
     if (!hasGrantCovering(authors.auth, PERMISSION, verticalId))
       throw new ForbiddenError();
-    const row = await lockVacancy(tx, id);
+    const row = await lockVacancyForTeamLead(tx, id);
     if (!row || row.deletedAt) throw new NotFoundError();
     if (!isTeamEditable(row.status)) throw new ConflictError('VACANCY_CLOSED');
     const freshCtx = { ...ctx, auth: authors.auth };
     if (row.teamLeadId === body.teamLeadId)
       return readVacancy(freshCtx, tx, id);
-    if (row.teamLeadId !== null)
-      throw new ConflictError('TEAM_LEAD_ALREADY_SET');
-    if (!authors.isEligibleTeamLead(body.teamLeadId, verticalId))
+    if (
+      body.teamLeadId !== null &&
+      !authors.isEligibleTeamLead(body.teamLeadId, verticalId)
+    )
       throw new ValidationError([
         { path: 'body.teamLeadId', code: 'invalid_team_lead' },
       ]);
     if (row.version !== body.expectedVersion)
       throw new ConflictError('STALE_STATE');
 
+    const applications = await lockVacancyTeamLeadApplications(tx, id);
+    const active = applications.filter(({ stage }) =>
+      ACTIVE_APPLICATION_STAGES.some((value) => value === stage),
+    );
+    if (body.teamLeadId === null && active.length > 0)
+      throw new ConflictError('TEAM_LEAD_REMOVE_BLOCKED');
+    if (active.some(({ stage }) => stage !== 'NEW' && stage !== 'IN_WORK'))
+      throw new ConflictError('TEAM_LEAD_CHANGE_BLOCKED');
+    const now = ctx.clock.now();
+
     const applied = await updateVacancy(
       tx,
       id,
       { status: row.status, version: row.version },
       { teamLeadId: body.teamLeadId },
-      ctx.clock.now(),
+      now,
     );
     if (!applied) throw new ConflictError('STALE_STATE');
-    await appendEvent(tx, ctx, {
-      type: 'vacancy.team_lead_assigned',
-      subjectType: 'vacancy',
-      subjectId: id,
-      verticalId,
-      vacancyId: id,
-      payload: { teamLeadId: body.teamLeadId, by: ctx.auth.userId },
-    });
-    await writeAudit(tx, ctx, {
-      action: 'vacancy.team_lead_assigned',
+    if (row.teamLeadId !== null)
+      await appendEvent(tx, freshCtx, {
+        type: 'vacancy.team_lead_changed',
+        subjectType: 'vacancy',
+        subjectId: id,
+        verticalId,
+        vacancyId: id,
+        payload: {
+          from: row.teamLeadId,
+          to: body.teamLeadId,
+          by: authors.auth.userId,
+        },
+      });
+    else if (body.teamLeadId !== null)
+      await appendEvent(tx, freshCtx, {
+        type: 'vacancy.team_lead_assigned',
+        subjectType: 'vacancy',
+        subjectId: id,
+        verticalId,
+        vacancyId: id,
+        payload: { teamLeadId: body.teamLeadId, by: authors.auth.userId },
+      });
+    await writeAudit(tx, freshCtx, {
+      action:
+        row.teamLeadId === null
+          ? 'vacancy.team_lead_assigned'
+          : 'vacancy.team_lead_changed',
       entityType: 'vacancy',
       entityId: id,
-      before: { teamLeadId: null },
+      before: { teamLeadId: row.teamLeadId },
       after: { teamLeadId: body.teamLeadId },
     });
+    if (body.teamLeadId !== null)
+      for (const application of active) {
+        if (application.teamLeadId === body.teamLeadId) continue;
+        await updateVacancyApplicationTeamLead(
+          tx,
+          application.id,
+          body.teamLeadId,
+          now,
+        );
+        await appendEvent(tx, freshCtx, {
+          type: 'application.team_lead_changed',
+          subjectType: 'application',
+          subjectId: application.id,
+          verticalId,
+          vacancyId: id,
+          candidateId: application.candidateId,
+          applicationId: application.id,
+          payload: {
+            from: application.teamLeadId,
+            to: body.teamLeadId,
+            by: authors.auth.userId,
+          },
+        });
+        await emitChange(tx, freshCtx, {
+          entityType: 'application',
+          entityId: application.id,
+          kind: 'team_lead_changed',
+          topic: { verticalId },
+        });
+        await writeAudit(tx, freshCtx, {
+          action: 'application.team_lead_changed',
+          entityType: 'application',
+          entityId: application.id,
+          candidateId: application.candidateId,
+          before: {
+            teamLeadId: application.teamLeadId,
+            version: application.version,
+          },
+          after: {
+            teamLeadId: body.teamLeadId,
+            version: application.version + 1,
+          },
+        });
+      }
     return readVacancy(freshCtx, tx, id);
   });
 }

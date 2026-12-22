@@ -8,6 +8,7 @@ import * as schema from '../../server/db/schema';
 import { createApplication } from '../../server/services/application-create';
 import { reassignApplicationOwners } from '../../server/services/application-reassign';
 import { writeApplicationClose } from '../../server/services/shared/application-close-write';
+import { setVacancyTeamLead } from '../../server/services/vacancy-team-lead-set';
 import {
   adminDb,
   closeCommitted,
@@ -145,6 +146,60 @@ describe('change feed rows written by application services [ADR-007, ADR-024 §1
     const feed = await feedOf(rows.map((row) => row.id));
     expect(feed.map((row) => [row.entityId, row.kind, row.verticalId])).toEqual(
       rows.map((row) => [row.id, 'owner_reassigned', world.verticalId]),
+    );
+  });
+
+  it('setVacancyTeamLead writes one team_lead_changed row per moved application and none for a closed one', async () => {
+    const world = await committedWorld();
+    const vacancyId = await world.addVacancy();
+    const moved = [
+      await world.addApplication(await world.addCandidate(), vacancyId),
+      await world.addApplication(await world.addCandidate(), vacancyId),
+    ];
+    const closed = await world.addApplication(
+      await world.addCandidate(),
+      vacancyId,
+    );
+    const admin = await adminContext();
+    await runtimeDb.transaction((tx) =>
+      writeApplicationClose(admin, tx, {
+        id: closed.id,
+        storedVersion: closed.version,
+        expectedVersion: closed.version,
+        stage: 'WITHDRAWN',
+        reasonCode: null,
+        comment: undefined,
+        now,
+      }),
+    );
+    const lead = randomUUID();
+    await adminDb.insert(schema.appUser).values({
+      id: lead,
+      authUserId: randomUUID(),
+      email: `${lead}@fixture.test`,
+      fullName: 'Тімлід стрічки',
+      activatedAt: now,
+    });
+    await adminDb.insert(schema.userRole).values({
+      userId: lead,
+      role: 'TEAM_LEAD',
+      verticalId: world.verticalId,
+    });
+    const [vacancy] = await adminDb
+      .select({ version: schema.vacancy.version })
+      .from(schema.vacancy)
+      .where(eq(schema.vacancy.id, vacancyId));
+    await setVacancyTeamLead(admin, vacancyId, {
+      teamLeadId: lead,
+      expectedVersion: vacancy!.version,
+    });
+    const feed = (
+      await feedOf([...moved.map((row) => row.id), closed.id])
+    ).filter((row) => row.kind === 'team_lead_changed');
+    expect(
+      feed.map((row) => [row.entityId, row.entityType, row.verticalId]).sort(),
+    ).toEqual(
+      moved.map((row) => [row.id, 'application', world.verticalId]).sort(),
     );
   });
 

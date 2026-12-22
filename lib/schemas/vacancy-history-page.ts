@@ -68,6 +68,17 @@ export const vacancyHistoryEventSchema = z
     }),
     z.object({
       ...eventBase,
+      type: z.literal('vacancy.team_lead_changed'),
+      data: z
+        .object({
+          from: z.string().nullable(),
+          to: z.string().nullable(),
+          removed: z.boolean(),
+        })
+        .optional(),
+    }),
+    z.object({
+      ...eventBase,
       type: z.literal('vacancy.recruiter_assigned'),
       data: userName
         .extend({ how: z.enum(['SELF', 'MANAGER', 'CREATOR']) })

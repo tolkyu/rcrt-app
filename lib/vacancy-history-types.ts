@@ -6,6 +6,7 @@ export const VACANCY_SUBJECT_EVENT_TYPES = [
   'vacancy.status_changed',
   'vacancy.urgency_changed',
   'vacancy.team_lead_assigned',
+  'vacancy.team_lead_changed',
   'vacancy.recruiter_assigned',
   'vacancy.recruiter_unassigned',
   'vacancy.deleted',

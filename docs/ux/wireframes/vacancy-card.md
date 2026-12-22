@@ -487,7 +487,11 @@ The claim cannot be undone by the recruiter (D130-2), so one short confirm stays
 
 Then the client refetches: the loser's card becomes out-of-scope, so the route goes back to the saved list (link with the saved filters, else `/vacancies`; results region focused, `router.replace`, no 404 flash); in the preview the selection clears; in a list row the row disappears (list file V3). The winner's name is not shown to the loser (scope: he may no longer read the vacancy). Offline/5xx: dialog stays, `Alert` «Немає зʼєднання. Зміни не збережено.» + «Повторити». 404 (vertical lost): toast «Вакансію не знайдено або доступ обмежено».
 
-#### 3.4 Призначити тімліда (Admin, Head Recruiter; once)
+#### 3.4 Призначити, змінити або прибрати тімліда (Admin, Head Recruiter; D189)
+
+Phase 3 S13 supersedes the Phase 2 one-time assignment below. An assigned live vacancy offers «Змінити тімліда» with the current eligible Team Lead selected and «Без тімліда» as an explicit removal choice. The save button stays blocked until the selection changes. Initial assignment keeps «Призначити тімліда» without a preselection. The note explains that active NEW/IN_WORK applications move to the new Team Lead; an active SUBMITTED_TO_TL or later application blocks replacement, and any active application blocks removal. Closed applications keep their historical Team Lead. Both conflicts stay inline with the selection preserved. Success adopts the canonical team, refreshes candidate scopes and focuses the Team Lead heading. The same lazy dialog uses the existing mobile sheet and loading/error/focus rules.
+
+The diagram and one-time wording below document the superseded Phase 2 state.
 
 ```
 ┌ Призначити тімліда ───────────────────────────────────────────┐

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import {
   vacancyIdParamsSchema,
   VACANCY_WRITE_RATE_LIMIT,
@@ -98,6 +99,158 @@ async function fieldValues(s: Scenario) {
     probationDays: 60,
   } satisfies Omit<UpdatePublishedVacancyInput, 'expectedVersion'>;
 }
+async function applicationAt(
+  s: Scenario,
+  stage: (typeof schema.application.$inferInsert)['stage'],
+  deleted = false,
+) {
+  const candidateId = randomUUID();
+  await s.tx.insert(schema.candidate).values({
+    id: candidateId,
+    fullName: 'Кандидат D134',
+    searchName: 'кандидат d134',
+    verticalId: world.verticals.v1,
+    sourcerId: s.actorId,
+    ownerId: s.actorId,
+    sourcerSince: NOW,
+    lastActivityAt: NOW,
+    createdBy: s.actorId,
+  });
+  await s.tx.insert(schema.application).values({
+    candidateId,
+    vacancyId: world.v.assignedOpen,
+    verticalId: world.verticals.v1,
+    positionId: world.positions.p1,
+    stage,
+    maxStageReached: 8,
+    ownerId: s.actorId,
+    sourcerId: s.actorId,
+    sourceType: 'DIRECT',
+    stageEnteredAt: NOW,
+    lastActivityAt: NOW,
+    closedAt: stage === 'REJECTED' || stage === 'WITHDRAWN' ? NOW : null,
+    closedReasonCode: stage === 'REJECTED' ? 'DUPLICATE' : null,
+    ...(deleted
+      ? { deletedAt: NOW, deletedBy: s.actorId, deleteReason: 'Тест D134' }
+      : {}),
+  });
+}
+
+describe('published position guard [D134]', () => {
+  it.each(ACTIVE_APPLICATION_STAGES)(
+    'blocks an actual position change at %s without any write',
+    async (stage) => {
+      await scenario(async (s) => {
+        const ctx = await s.as(rolesOf(world).head);
+        await applicationAt(s, stage);
+        const before = await rowOf(s, world.v.assignedOpen);
+        const positionId = await addPosition(
+          s.tx,
+          world.verticals.v1,
+          s.actorId,
+        );
+        expect(
+          await problem(
+            updatePublishedVacancy(ctx, world.v.assignedOpen, {
+              expectedVersion: 1,
+              positionId,
+              headcount: 2,
+            }),
+          ),
+        ).toEqual({ status: 409, code: 'POSITION_CHANGE_BLOCKED' });
+        expect(await rowOf(s, world.v.assignedOpen)).toEqual(before);
+        await untouched(s);
+      });
+    },
+  );
+  it.each(['admin', 'head'] as const)(
+    '%s can change position with no active applications on OPEN and ON_HOLD',
+    async (actor) => {
+      for (const status of ['OPEN', 'ON_HOLD'] as const)
+        await scenario(async (s) => {
+          const ctx = await s.as(rolesOf(world)[actor]);
+          await applicationAt(s, 'REJECTED');
+          await applicationAt(s, 'WITHDRAWN');
+          await applicationAt(s, 'NEW', true);
+          await s.tx
+            .update(schema.vacancy)
+            .set({ status })
+            .where(eq(schema.vacancy.id, world.v.assignedOpen));
+          const before = await rowOf(s, world.v.assignedOpen);
+          const positionId = await addPosition(
+            s.tx,
+            world.verticals.v1,
+            s.actorId,
+          );
+          expect(
+            await updatePublishedVacancy(ctx, world.v.assignedOpen, {
+              expectedVersion: 1,
+              positionId,
+            }),
+          ).toMatchObject({ version: 2 });
+          expect(await rowOf(s, world.v.assignedOpen)).toMatchObject({
+            positionId,
+            title: before.title,
+          });
+        });
+    },
+  );
+  it('preserves equal-position no-op and unrelated edits with active applications', async () => {
+    await scenario(async (s) => {
+      const ctx = await s.as(rolesOf(world).head);
+      await applicationAt(s, 'SUBMITTED_TO_TL');
+      expect(
+        await updatePublishedVacancy(ctx, world.v.assignedOpen, {
+          expectedVersion: 1,
+          positionId: world.positions.p1,
+        }),
+      ).toMatchObject({ version: 1 });
+      await untouched(s);
+      expect(
+        await updatePublishedVacancy(ctx, world.v.assignedOpen, {
+          expectedVersion: 1,
+          positionId: world.positions.p1,
+          headcount: 2,
+        }),
+      ).toMatchObject({ version: 2 });
+    });
+  });
+  it('keeps role, stale-version and position-eligibility errors ahead of the guard', async () => {
+    await scenario(async (s) => {
+      await applicationAt(s, 'NEW');
+      const positionId = await addPosition(s.tx, world.verticals.v1, s.actorId);
+      const denied = await s.as(rolesOf(world).teamLead, {
+        userId: world.users.tlA,
+      });
+      expect(
+        await problem(
+          updatePublishedVacancy(denied, world.v.assignedOpen, {
+            expectedVersion: 99,
+            positionId,
+          }),
+        ),
+      ).toEqual({ status: 403, code: 'FORBIDDEN' });
+      const ctx = await s.as(rolesOf(world).head);
+      expect(
+        await problem(
+          updatePublishedVacancy(ctx, world.v.assignedOpen, {
+            expectedVersion: 99,
+            positionId,
+          }),
+        ),
+      ).toEqual({ status: 409, code: 'STALE_STATE' });
+      expect(
+        await problem(
+          updatePublishedVacancy(ctx, world.v.assignedOpen, {
+            expectedVersion: 1,
+            positionId: world.positions.p2,
+          }),
+        ),
+      ).toMatchObject({ status: 400, code: 'VALIDATION_FAILED' });
+      await untouched(s);
+    });
+  });
+});
 describe('published role × field write matrix [VAC-01-2b..d]', () => {
   const common = [
     'title',

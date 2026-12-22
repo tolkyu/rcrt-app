@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { ZodError } from 'zod';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import { positionNameKey } from '../../lib/position-name';
 import { VACANCY_WRITE_RATE_LIMIT } from '../../lib/schemas/vacancy';
 import type { RequestContext } from '../../server/context/request-context';
@@ -87,7 +88,7 @@ const free = () => world.v.recruiterInitiated;
 const set = (
   ctx: RequestContext,
   id: string,
-  teamLeadId: string,
+  teamLeadId: string | null,
   expectedVersion = 1,
 ) => setVacancyTeamLead(ctx, id, { teamLeadId, expectedVersion });
 const stored = async (s: Scenario, id: string) =>
@@ -130,6 +131,284 @@ async function expectUntouched(
   expect(await auditsOf(s, id)).toEqual([]);
 }
 
+async function addApplication(
+  s: Scenario,
+  stage: (typeof schema.application.$inferInsert)['stage'],
+  options: {
+    vacancyId?: string;
+    teamLeadId?: string | null;
+    deleted?: boolean;
+  } = {},
+) {
+  const candidateId = randomUUID();
+  const earlier = new Date('2026-11-01T00:00:00Z');
+  await s.tx.insert(schema.candidate).values({
+    id: candidateId,
+    fullName: 'Кандидат D189',
+    searchName: 'кандидат d189',
+    verticalId: world.verticals.v1,
+    ownerId: s.actorId,
+    sourcerId: s.actorId,
+    sourcerSince: earlier,
+    lastActivityAt: earlier,
+    createdBy: s.actorId,
+  });
+  const [row] = await s.tx
+    .insert(schema.application)
+    .values({
+      candidateId,
+      vacancyId: options.vacancyId ?? world.v.assignedOpen,
+      verticalId: world.verticals.v1,
+      positionId: world.positions.p1,
+      teamLeadId:
+        options.teamLeadId === undefined ? world.users.tlA : options.teamLeadId,
+      stage,
+      maxStageReached: 8,
+      ownerId: s.actorId,
+      sourcerId: s.actorId,
+      sourceType: 'DIRECT',
+      stageEnteredAt: earlier,
+      lastActivityAt: earlier,
+      createdAt: earlier,
+      updatedAt: earlier,
+      closedAt: ACTIVE_APPLICATION_STAGES.some((value) => value === stage)
+        ? null
+        : earlier,
+      closedReasonCode: stage === 'REJECTED' ? 'DUPLICATE' : null,
+      ...(options.deleted
+        ? {
+            deletedAt: earlier,
+            deletedBy: s.actorId,
+            deleteReason: 'Тест D189',
+          }
+        : {}),
+    })
+    .returning();
+  if (!row) throw new Error('Missing application fixture');
+  return row;
+}
+
+describe('Team Lead replacement and removal [D189]', () => {
+  it.each([
+    'SUBMITTED_TO_TL',
+    'TL_INTERVIEW',
+    'POLYGRAPH',
+    'OFFER',
+    'PROBATION',
+  ] as const)(
+    'refuses replacement with an active application at %s without partial propagation',
+    async (stage) => {
+      await scenario(async (s) => {
+        const ctx = await s.as(roles().head);
+        const lead = await addUser(s.tx, { roles: leadRole() });
+        const early = await addApplication(s, 'NEW');
+        const later = await addApplication(s, stage);
+        expect(await problem(set(ctx, world.v.assignedOpen, lead))).toEqual({
+          status: 409,
+          code: 'TEAM_LEAD_CHANGE_BLOCKED',
+        });
+        await expectUntouched(s, world.v.assignedOpen, world.users.tlA);
+        expect(
+          await s.tx
+            .select()
+            .from(schema.application)
+            .where(inArray(schema.application.id, [early.id, later.id]))
+            .orderBy(schema.application.id),
+        ).toEqual([early, later].sort((a, b) => a.id.localeCompare(b.id)));
+      });
+    },
+  );
+  it.each(ACTIVE_APPLICATION_STAGES)(
+    'refuses removal with active %s',
+    async (stage) => {
+      await scenario(async (s) => {
+        const ctx = await s.as(roles().admin);
+        const app = await addApplication(s, stage);
+        expect(await problem(set(ctx, world.v.assignedOpen, null))).toEqual({
+          status: 409,
+          code: 'TEAM_LEAD_REMOVE_BLOCKED',
+        });
+        await expectUntouched(s, world.v.assignedOpen, world.users.tlA);
+        expect(
+          await s.tx
+            .select()
+            .from(schema.application)
+            .where(eq(schema.application.id, app.id)),
+        ).toEqual([app]);
+      });
+    },
+  );
+  it.each(['head', 'admin'] as const)(
+    '%s propagates early applications and preserves all other application/candidate fields',
+    async (who) => {
+      for (const status of ['OPEN', 'ON_HOLD'] as const)
+        await scenario(async (s) => {
+          const ctx = await s.as(roles()[who]);
+          const lead = await addUser(s.tx, { roles: leadRole() });
+          await s.tx
+            .update(schema.vacancy)
+            .set({ status })
+            .where(eq(schema.vacancy.id, world.v.assignedOpen));
+          const apps = [
+            await addApplication(s, 'NEW'),
+            await addApplication(s, 'IN_WORK'),
+          ];
+          const untouched = [
+            await addApplication(s, 'REJECTED'),
+            await addApplication(s, 'WITHDRAWN'),
+            await addApplication(s, 'PROBATION_PASSED'),
+            await addApplication(s, 'PROBATION_FAILED'),
+            await addApplication(s, 'SUBMITTED_TO_TL', { deleted: true }),
+          ];
+          const candidates = await s.tx
+            .select()
+            .from(schema.candidate)
+            .where(
+              inArray(
+                schema.candidate.id,
+                apps.map((app) => app.candidateId),
+              ),
+            )
+            .orderBy(schema.candidate.id);
+          await s.tx.insert(schema.vacancyStageCount).values([
+            { vacancyId: world.v.assignedOpen, stage: 'NEW', count: 1 },
+            { vacancyId: world.v.assignedOpen, stage: 'IN_WORK', count: 1 },
+          ]);
+          const counters = await s.tx
+            .select()
+            .from(schema.vacancyStageCount)
+            .where(
+              eq(schema.vacancyStageCount.vacancyId, world.v.assignedOpen),
+            );
+          expect(await set(ctx, world.v.assignedOpen, lead)).toMatchObject({
+            version: 2,
+            teamLead: { id: lead },
+          });
+          for (const app of apps) {
+            expect(
+              await s.tx
+                .select()
+                .from(schema.application)
+                .where(eq(schema.application.id, app.id)),
+            ).toEqual([
+              { ...app, teamLeadId: lead, version: 2, updatedAt: NOW },
+            ]);
+            expect(await auditsOf(s, app.id)).toMatchObject([
+              {
+                action: 'application.team_lead_changed',
+                candidateId: app.candidateId,
+                before: { teamLeadId: app.teamLeadId, version: 1 },
+                after: { teamLeadId: lead, version: 2 },
+              },
+            ]);
+          }
+          for (const app of untouched)
+            expect(
+              await s.tx
+                .select()
+                .from(schema.application)
+                .where(eq(schema.application.id, app.id)),
+            ).toEqual([app]);
+          expect(
+            await s.tx
+              .select()
+              .from(schema.candidate)
+              .where(
+                inArray(
+                  schema.candidate.id,
+                  apps.map((app) => app.candidateId),
+                ),
+              )
+              .orderBy(schema.candidate.id),
+          ).toEqual(candidates);
+          expect(
+            await s.tx
+              .select()
+              .from(schema.vacancyStageCount)
+              .where(
+                eq(schema.vacancyStageCount.vacancyId, world.v.assignedOpen),
+              ),
+          ).toEqual(counters);
+          expect(await eventsOf(s, world.v.assignedOpen)).toHaveLength(3);
+          expect(await auditsOf(s, world.v.assignedOpen)).toMatchObject([
+            {
+              action: 'vacancy.team_lead_changed',
+              before: { teamLeadId: world.users.tlA },
+              after: { teamLeadId: lead },
+            },
+          ]);
+        });
+    },
+  );
+  it('first assignment propagates null early leads and retains the assigned event', async () => {
+    await scenario(async (s) => {
+      const ctx = await s.as(roles().head);
+      const lead = await addUser(s.tx, { roles: leadRole() });
+      const app = await addApplication(s, 'IN_WORK', {
+        vacancyId: free(),
+        teamLeadId: null,
+      });
+      await set(ctx, free(), lead);
+      expect(
+        await s.tx
+          .select()
+          .from(schema.application)
+          .where(eq(schema.application.id, app.id)),
+      ).toEqual([{ ...app, teamLeadId: lead, version: 2, updatedAt: NOW }]);
+      expect(
+        (await eventsOf(s, free())).map(({ type }) => type).sort(),
+      ).toEqual([
+        'application.team_lead_changed',
+        'vacancy.team_lead_assigned',
+      ]);
+    });
+  });
+  it('removes with only terminal/deleted history and preserves stale same-target no-op precedence', async () => {
+    await scenario(async (s) => {
+      const ctx = await s.as(roles().head);
+      await addApplication(s, 'REJECTED');
+      await addApplication(s, 'SUBMITTED_TO_TL', { deleted: true });
+      const before = await s.tx
+        .select()
+        .from(schema.application)
+        .where(eq(schema.application.vacancyId, world.v.assignedOpen))
+        .orderBy(schema.application.id);
+      expect(await set(ctx, world.v.assignedOpen, null)).toMatchObject({
+        version: 2,
+        teamLead: null,
+        recruiterInitiated: false,
+      });
+      expect(await set(ctx, world.v.assignedOpen, null, 99)).toMatchObject({
+        version: 2,
+        teamLead: null,
+      });
+      expect(
+        await s.tx
+          .select()
+          .from(schema.application)
+          .where(eq(schema.application.vacancyId, world.v.assignedOpen))
+          .orderBy(schema.application.id),
+      ).toEqual(before);
+      expect(await eventsOf(s, world.v.assignedOpen)).toMatchObject([
+        {
+          type: 'vacancy.team_lead_changed',
+          payload: { v: 1, from: world.users.tlA, to: null, by: s.actorId },
+        },
+      ]);
+    });
+  });
+  it('same current lead stays a no-op even with late active applications and stale version', async () => {
+    await scenario(async (s) => {
+      const ctx = await s.as(roles().head);
+      await addApplication(s, 'SUBMITTED_TO_TL');
+      expect(
+        await set(ctx, world.v.assignedOpen, world.users.tlA, 99),
+      ).toMatchObject({ version: 1 });
+      await expectUntouched(s, world.v.assignedOpen, world.users.tlA);
+    });
+  });
+});
+
 describe('First Team Lead assignment, allowed callers [STORY-VAC-03-2, D130 (3)]', () => {
   it.each(['head', 'admin'] as const)(
     '%s sets a Team Lead without a priority: version +1, one event, one audit row, recruiter_initiated kept',
@@ -143,7 +422,7 @@ describe('First Team Lead assignment, allowed callers [STORY-VAC-03-2, D130 (3)]
           version: 2,
           teamLead: { id: lead },
           recruiterInitiated: true,
-          canSetTeamLead: false,
+          canSetTeamLead: true,
           updatedAt: NOW.toISOString(),
         });
         expect(await stored(s, id)).toEqual({
@@ -361,14 +640,13 @@ describe('Team Lead assignment, denied callers [STORY-VAC-03-2, SEC-VC-03]', () 
     });
   });
 
-  it('refuses malformed bodies before any lookup and writes nothing (no way to clear a Team Lead)', async () => {
+  it('refuses malformed bodies before any lookup and writes nothing', async () => {
     await scenario(async (s) => {
       const ctx = await s.as(roles().head);
       const teamLeadId = randomUUID();
       for (const body of [
         { teamLeadId, expectedVersion: 1, status: 'FILLED' },
         { teamLeadId, expectedVersion: 1, recruiterInitiated: false },
-        { teamLeadId: null, expectedVersion: 1 },
         { teamLeadId: 'nobody', expectedVersion: 1 },
         { teamLeadId, expectedVersion: 0 },
         { teamLeadId, expectedVersion: 1.5 },
@@ -425,17 +703,20 @@ describe('Team Lead assignment, status and version rules [ADR-017, D130 (3)]', (
     });
   });
 
-  it('another Team Lead on a vacancy that has one is 409 TEAM_LEAD_ALREADY_SET, also from a stale version', async () => {
+  it('another Team Lead can replace the current one only at the current version', async () => {
     await scenario(async (s) => {
       const id = world.v.assignedOpen;
       const other = await addUser(s.tx, { roles: leadRole() });
       const ctx = await s.as(roles().head);
-      for (const version of [1, 7])
-        expect(await problem(set(ctx, id, other, version))).toMatchObject({
-          status: 409,
-          code: 'TEAM_LEAD_ALREADY_SET',
-        });
+      expect(await problem(set(ctx, id, other, 7))).toMatchObject({
+        status: 409,
+        code: 'STALE_STATE',
+      });
       await expectUntouched(s, id, world.users.tlA);
+      expect(await set(ctx, id, other)).toMatchObject({
+        version: 2,
+        teamLead: { id: other },
+      });
     });
   });
 
@@ -557,7 +838,7 @@ describe('Team Lead assignment on committed rows [ADR-017 locks, PERF-02]', () =
     };
   });
 
-  it('two Heads set different Team Leads at once: one wins, the loser is 409 TEAM_LEAD_ALREADY_SET and wrote nothing', async () => {
+  it('two Heads set different Team Leads at once: one wins, the loser is stale and wrote nothing', async () => {
     const [headA, headB, leadA, leadB] = await Promise.all([
       newUser('HEAD_RECRUITER'),
       newUser('HEAD_RECRUITER'),
@@ -574,7 +855,7 @@ describe('Team Lead assignment on committed rows [ADR-017 locks, PERF-02]', () =
     const failure = settled.find((r) => r.status === 'rejected');
     expect(await problem(Promise.reject(failure!.reason))).toMatchObject({
       status: 409,
-      code: 'TEAM_LEAD_ALREADY_SET',
+      code: 'STALE_STATE',
     });
     expect(await stateOf(id)).toEqual({
       teamLeadId: won === 0 ? leadA : leadB,
@@ -648,7 +929,7 @@ describe('Team Lead assignment on committed rows [ADR-017 locks, PERF-02]', () =
     expect(await stateOf(id)).toEqual(unchanged);
   });
 
-  it('sets in at most 13 statements, one of them the compare-and-set write [PERF-02]', async () => {
+  it('sets in at most 14 statements including ordered application locks [PERF-02, D189]', async () => {
     const head = await newUser('HEAD_RECRUITER');
     const lead = await newUser('TEAM_LEAD');
     const id = await newVacancy(head);
@@ -662,7 +943,7 @@ describe('Team Lead assignment on committed rows [ADR-017 locks, PERF-02]', () =
       id,
       { teamLeadId: lead, expectedVersion: 1 },
     );
-    expect(logged.length).toBeLessThanOrEqual(13);
+    expect(logged.length).toBeLessThanOrEqual(14);
     expect(
       logged.filter((query) => /^update "app"."vacancy"/i.test(query)),
     ).toHaveLength(1);
