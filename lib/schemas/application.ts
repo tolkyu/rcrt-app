@@ -183,6 +183,14 @@ export const submitToTeamLeadSchema = z
   .meta({ id: 'SubmitToTeamLead' });
 export type SubmitToTeamLeadInput = z.output<typeof submitToTeamLeadSchema>;
 
+export const undoApplicationCloseSchema = z
+  .object({ expectedVersion, comment: closeComment })
+  .strict()
+  .meta({ id: 'UndoApplicationClose' });
+export type UndoApplicationCloseInput = z.output<
+  typeof undoApplicationCloseSchema
+>;
+
 export const acceptByTeamLeadSchema = z
   .object({ expectedVersion })
   .strict()

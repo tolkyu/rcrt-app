@@ -69,6 +69,7 @@ export interface TransitionStep<P> {
   readonly prepared: P;
   readonly to: Stage;
   readonly now: Date;
+  readonly undo: Extract<TransitionPlan, { ok: true }>['undo'];
 }
 
 export interface TransitionPreparation {
@@ -93,7 +94,7 @@ export interface TransitionDefinition<
     ...ApplicationWritePermission[],
   ];
   readonly via: (typeof STAGE_CHANGE_VIA)[number] | null;
-  readonly canUndoClose?: boolean;
+  readonly canUndoClose?: (grants: ReadonlySet<PipelinePermission>) => boolean;
   readonly recomputesMaxStage?: boolean;
   readonly writeWhere?: (auth: AuthContext) => SQL;
   readonly grants?: (
@@ -189,6 +190,9 @@ export async function applyTransition<
     )
       throw new ConflictError('STALE_STATE');
     if (!locked.canWrite) throw new ForbiddenError();
+    const grants =
+      definition.grants?.(auth, locked) ??
+      new Set(definition.permissions.filter((code) => hasAnyGrant(auth, code)));
 
     const prepared = await definition.prepare(tx, locked, now);
     const planned = planTransition(
@@ -209,20 +213,23 @@ export async function applyTransition<
       definition.action,
       {
         actorId: ctx.auth.userId,
-        permissions:
-          definition.grants?.(auth, locked) ??
-          new Set(
-            definition.permissions.filter((code) => hasAnyGrant(auth, code)),
-          ),
+        permissions: grants,
         clock: { now: () => now },
         undoPolicy: UNDO_POLICY,
-        canUndoClose: definition.canUndoClose ?? false,
+        canUndoClose: definition.canUndoClose?.(grants) ?? false,
       },
       definition.body.expectedVersion,
     );
     if (!planned.ok) refuse(planned.code);
     const to = planned.to;
-    const step: TransitionStep<P> = { locked, vacancy, prepared, to, now };
+    const step: TransitionStep<P> = {
+      locked,
+      vacancy,
+      prepared,
+      to,
+      now,
+      undo: planned.undo,
+    };
 
     const applied = await transitionApplicationRow(tx, {
       id: locked.id,

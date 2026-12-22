@@ -5,10 +5,12 @@ import {
   applicationIdParamsSchema,
   applicationSchema,
   declineByTeamLeadSchema,
+  undoApplicationCloseSchema,
 } from '../../lib/schemas/application';
 import * as schema from '../../server/db/schema';
 import { createRouteFactory } from '../../server/http/define-route';
 import { createApiRegistry } from '../../server/http/openapi';
+import { undoApplicationClose } from '../../server/services/application-undo';
 import { finalizeHandover } from '../../server/services/application-handover';
 import {
   acceptByTeamLead,
@@ -58,6 +60,18 @@ export function decisionRoutes(args: Args, identity: Identity) {
     (ctx, { params, body, idempotencyKey }) =>
       declineByTeamLead(ctx, params.applicationId, body, idempotencyKey),
   );
+  const undo = defineRoute(
+    {
+      ...common,
+      idempotent: true,
+      path: '/applications/{applicationId}/undo-close',
+      operationId: 'undoApplicationClose',
+      summary: 'Undo',
+      body: undoApplicationCloseSchema,
+    },
+    (ctx, { params, body, idempotencyKey }) =>
+      undoApplicationClose(ctx, params.applicationId, body, idempotencyKey),
+  );
   const handover = defineRoute(
     {
       ...common,
@@ -101,6 +115,11 @@ export function decisionRoutes(args: Args, identity: Identity) {
       body: unknown,
       key: string | null = randomUUID(),
     ) => send(decline, 'tl-decline', applicationId, body, key),
+    undo: (
+      applicationId: string,
+      body: unknown,
+      key: string | null = randomUUID(),
+    ) => send(undo, 'undo-close', applicationId, body, key),
     handover: (applicationId: string) =>
       send(handover, 'handover', applicationId, undefined, null),
   };

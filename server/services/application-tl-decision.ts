@@ -28,7 +28,7 @@ import {
 
 export const HANDOVER_WINDOW_MS = 5000;
 
-const tlDecisionWhere = (auth: AuthContext) =>
+export const tlDecisionWhere = (auth: AuthContext) =>
   or(
     and(
       eq(application.teamLeadId, auth.userId),
@@ -40,8 +40,8 @@ const tlDecisionWhere = (auth: AuthContext) =>
     ),
   )!;
 
-function tlDecisionGrants(auth: AuthContext, locked: LockedApplication) {
-  const resource = {
+export const applicationRefOf = (locked: LockedApplication) =>
+  ({
     type: 'application' as const,
     id: locked.id,
     verticalId: locked.verticalId as VerticalId,
@@ -51,7 +51,10 @@ function tlDecisionGrants(auth: AuthContext, locked: LockedApplication) {
     sourcerId: locked.sourcerId as UserId,
     teamLeadId: locked.teamLeadId as UserId | null,
     splitRecipientIds: [],
-  } as const;
+  }) as const;
+
+export function tlDecisionGrants(auth: AuthContext, locked: LockedApplication) {
+  const resource = applicationRefOf(locked);
   return new Set(
     TL_DECISION_PERMISSIONS.filter((permission) =>
       can(auth, permission, resource),
