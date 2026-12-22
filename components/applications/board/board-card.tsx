@@ -134,6 +134,7 @@ export function BoardCardView({
       <Link
         href={`/candidates/${card.candidate.id}?app=${card.id}`}
         data-board-link
+        draggable={false}
         onKeyDown={onKeyDown}
         aria-label={t('link', {
           name,

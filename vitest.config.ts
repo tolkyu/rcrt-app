@@ -34,6 +34,7 @@ const searchDomTests = [
 ];
 
 const dashboardDomTests = ['tests/unit/dashboard/kpi-row.test.ts'];
+const boardDomTests = ['tests/unit/board/board-column.test.ts'];
 
 const vacancyDomTests = [
   'tests/unit/vacancies/applications-list.test.ts',
@@ -72,6 +73,7 @@ export default defineConfig({
             ...vacancyDomTests,
             ...searchDomTests,
             ...dashboardDomTests,
+            ...boardDomTests,
           ],
         },
       },
@@ -94,6 +96,7 @@ export default defineConfig({
             ...vacancyDomTests,
             ...searchDomTests,
             ...dashboardDomTests,
+            ...boardDomTests,
           ],
           setupFiles: ['tests/unit/dom-setup.ts'],
         },

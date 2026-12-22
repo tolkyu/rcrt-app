@@ -306,6 +306,22 @@ export function daysInStage(enteredAt: string, now: Date): number {
   );
 }
 
+export function acceptCardInBoard(
+  board: ApplicationBoard,
+  applicationId: string,
+): ApplicationBoard {
+  return {
+    columns: board.columns.map((column) => ({
+      ...column,
+      items: column.items.map((item) =>
+        item.id === applicationId
+          ? { ...item, tlDecision: 'ACCEPTED' as const, actions: [] }
+          : item,
+      ),
+    })),
+  };
+}
+
 export function removeCardFromBoard(
   board: ApplicationBoard,
   applicationId: string,

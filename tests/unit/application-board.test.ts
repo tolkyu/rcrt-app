@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  acceptCardInBoard,
   appendColumnPage,
   boardApiSearch,
   boardUrlSearch,
@@ -9,6 +10,7 @@ import {
   cardMoves,
   daysInStage,
   dropVerdict,
+  findBoardCard,
   formatBoardVacancyNumber,
   moveCardInBoard,
   parseBoardUrl,
@@ -62,6 +64,24 @@ const board = (cards: readonly BoardCard[]): ApplicationBoard => ({
       nextCursor: null,
     };
   }),
+});
+
+describe('Team Lead accept', () => {
+  it('keeps the card in its column as accepted and without further actions', () => {
+    const pending = card({
+      stage: 'SUBMITTED_TO_TL',
+      tlDecision: 'PENDING',
+      actions: [
+        { action: 'TL_ACCEPT', to: 'SUBMITTED_TO_TL', onBehalf: false },
+      ],
+    });
+    const next = acceptCardInBoard(board([pending]), pending.id);
+    expect(findBoardCard(next, pending.id)).toMatchObject({
+      stage: 'SUBMITTED_TO_TL',
+      tlDecision: 'ACCEPTED',
+      actions: [],
+    });
+  });
 });
 
 const grant = (

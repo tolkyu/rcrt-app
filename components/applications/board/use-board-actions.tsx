@@ -13,6 +13,7 @@ import {
 import { LazyDialog } from '@/components/vacancies/lazy-dialog';
 import type { ApplicationActionCode } from '@/lib/application-actions';
 import {
+  acceptCardInBoard,
   moveCardInBoard,
   removeCardFromBoard,
   type BoardFilters,
@@ -154,17 +155,19 @@ export function useBoardActions(
   const finish = (current: Active) => {
     completed.current = true;
     const target = TARGET[current.opening.kind];
-    client.setQueryData<ApplicationBoard>(key, (board) =>
-      board
-        ? target
-          ? moveCardInBoard(board, current.opening.card.id, {
-              stage: target,
-              version: current.opening.card.version,
-              stageEnteredAt: new Date().toISOString(),
-            })
-          : removeCardFromBoard(board, current.opening.card.id)
-        : board,
-    );
+    const { id, version } = current.opening.card;
+    client.setQueryData<ApplicationBoard>(key, (board) => {
+      if (!board) return board;
+      if (current.opening.kind === 'accept')
+        return acceptCardInBoard(board, id);
+      return target
+        ? moveCardInBoard(board, id, {
+            stage: target,
+            version,
+            stageEnteredAt: new Date().toISOString(),
+          })
+        : removeCardFromBoard(board, id);
+    });
     close();
     onMoved();
   };

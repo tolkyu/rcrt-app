@@ -1,0 +1,653 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import messages from '../../messages/uk.json' with { type: 'json' };
+import { checkAccessibility } from '../support/accessibility';
+import { sessionFile } from '../support/e2e-session';
+import { openHydrated } from '../support/hydration';
+import {
+  captureScreen,
+  expectNoWallClock,
+  forEachTheme,
+  viewportOf,
+} from './screens';
+import {
+  advance,
+  bumpVersion,
+  candidateName,
+  cleanup,
+  copy,
+  dialogOf,
+  seedApplication,
+  toast,
+  VACANCY,
+  type Seeded,
+} from './support/pipeline';
+import { freezeGalleryClock } from './support/vacancy-gallery';
+
+const board = messages.candidates.board;
+const stages = messages.candidates.stages;
+const RECRUITER = 'recruiter1.gambling@demo';
+const HEAD = 'head.recruiter.gambling@demo';
+const VASYL = 'vasyl.tl@demo';
+const BOARD = `/candidates/board?vacancy=${VACANCY}`;
+const BOARD_API = '**/api/v1/applications/board?**';
+
+const seeded: Seeded[] = [];
+test.beforeEach(() => {
+  test.setTimeout(240_000);
+});
+test.afterEach(async () => {
+  for (const item of seeded.splice(0)) await cleanup(item);
+});
+
+async function seed(info: TestInfo, label: string) {
+  const name = candidateName(info, label);
+  const item = await seedApplication(RECRUITER, name);
+  seeded.push(item);
+  return { ...item, name };
+}
+
+const cardOf = (page: Page, item: Seeded) =>
+  page.locator(`[data-board-card="${item.applicationId}"]`);
+const columnOf = (page: Page, stage: keyof typeof stages) =>
+  page.locator(`[data-board-column="${stage}"]`);
+const linkOf = (page: Page, item: Seeded) =>
+  cardOf(page, item).locator('[data-board-link]');
+const moreOf = (page: Page, item: Seeded) =>
+  cardOf(page, item)
+    .locator('[data-card-more] button')
+    .filter({ visible: true });
+const desktopOnly = (info: TestInfo) =>
+  test.skip(viewportOf(info) !== 'desktop', 'drag needs a fine pointer');
+const mobileOnly = (info: TestInfo) =>
+  test.skip(viewportOf(info) !== 'mobile', 'mobile layout');
+
+async function openBoard(page: Page, path = BOARD) {
+  await openHydrated(page, path);
+  await expect(
+    page.locator('[data-board-column="NEW"]').first(),
+  ).toBeAttached();
+}
+
+async function chooseMenu(page: Page, item: Seeded, name: string) {
+  await moreOf(page, item).click();
+  await page
+    .getByRole('menuitem', { name, exact: true })
+    .or(page.getByRole('dialog').getByRole('button', { name, exact: true }))
+    .click();
+}
+
+async function armDrag(page: Page, item: Seeded) {
+  await linkOf(page, item).hover();
+  await expect(linkOf(page, item)).toHaveAttribute(
+    'aria-roledescription',
+    /.+/,
+  );
+}
+
+async function dragOver(page: Page, item: Seeded, stage: keyof typeof stages) {
+  const from = (await linkOf(page, item).boundingBox())!;
+  const to = (await columnOf(page, stage).boundingBox())!;
+  await page.mouse.move(from.x + 40, from.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 60, from.y + 30, { steps: 4 });
+  await page.mouse.move(to.x + to.width / 2, to.y + 60, { steps: 12 });
+}
+
+async function shot(
+  page: Page,
+  info: TestInfo,
+  role: string,
+  state: string,
+  prepare: () => Promise<void>,
+) {
+  await forEachTheme(page, async (theme) => {
+    await prepare();
+    await expectNoWallClock(page);
+    await captureScreen(
+      page,
+      info,
+      `312-${role}-board-${state}-${viewportOf(info)}-${theme}.png`,
+      'phase-3',
+      { deviceViewport: true },
+    );
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+  });
+}
+
+test.describe('recruiter board [D138, UI-01, UI-05, UI-07]', () => {
+  test.use({ storageState: sessionFile(RECRUITER) });
+
+  test('shows seven columns, links a card to the candidate and moves it from the menu', async ({
+    page,
+  }, info) => {
+    const item = await seed(info, 'меню дошки');
+    await freezeGalleryClock(page, { wallClock: true });
+    await openBoard(page);
+    await expect(page.locator('[data-board-column]')).toHaveCount(7);
+    if (viewportOf(info) === 'mobile')
+      await expect(columnOf(page, 'IN_WORK')).toBeHidden();
+    await expect(linkOf(page, item)).toHaveAttribute(
+      'href',
+      `/candidates/${item.candidateId}?app=${item.applicationId}`,
+    );
+    await checkAccessibility(page, info);
+
+    await chooseMenu(page, item, stages.IN_WORK);
+    const dialog = dialogOf(page);
+    await expect(
+      dialog.getByRole('heading', { name: copy.start.title }),
+    ).toBeVisible();
+    await checkAccessibility(page, info);
+    await dialog
+      .getByRole('button', { name: messages.common.cancel, exact: true })
+      .click();
+    await expect(dialog).toBeHidden();
+    await expect(linkOf(page, item)).toBeFocused();
+    await expect(
+      columnOf(page, 'NEW').locator(
+        `[data-board-card="${item.applicationId}"]`,
+      ),
+    ).toHaveCount(1);
+
+    await chooseMenu(page, item, stages.IN_WORK);
+    await dialogOf(page)
+      .getByRole('button', { name: copy.start.confirm })
+      .click();
+    await expect(toast(page, copy.start.done)).toBeVisible();
+    await expect(
+      columnOf(page, 'IN_WORK').locator(
+        `[data-board-card="${item.applicationId}"]`,
+      ),
+    ).toHaveCount(1);
+  });
+
+  test('opens the card from the keyboard and the menu with M', async ({
+    page,
+  }, info) => {
+    desktopOnly(info);
+    const item = await seed(info, 'клавіатура дошки');
+    await openBoard(page);
+    await linkOf(page, item).focus();
+    await page.keyboard.press('m');
+    await expect(
+      page.getByRole('menuitem', { name: stages.IN_WORK, exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await linkOf(page, item).focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(
+      `/candidates/${item.candidateId}?app=${item.applicationId}`,
+    );
+  });
+
+  test('drags with the mouse from the first press, refuses a forbidden column and never navigates', async ({
+    page,
+  }, info) => {
+    desktopOnly(info);
+    const item = await seed(info, 'миша дошки');
+    await freezeGalleryClock(page, { wallClock: true });
+    await openBoard(page);
+    await armDrag(page, item);
+
+    await dragOver(page, item, 'SUBMITTED_TO_TL');
+    await expect(columnOf(page, 'SUBMITTED_TO_TL')).toHaveAttribute(
+      'data-drop',
+      'forbidden',
+    );
+    await expect(
+      columnOf(page, 'SUBMITTED_TO_TL').getByText(board.drop.notAdjacent),
+    ).toBeVisible();
+    await page.mouse.up();
+    await expect(dialogOf(page)).toHaveCount(0);
+
+    await dragOver(page, item, 'NEW');
+    await page.mouse.up();
+    await expect(page).toHaveURL(BOARD);
+    await expect(dialogOf(page)).toHaveCount(0);
+
+    await dragOver(page, item, 'IN_WORK');
+    await expect(columnOf(page, 'IN_WORK')).toHaveAttribute(
+      'data-drop',
+      'allowed',
+    );
+    await page.mouse.up();
+    await expect(
+      dialogOf(page).getByRole('heading', { name: copy.start.title }),
+    ).toBeVisible();
+    await expect(
+      columnOf(page, 'IN_WORK').locator('[data-board-ghost]'),
+    ).toHaveCount(1);
+    await expect(page).toHaveURL(BOARD);
+    await dialogOf(page)
+      .getByRole('button', { name: copy.start.confirm })
+      .click();
+    await expect(toast(page, copy.start.done)).toBeVisible();
+  });
+
+  test('picks a card up with Space, announces the columns and drops with Space', async ({
+    page,
+  }, info) => {
+    desktopOnly(info);
+    const item = await seed(info, 'пропуск дошки');
+    await freezeGalleryClock(page, { wallClock: true });
+    await openBoard(page);
+    await linkOf(page, item).focus();
+    await expect(linkOf(page, item)).toHaveAttribute(
+      'aria-roledescription',
+      /.+/,
+    );
+    const live = page.locator('[id^="DndLiveRegion"]');
+
+    await page.keyboard.press('Space');
+    await expect(live).toContainText(item.name);
+    await page.keyboard.press('ArrowRight');
+    await expect(columnOf(page, 'IN_WORK')).toHaveAttribute(
+      'data-drop',
+      'allowed',
+    );
+    await expect(live).toContainText(copy.actions.start);
+    await page.keyboard.press('Escape');
+    await expect(dialogOf(page)).toHaveCount(0);
+
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowRight');
+    await expect(columnOf(page, 'IN_WORK')).toHaveAttribute(
+      'data-drop',
+      'allowed',
+    );
+    await page.keyboard.press('Space');
+    await expect(
+      dialogOf(page).getByRole('heading', { name: copy.start.title }),
+    ).toBeVisible();
+    await checkAccessibility(page, info);
+  });
+
+  test('answers a lost race with the approved toast and refreshes the board', async ({
+    page,
+  }, info) => {
+    const item = await seed(info, 'гонка дошки');
+    await openBoard(page);
+    await expect(moreOf(page, item)).toBeVisible();
+    await bumpVersion(RECRUITER, item.applicationId);
+    await chooseMenu(page, item, stages.IN_WORK);
+    await expect(toast(page, board.staleToast)).toBeVisible();
+    await expect(cardOf(page, item)).toHaveCount(0);
+  });
+
+  test('keeps the filters in the URL', async ({ page }, info) => {
+    const item = await seed(info, 'фільтр дошки');
+    await openBoard(page, '/candidates/board');
+    await expect(cardOf(page, item)).toBeAttached();
+    if (viewportOf(info) === 'desktop') {
+      await page.getByRole('checkbox', { name: board.mine }).click();
+      await expect(page).toHaveURL(/[?&]mine=true/);
+      await page.reload();
+      await expect(
+        page.getByRole('checkbox', { name: board.mine }),
+      ).toBeChecked();
+      await page
+        .getByRole('button', {
+          name: messages.candidates.list.resetFilters,
+        })
+        .click();
+      await expect(page).not.toHaveURL(/mine=/);
+      return;
+    }
+    await page
+      .getByRole('button', { name: messages.candidates.list.filtersButton })
+      .click();
+    const sheet = page.getByRole('dialog');
+    await sheet.getByRole('checkbox', { name: board.mine }).click();
+    await checkAccessibility(page, info);
+    await sheet
+      .getByRole('button', {
+        name: messages.candidates.list.filtersSheet.apply,
+      })
+      .click();
+    await expect(page).toHaveURL(/[?&]mine=true/);
+  });
+
+  test('switches one column at a time through the tabs on a phone', async ({
+    page,
+  }, info) => {
+    mobileOnly(info);
+    const item = await seed(info, 'вкладки дошки');
+    await openBoard(page);
+    await expect(columnOf(page, 'IN_WORK')).toBeHidden();
+    await page
+      .getByRole('tab', { name: new RegExp(`^${stages.IN_WORK}`) })
+      .click();
+    await expect(page).toHaveURL(/[?&]stage=IN_WORK/);
+    await expect(columnOf(page, 'IN_WORK')).toBeVisible();
+    await expect(columnOf(page, 'NEW')).toBeHidden();
+    await expect(cardOf(page, item)).toBeHidden();
+  });
+
+  test('captures the drag states and the phone menu', async ({
+    page,
+  }, info) => {
+    const item = await seed(info, 'знімки дошки');
+    await freezeGalleryClock(page, { wallClock: true });
+    const reopen = () => openBoard(page);
+    if (viewportOf(info) === 'mobile') {
+      await shot(page, info, 'recruiter', 'move-sheet', async () => {
+        await reopen();
+        await moreOf(page, item).click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+      });
+      return;
+    }
+    await shot(page, info, 'recruiter', 'drag-allowed', async () => {
+      await reopen();
+      await armDrag(page, item);
+      await dragOver(page, item, 'IN_WORK');
+    });
+    await shot(page, info, 'recruiter', 'drag-forbidden', async () => {
+      await reopen();
+      await armDrag(page, item);
+      await dragOver(page, item, 'SUBMITTED_TO_TL');
+    });
+    await shot(page, info, 'recruiter', 'drop-dialog', async () => {
+      await reopen();
+      await armDrag(page, item);
+      await dragOver(page, item, 'IN_WORK');
+      await page.mouse.up();
+      await expect(
+        dialogOf(page).getByRole('button', { name: copy.start.confirm }),
+      ).toBeVisible();
+    });
+    await shot(page, info, 'recruiter', 'keyboard-pickup', async () => {
+      await reopen();
+      await linkOf(page, item).focus();
+      await expect(linkOf(page, item)).toHaveAttribute(
+        'aria-roledescription',
+        /.+/,
+      );
+      await page.keyboard.press('Space');
+      await page.keyboard.press('ArrowRight');
+      await expect(columnOf(page, 'IN_WORK')).toHaveAttribute(
+        'data-drop',
+        'allowed',
+      );
+    });
+  });
+});
+
+test.describe('Team Lead board', () => {
+  test.use({ storageState: sessionFile(VASYL) });
+
+  test('gets five columns and two decisions, without menu or drag', async ({
+    page,
+  }, info) => {
+    const item = await seed(info, 'тімлід дошки');
+    await advance(RECRUITER, item.applicationId, 'SUBMITTED_TO_TL');
+    await freezeGalleryClock(page, { wallClock: true });
+    await openHydrated(page, `${BOARD}&stage=SUBMITTED_TO_TL`);
+    await expect(page.locator('[data-board-column]')).toHaveCount(5);
+    await expect(columnOf(page, 'NEW')).toHaveCount(0);
+    const card = cardOf(page, item);
+    await expect(card).toBeVisible();
+    await expect(moreOf(page, item)).toHaveCount(0);
+    await linkOf(page, item).hover();
+    await linkOf(page, item).focus();
+    await expect(linkOf(page, item)).not.toHaveAttribute(
+      'aria-roledescription',
+      /.+/,
+    );
+    await checkAccessibility(page, info);
+    await shot(page, info, 'tl', 'decisions', async () => {
+      await openHydrated(page, `${BOARD}&stage=SUBMITTED_TO_TL`);
+      await expect(cardOf(page, item)).toBeVisible();
+    });
+
+    await card
+      .getByRole('button', { name: copy.actions.accept, exact: true })
+      .click();
+    await dialogOf(page)
+      .getByRole('button', { name: copy.accept.confirm })
+      .click();
+    await expect(toast(page, copy.accept.done)).toBeVisible();
+    await expect(card).toContainText(copy.status.accepted);
+    await expect(
+      card.getByRole('button', { name: copy.actions.accept, exact: true }),
+    ).toHaveCount(0);
+  });
+});
+
+test.describe('Head Recruiter board', () => {
+  test.use({ storageState: sessionFile(HEAD) });
+
+  test('keeps the move menu and names the Team Lead', async ({
+    page,
+  }, info) => {
+    const item = await seed(info, 'керівник дошки');
+    await freezeGalleryClock(page, { wallClock: true });
+    await openBoard(page);
+    await expect(moreOf(page, item)).toBeVisible();
+    await expect(linkOf(page, item)).toBeVisible();
+    await checkAccessibility(page, info);
+    await shot(page, info, 'head', 'cards', async () => {
+      await openBoard(page);
+      await expect(cardOf(page, item)).toBeVisible();
+    });
+  });
+});
+
+test.describe('HR board', () => {
+  test.use({ storageState: sessionFile('hr@demo') });
+
+  test('is read only and starts at the polygraph column', async ({
+    page,
+  }, info) => {
+    await freezeGalleryClock(page, { wallClock: true });
+    await openHydrated(page, '/candidates/board');
+    await expect(page.locator('[data-board-column="NEW"]')).toHaveCount(0);
+    await expect(page.locator('[data-card-more]')).toHaveCount(0);
+    await checkAccessibility(page, info);
+    await shot(page, info, 'hr', 'late-columns', async () => {
+      await openHydrated(page, '/candidates/board');
+    });
+  });
+});
+
+test.describe('finance board', () => {
+  test.use({ storageState: sessionFile('finance@demo') });
+
+  test('is a real 404 for the page and the API', async ({ page }, info) => {
+    const response = await page.goto('/candidates/board');
+    expect(response?.status()).toBe(404);
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: messages.errors.notFoundTitle,
+      }),
+    ).toBeVisible();
+    const api = await page.request.get(
+      `/api/v1/applications/board?verticalId=${VACANCY}`,
+    );
+    expect(api.status()).toBe(404);
+    await shot(page, info, 'finance', 'not-found', async () => {
+      await page.goto('/candidates/board');
+    });
+  });
+});
+
+const uuid = (value: number) =>
+  `00000000-0000-4000-8000-${String(value).padStart(12, '0')}`;
+const LONG_NAME =
+  'Олександра-Маргарита Всеволодівна Крижанівська-Добровольська';
+const mockCard = (
+  index: number,
+  stage: keyof typeof stages,
+  fullName: string,
+  extra: object = {},
+) => ({
+  id: uuid(index),
+  version: 1,
+  stage,
+  candidate: { id: uuid(index + 500), fullName, initials: 'КК' },
+  vacancy: {
+    id: uuid(900),
+    number: '42',
+    title:
+      'Медіабаєр — Facebook, нічна зміна, напрям «Європа та Латинська Америка»',
+  },
+  owner: { id: uuid(901), fullName: 'Катерина Ярошенко' },
+  stageEnteredAt: '2026-11-04T09:00:00.000Z',
+  tlDecision: null,
+  isOwner: false,
+  teamLeadName: 'Василь Прохоренко',
+  screeningAt: null,
+  blocked: [],
+  actions: [],
+  ...extra,
+});
+const column = (
+  stage: keyof typeof stages,
+  items: ReturnType<typeof mockCard>[],
+  count = items.length,
+  nextCursor: string | null = null,
+) => ({ stage, count, countCapped: count >= 1000, items, nextCursor });
+const fullBoard = () => ({
+  columns: [
+    column(
+      'NEW',
+      [
+        mockCard(1, 'NEW', LONG_NAME),
+        mockCard(2, 'NEW', 'Ярема Підгірний'),
+        mockCard(3, 'NEW', 'Устина Коцюбинська'),
+      ],
+      1000,
+      'more',
+    ),
+    column(
+      'IN_WORK',
+      [
+        mockCard(4, 'IN_WORK', 'Марко Теслюк', {
+          screeningAt: '2026-11-18T12:30:00.000Z',
+        }),
+      ],
+      37,
+      'more',
+    ),
+    column('SUBMITTED_TO_TL', [
+      mockCard(5, 'SUBMITTED_TO_TL', 'Юстина Околіта', {
+        tlDecision: 'ACCEPTED',
+      }),
+    ]),
+    column('TL_INTERVIEW', []),
+    column('POLYGRAPH', []),
+    column('OFFER', [mockCard(6, 'OFFER', 'Даринка Слюсаренко')]),
+    column('PROBATION', []),
+  ],
+});
+const emptyBoard = () => ({
+  columns: fullBoard().columns.map(({ stage }) => column(stage, [])),
+});
+
+test.describe('board states', () => {
+  test.use({ storageState: sessionFile('admin@demo') });
+
+  const serve = async (page: Page, body: () => object) => {
+    await page.unroute(BOARD_API);
+    await page.route(BOARD_API, (route) => route.fulfill({ json: body() }));
+  };
+
+  test('renders long names, empty columns and 1000+ counts', async ({
+    page,
+  }, info) => {
+    await freezeGalleryClock(page, { wallClock: true });
+    await serve(page, fullBoard);
+    await openBoard(page, '/candidates/board');
+    await expect(page.getByText(LONG_NAME)).toBeVisible();
+    await expect(
+      columnOf(page, 'NEW').getByRole('heading', { level: 2 }),
+    ).toContainText('1000+');
+    await checkAccessibility(page, info);
+    await shot(page, info, 'admin', 'full', async () => {
+      await openBoard(page, '/candidates/board');
+      await expect(page.getByText(LONG_NAME)).toBeVisible();
+    });
+
+    await page.route('**/api/v1/applications/board/NEW?**', (route) =>
+      route.fulfill({
+        json: column('NEW', [mockCard(7, 'NEW', 'Лука Верещагін')], 1000, null),
+      }),
+    );
+    await columnOf(page, 'NEW')
+      .getByRole('button', { name: messages.candidates.list.loadMore })
+      .click();
+    await expect(page.getByText('Лука Верещагін')).toBeVisible();
+  });
+
+  test('renders filtered empty, empty, loading, error and stale states', async ({
+    page,
+  }, info) => {
+    await freezeGalleryClock(page, { wallClock: true });
+    await serve(page, emptyBoard);
+    await shot(page, info, 'admin', 'filtered-empty', async () => {
+      await openHydrated(page, '/candidates/board?mine=true');
+      await expect(
+        page.getByText(messages.candidates.list.filteredEmpty.title),
+      ).toBeVisible();
+    });
+    await shot(page, info, 'admin', 'empty', async () => {
+      await openHydrated(page, '/candidates/board');
+      await expect(
+        page.getByText(board.empty.title.replace('{vertical}', 'Гемблінг')),
+      ).toBeVisible();
+    });
+    await page.unroute(BOARD_API);
+
+    const crypto = await page.request.get('/api/v1/verticals');
+    const other = (
+      (await crypto.json()) as { items: { id: string; name: string }[] }
+    ).items.find((item) => item.name === 'Крипто')!;
+    await page.route(BOARD_API, async () => {});
+    await openHydrated(page, '/candidates/board');
+    await page
+      .getByRole('combobox', { name: board.vertical })
+      .filter({ visible: true })
+      .click();
+    await page.getByRole('option', { name: other.name }).click();
+    await expect(page).toHaveURL(new RegExp(`vertical=${other.id}`));
+    await expect(page.locator('[data-board-column]')).toHaveCount(0);
+    await forEachTheme(page, async (theme) => {
+      await captureScreen(
+        page,
+        info,
+        `312-admin-board-loading-${viewportOf(info)}-${theme}.png`,
+        'phase-3',
+        { deviceViewport: true },
+      );
+    });
+
+    await page.unroute(BOARD_API);
+    await page.route(BOARD_API, (route) =>
+      route.fulfill({ status: 500, json: { error: { code: 'INTERNAL' } } }),
+    );
+    await shot(page, info, 'admin', 'error', async () => {
+      await openHydrated(page, `/candidates/board?vertical=${other.id}`);
+      await expect(
+        page.getByRole('button', { name: messages.common.retry }),
+      ).toBeVisible({ timeout: 30_000 });
+    });
+
+    if (viewportOf(info) !== 'desktop') return;
+    await serve(page, fullBoard);
+    await shot(page, info, 'admin', 'stale', async () => {
+      await serve(page, fullBoard);
+      await openHydrated(page, '/candidates/board');
+      await expect(page.getByText(LONG_NAME)).toBeVisible();
+      await page.unroute(BOARD_API);
+      await page.route(BOARD_API, (route) =>
+        route.fulfill({ status: 500, json: { error: { code: 'INTERNAL' } } }),
+      );
+      await page.getByRole('button', { name: board.refresh }).click();
+      await expect(page.getByRole('alert').first()).toBeVisible({
+        timeout: 30_000,
+      });
+    });
+  });
+});
