@@ -28,7 +28,7 @@ function focusAfterClose(
   const status = root?.querySelector<HTMLElement>('[data-pipeline-status]');
   const selector =
     opening.onBehalf || opening.kind === 'moveBack'
-      ? '[data-card-more] button'
+      ? '[data-pipeline-status] [data-card-more] button'
       : `[data-card-action="${opening.kind}"]`;
   const opener = completed
     ? undefined

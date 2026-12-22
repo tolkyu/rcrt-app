@@ -21,6 +21,7 @@ import {
   MEET,
   openCard,
   pickMenuItem,
+  pipelineTrigger,
   seedApplication,
   status,
   toast,
@@ -40,6 +41,8 @@ test.afterEach(async () => {
   await cleanup(seeded);
   seeded = null;
 });
+
+const pendingLine = copy.status.pendingNamed.replace('{name}', 'Василь Мороз');
 
 test.describe('recruiter owner walks NEW to the Team Lead [PIPE-02..05, PIPE-08]', () => {
   test.use({ storageState: sessionFile(RECRUITER) });
@@ -124,7 +127,7 @@ test.describe('recruiter owner walks NEW to the Team Lead [PIPE-02..05, PIPE-08]
       .fill('Рекомендую');
     await reopened.getByRole('button', { name: copy.submit.confirm }).click();
     await expect(toast(page, copy.submit.done)).toBeVisible();
-    await expect(status(page)).toHaveText(copy.status.pending);
+    await expect(status(page)).toHaveText(pendingLine);
     await expect(button(page, copy.actions.accept)).toHaveCount(0);
     await expect(button(page, copy.actions.decline)).toHaveCount(0);
     await capture(page, info, 'recruiter', 'pipeline-pending', seeded);
@@ -137,9 +140,7 @@ test.describe('recruiter owner walks NEW to the Team Lead [PIPE-02..05, PIPE-08]
     await dialogOf(page)
       .getByRole('button', { name: messages.common.cancel })
       .click();
-    await expect(
-      page.locator('[data-card-more] button').filter({ visible: true }).last(),
-    ).toBeFocused();
+    await expect(pipelineTrigger(page)).toBeFocused();
     await pickMenuItem(page, copy.menu.onBehalfAccept);
     await checkAccessibility(page, info);
     await capture(
@@ -159,12 +160,7 @@ test.describe('recruiter owner walks NEW to the Team Lead [PIPE-02..05, PIPE-08]
       .click();
     await expect(toast(page, copy.onBehalf.accept.done)).toBeVisible();
     await expect(status(page)).toContainText(copy.status.acceptedOnBehalf);
-    await expect(
-      page.getByRole('button', {
-        name: copy.actions.more,
-        exact: true,
-      }),
-    ).toHaveCount(0);
+    await expect(pipelineTrigger(page)).toHaveCount(0);
     await capture(page, info, 'recruiter', 'pipeline-decided', seeded);
   });
 
@@ -197,7 +193,7 @@ test.describe('recruiter owner walks NEW to the Team Lead [PIPE-02..05, PIPE-08]
     seeded = await seedApplication(RECRUITER, name);
     await advance(RECRUITER, seeded.applicationId, 'SUBMITTED_TO_TL');
     await openCard(page, seeded, name);
-    await expect(status(page)).toHaveText(copy.status.pending);
+    await expect(status(page)).toHaveText(pendingLine);
     await button(page, close.reject).click();
     await expect(dialogOf(page)).toContainText(close.consequenceDecision);
   });
@@ -251,9 +247,7 @@ test.describe('Team Lead of the vacancy decides [PIPE-07, PIPE-08]', () => {
     await expect(status(page)).toHaveText(copy.status.pendingOwn);
     await expect(button(page, copy.actions.accept)).toBeVisible();
     await expect(button(page, copy.actions.decline)).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: copy.actions.more, exact: true }),
-    ).toHaveCount(0);
+    await expect(pipelineTrigger(page)).toHaveCount(0);
     await checkAccessibility(page, info);
     await capture(page, info, 'team-lead', 'pipeline-pending', seeded);
     await button(page, copy.actions.accept).click();
@@ -398,7 +392,7 @@ test.describe('undo a rejection [PIPE-05]', () => {
       await dialogOf(page)
         .getByRole('button', { name: copy.decline.confirm })
         .click();
-      await button(page, copy.actions.undoNow).click();
+      await page.locator('[data-card-action="undo"]').click();
       await expect(toast(page, copy.undo.done)).toBeVisible();
       await expect(status(page)).toHaveText(copy.status.pendingOwn);
     });
@@ -473,7 +467,7 @@ test.describe('undo a rejection [PIPE-05]', () => {
       await dialog.getByRole('textbox').fill('Відхилено помилково');
       await dialog.getByRole('button', { name: copy.undo.confirm }).click();
       await expect(toast(page, copy.undo.done)).toBeVisible();
-      await expect(status(page)).toHaveText(copy.status.pending);
+      await expect(status(page)).toHaveText(pendingLine);
     });
 
     test('shows the vacancy refusals inside the dialog', async ({

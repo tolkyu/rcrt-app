@@ -229,10 +229,13 @@ export const dialogOf = (page: Page) =>
 export const toast = (page: Page, text: string) =>
   page.locator('[data-slot="toast"]').filter({ hasText: text });
 
+export const pipelineTrigger = (page: Page) =>
+  page
+    .locator('[data-pipeline-status] [data-card-more] button')
+    .filter({ visible: true });
+
 export async function pickMenuItem(page: Page, name: string) {
-  await page
-    .getByRole('button', { name: copy.actions.moreTitle, exact: true })
-    .click();
+  await pipelineTrigger(page).click();
   await page
     .getByRole('menuitem', { name, exact: true })
     .or(page.getByRole('dialog').getByRole('button', { name, exact: true }))
