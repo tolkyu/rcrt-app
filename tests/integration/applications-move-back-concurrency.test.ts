@@ -285,7 +285,7 @@ describe('reject, withdraw and move back on separate connections [PIPE-02, PIPE-
           () => 'moved',
           (error: unknown) => error,
         ),
-      'for update',
+      'select "id"',
     );
     expect(outcome).toMatchObject({ status: 409, code: 'STALE_STATE' });
     expect(await rowOf(app.id)).toMatchObject({

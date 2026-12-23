@@ -33,7 +33,7 @@ import {
   openApplicationCursor,
   sealApplicationCursor,
 } from '../security/candidate-cursor';
-import { releasedActions } from './shared/pipeline-release';
+import { offersReject, releasedActions } from './shared/pipeline-release';
 
 function cursorContext(
   ctx: RequestContext,
@@ -87,8 +87,11 @@ function present(
     undoPolicy: { deciderGraceMs: 2000, headRecruiterDays: 7 },
     canUndoClose: false,
   };
-  const actions = releasedActions(state, machine).map(
-    ({ action, to, onBehalf }) => ({ action, to, onBehalf }),
+  const actions = releasedActions(state, machine).flatMap(
+    ({ action, to, onBehalf }) =>
+      action === 'REJECT' && !offersReject(ctx.auth, row.stage)
+        ? []
+        : [{ action, to, onBehalf }],
   );
   return {
     id: row.id,

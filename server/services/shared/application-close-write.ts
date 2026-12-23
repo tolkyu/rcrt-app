@@ -7,7 +7,7 @@ import {
   closeApplicationRow,
   touchCandidateActivity,
 } from '../../repositories/application';
-import { cancelOpenScreening } from '../../repositories/interview';
+import { cancelOpenInterview } from '../../repositories/interview';
 
 export interface ApplicationClose {
   readonly id: string;
@@ -37,7 +37,7 @@ export async function writeApplicationClose(
   if (!closed) throw new ConflictError('STALE_STATE');
   await touchCandidateActivity(tx, closed.candidateId, close.now);
   if (close.fromStage === 'IN_WORK')
-    await cancelOpenScreening(tx, {
+    await cancelOpenInterview(tx, {
       applicationId: closed.id,
       now: close.now,
     });

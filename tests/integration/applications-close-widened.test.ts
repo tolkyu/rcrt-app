@@ -242,7 +242,9 @@ describe('reject and withdraw at NEW, IN_WORK and SUBMITTED_TO_TL [PIPE-02, D178
               s.application.id,
               bodyOf(action),
             );
-            expect(response.status, `${action} ${label}`).toBe(status);
+            expect(response.status, `${action} ${label}`).toBe(
+              action === 'reject' && label.endsWith('hr') ? 404 : status,
+            );
           }
         expect((await stored(args, s.application.id)).stage).toBe(stage);
         expect((await eventsOf(args, s.application.id)).length).toBe(0);
@@ -274,7 +276,7 @@ describe('reject and withdraw at NEW, IN_WORK and SUBMITTED_TO_TL [PIPE-02, D178
     },
   );
 
-  it.each(['TL_INTERVIEW', 'POLYGRAPH', 'OFFER', 'PROBATION'] as const)(
+  it.each(['OFFER', 'PROBATION'] as const)(
     'keeps 409 INVALID_TRANSITION at %s and 409 STALE_STATE for another version',
     async (stage) => {
       await fixture.run(async (args) => {

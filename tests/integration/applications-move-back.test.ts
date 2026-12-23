@@ -268,7 +268,7 @@ describe('POST /api/v1/applications/{id}/move-back [PIPE-06, T25, D181]', () => 
         ['stranger recruiter', stranger.identity, 403],
         ['team lead', s.teamLead.identity, 403],
         ['hr', hr.identity, 403],
-        ['head hr', headHr.identity, 403],
+        ['head hr', headHr.identity, 404],
         ['finance', finance.identity, 404],
         ['other vertical', outsider.identity, 404],
       ];
@@ -331,8 +331,6 @@ describe('POST /api/v1/applications/{id}/move-back [PIPE-06, T25, D181]', () => 
   it.each([
     'NEW',
     'IN_WORK',
-    'TL_INTERVIEW',
-    'POLYGRAPH',
     'OFFER',
     'PROBATION',
     'REJECTED',

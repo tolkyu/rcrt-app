@@ -3,7 +3,10 @@ import type {
   MoveApplicationBackInput,
 } from '../../lib/schemas/application';
 import type { RequestContext } from '../context/request-context';
-import { reopenCompletedScreening } from '../repositories/interview';
+import {
+  cancelOpenInterview,
+  reopenCompletedInterview,
+} from '../repositories/interview';
 import { applyTransition } from './application-transition';
 
 export const moveApplicationBack = (
@@ -15,20 +18,32 @@ export const moveApplicationBack = (
   applyTransition(ctx, applicationId, rawKey, {
     action: 'MOVE_BACK',
     operation: 'application.move_back',
-    permissions: ['application.move_back.recruiting'],
+    permissions: [
+      'application.move_back.recruiting',
+      'application.move_back.hr',
+    ],
     via: 'MOVE_BACK',
     recomputesMaxStage: true,
     body,
     prepare: async () => ({ state: {} }),
-    columns: () => ({
-      tlDecision: null,
-      tlDecidedAt: null,
-      tlDecidedBy: null,
-      tlRemindOn: null,
-      tlEscalateOn: null,
-    }),
+    columns: ({ locked }) =>
+      locked.stage === 'SUBMITTED_TO_TL'
+        ? {
+            tlDecision: null,
+            tlDecidedAt: null,
+            tlDecidedBy: null,
+            tlRemindOn: null,
+            tlEscalateOn: null,
+          }
+        : {},
     details: () => ({ comment: body.comment }),
     afterWrite: async (tx, _actor, { locked, now }) => {
-      await reopenCompletedScreening(tx, { applicationId: locked.id, now });
+      const change = { applicationId: locked.id, now };
+      if (locked.stage === 'TL_INTERVIEW')
+        return cancelOpenInterview(tx, change);
+      await reopenCompletedInterview(tx, {
+        ...change,
+        kind: locked.stage === 'POLYGRAPH' ? 'TL_INTERVIEW' : 'SCREENING',
+      });
     },
   });

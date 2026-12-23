@@ -367,8 +367,19 @@ export interface ApplicationPipelineScopes {
   readonly tlDecision: SQL;
   readonly tlOnBehalf: SQL;
   readonly moveBack: SQL;
+  readonly interviewReject: SQL;
   readonly undoReject: SQL;
 }
+
+const bySourceStage = (
+  ctx: AuthContext,
+  before: ApplicationWritePermission,
+  atPolygraph: ApplicationWritePermission,
+): SQL =>
+  sql`case when ${application.stage} = 'POLYGRAPH' then coalesce(${applicationWriteWhere(ctx, atPolygraph)}, false) else coalesce(${applicationWriteWhere(ctx, before)}, false) end`;
+
+const rejectScope = (ctx: AuthContext) =>
+  bySourceStage(ctx, 'application.reject.recruiting', 'application.reject.hr');
 
 export function applicationPipelineScopes(
   ctx: AuthContext,
@@ -381,7 +392,12 @@ export function applicationPipelineScopes(
     ),
     tlDecision: applicationWriteWhere(ctx, 'application.tl_decision'),
     tlOnBehalf: applicationWriteWhere(ctx, 'application.tl_decision.on_behalf'),
-    moveBack: applicationWriteWhere(ctx, 'application.move_back.recruiting'),
+    moveBack: bySourceStage(
+      ctx,
+      'application.move_back.recruiting',
+      'application.move_back.hr',
+    ),
+    interviewReject: applicationWriteWhere(ctx, 'application.interview.reject'),
     undoReject: applicationWriteWhere(ctx, 'application.reject.undo'),
   };
 }
@@ -413,7 +429,7 @@ export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
     transfer: candidateTransferScopes(ctx).transfer,
     flagSet: candidateFlagSetWhere(ctx),
     merge: candidateMergeWhere(ctx),
-    reject: applicationWriteWhere(ctx, 'application.reject.recruiting'),
+    reject: rejectScope(ctx),
     withdraw: applicationWriteWhere(ctx, 'application.withdraw'),
     pipeline: applicationPipelineScopes(ctx),
     screening: readsScreening(ctx),
@@ -430,7 +446,7 @@ export function applicationDetailScopes(
 ): CardApplicationScopes {
   return {
     application: applicationReadWhere(ctx),
-    reject: applicationWriteWhere(ctx, 'application.reject.recruiting'),
+    reject: rejectScope(ctx),
     withdraw: applicationWriteWhere(ctx, 'application.withdraw'),
     pipeline: applicationPipelineScopes(ctx),
     screening: readsScreening(ctx),

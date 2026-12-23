@@ -47,7 +47,7 @@ export interface RouteSpec<
   readonly operationId: string;
   readonly permission?: PermissionCode;
   /** 403 unless the caller holds this permission in some scope; checked right after `permission`, before params, query or body are parsed. */
-  readonly requireGrant?: PermissionCode;
+  readonly requireGrant?: PermissionCode | readonly PermissionCode[];
   /** 404 of an unknown object unless this holds; checked right after `permission`/`requireGrant`, before params, `Idempotency-Key` and body are read, for routes whose objects must not be probed (D92). */
   readonly hideUnless?: (auth: AuthContext) => boolean;
   readonly summary: string;
@@ -207,7 +207,12 @@ export function createRouteFactory(deps: RouteFactoryDependencies) {
         const ctx = await resolveRequestContext(deps, request.headers, meta);
         userId = ctx.auth.userId;
         if (spec.permission) requirePermission(ctx.auth, spec.permission);
-        if (spec.requireGrant && !hasAnyGrant(ctx.auth, spec.requireGrant))
+        if (
+          spec.requireGrant &&
+          ![spec.requireGrant]
+            .flat()
+            .some((code) => hasAnyGrant(ctx.auth, code))
+        )
           throw spec.hideUnless ? new NotFoundError() : new ForbiddenError();
         if (spec.hideUnless && !spec.hideUnless(ctx.auth))
           throw new NotFoundError();

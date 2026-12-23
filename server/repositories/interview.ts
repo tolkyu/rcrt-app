@@ -1,6 +1,10 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import {
+  PENDING_RESCHEDULE_STATUSES,
+  type INTERVIEW_KINDS,
+} from '../../lib/interview-options';
 import type { DbExecutor } from '../db';
-import { interview } from '../db/schema';
+import { interview, rescheduleRequest } from '../db/schema';
 
 export async function findScheduledScreening(
   db: DbExecutor,
@@ -71,11 +75,20 @@ export async function completeScreening(
   return row?.id ?? null;
 }
 
-export async function cancelOpenScreening(
+export async function cancelOpenInterview(
   db: DbExecutor,
   change: { readonly applicationId: string; readonly now: Date },
 ) {
-  const [row] = await db
+  await db
+    .update(rescheduleRequest)
+    .set({ status: 'CANCELLED', closedReason: 'CLOSED', updatedAt: change.now })
+    .where(
+      and(
+        eq(rescheduleRequest.applicationId, change.applicationId),
+        inArray(rescheduleRequest.status, PENDING_RESCHEDULE_STATUSES),
+      ),
+    );
+  await db
     .update(interview)
     .set({
       status: 'CANCELLED',
@@ -85,17 +98,21 @@ export async function cancelOpenScreening(
     .where(
       and(
         eq(interview.applicationId, change.applicationId),
-        eq(interview.kind, 'SCREENING'),
-        eq(interview.status, 'SCHEDULED'),
+        inArray(interview.status, ['SCHEDULED', 'RESCHEDULE_PENDING']),
       ),
-    )
-    .returning({ id: interview.id });
-  return row?.id ?? null;
+    );
 }
 
-export async function reopenCompletedScreening(
+const nextRevision = sql`${interview.scheduleRevision} + 1`;
+
+export async function reopenCompletedInterview(
   db: DbExecutor,
-  change: { readonly applicationId: string; readonly now: Date },
+  change: {
+    readonly applicationId: string;
+    readonly kind: (typeof INTERVIEW_KINDS)[number];
+    readonly completedAt?: Date;
+    readonly now: Date;
+  },
 ) {
   const [latest] = await db
     .select({ id: interview.id })
@@ -103,22 +120,30 @@ export async function reopenCompletedScreening(
     .where(
       and(
         eq(interview.applicationId, change.applicationId),
-        eq(interview.kind, 'SCREENING'),
+        eq(interview.kind, change.kind),
         eq(interview.status, 'COMPLETED'),
+        change.completedAt
+          ? eq(interview.completedAt, change.completedAt)
+          : undefined,
       ),
     )
     .orderBy(desc(interview.completedAt), desc(interview.id))
     .limit(1);
-  if (!latest) return null;
-  const [row] = await db
+  if (!latest) return;
+  await db
     .update(interview)
-    .set({ status: 'SCHEDULED', completedAt: null, updatedAt: change.now })
-    .where(and(eq(interview.id, latest.id), eq(interview.status, 'COMPLETED')))
-    .returning({ id: interview.id });
-  return row?.id ?? null;
+    .set({
+      status: 'SCHEDULED',
+      completedAt: null,
+      result: null,
+      resultRecordedBy: null,
+      scheduleRevision: nextRevision,
+      updatedAt: change.now,
+    })
+    .where(and(eq(interview.id, latest.id), eq(interview.status, 'COMPLETED')));
 }
 
-export async function restoreCancelledScreening(
+export async function restoreCancelledInterview(
   db: DbExecutor,
   change: {
     readonly applicationId: string;
@@ -126,17 +151,19 @@ export async function restoreCancelledScreening(
     readonly now: Date;
   },
 ) {
-  const [row] = await db
+  await db
     .update(interview)
-    .set({ status: 'SCHEDULED', cancelledAt: null, updatedAt: change.now })
+    .set({
+      status: 'SCHEDULED',
+      cancelledAt: null,
+      scheduleRevision: nextRevision,
+      updatedAt: change.now,
+    })
     .where(
       and(
         eq(interview.applicationId, change.applicationId),
-        eq(interview.kind, 'SCREENING'),
         eq(interview.status, 'CANCELLED'),
         eq(interview.cancelledAt, change.cancelledAt),
       ),
-    )
-    .returning({ id: interview.id });
-  return row?.id ?? null;
+    );
 }

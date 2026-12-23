@@ -28,8 +28,10 @@ export const BOARD_WRITE_PERMISSIONS = [
   'application.tl_decision',
   'application.tl_decision.on_behalf',
   'application.reject.recruiting',
+  'application.reject.hr',
   'application.withdraw',
   'application.move_back.recruiting',
+  'application.move_back.hr',
 ] as const satisfies readonly ApplicationWritePermission[];
 
 const rowSchema = z.object({

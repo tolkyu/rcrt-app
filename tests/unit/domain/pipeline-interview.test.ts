@@ -490,33 +490,28 @@ describe('undo per closed stage [PIPE-07]', () => {
   });
 });
 
-describe('release boundary until the later slices', () => {
+describe('release boundary', () => {
   const later = ['TL_INTERVIEW', 'POLYGRAPH'] as const;
 
-  it.each(later)(
-    'answers as before for reject, withdraw and move back at %s',
-    (stage) => {
-      for (const action of ['REJECT', 'WITHDRAW', 'MOVE_BACK'] as const) {
-        expect(releasedPlan(state(stage), action, context(), 1)).toEqual({
-          ok: false,
-          code: 'INVALID_TRANSITION',
-        });
-        expect(releasedPlan(state(stage), action, context(), 9)).toEqual({
-          ok: false,
-          code: 'STALE_STATE',
-        });
-        expect(releasedTransitionFor(action, stage)).toBeNull();
-      }
-    },
-  );
+  it.each(later)('releases reject, withdraw and move back at %s', (stage) => {
+    for (const action of ['REJECT', 'WITHDRAW', 'MOVE_BACK'] as const) {
+      expect(releasedPlan(state(stage), action, context(), 1)).toMatchObject({
+        ok: true,
+      });
+      expect(releasedTransitionFor(action, stage)).not.toBeNull();
+    }
+  });
 
-  it('offers no new action and nothing at the later stages', () => {
+  it('offers only reject and withdraw at the later stages until their screens exist', () => {
     for (const stage of later)
       for (const facts of [interview(), pendingRecruiter, pendingLead])
         for (const now of [before, after])
           expect(
-            releasedActions(state(stage, { interview: facts }), context(now)),
-          ).toEqual([]);
+            releasedActions(
+              state(stage, { interview: facts }),
+              context(now),
+            ).map((item) => item.action),
+          ).toEqual(['REJECT', 'WITHDRAW']);
     expect(
       releasedActions(state('SUBMITTED_TO_TL'), context()).map(
         (item) => item.action,
