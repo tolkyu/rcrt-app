@@ -309,21 +309,32 @@ const changeSchema = z
   .strict();
 export type ChangeDraft = z.input<typeof changeSchema>;
 
-export async function emitChange(
+export async function emitChanges(
+  tx: DbExecutor,
+  ctx: WriteContext,
+  drafts: readonly ChangeDraft[],
+): Promise<void> {
+  if (drafts.length === 0) return;
+  await tx.insert(changeFeed).values(
+    drafts.map((draft) => {
+      const data = changeSchema.parse(draft);
+      return {
+        entityType: data.entityType,
+        entityId: data.entityId,
+        kind: data.kind,
+        verticalId: 'verticalId' in data.topic ? data.topic.verticalId : null,
+        userId: 'userId' in data.topic ? data.topic.userId : null,
+        mutationId: ctx.mutationId,
+      };
+    }),
+  );
+}
+
+export const emitChange = (
   tx: DbExecutor,
   ctx: WriteContext,
   draft: ChangeDraft,
-): Promise<void> {
-  const data = changeSchema.parse(draft);
-  await tx.insert(changeFeed).values({
-    entityType: data.entityType,
-    entityId: data.entityId,
-    kind: data.kind,
-    verticalId: 'verticalId' in data.topic ? data.topic.verticalId : null,
-    userId: 'userId' in data.topic ? data.topic.userId : null,
-    mutationId: ctx.mutationId,
-  });
-}
+): Promise<void> => emitChanges(tx, ctx, [draft]);
 
 export const emitCandidateChange = (
   tx: DbExecutor,

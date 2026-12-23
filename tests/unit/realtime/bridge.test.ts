@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FEED_BUFFER_MS,
@@ -105,6 +106,25 @@ describe('change feed bridge [ADR-007, PERF-03]', () => {
       stop();
     },
   );
+
+  it('passes the burst of a vacancy delete to one invalidation', async () => {
+    const h = harness();
+    const stop = startChangeFeed(h.deps);
+    await settle();
+    h.handlers.current!.onEvent(
+      payload({ entityType: 'vacancy', kind: 'updated' }),
+    );
+    for (let index = 0; index < 500; index += 1)
+      h.handlers.current!.onEvent(
+        payload({ entityId: randomUUID(), kind: 'vacancy_changed' }),
+      );
+    await vi.advanceTimersByTimeAsync(FEED_BUFFER_MS);
+    expect(h.invalidated).toHaveLength(1);
+    expect(h.invalidated[0]).toHaveLength(501);
+    await vi.advanceTimersByTimeAsync(FEED_BUFFER_MS + FEED_JITTER_MS);
+    expect(h.invalidated).toHaveLength(1);
+    stop();
+  });
 
   it('keeps the application speed, also after a delayed event', async () => {
     const random = vi.fn(() => 0.999);
