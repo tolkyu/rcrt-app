@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
+import { denialOf } from '@/lib/access-denial';
 import { appendColumnPage, type BoardFilters } from '@/lib/application-board';
 import {
   boardQuery,
@@ -65,6 +66,10 @@ export function useBoardData(
         }));
       mark('loading');
       const merge = async (page: BoardColumn) => {
+        if (denialOf(client.getQueryState(key)?.error)) {
+          mark('idle');
+          return;
+        }
         noteOpenedPage(client, filters, stage);
         const refetching =
           client.isFetching({ queryKey: key, exact: true }) > 0;

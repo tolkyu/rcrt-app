@@ -33,8 +33,12 @@ export function VerticalField({
     return (
       <div className={cn('flex min-w-0 flex-col gap-1', className)}>
         <span className="text-xs font-medium">{t('vertical')}</span>
-        <p className="text-muted-foreground flex min-h-10 items-center text-sm">
-          {t('verticalSingle')}
+        <p
+          data-board-vertical
+          title={only.name}
+          className="flex h-10 items-center text-base max-md:h-11 pointer-coarse:h-11 md:pointer-fine:text-sm"
+        >
+          <span className="truncate">{only.name}</span>
         </p>
       </div>
     );

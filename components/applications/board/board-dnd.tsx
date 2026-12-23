@@ -171,18 +171,22 @@ function DroppableAttach({ stage }: { stage: BoardStage }) {
   return null;
 }
 
-function swallowNextClick() {
+export function swallowNextClick() {
   const swallow = (event: Event) => {
     event.preventDefault();
     event.stopPropagation();
   };
+  const stop = () => {
+    window.removeEventListener('click', swallow, true);
+    window.removeEventListener('mouseup', release, true);
+    window.removeEventListener('mousedown', stop, true);
+    window.removeEventListener('keydown', stop, true);
+  };
+  const release = () => setTimeout(stop, 0);
   window.addEventListener('click', swallow, true);
-  window.addEventListener(
-    'mouseup',
-    () =>
-      setTimeout(() => window.removeEventListener('click', swallow, true), 0),
-    { capture: true, once: true },
-  );
+  window.addEventListener('mouseup', release, true);
+  window.addEventListener('mousedown', stop, true);
+  setTimeout(() => window.addEventListener('keydown', stop, true), 0);
 }
 
 export default function BoardDnd({

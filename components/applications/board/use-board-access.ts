@@ -13,6 +13,16 @@ const SCOPE_CHANGED: Denial = {
   code: 'APPLICATION_SCOPE_CHANGED',
 };
 
+const openedStamps = new WeakMap<QueryClient, string>();
+
+function claimBoards(client: QueryClient, stamp: string) {
+  const previous = openedStamps.get(client);
+  if (previous !== undefined && previous !== stamp)
+    client.removeQueries({ queryKey: queryKeys.applicationBoards() });
+  openedStamps.set(client, stamp);
+  return stamp;
+}
+
 function purgeBoards(client: QueryClient, code: string) {
   const cache = client.getQueryCache();
   for (const query of cache.findAll({
@@ -34,7 +44,7 @@ function purgeBoards(client: QueryClient, code: string) {
 export function useBoardAccess(stamp: string) {
   const client = useQueryClient();
   const router = useRouter();
-  const [opened] = useState(stamp);
+  const [opened] = useState(() => claimBoards(client, stamp));
   const [denial, setDenial] = useState<Denial | null>(null);
   const closed = denial ?? (stamp === opened ? null : SCOPE_CHANGED);
   const code = closed?.code;

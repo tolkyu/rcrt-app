@@ -327,6 +327,8 @@ Board filters in a readable vertical: an unknown or out-of-scope `vacancyId` ret
 | Drag               | Kept: chunk imported on mouse enter, press or focus of the board; skipped on coarse pointers |
 | Other recruiter    | No D198 sentence on a board card: a card the user cannot move has no menu                    |
 | Withdrawn access   | 401, 403, 404, MFA or a changed actor or grant closes the board and clears its cache         |
+| «Лише мої»         | Checkbox, not a switch: the project has no shared switch                                     |
+| Single vertical    | The vertical name as the value, without the form hint                                        |
 
 **Tasks (derived).**
 

@@ -380,6 +380,41 @@ test.describe('recruiter board [D138, UI-01, UI-05, UI-07]', () => {
     await expect(cardOf(page, item)).toBeHidden();
   });
 
+  test('shows the column of a moved card on a phone and focuses it', async ({
+    page,
+  }, info) => {
+    mobileOnly(info);
+    const item = await seed(info, 'фокус дошки');
+    await openBoard(page);
+    await chooseMenu(page, item, stages.IN_WORK);
+    await dialogOf(page)
+      .getByRole('button', { name: copy.start.confirm })
+      .click();
+    await expect(toast(page, copy.start.done)).toBeVisible();
+    await expect(columnOf(page, 'IN_WORK')).toBeVisible();
+    await expect(page).toHaveURL(/[?&]stage=IN_WORK/);
+    await expect(linkOf(page, item)).toBeFocused();
+  });
+
+  test('leaves no name behind when access is withdrawn', async ({
+    page,
+  }, info) => {
+    test.skip(viewportOf(info) !== 'desktop', 'refresh is a desktop button');
+    const item = await seed(info, 'доступ дошки');
+    await page.route(`**${REALTIME_SESSION_PATH}`, (route) => route.abort());
+    await openBoard(page);
+    await expect(cardOf(page, item)).toBeVisible();
+    await page.route(BOARD_API, (route) =>
+      route.fulfill({ status: 404, json: { code: 'NOT_FOUND' } }),
+    );
+    await page.getByRole('button', { name: board.refresh }).click();
+    await expect(
+      page.getByRole('heading', { name: messages.errors.notFoundTitle }),
+    ).toBeVisible();
+    await expect(page.locator('[data-board-card]')).toHaveCount(0);
+    await expect(page.getByText(item.name)).toHaveCount(0);
+  });
+
   test('captures the drag states and the phone menu', async ({
     page,
   }, info) => {

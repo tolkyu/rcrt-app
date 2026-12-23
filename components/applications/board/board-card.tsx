@@ -187,7 +187,7 @@ export function BoardCardView({
           {decisions.includes('decline') && (
             <Button
               type="button"
-              variant="outline"
+              variant="destructive-soft"
               size="sm"
               className="flex-1 pointer-coarse:h-11"
               aria-disabled={busy !== null}

@@ -106,7 +106,7 @@ export function BoardToolbar(props: BoardToolbarProps) {
           verticals={verticals}
           value={verticalId}
           onChange={props.onVertical}
-          className="min-w-0 flex-1"
+          className="min-w-0 flex-1 [&_button]:h-11"
         />
         <Button
           type="button"

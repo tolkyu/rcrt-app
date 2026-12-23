@@ -235,7 +235,7 @@ export function BoardView({
       <div
         {...dnd.intent}
         data-board-root
-        className="flex min-w-0 flex-col gap-3 md:flex-row md:overflow-x-auto md:pb-4"
+        className="flex min-w-0 flex-col gap-3 md:-m-0.5 md:flex-row md:overflow-x-auto md:p-0.5 md:pb-4"
       >
         {columns?.map((column) => (
           <BoardColumnView

@@ -50,7 +50,7 @@ async function BoardFallback() {
       <CandidatesViewSwitch current="board" />
       <div className="mb-4 flex flex-col gap-1">
         <Skeleton className="h-4 w-20" />
-        <Skeleton className="h-10 w-56 max-md:h-11 max-md:w-full" />
+        <Skeleton className="h-10 w-56 max-md:h-11 max-md:w-full pointer-coarse:h-11" />
       </div>
       <BoardSkeleton />
     </div>

@@ -3,14 +3,21 @@ import {
   QueryClientProvider,
   type QueryKey,
 } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as BoardQueries from '@/lib/queries/application-board';
 import { BoardView } from '@/components/applications/board/board-view';
 import { queryKeys } from '@/lib/query-keys';
-import type { ApplicationBoard } from '@/lib/schemas/application-board';
 import messages from '@/messages/uk.json';
+import { boardOf, card, column, filters, ID, NAME } from './fixtures';
 
 const router = { refresh: vi.fn() };
 const params = new URLSearchParams();
@@ -19,70 +26,83 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => params,
 }));
 
-const ID = '5b0f7c1a-2a53-4c55-9d7e-0c6a1f2b3c4d';
-const NAME = 'Соломія Гриценко';
-const key: QueryKey = queryKeys.applicationBoard({
-  verticalId: ID,
-  mine: false,
+const detail = vi.hoisted(() => ({ load: vi.fn() }));
+vi.mock('@/lib/queries/application-board', async (original) => ({
+  ...(await original<typeof BoardQueries>()),
+  applicationDetailQuery: (id: string) => ({
+    queryKey: ['application', id],
+    queryFn: detail.load,
+  }),
+}));
+vi.mock('@/components/applications/pipeline-dialog', async () => {
+  const react = await import('react');
+  return {
+    default: ({ candidate }: { candidate: { fullName: string } }) =>
+      react.createElement('div', { role: 'dialog' }, candidate.fullName),
+  };
 });
-const board: ApplicationBoard = {
-  columns: [
-    {
-      stage: 'NEW',
-      count: 1,
-      countCapped: false,
-      nextCursor: null,
-      items: [
-        {
-          id: ID,
-          version: 1,
-          stage: 'NEW',
-          candidate: { id: ID, fullName: NAME, initials: 'СГ' },
-          vacancy: { id: ID, number: '9', title: 'Медіабаєр' },
-          owner: { id: ID, fullName: 'Олена Коваль' },
-          stageEnteredAt: '2026-11-13T09:00:00.000Z',
-          tlDecision: null,
-          isOwner: true,
-          teamLeadName: null,
-          screeningAt: null,
-          blocked: [],
-          actions: [],
-        },
-      ],
-    },
-  ],
-};
-const grants = [
-  {
-    permission: 'application.read',
+
+const key: QueryKey = queryKeys.applicationBoard(filters);
+const otherKey: QueryKey = queryKeys.applicationBoard({
+  ...filters,
+  mine: true,
+});
+const ACTOR = '0b0f7c1a-2a53-4c55-9d7e-0c6a1f2b3c4d';
+const pipeline = messages.applications.pipeline;
+const list = messages.candidates.list;
+
+type Grants = Parameters<typeof BoardView>[0]['grants'];
+const grant = (permission: string) =>
+  ({
+    permission,
     scope: 'GLOBAL',
     stage: null,
     verticalIds: null,
-  },
-] as Parameters<typeof BoardView>[0]['grants'];
+  }) as Grants[number];
+const grants: Grants = [grant('application.read')];
 
-function show(actorId = ID) {
-  const client = new QueryClient();
-  client.setQueryData(key, board, { updatedAt: Date.now() });
-  const tree = (actor: string) =>
-    createElement(
-      QueryClientProvider,
-      { client },
-      createElement(NextIntlClientProvider, {
-        locale: 'uk',
-        timeZone: 'Europe/Kyiv',
-        messages,
-        children: createElement(BoardView, {
-          actorId: actor,
-          grants,
-          verticals: [{ id: ID, name: 'Гемблінг' }],
-          defaultVerticalId: ID,
-          viewSwitch: null,
-        }),
+const board = boardOf(
+  column('NEW', [card(1, 'NEW')], 'two'),
+  column('SUBMITTED_TO_TL', [
+    card(2, 'SUBMITTED_TO_TL', {
+      isOwner: false,
+      tlDecision: 'PENDING',
+      actions: [
+        { action: 'TL_ACCEPT', to: 'SUBMITTED_TO_TL', onBehalf: false },
+        { action: 'TL_DECLINE', to: 'REJECTED', onBehalf: false },
+      ],
+    }),
+  ]),
+);
+
+function tree(client: QueryClient, actorId: string, granted: Grants) {
+  return createElement(
+    QueryClientProvider,
+    { client },
+    createElement(NextIntlClientProvider, {
+      locale: 'uk',
+      timeZone: 'Europe/Kyiv',
+      messages,
+      children: createElement(BoardView, {
+        actorId,
+        grants: granted,
+        verticals: [{ id: ID, name: 'Гемблінг' }],
+        defaultVerticalId: ID,
+        viewSwitch: null,
       }),
-    );
-  const view = render(tree(actorId));
-  return { client, rerender: (actor: string) => view.rerender(tree(actor)) };
+    }),
+  );
+}
+
+function show(client = new QueryClient(), actorId = ID) {
+  client.setQueryData(key, board, { updatedAt: Date.now() });
+  const view = render(tree(client, actorId, grants));
+  return {
+    client,
+    unmount: view.unmount,
+    rerender: (actor: string, granted: Grants = grants) =>
+      view.rerender(tree(client, actor, granted)),
+  };
 }
 
 const answer = (status: number, code: string) =>
@@ -95,9 +115,13 @@ const answer = (status: number, code: string) =>
 const refetch = (client: QueryClient) =>
   client.refetchQueries({ queryKey: key }).catch(() => undefined);
 const cached = (client: QueryClient) => client.getQueryData(key);
+const names = () => document.body.textContent?.includes(NAME);
+const accept = () =>
+  screen.getByRole('button', { name: new RegExp(pipeline.actions.accept) });
 
 beforeEach(() => {
   router.refresh.mockClear();
+  detail.load.mockReset();
   Element.prototype.scrollIntoView = vi.fn();
   answer(500, 'INTERNAL');
 });
@@ -115,12 +139,10 @@ describe('board access [D138, UI-01]', () => {
     'removes every loaded name after a %i %s refetch',
     async (status, code) => {
       const { client } = show();
-      expect(screen.getByRole('link', { name: new RegExp(NAME) })).toBeTruthy();
+      expect(names()).toBe(true);
       answer(status, code);
       await refetch(client);
-      await waitFor(() =>
-        expect(document.body.textContent).not.toContain(NAME),
-      );
+      await waitFor(() => expect(names()).toBe(false));
       expect(screen.queryByRole('tablist')).toBeNull();
       expect(document.body.textContent).toContain(
         messages.errors.notFoundTitle,
@@ -130,18 +152,77 @@ describe('board access [D138, UI-01]', () => {
     },
   );
 
+  it('shows a skeleton and no names after a lost session', async () => {
+    const { client } = show();
+    answer(401, 'UNAUTHENTICATED');
+    await refetch(client);
+    await waitFor(() => expect(names()).toBe(false));
+    expect(screen.queryByText(messages.errors.notFoundTitle)).toBeNull();
+    expect(cached(client)).toBeUndefined();
+  });
+
+  it('closes when a next page is denied', async () => {
+    const { client } = show();
+    answer(404, 'NOT_FOUND');
+    fireEvent.click(screen.getByRole('button', { name: list.loadMore }));
+    await waitFor(() => expect(names()).toBe(false));
+    expect(cached(client)).toBeUndefined();
+  });
+
+  it('removes an open dialog when access is withdrawn', async () => {
+    detail.load.mockResolvedValue({
+      id: card(2, 'NEW').id,
+      candidateId: ID,
+      version: 1,
+      actions: [{ action: 'TL_ACCEPT' }],
+    });
+    const { client } = show();
+    fireEvent.click(accept());
+    await screen.findByRole('dialog');
+    answer(403, 'FORBIDDEN');
+    await refetch(client);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(names()).toBe(false);
+  });
+
+  it('marks the decision buttons pending while the dialog loads', () => {
+    detail.load.mockReturnValue(new Promise(() => undefined));
+    show();
+    fireEvent.click(accept());
+    expect(accept().getAttribute('aria-disabled')).toBe('true');
+    expect(accept().querySelector('.animate-spin')).not.toBeNull();
+    expect(
+      screen
+        .getByRole('button', { name: pipeline.actions.decline })
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
+  });
+
   it('keeps the cards with a stale banner after a server error', async () => {
     const { client } = show();
     answer(429, 'RATE_LIMITED');
     await refetch(client);
     await screen.findByRole('alert');
-    expect(document.body.textContent).toContain(NAME);
+    expect(names()).toBe(true);
   });
 
-  it('closes when the actor changes', async () => {
+  it.each([
+    ['actor', ACTOR, grants],
+    ['grant', ID, [...grants, grant('candidate.create')]],
+  ])('closes when the %s changes', async (_, actor, granted) => {
     const { client, rerender } = show();
-    rerender('0b0f7c1a-2a53-4c55-9d7e-0c6a1f2b3c4d');
+    rerender(actor, granted);
     await waitFor(() => expect(cached(client)).toBeUndefined());
-    expect(document.body.textContent).not.toContain(NAME);
+    expect(names()).toBe(false);
+  });
+
+  it('drops cached filters when the actor changed while unmounted', () => {
+    const client = new QueryClient();
+    const first = show(client);
+    client.setQueryData(otherKey, board);
+    first.unmount();
+    render(tree(client, ACTOR, grants));
+    expect(client.getQueryData(otherKey)).toBeUndefined();
+    expect(names()).toBe(false);
   });
 });

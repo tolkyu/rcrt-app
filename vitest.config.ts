@@ -40,6 +40,8 @@ const dashboardDomTests = [
 const boardDomTests = [
   'tests/unit/board/board-column.test.ts',
   'tests/unit/board/board-view-access.test.ts',
+  'tests/unit/board/board-data.test.ts',
+  'tests/unit/board/board-dnd.test.ts',
 ];
 
 const vacancyDomTests = [
