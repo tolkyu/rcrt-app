@@ -16,7 +16,6 @@ import {
 } from '../authz/candidate-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
-import { availableActions } from '../domain/pipeline/machine';
 import { NotFoundError, ValidationError } from '../http/errors';
 import {
   BOARD_WRITE_PERMISSIONS,
@@ -27,6 +26,7 @@ import {
   openApplicationCursor,
   sealApplicationCursor,
 } from '../security/candidate-cursor';
+import { releasedActions } from './shared/pipeline-release';
 
 function cursorContext(
   ctx: RequestContext,
@@ -53,7 +53,7 @@ function present(ctx: RequestContext, row: BoardRow): BoardCard {
     .slice(0, 2)
     .map((part) => Array.from(part)[0] ?? '')
     .join('');
-  const actions = availableActions(
+  const actions = releasedActions(
     {
       stage: row.stage,
       version: row.version,

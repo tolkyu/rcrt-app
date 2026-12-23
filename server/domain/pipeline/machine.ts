@@ -7,8 +7,10 @@ import {
   PIPELINE_ACTIONS,
   PIPELINE_TRANSITIONS,
   transitionFor,
+  type InterviewAction,
   type PipelineAction,
   type PipelinePermission,
+  type PipelineTransition,
 } from './transitions';
 import {
   undoDecision,
@@ -16,8 +18,26 @@ import {
   type UndoPolicy,
   type UndoDecision,
 } from './undo';
+import { vacancyPolicy } from './vacancy-policy';
+import type {
+  INTERVIEW_KINDS,
+  INTERVIEW_STATUSES,
+} from '../../../lib/interview-options';
+
+export interface InterviewFacts {
+  readonly kind: (typeof INTERVIEW_KINDS)[number];
+  readonly status: (typeof INTERVIEW_STATUSES)[number];
+  readonly scheduledAt: Date;
+  readonly pending: 'PENDING_RECRUITER' | 'PENDING_TL' | null;
+}
+
+export interface ActionInput {
+  readonly scheduledAt?: Date;
+  readonly slotAt?: Date;
+}
 
 export interface ApplicationState {
+  readonly interview?: InterviewFacts | null;
   readonly stage: Stage | null;
   readonly version: number;
   readonly vacancyStatus: VacancyStatus;
@@ -50,6 +70,13 @@ export type TransitionRefusal =
   | 'MEET_LINK_REQUIRED'
   | 'TL_DECISION_NOT_PENDING'
   | 'ACTIVE_APPLICATION_IN_GROUP'
+  | 'TL_NOT_ACCEPTED'
+  | 'INTERVIEW_NOT_HELD'
+  | 'INTERVIEW_ALREADY_STARTED'
+  | 'INTERVIEW_NOT_STARTED'
+  | 'NO_RESCHEDULE_PENDING'
+  | 'TIME_IN_PAST'
+  | 'SLOT_IN_PAST'
   | Extract<UndoDecision, { ok: false }>['code'];
 
 export interface AvailableAction {
@@ -82,10 +109,137 @@ function permitted(
         state.undo.closedBy === context.actorId &&
         context.canUndoClose)
     );
-  const row = PIPELINE_TRANSITIONS[action];
-  if ('onBehalfPermission' in row && isOnBehalf(state, context.actorId))
+  const row: PipelineTransition = PIPELINE_TRANSITIONS[action];
+  if (row.onBehalfPermission && isOnBehalf(state, context.actorId))
     return context.permissions.has(row.onBehalfPermission);
-  return context.permissions.has(row.permission);
+  const override = state.stage && row.permissionFrom?.[state.stage];
+  return context.permissions.has(override || row.permission);
+}
+
+const ADVANCING: readonly PipelineAction[] = [
+  'ADD_TO_VACANCY',
+  'START_SCREENING',
+  'SUBMIT_TO_TL',
+  'TL_ACCEPT',
+  'SCHEDULE_TL_INTERVIEW',
+  'TL_INTERVIEW_PASS',
+];
+
+const TEAM_LEAD_ACTIONS: readonly PipelineAction[] = [
+  'TL_ACCEPT',
+  'TL_DECLINE',
+  'TL_INTERVIEW_PASS',
+  'TL_INTERVIEW_REJECT',
+];
+
+const INTERVIEW_ACTIONS: readonly InterviewAction[] = [
+  'CHANGE_SCREENING',
+  'INTERVIEW_UPDATE',
+  'REQUEST_RESCHEDULE',
+  'CONFIRM_RESCHEDULE',
+  'COUNTER_PROPOSE',
+  'TL_CONFIRM_COUNTER',
+  'MARK_NO_SHOW',
+];
+
+const isInterviewAction = (action: PipelineAction): action is InterviewAction =>
+  (INTERVIEW_ACTIONS as readonly PipelineAction[]).includes(action);
+
+function vacancyRefusal(
+  action: PipelineAction,
+  state: ApplicationState,
+): TransitionRefusal | null {
+  const policy = vacancyPolicy(state.vacancyStatus);
+  if (ADVANCING.includes(action)) {
+    if (state.vacancyStatus === 'ON_HOLD' && action !== 'ADD_TO_VACANCY')
+      return 'VACANCY_ON_HOLD';
+    if (!policy.advance || state.vacancyDeleted) return 'VACANCY_NOT_OPEN';
+  }
+  if (
+    isInterviewAction(action) &&
+    action !== 'MARK_NO_SHOW' &&
+    (!policy.changeInterview || state.vacancyDeleted)
+  )
+    return 'VACANCY_NOT_OPEN';
+  if (
+    action === 'MOVE_BACK' &&
+    state.stage === 'TL_INTERVIEW' &&
+    !policy.moveBack
+  )
+    return 'VACANCY_NOT_OPEN';
+  return null;
+}
+
+function interviewRefusal(
+  action: InterviewAction,
+  interview: InterviewFacts | null,
+  now: Date,
+  input: ActionInput | undefined,
+): TransitionRefusal | null {
+  const past = (at: Date | undefined) =>
+    at !== undefined && at.getTime() <= now.getTime();
+  if (action === 'CHANGE_SCREENING')
+    return interview?.kind === 'SCREENING' && interview.status === 'SCHEDULED'
+      ? null
+      : 'INVALID_TRANSITION';
+  const current = interview?.kind === 'TL_INTERVIEW' ? interview : null;
+  const open =
+    current?.status === 'SCHEDULED' || current?.status === 'RESCHEDULE_PENDING';
+  const pending = open ? current.pending : null;
+  const started = current !== null && past(current.scheduledAt);
+  switch (action) {
+    case 'INTERVIEW_UPDATE': {
+      const noShow =
+        current?.status === 'NO_SHOW_CANDIDATE' ||
+        current?.status === 'NO_SHOW_TL';
+      if (!open && !noShow) return 'INVALID_TRANSITION';
+      if (open && started) return 'INTERVIEW_ALREADY_STARTED';
+      if (noShow && input && !input.scheduledAt) return 'TIME_IN_PAST';
+      return past(input?.scheduledAt) ? 'TIME_IN_PAST' : null;
+    }
+    case 'REQUEST_RESCHEDULE':
+      if (!open) return 'INVALID_TRANSITION';
+      if (started) return 'INTERVIEW_ALREADY_STARTED';
+      if (pending === 'PENDING_RECRUITER') return 'INVALID_TRANSITION';
+      return past(input?.slotAt) ? 'TIME_IN_PAST' : null;
+    case 'CONFIRM_RESCHEDULE':
+      if (pending !== 'PENDING_RECRUITER') return 'NO_RESCHEDULE_PENDING';
+      return past(input?.slotAt) ? 'SLOT_IN_PAST' : null;
+    case 'COUNTER_PROPOSE':
+      if (pending !== 'PENDING_RECRUITER') return 'NO_RESCHEDULE_PENDING';
+      return past(input?.slotAt) ? 'TIME_IN_PAST' : null;
+    case 'TL_CONFIRM_COUNTER':
+      if (pending !== 'PENDING_TL') return 'NO_RESCHEDULE_PENDING';
+      return past(input?.slotAt) ? 'SLOT_IN_PAST' : null;
+    case 'MARK_NO_SHOW':
+      if (!open) return 'INVALID_TRANSITION';
+      return started ? null : 'INTERVIEW_NOT_STARTED';
+  }
+}
+
+function stageRefusal(
+  action: PipelineAction,
+  state: ApplicationState,
+  now: Date,
+  input: ActionInput | undefined,
+): TransitionRefusal | null {
+  if (isInterviewAction(action))
+    return interviewRefusal(action, state.interview ?? null, now, input);
+  if (action === 'SCHEDULE_TL_INTERVIEW') {
+    if (state.tlDecision !== 'ACCEPTED') return 'TL_NOT_ACCEPTED';
+    if (state.teamLeadId === null) return 'VACANCY_HAS_NO_TEAM_LEAD';
+    if (input?.scheduledAt && input.scheduledAt.getTime() <= now.getTime())
+      return 'TIME_IN_PAST';
+  }
+  if (action === 'TL_INTERVIEW_PASS' || action === 'TL_INTERVIEW_REJECT') {
+    const held =
+      state.interview?.kind === 'TL_INTERVIEW' &&
+      state.interview.status === 'SCHEDULED' &&
+      state.interview.pending === null &&
+      state.interview.scheduledAt.getTime() <= now.getTime();
+    if (!held) return 'INTERVIEW_NOT_HELD';
+  }
+  return null;
 }
 
 export function plan(
@@ -93,24 +247,18 @@ export function plan(
   action: PipelineAction,
   context: MachineContext,
   expectedVersion: number = state.version,
+  input?: ActionInput,
 ): TransitionPlan {
   if (!permitted(action, state, context))
     return { ok: false, code: 'FORBIDDEN' };
   if (state.version !== expectedVersion)
     return { ok: false, code: 'STALE_STATE' };
-  const row = transitionFor(action, state.stage);
+  const row: PipelineTransition | null = transitionFor(action, state.stage);
   if (row === null) return { ok: false, code: 'INVALID_TRANSITION' };
-  if (
-    action === 'START_SCREENING' ||
-    action === 'SUBMIT_TO_TL' ||
-    action === 'TL_ACCEPT' ||
-    action === 'ADD_TO_VACANCY'
-  ) {
-    if (state.vacancyStatus === 'ON_HOLD' && action !== 'ADD_TO_VACANCY')
-      return { ok: false, code: 'VACANCY_ON_HOLD' };
-    if (state.vacancyStatus !== 'OPEN' || state.vacancyDeleted)
-      return { ok: false, code: 'VACANCY_NOT_OPEN' };
-  }
+  const refusal =
+    vacancyRefusal(action, state) ??
+    stageRefusal(action, state, context.clock.now(), input);
+  if (refusal) return { ok: false, code: refusal };
   if (action === 'SUBMIT_TO_TL') {
     if (state.vacancyTeamLeadId === null)
       return { ok: false, code: 'VACANCY_HAS_NO_TEAM_LEAD' };
@@ -161,10 +309,9 @@ export function plan(
   return {
     ok: true,
     action,
-    to: row.to,
+    to: (state.stage && row.toFrom?.[state.stage]) || row.to,
     onBehalf:
-      (action === 'TL_ACCEPT' || action === 'TL_DECLINE') &&
-      isOnBehalf(state, context.actorId),
+      TEAM_LEAD_ACTIONS.includes(action) && isOnBehalf(state, context.actorId),
     undo: null,
   };
 }

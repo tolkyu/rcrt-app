@@ -135,26 +135,31 @@ export type RejectionReasonQuery = z.output<typeof rejectionReasonQuerySchema>;
 export const APPLICATION_SCREENING_TEXT_MAX = 2000;
 export const APPLICATION_TL_SUMMARY_MAX = 500;
 
-const meetUrl = z.string().trim().regex(new RegExp(MEET_URL_PATTERN)).meta({
-  description:
-    'Google Meet link `https://meet.google.com/xxx-xxxx-xxx` (PIPE-04).',
-});
+export const meetUrl = z
+  .string()
+  .trim()
+  .regex(new RegExp(MEET_URL_PATTERN))
+  .meta({
+    description:
+      'Google Meet link `https://meet.google.com/xxx-xxxx-xxx` (PIPE-04).',
+  });
 
 const withinScheduleYears = (value: string) => {
   const year = new Date(value).getUTCFullYear();
   return year >= 2000 && year <= 2100;
 };
 
+export const scheduleInstant = z.iso
+  .datetime({ offset: true })
+  .refine(withinScheduleYears);
+
 export const startScreeningSchema = z
   .object({
     expectedVersion,
-    scheduledAt: z.iso
-      .datetime({ offset: true })
-      .refine(withinScheduleYears)
-      .meta({
-        description:
-          'Date and time of the screening call (ISO 8601), years 2000 to 2100.',
-      }),
+    scheduledAt: scheduleInstant.meta({
+      description:
+        'Date and time of the screening call (ISO 8601), years 2000 to 2100.',
+    }),
     meetUrl: meetUrl.optional().meta({
       description: 'Optional here; required at the hand-over to the Team Lead.',
     }),

@@ -12,6 +12,7 @@ import {
   plan,
   isOnBehalf,
   type ApplicationState,
+  type InterviewFacts,
   type MachineContext,
 } from '../../../server/domain/pipeline/machine';
 
@@ -22,10 +23,20 @@ const sources = {
   SUBMIT_TO_TL: ['IN_WORK'],
   TL_ACCEPT: ['SUBMITTED_TO_TL'],
   TL_DECLINE: ['SUBMITTED_TO_TL'],
-  REJECT: ['NEW', 'IN_WORK', 'SUBMITTED_TO_TL'],
-  WITHDRAW: ['NEW', 'IN_WORK', 'SUBMITTED_TO_TL'],
-  MOVE_BACK: ['SUBMITTED_TO_TL'],
+  REJECT: ['NEW', 'IN_WORK', 'SUBMITTED_TO_TL', 'TL_INTERVIEW', 'POLYGRAPH'],
+  WITHDRAW: ['NEW', 'IN_WORK', 'SUBMITTED_TO_TL', 'TL_INTERVIEW', 'POLYGRAPH'],
+  MOVE_BACK: ['SUBMITTED_TO_TL', 'TL_INTERVIEW', 'POLYGRAPH'],
   UNDO_REJECT: ['REJECTED'],
+  SCHEDULE_TL_INTERVIEW: ['SUBMITTED_TO_TL'],
+  TL_INTERVIEW_PASS: ['TL_INTERVIEW'],
+  TL_INTERVIEW_REJECT: ['TL_INTERVIEW'],
+  CHANGE_SCREENING: ['IN_WORK'],
+  INTERVIEW_UPDATE: ['TL_INTERVIEW'],
+  REQUEST_RESCHEDULE: ['TL_INTERVIEW'],
+  CONFIRM_RESCHEDULE: ['TL_INTERVIEW'],
+  COUNTER_PROPOSE: ['TL_INTERVIEW'],
+  TL_CONFIRM_COUNTER: ['TL_INTERVIEW'],
+  MARK_NO_SHOW: ['TL_INTERVIEW'],
 } satisfies Record<PipelineAction, readonly (Stage | null)[]>;
 const permissionFor = {
   ADD_TO_VACANCY: 'application.create',
@@ -37,6 +48,16 @@ const permissionFor = {
   WITHDRAW: 'application.withdraw',
   MOVE_BACK: 'application.move_back.recruiting',
   UNDO_REJECT: 'application.reject.undo',
+  SCHEDULE_TL_INTERVIEW: 'application.move.tl_interview',
+  TL_INTERVIEW_PASS: 'application.move.polygraph',
+  TL_INTERVIEW_REJECT: 'application.interview.reject',
+  CHANGE_SCREENING: 'application.interview.manage',
+  INTERVIEW_UPDATE: 'application.interview.manage',
+  REQUEST_RESCHEDULE: 'application.interview.reschedule_request',
+  CONFIRM_RESCHEDULE: 'application.interview.manage',
+  COUNTER_PROPOSE: 'application.interview.manage',
+  TL_CONFIRM_COUNTER: 'application.interview.reschedule_request',
+  MARK_NO_SHOW: 'application.interview.manage',
 } satisfies Record<PipelineAction, PipelinePermission>;
 const destinations = {
   ADD_TO_VACANCY: 'NEW',
@@ -48,18 +69,73 @@ const destinations = {
   WITHDRAW: 'WITHDRAWN',
   MOVE_BACK: 'IN_WORK',
   UNDO_REJECT: 'SUBMITTED_TO_TL',
+  SCHEDULE_TL_INTERVIEW: 'TL_INTERVIEW',
+  TL_INTERVIEW_PASS: 'POLYGRAPH',
+  TL_INTERVIEW_REJECT: 'REJECTED',
+  CHANGE_SCREENING: 'IN_WORK',
+  INTERVIEW_UPDATE: 'TL_INTERVIEW',
+  REQUEST_RESCHEDULE: 'TL_INTERVIEW',
+  CONFIRM_RESCHEDULE: 'TL_INTERVIEW',
+  COUNTER_PROPOSE: 'TL_INTERVIEW',
+  TL_CONFIRM_COUNTER: 'TL_INTERVIEW',
+  MARK_NO_SHOW: 'TL_INTERVIEW',
 } satisfies Record<PipelineAction, Stage>;
+const sourcePermissions: Partial<
+  Record<PipelineAction, Partial<Record<Stage, PipelinePermission>>>
+> = {
+  REJECT: { POLYGRAPH: 'application.reject.hr' },
+  MOVE_BACK: { POLYGRAPH: 'application.move_back.hr' },
+};
+const sourceDestinations: Partial<
+  Record<PipelineAction, Partial<Record<Stage, Stage>>>
+> = {
+  MOVE_BACK: {
+    TL_INTERVIEW: 'SUBMITTED_TO_TL',
+    POLYGRAPH: 'TL_INTERVIEW',
+  },
+};
+const interview = (patch: Partial<InterviewFacts> = {}): InterviewFacts => ({
+  kind: 'TL_INTERVIEW',
+  status: 'SCHEDULED',
+  scheduledAt: new Date(now.getTime() + 3_600_000),
+  pending: null,
+  ...patch,
+});
+const held = { scheduledAt: now };
+const facts: Partial<Record<PipelineAction, InterviewFacts>> = {
+  TL_INTERVIEW_PASS: interview(held),
+  TL_INTERVIEW_REJECT: interview(held),
+  CHANGE_SCREENING: interview({ kind: 'SCREENING' }),
+  INTERVIEW_UPDATE: interview(),
+  REQUEST_RESCHEDULE: interview(),
+  CONFIRM_RESCHEDULE: interview({
+    status: 'RESCHEDULE_PENDING',
+    pending: 'PENDING_RECRUITER',
+  }),
+  COUNTER_PROPOSE: interview({
+    status: 'RESCHEDULE_PENDING',
+    pending: 'PENDING_RECRUITER',
+  }),
+  TL_CONFIRM_COUNTER: interview({
+    status: 'RESCHEDULE_PENDING',
+    pending: 'PENDING_TL',
+  }),
+  MARK_NO_SHOW: interview(held),
+};
+const onBehalfActions: readonly PipelineAction[] = [
+  'TL_ACCEPT',
+  'TL_DECLINE',
+  'TL_INTERVIEW_PASS',
+  'TL_INTERVIEW_REJECT',
+];
 const permissions: readonly PipelinePermission[] = [
   ...new Set<PipelinePermission>([
     ...Object.values(permissionFor),
+    'application.reject.hr',
+    'application.move_back.hr',
     'application.tl_decision.on_behalf',
   ]),
 ];
-const permissionSets = Array.from(
-  { length: 2 ** permissions.length },
-  (_, mask) =>
-    new Set(permissions.filter((_, index) => (mask & (1 << index)) !== 0)),
-);
 
 function state(stage: Stage | null): ApplicationState {
   return {
@@ -96,8 +172,8 @@ function context(
   };
 }
 
-describe('3.1 transition table [PIPE-01, PIPE-06]', () => {
-  it('contains exactly the 3.1 actions and preserves DIRECT creation', () => {
+describe('transition table [PIPE-01, PIPE-06, PIPE-08, RESCH-01..04]', () => {
+  it('contains exactly the listed actions and preserves DIRECT creation', () => {
     expect([...PIPELINE_ACTIONS].sort()).toEqual(Object.keys(sources).sort());
     expect(PIPELINE_TRANSITIONS.ADD_TO_VACANCY).toEqual({
       id: 'T01',
@@ -110,26 +186,45 @@ describe('3.1 transition table [PIPE-01, PIPE-06]', () => {
   });
   for (const stage of [null, ...STAGES]) {
     for (const action of PIPELINE_ACTIONS) {
-      it(`${stage} x ${action} x all ${permissionSets.length} permission sets`, () => {
+      it(`${stage} x ${action} x the needed permission and every other one`, () => {
         const allowedSources: readonly (Stage | null)[] = sources[action];
-        expect(transitionFor(action, stage) !== null).toBe(
-          allowedSources.includes(stage),
-        );
-        for (const grants of permissionSets) {
-          for (const actorId of ['tl', 'rec']) {
+        const allowed = allowedSources.includes(stage);
+        expect(transitionFor(action, stage) !== null).toBe(allowed);
+        const input = {
+          ...state(stage),
+          tlDecision:
+            action === 'SCHEDULE_TL_INTERVIEW'
+              ? ('ACCEPTED' as const)
+              : ('PENDING' as const),
+          interview: facts[action] ?? null,
+        };
+        for (const actorId of ['tl', 'rec']) {
+          const needed =
+            actorId === 'rec' &&
+            (action === 'TL_ACCEPT' || action === 'TL_DECLINE')
+              ? 'application.tl_decision.on_behalf'
+              : ((stage && sourcePermissions[action]?.[stage]) ??
+                permissionFor[action]);
+          for (const [grants, granted] of [
+            [new Set([needed]), true],
+            [new Set(permissions), true],
+            [new Set(permissions.filter((code) => code !== needed)), false],
+            [new Set<PipelinePermission>(), false],
+          ] as const) {
             const mctx = { ...context(grants), actorId };
-            const permission =
-              actorId === 'rec' &&
-              (action === 'TL_ACCEPT' || action === 'TL_DECLINE')
-                ? 'application.tl_decision.on_behalf'
-                : permissionFor[action];
-            const result = plan(state(stage), action, mctx);
-            expect(result.ok).toBe(
-              allowedSources.includes(stage) && grants.has(permission),
-            );
-            if (result.ok) expect(result.to).toBe(destinations[action]);
+            const result = plan(input, action, mctx);
+            expect(result.ok).toBe(allowed && granted);
+            if (result.ok) {
+              expect(result.to).toBe(
+                (stage && sourceDestinations[action]?.[stage]) ??
+                  destinations[action],
+              );
+              expect(result.onBehalf).toBe(
+                actorId === 'rec' && onBehalfActions.includes(action),
+              );
+            }
             expect(
-              availableActions(state(stage), mctx).some(
+              availableActions(input, mctx).some(
                 (item) => item.action === action,
               ),
             ).toBe(result.ok);
