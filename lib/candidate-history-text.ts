@@ -117,9 +117,11 @@ export function describeHistoryEvent(
           : 'history.events.noShowLead',
       );
     case 'candidate_email.sent':
+      if (event.data?.type.startsWith('TL_REMINDER'))
+        return t('history.events.emailReminderSent');
       return t(
-        event.data?.type.startsWith('TL_REMINDER')
-          ? 'history.events.emailReminderSent'
+        event.data?.type.endsWith('_CHANGED')
+          ? 'history.events.emailChangeSent'
           : 'history.events.emailSent',
       );
     case 'candidate_email.failed':
