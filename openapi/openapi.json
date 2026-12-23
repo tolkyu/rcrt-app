@@ -8830,6 +8830,14 @@
                 "schema": { "$ref": "#/components/schemas/Problem" }
               }
             }
+          },
+          "503": {
+            "description": "Service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
           }
         }
       }
@@ -8961,6 +8969,14 @@
           },
           "500": {
             "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "503": {
+            "description": "Service temporarily unavailable",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

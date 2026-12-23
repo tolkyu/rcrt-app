@@ -41,6 +41,7 @@ export const AUTH_LIMITS = {
   invitePerIp: 10,
   invitePerToken: 5,
   mfaFailuresPerUser: 5,
+  mfaUnansweredPerUser: 20,
   mfaEnrollPerUser: 10,
   realtimeSessionPerUser: 30,
   googlePerIp: 30,
@@ -193,6 +194,7 @@ export async function reserveMfaAttempt(
 ) {
   const failureKey = bucketKey('auth:mfa:fail', userId, secret);
   const pendingKey = bucketKey('auth:mfa:pending', userId, secret);
+  const unansweredKey = bucketKey('auth:mfa:unanswered', userId, secret);
   const start = await db.transaction(async (tx) => {
     const user = await lockMfaState(tx, userId);
     if (!user?.isActive) throw new UnauthenticatedError();
@@ -207,17 +209,26 @@ export async function reserveMfaAttempt(
     const pending = await readRateLimitBucket(tx, pendingKey, window.start);
     if (failures + pending >= AUTH_LIMITS.mfaFailuresPerUser)
       throw new RateLimitedError(window.retryAfter);
+    const unanswered = await readRateLimitBucket(
+      tx,
+      unansweredKey,
+      window.start,
+    );
+    if (unanswered >= AUTH_LIMITS.mfaUnansweredPerUser)
+      throw new RateLimitedError(window.retryAfter, 'AUTH_RATE_LIMITED');
     await incrementRateLimitBuckets(tx, [pendingKey], window.start);
     return window.start;
   });
   let released = false;
   return {
-    async release(outcome: 'invalid' | 'success' | 'aborted') {
+    async release(outcome: 'invalid' | 'success' | 'unanswered' | 'aborted') {
       if (released) throw new Error('MFA attempt already released');
       const result = await db.transaction(async (tx) => {
         const user = await lockMfaState(tx, userId);
         if (!user) throw new UnauthenticatedError();
         await decrementRateLimitBucket(tx, pendingKey, start);
+        if (outcome === 'unanswered')
+          await incrementRateLimitBuckets(tx, [unansweredKey], start);
         const now = clock.now();
         let lockedUntil = user.lockedUntil;
         let newlyLocked = false;

@@ -12,7 +12,7 @@ import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ApiError, apiRequest } from '@/lib/api-client';
+import { ApiError, apiRequest, isSessionLoss } from '@/lib/api-client';
 import { AUTH_BUTTON, FormMessage } from './auth-card';
 import { totpFallback } from './fallback-validation';
 import { lazyValidation, useWarmOnIdle } from './lazy-resolver';
@@ -26,7 +26,6 @@ const { resolver, warm } = lazyValidation<TotpValues>(
 const redirectSchema = async () =>
   (await loadValidation()).redirectResponseSchema;
 
-/** Shared 6-digit code step for enrolment and sign-in challenges; failures are counted server-side. */
 export function TotpCodeForm({
   factorId,
   next,
@@ -63,14 +62,23 @@ export function TotpCodeForm({
         window.location.replace(redirectTo);
       } catch (error) {
         if (controller.signal.aborted) return;
+        if (isSessionLoss(error)) {
+          window.location.replace('/session-expired');
+          return;
+        }
         form.resetField('code');
         form.setFocus('code');
+        const code = error instanceof ApiError ? error.code : null;
         setFailure(
-          error instanceof ApiError && error.status === 429
+          code === 'RATE_LIMITED'
             ? t('mfa.locked')
-            : error instanceof ApiError && error.code === 'MFA_CODE_INVALID'
-              ? t('mfa.invalidCode')
-              : t('genericError'),
+            : code === 'AUTH_RATE_LIMITED'
+              ? t('rateLimited')
+              : code === 'MFA_CODE_INVALID'
+                ? t('mfa.invalidCode')
+                : code === 'NOT_FOUND'
+                  ? t('mfa.noFactor')
+                  : t('genericError'),
         );
       }
     })(event);

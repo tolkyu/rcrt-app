@@ -148,6 +148,144 @@ describe('MFA session binding and failure recovery [D22, D63, T4-F04/F05]', () =
     },
   );
 
+  it.each([
+    ['rate_limited', 429, 'AUTH_RATE_LIMITED', 'RATE_LIMITED'],
+    ['unavailable', 503, 'AUTH_UNAVAILABLE', 'AUTH_UNAVAILABLE'],
+    ['session_lost', 401, 'SESSION_EXPIRED', null],
+    ['factor_missing', 404, 'NOT_FOUND', null],
+  ] as const)(
+    'does not count %s as a wrong code and signs nobody in',
+    async (failure, status, code, reason) => {
+      await fixture.run(async ({ ctx, provider, identity, user }) => {
+        const factorId = randomUUID();
+        provider.factors.set(user.authUserId, [
+          {
+            id: factorId,
+            friendlyName: 'Пристрій',
+            status: 'verified',
+            code: '123456',
+          },
+        ]);
+        const auth = await loadAuthContext(ctx.db, identity, ctx.clock);
+        const request = { ...ctx, auth, identity };
+        const deps = provider.dependencies({
+          authUserId: user.authUserId,
+          sessionId: user.sessionId,
+        });
+        provider.failures.verify = failure;
+        for (let attempt = 0; attempt < 6; attempt += 1) {
+          const cookies = createAuthCookieStore(new Headers(), TEST_APP_URL);
+          await expect(
+            verifyTotp(deps, request, { factorId, code: '123456' }, cookies),
+          ).rejects.toMatchObject({ status, code });
+          const response = new Response();
+          cookies.apply(response);
+          expect(response.headers.getSetCookie()).toEqual([]);
+        }
+        const [stored] = await ctx.db
+          .select()
+          .from(schema.appUser)
+          .where(eq(schema.appUser.id, user.id));
+        expect(stored?.mfaLockedUntil).toBeNull();
+        const audit = await ctx.db
+          .select()
+          .from(schema.auditLog)
+          .where(eq(schema.auditLog.entityId, user.id))
+          .orderBy(schema.auditLog.id);
+        expect(audit.map((row) => row.details)).toEqual(
+          reason ? Array.from({ length: 6 }, () => ({ reason })) : [],
+        );
+        delete provider.failures.verify;
+        expect(
+          await verifyTotp(
+            deps,
+            request,
+            { factorId, code: '123456' },
+            createAuthCookieStore(new Headers(), TEST_APP_URL),
+          ),
+        ).toEqual({ redirectTo: '/' });
+      });
+    },
+  );
+
+  it('stops an unbounded run of unanswered verifications without locking the account', async () => {
+    await fixture.run(async ({ ctx, provider, identity, user }) => {
+      const factorId = randomUUID();
+      provider.factors.set(user.authUserId, [
+        {
+          id: factorId,
+          friendlyName: 'Пристрій',
+          status: 'verified',
+          code: '123456',
+        },
+      ]);
+      const auth = await loadAuthContext(ctx.db, identity, ctx.clock);
+      const request = { ...ctx, auth, identity };
+      const deps = provider.dependencies({
+        authUserId: user.authUserId,
+        sessionId: user.sessionId,
+      });
+      const attempt = () =>
+        verifyTotp(
+          deps,
+          request,
+          { factorId, code: '123456' },
+          createAuthCookieStore(new Headers(), TEST_APP_URL),
+        );
+      provider.failures.verify = 'unavailable';
+      for (let sent = 0; sent < 20; sent += 1)
+        await expect(attempt()).rejects.toMatchObject({
+          code: 'AUTH_UNAVAILABLE',
+        });
+      delete provider.failures.verify;
+      await expect(attempt()).rejects.toMatchObject({
+        status: 429,
+        code: 'AUTH_RATE_LIMITED',
+      });
+      const [stored] = await ctx.db
+        .select()
+        .from(schema.appUser)
+        .where(eq(schema.appUser.id, user.id));
+      expect(stored?.mfaLockedUntil).toBeNull();
+    });
+  });
+
+  it.each([
+    ['rate_limited', 'AUTH_RATE_LIMITED'],
+    ['unavailable', 'AUTH_UNAVAILABLE'],
+    ['session_lost', 'SESSION_EXPIRED'],
+  ] as const)(
+    'reports %s from factor listing and enrolment',
+    async (failure, code) => {
+      await fixture.run(async ({ ctx, provider, identity, user }) => {
+        const auth = await loadAuthContext(ctx.db, identity, ctx.clock);
+        const request = { ...ctx, auth, identity };
+        const deps = provider.dependencies({
+          authUserId: user.authUserId,
+          sessionId: user.sessionId,
+        });
+        const cookies = createAuthCookieStore(new Headers(), TEST_APP_URL);
+        provider.failures.list = failure;
+        await expect(enrollTotp(deps, request, cookies)).rejects.toMatchObject({
+          code,
+        });
+        await expect(
+          verifyTotp(
+            deps,
+            request,
+            { factorId: randomUUID(), code: '123456' },
+            cookies,
+          ),
+        ).rejects.toMatchObject({ code });
+        delete provider.failures.list;
+        provider.failures.enroll = failure;
+        await expect(enrollTotp(deps, request, cookies)).rejects.toMatchObject({
+          code,
+        });
+      });
+    },
+  );
+
   it('locks at the fifth wrong TOTP and refuses a correct code while locked', async () => {
     await fixture.run(async ({ ctx, provider, identity, user }) => {
       const factorId = randomUUID();
@@ -367,7 +505,6 @@ type FixtureArgs = Parameters<
   Parameters<ReturnType<typeof createAuthFixture>['run']>[0]
 >[0];
 
-/** Another activated user with a live provider + app session, two factors and an active TOTP lock. */
 async function resetTarget({ ctx, provider }: FixtureArgs) {
   const target = {
     id: randomUUID(),

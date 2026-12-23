@@ -3,7 +3,6 @@ export interface FieldError {
   readonly code: string;
 }
 
-/** Typed domain errors; `code` is a stable enum the UI maps to `messages/uk.json` (docs/architecture.md §5). */
 export abstract class DomainError extends Error {
   abstract readonly status: number;
   constructor(readonly code: string) {
@@ -41,7 +40,6 @@ export class ForbiddenError extends DomainError {
   }
 }
 
-/** Missing, soft-deleted and out-of-scope objects share one response so existence never leaks (VIS-02). */
 export class NotFoundError extends DomainError {
   readonly status = 404;
   constructor() {
@@ -49,10 +47,6 @@ export class NotFoundError extends DomainError {
   }
 }
 
-/**
- * `errors` names the input field behind the conflict when the same code can also describe the target itself;
- * `details` carries ids the Admin-only caller may act on next (e.g. the deactivated holder of an address, D42).
- */
 export class ConflictError extends DomainError {
   readonly status = 409;
   constructor(
@@ -70,8 +64,18 @@ export class InvalidTransitionError extends DomainError {
 
 export class RateLimitedError extends DomainError {
   readonly status = 429;
-  constructor(readonly retryAfterSeconds: number) {
-    super('RATE_LIMITED');
+  constructor(
+    readonly retryAfterSeconds: number,
+    code: 'RATE_LIMITED' | 'AUTH_RATE_LIMITED' = 'RATE_LIMITED',
+  ) {
+    super(code);
+  }
+}
+
+export class AuthUnavailableError extends DomainError {
+  readonly status = 503;
+  constructor() {
+    super('AUTH_UNAVAILABLE');
   }
 }
 
