@@ -4,6 +4,12 @@ import { describeError, logger } from '../observability/logger';
 import { claimJobRun, finishJobRun } from '../repositories/job-run';
 
 const LEASE_MS = 10 * 60 * 1000;
+export const CRON_SLOT_MS = 5 * 60 * 1000;
+
+export const cronSlotKey = (now: Date): string =>
+  new Date(
+    Math.floor(now.getTime() / CRON_SLOT_MS) * CRON_SLOT_MS,
+  ).toISOString();
 
 export type JobOutcome =
   | {

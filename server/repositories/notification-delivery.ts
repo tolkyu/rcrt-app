@@ -233,6 +233,21 @@ export async function updateDelivery(
   return rows.length > 0;
 }
 
+export async function findOverdueDelivery(db: DbExecutor, before: Date) {
+  const [row] = await db
+    .select({ id: notificationDelivery.id })
+    .from(notificationDelivery)
+    .where(
+      and(
+        inArray(notificationDelivery.status, ['PENDING', 'RETRY']),
+        lt(notificationDelivery.nextAttemptAt, before),
+      ),
+    )
+    .orderBy(asc(notificationDelivery.nextAttemptAt))
+    .limit(1);
+  return row?.id ?? null;
+}
+
 export async function findLastReceivedLetter(
   db: DbExecutor,
   interviewId: string,

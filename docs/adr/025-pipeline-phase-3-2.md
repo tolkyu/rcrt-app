@@ -334,6 +334,19 @@ Interview `SCHEDULED` (a reminder also goes while `RESCHEDULE_PENDING`: the old 
 | Visibility                                        | Each run writes `job_run`; it logs a warning when a due row is older than 30 min                                                                |
 | Not confirmed                                     | `pg_cron`/`pg_net` for this schedule on the Supabase free tier. Fallback: external scheduler (ADR-004), same routes                             |
 
+#### 7.5.1 As built (E2b)
+
+| Topic              | Rule                                                                                                                        |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Route              | `GET /api/cron/notifications-dispatch`, `maxDuration` 60 s; refusal is 404 as ADR-004                                       |
+| Job                | `job_run` key = 5-minute slot, so a double trigger is `SKIPPED`                                                             |
+| Run time           | No new row is claimed after 45 s; one send times out at 10 s; 50 rows at most per run                                       |
+| `job_run` result   | `FAILED` with `ROW_FAILURES` or `TIME_BUDGET`; the same slot may then run again. A provider pause is not a job failure      |
+| Stats and response | Counts only: `sent`, `retried`, `failed`, `skipped`, `errors`                                                               |
+| Overdue            | One warning with the oldest delivery id when `next_attempt_at` is more than 30 min past                                     |
+| `vercel.json`      | All entries are daily; 5-minute runs exist only after `pnpm cron:schedule` ([deploy checklist](../ops/deploy-checklist.md)) |
+| Secrets            | Vault entries `recruit_cron_app_url`, `recruit_cron_secret`; the `cron.job` command holds their names only                  |
+
 PII: no address, name, body, link or provider response in logs, rows or events; only delivery id, type, `reason_code`, `last_error_code`. `candidate-merge` repoints `recipient_candidate_id`; candidate delete cancels due rows.
 
 ### 7.6 Calendar file

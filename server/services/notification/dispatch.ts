@@ -326,12 +326,15 @@ export async function dispatchDueDeliveries(
   options: {
     readonly first?: readonly string[];
     readonly limit?: number;
+    readonly until?: Date;
+    readonly onError?: () => void;
   } = {},
 ): Promise<DispatchStats> {
   const stats: DispatchStats = { sent: 0, retried: 0, failed: 0, skipped: 0 };
   const send = deps.send ?? senderFor(deps.env);
   const limit = Math.min(options.limit ?? BATCH, BATCH);
   for (let count = 0; count < limit; count += 1) {
+    if (options.until && deps.clock.now() >= options.until) break;
     let claim: Claim | null = null;
     try {
       claim = await claimNext(deps, options.first ?? []);
@@ -342,6 +345,7 @@ export async function dispatchDueDeliveries(
         { deliveryId: claim?.id, err: describeError(error) },
         'candidate email dispatch failed',
       );
+      options.onError?.();
       if (!claim) break;
     }
   }

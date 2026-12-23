@@ -7,17 +7,16 @@ import {
   type DueHandoverCursor,
 } from '../repositories/application-handover';
 import { finalizeDueHandover } from '../services/application-handover';
-import { runJob, type JobOutcome, type JobResult } from './run-job';
+import {
+  cronSlotKey,
+  runJob,
+  type JobOutcome,
+  type JobResult,
+} from './run-job';
 
 export const HANDOVER_FINALIZE_JOB = 'handover-finalize';
-export const HANDOVER_SLOT_MS = 5 * 60 * 1000;
 const BATCH = 500;
 const TIME_BUDGET_MS = 45_000;
-
-export const handoverSlotKey = (now: Date): string =>
-  new Date(
-    Math.floor(now.getTime() / HANDOVER_SLOT_MS) * HANDOVER_SLOT_MS,
-  ).toISOString();
 
 async function finalizeDue(
   db: DbExecutor,
@@ -81,7 +80,7 @@ export function runHandoverFinalize(
     db,
     clock,
     HANDOVER_FINALIZE_JOB,
-    handoverSlotKey(clock.now()),
+    cronSlotKey(clock.now()),
     () => finalizeDue(db, clock, batchSize),
   );
 }

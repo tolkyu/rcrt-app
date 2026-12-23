@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { application } from '../../server/db/schema';
 import { seedDemoCandidates } from '../../server/db/seed/candidates';
 import { seedDemo } from '../../server/db/seed/index';
+import { runNotificationsDispatch } from '../../server/jobs/notifications-dispatch';
 import { seedDemoVacancies } from '../../server/db/seed/vacancies';
 import { createDatabase, type DbExecutor } from '../../server/db';
 import type {
@@ -765,5 +766,96 @@ describe('dispatch [PIPE-05, D200-7]', () => {
     for (const secret of [EMAIL, NAME, MEET, 'jobs@', keys[0]!.split(':')[1]!])
       expect(written).not.toContain(secret);
     spies.forEach((spy) => spy.mockRestore());
+  });
+});
+
+describe('notifications-dispatch job [ADR-025 7.5]', () => {
+  const run = (send: (message: EmailMessage) => Promise<SendResult>) =>
+    runNotificationsDispatch(database.db, clock, { env, send });
+  const jobRuns = async () =>
+    (
+      await temporary.admin`select status, attempt, error_code, stats
+        from app.job_run where job_name = 'notifications-dispatch'`
+    ).map((row) => ({ ...row }));
+  const due = async () => {
+    const id = await interview();
+    await temporary.admin`delete from app.job_run`;
+    await enqueue(id);
+    return id;
+  };
+
+  it('sends once per slot and records the run, also when two calls overlap', async () => {
+    await due();
+    const send = sender();
+    const results = await Promise.all([run(send), run(send)]);
+    expect(results.map((result) => result.status).sort()).toEqual([
+      'SKIPPED',
+      'SUCCEEDED',
+    ]);
+    expect(await run(send)).toEqual({ status: 'SKIPPED' });
+    expect(send).toHaveBeenCalledTimes(1);
+    const stats = { sent: 1, retried: 0, failed: 0, skipped: 0, errors: 0 };
+    expect(await jobRuns()).toEqual([
+      { status: 'SUCCEEDED', attempt: 1, error_code: null, stats },
+    ]);
+  });
+
+  it('claims nothing after the time budget and can resume in the same slot', async () => {
+    await due();
+    now = new Date(START.getTime() - 30 * MINUTE);
+    const startedAt = now.getTime();
+    const send = vi.fn(async () => {
+      now = new Date(startedAt + 45_000);
+      return accepted;
+    });
+    expect(await run(send)).toMatchObject({ status: 'FAILED' });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await jobRuns()).toMatchObject([{ error_code: 'TIME_BUDGET' }]);
+    expect((await rows()).filter((r) => r.status === 'PENDING')).toHaveLength(
+      2,
+    );
+    expect(await run(sender())).toMatchObject({ status: 'SUCCEEDED' });
+    expect(await jobRuns()).toMatchObject([{ attempt: 2 }]);
+  });
+
+  it('marks the run failed when a row cannot be processed', async () => {
+    await due();
+    const send = sender();
+    const broken = new Proxy(database.db, {
+      get: (target, property) => {
+        if (property === 'transaction') throw new TypeError('unavailable');
+        const value = Reflect.get(target, property) as unknown;
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    expect(
+      await runNotificationsDispatch(broken, clock, { env, send }),
+    ).toMatchObject({ status: 'FAILED' });
+    expect(send).not.toHaveBeenCalled();
+    expect(await jobRuns()).toMatchObject([
+      { status: 'FAILED', error_code: 'ROW_FAILURES' },
+    ]);
+  });
+
+  it('warns with the row id only when a due row is older than 30 minutes', async () => {
+    await due();
+    const warn = vi.spyOn(logger, 'warn');
+    const overdue = () =>
+      warn.mock.calls.filter((call) => call[1] === 'candidate email overdue');
+    now = new Date(NOW.getTime() + 30 * MINUTE);
+    await run(sender(refused('UNAVAILABLE')));
+    expect(overdue()).toEqual([]);
+    await temporary.admin`update app.notification_delivery set next_attempt_at = ${NOW}
+      where type = 'TL_INVITE'`;
+    const { id } = await invite();
+    now = new Date(NOW.getTime() + 40 * MINUTE);
+    await run(sender());
+    expect(overdue()).toEqual([
+      [
+        { jobName: 'notifications-dispatch', deliveryId: id },
+        'candidate email overdue',
+      ],
+    ]);
+    warn.mockRestore();
   });
 });
