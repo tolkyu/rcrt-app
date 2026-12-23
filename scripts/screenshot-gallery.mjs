@@ -2637,6 +2637,21 @@ groups2.push(
 
 const groups3 = [
   {
+    screen: 'Видалення вакансії: перевести на іншу вакансію',
+    role: 'Головний рекрутер',
+    roles: ['Головний рекрутер'],
+    states: [
+      ['move-missing', 'Вакансію ще не обрано'],
+      ['move-chosen', 'Обрано вакансію для всіх'],
+      ['move-per-application', 'Окремий вибір для кандидатури'],
+      ['move-no-target', 'Немає відкритої вакансії для переведення'],
+    ].map(([state, heading]) => ({
+      file: `303-head-recruiter-vacancy-delete-${state}`,
+      dir: 'phase-3',
+      heading,
+    })),
+  },
+  {
     screen: 'Картка кандидата: дії з заявкою',
     role: 'Рекрутер',
     roles: ['Рекрутер'],
