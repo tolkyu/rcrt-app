@@ -436,7 +436,7 @@ Caveats: S5 and S6 both add route folders and touch `openapi.json` and `messages
 
 ## 19. S14 — «На іншу вакансію» (STORY-ARCH-03-2; D152, D194 Q10, D196 Q-220)
 
-Design of 2026-12-22. It extends the shipped delete (`delete-preview`, `delete`); no new route, permission or table. Items marked **OQ** wait for the owner (§19.8).
+Design of 2026-12-22. It extends the shipped delete (`delete-preview`, `delete`); no new route, permission or table. Items marked **OQ** are decided in §19.8 (D199).
 
 ### 19.1 Event
 
@@ -547,7 +547,7 @@ On `VACANCY_NOT_OPEN` and the target 400s the dialog reloads the preview. No err
 | Plans, perf                | EXPLAIN of the targets query; one timed delete of 500 rows                                                                                                                                                                                                           |
 | E2E, Newman                | move all; per-application mix; no target; OpenAPI and Postman regenerated                                                                                                                                                                                            |
 
-### 19.8 Open questions for the owner
+### 19.8 Owner decisions (D199, 2026-12-22: every recommendation approved)
 
 | #    | Question                                                                                                                                                    | Recommendation                                                                                                           |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -571,9 +571,12 @@ On `VACANCY_NOT_OPEN` and the target 400s the dialog reloads the preview. No err
 
 ## 20. Errata
 
-| Slice | Spec line                                          | Change                                                                                                                                                                                                      |
-| ----- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S12   | §11 «Source (index)»: IDX-01/02/03 serve every arm | «Зафіксовано за вас» also reads closed (declined) applications, which the active-stage partial indexes do not hold; new index `application_tl_recorded_idx` (migration 0037)                                |
-| S12   | §10 `GET /me/tasks`: `application.read` only       | Arms are chosen per grant and scope kind (`server/authz/task-scope.ts`): a global grant (Admin) gives only the silent Team Lead arm; an own-scope grant never gives it; HR gets an empty list               |
-| S12   | UX §4: TL mobile buttons                           | Built: a tap reads the candidate card afresh, then opens the S8 dialog for that application and version; no S8 file changed. The dialog messages reach `/home` only for a viewer with the decision arm      |
-| S12   | UX §4: recruiter summary (2 lines, mobile only)    | Built: `recruiterSummary` (the `tlSummary` field, max 500 characters) on `TL_DECISION` rows only, read in the same statement and only for rows the Team Lead may decide; screening notes are never returned |
+| Slice | Spec line                                               | Change                                                                                                                                                                                                                                                              |
+| ----- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S12   | §11 «Source (index)»: IDX-01/02/03 serve every arm      | «Зафіксовано за вас» also reads closed (declined) applications, which the active-stage partial indexes do not hold; new index `application_tl_recorded_idx` (migration 0037)                                                                                        |
+| S12   | §10 `GET /me/tasks`: `application.read` only            | Arms are chosen per grant and scope kind (`server/authz/task-scope.ts`): a global grant (Admin) gives only the silent Team Lead arm; an own-scope grant never gives it; HR gets an empty list                                                                       |
+| S12   | UX §4: TL mobile buttons                                | Built: a tap reads the candidate card afresh, then opens the S8 dialog for that application and version; no S8 file changed. The dialog messages reach `/home` only for a viewer with the decision arm                                                              |
+| S12   | UX §4: recruiter summary (2 lines, mobile only)         | Built: `recruiterSummary` (the `tlSummary` field, max 500 characters) on `TL_DECISION` rows only, read in the same statement and only for rows the Team Lead may decide; screening notes are never returned                                                         |
+| S14   | §19.7 Newman «move all; per-application mix; no target» | A successful move needs vacancies, a candidate and an application from three Postman folders, and `Vacancies` runs before them. Newman covers the preview `moveTargets`, the MOVE contract refusal and a stale MOVE; moves are covered by integration and E2E tests |
+| S14   | §19.3 names `hasApplicationPastNew`                     | Renamed to `hasApplicationPastInWork`; `writeApplicationClose` no longer moves counters, the delete applies summed deltas (`applyStageDeltas`)                                                                                                                      |
+| S14   | §19.5 bound                                             | A body with more than 500 `applications` is refused with `VACANCY_DELETE_TOO_MANY` before any lock; 500 rows took about 1–2 s (move) and 3–4 s (pool) locally, so no `maxDuration` was added                                                                        |
