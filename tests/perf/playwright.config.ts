@@ -5,10 +5,16 @@ import { E2E_ORIGIN } from '../support/origins';
 export default defineConfig({
   testDir: '.',
   captureGitInfo: { commit: false, diff: false },
-  testMatch: [
-    'foundation.spec.ts',
-    'vacancy-forms.spec.ts',
-    'pipeline-screens.spec.ts',
+  projects: [
+    {
+      name: 'runtime',
+      testMatch: ['foundation.spec.ts', 'vacancy-forms.spec.ts'],
+    },
+    {
+      name: 'board-desktop',
+      testMatch: 'pipeline-screens.spec.ts',
+      grep: / desktop board /,
+    },
   ],
   workers: 1,
   retries: 0,
