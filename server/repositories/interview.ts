@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   PENDING_RESCHEDULE_STATUSES,
   type INTERVIEW_KINDS,
+  type INTERVIEW_RESULTS,
 } from '../../lib/interview-options';
 import type { DbExecutor } from '../db';
 import { interview, rescheduleRequest } from '../db/schema';
@@ -167,6 +168,78 @@ export async function restoreCancelledInterview(
         eq(interview.applicationId, change.applicationId),
         eq(interview.status, 'CANCELLED'),
         eq(interview.cancelledAt, change.cancelledAt),
+      ),
+    );
+}
+
+export async function findOpenTlInterview(
+  db: DbExecutor,
+  applicationId: string,
+) {
+  const [row] = await db
+    .select({
+      id: interview.id,
+      status: interview.status,
+      scheduledAt: interview.scheduledAt,
+      requestId: rescheduleRequest.id,
+      requestStatus: rescheduleRequest.status,
+    })
+    .from(interview)
+    .leftJoin(
+      rescheduleRequest,
+      and(
+        eq(rescheduleRequest.interviewId, interview.id),
+        inArray(rescheduleRequest.status, PENDING_RESCHEDULE_STATUSES),
+      ),
+    )
+    .where(
+      and(
+        eq(interview.applicationId, applicationId),
+        eq(interview.kind, 'TL_INTERVIEW'),
+        inArray(interview.status, ['SCHEDULED', 'RESCHEDULE_PENDING']),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+export async function completeTlInterview(
+  db: DbExecutor,
+  change: {
+    readonly id: string;
+    readonly result: (typeof INTERVIEW_RESULTS)[number];
+    readonly recordedBy: string;
+    readonly now: Date;
+  },
+) {
+  await db
+    .update(interview)
+    .set({
+      status: 'COMPLETED',
+      result: change.result,
+      resultRecordedBy: change.recordedBy,
+      completedAt: change.now,
+      updatedAt: change.now,
+    })
+    .where(
+      and(
+        eq(interview.id, change.id),
+        inArray(interview.status, ['SCHEDULED', 'RESCHEDULE_PENDING']),
+      ),
+    );
+}
+
+export async function closeRescheduleRequest(
+  db: DbExecutor,
+  change: { readonly id: string; readonly now: Date },
+) {
+  await db
+    .update(rescheduleRequest)
+    .set({ status: 'CANCELLED', closedReason: 'CLOSED', updatedAt: change.now })
+    .where(
+      and(
+        eq(rescheduleRequest.id, change.id),
+        inArray(rescheduleRequest.status, PENDING_RESCHEDULE_STATUSES),
       ),
     );
 }
