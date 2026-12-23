@@ -52,6 +52,24 @@ const originSchema = z.url().superRefine((value, context) => {
 
 export const appEnvSchema = z.enum(['local', 'test', 'preview', 'production']);
 
+export const headerBreakPattern = /[\p{Cc}\p{Zl}\p{Zp}]/u;
+export const headerAddressPattern = /^[^\s\p{Cc}@<>,;"]+@[^\s\p{Cc}@<>,;"]+$/u;
+
+export const companyNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .refine((value) => !headerBreakPattern.test(value))
+  .optional()
+  .catch(undefined);
+export const candidateEmailFromSchema = z
+  .string()
+  .trim()
+  .regex(headerAddressPattern)
+  .optional()
+  .catch(undefined);
+
 const schema = z.object({
   APP_ENV: appEnvSchema,
   APP_URL: originSchema,
@@ -66,6 +84,8 @@ const schema = z.object({
     .optional(),
   RESEND_API_KEY: z.string().min(10).optional(),
   MAILPIT_URL: originSchema.optional(),
+  COMPANY_NAME: companyNameSchema,
+  CANDIDATE_EMAIL_FROM: candidateEmailFromSchema,
   VERCEL_ENV: z.string().optional(),
   DATABASE_URL: databaseUrlSchema,
   LOG_LEVEL: z
@@ -99,7 +119,6 @@ const runtimeRequired = [
   'EMAIL_FROM',
 ] as const;
 
-/** Server boot contract: everything sign-in needs, and no local-only tool reachable from hosted builds. */
 export function parseRuntimeEnv(
   source: Record<string, string | undefined>,
   perfBuild = false,
@@ -112,12 +131,10 @@ export function parseRuntimeEnv(
   if (hosted && env.MAILPIT_URL) missing.push('MAILPIT_URL');
   if (missing.length)
     throw new Error(`Invalid environment variables: ${missing.join(', ')}`);
-  // DG-01: a perf build carries a test-token verifier and must never boot as a hosted environment.
   if (perfBuild && (hosted || env.VERCEL_ENV === 'production'))
     throw new Error(
       'Invalid environment variables: PERF_BUILD on a hosted environment',
     );
-  // APP_ENV=test lifts abuse caps (vacancy daily create limit); it must never boot on Vercel, where VERCEL is always set.
   if (env.APP_ENV === 'test' && (source.VERCEL || env.VERCEL_ENV))
     throw new Error(
       'Invalid environment variables: APP_ENV=test on a hosted environment',
@@ -155,7 +172,6 @@ export function parseMigrationDatabaseUrl(
   return result.data;
 }
 
-/** Seed and setup tooling must never target hosted data, even with a local APP_ENV. */
 export function assertLocalDatabase(
   source: Record<string, string | undefined>,
 ) {
@@ -199,7 +215,6 @@ export function parseLocalDatabaseTargets(
 
 const disposableEmail = '@(demo|fixture[.]test)$';
 
-/** A tunnel makes a hosted database look like loopback; real identities prove it is not disposable. */
 export async function assertDisposableLocalData(sql: Sql): Promise<void> {
   const [tables] = await sql<{ appUser: boolean; authUsers: boolean }[]>`
     select to_regclass('app.app_user') is not null as "appUser",
