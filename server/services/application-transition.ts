@@ -47,6 +47,7 @@ import { moveStageCount } from '../repositories/vacancy-stage-count';
 import { requestHash } from '../security/idempotency';
 import { toApplicationDto } from './shared/application-dto';
 import { consumeCandidateWriteLimit } from './shared/candidate-write';
+import { stageAddressees } from './shared/addressees';
 import { releasedPlan } from './shared/pipeline-release';
 import { lockAuthors } from './shared/lock-authors';
 
@@ -255,7 +256,18 @@ export async function applyTransition<
       ...(window === undefined ? {} : { window }),
     };
     const stageChanged = to !== locked.stage;
-    if (stageChanged)
+    if (stageChanged) {
+      const recipients = await stageAddressees(tx, {
+        via: definition.via,
+        from: locked.stage,
+        to,
+        verticalId: locked.verticalId,
+        actorId: ctx.auth.userId,
+        ownerId: locked.ownerId,
+        teamLeadId: locked.teamLeadId,
+        submittedToId: vacancy.teamLeadId,
+        onBehalf: onBehalf ?? false,
+      });
       await appendEvent(tx, ctx, {
         type: 'application.stage_changed',
         subjectType: 'application',
@@ -264,9 +276,10 @@ export async function applyTransition<
         vacancyId: locked.vacancyId,
         candidateId: locked.candidateId,
         applicationId: locked.id,
-        payload: { from: locked.stage, to, ...facts },
+        payload: { from: locked.stage, to, ...facts, ...recipients },
         pii: comment ? { comment } : null,
       });
+    }
     await definition.afterWrite?.(tx, ctx, step);
     const audit = stageChanged
       ? ({ action: 'application.stage_changed' } as const)

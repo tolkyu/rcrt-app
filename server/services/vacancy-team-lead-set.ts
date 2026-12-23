@@ -85,6 +85,10 @@ export async function setVacancyTeamLead(
     );
     if (!applied) throw new ConflictError('STALE_STATE');
     await emitVacancyChange(tx, freshCtx, id, { verticalId }, 'updated');
+    const recipients =
+      body.teamLeadId === null || body.teamLeadId === authors.auth.userId
+        ? {}
+        : { recipientUserIds: [body.teamLeadId] };
     if (row.teamLeadId !== null)
       await appendEvent(tx, freshCtx, {
         type: 'vacancy.team_lead_changed',
@@ -96,6 +100,7 @@ export async function setVacancyTeamLead(
           from: row.teamLeadId,
           to: body.teamLeadId,
           by: authors.auth.userId,
+          ...recipients,
         },
       });
     else if (body.teamLeadId !== null)
@@ -105,7 +110,11 @@ export async function setVacancyTeamLead(
         subjectId: id,
         verticalId,
         vacancyId: id,
-        payload: { teamLeadId: body.teamLeadId, by: authors.auth.userId },
+        payload: {
+          teamLeadId: body.teamLeadId,
+          by: authors.auth.userId,
+          ...recipients,
+        },
       });
     await writeAudit(tx, freshCtx, {
       action:

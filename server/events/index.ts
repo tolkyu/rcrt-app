@@ -33,6 +33,8 @@ const settingField = z.enum([
   'retentionRejectedMonths',
 ]);
 const empty = z.object({}).strict();
+const addressed = { recipientUserIds: z.array(id).min(1).max(500).optional() };
+const addressedOnly = z.object(addressed).strict();
 const vacancyStatus = z.enum(VACANCY_STATUSES);
 const vacancyPriority = z.enum(VACANCY_PRIORITIES);
 export const VACANCY_EDIT_FIELDS = [
@@ -68,9 +70,11 @@ const screeningInterview = z
 const PIPELINE_EVENT_PAYLOADS = {
   'interview.scheduled': screeningInterview,
   'interview.completed': screeningInterview,
-  'application.tl_accepted': z.object({ onBehalf: z.boolean() }).strict(),
-  'application.handed_over': empty,
-  'application.handover_revoked': empty,
+  'application.tl_accepted': z
+    .object({ onBehalf: z.boolean(), ...addressed })
+    .strict(),
+  'application.handed_over': addressedOnly,
+  'application.handover_revoked': addressedOnly,
 } as const satisfies Record<string, z.ZodType<Record<string, unknown>>>;
 
 export const EVENT_PAYLOADS = {
@@ -126,7 +130,7 @@ export const EVENT_PAYLOADS = {
     .strict(),
   'vacancy.recruiter_unassigned': z.object({ userId: id, by: id }).strict(),
   'vacancy.team_lead_changed': z
-    .object({ from: id, to: id.nullable(), by: id })
+    .object({ from: id, to: id.nullable(), by: id, ...addressed })
     .strict(),
   'application.vacancy_changed': z
     .object({ fromVacancyId: id, toVacancyId: id })
@@ -135,7 +139,9 @@ export const EVENT_PAYLOADS = {
   'application.team_lead_changed': z
     .object({ from: id.nullable(), to: id, by: id })
     .strict(),
-  'vacancy.team_lead_assigned': z.object({ teamLeadId: id, by: id }).strict(),
+  'vacancy.team_lead_assigned': z
+    .object({ teamLeadId: id, by: id, ...addressed })
+    .strict(),
   'vacancy.updated': z
     .object({ fields: z.array(z.enum(VACANCY_EDIT_FIELDS)).min(1) })
     .strict(),
@@ -180,6 +186,7 @@ export const EVENT_PAYLOADS = {
       via: z.enum(STAGE_CHANGE_VIA).optional(),
       onBehalf: z.boolean().optional(),
       window: z.enum(['5S', '7D']).optional(),
+      ...addressed,
     })
     .strict()
     .refine((value) => value.from !== value.to),

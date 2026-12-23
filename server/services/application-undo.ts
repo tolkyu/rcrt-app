@@ -24,6 +24,7 @@ import {
   tlDecisionWhere,
 } from './application-tl-decision';
 import { applyTransition } from './application-transition';
+import { handedOverAddressees } from './shared/addressees';
 
 export const undoApplicationClose = (
   ctx: RequestContext,
@@ -127,7 +128,7 @@ export const undoApplicationClose = (
           vacancyId: locked.vacancyId,
           candidateId: locked.candidateId,
           applicationId: locked.id,
-          payload: {},
+          payload: await handedOverAddressees(tx, locked.id),
         });
     },
   });

@@ -8,6 +8,7 @@ import {
   touchCandidateActivity,
 } from '../../repositories/application';
 import { cancelOpenScreening } from '../../repositories/interview';
+import { stageAddressees } from './addressees';
 
 export interface ApplicationClose {
   readonly id: string;
@@ -42,6 +43,17 @@ export async function writeApplicationClose(
       applicationId: closed.id,
       now: close.now,
     });
+  const recipients = await stageAddressees(tx, {
+    via: null,
+    from: close.fromStage,
+    to: close.stage,
+    verticalId: closed.verticalId,
+    actorId: ctx.auth.userId,
+    ownerId: closed.ownerId,
+    teamLeadId: null,
+    submittedToId: null,
+    onBehalf: false,
+  });
   await appendEvent(tx, ctx, {
     type: 'application.stage_changed',
     subjectType: 'application',
@@ -54,6 +66,7 @@ export async function writeApplicationClose(
       from: close.fromStage,
       to: close.stage,
       ...(close.reasonCode ? { reasonCode: close.reasonCode } : {}),
+      ...recipients,
     },
     pii: close.comment ? { comment: close.comment } : null,
   });
