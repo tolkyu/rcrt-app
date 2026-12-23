@@ -9,17 +9,12 @@
 - Reconnect refetches; a renewed token keeps the subscription. One local 17 minute run of `startChangeFeed` outside the browser: events arrived 150 s after the first token expired; a client without renewal was closed with `Token has expired`. Sign-out closes the socket of the signing-out tab; another open tab still receives ids and its refetch answers 401 (accepted limit, ADR-007 errata).
 - Fixed: a row menu (desktop) or sheet (phone) stays closed when its actions disappear and return. Candidate merge emits one `application` change per moved application in its transaction.
 - Limits: a change between page render and the first channel join is missed; what a second tab shows after sign-out is not checked.
-- Writers that emit no change row, so another user's open page stays old until focus, navigation or reload:
+- Since `tolkyu/p3-live-writers` candidate writers (merge included) and vacancy writers emit change rows (topics and keys: ADR-007 errata 2026-12-23). Still uncovered:
 
-| Writers                                                                          | Stale for other users                                                         |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| candidate create, edit, former-employee flag set and clear, delete, transfer     | candidate list and card                                                       |
-| candidate merge of a candidate without applications (moved applications do emit) | candidate list and card                                                       |
-| candidate file and CV complete and remove, photo                                 | files, CV and photo on the card                                               |
-| vacancy request, create, clone, draft edit, publish, cancel, delete              | vacancy list, draft counter, vacancy page                                     |
-| published vacancy edit, content, status, urgency, Team Lead change               | vacancy list and page (application rows are sent only for moved applications) |
-| vacancy claim, assign, unassign recruiter                                        | vacancy list and page, recruiter's own vacancies                              |
-| vacancy delete (only the closed applications emit)                               | vacancy without active applications stays listed                              |
+| Gap                                                               | Stale for other users                                                                                            |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| vacancy delete (only the closed applications emit; waits for S14) | vacancy without active applications stays listed                                                                 |
+| former-employee and merge dialogs open when the candidate changes | the dialog closes into the stale state and drops typed input; keeping it needs a redesign of the dialog lifetime |
 
 ## Phase 3.1 S12: «Мої задачі» - 2026-12-22
 
