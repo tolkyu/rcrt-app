@@ -39,6 +39,9 @@ export const STAGE_CHANGE_VIA = [
   'TL_DECLINE',
   'MOVE_BACK',
   'UNDO_REJECT',
+  'SCHEDULE_TL_INTERVIEW',
+  'TL_INTERVIEW_PASS',
+  'TL_INTERVIEW_REJECT',
 ] as const;
 
 export const BLOCK_TEXT = {

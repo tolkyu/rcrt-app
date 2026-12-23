@@ -51,6 +51,14 @@ const sentences = [
   ['application.vacancy_changed', 'Переведено на іншу вакансію'],
   ['application.handed_over', 'Відмову тімліда передано далі'],
   ['application.handover_revoked', 'Передачу відмови скасовано'],
+  ['interview.updated', 'Час співбесіди змінено'],
+  ['interview.result_recorded', 'Співбесіду проведено'],
+  ['interview.reschedule_requested', 'Запит на перенесення'],
+  ['interview.reschedule_escalated', 'Тімлід повторно переносить співбесіду'],
+  ['interview.no_show', 'Подія кандидата'],
+  ['candidate_email.sent', 'Запрошення надіслано'],
+  ['candidate_email.failed', 'Лист не надіслано'],
+  ['candidate_email.sent_manually', 'Надіслано вручну'],
 ] satisfies readonly (readonly [HistoryEventType, string])[];
 
 describe('projected history sentences with real Ukrainian translations', () => {
@@ -304,5 +312,63 @@ describe('actor labels and read-only card copy', () => {
         .size,
     ).toBe(3);
     expect(t('card.unavailable')).toBe('Кандидат недоступний');
+  });
+});
+
+describe('interview history sentences [PIPE-08, RESCH-04, D200]', () => {
+  const at = '2027-01-12T13:00:00.000Z';
+  it.each([
+    [
+      'interview.scheduled',
+      { kind: 'TL_INTERVIEW', scheduledAt: at },
+      'Співбесіду призначено на 12.01.2027, 15:00',
+    ],
+    ['interview.scheduled', { kind: 'SCREENING' }, 'Заплановано скринінг'],
+    [
+      'interview.result_recorded',
+      { result: 'PASS', onBehalf: false },
+      'Співбесіду пройдено',
+    ],
+    [
+      'interview.result_recorded',
+      { result: 'REJECT', onBehalf: true },
+      'Співбесіду не пройдено від імені тімліда',
+    ],
+    ['interview.no_show', { who: 'CANDIDATE' }, 'Кандидат не зʼявився'],
+    ['interview.no_show', { who: 'TL' }, 'Тімлід не зʼявився'],
+    [
+      'candidate_email.sent',
+      { type: 'TL_REMINDER_1H' },
+      'Нагадування надіслано',
+    ],
+  ] as const)('%s %j', (type, data, text) => {
+    expect(describeHistoryEvent(event(type, data), t)).toBe(text);
+  });
+
+  it.each(['SCHEDULE_TL_INTERVIEW', 'TL_INTERVIEW_PASS'] as const)(
+    'a %s stage row stays the plain stage change',
+    (via) => {
+      expect(
+        describeHistoryEvent(
+          event('application.stage_changed', {
+            from: 'TL_INTERVIEW',
+            to: 'POLYGRAPH',
+            via,
+          }),
+          t,
+        ),
+      ).toBe('Змінено етап: Співбесіда → Поліграф');
+    },
+  );
+
+  it('never carries the Team Lead feedback or ids', () => {
+    const parsed = event('interview.result_recorded', {
+      result: 'REJECT',
+      onBehalf: false,
+      interviewId: 'x',
+      feedback: 'private',
+    });
+    expect(JSON.stringify(parsed)).not.toContain('private');
+    expect(JSON.stringify(parsed)).not.toContain('interviewId');
   });
 });

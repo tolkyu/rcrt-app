@@ -131,6 +131,22 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 
 ⁴ Recruiter needs `candidate.read` on the candidate and `vacancy.read` on the target vacancy (submit-to-position: the routing group's vertical). T01 owner (ADR-021 decision 12, D148): candidate sourcer if active and REC/HREC in the candidate's vertical, else `candidate.owner_id` if eligible, else the actor picks an eligible REC/HREC (`OWNER_NOT_ELIGIBLE` otherwise).
 ᵇ Story CAND-03-4 (ADR-021 B-5): for every application **write** with Recruiter `own`, the scope is the application owner only (`a.owner_id = :me`); the sourcer keeps read access. Write checks run in the ADR-021 order: no grant 403 → scoped read 404 → `can(write)` 403 → body 400 → guards 409 → scoped CAS (0 rows: read-scope re-read → 404 / 409).
+**Part 3.2 actions (ADR-025 §6, D200).** Order of refusal on a write: no `application.read` → 404; no grant for the action → 403; application out of read scope → 404; readable but not writable → 403. HR and Head HR therefore get 403 for actions they never hold and 404 for `application.reject.hr` before «Поліграф».
+
+| Action                                                             | Permission                                                                                 | From stage                        |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | --------------------------------- |
+| Schedule                                                           | `application.move.tl_interview`                                                            | SUBMITTED_TO_TL                   |
+| Change screening call; change interview; confirm, counter; no-show | `application.interview.manage`                                                             | IN_WORK; TL_INTERVIEW             |
+| Manual mark, ready text, resend                                    | `application.interview.manage`                                                             | any with a letter                 |
+| Request another time; accept a counter-proposal                    | `application.interview.reschedule_request`                                                 | TL_INTERVIEW                      |
+| «Пройдено» / «Не пройдено»                                         | `application.move.polygraph` / `application.interview.reject`                              | TL_INTERVIEW                      |
+| Reject; move back                                                  | `.reject.recruiting`, `.move_back.recruiting`; at «Поліграф» `.reject.hr`, `.move_back.hr` | TL_INTERVIEW, POLYGRAPH           |
+| Withdraw; undo reject                                              | `application.withdraw`; `application.reject.undo`                                          | TL_INTERVIEW, POLYGRAPH; REJECTED |
+| Calendar, `.ics`                                                   | `application.read`                                                                         | —                                 |
+
+- Every write code has the same scoped predicate as `can()` (`applicationWriteWhere`); Recruiter `own` is the owner only.
+- `candidate_email.*` and `interview.*` events are history rows of the application only; they need `application.read` on it. The Team Lead feedback and the reschedule comment live in the purgeable side row and are never in the history feed (D200-14).
+
 Interview/polygraph/offer/probation sub-objects are always read through `application.read` (calendar = interviews and polygraphs of readable applications).
 
 ### 2.4 Bonuses
