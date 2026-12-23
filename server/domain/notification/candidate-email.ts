@@ -1,7 +1,8 @@
-import type {
-  CandidateEmailType,
-  INTERVIEW_KINDS,
-  INTERVIEW_STATUSES,
+import {
+  DELIVERY_ATTEMPTS_MAX,
+  type CandidateEmailType,
+  type INTERVIEW_KINDS,
+  type INTERVIEW_STATUSES,
 } from '../../../lib/interview-options';
 import type { VacancyStatus } from '../../authz/types';
 import { vacancyPolicy } from '../pipeline/vacancy-policy';
@@ -101,7 +102,7 @@ export function sendDecision(
 }
 
 export function retryAt(attempts: number, now: Date): Date | null {
-  if (attempts > RETRY_DELAYS_MINUTES.length) return null;
+  if (attempts >= DELIVERY_ATTEMPTS_MAX) return null;
   const minutes = RETRY_DELAYS_MINUTES[Math.max(attempts, 1) - 1]!;
   return new Date(now.getTime() + minutes * MINUTE);
 }

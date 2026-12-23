@@ -4,12 +4,9 @@ import { demoTotpCode, magicLinkTokenHash } from '../support/demo-auth';
 const STORAGE_KEY = /^sb-[A-Za-z0-9_-]+-auth-token$/;
 
 export interface ApiSession {
-  /** Access token before the TOTP step (aal1); equals `token` for users without TOTP. */
   readonly aal1Token: string;
   readonly token: string;
-  /** Cookie header of the session, for routes bound to the cookie session (logout). */
   readonly cookie: string;
-  /** Logs out; resolves `true` only if every token of the session is rejected afterwards. */
   readonly close: () => Promise<boolean>;
 }
 
@@ -32,6 +29,8 @@ const cookieHeader = (jar: Map<string, string>) =>
 
 const problemCodes = new Set([
   'MFA_CODE_INVALID',
+  'AUTH_RATE_LIMITED',
+  'AUTH_UNAVAILABLE',
   'VALIDATION_FAILED',
   'UNAUTHENTICATED',
   'SESSION_EXPIRED',
@@ -104,10 +103,6 @@ async function accessToken(jar: Map<string, string>): Promise<string> {
   return token;
 }
 
-/**
- * Signs in through the app's own confirm (and TOTP verify) endpoints so the app session row exists
- * and aal2 is app-verified; the access token from the session cookie is then used as a Bearer token.
- */
 export async function signInForApi(
   origin: string,
   email: string,
@@ -162,7 +157,6 @@ export async function signInForApi(
   };
 
   const tokenHash = await magicLinkTokenHash(email);
-  // Local and CI requests share one unknown-IP sign-in window with the E2E run before; wait it out once, as a real client would.
   try {
     await call('POST', '/auth/confirm', { token_hash: tokenHash });
   } catch (error) {

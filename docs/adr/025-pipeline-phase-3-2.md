@@ -116,19 +116,20 @@ After a restore, `schedule_revision + 1`, future reminders are re-enqueued, no n
 
 ### 5.1 `interview`
 
-| Change                          | Definition                                                                                                                                 |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Column                          | `schedule_revision integer NOT NULL DEFAULT 1`, CHECK `interview_revision_chk` (`> 0`); +1 only on a change of time or link and on restore |
-| CHECK `interview_tl_result_chk` | `kind <> 'TL_INTERVIEW' OR status <> 'COMPLETED' OR result IS NOT NULL` (count violating rows first)                                       |
-| Index `interview_calendar_idx`  | `(scheduled_at, id) WHERE status <> 'CANCELLED'`                                                                                           |
-| Grant                           | UPDATE (`schedule_revision`) to `app_rw`                                                                                                   |
+| Change                               | Definition                                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Column                               | `schedule_revision integer NOT NULL DEFAULT 1`, CHECK `interview_revision_chk` (`> 0`); +1 only on a change of time or link and on restore |
+| CHECK `interview_tl_result_chk`      | `kind <> 'TL_INTERVIEW' OR status <> 'COMPLETED' OR result IS NOT NULL` (count violating rows first)                                       |
+| Index `interview_calendar_idx`       | `(scheduled_at, id) WHERE status <> 'CANCELLED'`                                                                                           |
+| Grant                                | UPDATE (`schedule_revision`) to `app_rw`                                                                                                   |
+| Unique `interview_id_application_uq` | `(id, application_id)`, target of the composite FK of §5.2                                                                                 |
 
 ### 5.2 `reschedule_request` (new, one row per Team Lead request)
 
 | Column                     | Type                           | Null | Default               |
 | -------------------------- | ------------------------------ | ---- | --------------------- |
 | `id`                       | uuid PK                        | no   | `gen_random_uuid()`   |
-| `interview_id`             | uuid FK `interview` RESTRICT   | no   |                       |
+| `interview_id`             | uuid, composite FK below       | no   |                       |
 | `application_id`           | uuid FK `application` RESTRICT | no   |                       |
 | `requested_by`             | uuid FK `app_user` RESTRICT    | no   |                       |
 | `status`                   | text                           | no   | `'PENDING_RECRUITER'` |
@@ -140,16 +141,17 @@ After a restore, `schedule_revision + 1`, future reminders are re-enqueued, no n
 | `closed_reason`            | text                           | yes  |                       |
 | `created_at`, `updated_at` | timestamptz                    | no   | `now()`               |
 
-| Constraint                             | Rule                                                                                                                 |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `reschedule_status_chk`                | `PENDING_RECRUITER`, `PENDING_TL`, `CONFIRMED`, `CANCELLED`                                                          |
-| `reschedule_slots_chk`, `_counter_chk` | `CASE WHEN jsonb_typeof(x) = 'array' THEN jsonb_array_length(x) BETWEEN 1 AND 3 ELSE false END`; counter may be null |
-| `reschedule_pending_tl_chk`            | `status <> 'PENDING_TL' OR counter_slots IS NOT NULL`                                                                |
-| `reschedule_confirmed_chk`             | `(status = 'CONFIRMED') = (confirmed_slot_at IS NOT NULL)`                                                           |
-| `reschedule_closed_chk`                | `(status = 'CANCELLED') = (closed_reason IS NOT NULL)`; reasons `SUPERSEDED`, `TIME_CHANGED`, `NO_SHOW`, `CLOSED`    |
-| `reschedule_pending_uq`                | unique `(interview_id) WHERE status IN ('PENDING_RECRUITER','PENDING_TL')`                                           |
-| `reschedule_pending_idx`               | `(application_id) WHERE status IN ('PENDING_RECRUITER','PENDING_TL')`                                                |
-| `reschedule_application_idx`           | `(application_id, created_at)`                                                                                       |
+| Constraint                                    | Rule                                                                                                                                |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `reschedule_request_interview_application_fk` | `(interview_id, application_id)` → `interview (id, application_id)` RESTRICT: a request belongs to the application of its interview |
+| `reschedule_status_chk`                       | `PENDING_RECRUITER`, `PENDING_TL`, `CONFIRMED`, `CANCELLED`                                                                         |
+| `reschedule_slots_chk`, `_counter_chk`        | `CASE WHEN jsonb_typeof(x) = 'array' THEN jsonb_array_length(x) BETWEEN 1 AND 3 ELSE false END`; counter may be null                |
+| `reschedule_pending_tl_chk`                   | `status <> 'PENDING_TL' OR counter_slots IS NOT NULL`                                                                               |
+| `reschedule_confirmed_chk`                    | `(status = 'CONFIRMED') = (confirmed_slot_at IS NOT NULL)`                                                                          |
+| `reschedule_closed_chk`                       | `(status = 'CANCELLED') = (closed_reason IS NOT NULL)`; reasons `SUPERSEDED`, `TIME_CHANGED`, `NO_SHOW`, `CLOSED`                   |
+| `reschedule_pending_uq`                       | unique `(interview_id) WHERE status IN ('PENDING_RECRUITER','PENDING_TL')`                                                          |
+| `reschedule_pending_idx`                      | `(application_id) WHERE status IN ('PENDING_RECRUITER','PENDING_TL')`                                                               |
+| `reschedule_application_idx`                  | `(application_id, created_at)`                                                                                                      |
 
 Comments live in `entity_event_pii`. Grants: SELECT, INSERT, UPDATE on `status, counter_slots, confirmed_slot_at, answered_by, answered_at, closed_reason, updated_at`.
 
@@ -249,11 +251,25 @@ No letter at «Передати тімліду» (unsent screening letters are c
 | Enqueue             | In the business transaction. `dedupe_key = candidate:{type}:{interviewId}:{revision}`, manual resend adds `:r{n}`                                                                                                                                                                                                                |
 | First attempt       | `after()` once committed; the same call also drains other due rows (small batch)                                                                                                                                                                                                                                                 |
 | Retry               | Dispatcher claims ≤ 50 due rows `FOR UPDATE SKIP LOCKED`, sets a 2-minute lease in `next_attempt_at`, `attempts + 1`, commits, sends one by one, records. Backoff; `FAILED` after 8. Delays after attempts 1–7: 1, 5, 15, 60, 180, 360, 720 min (22 h 21 min in total, inside the 24 h window of the provider `Idempotency-Key`) |
-| Quota or rate error | Postpone without spending an attempt                                                                                                                                                                                                                                                                                             |
+| Quota or rate error | Postpone without spending an attempt. `MISCONFIGURED` (401, 403): same, the letter keeps its attempts and operators get a warning (E2a)                                                                                                                                                                                          |
 | Provider dedupe     | `Idempotency-Key` = delivery id                                                                                                                                                                                                                                                                                                  |
 | Failure on the card | «Лист не надіслано» + «Надіслати повторно» (also for `SKIPPED` and, once sendable, `MANUAL_REQUIRED`)                                                                                                                                                                                                                            |
 | Manual mark         | Admin, Head Recruiter, owner; invite or change row only, reminders have no manual mark; date from the Kyiv day the row was created to today; a new revision needs a new mark                                                                                                                                                     |
 | Record              | `candidate_email.{sent,failed,sent_manually}` in the timeline                                                                                                                                                                                                                                                                    |
+
+### 7.3.1 Notes for E1b and E2a
+
+| For | Rule                                                                                                                                                                                                                               |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E2a | The same key with a changed body gives 409 `invalid_idempotent_request` within 24 h (resend.com/docs/api-reference/errors). Keep the payload stable between retries, `.ics` `DTSTAMP` included, or change the key with the content |
+| E2a | An attempt with an unknown result (timeout, network error, that 409) is not shown as surely unsent                                                                                                                                 |
+| E2a | The backoff over all attempts stays inside 24 h                                                                                                                                                                                    |
+| E2a | Default rate limit: 10 requests per second per team; the response carries `retry-after`                                                                                                                                            |
+| E2a | Reply-to is required: the current responsible recruiter at send time, no fallback to `EMAIL_FROM`                                                                                                                                  |
+| E2a | `createEmailSender` may throw; the dispatcher catches it and loses no rows                                                                                                                                                         |
+| E2a | `candidateLetter` takes `issuedAt` (the `.ics` `DTSTAMP`): pass the delivery row's `created_at`, so retries are byte-identical                                                                                                     |
+| E1b | Attachment names carry no candidate data                                                                                                                                                                                           |
+| E1b | Escape the candidate name in HTML and in `.ics`                                                                                                                                                                                    |
 
 ### 7.4 Send-time guard (otherwise `SKIPPED`, `reason_code`)
 
@@ -500,7 +516,12 @@ export type SendResult =
   | {
       readonly ok: false;
       readonly errorCode:
-        'QUOTA' | 'RATE_LIMITED' | 'REJECTED' | 'TIMEOUT' | 'UNAVAILABLE';
+        | 'QUOTA'
+        | 'RATE_LIMITED'
+        | 'MISCONFIGURED'
+        | 'REJECTED'
+        | 'TIMEOUT'
+        | 'UNAVAILABLE';
       readonly retryable: boolean;
     };
 export declare function createEmailSender(
@@ -514,7 +535,8 @@ export declare function candidateEmailConfig(
 ```
 
 - `sendEmail` stays boolean, so login-mail callers do not change.
-- Env (both optional, never a boot failure): `COMPANY_NAME` (trimmed, 1–100), `CANDIDATE_EMAIL_FROM` (address). Add to `lib/env.ts` and `.env.example`.
+- `MISCONFIGURED` (401, 403) is retryable: a configuration fault, not a bad letter. E2a: it does not use up the letter's attempts, and operators get a warning.
+- Env (both optional, never a boot failure): `COMPANY_NAME` (trimmed, 1–100), `CANDIDATE_EMAIL_FROM` (`z.email()`). The name refuses invisible and bidi characters (`lib/visible-text.ts`); a non-blank rejected value is logged at boot by variable name only. Add to `lib/env.ts` and `.env.example`.
 - Also add `server/services/notification/types.ts` (`NotificationChannel`, envelope and outcome types of `architecture.md` §6).
 - Files: `server/integrations/email/transport.ts`, `lib/env.ts`, `.env.example`, the types file, unit tests (both providers, attachments, reply-to, error mapping, no address in logs).
 

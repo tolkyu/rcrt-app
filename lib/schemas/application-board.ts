@@ -3,10 +3,11 @@ import {
   ACTIVE_APPLICATION_STAGES,
   APPLICATION_STAGES,
 } from '../candidate-options';
+import { BOARD_COUNT_CAP, BOARD_PAGE_SIZE } from '../application-board-options';
+import { blockedActionSchema } from './candidate-card';
 import { BOARD_ACTIONS } from '../application-actions';
 
-export const BOARD_PAGE_SIZE = 20;
-export const BOARD_COUNT_CAP = 1000;
+export { BOARD_COUNT_CAP, BOARD_PAGE_SIZE };
 export const boardStageSchema = z.enum(ACTIVE_APPLICATION_STAGES);
 export const boardQuerySchema = z.strictObject({
   verticalId: z.uuid(),
@@ -45,6 +46,9 @@ export const boardCardSchema = z.strictObject({
   stageEnteredAt: z.iso.datetime(),
   tlDecision: z.enum(['PENDING', 'ACCEPTED']).nullable(),
   isOwner: z.boolean(),
+  teamLeadName: z.string().nullable(),
+  screeningAt: z.iso.datetime().nullable(),
+  blocked: z.array(blockedActionSchema),
   actions: z.array(
     z.strictObject({
       action: z.enum(BOARD_ACTIONS),

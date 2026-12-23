@@ -22,13 +22,14 @@ import { vacancyPolicy } from './vacancy-policy';
 import type {
   INTERVIEW_KINDS,
   INTERVIEW_STATUSES,
+  PENDING_RESCHEDULE_STATUSES,
 } from '../../../lib/interview-options';
 
 export interface InterviewFacts {
   readonly kind: (typeof INTERVIEW_KINDS)[number];
   readonly status: (typeof INTERVIEW_STATUSES)[number];
   readonly scheduledAt: Date;
-  readonly pending: 'PENDING_RECRUITER' | 'PENDING_TL' | null;
+  readonly pending: (typeof PENDING_RESCHEDULE_STATUSES)[number] | null;
 }
 
 type SlotAction =

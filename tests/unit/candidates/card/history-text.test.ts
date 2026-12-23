@@ -48,6 +48,7 @@ const sentences = [
   ['interview.completed', 'Співбесіду проведено'],
   ['application.tl_accepted', 'Тімлід прийняв кандидата'],
   ['application.team_lead_changed', 'Тімліда змінено'],
+  ['application.vacancy_changed', 'Переведено на іншу вакансію'],
   ['application.handed_over', 'Відмову тімліда передано далі'],
   ['application.handover_revoked', 'Передачу відмови скасовано'],
 ] satisfies readonly (readonly [HistoryEventType, string])[];

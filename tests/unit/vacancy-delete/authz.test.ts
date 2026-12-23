@@ -9,7 +9,7 @@ import {
   type DeletableVacancy,
 } from '@/server/authz/vacancy-delete';
 import * as schema from '@/server/db/schema';
-import { hasApplicationPastNew } from '@/server/repositories/vacancy-delete';
+import { hasApplicationPastInWork } from '@/server/repositories/vacancy-delete';
 
 const vertical = 'v1' as VerticalId;
 const me = 'u1' as UserId;
@@ -46,7 +46,7 @@ describe('vacancy delete authorization [D13, D65, authz-matrix ownN]', () => {
       },
     });
     await expect(
-      hasApplicationPastNew(db, '10000000-0000-4000-8000-000000000001'),
+      hasApplicationPastInWork(db, '10000000-0000-4000-8000-000000000001'),
     ).rejects.toThrow();
     expect(queries).toHaveLength(1);
     expect(queries[0]).toContain('"deleted_at" is null');

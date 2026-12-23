@@ -14,3 +14,6 @@ pm.test('the system reason is not offered', () => {
   pm.expect(codes).to.not.include('VACANCY_DELETED');
   pm.expect(codes).to.include('OTHER');
 });
+pm.test('the preview lists the move targets', () => {
+  pm.expect(preview.moveTargets).to.be.an('array');
+});

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { Sql, TransactionSql } from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
 import { migrateDatabase } from '../../server/db/migrate';
 import { seedDemoCandidates } from '../../server/db/seed/candidates';
 import { seedDemo } from '../../server/db/seed/index';
@@ -28,6 +29,7 @@ const APPLICATION_UPDATE_COLUMNS = [
   'submitted_at',
 ];
 const ROLLBACK = [
+  'DROP TABLE app.reschedule_request, app.notification_delivery',
   'DROP TABLE app.interview',
   'DROP INDEX app.application_board_vertical_idx, app.application_board_owner_idx, app.application_board_sourcer_idx, app.application_board_team_lead_idx',
   `ALTER TABLE app.application DROP COLUMN tl_decided_by, DROP COLUMN tl_rejected_at,
@@ -417,7 +419,6 @@ describe('grants and row-level security [VIS-01, DG-17]', () => {
       'routed',
       'source_type',
       'vertical_id',
-      'vacancy_id',
       'created_at',
       'deleted_at',
     ])
@@ -495,7 +496,7 @@ describe('board and finalizer indexes [IDX-01, IDX-02, IDX-03, IDX-51]', () => {
 describe('seeded pipeline states [D142]', () => {
   it('gives every screened, non-routed application exactly one screening interview', async () => {
     const wrong = await db.admin`select a.id from app.application a
-      left join app.interview i on i.application_id = a.id
+      left join app.interview i on i.application_id = a.id and i.kind = 'SCREENING'
       group by a.id, a.source_type, a.max_stage_reached
       having count(i.id) <> case
         when a.source_type = 'ROUTED' or a.max_stage_reached < 2
@@ -508,6 +509,7 @@ describe('seeded pipeline states [D142]', () => {
       await db.admin`select a.stage, i.status, (i.meet_url is not null) as has_meet,
       (a.closed_at is not null) as closed, a.max_stage_reached
       from app.interview i join app.application a on a.id = i.application_id
+      where i.kind = 'SCREENING'
       group by 1, 2, 3, 4, 5 order by 1, 2`;
     expect(rows.length).toBeGreaterThan(3);
     for (const r of rows) {
@@ -521,9 +523,34 @@ describe('seeded pipeline states [D142]', () => {
     const [meet] =
       await db.admin`select count(*) filter (where meet_url is null)::int as without,
       count(*) filter (where meet_url is not null)::int as with
-      from app.interview where status = 'SCHEDULED'`;
+      from app.interview where status = 'SCHEDULED' and kind = 'SCREENING'`;
     expect(meet!.without).toBeGreaterThan(0);
     expect(meet!.with).toBeGreaterThan(0);
+  });
+
+  it('gives every application that reached the Team Lead interview one matching row', async () => {
+    const wrong = await db.admin`select a.id, a.stage, i.status, i.result
+      from app.application a
+      left join app.interview i on i.application_id = a.id and i.kind = 'TL_INTERVIEW'
+      where (a.max_stage_reached >= 4) <> (i.id is not null)
+        or (a.stage = 'TL_INTERVIEW' and (i.status <> 'SCHEDULED' or i.scheduled_at <= ${FIXED_CLOCK_ISO}))
+        or (i.id is not null and i.interviewer_id is distinct from a.team_lead_id)
+        or (a.stage in ('POLYGRAPH', 'OFFER', 'PROBATION', 'PROBATION_PASSED', 'PROBATION_FAILED')
+          and (i.status <> 'COMPLETED' or i.result <> 'PASS'))
+        or (a.closed_from_stage = 'TL_INTERVIEW' and i.status <> case
+          when a.closed_reason_code = 'TL_INTERVIEW_FAILED' then 'COMPLETED' else 'CANCELLED' end)
+        or (a.closed_reason_code = 'TL_INTERVIEW_FAILED' and i.result is distinct from 'REJECT')`;
+    expect(wrong).toEqual([]);
+    const states =
+      await db.admin`select distinct status, result from app.interview
+      where kind = 'TL_INTERVIEW' order by 1, 2`;
+    expect(states.map((r) => [r.status, r.result])).toEqual(
+      expect.arrayContaining([
+        ['COMPLETED', 'PASS'],
+        ['COMPLETED', 'REJECT'],
+        ['SCHEDULED', null],
+      ]),
+    );
   });
 
   it('puts the reminder dates on waiting applications only, on working days', async () => {

@@ -3,17 +3,19 @@ import type { HistoryEventType } from '../../lib/candidate-history';
 import type { HistoryCursor } from '../security/candidate-cursor';
 import type { DbExecutor } from '../db';
 import { appUser, entityEvent } from '../db/schema';
+import { movedVacancyNumber } from './vacancy-history';
 
 export function candidateEventsQuery(
   db: DbExecutor,
   input: {
     readonly scope: SQL;
     readonly types: readonly HistoryEventType[];
+    readonly vacancyReadable: SQL;
     readonly cursor: HistoryCursor | null;
     readonly limit: number;
   },
 ) {
-  const { scope, types, cursor, limit } = input;
+  const { scope, types, vacancyReadable, cursor, limit } = input;
   return db
     .select({
       id: entityEvent.id,
@@ -27,6 +29,8 @@ export function candidateEventsQuery(
       teamLeadTo: sql<
         string | null
       >`case when ${entityEvent.type} = 'application.team_lead_changed' then (select u.full_name from ${appUser} u where u.id::text = ${entityEvent.payload}->>'to') end`,
+      movedFrom: movedVacancyNumber(vacancyReadable, 'fromVacancyId'),
+      movedTo: movedVacancyNumber(vacancyReadable, 'toVacancyId'),
       actor: {
         id: appUser.id,
         fullName: appUser.fullName,

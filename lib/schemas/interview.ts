@@ -3,6 +3,8 @@ import {
   INTERVIEW_DURATION_DEFAULT,
   INTERVIEW_DURATION_MAX,
   INTERVIEW_DURATION_MIN,
+  RESCHEDULE_SLOTS_MAX,
+  RESCHEDULE_SLOTS_MIN,
 } from '../interview-options';
 import { meetUrl, scheduleInstant } from './application';
 import { multilineReason, multilineText } from './reason';
@@ -11,7 +13,6 @@ import { expectedVersion } from './vacancy';
 const FEEDBACK_MIN = 10;
 const FEEDBACK_MAX = 2000;
 const COMMENT_MAX = 500;
-const SLOTS_MAX = 3;
 
 const feedback = multilineText(FEEDBACK_MAX).min(FEEDBACK_MIN);
 const durationMinutes = z
@@ -79,8 +80,8 @@ export type InterviewNoShowInput = z.output<typeof interviewNoShowSchema>;
 
 const slots = z
   .array(z.strictObject({ startsAt: scheduleInstant }))
-  .min(1)
-  .max(SLOTS_MAX)
+  .min(RESCHEDULE_SLOTS_MIN)
+  .max(RESCHEDULE_SLOTS_MAX)
   .refine(
     (items) =>
       new Set(items.map(({ startsAt }) => Date.parse(startsAt))).size ===
@@ -98,7 +99,7 @@ const slotIndex = z
   .number()
   .int()
   .min(0)
-  .max(SLOTS_MAX - 1);
+  .max(RESCHEDULE_SLOTS_MAX - 1);
 
 export const rescheduleConfirmSchema = z.strictObject({
   expectedVersion,

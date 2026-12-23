@@ -12,7 +12,7 @@ import {
 } from '../authz/candidate-scope';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
-import { appendEvent } from '../events';
+import { appendEvent, emitChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -128,12 +128,14 @@ export async function mergeCandidates(
     if (await hasActiveApplicationInSameGroup(tx, winnerId, loserId))
       throw new ConflictError('MERGE_ACTIVE_SAME_GROUP');
 
-    const movedApplications = await moveApplications(
-      tx,
-      loserId,
-      winnerId,
-      now,
-    );
+    const moved = await moveApplications(tx, loserId, winnerId, now);
+    for (const { id, verticalId } of moved)
+      await emitChange(tx, ctx, {
+        entityType: 'application',
+        entityId: id,
+        kind: 'candidate_merged',
+        topic: { verticalId },
+      });
     const movedDocuments = await moveAndRenumberFiles(tx, loserId, winnerId);
     const repointed = await repointMergedChildren(tx, loserId, winnerId);
     const merged = await markCandidateMerged(tx, {
@@ -208,7 +210,7 @@ export async function mergeCandidates(
       });
     }
     const details = {
-      movedApplications,
+      movedApplications: moved.length,
       movedDocuments,
       repointedMerges: repointed,
     };

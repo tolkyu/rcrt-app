@@ -29,6 +29,7 @@ type ApplicationColumns = Pick<
 export interface PipelineSeedInput {
   readonly applicationId: string;
   readonly interviewId: string;
+  readonly teamLeadInterviewId: string;
   readonly ownerId: string;
   readonly teamLeadId: string | null;
   readonly end: StageStep['stage'];
@@ -43,6 +44,10 @@ type ActiveStage = (typeof ACTIVE_APPLICATION_STAGES)[number];
 const isActiveStage = (stage: string): stage is ActiveStage =>
   ACTIVE_APPLICATION_STAGES.some((active) => active === stage);
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+const HOUR = 3_600_000;
+const PLANNED_AHEAD_MS = 5 * 24 * HOUR;
+
+type Interview = Insert<typeof interview>;
 
 function meetUrl(applicationId: string): string {
   const bytes = createHash('sha256').update(applicationId).digest();
@@ -54,11 +59,98 @@ function meetUrl(applicationId: string): string {
   return `https://meet.google.com/${letters(0, 3)}-${letters(3, 4)}-${letters(7, 3)}`;
 }
 
+function teamLeadInterview(input: PipelineSeedInput): Interview | null {
+  const { path, teamLeadId, applicationId, ownerId } = input;
+  const at = path.findIndex((s) => s.stage === 'TL_INTERVIEW');
+  const entered = path[at];
+  if (!entered || !teamLeadId) return null;
+  const base = {
+    id: input.teamLeadInterviewId,
+    applicationId,
+    kind: 'TL_INTERVIEW',
+    meetUrl: meetUrl(`tl:${applicationId}`),
+    interviewerId: teamLeadId,
+    createdBy: ownerId,
+    createdAt: entered.at,
+  } as const;
+  const planned = new Date(entered.at.getTime() + PLANNED_AHEAD_MS);
+  const left = path[at + 1];
+  if (!left)
+    return {
+      ...base,
+      status: 'SCHEDULED',
+      scheduledAt: planned,
+      updatedAt: entered.at,
+    };
+  const failed =
+    left.stage === 'REJECTED' && input.reasonCode === 'TL_INTERVIEW_FAILED';
+  if (!failed && CLOSED_APPLICATION_STAGES.some((s) => s === left.stage))
+    return {
+      ...base,
+      status: 'CANCELLED',
+      scheduledAt: planned,
+      cancelledAt: left.at,
+      updatedAt: left.at,
+    };
+  return {
+    ...base,
+    status: 'COMPLETED',
+    scheduledAt: new Date(
+      Math.max(entered.at.getTime(), left.at.getTime() - HOUR),
+    ),
+    result: failed ? 'REJECT' : 'PASS',
+    resultRecordedBy: teamLeadId,
+    completedAt: left.at,
+    updatedAt: left.at,
+  };
+}
+
+function screeningInterview(input: PipelineSeedInput): Interview | null {
+  const { path, end, closedAt, applicationId, ownerId } = input;
+  const inWork = path.find((s) => s.stage === 'IN_WORK');
+  if (input.routedIn || !inWork) return null;
+  const base = {
+    id: input.interviewId,
+    applicationId,
+    kind: 'SCREENING',
+    scheduledAt: inWork.at,
+    interviewerId: ownerId,
+    createdBy: ownerId,
+    createdAt: inWork.at,
+  } as const;
+  const submitted = path.find((s) => s.stage === 'SUBMITTED_TO_TL');
+  if (submitted)
+    return {
+      ...base,
+      status: 'COMPLETED',
+      meetUrl: meetUrl(applicationId),
+      completedAt: submitted.at,
+      updatedAt: submitted.at,
+    };
+  if (CLOSED_APPLICATION_STAGES.some((s) => s === end) && closedAt)
+    return {
+      ...base,
+      status: 'CANCELLED',
+      meetUrl: null,
+      cancelledAt: closedAt,
+      updatedAt: closedAt,
+    };
+  return {
+    ...base,
+    status: 'SCHEDULED',
+    meetUrl:
+      (createHash('sha256').update(applicationId).digest()[0] ?? 0) % 2
+        ? null
+        : meetUrl(applicationId),
+    updatedAt: inWork.at,
+  };
+}
+
 export function pipelineSeed(input: PipelineSeedInput): {
   application: ApplicationColumns;
-  interview: Insert<typeof interview> | null;
+  interviews: Interview[];
 } {
-  const { path, end, closedAt, applicationId, ownerId } = input;
+  const { path, end, closedAt } = input;
   const archived = CLOSED_APPLICATION_STAGES.some((closed) => closed === end);
   const previous = archived ? path[path.length - 2]?.stage : undefined;
   const closedFromStage = previous && isActiveStage(previous) ? previous : null;
@@ -94,51 +186,10 @@ export function pipelineSeed(input: PipelineSeedInput): {
     handoverAt: handoverDueAt,
   };
 
-  const inWork = path.find((s) => s.stage === 'IN_WORK');
-  if (input.routedIn || !inWork) return { application, interview: null };
-  const base = {
-    applicationId,
-    kind: 'SCREENING',
-    scheduledAt: inWork.at,
-    interviewerId: ownerId,
-    createdBy: ownerId,
-    createdAt: inWork.at,
-  } as const;
-  if (submitted)
-    return {
-      application,
-      interview: {
-        ...base,
-        id: input.interviewId,
-        status: 'COMPLETED',
-        meetUrl: meetUrl(applicationId),
-        completedAt: submitted.at,
-        updatedAt: submitted.at,
-      },
-    };
-  if (archived && closedAt)
-    return {
-      application,
-      interview: {
-        ...base,
-        id: input.interviewId,
-        status: 'CANCELLED',
-        meetUrl: null,
-        cancelledAt: closedAt,
-        updatedAt: closedAt,
-      },
-    };
   return {
     application,
-    interview: {
-      ...base,
-      id: input.interviewId,
-      status: 'SCHEDULED',
-      meetUrl:
-        (createHash('sha256').update(applicationId).digest()[0] ?? 0) % 2
-          ? null
-          : meetUrl(applicationId),
-      updatedAt: inWork.at,
-    },
+    interviews: [screeningInterview(input), teamLeadInterview(input)].filter(
+      (row) => row !== null,
+    ),
   };
 }
