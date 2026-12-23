@@ -1,6 +1,6 @@
 import type { Sql } from 'postgres';
 import { z } from 'zod';
-import { hasOnlyVisibleChars } from './visible-text';
+import { hasOnlyVisibleChars, LINE_BREAKING_CHARS } from './visible-text';
 
 const connectionOptions = new Set([
   'sslmode',
@@ -53,7 +53,7 @@ const originSchema = z.url().superRefine((value, context) => {
 
 export const appEnvSchema = z.enum(['local', 'test', 'preview', 'production']);
 
-export const headerBreakPattern = /[\p{Cc}\p{Zl}\p{Zp}]/u;
+export const headerBreakPattern = new RegExp(`[${LINE_BREAKING_CHARS}]`, 'u');
 export const headerAddressPattern = /^[^\s\p{Cc}@<>,;"]+@[^\s\p{Cc}@<>,;"]+$/u;
 
 export const companyNameSchema = z

@@ -1,4 +1,5 @@
 import { createTranslator } from 'use-intl/core';
+import { LINE_BREAKING_CHARS } from '@/lib/visible-text';
 import messages from '@/messages/uk.json';
 
 const t = createTranslator({
@@ -27,7 +28,7 @@ const utc = (at: Date) =>
     .replace(/\.\d{3}Z$/, 'Z')
     .replace(/[-:]/g, '');
 
-const controls = /[\p{Cc}\p{Zl}\p{Zp}]/gu;
+const controls = new RegExp(`[${LINE_BREAKING_CHARS}]`, 'gu');
 
 const text = (value: string) =>
   value
@@ -61,7 +62,6 @@ function calendar(summary: string, event: CalendarEvent): string {
     'VERSION:2.0',
     'PRODID:-//Hiring//Interview//UK',
     'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
     'BEGIN:VEVENT',
     `UID:${text(event.interviewId)}`,
     `SEQUENCE:${event.revision}`,

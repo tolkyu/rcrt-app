@@ -22,7 +22,6 @@ interface FollowUpInput {
   readonly seedIndex: number;
   readonly candidateId: string;
   readonly requestedBy: (applicationId: string) => string | null | undefined;
-  readonly removed: boolean;
   readonly interviews: readonly Interview[];
 }
 
@@ -115,7 +114,7 @@ function deliveriesOf(
       : sent('TL_INVITE', createdAt);
   const reminders = REMINDERS.map(({ type, leadMs }) => {
     const due = new Date(row.scheduledAt.getTime() - leadMs);
-    if (row.status === 'CANCELLED' || (open && input.removed))
+    if (row.status === 'CANCELLED')
       return delivery(type, { status: 'CANCELLED' });
     if (open && due.getTime() > now - HOUR)
       return delivery(type, { status: 'PENDING', nextAttemptAt: due });

@@ -13,6 +13,7 @@ const BUTTON = {
   START_SCREENING: { card: 'start', label: 'actions.start' },
   SUBMIT_TO_TL: { card: 'submit', label: 'actions.submit' },
   TL_ACCEPT: { card: 'accept', label: 'actions.accept' },
+  MOVE_BACK: { card: 'moveBack', label: 'menu.moveBack' },
 } as const;
 
 export default function CandidatePipelineBlocked({

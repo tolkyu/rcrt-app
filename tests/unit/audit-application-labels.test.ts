@@ -21,6 +21,13 @@ function writtenApplicationActions(): string[] {
   return [...found].sort();
 }
 
+const awaitingWriter = [
+  'application.candidate_email_marked_sent',
+  'application.candidate_email_resent',
+  'application.interview_updated',
+  'application.reschedule_requested',
+];
+
 describe('audit viewer labels for application actions [AUD, STORY-CAND-03-1]', () => {
   const written = writtenApplicationActions();
 
@@ -35,16 +42,22 @@ describe('audit viewer labels for application actions [AUD, STORY-CAND-03-1]', (
     ]);
   });
 
-  it.each(written)('%s has a Ukrainian label, not «Інша дія»', (code) => {
-    expect(labels[code.slice('application.'.length)]).toMatch(
-      /\p{Script=Cyrillic}/u,
-    );
-  });
+  it.each([...written, ...awaitingWriter])(
+    '%s has a Ukrainian label, not «Інша дія»',
+    (code) => {
+      expect(labels[code.slice('application.'.length)]).toMatch(
+        /\p{Script=Cyrillic}/u,
+      );
+    },
+  );
 
   it('has no label for an action nothing writes', () => {
     expect(Object.keys(labels).sort()).toEqual(
-      written.map((code) => code.slice('application.'.length)),
+      [...written, ...awaitingWriter]
+        .sort()
+        .map((code) => code.slice('application.'.length)),
     );
+    expect(written.filter((code) => awaitingWriter.includes(code))).toEqual([]);
   });
 
   it('labels the application entity type', () => {

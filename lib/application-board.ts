@@ -148,16 +148,18 @@ export type DropVerdict =
   | { readonly allowed: true; readonly move: BoardMove }
   | { readonly allowed: false; readonly reason: DropReason | null };
 
-const FORWARD_ACTION = {
+const FORWARD_ACTION: Partial<
+  Record<BoardStage, BoardCard['blocked'][number]['action']>
+> = {
   NEW: 'START_SCREENING',
   IN_WORK: 'SUBMIT_TO_TL',
-} as const;
+};
 
-function blockedReason(card: BoardCard, stage: BoardStage): DropReason | null {
-  if (stage !== 'NEW' && stage !== 'IN_WORK') return null;
-  const blocked = card.blocked.find(
-    (item) => item.action === FORWARD_ACTION[stage],
-  );
+function blockedReason(
+  card: BoardCard,
+  action: BoardCard['blocked'][number]['action'],
+): DropReason | null {
+  const blocked = card.blocked.find((item) => item.action === action);
   if (!blocked || blocked.reason === 'OTHER_OWNER') return null;
   return blocked.reason;
 }
@@ -172,8 +174,16 @@ export function dropVerdict(card: BoardCard, target: BoardStage): DropVerdict {
     return { allowed: false, reason: 'builtLater' };
   if (Math.abs(from - to) !== 1)
     return { allowed: false, reason: 'notAdjacent' };
-  if (to < from) return { allowed: false, reason: 'back' };
-  return { allowed: false, reason: blockedReason(card, card.stage) };
+  if (to < from)
+    return {
+      allowed: false,
+      reason: blockedReason(card, 'MOVE_BACK') ?? 'back',
+    };
+  const forward = FORWARD_ACTION[card.stage];
+  return {
+    allowed: false,
+    reason: forward ? blockedReason(card, forward) : null,
+  };
 }
 
 export const movableCard = (card: BoardCard) => cardMoves(card).length > 0;

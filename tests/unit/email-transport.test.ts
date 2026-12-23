@@ -231,7 +231,7 @@ describe('createEmailSender', () => {
     [500, 'application_error', 'UNAVAILABLE', true],
     [408, '', 'TIMEOUT', true],
     [409, 'concurrent_idempotent_requests', 'UNAVAILABLE', true],
-    [409, 'invalid_idempotent_request', 'REJECTED', false],
+    [409, 'invalid_idempotent_request', 'KEY_REUSED', false],
     [422, 'validation_error', 'REJECTED', false],
     [401, 'missing_api_key', 'MISCONFIGURED', true],
     [403, 'validation_error', 'MISCONFIGURED', true],
@@ -299,7 +299,7 @@ describe('candidate email switch', () => {
     CANDIDATE_EMAIL_FROM: 'jobs@fixture.test',
   };
 
-  it('is on with a company name, a sender and a transport', () => {
+  it('is on with a company name and a sender', () => {
     expect(candidateEmailConfig(on)).toEqual({
       companyName: 'Фікстура',
       from: 'jobs@fixture.test',
@@ -320,10 +320,15 @@ describe('candidate email switch', () => {
     { CANDIDATE_EMAIL_FROM: undefined },
     { CANDIDATE_EMAIL_FROM: '' },
     { CANDIDATE_EMAIL_FROM: 'Name <jobs@fixture.test>' },
-    { MAILPIT_URL: undefined },
-    { MAILPIT_URL: 'http://mail.example.com' },
   ])('is off for %j', (override) => {
     expect(candidateEmailConfig({ ...on, ...override })).toBeNull();
+  });
+
+  it.each([
+    { MAILPIT_URL: undefined },
+    { MAILPIT_URL: 'http://mail.example.com' },
+  ])('stays switched on when only the transport is missing: %j', (override) => {
+    expect(candidateEmailConfig({ ...on, ...override })).not.toBeNull();
   });
 
   const base = {
