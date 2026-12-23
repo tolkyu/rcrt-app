@@ -89,6 +89,9 @@ export async function scheduleCron(
   await applyCronSchedule(sql, config);
 }
 
+export const scheduledMessage = (config: CronScheduleConfig) =>
+  `Scheduled every 5 minutes on ${config.appUrl}: ${CRON_SCHEDULED_JOBS.join(', ')}`;
+
 async function main() {
   const config = parseCronScheduleConfig(process.env);
   const sql = postgres(parseMigrationDatabaseUrl(process.env), {
@@ -98,9 +101,7 @@ async function main() {
   });
   try {
     await scheduleCron(sql, config);
-    console.info(
-      `Scheduled every 5 minutes: ${CRON_SCHEDULED_JOBS.join(', ')}`,
-    );
+    console.info(scheduledMessage(config));
   } finally {
     await sql.end();
   }

@@ -318,6 +318,8 @@ Added after the security review:
 
 For W1 and E2c: callers authorize and lock the application before enqueue; resend only for `FAILED`, `SKIPPED` or `MANUAL_REQUIRED`; after a cancel at the same revision the reminders stay `CANCELLED`, so the writer needs a new revision or an explicit revive; merge repoints `recipient_candidate_id`.
 
+For W1: a transaction that has cancelled delivery rows must not afterwards take `FOR UPDATE` on the candidate, vacancy or application. Changing `candidate.photo_file_id` does that, because the column is unique.
+
 ### 7.4 Send-time guard (otherwise `SKIPPED`, `reason_code`)
 
 Interview `SCHEDULED` (a reminder also goes while `RESCHEDULE_PENDING`: the old time stays valid until a slot is confirmed, D200 (11)); `revision` current; start in the future; 24 h reminder not inside the last hour; application active; vacancy not deleted and `vacancyPolicy(status).sendLetters` (§3.3: OPEN and FILLED); candidate not deleted or purged, with email and consent. Address, name, link and reply-to are read here. A cancel between claim and send can still deliver one letter; accepted.
