@@ -42,13 +42,10 @@ export interface RouteSpec<
   I extends true | undefined = undefined,
 > {
   readonly method: HttpMethod;
-  /** OpenAPI path below /api/v1 with `{param}` placeholders. */
   readonly path: string;
   readonly operationId: string;
   readonly permission?: PermissionCode;
-  /** 403 unless the caller holds this permission in some scope; checked right after `permission`, before params, query or body are parsed. */
   readonly requireGrant?: PermissionCode | readonly PermissionCode[];
-  /** 404 of an unknown object unless this holds; checked right after `permission`/`requireGrant`, before params, `Idempotency-Key` and body are read, for routes whose objects must not be probed (D92). */
   readonly hideUnless?: (auth: AuthContext) => boolean;
   readonly summary: string;
   readonly tags: readonly string[];
@@ -57,9 +54,7 @@ export interface RouteSpec<
   readonly body?: B;
   readonly response: R;
   readonly successStatus?: 200 | 201;
-  /** Requires the `Idempotency-Key` header (400 when missing or malformed) and passes it to the handler as `idempotencyKey`. */
   readonly idempotent?: I;
-  /** Documented error responses besides 401, 500 and the 400 every route with params/query/body returns. */
   readonly errors: readonly ErrorStatus[];
 }
 
@@ -169,10 +164,6 @@ function openApiRoute(
   };
 }
 
-/**
- * The only way to build an /api/v1 handler (ADR-006): transport/CSRF checks repeated from middleware,
- * context loading, Zod parsing, problem+json errors and OpenAPI registration from the same schemas.
- */
 export function createRouteFactory(deps: RouteFactoryDependencies) {
   return function defineRoute<
     P extends AnyObject | undefined = undefined,
