@@ -357,6 +357,7 @@ const VACANCY_TABLE_MODULES = [
   'server/db/seed/vacancies.ts',
   'server/repositories/application.ts',
   'server/repositories/application-board.ts',
+  'server/repositories/calendar.ts',
   'server/repositories/candidate-card-application.ts',
   'server/repositories/candidate.ts',
   'server/repositories/dashboard-kpi.ts',

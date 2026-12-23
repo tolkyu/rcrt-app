@@ -809,6 +809,101 @@
         "required": ["items"],
         "additionalProperties": false
       },
+      "Calendar": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CalendarEvent" },
+            "maxItems": 500
+          },
+          "truncated": { "type": "boolean" }
+        },
+        "required": ["items", "truncated"],
+        "additionalProperties": false
+      },
+      "CalendarEvent": {
+        "type": "object",
+        "properties": {
+          "interviewId": { "type": "string", "format": "uuid" },
+          "applicationId": { "type": "string", "format": "uuid" },
+          "candidateId": { "type": "string", "format": "uuid" },
+          "candidateName": { "type": "string" },
+          "kind": { "type": "string", "enum": ["SCREENING", "TL_INTERVIEW"] },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "RESCHEDULE_PENDING",
+              "COMPLETED",
+              "NO_SHOW_CANDIDATE",
+              "NO_SHOW_TL"
+            ]
+          },
+          "reschedulePending": { "type": "boolean" },
+          "startsAt": { "type": "string", "format": "date-time" },
+          "durationMinutes": { "type": "integer" },
+          "meetUrl": { "type": ["string", "null"] },
+          "vacancy": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "title": { "type": "string" },
+              "workFormat": {
+                "type": ["string", "null"],
+                "enum": ["REMOTE", "OFFICE", "HYBRID", null]
+              }
+            },
+            "required": ["id", "title", "workFormat"],
+            "additionalProperties": false
+          },
+          "vertical": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "name": { "type": "string" }
+            },
+            "required": ["id", "name"],
+            "additionalProperties": false
+          },
+          "participants": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CalendarParticipant" }
+          },
+          "recruiterSummary": { "type": ["string", "null"] }
+        },
+        "required": [
+          "interviewId",
+          "applicationId",
+          "candidateId",
+          "candidateName",
+          "kind",
+          "status",
+          "reschedulePending",
+          "startsAt",
+          "durationMinutes",
+          "meetUrl",
+          "vacancy",
+          "vertical",
+          "participants",
+          "recruiterSummary"
+        ],
+        "additionalProperties": false
+      },
+      "CalendarParticipant": {
+        "type": "object",
+        "properties": {
+          "userId": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "role": {
+            "type": ["string", "null"],
+            "enum": ["RECRUITER", "TEAM_LEAD", null]
+          },
+          "organiser": { "type": "boolean" }
+        },
+        "required": ["userId", "name", "role", "organiser"],
+        "additionalProperties": false
+      },
       "CandidateDeleted": {
         "type": "object",
         "properties": { "id": { "type": "string", "format": "uuid" } },
@@ -9454,6 +9549,79 @@
         }
       }
     },
+    "/calendar": {
+      "get": {
+        "operationId": "listCalendar",
+        "summary": "Screening calls and Team Lead interviews of the applications the caller may read, for at most 42 Europe/Kyiv days, at most 500 rows ordered by start; cancelled interviews and deleted candidates are not returned; no contacts, salary, feedback or comments",
+        "tags": ["Calendar"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "First Europe/Kyiv day, inclusive."
+            },
+            "required": true,
+            "description": "First Europe/Kyiv day, inclusive.",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Last Europe/Kyiv day, inclusive."
+            },
+            "required": true,
+            "description": "Last Europe/Kyiv day, inclusive.",
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Calendar" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/candidates/{candidateId}/application-owners": {
       "get": {
         "operationId": "listApplicationOwners",
@@ -11515,6 +11683,59 @@
           },
           "503": {
             "description": "Service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/interviews/{interviewId}/ics": {
+      "get": {
+        "operationId": "downloadInterviewCalendar",
+        "summary": "Calendar file of one interview the caller may read: candidate name, vacancy title, time and Meet link; 404 when the interview is cancelled or outside the caller scope",
+        "tags": ["Calendar"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "interviewId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": { "text/calendar": { "schema": { "type": "string" } } }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
