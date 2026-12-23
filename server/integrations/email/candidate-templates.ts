@@ -77,6 +77,13 @@ export function candidateLetterText(
   });
 }
 
+export function candidateLetterSubject(
+  type: CandidateEmailType,
+  company: string,
+): string {
+  return t(LETTERS[type].subject, { company });
+}
+
 export function cancellationText(
   facts: Pick<LetterFacts, 'candidateName' | 'startsAt'>,
 ): string {
@@ -114,7 +121,7 @@ export function candidateLetter(
     to: input.to,
     replyTo: input.replyTo,
     from: { email: input.sender.from, name: t('senderName', { company }) },
-    subject: t(letter.subject, { company }),
+    subject: candidateLetterSubject(input.type, company),
     html: html(body, input.meetUrl),
     text: body,
     attachments: letter.calendar
