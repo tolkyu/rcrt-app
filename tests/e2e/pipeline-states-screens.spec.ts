@@ -346,9 +346,9 @@ test.describe('head recruiter card states [PIPE-05, PIPE-07, HIST-01]', () => {
     await withOwner(
       (sql) => sql`
         update app.application
-        set closed_at = now() - interval '10 days',
-            tl_rejected_at = now() - interval '10 days',
-            handover_due_at = now() - interval '10 days'
+        set closed_at = '2026-11-02T09:00:00Z',
+            tl_rejected_at = '2026-11-02T09:00:00Z',
+            handover_due_at = '2026-11-02T09:00:00Z'
         where id = ${item.applicationId}`,
     );
     await card(
@@ -358,7 +358,11 @@ test.describe('head recruiter card states [PIPE-05, PIPE-07, HIST-01]', () => {
       'rejected-expired',
       item,
       async () => {
-        await expect(button(page, copy.undo.action)).toHaveCount(0);
+        const undo = button(page, copy.undo.action);
+        await expect(undo).toHaveAttribute('aria-disabled', 'true');
+        await expect(undo).toHaveAccessibleDescription(
+          'Скасувати відмову можна протягом 7 днів. Цей строк минув 09.11.2026.',
+        );
       },
     );
   });
@@ -419,38 +423,62 @@ test.describe('head recruiter card states [PIPE-05, PIPE-07, HIST-01]', () => {
     });
   });
 
-  test('refuses to change or remove the Team Lead of a busy vacancy', async ({
+  test('explains a blocked Team Lead change and removal, and a late refusal', async ({
     page,
   }, info) => {
-    const item = await seedOn(info, 'команда', VASYL);
-    await advance(RECRUITER, item.applicationId, 'SUBMITTED_TO_TL');
+    const busy = await seedOn(info, 'команда', VASYL);
+    await advance(RECRUITER, busy.applicationId, 'SUBMITTED_TO_TL');
+    const early = await seedOn(info, 'нові кандидатури', VASYL);
+    const raced = await seedOn(info, 'пізня відмова', VASYL);
     await freezeGalleryClock(page, { wallClock: true });
     const team = messages.vacancies.team;
     const dialogText = team.teamLeadDialog;
-    for (const [state, choice, text] of [
-      ['change-blocked', /Тарас/, dialogText.changeBlocked],
-      [
-        'remove-blocked',
-        new RegExp(dialogText.removeOption),
-        dialogText.removeBlocked,
-      ],
-    ] as const)
-      await forEachTheme(page, async (theme) => {
-        await openHydrated(page, `/vacancies/${item.vacancy.id}`);
-        await button(page, team.changeTeamLead).click();
-        const dialog = dialogOf(page);
-        await dialog.getByRole('radio', { name: choice }).click();
-        await dialog.getByRole('button', { name: dialogText.save }).click();
-        await expect(dialog.getByText(text)).toBeVisible();
-        await expectNoWallClock(page);
-        await captureScreen(
-          page,
-          info,
-          `119-head-recruiter-vacancy-team-${state}-${viewportOf(info)}-${theme}.png`,
-          'phase-3',
-        );
-        await page.keyboard.press('Escape');
-      });
+    const teamButton = (template: string, { number }: { number: string }) =>
+      button(page, template.replace('{number}', number));
+    const shot = async (state: string, theme: string) => {
+      await expectNoWallClock(page);
+      await captureScreen(
+        page,
+        info,
+        `119-head-recruiter-vacancy-team-${state}-${viewportOf(info)}-${theme}.png`,
+        'phase-3',
+        { deviceViewport: true },
+      );
+    };
+    await forEachTheme(page, async (theme) => {
+      await openHydrated(page, `/vacancies/${busy.vacancy.id}`);
+      const change = teamButton(team.changeTeamLeadLabel, busy.vacancy);
+      await expect(change).toHaveAttribute('aria-disabled', 'true');
+      await change.scrollIntoViewIfNeeded();
+      await expect(
+        page.getByRole('link', { name: team.showApplications }),
+      ).toBeVisible();
+      await shot('change-blocked', theme);
+    });
+    await forEachTheme(page, async (theme) => {
+      await openHydrated(page, `/vacancies/${early.vacancy.id}`);
+      const remove = teamButton(team.removeTeamLeadLabel, early.vacancy);
+      await expect(remove).toHaveAttribute('aria-disabled', 'true');
+      await remove.scrollIntoViewIfNeeded();
+      await shot('remove-blocked', theme);
+      await teamButton(team.changeTeamLeadLabel, early.vacancy).click();
+      await expect(
+        dialogOf(page).getByRole('radio', { name: /Тарас/ }),
+      ).toBeVisible();
+      await shot('change-dialog-moving', theme);
+      await page.keyboard.press('Escape');
+    });
+    await openHydrated(page, `/vacancies/${raced.vacancy.id}`);
+    await teamButton(team.changeTeamLeadLabel, raced.vacancy).click();
+    await dialogOf(page).getByRole('radio', { name: /Тарас/ }).click();
+    await advance(RECRUITER, raced.applicationId, 'SUBMITTED_TO_TL');
+    await dialogOf(page)
+      .getByRole('button', { name: dialogText.changeConfirm })
+      .click();
+    await expect(dialogOf(page).getByRole('alert')).toContainText(
+      '1 кандидатуру передано',
+    );
+    await forEachTheme(page, async (theme) => shot('change-refused', theme));
   });
 });
 
