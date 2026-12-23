@@ -262,11 +262,13 @@ test.describe('delete a vacancy with active applications [STORY-ARCH-03-1, ARCH-
     expect((await storedDelete(world)).deleted).toBe(true);
   });
 
-  test('an application past «Новий» leaves no delete action', async ({
+  test('an application handed to the Team Lead leaves no delete action', async ({
     page,
     isMobile,
   }) => {
-    const world = await seed('в роботі', [{ ...TWO[0], stage: 'IN_WORK' }]);
+    const world = await seed('у тімліда', [
+      { ...TWO[0], stage: 'SUBMITTED_TO_TL' },
+    ]);
     await openHydrated(page, cardPath(world));
     await expect(
       page.getByRole('heading', { level: 1, name: world.title }),

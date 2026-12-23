@@ -13,7 +13,7 @@ export interface DeleteCandidateSeed {
   readonly name: string;
   readonly owner: DeleteActor;
   readonly sourcer?: DeleteActor;
-  readonly stage?: 'NEW' | 'IN_WORK';
+  readonly stage?: 'NEW' | 'IN_WORK' | 'SUBMITTED_TO_TL';
 }
 
 export interface DeleteWorldSeed {
@@ -41,7 +41,7 @@ export function addDeleteCandidate(
   const applicationId = randomUUID();
   const ownerId = userId(owner);
   const sourcerId = userId(sourcer);
-  const rank = stage === 'NEW' ? 1 : 2;
+  const rank = { NEW: 1, IN_WORK: 2, SUBMITTED_TO_TL: 3 }[stage];
   return withOwner(async (sql) => {
     await sql`
       insert into app.candidate (
