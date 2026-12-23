@@ -103,6 +103,17 @@ Accepted limits (stale UI only, ids stay opaque; the refetch always passes scope
 
 The migration installs the trigger and policy only when `realtime.send`, `realtime.messages`, `auth.uid()`, `auth.jwt()` and the `authenticated` role exist; plain PostgreSQL skips it.
 
+### Errata: candidate and vacancy writers (2026-12-23)
+
+| Topic                                    | Built                                                                                                                                                                                                                                                           |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Candidate writes                         | `vertical` topic; kinds `created`, `updated`, `flag_changed`, `files_changed`, `deleted`, `transferred` (one row for each of the two verticals)                                                                                                                 |
+| Published vacancy writes                 | `vertical` topic; kinds `created`, `updated`, `content_changed`, `urgency_changed`, `team_changed`                                                                                                                                                              |
+| Draft and never-opened cancelled vacancy | `user:<author>` topic only, kind `draft_changed`: only the author can read it, so the vertical does not learn that it exists                                                                                                                                    |
+| Invalidation map                         | `kind` narrows the keys (`lib/realtime-events.ts`): flag and file changes refetch only the card; content, urgency and draft changes refetch only the vacancy and vacancy lists; a candidate change refetches only the candidate and pool lists inside a vacancy |
+| Forms and dialogs                        | Edit forms keep typed input (the content editor shows the stale state). The former-employee and merge dialogs still close into the stale state when the card version changes, as they already do on focus refetch                                               |
+| Not covered                              | Candidate merge, vacancy delete (closed applications emit, the vacancy does not). Pending-file cleanup changes nothing a user sees                                                                                                                              |
+
 ### Invalidation map
 
 | Change                                                      | Invalidate                                                                                                                                                                      |
