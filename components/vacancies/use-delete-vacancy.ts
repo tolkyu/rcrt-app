@@ -6,7 +6,10 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useRef, useState } from 'react';
 import { isSessionLoss } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
-import type { DeleteVacancyInput } from '@/lib/schemas/vacancy-delete';
+import type {
+  DeleteVacancyInput,
+  VacancyDeletePreview,
+} from '@/lib/schemas/vacancy-delete';
 import { toast } from '@/lib/toast';
 import { markVacancyClosed } from '@/lib/vacancy-closed';
 import { noteVacancyWriteFailure } from '@/lib/vacancy-detail-cache';
@@ -23,6 +26,7 @@ import { useVacancyListHref } from '@/lib/vacancy-list-memory';
 import { navigateVacancies } from '@/lib/vacancy-navigation';
 import {
   blockerOf,
+  dropGoneTargets,
   initialDraft,
   toDeleteBody,
   type DeleteDraft,
@@ -86,6 +90,14 @@ export function useDeleteVacancy(
     await queryClient.invalidateQueries({ queryKey: previewKey });
   };
 
+  const reloadTargets = async () => {
+    attempt.current = null;
+    await queryClient.invalidateQueries({ queryKey: previewKey });
+    const fresh = queryClient.getQueryData<VacancyDeletePreview>(previewKey);
+    if (fresh)
+      setDraft((current) => dropGoneTargets(current, fresh.moveTargets));
+  };
+
   const leaveVacancy = () => {
     toast.success(t('toast.done'), {
       description: t('toast.doneDescription', {
@@ -125,8 +137,8 @@ export function useDeleteVacancy(
       if (access.current()) return false;
       const next = classifyDeleteFailure(error);
       if (!isRetryable(next)) attempt.current = null;
-      if (next === 'stale' || next === 'targetGone')
-        await reload().catch(() => undefined);
+      if (next === 'stale') await reload().catch(() => undefined);
+      if (next === 'targetGone') await reloadTargets().catch(() => undefined);
       if (mountedRef.current) setFailure(next);
       return false;
     }

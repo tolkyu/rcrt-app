@@ -3,6 +3,7 @@ import type { VacancyDeletePreview } from '@/lib/schemas/vacancy-delete';
 import {
   blockerOf,
   choiceFor,
+  dropGoneTargets,
   initialDraft,
   POOL_CHOICE,
   toDeleteBody,
@@ -183,6 +184,28 @@ describe('vacancy delete draft with a move [STORY-ARCH-03-2, D199]', () => {
     ['a target the preview no longer offers', first.id],
   ])('blocks on %s', (_name, value) => {
     expect(blockerOf(withTargets, moving(value))).toBe('target');
+  });
+
+  it('clears only the targets that are no longer offered and keeps every other choice', () => {
+    const draft: DeleteDraft = {
+      shared: { action: 'MOVE', targetVacancyId: target },
+      custom: true,
+      overrides: {
+        [first.id]: { action: 'MOVE', targetVacancyId: first.id },
+        [second.id]: reject('OTHER', 'так'),
+      },
+    };
+    expect(dropGoneTargets(draft, withTargets.moveTargets)).toEqual({
+      ...draft,
+      overrides: {
+        ...draft.overrides,
+        [first.id]: { action: 'MOVE', targetVacancyId: '' },
+      },
+    });
+    expect(dropGoneTargets(draft, []).shared).toEqual({
+      action: 'MOVE',
+      targetVacancyId: '',
+    });
   });
 
   it('sends the move for every decidable application and lets the others go to the pool', () => {

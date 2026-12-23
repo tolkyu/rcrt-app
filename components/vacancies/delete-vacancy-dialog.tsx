@@ -5,6 +5,7 @@ import { useEffect, useId } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
+import { VACANCY_DELETE_ACTIVE_MAX } from '@/lib/schemas/vacancy-delete';
 import { DeleteDecisionFields } from './delete-decision-fields';
 import { useDeleteVacancy } from './use-delete-vacancy';
 import type { TeamDialogProps } from './use-team-write';
@@ -31,7 +32,9 @@ export default function DeleteVacancyDialog({
     state.previewFailure === 'mfaRequired'
       ? state.previewFailure
       : null;
-  const failure = denied ?? state.failure;
+  const tooMany =
+    (state.preview?.applications.length ?? 0) > VACANCY_DELETE_ACTIVE_MAX;
+  const failure = denied ?? state.failure ?? (tooMany ? 'tooMany' : null);
   const message =
     failure !== null
       ? t(`error.${failure}`)
@@ -66,7 +69,7 @@ export default function DeleteVacancyDialog({
         state.blocker !== null ||
         blocked ||
         state.failure === 'blocked' ||
-        state.failure === 'tooMany'
+        failure === 'tooMany'
       }
       blockedReason={state.blocker && t(`blocker.${state.blocker}`)}
       blockedById={blocked ? blockedId : state.loading ? loadingId : undefined}

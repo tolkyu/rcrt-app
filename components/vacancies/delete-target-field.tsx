@@ -26,6 +26,7 @@ export function DeleteTargetField({
       : t('targetOptionNoLead', { number, title }),
   }));
   const selected = options.find((option) => option.value === value);
+  if (options.length === 0) return null;
   return (
     <FormField id={id} label={t('targetLabel')} required>
       {(control) => (

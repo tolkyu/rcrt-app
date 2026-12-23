@@ -72,6 +72,24 @@ export function blockerOf(
   return null;
 }
 
+export function dropGoneTargets(
+  draft: DeleteDraft,
+  targets: VacancyDeletePreview['moveTargets'],
+): DeleteDraft {
+  const offered = new Set(targets.map(({ id }) => id));
+  const keep = (choice: DeleteChoice): DeleteChoice =>
+    choice.action === 'MOVE' && !offered.has(choice.targetVacancyId)
+      ? moveOf('')
+      : choice;
+  return {
+    ...draft,
+    shared: keep(draft.shared),
+    overrides: Object.fromEntries(
+      Object.entries(draft.overrides).map(([id, choice]) => [id, keep(choice)]),
+    ),
+  };
+}
+
 export function toDeleteBody(
   preview: VacancyDeletePreview,
   draft: DeleteDraft,
