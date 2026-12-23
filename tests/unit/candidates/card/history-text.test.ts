@@ -10,6 +10,10 @@ import {
   describeHistoryEvent,
   historyActorText,
 } from '@/lib/candidate-history-text';
+import {
+  CANDIDATE_EMAIL_TYPES,
+  type CandidateEmailType,
+} from '@/lib/interview-options';
 import { candidateHistoryEventSchema } from '@/lib/schemas/candidate-card';
 
 const t = createTranslator({
@@ -336,13 +340,24 @@ describe('interview history sentences [PIPE-08, RESCH-04, D200]', () => {
     ],
     ['interview.no_show', { who: 'CANDIDATE' }, 'Кандидат не зʼявився'],
     ['interview.no_show', { who: 'TL' }, 'Тімлід не зʼявився'],
-    [
-      'candidate_email.sent',
-      { type: 'TL_REMINDER_1H' },
-      'Нагадування надіслано',
-    ],
   ] as const)('%s %j', (type, data, text) => {
     expect(describeHistoryEvent(event(type, data), t)).toBe(text);
+  });
+
+  const letterSentences: Record<CandidateEmailType, string> = {
+    SCREENING_INVITE: 'Запрошення надіслано',
+    SCREENING_CHANGED: 'Лист про зміну надіслано',
+    SCREENING_LINK_CHANGED: 'Лист про зміну надіслано',
+    TL_INVITE: 'Запрошення надіслано',
+    TL_CHANGED: 'Лист про зміну надіслано',
+    TL_LINK_CHANGED: 'Лист про зміну надіслано',
+    TL_REMINDER_24H: 'Нагадування надіслано',
+    TL_REMINDER_1H: 'Нагадування надіслано',
+  };
+  it.each(CANDIDATE_EMAIL_TYPES)('a sent %s letter', (type) => {
+    expect(
+      describeHistoryEvent(event('candidate_email.sent', { type }), t),
+    ).toBe(letterSentences[type]);
   });
 
   it.each(['SCHEDULE_TL_INTERVIEW', 'TL_INTERVIEW_PASS'] as const)(

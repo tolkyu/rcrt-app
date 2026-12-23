@@ -227,6 +227,8 @@ Calendar fields (C1a). Rows come only from `applicationReadWhere` (candidate not
 
 - The summary is selected only when `readsScreening(auth, maxStageReached)` holds and `max_stage_reached ≥ 3`, as on the card. Every readable row of a built-in role passes the first test; the call stays so the rule has one source.
 - Participants = the application owner (recruiter), the interviewer of a TL interview (Team Lead) and `created_by` («Організатор»), deduplicated.
+- As built (C1a): a row also needs the candidate row read scope and a vacancy that is not deleted; `from` and `to` are inclusive Europe/Kyiv days (years 2000-2100).
+- As built (C1a): `role` of a participant is null when the organiser is neither the owner nor the interviewer. The staff `.ics` of an interview without a link has no `LOCATION` and no `URL`.
 
 - «On behalf» = actor ≠ `application.team_lead_id`; stored in `result_recorded_by` and the event.
 - Out of scope → 404; sourcer reads and gets 403 on writes; TL floor `max_stage_reached ≥ 3`.
@@ -317,6 +319,26 @@ Added after the security review:
 - Accepted: a time moved A, B, A while unsent gives a «new link» letter.
 
 For W1 and E2c: callers authorize and lock the application before enqueue; resend only for `FAILED`, `SKIPPED` or `MANUAL_REQUIRED`; after a cancel at the same revision the reminders stay `CANCELLED`, so the writer needs a new revision or an explicit revive; merge repoints `recipient_candidate_id`.
+
+For W1: a transaction that has cancelled delivery rows must not afterwards take `FOR UPDATE` on the candidate, vacancy or application. Changing `candidate.photo_file_id` does that, because the column is unique.
+
+### 7.3.3 E2c as built
+
+| Topic                | Rule                                                                                                                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Routes               | §11 under `/applications/{applicationId}`; POSTs answer the letter list                                                                                                                  |
+| Who                  | §6. Without `application.interview.manage` 403 before the object is looked up (as other writes); unreadable application 404; a sourcer reads the list without actions; Finance 404       |
+| Actions              | Only on the latest invitation or change letter of an open interview, current revision, before the start                                                                                  |
+| Resend               | `FAILED`, `SKIPPED`, `MANUAL_REQUIRED`; interview `SCHEDULED`; no invitation or change of the revision `PENDING` or `RETRY`; type judged again against the last received letter; `:r{n}` |
+| Refusals             | `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `LETTER_NOT_SENDABLE` (`details.reason`), else `STALE_STATE`                                                                                      |
+| Manual mark          | `MANUAL_REQUIRED` or `FAILED`; ready text is served for the same rows                                                                                                                    |
+| State in the DTO     | `UNCERTAIN` when the last error is uncertain and the letter is not queued or received                                                                                                    |
+| Cancellation text    | Latest `TL_INTERVIEW` row `CANCELLED` with the start ahead; screenings have no text                                                                                                      |
+| First attempt        | Resend calls the dispatcher in `after()`                                                                                                                                                 |
+| Candidate gone       | All five endpoints answer 404 once the candidate is deleted, merged or purged (`candidateRowReadWhere`), replays included                                                                |
+| Closed application   | No action on its letters                                                                                                                                                                 |
+| Ready invitation     | Refused with `VACANCY_ON_HOLD` or `VACANCY_NOT_OPEN` where no new letter is sent (D200 (8)); `FILLED` works (D202 (1)); the manual mark stays                                            |
+| Known limit, backlog | No limit per letter: only the write limit per user restricts repeated resends                                                                                                            |
 
 ### 7.4 Send-time guard (otherwise `SKIPPED`, `reason_code`)
 
