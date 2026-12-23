@@ -1,5 +1,25 @@
 # PROGRESS
 
+## Phase 3.1 S15 live updates on a real Realtime server - 2026-12-23
+
+- Branch `tolkyu/p3-s15-hardening`. `tests/e2e/live-updates.spec.ts` runs against the local Supabase Realtime (v2.147.1) with real tokens: 6 tests, 12/12 on desktop and on mobile with `--repeat-each=2`. No product code changed. Hosted Supabase and the CI run are not verified.
+- Latency over ten moves: confirm click to visible on the second user's card and vacancy page 566-748 ms (desktop and mobile); server response to visible 289-317 ms. The own write is refetched once (the check fails when echo suppression is removed).
+- Isolation: another vertical and Finance receive nothing. A Team Lead of the same vertical without a right to the row receives the opaque ids (ADR-007 vertical topic, by design); the reads stay 404. Frames carry no names or contacts.
+- Refused: a private join of a foreign `vertical:` or `user:` topic, an anonymous private join, client broadcasts into a private channel. The local server accepts public channels: an outsider with the publishable key can join any topic name publicly and exchange own messages there, but receives no database event and reaches no private subscriber. Closing setting: Realtime settings, public access off (deploy checklist item 2).
+- Reconnect refetches; a renewed token keeps the subscription. One local 17 minute run of `startChangeFeed` outside the browser: events arrived 150 s after the first token expired; a client without renewal was closed with `Token has expired`. Sign-out closes the socket of the signing-out tab; another open tab still receives ids and its refetch answers 401 (accepted limit, ADR-007 errata).
+- Defect (not fixed, outside the realtime files): after the card `⋯` menu was used once, it opens by itself when its actions disappear and return, also after a live update. Cause: `components/ui/row-actions-menu.tsx` keeps `openedBy` while it renders nothing. Pinned by `tests/unit/candidates/card/menu-reappear.test.ts` (`it.fails`; make it `it` with the fix).
+- Writers that emit no change row, so another user's open page stays old until focus, navigation or reload:
+
+| Writers                                                                      | Stale for other users                                                         |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| candidate create, edit, former-employee flag set and clear, delete, transfer | candidate list and card                                                       |
+| candidate merge (also moves applications, without an application row)        | candidate list and card, vacancy candidates, board data                       |
+| candidate file and CV complete and remove, photo                             | files, CV and photo on the card                                               |
+| vacancy request, create, clone, draft edit, publish, cancel, delete          | vacancy list, draft counter, vacancy page                                     |
+| published vacancy edit, content, status, urgency, Team Lead change           | vacancy list and page (application rows are sent only for moved applications) |
+| vacancy claim, assign, unassign recruiter                                    | vacancy list and page, recruiter's own vacancies                              |
+| vacancy delete (only the closed applications emit)                           | vacancy without active applications stays listed                              |
+
 ## Phase 3.1 S12: «Мої задачі» - 2026-12-22
 
 - `GET /api/v1/me/tasks` and the home block (`components/home/*`, key `['tasks','me']`, RSC prefetch, hidden for roles without a task arm). One statement: four arms `UNION ALL`, each `LIMIT 50`, outer `LIMIT 99`, total capped at 99. Kinds: `TL_DECISION`, `TL_RECORDED`, `START_SCREENING`, `HAND_OVER`, `TL_SILENT`. Scope comes from `server/authz/task-scope.ts`: Team Lead `SUBMITTED_TO_ME`, Recruiter and Head Recruiter own `NEW`/`IN_WORK`, Head Recruiter (vertical) and Admin (global) silent Team Lead; an own-scope grant never yields the escalation arm.
@@ -28,7 +48,7 @@
 ## Phase 3.1 S11 change feed - 2026-12-22
 
 - Migration 0036: `AFTER INSERT` trigger on `change_feed` sends private broadcasts, `realtime.messages` SELECT policy through `app_realtime.can_subscribe`. `RealtimeBridge` in the app shell, key mapping in `lib/realtime-events.ts`, token and topic route `POST /api/v1/auth/realtime`. `emitChange` added to application create, owner reassign and the vacancy-delete close.
-- Gaps: not run against a live Supabase Realtime server (tests use a stub `realtime` schema); the Realtime project setting "private channels only" is a manual step per environment; candidate and vacancy writers still emit no change row; own-echo suppression covers `apiRequest` only; security review approved; follow-ups done (token route rate limit, bridge stops on lost session, `pnpm realtime:drift`, deploy checklist).
+- Gaps: the Realtime project setting "private channels only" is a manual step per environment; candidate and vacancy writers still emit no change row (list under S15); own-echo suppression covers `apiRequest` only; security review approved; follow-ups done (token route rate limit, bridge stops on lost session, `pnpm realtime:drift`, deploy checklist).
 
 ## Phase 3 S13 — Team Lead change checkpoint — 2026-12-22
 
