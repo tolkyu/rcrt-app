@@ -6,6 +6,7 @@ import type { UserId } from '../../server/authz/types';
 import type { RequestContext } from '../../server/context/request-context';
 import * as schema from '../../server/db/schema';
 import { createApplication } from '../../server/services/application-create';
+import { mergeCandidates } from '../../server/services/candidate-merge';
 import { reassignApplicationOwners } from '../../server/services/application-reassign';
 import { writeApplicationClose } from '../../server/services/shared/application-close-write';
 import { setVacancyTeamLead } from '../../server/services/vacancy-team-lead-set';
@@ -19,6 +20,52 @@ import {
 } from '../support/committed-world';
 
 afterAll(closeCommitted);
+
+async function mergeFixture() {
+  const world = await committedWorld();
+  const ctx = {
+    ...contextFor(world.headId, world.verticalId, runtimeDb, 'HEAD_RECRUITER'),
+    mutationId: randomUUID(),
+  };
+  const winnerId = await world.addCandidate();
+  const loserId = await world.addCandidate();
+  const closed = await world.addApplication(loserId, await world.addVacancy());
+  await runtimeDb.transaction((tx) =>
+    writeApplicationClose(ctx, tx, {
+      id: closed.id,
+      storedVersion: closed.version,
+      expectedVersion: closed.version,
+      stage: 'WITHDRAWN',
+      reasonCode: null,
+      comment: undefined,
+      now,
+    }),
+  );
+  const active = await world.addApplication(loserId, await world.addVacancy());
+  const versions = new Map(
+    (
+      await adminDb
+        .select()
+        .from(schema.candidate)
+        .where(inArray(schema.candidate.id, [winnerId, loserId]))
+    ).map((row) => [row.id, row.version]),
+  );
+  const ids = [closed.id, active.id];
+  return {
+    world,
+    ctx,
+    loserId,
+    ids,
+    body: {
+      intoCandidateId: winnerId,
+      expectedVersion: versions.get(loserId)!,
+      intoExpectedVersion: versions.get(winnerId)!,
+      reason: 'Два профілі одного кандидата',
+    },
+    merged: async () =>
+      (await feedOf(ids)).filter((row) => row.kind === 'candidate_merged'),
+  };
+}
 
 const feedOf = (ids: readonly string[]) =>
   adminDb
@@ -267,5 +314,51 @@ describe('change feed rows written by application services [ADR-007, ADR-024 §1
       .from(schema.application)
       .where(eq(schema.application.id, application.id));
     expect(stored?.stage).toBe('WITHDRAWN');
+  });
+
+  it('mergeCandidates writes one id-only row per moved application, closed ones included, and none on replay', async () => {
+    const merge = await mergeFixture();
+    const key = randomUUID();
+    await mergeCandidates(merge.ctx, merge.loserId, merge.body, key);
+    const rows = await merge.merged();
+    expect(rows.map((row) => row.entityId).sort()).toEqual(
+      [...merge.ids].sort(),
+    );
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        entityType: 'application',
+        verticalId: merge.world.verticalId,
+        userId: null,
+        mutationId: merge.ctx.mutationId,
+      });
+      expect(Object.keys(row).sort()).toEqual([
+        'createdAt',
+        'entityId',
+        'entityType',
+        'id',
+        'kind',
+        'mutationId',
+        'userId',
+        'verticalId',
+      ]);
+    }
+    await mergeCandidates(merge.ctx, merge.loserId, merge.body, key);
+    expect(await merge.merged()).toHaveLength(2);
+  });
+
+  it('a rolled-back mergeCandidates leaves no feed row', async () => {
+    const merge = await mergeFixture();
+    await expect(
+      runtimeDb.transaction(async (tx) => {
+        await mergeCandidates(
+          { ...merge.ctx, db: tx },
+          merge.loserId,
+          merge.body,
+          randomUUID(),
+        );
+        throw new Error('rollback');
+      }),
+    ).rejects.toThrow('rollback');
+    expect(await merge.merged()).toHaveLength(0);
   });
 });
