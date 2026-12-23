@@ -125,7 +125,8 @@ export function useDeleteVacancy(
       if (access.current()) return false;
       const next = classifyDeleteFailure(error);
       if (!isRetryable(next)) attempt.current = null;
-      if (next === 'stale') await reload().catch(() => undefined);
+      if (next === 'stale' || next === 'targetGone')
+        await reload().catch(() => undefined);
       if (mountedRef.current) setFailure(next);
       return false;
     }

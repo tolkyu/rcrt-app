@@ -164,3 +164,37 @@ describe('vacancy delete draft [STORY-ARCH-03-1, D152]', () => {
     expect(blockerOf(preview, draft)).toBe(expected);
   });
 });
+
+describe('vacancy delete draft with a move [STORY-ARCH-03-2, D199]', () => {
+  const target = '44444444-4444-4444-8444-444444444444';
+  const withTargets: VacancyDeletePreview = {
+    ...preview,
+    moveTargets: [
+      { id: target, number: 'V-0012', title: 'Медіабаєр', teamLead: null },
+    ],
+  };
+  const moving = (targetVacancyId: string): DeleteDraft => ({
+    ...initialDraft(),
+    shared: { action: 'MOVE', targetVacancyId },
+  });
+
+  it.each([
+    ['no chosen target', ''],
+    ['a target the preview no longer offers', first.id],
+  ])('blocks on %s', (_name, value) => {
+    expect(blockerOf(withTargets, moving(value))).toBe('target');
+  });
+
+  it('sends the move for every decidable application and lets the others go to the pool', () => {
+    expect(blockerOf(withTargets, moving(target))).toBeNull();
+    const body = toDeleteBody(withTargets, moving(target));
+    expect(body.applications.map(({ decision }) => decision)).toEqual([
+      { action: 'MOVE', targetVacancyId: target },
+      { action: 'MOVE', targetVacancyId: target },
+    ]);
+    expect(body.readOnlyApplications).toHaveLength(1);
+    expect(body.applications.map(({ applicationId }) => applicationId)).toEqual(
+      [first.id, second.id],
+    );
+  });
+});

@@ -65,7 +65,8 @@ export default function DeleteVacancyDialog({
         unavailable ||
         state.blocker !== null ||
         blocked ||
-        state.failure === 'blocked'
+        state.failure === 'blocked' ||
+        state.failure === 'tooMany'
       }
       blockedReason={state.blocker && t(`blocker.${state.blocker}`)}
       blockedById={blocked ? blockedId : state.loading ? loadingId : undefined}

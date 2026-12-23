@@ -6,6 +6,7 @@ import type {
 
 export type DeleteChoice =
   | { readonly action: 'POOL' }
+  | { readonly action: 'MOVE'; readonly targetVacancyId: string }
   | {
       readonly action: 'REJECT';
       readonly reasonCode: string;
@@ -18,7 +19,7 @@ export interface DeleteDraft {
   readonly overrides: Readonly<Record<string, DeleteChoice>>;
 }
 
-export type DeleteBlocker = 'reason' | 'comment';
+export type DeleteBlocker = 'reason' | 'comment' | 'target';
 
 type Reason = VacancyDeletePreview['rejectionReasons'][number];
 
@@ -28,6 +29,11 @@ export const initialDraft = (): DeleteDraft => ({
   shared: POOL_CHOICE,
   custom: false,
   overrides: {},
+});
+
+export const moveOf = (targetVacancyId: string): DeleteChoice => ({
+  action: 'MOVE',
+  targetVacancyId,
 });
 
 export const choiceFor = (draft: DeleteDraft, id: string): DeleteChoice =>
@@ -47,6 +53,11 @@ export function blockerOf(
   for (const { id } of decidable(preview)) {
     const choice = choiceFor(draft, id);
     if (choice.action === 'POOL') continue;
+    if (choice.action === 'MOVE') {
+      if (!preview.moveTargets.some(({ id }) => id === choice.targetVacancyId))
+        return 'target';
+      continue;
+    }
     const reason: Reason | undefined = reasons.get(choice.reasonCode);
     const refused = rejectReasonRefusal(
       {
@@ -80,13 +91,13 @@ export function toDeleteBody(
         applicationId: application.id,
         expectedVersion: application.version,
         decision:
-          choice.action === 'POOL'
-            ? { action: 'POOL' }
-            : {
+          choice.action === 'REJECT'
+            ? {
                 action: 'REJECT',
                 reasonCode: choice.reasonCode,
                 ...(comment ? { comment } : {}),
-              },
+              }
+            : choice,
       };
     }),
   };
