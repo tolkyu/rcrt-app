@@ -27,8 +27,7 @@ CREATE TABLE "app"."notification_delivery" (
 	CONSTRAINT "delivery_due_chk" CHECK (("app"."notification_delivery"."status" IN ('PENDING','RETRY')) = ("app"."notification_delivery"."next_attempt_at" IS NOT NULL)),
 	CONSTRAINT "delivery_manual_chk" CHECK (("app"."notification_delivery"."status" = 'SENT_MANUALLY') = ("app"."notification_delivery"."manual_sent_on" IS NOT NULL) AND ("app"."notification_delivery"."status" = 'SENT_MANUALLY') = ("app"."notification_delivery"."manual_by" IS NOT NULL)),
 	CONSTRAINT "delivery_attempts_chk" CHECK ("app"."notification_delivery"."attempts" BETWEEN 0 AND 8)
-);
---> statement-breakpoint
+);--> statement-breakpoint
 ALTER TABLE "app"."notification_delivery" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "app"."reschedule_request" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -50,18 +49,18 @@ CREATE TABLE "app"."reschedule_request" (
 	CONSTRAINT "reschedule_pending_tl_chk" CHECK ("app"."reschedule_request"."status" <> 'PENDING_TL' OR "app"."reschedule_request"."counter_slots" IS NOT NULL),
 	CONSTRAINT "reschedule_confirmed_chk" CHECK (("app"."reschedule_request"."status" = 'CONFIRMED') = ("app"."reschedule_request"."confirmed_slot_at" IS NOT NULL)),
 	CONSTRAINT "reschedule_closed_chk" CHECK (("app"."reschedule_request"."status" = 'CANCELLED') = ("app"."reschedule_request"."closed_reason" IS NOT NULL) AND ("app"."reschedule_request"."closed_reason" IS NULL OR "app"."reschedule_request"."closed_reason" IN ('SUPERSEDED','TIME_CHANGED','NO_SHOW','CLOSED')))
-);
---> statement-breakpoint
+);--> statement-breakpoint
 ALTER TABLE "app"."reschedule_request" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "app"."interview" ADD COLUMN "schedule_revision" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
 ALTER TABLE "app"."notification_delivery" ADD CONSTRAINT "notification_delivery_recipient_user_id_app_user_id_fk" FOREIGN KEY ("recipient_user_id") REFERENCES "app"."app_user"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."notification_delivery" ADD CONSTRAINT "notification_delivery_recipient_candidate_id_candidate_id_fk" FOREIGN KEY ("recipient_candidate_id") REFERENCES "app"."candidate"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."notification_delivery" ADD CONSTRAINT "notification_delivery_application_id_application_id_fk" FOREIGN KEY ("application_id") REFERENCES "app"."application"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."notification_delivery" ADD CONSTRAINT "notification_delivery_manual_by_app_user_id_fk" FOREIGN KEY ("manual_by") REFERENCES "app"."app_user"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "app"."reschedule_request" ADD CONSTRAINT "reschedule_request_interview_id_interview_id_fk" FOREIGN KEY ("interview_id") REFERENCES "app"."interview"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."reschedule_request" ADD CONSTRAINT "reschedule_request_application_id_application_id_fk" FOREIGN KEY ("application_id") REFERENCES "app"."application"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."reschedule_request" ADD CONSTRAINT "reschedule_request_requested_by_app_user_id_fk" FOREIGN KEY ("requested_by") REFERENCES "app"."app_user"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."reschedule_request" ADD CONSTRAINT "reschedule_request_answered_by_app_user_id_fk" FOREIGN KEY ("answered_by") REFERENCES "app"."app_user"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."interview" ADD CONSTRAINT "interview_id_application_uq" UNIQUE("id","application_id");--> statement-breakpoint
+ALTER TABLE "app"."reschedule_request" ADD CONSTRAINT "reschedule_request_interview_application_fk" FOREIGN KEY ("interview_id","application_id") REFERENCES "app"."interview"("id","application_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "notification_delivery_dedupe_uq" ON "app"."notification_delivery" USING btree ("dedupe_key");--> statement-breakpoint
 CREATE UNIQUE INDEX "notification_delivery_provider_uq" ON "app"."notification_delivery" USING btree ("provider_message_id") WHERE "app"."notification_delivery"."provider_message_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "notification_delivery_due_idx" ON "app"."notification_delivery" USING btree ("next_attempt_at") WHERE "app"."notification_delivery"."status" IN ('PENDING','RETRY');--> statement-breakpoint

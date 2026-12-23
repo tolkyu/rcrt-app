@@ -1444,6 +1444,7 @@ export const interview = app
         'interview_cancelled_chk',
         sql`(${t.status} = 'CANCELLED') = (${t.cancelledAt} IS NOT NULL)`,
       ),
+      unique('interview_id_application_uq').on(t.id, t.applicationId),
       check('interview_revision_chk', sql`${t.scheduleRevision} > 0`),
       check(
         'interview_tl_result_chk',
@@ -1473,9 +1474,7 @@ export const rescheduleRequest = app
     'reschedule_request',
     {
       id: uuid('id').primaryKey().defaultRandom(),
-      interviewId: uuid('interview_id')
-        .notNull()
-        .references(() => interview.id, { onDelete: 'restrict' }),
+      interviewId: uuid('interview_id').notNull(),
       applicationId: uuid('application_id')
         .notNull()
         .references(() => application.id, { onDelete: 'restrict' }),
@@ -1492,6 +1491,11 @@ export const rescheduleRequest = app
       ...timestamps(),
     },
     (t) => [
+      foreignKey({
+        columns: [t.interviewId, t.applicationId],
+        foreignColumns: [interview.id, interview.applicationId],
+        name: 'reschedule_request_interview_application_fk',
+      }).onDelete('restrict'),
       check(
         'reschedule_status_chk',
         sql`${t.status} IN ('PENDING_RECRUITER','PENDING_TL','CONFIRMED','CANCELLED')`,
