@@ -21,6 +21,11 @@ describe('history filters [STORY-CAND-04-2]', () => {
       'application.handover_revoked',
       'interview.scheduled',
       'interview.completed',
+      'interview.updated',
+      'interview.result_recorded',
+      'interview.reschedule_requested',
+      'interview.reschedule_escalated',
+      'interview.no_show',
     ]);
     expect(historyTypes('fields', true)).toEqual([
       'candidate.updated',
@@ -54,6 +59,9 @@ describe('history filters [STORY-CAND-04-2]', () => {
       'application.stage_changed': { from: 'NEW', to: 'IN_WORK' },
       'interview.scheduled': { kind: 'SCREENING' },
       'interview.completed': { kind: 'SCREENING' },
+      'interview.result_recorded': { result: 'PASS', onBehalf: false },
+      'interview.no_show': { who: 'TL' },
+      'candidate_email.sent': { type: 'TL_INVITE' },
       'application.tl_accepted': { onBehalf: false },
       'application.team_lead_changed': { from: null, to: null },
       'application.vacancy_changed': { from: 'V-0001', to: null },

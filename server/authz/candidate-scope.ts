@@ -296,6 +296,13 @@ export type ApplicationWritePermission =
   | 'application.move_back.recruiting'
   | 'application.tl_decision'
   | 'application.tl_decision.on_behalf'
+  | 'application.move.tl_interview'
+  | 'application.interview.manage'
+  | 'application.interview.reschedule_request'
+  | 'application.move.polygraph'
+  | 'application.interview.reject'
+  | 'application.reject.hr'
+  | 'application.move_back.hr'
   | 'application.reject.undo';
 
 export function applicationWriteWhere(
@@ -516,6 +523,7 @@ export function candidateEventReadWhere(
         isNull(entityEvent.applicationId),
         notLike(entityEvent.type, 'application.%'),
         notLike(entityEvent.type, 'interview.%'),
+        notLike(entityEvent.type, 'candidate_email.%'),
         seesAllVerticals(ctx)
           ? undefined
           : eq(entityEvent.verticalId, visible.verticalId),

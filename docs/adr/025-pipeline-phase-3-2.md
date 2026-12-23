@@ -300,7 +300,7 @@ PII: no address, name, body, link or provider response in logs, rows or events; 
 | Event                                                    | Payload (`v:1`)                                                                                          | pii                 |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------- |
 | `application.stage_changed`                              | `via` adds `SCHEDULE_TL_INTERVIEW`, `TL_INTERVIEW_PASS`, `TL_INTERVIEW_REJECT`; `onBehalf`, `reasonCode` | comment or feedback |
-| `interview.scheduled`                                    | `kind, interviewId` (extends the screening payload)                                                      | —                   |
+| `interview.scheduled`                                    | `kind, interviewId`; a `TL_INTERVIEW` also carries `scheduledAt` (the history line shows the time)       | —                   |
 | `interview.updated`                                      | `kind, interviewId, previousAt, scheduledAt, linkChanged, durationMinutes`                               | —                   |
 | `interview.result_recorded`                              | `interviewId, result, onBehalf`                                                                          | `feedback`          |
 | `interview.reschedule_requested`, `.reschedule_answered` | `interviewId, requestId`, `slots` or `outcome`                                                           | `comment`           |
@@ -308,8 +308,8 @@ PII: no address, name, body, link or provider response in logs, rows or events; 
 | `interview.no_show`                                      | `interviewId, who`                                                                                       | —                   |
 | `candidate_email.sent`, `.failed`, `.sent_manually`      | `type, interviewId`                                                                                      | —                   |
 
-- All join `lib/candidate-history.ts` and the card union; one stage change = one stage row.
-- Audit: stage changes as today; in-place actions get own actions with viewer labels.
+- All join `lib/candidate-history.ts` and the card union, except `interview.reschedule_answered`, which has no approved history text yet (B2b). One stage change = one stage row.
+- Audit: stage changes as today; in-place actions get own actions with viewer labels: `application.{interview_updated,reschedule_requested,candidate_email_marked_sent,candidate_email_resent}`. The no-show and the reschedule answer have no approved label yet (B2a, B2b).
 - `emitChange` on every write and delivery status change (`interview_changed`, vertical topic); client invalidates application, board, candidate, timeline, `tasks/me`, `calendar`.
 
 ## 10. «Мої задачі», board, calendar

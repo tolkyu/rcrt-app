@@ -33,6 +33,13 @@ const PERMISSIONS = [
   'application.move_back.recruiting',
   'application.reject.recruiting',
   'application.withdraw',
+  'application.move.tl_interview',
+  'application.interview.manage',
+  'application.interview.reschedule_request',
+  'application.move.polygraph',
+  'application.interview.reject',
+  'application.reject.hr',
+  'application.move_back.hr',
 ] as const satisfies readonly ApplicationWritePermission[];
 
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;

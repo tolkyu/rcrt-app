@@ -1,5 +1,6 @@
 import type { createTranslator } from 'next-intl';
 import type messages from '../messages/uk.json';
+import { DATE_TIME } from './format';
 import type { CandidateHistoryEvent } from './schemas/candidate-card';
 import { vacancyMovedMessage } from './vacancy-moved-text';
 
@@ -20,6 +21,11 @@ const HISTORY_FIELDS = [
   'sourceChannel',
   'summary',
 ] as const;
+
+const interviewTime = new Intl.DateTimeFormat('uk-UA', {
+  ...DATE_TIME,
+  timeZone: 'Europe/Kyiv',
+});
 
 type StageChange = Extract<
   CandidateHistoryEvent,
@@ -45,6 +51,9 @@ function describeStageChange(data: StageChange, t: Translate): string {
       return t('history.events.stageUndoReject', {
         to: t(`stages.${data.to}`),
       });
+    case 'SCHEDULE_TL_INTERVIEW':
+    case 'TL_INTERVIEW_PASS':
+    case 'TL_INTERVIEW_REJECT':
     case undefined:
       return t('history.events.stageChanged', {
         from: t(`stages.${data.from}`),
@@ -72,17 +81,51 @@ export function describeHistoryEvent(
         ? describeStageChange(event.data, t)
         : t('history.events.stageChangedBare');
     case 'interview.scheduled':
-      return t(
-        event.data
-          ? 'history.events.interviewScheduled'
-          : 'history.events.interviewScheduledBare',
-      );
+      if (!event.data) return t('history.events.interviewScheduledBare');
+      if (event.data.kind === 'SCREENING')
+        return t('history.events.interviewScheduled');
+      return event.data.scheduledAt
+        ? t('history.events.interviewTlScheduled', {
+            time: interviewTime.format(new Date(event.data.scheduledAt)),
+          })
+        : t('history.events.interviewScheduledBare');
     case 'interview.completed':
       return t(
         event.data
           ? 'history.events.interviewCompleted'
           : 'history.events.interviewCompletedBare',
       );
+    case 'interview.updated':
+      return t('history.events.interviewUpdated');
+    case 'interview.result_recorded': {
+      if (!event.data) return t('history.events.interviewCompletedBare');
+      const { result, onBehalf } = event.data;
+      const outcome = result === 'PASS' ? 'Passed' : 'Failed';
+      return t(
+        `history.events.interview${outcome}${onBehalf ? 'OnBehalf' : ''}`,
+      );
+    }
+    case 'interview.reschedule_requested':
+      return t('history.events.rescheduleRequested');
+    case 'interview.reschedule_escalated':
+      return t('history.events.rescheduleEscalated');
+    case 'interview.no_show':
+      if (!event.data) return t('history.events.unknown');
+      return t(
+        event.data.who === 'CANDIDATE'
+          ? 'history.events.noShowCandidate'
+          : 'history.events.noShowLead',
+      );
+    case 'candidate_email.sent':
+      return t(
+        event.data?.type.startsWith('TL_REMINDER')
+          ? 'history.events.emailReminderSent'
+          : 'history.events.emailSent',
+      );
+    case 'candidate_email.failed':
+      return t('history.events.emailFailed');
+    case 'candidate_email.sent_manually':
+      return t('history.events.emailSentManually');
     case 'application.tl_accepted':
       return t(
         event.data?.onBehalf

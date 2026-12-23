@@ -1345,7 +1345,10 @@
                       "SUBMIT_TO_TL",
                       "TL_DECLINE",
                       "MOVE_BACK",
-                      "UNDO_REJECT"
+                      "UNDO_REJECT",
+                      "SCHEDULE_TL_INTERVIEW",
+                      "TL_INTERVIEW_PASS",
+                      "TL_INTERVIEW_REJECT"
                     ]
                   },
                   "onBehalf": { "type": "boolean" },
@@ -1372,16 +1375,139 @@
                 "description": "`null` for the system."
               },
               "applicationId": { "type": ["string", "null"], "format": "uuid" },
-              "type": {
-                "type": "string",
-                "enum": ["interview.scheduled", "interview.completed"]
+              "type": { "type": "string", "enum": ["interview.scheduled"] },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["SCREENING", "TL_INTERVIEW"]
+                  },
+                  "scheduledAt": { "type": "string", "format": "date-time" }
+                },
+                "required": ["kind"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
               },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": { "type": "string", "enum": ["interview.completed"] },
               "data": {
                 "type": "object",
                 "properties": {
                   "kind": { "type": "string", "enum": ["SCREENING"] }
                 },
                 "required": ["kind"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": {
+                "type": "string",
+                "enum": ["interview.result_recorded"]
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "result": { "type": "string", "enum": ["PASS", "REJECT"] },
+                  "onBehalf": { "type": "boolean" }
+                },
+                "required": ["result", "onBehalf"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": { "type": "string", "enum": ["interview.no_show"] },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "who": { "type": "string", "enum": ["CANDIDATE", "TL"] }
+                },
+                "required": ["who"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": { "type": "string", "enum": ["candidate_email.sent"] },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "SCREENING_INVITE",
+                      "SCREENING_CHANGED",
+                      "TL_INVITE",
+                      "TL_CHANGED",
+                      "TL_REMINDER_24H",
+                      "TL_REMINDER_1H"
+                    ]
+                  }
+                },
+                "required": ["type"]
               }
             },
             "required": ["id", "occurredAt", "actor", "applicationId", "type"]
@@ -1603,7 +1729,12 @@
                   "candidate.photo_removed",
                   "application.owner_reassigned",
                   "application.handed_over",
-                  "application.handover_revoked"
+                  "application.handover_revoked",
+                  "interview.updated",
+                  "interview.reschedule_requested",
+                  "interview.reschedule_escalated",
+                  "candidate_email.failed",
+                  "candidate_email.sent_manually"
                 ]
               }
             },
@@ -8081,10 +8212,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated known action codes (maximum 39 before deduplication), ORed together. Cannot be combined with `action`."
+              "description": "Comma-separated known action codes (maximum 43 before deduplication), ORed together. Cannot be combined with `action`."
             },
             "required": false,
-            "description": "Comma-separated known action codes (maximum 39 before deduplication), ORed together. Cannot be combined with `action`.",
+            "description": "Comma-separated known action codes (maximum 43 before deduplication), ORed together. Cannot be combined with `action`.",
             "name": "actions",
             "in": "query"
           },
