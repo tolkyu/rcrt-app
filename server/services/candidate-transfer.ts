@@ -15,7 +15,7 @@ import {
   loadAuthContext,
   type RequestContext,
 } from '../context/request-context';
-import { appendEvent } from '../events';
+import { appendEvent, emitCandidateChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -205,6 +205,8 @@ export async function transferCandidate(
         reason: body.reason,
       },
     });
+    for (const verticalId of [row.verticalId, body.toVerticalId])
+      await emitCandidateChange(tx, writeContext, id, verticalId, 'updated');
     return { id, verticalId: body.toVerticalId };
   });
 }

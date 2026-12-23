@@ -11,7 +11,7 @@ import {
   candidateReadWhere,
   candidateUpdateWhere,
 } from '../authz/candidate-scope';
-import { appendEvent } from '../events';
+import { appendEvent, emitCandidateChange } from '../events';
 import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import type { RequestContext } from '../context/request-context';
@@ -233,6 +233,7 @@ export async function updateCandidate(
         before: { ...plan.before, version: row.version },
         after: { ...plan.after, version: row.version + 1 },
       });
+      await emitCandidateChange(tx, ctx, id, row.verticalId, 'updated');
       return readCandidateCard(scoped, tx, id);
     })
     .then(

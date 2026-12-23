@@ -14,7 +14,7 @@ import {
 } from '../authz/candidate-create';
 import type { VerticalId } from '../authz/types';
 import type { RequestContext } from '../context/request-context';
-import { appendEvent } from '../events';
+import { appendEvent, emitCandidateChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -189,6 +189,7 @@ export async function createCandidate(
           consentGivenOn: body.consentGivenOn ?? null,
         },
       });
+      await emitCandidateChange(tx, ctx, candidateId, verticalId, 'created');
       return readCandidateCard(ctx, tx, candidateId);
     })
     .then(
