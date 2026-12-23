@@ -27,6 +27,9 @@ import {
   CANDIDATE_SOURCE_CHANNELS,
 } from '../../lib/candidate-options';
 import {
+  DELIVERY_ATTEMPTS_MAX,
+  DELIVERY_RECIPIENT_KINDS,
+  DELIVERY_STATUSES,
   INTERVIEW_DURATION_DEFAULT,
   INTERVIEW_DURATION_MAX,
   INTERVIEW_DURATION_MIN,
@@ -34,6 +37,10 @@ import {
   INTERVIEW_RESULTS,
   INTERVIEW_STATUSES,
   MEET_URL_PATTERN,
+  RESCHEDULE_CLOSED_REASONS,
+  RESCHEDULE_SLOTS_MAX,
+  RESCHEDULE_SLOTS_MIN,
+  RESCHEDULE_STATUSES,
 } from '../../lib/interview-options';
 
 export const app = pgSchema('app');
@@ -1397,6 +1404,7 @@ export const interview = app
       completedAt: instant('completed_at'),
       cancelledAt: instant('cancelled_at'),
       createdBy: userRef('created_by'),
+      scheduleRevision: integer('schedule_revision').notNull().default(1),
       ...timestamps(),
     },
     (t) => [
@@ -1436,6 +1444,12 @@ export const interview = app
         'interview_cancelled_chk',
         sql`(${t.status} = 'CANCELLED') = (${t.cancelledAt} IS NOT NULL)`,
       ),
+      unique('interview_id_application_uq').on(t.id, t.applicationId),
+      check('interview_revision_chk', sql`${t.scheduleRevision} > 0`),
+      check(
+        'interview_tl_result_chk',
+        sql`${t.kind} <> 'TL_INTERVIEW' OR ${t.status} <> 'COMPLETED' OR ${t.result} IS NOT NULL`,
+      ),
       uniqueIndex('interview_open_uq')
         .on(t.applicationId)
         .where(sql`${t.status} IN ('SCHEDULED','RESCHEDULE_PENDING')`),
@@ -1443,6 +1457,151 @@ export const interview = app
         t.applicationId,
         t.scheduledAt.desc().nullsFirst(),
       ),
+      index('interview_calendar_idx')
+        .on(t.scheduledAt, t.id)
+        .where(sql`${t.status} <> 'CANCELLED'`),
+    ],
+  )
+  .enableRLS();
+
+type RescheduleSlot = { readonly startsAt: string };
+
+const slotCount = (column: AnyPgColumn) =>
+  sql`CASE WHEN jsonb_typeof(${column}) = 'array' THEN jsonb_array_length(${column}) BETWEEN ${sql.raw(String(RESCHEDULE_SLOTS_MIN))} AND ${sql.raw(String(RESCHEDULE_SLOTS_MAX))} ELSE false END`;
+
+export const rescheduleRequest = app
+  .table(
+    'reschedule_request',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      interviewId: uuid('interview_id').notNull(),
+      applicationId: uuid('application_id')
+        .notNull()
+        .references(() => application.id, { onDelete: 'restrict' }),
+      requestedBy: userRef('requested_by').notNull(),
+      status: text('status', { enum: RESCHEDULE_STATUSES })
+        .notNull()
+        .default('PENDING_RECRUITER'),
+      slots: jsonb('slots').$type<readonly RescheduleSlot[]>().notNull(),
+      counterSlots: jsonb('counter_slots').$type<readonly RescheduleSlot[]>(),
+      confirmedSlotAt: instant('confirmed_slot_at'),
+      answeredBy: userRef('answered_by'),
+      answeredAt: instant('answered_at'),
+      closedReason: text('closed_reason', { enum: RESCHEDULE_CLOSED_REASONS }),
+      ...timestamps(),
+    },
+    (t) => [
+      foreignKey({
+        columns: [t.interviewId, t.applicationId],
+        foreignColumns: [interview.id, interview.applicationId],
+        name: 'reschedule_request_interview_application_fk',
+      }).onDelete('restrict'),
+      check(
+        'reschedule_status_chk',
+        sql`${t.status} IN ('PENDING_RECRUITER','PENDING_TL','CONFIRMED','CANCELLED')`,
+      ),
+      check('reschedule_slots_chk', slotCount(t.slots)),
+      check(
+        'reschedule_counter_chk',
+        sql`${t.counterSlots} IS NULL OR ${slotCount(t.counterSlots)}`,
+      ),
+      check(
+        'reschedule_pending_tl_chk',
+        sql`${t.status} <> 'PENDING_TL' OR ${t.counterSlots} IS NOT NULL`,
+      ),
+      check(
+        'reschedule_confirmed_chk',
+        sql`(${t.status} = 'CONFIRMED') = (${t.confirmedSlotAt} IS NOT NULL)`,
+      ),
+      check(
+        'reschedule_closed_chk',
+        sql`(${t.status} = 'CANCELLED') = (${t.closedReason} IS NOT NULL) AND (${t.closedReason} IS NULL OR ${t.closedReason} IN ('SUPERSEDED','TIME_CHANGED','NO_SHOW','CLOSED'))`,
+      ),
+      uniqueIndex('reschedule_pending_uq')
+        .on(t.interviewId)
+        .where(sql`${t.status} IN ('PENDING_RECRUITER','PENDING_TL')`),
+      index('reschedule_pending_idx')
+        .on(t.applicationId)
+        .where(sql`${t.status} IN ('PENDING_RECRUITER','PENDING_TL')`),
+      index('reschedule_application_idx').on(t.applicationId, t.createdAt),
+    ],
+  )
+  .enableRLS();
+
+export const notificationDelivery = app
+  .table(
+    'notification_delivery',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      type: text('type').notNull(),
+      channel: text('channel').notNull().default('EMAIL'),
+      recipientKind: text('recipient_kind', {
+        enum: DELIVERY_RECIPIENT_KINDS,
+      }).notNull(),
+      recipientUserId: userRef('recipient_user_id'),
+      recipientCandidateId: uuid('recipient_candidate_id').references(
+        () => candidate.id,
+        { onDelete: 'restrict' },
+      ),
+      entityType: text('entity_type').notNull(),
+      entityId: uuid('entity_id').notNull(),
+      applicationId: uuid('application_id')
+        .notNull()
+        .references(() => application.id, { onDelete: 'restrict' }),
+      revision: integer('revision').notNull(),
+      params: jsonb('params')
+        .$type<Readonly<Record<string, string>>>()
+        .notNull()
+        .default({}),
+      status: text('status', { enum: DELIVERY_STATUSES })
+        .notNull()
+        .default('PENDING'),
+      reasonCode: text('reason_code'),
+      attempts: smallint('attempts').notNull().default(0),
+      nextAttemptAt: instant('next_attempt_at'),
+      providerMessageId: text('provider_message_id'),
+      lastErrorCode: text('last_error_code'),
+      dedupeKey: text('dedupe_key').notNull(),
+      manualSentOn: date('manual_sent_on'),
+      manualBy: userRef('manual_by'),
+      sentAt: instant('sent_at'),
+      ...timestamps(),
+    },
+    (t) => [
+      check(
+        'delivery_status_chk',
+        sql`${t.status} IN ('PENDING','RETRY','SENT','DELIVERED','BOUNCED','FAILED','CANCELLED','SKIPPED','MANUAL_REQUIRED','SENT_MANUALLY')`,
+      ),
+      check(
+        'delivery_recipient_chk',
+        sql`(${t.recipientKind} = 'USER' AND ${t.recipientUserId} IS NOT NULL AND ${t.recipientCandidateId} IS NULL) OR (${t.recipientKind} = 'CANDIDATE' AND ${t.recipientCandidateId} IS NOT NULL AND ${t.recipientUserId} IS NULL)`,
+      ),
+      check(
+        'delivery_due_chk',
+        sql`(${t.status} IN ('PENDING','RETRY')) = (${t.nextAttemptAt} IS NOT NULL)`,
+      ),
+      check(
+        'delivery_manual_chk',
+        sql`(${t.status} = 'SENT_MANUALLY') = (${t.manualSentOn} IS NOT NULL) AND (${t.status} = 'SENT_MANUALLY') = (${t.manualBy} IS NOT NULL)`,
+      ),
+      check(
+        'delivery_attempts_chk',
+        sql`${t.attempts} BETWEEN 0 AND ${sql.raw(String(DELIVERY_ATTEMPTS_MAX))}`,
+      ),
+      uniqueIndex('notification_delivery_dedupe_uq').on(t.dedupeKey),
+      uniqueIndex('notification_delivery_provider_uq')
+        .on(t.providerMessageId)
+        .where(sql`${t.providerMessageId} IS NOT NULL`),
+      index('notification_delivery_due_idx')
+        .on(t.nextAttemptAt)
+        .where(sql`${t.status} IN ('PENDING','RETRY')`),
+      index('notification_delivery_application_idx').on(
+        t.applicationId,
+        t.createdAt.desc().nullsFirst(),
+      ),
+      index('notification_delivery_candidate_due_idx')
+        .on(t.recipientCandidateId)
+        .where(sql`${t.status} IN ('PENDING','RETRY')`),
     ],
   )
   .enableRLS();

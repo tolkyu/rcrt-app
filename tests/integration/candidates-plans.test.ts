@@ -545,6 +545,129 @@ describe('Phase 3.1 board and finalizer statements at PERF-01 volume [ADR-024 §
   });
 });
 
+describe('Phase 3.2 interview, reschedule and delivery statements at PERF-01 volume [ADR-025 §12, PIPE-05, RESCH-01]', () => {
+  let applicationId: string;
+  let candidateId: string;
+  let verticalId: string;
+  beforeAll(async () => {
+    const [row] = await db.admin`select a.id, a.candidate_id, a.vertical_id
+      from app.reschedule_request r
+      join app.application a on a.id = r.application_id
+      join app.notification_delivery d on d.application_id = a.id and d.status = 'PENDING'
+      where r.status = 'PENDING_RECRUITER' order by a.id limit 1`;
+    applicationId = row!.id as string;
+    candidateId = row!.candidate_id as string;
+    verticalId = row!.vertical_id as string;
+  });
+
+  it('seeds follow-ups that agree with their interviews', async () => {
+    const [row] = await db.admin`select
+      (select count(*) from app.reschedule_request)::int as requests,
+      (select count(*) from app.notification_delivery)::int as deliveries,
+      (select count(*) from app.interview i where i.kind = 'TL_INTERVIEW'
+        and (i.status = 'RESCHEDULE_PENDING') <> exists (select 1 from app.reschedule_request r
+          where r.interview_id = i.id and r.status in ('PENDING_RECRUITER', 'PENDING_TL')))::int as mismatched`;
+    expect(row!.requests).toBeGreaterThan(1500);
+    expect(row!.deliveries).toBeGreaterThan(30_000);
+    expect(row!.mismatched).toBe(0);
+    const statuses = await db.admin`select distinct status
+      from app.reschedule_request order by 1`;
+    expect(statuses.map((r) => r.status)).toEqual([
+      'CANCELLED',
+      'CONFIRMED',
+      'PENDING_RECRUITER',
+      'PENDING_TL',
+    ]);
+  });
+
+  const calendar = (from: string, to: string, extra = '') =>
+    `select i.id, i.scheduled_at from app.interview i
+     join app.application a on a.id = i.application_id
+     where i.status <> 'CANCELLED' and i.scheduled_at >= '${from}' and i.scheduled_at < '${to}'
+       and a.deleted_at is null${extra} order by i.scheduled_at, i.id limit 501`;
+
+  it.each([
+    [
+      'calendar week of all verticals',
+      () => calendar('2026-11-16', '2026-11-23'),
+      ['interview_calendar_idx'],
+    ],
+    [
+      'calendar 42 days of one vertical',
+      () =>
+        calendar(
+          '2026-11-09',
+          '2026-12-21',
+          ` and a.vertical_id = '${verticalId}'`,
+        ),
+      ['interview_calendar_idx'],
+    ],
+    [
+      'card interview, pending request and deliveries',
+      () => `select a.id, i.id, r.id, d.id from app.application a
+        left join lateral (select id from app.interview where application_id = a.id
+          and kind = 'TL_INTERVIEW' order by scheduled_at desc limit 1) i on true
+        left join lateral (select id from app.reschedule_request where interview_id = i.id
+          and status in ('PENDING_RECRUITER', 'PENDING_TL')) r on true
+        left join lateral (select id from app.notification_delivery where application_id = a.id
+          order by created_at desc limit 10) d on true
+        where a.id = '${applicationId}'`,
+      [
+        'interview_application_idx',
+        'reschedule_pending_uq',
+        'notification_delivery_application_idx',
+      ],
+    ],
+    [
+      'request count of one application',
+      () =>
+        `select count(*) from app.reschedule_request where application_id = '${applicationId}'`,
+      ['reschedule_application_idx'],
+    ],
+    [
+      'pending requests of the task arms',
+      () => `select application_id from app.reschedule_request
+        where status in ('PENDING_RECRUITER', 'PENDING_TL')`,
+      [/reschedule_pending_(idx|uq)/],
+    ],
+    [
+      'dispatch claim',
+      () => `select id from app.notification_delivery where status in ('PENDING', 'RETRY')
+        and next_attempt_at <= '2026-11-20T00:00:00Z' order by next_attempt_at limit 50
+        for update skip locked`,
+      ['notification_delivery_due_idx'],
+    ],
+    [
+      'due letters of one candidate',
+      () => `select id from app.notification_delivery
+        where recipient_candidate_id = '${candidateId}' and status in ('PENDING', 'RETRY')`,
+      ['notification_delivery_candidate_due_idx'],
+    ],
+    [
+      'provider message lookup',
+      () =>
+        `select id from app.notification_delivery where provider_message_id = 'perf-unknown'`,
+      ['notification_delivery_provider_uq'],
+    ],
+    [
+      'dedupe key lookup',
+      () =>
+        `select id from app.notification_delivery where dedupe_key = 'unknown'`,
+      ['notification_delivery_dedupe_uq'],
+    ],
+  ])(
+    '%s reads its indexes and runs under 100 ms',
+    async (_, query, indexes) => {
+      const { text, ms } = await plan(query());
+      for (const index of indexes) expect(text).toMatch(index);
+      expect(text).not.toMatch(
+        /Seq Scan on (interview|reschedule_request|notification_delivery)\b/,
+      );
+      expect(ms).toBeLessThan(100);
+    },
+  );
+});
+
 describe('C1 read API statements at PERF-01 volume [ADR-021 gate, PERF-02]', () => {
   const dialect = new PgDialect();
   const as = (role: string, id: string, verticals = [0]) =>

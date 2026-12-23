@@ -25,7 +25,6 @@ import { addsApplicationsIn, vacancyReadWhere } from '../authz/vacancy-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
-import { transitionFor } from '../domain/pipeline/transitions';
 import { probationProgress } from '../domain/probation';
 import { NotFoundError, ValidationError } from '../http/errors';
 import { uuidOf } from '../http/params';
@@ -46,6 +45,7 @@ import {
 } from '../security/candidate-cursor';
 import { presentPipeline } from './candidate-card-pipeline';
 import { flagClearTarget } from './shared/flag-clear-target';
+import { releasedTransitionFor } from './shared/pipeline-release';
 
 const reachedStage = (rank: number) =>
   STAGES[Math.min(Math.max(rank, 1), 8) - 1]!;
@@ -59,9 +59,10 @@ export function presentApplication(
     id: app.id,
     version: app.version,
     stage: app.stage,
-    canReject: app.canReject && transitionFor('REJECT', app.stage) !== null,
+    canReject:
+      app.canReject && releasedTransitionFor('REJECT', app.stage) !== null,
     canWithdraw:
-      app.canWithdraw && transitionFor('WITHDRAW', app.stage) !== null,
+      app.canWithdraw && releasedTransitionFor('WITHDRAW', app.stage) !== null,
     reachedStage: reachedStage(app.maxStageReached),
     stageEnteredAt: app.stageEnteredAt.toISOString(),
     closedAt: app.closedAt?.toISOString() ?? null,

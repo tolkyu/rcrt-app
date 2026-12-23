@@ -260,6 +260,13 @@
       "when": 1797971563581,
       "tag": "0038_application_vacancy_move",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798014841759,
+      "tag": "0039_tl_interview_and_delivery",
+      "breakpoints": true
     }
   ]
 }
