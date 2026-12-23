@@ -29,10 +29,13 @@ export function RealtimeBridge() {
             session,
             handlers,
           ),
-        invalidate: (filters) => {
-          for (const filter of filters)
-            queryClient.invalidateQueries(filter).catch(() => undefined);
+        invalidate: (events) => {
+          import('@/lib/realtime-invalidation')
+            .then((module) => module.applyChanges(queryClient, events))
+            .catch(() => queryClient.invalidateQueries())
+            .catch(() => undefined);
         },
+        random: Math.random,
         invalidateAll: () => {
           queryClient.invalidateQueries().catch(() => undefined);
         },

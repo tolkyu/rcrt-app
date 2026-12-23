@@ -129,7 +129,7 @@ export async function deleteCandidate(
       before: { version: row.version },
       after: { deleted: true, reason: body.reason, version: row.version + 1 },
     });
-    await emitCandidateChange(tx, writeContext, id, row.verticalId, 'deleted');
+    await emitCandidateChange(tx, writeContext, id, row.verticalId, 'updated');
     return { id };
   });
 }

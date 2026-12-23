@@ -32,10 +32,6 @@ import {
 } from '../repositories/vacancy-recruiter';
 import { consumeVacancyWriteLimit, lockAuthors, readVacancy } from './vacancy';
 
-/**
- * Steps 2-5 of ADR-017: scoped read (404) and grant (403) on the loaded detail, users `FOR SHARE` before the vacancy row,
- * fresh grant on the re-read roles, then the vacancy lock and the recruiter set read under it. Never a user lock after the vacancy lock.
- */
 async function lockTeam(
   ctx: RequestContext,
   tx: DbExecutor,
@@ -59,7 +55,6 @@ async function lockTeam(
 }
 type Locked = Awaited<ReturnType<typeof lockTeam>>;
 
-/** One version bump per request; the compare-and-set also fails if the status moved under the lock. */
 async function bumpVersion(
   ctx: RequestContext,
   tx: DbExecutor,
@@ -77,7 +72,6 @@ async function bumpVersion(
   await emitVacancyChange(tx, ctx, id, { verticalId }, 'team_changed');
 }
 
-/** Legality before the caller's version (ADR-016), so a stale caller on a closed vacancy learns the real reason. */
 const assertEditable = ({ row }: Locked) => {
   if (!isTeamEditable(row.status)) throw new ConflictError('VACANCY_CLOSED');
 };
@@ -85,7 +79,6 @@ const assertVersion = ({ row }: Locked, expectedVersion: number) => {
   if (row.version !== expectedVersion) throw new ConflictError('STALE_STATE');
 };
 
-/** Ids only in event and audit rows (SEC-CORE-07); one audit row per added user shows the set growing. */
 async function recordAdded(
   ctx: RequestContext,
   tx: DbExecutor,
@@ -116,7 +109,6 @@ async function recordAdded(
   }
 }
 
-/** D1/D130: first claim wins, judged on the locked recruiter set, so it never needs the caller's version. */
 export async function claimVacancy(
   ctx: RequestContext,
   rawId: string,
@@ -164,7 +156,6 @@ export async function assignVacancyRecruiters(
   return ctx.db.transaction(async (tx) => {
     const locked = await lockTeam(ctx, tx, id, body.recruiterIds, canManage);
     assertEditable(locked);
-    // Ids already assigned are skipped and not re-checked, so a retry after the assignee was deactivated stays a no-op.
     const added = body.recruiterIds.filter(
       (userId) => !locked.members.includes(userId),
     );
@@ -227,7 +218,6 @@ export async function unassignVacancyRecruiter(
   });
 }
 
-/** Picker for the assign dialog: gate order 403 (no grant anywhere) → 404 (scoped read) → 403 (covering grant) → 409 (not editable); the vertical comes from the vacancy, never from the client. */
 export async function listAssignableRecruiters(
   ctx: RequestContext,
   rawId: string,

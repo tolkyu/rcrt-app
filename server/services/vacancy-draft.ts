@@ -59,10 +59,8 @@ import {
 } from './vacancy';
 
 const PUBLISH_OPERATION = 'vacancy.publish';
-/** `vacancy_soft_delete_chk` demands a reason; an author discarding their own private draft gives none, so a fixed code stands in. */
 const DRAFT_DELETE_REASON = 'draft_deleted_by_author';
 
-/** Route gate shared by every draft action (D92): a caller who authors nowhere (HR, Team Lead, Finance, ...) gets the 404 of an unknown draft and learns nothing. */
 function admit(ctx: RequestContext) {
   requirePermission(ctx.auth, 'vacancy.read');
   if (!authorsAnywhere(ctx.auth)) throw new NotFoundError();
@@ -74,7 +72,6 @@ function draftId(rawId: string): string {
   return id;
 }
 
-/** DRAFT, or with `cancelledToo` a CANCELLED one that was never OPEN (D112(1)); a cancelled ex-OPEN vacancy is no draft. */
 const isDraft = (
   state: { readonly status: string; readonly openedAt: Date | string | null },
   cancelledToo: boolean,
@@ -87,7 +84,6 @@ interface DraftOptions {
   readonly cancelledToo?: boolean;
 }
 
-/** Unlocked read through the one read predicate; a visible vacancy that is no draft is 403 without an authoring role in its vertical, else 409 (VAC-08 edits opened ones). */
 async function readDraft(
   ctx: RequestContext,
   tx: DbExecutor,
@@ -101,7 +97,6 @@ async function readDraft(
   throw new ConflictError('VACANCY_NOT_DRAFT');
 }
 
-/** Only the author's live DRAFT passes; a foreign, deleted or missing row is one 404. */
 function assertOwnDraft(
   ctx: RequestContext,
   state: {
@@ -118,7 +113,6 @@ function assertOwnDraft(
     throw new ConflictError('VACANCY_NOT_DRAFT');
 }
 
-/** Row lock that makes a lifecycle write exact: state is judged on the locked row, so the second of two racing writers sees the first one's result. */
 async function lockDraft(
   ctx: RequestContext,
   tx: DbExecutor,
@@ -131,7 +125,6 @@ async function lockDraft(
   return row;
 }
 
-/** Locks the caller (and `others`), proves they still author in the vertical on fresh role rows, and returns that authority. */
 async function authorOf(
   ctx: RequestContext,
   tx: DbExecutor,
@@ -148,7 +141,6 @@ const invalidTeamLead = () =>
 
 type EditField = (typeof VACANCY_EDIT_FIELDS)[number];
 
-/** The editable columns and the event field name each one reports under; the single list the diff, the update and the event derive from. */
 const COLUMN_FIELD = {
   title: 'title',
   positionId: 'positionId',
@@ -173,7 +165,6 @@ type Wanted = { [K in EditableColumn]: VacancyChanges[K] };
 const minor = (value: string | null | undefined) =>
   value == null ? value : BigInt(value);
 
-/** What the body asks for, per column; `undefined` keeps the stored value. */
 function wantedBy(body: PatchVacancyBody): Wanted {
   return {
     title: body.title,
@@ -194,7 +185,6 @@ function wantedBy(body: PatchVacancyBody): Wanted {
   };
 }
 
-/** The columns that really change, and the event field names they belong to in `VACANCY_EDIT_FIELDS` order. */
 function diff(row: VacancyLock, wanted: Wanted) {
   const changes: VacancyChanges = {};
   const touched = new Set<EditField>();
@@ -218,7 +208,6 @@ function keep<T>(next: T | undefined, current: T): T {
 
 const text = (value: bigint | null) => value?.toString() ?? null;
 
-/** Applies a lifecycle change to a draft whose row lock this transaction holds; a miss would mean the lock did not hold. */
 async function saveDraftChanges(
   ctx: RequestContext,
   tx: DbExecutor,
@@ -237,7 +226,6 @@ async function saveDraftChanges(
   if (!applied) throw new ConflictError('STALE_STATE');
 }
 
-/** D92/D98: edits only the author's own DRAFT, on the merged result; a stale version or a request that changes nothing writes nothing. */
 export async function patchVacancyDraft(
   ctx: RequestContext,
   rawId: string,
@@ -320,7 +308,6 @@ export async function patchVacancyDraft(
   });
 }
 
-/** D92: `DRAFT → OPEN` by the author alone, as a compare-and-set on status, author and the version they last saw (SEC-VC-04). */
 export async function publishVacancyDraft(
   ctx: RequestContext,
   rawId: string,
@@ -414,12 +401,11 @@ export async function publishVacancyDraft(
         publishedFromDraft: true,
       },
     });
-    await emitVacancyChange(tx, ctx, id, { verticalId }, 'updated');
+    await emitVacancyChange(tx, ctx, id, { verticalId }, 'created');
     return readVacancy(ctx, tx, id);
   });
 }
 
-/** Ends a draft's life under the same locks as every draft write; never an audit row, so the Admin viewer cannot reveal it (D92). */
 async function closeDraft<T>(
   ctx: RequestContext,
   rawId: string,
@@ -457,7 +443,6 @@ const draftEvent = (id: string) =>
     vacancyId: id,
   }) as const;
 
-/** `DRAFT → CANCELLED` (D82): closed now, kept for its author, never shown to anyone else; the reason stays in the purgeable side row. */
 export async function cancelVacancyDraft(
   ctx: RequestContext,
   rawId: string,
@@ -481,7 +466,6 @@ export async function cancelVacancyDraft(
   );
 }
 
-/** Soft delete of the author's own draft, cancelled or not, never one that was OPEN (§12, D112(1)); a deleted draft is 404 for everyone, its author included, and its number is never reused. */
 export async function deleteVacancyDraft(
   ctx: RequestContext,
   rawId: string,

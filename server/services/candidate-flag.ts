@@ -99,7 +99,7 @@ export async function setFormerEmployee(
       },
       details: { flag: FLAG },
     });
-    await emitCandidateChange(tx, ctx, id, row.verticalId, 'flag_changed');
+    await emitCandidateChange(tx, ctx, id, row.verticalId, 'updated');
     return readCandidateCard(scoped, tx, id);
   });
 }
@@ -167,7 +167,7 @@ export async function clearFormerEmployee(
       },
       details: { flag: FLAG },
     });
-    await emitCandidateChange(tx, ctx, id, row.verticalId, 'flag_changed');
+    await emitCandidateChange(tx, ctx, id, row.verticalId, 'updated');
     return readCandidateCard(scoped, tx, id);
   });
 }

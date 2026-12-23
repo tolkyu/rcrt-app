@@ -15,7 +15,6 @@ import { uuidOf } from '../http/params';
 import { lockVacancy, updateVacancy } from '../repositories/vacancy';
 import { consumeVacancyWriteLimit, lockAuthors, readVacancy } from './vacancy';
 
-/** D94/D127: judged on the locked row and enforced again by the compare-and-set; Team Lead priority tables are never touched (ROUTE-01). */
 export async function setVacancyUrgency(
   ctx: RequestContext,
   rawId: string,
@@ -31,7 +30,6 @@ export async function setVacancyUrgency(
     const current = await readVacancy(ctx, tx, id);
     const verticalId: VerticalId = current.vertical.id;
     if (!hasBroadUpdate(ctx.auth, verticalId)) throw new ForbiddenError();
-    // A grant withdrawn after the request context was built: access revoked, not a missing object.
     const authors = await lockAuthors(ctx, tx, []);
     if (!hasBroadUpdate(authors.auth, verticalId)) throw new ForbiddenError();
     const row = await lockVacancy(tx, id);

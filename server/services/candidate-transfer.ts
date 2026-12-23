@@ -206,13 +206,7 @@ export async function transferCandidate(
       },
     });
     for (const verticalId of [row.verticalId, body.toVerticalId])
-      await emitCandidateChange(
-        tx,
-        writeContext,
-        id,
-        verticalId,
-        'transferred',
-      );
+      await emitCandidateChange(tx, writeContext, id, verticalId, 'updated');
     return { id, verticalId: body.toVerticalId };
   });
 }

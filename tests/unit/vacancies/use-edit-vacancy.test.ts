@@ -25,7 +25,7 @@ import type {
   FormContentHandle,
 } from '@/lib/vacancy-content-form';
 import { recordVacancyDenial } from '@/lib/denial-log';
-import { invalidationFilters } from '@/lib/realtime-events';
+import { invalidationFilters } from '@/lib/realtime-invalidation';
 import { vacancyFormValues } from '@/lib/vacancy-edit-form';
 import type { VacancyFormMode, VacancyFormValues } from '@/lib/vacancy-form';
 import messages from '@/messages/uk.json';

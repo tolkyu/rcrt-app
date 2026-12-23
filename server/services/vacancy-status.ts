@@ -25,10 +25,6 @@ const holdsAnyStatusGrant = (ctx: RequestContext) =>
     hasAnyGrant(ctx.auth, permission),
   );
 
-/**
- * ADR-017 / D130: the table decides legality, authz decides the actor. Under the lock the order is grant (fresh roles, locked
- * Team Lead) → repeat → legality → version, so a repeat never masks a denial and a stale caller learns the real reason.
- */
 export async function changeVacancyStatus(
   ctx: RequestContext,
   rawId: string,
@@ -52,7 +48,6 @@ export async function changeVacancyStatus(
       )
     )
       throw new ForbiddenError();
-    // A role withdrawn after the context was built is access revoked (403), not a missing object.
     const authors = await lockAuthors(ctx, tx, []);
     const row = await lockVacancy(tx, id);
     if (!row || row.deletedAt) throw new NotFoundError();
@@ -60,7 +55,6 @@ export async function changeVacancyStatus(
       throw new ForbiddenError();
     const freshCtx = { ...ctx, auth: authors.auth };
     const headcount = body.action === 'REOPEN' ? body.headcount : undefined;
-    // A repeat that carries a headcount would drop it silently, so it is a conflict.
     if (isRepeat(row.status, action) && headcount === undefined)
       return readVacancy(freshCtx, tx, id);
     const target = transitionTarget(row.status, action);

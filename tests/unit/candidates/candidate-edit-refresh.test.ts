@@ -4,7 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createElement, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCandidateEdit } from '@/components/candidates/form/use-candidate-edit';
-import { invalidationFilters } from '@/lib/realtime-events';
+import { invalidationFilters } from '@/lib/realtime-invalidation';
 import type { StoredCandidate } from '@/lib/candidate-form';
 import { toast } from '@/lib/toast';
 import messages from '@/messages/uk.json';
@@ -223,7 +223,7 @@ describe('the check after a lost answer always ends [STORY-CAND-01-2]', () => {
 });
 
 describe('a live change while the edit form is open [ADR-007]', () => {
-  it.each(['updated', 'transferred', 'files_changed'])(
+  it.each(['created', 'updated', 'files_changed'])(
     'keeps the typed value after candidate %s and reads nothing',
     async (kind) => {
       const client = new QueryClient();

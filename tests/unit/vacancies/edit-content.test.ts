@@ -7,7 +7,7 @@ import { useEditVacancyContent } from '@/components/vacancies/use-edit-vacancy-c
 import { useVacancyContentAccess } from '@/components/vacancies/use-vacancy-content-access';
 import { vacancyContentQuery } from '@/lib/queries/vacancy-content';
 import { queryKeys } from '@/lib/query-keys';
-import { invalidationFilters } from '@/lib/realtime-events';
+import { invalidationFilters } from '@/lib/realtime-invalidation';
 import { parseEditorDocument } from '@/lib/rich-text-editor-document';
 import {
   updateVacancyContentSchema,

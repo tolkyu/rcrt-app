@@ -68,7 +68,6 @@ export async function updateVacancyContent(
     const row = await lockVacancy(tx, id, { docs: true });
     if (!row || row.deletedAt) throw new NotFoundError();
     const members = await listRecruiterIds(tx, id);
-    // UUID columns and foreign keys validate these stored identity facts at the DB boundary.
     const verticalId = row.verticalId as VerticalId;
     if (
       !canEditVacancyContent(auth, {

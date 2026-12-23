@@ -251,10 +251,16 @@ describe('change feed rows written by candidate services [ADR-007]', () => {
     await set();
     await clear();
     await clear();
+    const kinds = await adminDb
+      .selectDistinct({ kind: schema.changeFeed.kind })
+      .from(schema.changeFeed);
+    expect(
+      kinds.filter(({ kind }) => /flag|former|employee/.test(kind)),
+    ).toEqual([]);
     expect(await feed(id)).toEqual([
       row('updated', topic),
-      row('flag_changed', topic),
-      row('flag_changed', topic),
+      row('updated', topic),
+      row('updated', topic),
     ]);
   });
 
@@ -270,7 +276,7 @@ describe('change feed rows written by candidate services [ADR-007]', () => {
     await deleteCandidate(ctx, id, body, key);
     await deleteCandidate(ctx, id, body, key);
     expect(await feed(id)).toEqual([
-      rows('candidate', ctx)('deleted', `vertical:${world.verticalId}`),
+      rows('candidate', ctx)('updated', `vertical:${world.verticalId}`),
     ]);
   });
 
@@ -292,8 +298,8 @@ describe('change feed rows written by candidate services [ADR-007]', () => {
     await transferCandidate(ctx, id, body, key);
     await transferCandidate(ctx, id, body, key);
     expect(await feed(id)).toEqual([
-      rows('candidate', ctx)('transferred', `vertical:${world.verticalId}`),
-      rows('candidate', ctx)('transferred', `vertical:${target.verticalId}`),
+      rows('candidate', ctx)('updated', `vertical:${world.verticalId}`),
+      rows('candidate', ctx)('updated', `vertical:${target.verticalId}`),
     ]);
   });
 
@@ -415,7 +421,7 @@ describe('change feed rows written by vacancy services [ADR-007]', () => {
     expect(await feed(draft.id)).toEqual([
       own,
       own,
-      mine('updated', `vertical:${world.verticalId}`),
+      mine('created', `vertical:${world.verticalId}`),
     ]);
   });
 

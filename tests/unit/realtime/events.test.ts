@@ -1,10 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
-import {
-  invalidationFilters,
-  parseChangeEvent,
-  type ChangeEvent,
-} from '@/lib/realtime-events';
+import { parseChangeEvent, type ChangeEvent } from '@/lib/realtime-events';
+import { invalidationFilters } from '@/lib/realtime-invalidation';
 import { queryKeys } from '@/lib/query-keys';
 
 const ID = '3f1c5c0e-7f55-4a54-9d0a-0d6f9c8b1a11';
@@ -39,8 +36,9 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
   ];
   const own = [['vacancy', ID], ['vacancies']];
   const counted = [...own, ['dashboard', 'kpi'], ['global-search']];
+  const opened = [...counted, ['positions']];
   const vacancy = [
-    ...counted,
+    ...opened,
     ['candidates'],
     ['candidate'],
     ['applications'],
@@ -65,11 +63,8 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
     ],
     ['candidate', 'created', candidate],
     ['candidate', 'updated', candidate],
-    ['candidate', 'deleted', candidate],
-    ['candidate', 'transferred', candidate],
-    ['candidate', 'flag_changed', card],
     ['candidate', 'files_changed', card],
-    ['vacancy', 'created', counted],
+    ['vacancy', 'created', opened],
     ['vacancy', 'team_changed', [...counted, ['applications', 'board']]],
     ['vacancy', 'updated', vacancy],
     ['vacancy', 'content_changed', own],
@@ -83,8 +78,8 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
 
   it('removes duplicate keys across a burst of events', () => {
     const keys = keysOf(
-      event('candidate', ID, 'transferred'),
-      event('candidate', ID, 'transferred'),
+      event('candidate', ID, 'updated'),
+      event('candidate', ID, 'updated'),
     );
     expect(keys).toEqual(candidate);
   });
@@ -104,11 +99,11 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
       queryKeys.vacancyApplications(OTHER, 'active'),
       queryKeys.vacancyStageCounts(OTHER),
       queryKeys.vacancyPool(OTHER, 'hash'),
+      queryKeys.vacancyHistory(OTHER),
     ];
     const rest = [
       queryKeys.vacancy(OTHER),
       queryKeys.vacancyContent(OTHER),
-      queryKeys.vacancyHistory(OTHER),
       queryKeys.candidate(OTHER),
     ];
     for (const key of [...lists, ...rest]) client.setQueryData(key, {});
@@ -118,8 +113,8 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
       await client.invalidateQueries(filter);
     const stale = (key: readonly unknown[]) =>
       client.getQueryState(key)?.isInvalidated;
-    expect(lists.map(stale)).toEqual([true, true, true]);
-    expect(rest.map(stale)).toEqual([false, false, false, false]);
+    expect(lists.map(stale)).toEqual([true, true, true, true]);
+    expect(rest.map(stale)).toEqual([false, false, false]);
   });
 
   it('lowercases ids the same way the shared key factory does', () => {
