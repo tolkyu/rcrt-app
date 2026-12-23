@@ -142,7 +142,12 @@ export const isDecisionCard = (card: BoardCard) =>
   cardDecisions(card).length > 0;
 
 export type DropReason =
-  'notAdjacent' | 'back' | 'builtLater' | 'teamLead' | keyof typeof BLOCK_TEXT;
+  | 'notAdjacent'
+  | 'back'
+  | 'moveBackClosed'
+  | 'builtLater'
+  | 'teamLead'
+  | keyof typeof BLOCK_TEXT;
 
 export type DropVerdict =
   | { readonly allowed: true; readonly move: BoardMove }
@@ -174,11 +179,13 @@ export function dropVerdict(card: BoardCard, target: BoardStage): DropVerdict {
     return { allowed: false, reason: 'builtLater' };
   if (Math.abs(from - to) !== 1)
     return { allowed: false, reason: 'notAdjacent' };
-  if (to < from)
+  if (to < from) {
+    const reason = blockedReason(card, 'MOVE_BACK') ?? 'back';
     return {
       allowed: false,
-      reason: blockedReason(card, 'MOVE_BACK') ?? 'back',
+      reason: reason === 'VACANCY_CLOSED' ? 'moveBackClosed' : reason,
     };
+  }
   const forward = FORWARD_ACTION[card.stage];
   return {
     allowed: false,

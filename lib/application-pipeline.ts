@@ -106,11 +106,14 @@ const UNDO_TEXT: Readonly<Partial<Record<PipelineFailure, UndoTextKey>>> = {
 export function pipelineFailureKey(
   failure: PipelineFailure,
   undo: boolean,
+  moveBack = false,
 ):
+  | 'error.moveBackClosed'
   | `error.${Exclude<PipelineFailure, UndoOnlyFailure>}`
   | `undoErrors.${UndoTextKey}` {
   const own = undo ? UNDO_TEXT[failure] : undefined;
   if (own) return `undoErrors.${own}`;
+  if (moveBack && failure === 'notOpen') return 'error.moveBackClosed';
   return failure === 'expired' ||
     failure === 'passedOn' ||
     failure === 'inGroup' ||
