@@ -345,6 +345,50 @@ describe('order of refusal over HTTP at the later stages [VIS-01, VIS-02, ADR-02
   });
 });
 
+describe('a right of another role never widens to a sourced application [VIS-01, ADR-025 §6]', () => {
+  it.each(['HR', 'HEAD_HR'] as const)(
+    'refuses %s plus Recruiter who only sourced the application: reject, withdraw, move back and undo',
+    async (role) => {
+      await fixture.run(async (args) => {
+        const s = await closeScenario(args);
+        const both = await addUser(args, role, s.verticalId, { aal: 'aal2' });
+        await args.ctx.db.insert(schema.userRole).values({
+          userId: both.id,
+          role: 'RECRUITER',
+          verticalId: s.verticalId,
+        });
+        const sourced = (stage: Later) =>
+          atStage(args, { ...s, sourcerId: both.id }, stage);
+        const a = await sourced('TL_INTERVIEW');
+        const routes = closeRoutes(args, both.identity);
+        const attempts = {
+          reject: () => routes.reject(a.id, reject),
+          withdraw: () => routes.withdraw(a.id, { expectedVersion: 1 }),
+          moveBack: () =>
+            routes.moveBack(a.id, { expectedVersion: 1, comment: COMMENT }),
+        };
+        for (const [name, attempt] of Object.entries(attempts))
+          expect((await attempt()).status, name).toBe(403);
+        expect(await stored(args, a.id)).toMatchObject({
+          stage: 'TL_INTERVIEW',
+          version: 1,
+        });
+
+        await head(args, s).reject(a.id, reject);
+        const undone = await decisionRoutes(args, both.identity).undo(a.id, {
+          expectedVersion: 2,
+          comment: COMMENT,
+        });
+        expect(undone.status).toBe(403);
+        expect((await stored(args, a.id)).stage).toBe('REJECTED');
+
+        const atPolygraph = await sourced('POLYGRAPH');
+        expect((await routes.reject(atPolygraph.id, reject)).status).toBe(200);
+      });
+    },
+  );
+});
+
 const serviceContext = (
   args: Args,
   userId: string,
