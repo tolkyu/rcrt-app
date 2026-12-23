@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import type { AuthAdmin } from '../../server/auth/admin';
+import type { AuthFailure } from '../../server/auth/auth-failure';
 import type { AuthClient, TotpFactor } from '../../server/auth/client';
 import type { AuthCookieStore } from '../../server/auth/cookies';
 import { createSupabaseIdentityVerifier } from '../../server/auth/supabase-identity';
@@ -14,10 +15,6 @@ type Jwks = Awaited<ReturnType<typeof startJwksFixture>>;
 export const TEST_RATE_SECRET = 'integration-only-rate-limit-secret-0123456789';
 export const TEST_APP_URL = 'https://hiring.fixture.test';
 
-/**
- * Supabase Auth stand-in for integration tests: issues real ES256 tokens from the JWKS fixture and
- * keeps `auth.sessions` rows in the disposable database, so app code runs its real checks.
- */
 export class FakeAuthServer {
   readonly users = new Map<string, string>();
   readonly tokens = new Map<string, string>();
@@ -28,6 +25,9 @@ export class FakeAuthServer {
   sendResult = true;
   sendError: Error | null = null;
   issueToken = true;
+  readonly failures: Partial<
+    Record<'list' | 'enroll' | 'verify', AuthFailure>
+  > = {};
   googleExchange: Awaited<ReturnType<AuthClient['exchangeCode']>> = null;
 
   constructor(
@@ -107,7 +107,6 @@ export class FakeAuthServer {
     };
   }
 
-  /** The cookie store receives a marker cookie so tests can see whether anything was committed. */
   client(
     cookies: AuthCookieStore,
     current: {
@@ -146,14 +145,21 @@ export class FakeAuthServer {
             })
           : null,
       signOut: async () => true,
-      listTotpFactors: async () =>
-        session
-          ? (this.factors.get(session.authUserId) ?? []).map(
-              ({ id, friendlyName, status }) => ({ id, friendlyName, status }),
-            )
-          : null,
+      listTotpFactors: async () => {
+        if (this.failures.list)
+          return { ok: false, failure: this.failures.list };
+        if (!session) return { ok: false, failure: 'session_lost' };
+        return {
+          ok: true,
+          value: (this.factors.get(session.authUserId) ?? []).map(
+            ({ id, friendlyName, status }) => ({ id, friendlyName, status }),
+          ),
+        };
+      },
       enrollTotp: async (friendlyName) => {
-        if (!session) return null;
+        if (this.failures.enroll)
+          return { ok: false, failure: this.failures.enroll };
+        if (!session) return { ok: false, failure: 'session_lost' };
         const factor = {
           id: randomUUID(),
           friendlyName,
@@ -165,17 +171,24 @@ export class FakeAuthServer {
           factor,
         ]);
         return {
-          factorId: factor.id,
-          qrCode: 'data:image/svg+xml;utf-8,<svg/>',
-          secret: 'FIXTURESECRET',
+          ok: true,
+          value: {
+            factorId: factor.id,
+            qrCode: 'data:image/svg+xml;utf-8,<svg/>',
+            secret: 'FIXTURESECRET',
+          },
         };
       },
       verifyTotp: async (factorId, code) => {
-        if (!session) return null;
+        if (this.failures.verify)
+          return { ok: false, failure: this.failures.verify };
+        if (!session) return { ok: false, failure: 'session_lost' };
         const factor = (this.factors.get(session.authUserId) ?? []).find(
           (f) => f.id === factorId,
         );
-        if (!factor || factor.code !== code) return null;
+        if (!factor) return { ok: false, failure: 'factor_missing' };
+        if (factor.code !== code)
+          return { ok: false, failure: 'code_rejected' };
         this.factors.set(
           session.authUserId,
           (this.factors.get(session.authUserId) ?? []).map((entry) =>
@@ -188,7 +201,7 @@ export class FakeAuthServer {
           aal: 'aal2',
         });
         write(accessToken);
-        return { accessToken };
+        return { ok: true, value: { accessToken } };
       },
     };
   }

@@ -12,7 +12,6 @@ import {
   NotFoundError,
   RateLimitedError,
   UnauthenticatedError,
-  ValidationError,
 } from '@/server/http/errors';
 import { mfaResetEmail } from '@/server/integrations/email/templates';
 import {
@@ -26,6 +25,7 @@ import {
   consumeRateLimit,
   reserveMfaAttempt,
 } from '@/server/security/rate-limit';
+import { authFailureError, CHALLENGE_REASONS } from './auth-failure-error';
 import { boundSession } from './bound-session';
 import type { AuthDependencies } from './deps';
 import { revokeMfaResetSessions } from './session';
@@ -60,8 +60,9 @@ export async function enrollTotp(
       limit: AUTH_LIMITS.mfaEnrollPerUser,
     },
   ]);
-  const factors = await client.listTotpFactors();
-  if (!factors) throw new UnauthenticatedError();
+  const listed = await client.listTotpFactors();
+  if (!listed.ok) throw authFailureError(listed.failure);
+  const factors = listed.value;
   const verified = factors.filter((factor) => factor.status === 'verified');
   if (verified.length > 0 && ctx.auth.aal !== 'aal2')
     throw new UnauthenticatedError('MFA_REQUIRED');
@@ -75,9 +76,9 @@ export async function enrollTotp(
   const enrolled = await client.enrollTotp(
     `TOTP ${crypto.randomUUID().slice(0, 8)}`,
   );
-  if (!enrolled) throw new Error('TOTP enrolment unavailable');
+  if (!enrolled.ok) throw authFailureError(enrolled.failure);
   cookies.commit();
-  return enrolled;
+  return enrolled.value;
 }
 
 export async function verifyTotp(
@@ -89,9 +90,12 @@ export async function verifyTotp(
   const now = ctx.clock.now();
   const secret = deps.rateLimitSecret();
   const { client } = await boundSession(deps, ctx, cookies);
-  const factor = (await client.listTotpFactors())?.find(
-    (f) => f.id === input.factorId,
-  );
+  const listed = await client.listTotpFactors();
+  if (!listed.ok) {
+    cookies.discard();
+    throw authFailureError(listed.failure);
+  }
+  const factor = listed.value.find((f) => f.id === input.factorId);
   if (!factor) throw new NotFoundError();
   let attempt: Awaited<ReturnType<typeof reserveMfaAttempt>>;
   try {
@@ -113,34 +117,45 @@ export async function verifyTotp(
       });
     throw error;
   }
-  let outcome: 'invalid' | 'success' | 'aborted' = 'aborted';
+  let outcome: Parameters<typeof attempt.release>[0] = 'unanswered';
   let failure: { error: unknown } | null = null;
   let settled: Awaited<ReturnType<typeof attempt.release>>;
+  const auditRejected = (reason: keyof typeof CHALLENGE_REASONS) =>
+    writeAudit(ctx.db, ctx, {
+      action: 'auth.mfa_challenge_failed',
+      result: 'DENIED',
+      entityType: 'user',
+      entityId: ctx.auth.userId,
+      details: { reason: CHALLENGE_REASONS[reason] },
+    });
   try {
     const result = await client.verifyTotp(input.factorId, input.code);
-    const identity = result
-      ? await deps.verifyIdentity(
-          new Headers({ authorization: `Bearer ${result.accessToken}` }),
-        )
-      : null;
+    if (!result.ok) {
+      if (result.failure === 'code_rejected') outcome = 'invalid';
+      else if (
+        result.failure === 'session_lost' ||
+        result.failure === 'factor_missing'
+      )
+        outcome = 'aborted';
+      if (
+        result.failure === 'code_rejected' ||
+        result.failure === 'rate_limited' ||
+        result.failure === 'unavailable'
+      )
+        await auditRejected(result.failure);
+      throw authFailureError(result.failure);
+    }
+    const identity = await deps.verifyIdentity(
+      new Headers({ authorization: `Bearer ${result.value.accessToken}` }),
+    );
     if (
       !identity ||
       identity.aal !== 'aal2' ||
       identity.sessionId !== ctx.identity.sessionId ||
       identity.authUserId !== ctx.identity.authUserId
     ) {
-      outcome = 'invalid';
-      await writeAudit(ctx.db, ctx, {
-        action: 'auth.mfa_challenge_failed',
-        result: 'DENIED',
-        entityType: 'user',
-        entityId: ctx.auth.userId,
-        details: { reason: 'CODE_INVALID' },
-      });
-      throw new ValidationError(
-        [{ path: 'body.code', code: 'MFA_CODE_INVALID' }],
-        'MFA_CODE_INVALID',
-      );
+      await auditRejected('unavailable');
+      throw authFailureError('unavailable');
     }
     outcome = 'success';
   } catch (error) {

@@ -17,10 +17,6 @@ import { totpCode } from './totp';
 const DEMO_EMAIL = /^[a-z0-9._-]+@demo$/;
 const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
 
-/**
- * DEV-1 / DG-12b: this module is reachable only from `*.dev.ts(x)` routes, which `next build` never
- * compiles; the runtime check is a second lock for a misconfigured `next dev` against hosted Supabase.
- */
 export function devLoginAvailable(): boolean {
   const url = process.env.SUPABASE_URL;
   return (
@@ -54,10 +50,6 @@ export async function listDevUsers() {
   return [...users.values()];
 }
 
-/**
- * Real GoTrue sessions only (T4-H02/H03): a server-issued magic-link token, then, for users with the
- * seeded local TOTP factor, a real challenge with the local-only secret. Nothing in authz is bypassed.
- */
 export async function devSignIn(
   ctx: SystemContext,
   email: string,
@@ -72,13 +64,15 @@ export async function devSignIn(
   let session = tokenHash ? await client.verifyMagicLink(tokenHash) : null;
   if (!session) throw new UnauthenticatedError();
   const secret = process.env.DEV_DEMO_TOTP_SECRET;
-  const factor = (await client.listTotpFactors())?.find(
-    (f) => f.status === 'verified',
-  );
-  const elevated =
+  const listed = await client.listTotpFactors();
+  const factor = listed.ok
+    ? listed.value.find((f) => f.status === 'verified')
+    : undefined;
+  const raised =
     factor && secret
       ? await client.verifyTotp(factor.id, totpCode(secret))
       : null;
+  const elevated = raised?.ok ? raised.value : null;
   if (elevated) session = elevated;
   const { auth } = await establishSession(deps, ctx, {
     accessToken: session.accessToken,
