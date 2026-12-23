@@ -3414,13 +3414,17 @@
       "subject": {
         "screeningInvite": "Запрошення на скринінг-дзвінок · {company}",
         "screeningChanged": "Скринінг-дзвінок перенесено · {company}",
+        "screeningLinkChanged": "Нове посилання на скринінг-дзвінок · {company}",
         "interviewInvite": "Запрошення на співбесіду · {company}",
         "interviewChanged": "Співбесіду перенесено · {company}",
+        "interviewLinkChanged": "Нове посилання на співбесіду · {company}",
         "reminder": "Нагадування про співбесіду · {company}"
       },
       "body": {
         "screeningInvite": "Добрий день, {name}! Запрошуємо на скринінг-дзвінок {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом), тривалість {duration, number} хв. Посилання: {meet}. Якщо час не підходить, відповідайте на цей лист.",
         "interviewInvite": "Добрий день, {name}! Запрошуємо на співбесіду {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом), тривалість {duration, number} хв. Посилання: {meet}. Якщо час не підходить, відповідайте на цей лист.",
+        "screeningLinkChanged": "Добрий день, {name}! Для скринінг-дзвінка {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом) змінилося посилання, час той самий. Нове посилання: {meet}",
+        "interviewLinkChanged": "Добрий день, {name}! Для співбесіди {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом) змінилося посилання, час той самий. Нове посилання: {meet}",
         "changed": "Новий час: {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом). Посилання: {meet}",
         "reminder": "Нагадуємо: співбесіда {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом). Посилання: {meet}",
         "cancelled": "Добрий день, {name}! Співбесіду {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом) скасовано."

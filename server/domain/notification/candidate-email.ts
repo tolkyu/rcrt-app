@@ -1,6 +1,7 @@
 import {
   DELIVERY_ATTEMPTS_MAX,
   type CandidateEmailType,
+  type DeliveryParams,
   type INTERVIEW_KINDS,
   type INTERVIEW_STATUSES,
 } from '../../../lib/interview-options';
@@ -27,7 +28,8 @@ export function reminderTimes(startsAt: Date, now: Date) {
 export function inviteType(input: {
   readonly kind: (typeof INTERVIEW_KINDS)[number];
   readonly invitedBefore: boolean;
-  readonly timeOrLinkChanged: boolean;
+  readonly timeChanged: boolean;
+  readonly linkChanged: boolean;
   readonly startsAt: Date;
   readonly meetUrl: string | null;
   readonly now: Date;
@@ -36,8 +38,21 @@ export function inviteType(input: {
     return null;
   const screening = input.kind === 'SCREENING';
   if (!input.invitedBefore) return screening ? 'SCREENING_INVITE' : 'TL_INVITE';
-  if (!input.timeOrLinkChanged) return null;
-  return screening ? 'SCREENING_CHANGED' : 'TL_CHANGED';
+  if (input.timeChanged) return screening ? 'SCREENING_CHANGED' : 'TL_CHANGED';
+  if (!input.linkChanged) return null;
+  return screening ? 'SCREENING_LINK_CHANGED' : 'TL_LINK_CHANGED';
+}
+
+export function sinceLastLetter(
+  lastSent: DeliveryParams | null,
+  startsAt: Date,
+) {
+  const sentFor = lastSent?.startsAt;
+  return {
+    invitedBefore: sentFor !== undefined,
+    timeChanged:
+      sentFor !== undefined && Date.parse(sentFor) !== startsAt.getTime(),
+  };
 }
 
 export type NotSendable =

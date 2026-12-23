@@ -17,7 +17,6 @@ import {
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import {
-  blockedActions,
   type ApplicationState,
   type MachineContext,
 } from '../domain/pipeline/machine';
@@ -33,7 +32,7 @@ import {
   openApplicationCursor,
   sealApplicationCursor,
 } from '../security/candidate-cursor';
-import { releasedActions } from './shared/pipeline-release';
+import { releasedActions, releasedBlocked } from './shared/pipeline-release';
 
 function cursorContext(
   ctx: RequestContext,
@@ -102,7 +101,7 @@ function present(
     isOwner: row.owner.id === ctx.auth.userId,
     teamLeadName: recruiting ? row.teamLeadName : null,
     screeningAt: screening ? row.screeningAt : null,
-    blocked: [...blockedActions(state, machine)],
+    blocked: releasedBlocked(state, machine),
     actions,
   };
 }

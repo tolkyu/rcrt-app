@@ -2,6 +2,7 @@ import { BOARD_ACTIONS } from '../../../lib/application-actions';
 import type { Stage } from '../../authz/types';
 import {
   availableActions,
+  blockedActions,
   plan,
   type ApplicationState,
   type AvailableAction,
@@ -62,5 +63,14 @@ export function releasedActions(
   return availableActions(state, context).flatMap(
     ({ action, ...rest }): (AvailableAction & { action: ReleasedAction })[] =>
       isReleased(action, state.stage) ? [{ action, ...rest }] : [],
+  );
+}
+
+export function releasedBlocked(
+  state: ApplicationState,
+  context: MachineContext,
+) {
+  return blockedActions(state, context).filter(({ action }) =>
+    isReleased(action, state.stage),
   );
 }

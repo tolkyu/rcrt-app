@@ -310,7 +310,7 @@ describe('POST /api/v1/applications/{id}/move-back [PIPE-06, T25, D181]', () => 
     });
   });
 
-  it.each(['ON_HOLD', 'FILLED', 'CANCELLED'] as const)(
+  it.each(['ON_HOLD', 'FILLED'] as const)(
     'moves back while the vacancy is %s [D182, Q8]',
     async (status) => {
       await fixture.run(async (args) => {

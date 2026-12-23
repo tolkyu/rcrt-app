@@ -26,6 +26,9 @@ const invite = (kind: string) =>
 const changed = `Новий час: ${when}. ${link}`;
 const remind = `Нагадуємо: співбесіда ${when}. ${link}`;
 
+const newLink = (kind: string) =>
+  `Добрий день, Дарʼя Тестова! Для ${kind} ${when} змінилося посилання, час той самий. Нове посилання: ${input.meetUrl}`;
+
 const expected = {
   SCREENING_INVITE: [
     'Запрошення на скринінг-дзвінок · Фікстура',
@@ -33,6 +36,16 @@ const expected = {
     false,
   ],
   SCREENING_CHANGED: ['Скринінг-дзвінок перенесено · Фікстура', changed, false],
+  SCREENING_LINK_CHANGED: [
+    'Нове посилання на скринінг-дзвінок · Фікстура',
+    newLink('скринінг-дзвінка'),
+    false,
+  ],
+  TL_LINK_CHANGED: [
+    'Нове посилання на співбесіду · Фікстура',
+    newLink('співбесіди'),
+    true,
+  ],
   TL_INVITE: [
     'Запрошення на співбесіду · Фікстура',
     invite('співбесіду'),
@@ -70,6 +83,16 @@ describe('candidate letters', () => {
     expect(letter.attachments?.map((file) => file.filename)).toEqual(
       calendar ? ['interview.ics'] : undefined,
     );
+  });
+
+  it('adds no link without a meeting address', () => {
+    const letter = candidateLetter({
+      ...input,
+      type: 'TL_REMINDER_1H',
+      meetUrl: '',
+    });
+    expect(letter.html).not.toContain('<a ');
+    expect(letter.html.replace(/<[^>]+>/g, '')).toBe(letter.text);
   });
 
   it('keeps the ready cancellation text', () => {
@@ -126,7 +149,6 @@ describe('calendar file', () => {
         'VERSION:2.0',
         'PRODID:-//Hiring//Interview//UK',
         'CALSCALE:GREGORIAN',
-        'METHOD:PUBLISH',
         'BEGIN:VEVENT',
         `UID:${input.interviewId}`,
         'SEQUENCE:3',

@@ -283,7 +283,7 @@ describe('machine guards and actor identity [PIPE-01, PIPE-10, D178, D194]', () 
     },
   );
   it.each(['ON_HOLD', 'FILLED', 'CANCELLED', 'DRAFT'] as const)(
-    'blocks forward movement on %s and permits closing/back',
+    'blocks forward movement on %s and permits closing',
     (vacancyStatus) => {
       for (const [action, stage] of [
         ['START_SCREENING', 'NEW'],
@@ -299,12 +299,7 @@ describe('machine guards and actor identity [PIPE-01, PIPE-10, D178, D194]', () 
               ? 'VACANCY_ON_HOLD'
               : 'VACANCY_NOT_OPEN',
         });
-      for (const action of [
-        'REJECT',
-        'WITHDRAW',
-        'MOVE_BACK',
-        'TL_DECLINE',
-      ] as const)
+      for (const action of ['REJECT', 'WITHDRAW', 'TL_DECLINE'] as const)
         expect(
           plan(
             { ...state('SUBMITTED_TO_TL'), vacancyStatus },
@@ -314,6 +309,20 @@ describe('machine guards and actor identity [PIPE-01, PIPE-10, D178, D194]', () 
         ).toBe(true);
     },
   );
+  it.each([
+    ['ON_HOLD', true],
+    ['FILLED', true],
+    ['CANCELLED', false],
+    ['DRAFT', false],
+  ] as const)('move back on %s: %s', (vacancyStatus, ok) => {
+    expect(
+      plan(
+        { ...state('SUBMITTED_TO_TL'), vacancyStatus },
+        'MOVE_BACK',
+        context(),
+      ).ok,
+    ).toBe(ok);
+  });
   it('requires a TL and effective Meet link only on submission', () => {
     expect(
       plan(

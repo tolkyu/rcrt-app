@@ -24,6 +24,7 @@ export const BLOCKED_ACTIONS = [
   'START_SCREENING',
   'SUBMIT_TO_TL',
   'TL_ACCEPT',
+  'MOVE_BACK',
 ] as const;
 export const BLOCK_REASONS = [
   'VACANCY_ON_HOLD',

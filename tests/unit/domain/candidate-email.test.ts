@@ -5,6 +5,7 @@ import {
 } from '../../../lib/interview-options';
 import {
   inviteType,
+  sinceLastLetter,
   reminderTimes,
   retryAt,
   sendDecision,
@@ -55,28 +56,56 @@ describe('letter type [PIPE-05, D200-5]', () => {
   const base = {
     kind: 'TL_INTERVIEW',
     invitedBefore: false,
-    timeOrLinkChanged: false,
+    timeChanged: false,
+    linkChanged: false,
     startsAt: start,
     meetUrl: 'https://meet.google.com/abc-defg-hij',
     now: at(-1),
   } as const;
 
   it.each([
-    ['TL_INTERVIEW', false, false, 'TL_INVITE'],
-    ['TL_INTERVIEW', false, true, 'TL_INVITE'],
-    ['TL_INTERVIEW', true, true, 'TL_CHANGED'],
-    ['TL_INTERVIEW', true, false, null],
-    ['SCREENING', false, false, 'SCREENING_INVITE'],
-    ['SCREENING', true, true, 'SCREENING_CHANGED'],
-    ['SCREENING', true, false, null],
+    ['TL_INTERVIEW', false, false, false, 'TL_INVITE'],
+    ['TL_INTERVIEW', false, true, true, 'TL_INVITE'],
+    ['TL_INTERVIEW', true, true, false, 'TL_CHANGED'],
+    ['TL_INTERVIEW', true, true, true, 'TL_CHANGED'],
+    ['TL_INTERVIEW', true, false, true, 'TL_LINK_CHANGED'],
+    ['TL_INTERVIEW', true, false, false, null],
+    ['SCREENING', false, false, false, 'SCREENING_INVITE'],
+    ['SCREENING', true, true, true, 'SCREENING_CHANGED'],
+    ['SCREENING', true, false, true, 'SCREENING_LINK_CHANGED'],
+    ['SCREENING', true, false, false, null],
   ] as const)(
-    '%s invited=%s changed=%s',
-    (kind, invitedBefore, timeOrLinkChanged, expected) => {
+    '%s invited=%s time=%s link=%s',
+    (kind, invitedBefore, timeChanged, linkChanged, expected) => {
       expect(
-        inviteType({ ...base, kind, invitedBefore, timeOrLinkChanged }),
+        inviteType({
+          ...base,
+          kind,
+          invitedBefore,
+          timeChanged,
+          linkChanged,
+        }),
       ).toBe(expected);
     },
   );
+
+  it('judges the time against the last letter really sent [D202-9]', () => {
+    const sent = { startsAt: at(-hour).toISOString() };
+    const afterUnsentMove = sinceLastLetter(sent, start);
+    expect(afterUnsentMove).toEqual({ invitedBefore: true, timeChanged: true });
+    expect(inviteType({ ...base, ...afterUnsentMove, linkChanged: true })).toBe(
+      'TL_CHANGED',
+    );
+    expect(sinceLastLetter({ startsAt: start.toISOString() }, start)).toEqual({
+      invitedBefore: true,
+      timeChanged: false,
+    });
+    for (const none of [null, {}])
+      expect(sinceLastLetter(none, start)).toEqual({
+        invitedBefore: false,
+        timeChanged: false,
+      });
+  });
 
   it('needs a link and a future time', () => {
     expect(inviteType({ ...base, meetUrl: null })).toBeNull();
