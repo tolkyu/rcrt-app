@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -66,29 +67,38 @@ function show({
   data,
   search = '',
   verticals = [{ id: IDS.gambling, name: 'Гемблінг' }],
+  today = TODAY,
 }: {
   data?: Calendar;
   search?: string;
   verticals?: { id: string; name: string }[];
+  today?: string;
 } = {}) {
   nativeReplace(null, '', `/calendar${search}`);
   const client = new QueryClient({
     defaultOptions: { queries: { retryDelay: 0, staleTime: 30_000 } },
   });
   if (data) client.setQueryData(WEEK, data);
-  render(
+  const tree = (day: string, stamp: string) =>
     createElement(NextIntlClientProvider, {
       locale: 'uk',
       timeZone: 'Europe/Kyiv',
       messages,
       children: createElement(QueryClientProvider, {
         client,
-        children: createElement(CalendarView, { today: TODAY, verticals }),
+        children: createElement(CalendarView, {
+          today: day,
+          stamp,
+          verticals,
+        }),
       }),
-    }),
-  );
+    });
+  const { rerender } = render(tree(today, 'grants-a'));
+  update = (next) =>
+    rerender(tree(next.today ?? today, next.stamp ?? 'grants-a'));
   return client;
 }
+let update: (next: { today?: string; stamp?: string }) => void = () => {};
 const events = (...items: Calendar['items']): Calendar => ({
   items,
   truncated: false,
@@ -325,7 +335,7 @@ describe('event panel [D64]', () => {
   });
 
   it.each([
-    ['a refusal', async () => problem(404, 'NOT_FOUND')],
+    ['a rate limit', async () => problem(429, 'RATE_LIMITED')],
     ['a network failure', async () => Promise.reject(new TypeError('offline'))],
   ])('reports %s of the download', async (_case, reply) => {
     fetchMock.mockImplementation(reply);
@@ -412,4 +422,156 @@ describe('screen states', () => {
       await waitFor(() => expect(router.refresh).toHaveBeenCalled());
     },
   );
+});
+
+describe('grants, clock and focus', () => {
+  const nextWeek = queryKeys.calendar('2026-11-23', '2026-11-29');
+  const toolbarButton = () =>
+    screen.getByRole('button', { name: t.today }) as HTMLButtonElement;
+
+  it('drops every cached week when the grants change', async () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    const client = show({ data: events(calendarEvent()) });
+    client.setQueryData(nextWeek, events(calendarEvent()));
+    update({ stamp: 'grants-b' });
+    await waitFor(() => expect(rows()).toHaveLength(0));
+    expect(screen.queryByText('Дмитро Литвин')).toBeNull();
+    expect(client.getQueryData(nextWeek)).toBeUndefined();
+  });
+
+  it('asks for the new day after Kyiv midnight from Sunday to Monday', async () => {
+    vi.useFakeTimers({
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+    });
+    vi.setSystemTime(new Date('2026-11-22T21:59:50.000Z'));
+    show({ data: events(), today: '2026-11-22' });
+    expect(router.refresh).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    update({ today: '2026-11-23' });
+    expect(screen.getByText('23 – 29 листопада')).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['participant', 'vertical'])(
+    'ignores an unknown %s from the URL',
+    (name) => {
+      show({
+        data: events(calendarEvent()),
+        search: `?${name}=${IDS.head}`,
+        verticals: [
+          { id: IDS.gambling, name: 'Гемблінг' },
+          { id: IDS.crypto, name: 'Крипто' },
+        ],
+      });
+      expect(rows()).toHaveLength(1);
+      expect(screen.queryByRole('button', { name: t.reset })).toBeNull();
+      const shown = screen
+        .getAllByRole('combobox')
+        .map((field) => field.textContent);
+      expect(shown).toEqual([t.allTypes, t.allVerticals, t.allParticipants]);
+    },
+  );
+
+  it('focuses the row after closing a deep link', async () => {
+    show({ data: events(calendarEvent()), search: `?event=${IDS.interview}` });
+    await screen.findByRole('dialog');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(rowButton(rows()[0]!)),
+    );
+  });
+
+  it('keeps the focus when a live update cancels the open event', async () => {
+    const client = show({ data: events(calendarEvent()) });
+    await userEvent.click(rowButton(rows()[0]!));
+    await screen.findByRole('dialog');
+    act(() => {
+      client.setQueryData(WEEK, events());
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(toolbarButton()));
+    expect(window.location.search).toBe('');
+  });
+
+  it('forgets a download failure on close and on a week change', async () => {
+    fetchMock.mockImplementation(async (input) =>
+      String(input).includes('/ics')
+        ? problem(500, 'INTERNAL')
+        : answer(events(calendarEvent())),
+    );
+    show({ data: events(calendarEvent()), search: `?event=${IDS.interview}` });
+    const press = async () => {
+      const panel = await screen.findByRole('dialog');
+      await userEvent.click(
+        within(panel).getByRole('button', { name: t.panel.addToCalendar }),
+      );
+      await within(panel).findByRole('alert');
+    };
+    await press();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByText(t.downloadFailed)).toBeNull(),
+    );
+    await userEvent.click(rowButton(rows()[0]!));
+    expect(
+      within(await screen.findByRole('dialog')).queryByRole('alert'),
+    ).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Дії: Дмитро Литвин',
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: t.panel.addToCalendar }),
+    );
+    await screen.findByText(t.downloadFailed);
+    await userEvent.click(screen.getByRole('button', { name: t.next }));
+    await waitFor(() =>
+      expect(screen.queryByText(t.downloadFailed)).toBeNull(),
+    );
+  });
+
+  it.each([401, 403, 404])(
+    'reads the calendar again when the download answers %i',
+    async (status) => {
+      fetchMock.mockImplementation(async (input) =>
+        String(input).includes('/ics')
+          ? problem(status, 'REFUSED')
+          : answer(events(calendarEvent())),
+      );
+      show({
+        data: events(calendarEvent()),
+        search: `?event=${IDS.interview}`,
+      });
+      const panel = await screen.findByRole('dialog');
+      await userEvent.click(
+        within(panel).getByRole('button', { name: t.panel.addToCalendar }),
+      );
+      await waitFor(() =>
+        expect(
+          fetchMock.mock.calls.some(([input]) =>
+            String(input).startsWith('/api/v1/calendar?'),
+          ),
+        ).toBe(true),
+      );
+    },
+  );
+
+  it('waits with the phone strip until the week is known', async () => {
+    let release: (response: Response) => void = () => {};
+    fetchMock.mockImplementation(
+      () => new Promise((resolve) => (release = resolve)),
+    );
+    show();
+    expect(screen.queryByRole('group', { name: t.week })).toBeNull();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    release(
+      answer(events(calendarEvent({ startsAt: '2026-11-21T09:00:00.000Z' }))),
+    );
+    const strip = await screen.findByRole('group', { name: t.week });
+    expect(within(strip).getAllByRole('button')).toHaveLength(7);
+  });
 });

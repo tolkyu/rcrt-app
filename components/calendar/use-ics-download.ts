@@ -1,9 +1,12 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useRef, useState } from 'react';
 import { CALENDAR_FILE_NAME } from '@/lib/calendar-options';
+import { queryKeys } from '@/lib/query-keys';
 
 const REVOKE_DELAY_MS = 60_000;
+const ACCESS_LOST = new Set([401, 403, 404]);
 
 function saveFile(blob: Blob) {
   const url = URL.createObjectURL(blob);
@@ -20,23 +23,34 @@ export function useIcsDownload() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [failedId, setFailedId] = useState<string | null>(null);
   const lock = useRef(false);
+  const attempt = useRef(0);
+  const queryClient = useQueryClient();
+  const clear = useCallback(() => {
+    attempt.current += 1;
+    setFailedId(null);
+  }, []);
   const download = async (interviewId: string) => {
     if (lock.current) return;
     lock.current = true;
     setBusyId(interviewId);
     setFailedId(null);
+    const current = ++attempt.current;
     try {
       const response = await fetch(`/api/v1/interviews/${interviewId}/ics`, {
         credentials: 'same-origin',
       });
+      if (ACCESS_LOST.has(response.status))
+        queryClient
+          .invalidateQueries({ queryKey: queryKeys.calendarAll() })
+          .catch(() => undefined);
       if (!response.ok) throw new Error('download refused');
       saveFile(await response.blob());
     } catch {
-      setFailedId(interviewId);
+      if (attempt.current === current) setFailedId(interviewId);
     } finally {
       lock.current = false;
       setBusyId(null);
     }
   };
-  return { busyId, failedId, download };
+  return { busyId, failedId, download, clear };
 }

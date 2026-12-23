@@ -7,12 +7,14 @@ import { CalendarListSkeleton } from '@/components/calendar/calendar-skeleton';
 import { CalendarView } from '@/components/calendar/calendar-view';
 import { PageHeader } from '@/components/shell/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
+import { grantStamp } from '@/lib/access-denial';
 import { kyivDate } from '@/lib/kyiv-date';
 import { queryKeys } from '@/lib/query-keys';
 import { NotFoundError, UnauthenticatedError } from '@/server/http/errors';
 import { describeError, logger } from '@/server/observability/logger';
 import { getQueryClient } from '@/server/query/query-client';
 import { listCalendar } from '@/server/services/calendar';
+import { effectiveGrants } from '@/server/services/me';
 import { requireSession } from '../_lib/session';
 import { getVisibleVerticals } from '../_lib/verticals';
 
@@ -71,6 +73,7 @@ async function CalendarContent({ params }: { params: SearchParams }) {
     >
       <CalendarView
         today={today}
+        stamp={`${ctx.auth.userId}:${grantStamp(effectiveGrants(ctx.auth))}`}
         verticals={verticals.map(({ id, name }) => ({ id, name }))}
       />
     </HydrationBoundary>

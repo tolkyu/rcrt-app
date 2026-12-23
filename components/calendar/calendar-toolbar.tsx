@@ -19,7 +19,10 @@ export function CalendarToolbar({
   const t = useTranslations('calendar');
   const range = rangeTitle(from, to);
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-2">
+    <div
+      data-calendar-toolbar=""
+      className="mb-3 flex flex-wrap items-center gap-2"
+    >
       <Button variant="outline" className="h-11 md:h-10" onClick={onToday}>
         {t('today')}
       </Button>

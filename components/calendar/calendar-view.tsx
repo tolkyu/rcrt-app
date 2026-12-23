@@ -7,6 +7,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/shell/page-header';
 import { SectionError } from '@/components/states/section-error';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import type { RowAction } from '@/components/ui/row-actions-menu';
 import { denialOf } from '@/lib/access-denial';
@@ -15,6 +16,7 @@ import { loadOrReload } from '@/lib/load-or-reload';
 import { calendarQuery } from '@/lib/queries/calendar';
 import { queryKeys } from '@/lib/query-keys';
 import type { CalendarEventItem } from '@/lib/schemas/calendar';
+import { CalendarChunkFailed } from './calendar-chunk-failed';
 import { CalendarFilterControls } from './calendar-filters';
 import { CalendarList } from './calendar-list';
 import {
@@ -36,8 +38,11 @@ import {
 import { CalendarListSkeleton } from './calendar-skeleton';
 import { CalendarToolbar } from './calendar-toolbar';
 import { CalendarWeekStrip } from './calendar-week-strip';
+import { useCalendarGrants } from './use-calendar-grants';
+import { useDayChange } from './use-day-change';
 import { useIcsDownload } from './use-ics-download';
 import { useNow } from './use-now';
+import { usePanelFocus } from './use-panel-focus';
 
 const loadPanel = () => import('./calendar-event-panel');
 const CalendarEventPanel = lazy(() =>
@@ -48,9 +53,11 @@ const CalendarEventPanel = lazy(() =>
 
 export function CalendarView({
   today,
+  stamp,
   verticals,
 }: {
   today: string;
+  stamp: string;
   verticals: readonly Option[];
 }) {
   const t = useTranslations('calendar');
@@ -66,6 +73,7 @@ export function CalendarView({
   }, [searchKey]);
   const selected = url.date ?? today;
   const week = weekOf(selected);
+  useCalendarGrants(stamp);
   const query = useQuery(calendarQuery(week.from, week.to));
   const denied = denialOf(query.error);
   const data = denied ? undefined : query.data;
@@ -79,18 +87,29 @@ export function CalendarView({
   }, [denied?.code, queryClient, router]);
 
   const items = useMemo(() => data?.items ?? [], [data]);
-  const shown = filterEvents(items, url);
-  const byDay = eventsByDay(shown);
   const participants = participantOptions(items);
+  const verticalChoices = verticalOptions(verticals, items);
   const [remembered, setRemembered] = useState<Option | null>(null);
   const present = participants.find((person) => person.id === url.participant);
   if (present && present.name !== remembered?.name) setRemembered(present);
   if (!present && remembered && remembered.id === url.participant)
     participants.push(remembered);
+  const known = (options: readonly Option[], id: string | undefined) =>
+    options.some((option) => option.id === id) ? id : undefined;
+  const filters = {
+    type: url.type,
+    vertical: known(verticalChoices, url.vertical),
+    participant: known(participants, url.participant),
+  };
+  const byDay = eventsByDay(filterEvents(items, filters));
 
   const now = useNow();
+  useDayChange(now);
   const ics = useIcsDownload();
+  const clearDownload = ics.clear;
+  useEffect(() => clearDownload(), [url.event, week.from, clearDownload]);
   const active = items.find((item) => item.interviewId === url.event);
+  usePanelFocus(active?.interviewId, url.event);
   const open = (event: string) => navigateCalendar({ event });
   const goTo = (date: string | undefined) =>
     navigateCalendar({ date, event: undefined });
@@ -127,7 +146,7 @@ export function CalendarView({
         byDay={byDay}
         selected={selected}
         openId={active?.interviewId}
-        filtered={hasFilters(url) && items.length > 0}
+        filtered={hasFilters(filters) && items.length > 0}
         actionsOf={actionsOf}
         onOpen={open}
       />
@@ -158,17 +177,21 @@ export function CalendarView({
         onStep={(direction) => goTo(clampDay(addDays(selected, direction * 7)))}
       />
       <CalendarFilterControls
-        filters={url}
-        verticals={verticalOptions(verticals, items)}
+        filters={filters}
+        verticals={verticalChoices}
         participants={participants}
         onChange={(patch) => navigateCalendar({ ...patch, event: undefined })}
       />
-      <CalendarWeekStrip
-        days={stripDays(week.days, byDay, selected, today)}
-        selected={selected}
-        today={today}
-        onSelect={goTo}
-      />
+      {data || query.isError ? (
+        <CalendarWeekStrip
+          days={stripDays(week.days, eventsByDay(items), selected, today)}
+          selected={selected}
+          today={today}
+          onSelect={goTo}
+        />
+      ) : (
+        <Skeleton className="mb-4 h-14 w-full md:hidden" />
+      )}
       {data && query.isError && (
         <div
           role="alert"
@@ -198,9 +221,11 @@ export function CalendarView({
           {t('downloadFailed')}
         </p>
       )}
-      <div aria-busy={query.isFetching}>{body}</div>
       {active && (
-        <LoadBoundary key={active.interviewId} fallback={null}>
+        <LoadBoundary
+          key={active.interviewId}
+          fallback={<CalendarChunkFailed />}
+        >
           <Suspense fallback={null}>
             <CalendarEventPanel
               event={active}
@@ -214,6 +239,7 @@ export function CalendarView({
           </Suspense>
         </LoadBoundary>
       )}
+      <div aria-busy={query.isFetching}>{body}</div>
     </>
   );
 }

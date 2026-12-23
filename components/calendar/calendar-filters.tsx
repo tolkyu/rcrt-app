@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { FilterBar } from '@/components/ui/filter-bar';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import { loadOrReload } from '@/lib/load-or-reload';
+import { CalendarChunkFailed } from './calendar-chunk-failed';
 import { CalendarFilterFields } from './calendar-filter-fields';
 import {
   hasFilters,
@@ -76,7 +77,7 @@ export function CalendarFilterControls({
         {reset}
       </div>
       {open && (
-        <LoadBoundary fallback={null}>
+        <LoadBoundary fallback={<CalendarChunkFailed />}>
           <Suspense fallback={null}>
             <CalendarFilterSheet
               filters={filters}
