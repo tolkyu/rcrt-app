@@ -15,7 +15,7 @@ import { hasGrantCovering, isTeamEditable } from '../authz/vacancy-assignment';
 import { grantCovers } from '../authz/vacancy-author';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
-import { appendEvent } from '../events';
+import { appendEvent, emitVacancyChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -64,7 +64,7 @@ async function bumpVersion(
   ctx: RequestContext,
   tx: DbExecutor,
   id: string,
-  { row }: Locked,
+  { row, verticalId }: Locked,
 ) {
   const applied = await updateVacancy(
     tx,
@@ -74,6 +74,7 @@ async function bumpVersion(
     ctx.clock.now(),
   );
   if (!applied) throw new ConflictError('STALE_STATE');
+  await emitVacancyChange(tx, ctx, id, { verticalId }, 'team_changed');
 }
 
 /** Legality before the caller's version (ADR-016), so a stale caller on a closed vacancy learns the real reason. */

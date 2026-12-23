@@ -10,6 +10,10 @@ import {
   VACANCY_STATUSES,
 } from '../../lib/vacancy-filters';
 import type { WriteContext } from '../context/request-context';
+import type {
+  CandidateChangeKind,
+  VacancyChangeKind,
+} from '../../lib/realtime-events';
 import type { DbExecutor } from '../db';
 import { changeFeed, entityEvent, entityEventPii } from '../db/schema';
 import { validateVacancyHistoryWrite } from './vacancy-history';
@@ -316,3 +320,31 @@ export async function emitChange(
     mutationId: ctx.mutationId,
   });
 }
+
+export const emitCandidateChange = (
+  tx: DbExecutor,
+  ctx: WriteContext,
+  candidateId: string,
+  verticalId: string,
+  kind: CandidateChangeKind,
+): Promise<void> =>
+  emitChange(tx, ctx, {
+    entityType: 'candidate',
+    entityId: candidateId,
+    kind,
+    topic: { verticalId },
+  });
+
+export const emitVacancyChange = (
+  tx: DbExecutor,
+  ctx: WriteContext,
+  vacancyId: string,
+  topic: ChangeDraft['topic'],
+  kind: VacancyChangeKind,
+): Promise<void> =>
+  emitChange(tx, ctx, {
+    entityType: 'vacancy',
+    entityId: vacancyId,
+    kind,
+    topic,
+  });

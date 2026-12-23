@@ -9,7 +9,7 @@ import { hasAnyGrant, requirePermission } from '../authz/can';
 import type { VerticalId } from '../authz/types';
 import { hasBroadUpdate } from '../authz/vacancy-urgency';
 import type { RequestContext } from '../context/request-context';
-import { appendEvent } from '../events';
+import { appendEvent, emitVacancyChange } from '../events';
 import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import { lockVacancy, updateVacancy } from '../repositories/vacancy';
@@ -67,6 +67,7 @@ export async function setVacancyUrgency(
       before: { priority: row.priorityFlag },
       after: { priority: body.priority },
     });
+    await emitVacancyChange(tx, ctx, id, { verticalId }, 'urgency_changed');
     return readVacancy(freshCtx, tx, id);
   });
 }

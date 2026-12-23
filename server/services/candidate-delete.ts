@@ -13,7 +13,7 @@ import {
   loadAuthContext,
   type RequestContext,
 } from '../context/request-context';
-import { appendEvent } from '../events';
+import { appendEvent, emitCandidateChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -129,6 +129,7 @@ export async function deleteCandidate(
       before: { version: row.version },
       after: { deleted: true, reason: body.reason, version: row.version + 1 },
     });
+    await emitCandidateChange(tx, writeContext, id, row.verticalId, 'deleted');
     return { id };
   });
 }

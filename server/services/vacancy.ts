@@ -53,7 +53,7 @@ import {
 import { appEnv, rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
-import { appendEvent, type EventDraft } from '../events';
+import { appendEvent, emitVacancyChange, type EventDraft } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -455,6 +455,13 @@ export async function createVacancy(
           source: 'APP',
         },
       });
+    await emitVacancyChange(
+      tx,
+      ctx,
+      vacancyId,
+      published ? { verticalId } : { userId: ctx.auth.userId },
+      published ? 'created' : 'draft_changed',
+    );
     return readVacancy(ctx, tx, vacancyId);
   });
 }

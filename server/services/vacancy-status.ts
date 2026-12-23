@@ -14,7 +14,7 @@ import {
   VACANCY_TRANSITIONS,
   type VacancyStatusAction,
 } from '../domain/vacancy-status/transitions';
-import { appendEvent } from '../events';
+import { appendEvent, emitVacancyChange } from '../events';
 import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import { lockVacancy, updateVacancy } from '../repositories/vacancy';
@@ -117,6 +117,7 @@ export async function changeVacancyStatus(
         ...(headcountChanged ? { headcount } : {}),
       },
     });
+    await emitVacancyChange(tx, ctx, id, { verticalId }, 'updated');
     const view = await readVacancy(freshCtx, tx, id);
     return reason === null ? view : { ...view, cancelReason: reason };
   });

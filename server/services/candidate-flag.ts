@@ -11,7 +11,7 @@ import {
   candidateReadWhere,
 } from '../authz/candidate-scope';
 import type { RequestContext } from '../context/request-context';
-import { appendEvent } from '../events';
+import { appendEvent, emitCandidateChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -99,6 +99,7 @@ export async function setFormerEmployee(
       },
       details: { flag: FLAG },
     });
+    await emitCandidateChange(tx, ctx, id, row.verticalId, 'flag_changed');
     return readCandidateCard(scoped, tx, id);
   });
 }
@@ -166,6 +167,7 @@ export async function clearFormerEmployee(
       },
       details: { flag: FLAG },
     });
+    await emitCandidateChange(tx, ctx, id, row.verticalId, 'flag_changed');
     return readCandidateCard(scoped, tx, id);
   });
 }

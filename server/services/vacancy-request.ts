@@ -16,7 +16,7 @@ import { VACANCY_PROBATION_DEFAULT } from '../../lib/vacancy-options';
 import { writeAudit } from '../audit';
 import { canRequestVacancy, requestsAnywhere } from '../authz/vacancy-request';
 import type { RequestContext } from '../context/request-context';
-import { appendEvent } from '../events';
+import { appendEvent, emitVacancyChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -136,6 +136,7 @@ export async function requestVacancy(
         source: 'APP',
       },
     });
+    await emitVacancyChange(tx, freshCtx, vacancyId, { verticalId }, 'created');
     return readVacancy(freshCtx, tx, vacancyId);
   });
 }

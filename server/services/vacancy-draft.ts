@@ -27,7 +27,12 @@ import {
 } from '../authz/vacancy-author';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
-import { appendEvent, VACANCY_EDIT_FIELDS, type EventDraft } from '../events';
+import {
+  appendEvent,
+  emitVacancyChange,
+  VACANCY_EDIT_FIELDS,
+  type EventDraft,
+} from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -304,6 +309,13 @@ export async function patchVacancyDraft(
       vacancyId: id,
       payload: { fields },
     });
+    await emitVacancyChange(
+      tx,
+      ctx,
+      id,
+      { userId: ctx.auth.userId },
+      'draft_changed',
+    );
     return readVacancy(ctx, tx, id);
   });
 }
@@ -402,6 +414,7 @@ export async function publishVacancyDraft(
         publishedFromDraft: true,
       },
     });
+    await emitVacancyChange(tx, ctx, id, { verticalId }, 'updated');
     return readVacancy(ctx, tx, id);
   });
 }
@@ -425,6 +438,13 @@ async function closeDraft<T>(
     const now = ctx.clock.now();
     await saveDraftChanges(ctx, tx, id, row, changes(now), now);
     await appendEvent(tx, ctx, event(id));
+    await emitVacancyChange(
+      tx,
+      ctx,
+      id,
+      { userId: ctx.auth.userId },
+      'draft_changed',
+    );
     return result(tx, id);
   });
 }
