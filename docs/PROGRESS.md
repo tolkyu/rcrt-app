@@ -13,7 +13,6 @@
 
 | Gap                                                               | Stale for other users                                                                                            |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| vacancy delete (only the closed applications emit; waits for S14) | vacancy without active applications stays listed                                                                 |
 | former-employee and merge dialogs open when the candidate changes | the dialog closes into the stale state and drops typed input; keeping it needs a redesign of the dialog lifetime |
 
 ## Phase 3.1 S12: «Мої задачі» - 2026-12-22
