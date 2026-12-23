@@ -16,10 +16,13 @@ afterAll(async () => {
 });
 
 describe('board server P95 [PERF-02, 50k seed, isolated perf run]', () => {
-  it.each(['HEAD_RECRUITER', 'RECRUITER', 'TEAM_LEAD'] as const)(
-    '%s remains below 150 ms',
-    async (role) => {
-      await measureApplicationBoardRoute(db, role);
-    },
-  );
+  it.each([
+    ['HEAD_RECRUITER', false],
+    ['RECRUITER', false],
+    ['TEAM_LEAD', false],
+    ['HEAD_RECRUITER', true],
+    ['RECRUITER', true],
+  ] as const)('%s (mine %s) remains below 150 ms', async (role, mine) => {
+    await measureApplicationBoardRoute(db, role, mine);
+  });
 });
