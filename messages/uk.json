@@ -3407,5 +3407,28 @@
       "emptyDescription": "У цій вертикалі немає активного рекрутера. Зверніться до адміністратора.",
       "back": "Назад"
     }
+  },
+  "email": {
+    "candidate": {
+      "senderName": "{company} · рекрутинг",
+      "subject": {
+        "screeningInvite": "Запрошення на скринінг-дзвінок · {company}",
+        "screeningChanged": "Скринінг-дзвінок перенесено · {company}",
+        "interviewInvite": "Запрошення на співбесіду · {company}",
+        "interviewChanged": "Співбесіду перенесено · {company}",
+        "reminder": "Нагадування про співбесіду · {company}"
+      },
+      "body": {
+        "screeningInvite": "Добрий день, {name}! Запрошуємо на скринінг-дзвінок {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом), тривалість {duration, number} хв. Посилання: {meet}. Якщо час не підходить, відповідайте на цей лист.",
+        "interviewInvite": "Добрий день, {name}! Запрошуємо на співбесіду {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом), тривалість {duration, number} хв. Посилання: {meet}. Якщо час не підходить, відповідайте на цей лист.",
+        "changed": "Новий час: {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом). Посилання: {meet}",
+        "reminder": "Нагадуємо: співбесіда {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом). Посилання: {meet}",
+        "cancelled": "Добрий день, {name}! Співбесіду {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом) скасовано."
+      }
+    },
+    "calendar": {
+      "candidateSummary": "Співбесіда · {company}",
+      "staffSummary": "Співбесіда: {candidate}, {vacancy}"
+    }
   }
 }

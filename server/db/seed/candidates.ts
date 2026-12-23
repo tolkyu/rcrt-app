@@ -868,6 +868,7 @@ export async function seedDemoCandidates(
           const pipeline = pipelineSeed({
             applicationId,
             interviewId: demoId(`interview:${c.key}:${n}`),
+            teamLeadInterviewId: demoId(`interview:tl:${c.key}:${n}`),
             ownerId,
             teamLeadId: vacancy.teamLeadId,
             end,
@@ -908,8 +909,8 @@ export async function seedDemoCandidates(
             createdAt: path[0]?.at ?? a.from,
             updatedAt: a.to,
           });
-          if (pipeline.interview)
-            await tx.insert(schema.interview).values(pipeline.interview);
+          if (pipeline.interviews.length)
+            await tx.insert(schema.interview).values(pipeline.interviews);
           const common = {
             verticalId: vacancy.verticalId,
             vacancyId: vacancy.id,
