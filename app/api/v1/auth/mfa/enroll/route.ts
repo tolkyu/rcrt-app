@@ -17,7 +17,7 @@ export const POST = defineAuthenticatedAuthRoute(
     tags: ['Auth'],
     body: emptyRequestSchema,
     response: mfaEnrollResponseSchema,
-    errors: [401, 409, 429],
+    errors: [401, 409, 429, 503],
   },
   (ctx, _body, cookies) => enrollTotp(authDependencies, ctx, cookies),
 );

@@ -46,6 +46,8 @@ async function failure(response: Response) {
 }
 it.each([
   'MFA_CODE_INVALID',
+  'AUTH_RATE_LIMITED',
+  'AUTH_UNAVAILABLE',
   'VALIDATION_FAILED',
   'UNAUTHENTICATED',
   'SESSION_EXPIRED',
