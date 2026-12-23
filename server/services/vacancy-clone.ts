@@ -9,7 +9,7 @@ import { grantCovers } from '../authz/vacancy-author';
 import { vacancyReadWhere } from '../authz/vacancy-scope';
 import type { RequestContext } from '../context/request-context';
 import { cloneFields } from '../domain/vacancy-clone';
-import { appendEvent } from '../events';
+import { appendEvent, emitVacancyChange } from '../events';
 import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import { claimIdempotencyKey } from '../repositories/idempotency';
@@ -106,6 +106,13 @@ export async function cloneVacancy(
       await assignAuthor(ctx, tx, vacancyId, now);
       await appendAuthorAssigned(ctx, tx, subject);
     }
+    await emitVacancyChange(
+      tx,
+      ctx,
+      vacancyId,
+      { userId: ctx.auth.userId },
+      'draft_changed',
+    );
     return readVacancy(ctx, tx, vacancyId);
   });
 }
