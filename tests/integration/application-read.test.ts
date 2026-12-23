@@ -306,7 +306,7 @@ beforeAll(async () => {
   await newEvent(
     submitted.application,
     submitted.candidate,
-    'interview.reschedule_requested',
+    'interview.reschedule_answered',
     ago(-800_000),
     { kind: 'SCREENING' },
   );
@@ -872,7 +872,7 @@ describe('history of the new pipeline events [HIST-01, HIST-02]', () => {
         'application.stage_changed',
       ]),
     );
-    expect(types).not.toContain('interview.reschedule_requested');
+    expect(types).not.toContain('interview.reschedule_answered');
     const text = JSON.stringify(page);
     for (const secret of [
       NOTES,
