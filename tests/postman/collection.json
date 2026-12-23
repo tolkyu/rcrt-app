@@ -47613,6 +47613,68 @@
           ]
         },
         {
+          "name": "previewVacancyDelete — the Admin previews the throwaway vacancy",
+          "request": {
+            "name": "previewVacancyDelete — the Admin previews the throwaway vacancy",
+            "description": {},
+            "url": {
+              "path": ["vacancies", ":vacancyId", "delete-preview"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "{{vacancy_delete_id}}",
+                  "key": "vacancyId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"vacancy_delete_id\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"vacancyVersion\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"baseline\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"rejectionReasons\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\"},\"label\":{\"type\":\"string\"},\"requiresComment\":{\"type\":\"boolean\"}},\"required\":[\"code\",\"label\",\"requiresComment\"],\"additionalProperties\":false}},\"applications\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"version\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"candidate\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"fullName\"],\"additionalProperties\":false},\"owner\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"fullName\"],\"additionalProperties\":false},\"decidable\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"version\",\"candidate\",\"owner\",\"decidable\"],\"additionalProperties\":false}},\"moveTargets\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"number\":{\"type\":\"string\",\"pattern\":\"^V-\\\\d{4,19}$\"},\"title\":{\"type\":\"string\"},\"teamLead\":{\"type\":[\"object\",\"null\"],\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"fullName\":{\"type\":\"string\"}},\"required\":[\"id\",\"fullName\"],\"additionalProperties\":false}},\"required\":[\"id\",\"number\",\"title\",\"teamLead\"],\"additionalProperties\":false}}},\"required\":[\"vacancyVersion\",\"baseline\",\"rejectionReasons\",\"applications\",\"moveTargets\"],\"additionalProperties\":false}));",
+                  "pm.collectionVariables.set(",
+                  "  'vacancy_delete_admin_baseline',",
+                  "  pm.response.json().baseline,",
+                  ");"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "deleteVacancy — a move decision for an application the preview did not list is stale",
           "request": {
             "name": "deleteVacancy — a move decision for an application the preview did not list is stale",
@@ -47656,7 +47718,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"expectedVersion\":{{vacancy_delete_version}},\"baseline\":\"{{vacancy_delete_baseline}}\",\"applications\":[{\"applicationId\":\"00000000-0000-4000-8000-00000000a001\",\"expectedVersion\":1,\"decision\":{\"action\":\"MOVE\",\"targetVacancyId\":\"00000000-0000-4000-8000-00000000a002\"}}],\"readOnlyApplications\":[]}",
+              "raw": "{\"expectedVersion\":{{vacancy_delete_version}},\"baseline\":\"{{vacancy_delete_admin_baseline}}\",\"applications\":[{\"applicationId\":\"00000000-0000-4000-8000-00000000a001\",\"expectedVersion\":1,\"decision\":{\"action\":\"MOVE\",\"targetVacancyId\":\"00000000-0000-4000-8000-00000000a002\"}}],\"readOnlyApplications\":[]}",
               "options": { "raw": { "language": "json" } }
             }
           },
@@ -47667,7 +47729,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if ([\"vacancy_delete_id\",\"vacancy_run\",\"vacancy_delete_version\",\"vacancy_delete_baseline\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                  "if ([\"vacancy_delete_id\",\"vacancy_run\",\"vacancy_delete_version\",\"vacancy_delete_admin_baseline\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
                 ]
               }
             },

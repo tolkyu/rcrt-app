@@ -5250,6 +5250,16 @@
     "code": "STALE_STATE"
   },
   {
+    "operation": "previewVacancyDelete",
+    "name": "the Admin previews the throwaway vacancy",
+    "as": "admin",
+    "params": {
+      "vacancyId": "{{vacancy_delete_id}}"
+    },
+    "status": 200,
+    "script": "vacancy-delete-admin-preview"
+  },
+  {
     "operation": "deleteVacancy",
     "name": "a move decision for an application the preview did not list is stale",
     "as": "admin",
@@ -5259,7 +5269,7 @@
     "headers": {
       "Idempotency-Key": "newman-delete-vacancy-move-stale-{{vacancy_run}}"
     },
-    "body": "{\"expectedVersion\":{{vacancy_delete_version}},\"baseline\":\"{{vacancy_delete_baseline}}\",\"applications\":[{\"applicationId\":\"00000000-0000-4000-8000-00000000a001\",\"expectedVersion\":1,\"decision\":{\"action\":\"MOVE\",\"targetVacancyId\":\"00000000-0000-4000-8000-00000000a002\"}}],\"readOnlyApplications\":[]}",
+    "body": "{\"expectedVersion\":{{vacancy_delete_version}},\"baseline\":\"{{vacancy_delete_admin_baseline}}\",\"applications\":[{\"applicationId\":\"00000000-0000-4000-8000-00000000a001\",\"expectedVersion\":1,\"decision\":{\"action\":\"MOVE\",\"targetVacancyId\":\"00000000-0000-4000-8000-00000000a002\"}}],\"readOnlyApplications\":[]}",
     "status": 409,
     "code": "STALE_STATE"
   },

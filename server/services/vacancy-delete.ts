@@ -426,10 +426,10 @@ export async function deleteVacancy(
       !hasAnyGrant(auth, 'application.reject.recruiting')
     )
       throw new ForbiddenError();
-    const invalid = await reasonRefusals(tx, body);
-    if (invalid) throw invalid;
     if (body.applications.length > VACANCY_DELETE_ACTIVE_MAX)
       throw new ConflictError('VACANCY_DELETE_TOO_MANY');
+    const invalid = await reasonRefusals(tx, body);
+    if (invalid) throw invalid;
 
     const locked = new Set(
       await lockCandidatesInOrder(tx, await listRetainedCandidateIds(tx, id)),
