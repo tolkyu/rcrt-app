@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { lazy, Suspense, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { FilterBar } from '@/components/ui/filter-bar';
+import { LoadBoundary } from '@/components/ui/load-boundary';
 import { loadOrReload } from '@/lib/load-or-reload';
 import { CalendarFilterFields } from './calendar-filter-fields';
 import {
@@ -75,18 +76,20 @@ export function CalendarFilterControls({
         {reset}
       </div>
       {open && (
-        <Suspense fallback={null}>
-          <CalendarFilterSheet
-            filters={filters}
-            verticals={verticals}
-            participants={participants}
-            onApply={(next) => {
-              onChange(next);
-              setOpen(false);
-            }}
-            onClose={() => setOpen(false)}
-          />
-        </Suspense>
+        <LoadBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <CalendarFilterSheet
+              filters={filters}
+              verticals={verticals}
+              participants={participants}
+              onApply={(next) => {
+                onChange(next);
+                setOpen(false);
+              }}
+              onClose={() => setOpen(false)}
+            />
+          </Suspense>
+        </LoadBoundary>
       )}
     </>
   );

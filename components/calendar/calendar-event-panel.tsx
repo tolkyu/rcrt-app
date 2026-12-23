@@ -53,7 +53,7 @@ export function CalendarEventPanel({
         size="sm"
         closeLabel={tCommon('close')}
         aria-describedby={undefined}
-        className="gap-4 p-5"
+        className="gap-4 pt-5 pr-[max(1.25rem,env(safe-area-inset-right))] pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-5"
         onOpenAutoFocus={(focus) => {
           focus.preventDefault();
           heading.current?.focus();
@@ -66,7 +66,9 @@ export function CalendarEventPanel({
         >
           {t('panel.title')}
         </SheetTitle>
-        <CalendarStateBadge state={eventState(event)} />
+        <div>
+          <CalendarStateBadge state={eventState(event)} />
+        </div>
         <div className="flex flex-col gap-1">
           <p className="text-foreground text-heading-lg">
             {t(`kindFull.${event.kind}`)}

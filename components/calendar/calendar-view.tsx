@@ -1,17 +1,19 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/shell/page-header';
 import { SectionError } from '@/components/states/section-error';
 import { Button } from '@/components/ui/button';
+import { LoadBoundary } from '@/components/ui/load-boundary';
 import type { RowAction } from '@/components/ui/row-actions-menu';
 import { denialOf } from '@/lib/access-denial';
 import { kyivDate } from '@/lib/kyiv-date';
 import { loadOrReload } from '@/lib/load-or-reload';
 import { calendarQuery } from '@/lib/queries/calendar';
+import { queryKeys } from '@/lib/query-keys';
 import type { CalendarEventItem } from '@/lib/schemas/calendar';
 import { CalendarFilterControls } from './calendar-filters';
 import { CalendarList } from './calendar-list';
@@ -55,6 +57,7 @@ export function CalendarView({
   const tStates = useTranslations('states');
   const tCommon = useTranslations('common');
   const router = useRouter();
+  const queryClient = useQueryClient();
   const params = useSearchParams();
   const searchKey = params.toString();
   const url = useMemo(() => {
@@ -67,8 +70,13 @@ export function CalendarView({
   const denied = denialOf(query.error);
   const data = denied ? undefined : query.data;
   useEffect(() => {
-    if (denied?.code) router.refresh();
-  }, [denied?.code, router]);
+    if (!denied?.code) return;
+    queryClient.removeQueries({
+      queryKey: queryKeys.calendarAll(),
+      type: 'inactive',
+    });
+    router.refresh();
+  }, [denied?.code, queryClient, router]);
 
   const items = useMemo(() => data?.items ?? [], [data]);
   const shown = filterEvents(items, url);
@@ -192,17 +200,19 @@ export function CalendarView({
       )}
       <div aria-busy={query.isFetching}>{body}</div>
       {active && (
-        <Suspense fallback={null}>
-          <CalendarEventPanel
-            event={active}
-            day={kyivDate(new Date(active.startsAt))}
-            now={now}
-            busy={ics.busyId === active.interviewId}
-            failed={ics.failedId === active.interviewId}
-            onDownload={() => void ics.download(active.interviewId)}
-            onClose={() => navigateCalendar({ event: undefined })}
-          />
-        </Suspense>
+        <LoadBoundary key={active.interviewId} fallback={null}>
+          <Suspense fallback={null}>
+            <CalendarEventPanel
+              event={active}
+              day={kyivDate(new Date(active.startsAt))}
+              now={now}
+              busy={ics.busyId === active.interviewId}
+              failed={ics.failedId === active.interviewId}
+              onDownload={() => void ics.download(active.interviewId)}
+              onClose={() => navigateCalendar({ event: undefined })}
+            />
+          </Suspense>
+        </LoadBoundary>
       )}
     </>
   );
