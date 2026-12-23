@@ -35,6 +35,7 @@ async function mergeFixture() {
       id: closed.id,
       storedVersion: closed.version,
       expectedVersion: closed.version,
+      fromStage: 'NEW',
       stage: 'WITHDRAWN',
       reasonCode: null,
       comment: undefined,
