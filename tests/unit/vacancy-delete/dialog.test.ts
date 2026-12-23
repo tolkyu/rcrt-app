@@ -414,6 +414,53 @@ describe('delete dialog moves applications [STORY-ARCH-03-2, D199]', () => {
   });
 
   it.each([
+    ['a closed target', () => problem(409, 'VACANCY_NOT_OPEN')],
+    [
+      'a target outside the position',
+      () =>
+        problem(400, 'VALIDATION_FAILED', [
+          {
+            path: 'body.applications.0.decision.targetVacancyId',
+            code: 'invalid_target',
+          },
+        ]),
+    ],
+  ])(
+    'says why the choices were reset after %s and lets the user choose again',
+    async (_name, answer) => {
+      let read = 0;
+      stubApi({
+        [PREVIEW]: () => {
+          read += 1;
+          return json(
+            preview({
+              moveTargets: read === 1 ? TARGETS : TARGETS.slice(1),
+            }),
+          );
+        },
+        [DELETE]: answer,
+      });
+      mount();
+      await screen.findByTestId('delete-count');
+      await userEvent.click(screen.getByRole('radio', { name: t.toMove }));
+      await choose(targetName, FIRST_OPTION);
+      await userEvent.click(confirm());
+      const message = await screen.findByText(t.error.targetGone);
+      expect(message.closest('[role="alert"]')).toBeTruthy();
+      expect(read).toBe(2);
+      expect(
+        screen
+          .getByRole('radio', { name: t.toPool })
+          .getAttribute('aria-checked'),
+      ).toBe('true');
+      expect(screen.queryByRole('combobox', { name: targetName })).toBeNull();
+      await userEvent.click(screen.getByRole('radio', { name: t.toMove }));
+      await choose(targetName, SECOND_OPTION);
+      expect(screen.queryByText(t.error.targetGone)).toBeNull();
+    },
+  );
+
+  it.each([
     [
       'a closed target',
       () => problem(409, 'VACANCY_NOT_OPEN'),
