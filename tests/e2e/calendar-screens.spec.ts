@@ -48,6 +48,18 @@ const mock = (page: Page, status: number, body: object) =>
     route.fulfill({ status, json: body }),
   );
 
+async function events(page: Page) {
+  const response = await page.request.get('/api/v1/verticals');
+  const { items } = (await response.json()) as {
+    items: { id: string; name: string }[];
+  };
+  const vertical = items.find((item) => item.name === 'Гемблінг')!;
+  return ITEMS.map((item) => ({
+    ...item,
+    vertical: { id: vertical.id, name: vertical.name },
+  }));
+}
+
 async function shot(
   page: Page,
   info: TestInfo,
@@ -90,8 +102,15 @@ for (const [role, email] of [
     test(`captures the list and the panel for ${role} [SHOT-01..03]`, async ({
       page,
     }, info) => {
-      await mock(page, 200, { items: ITEMS, truncated: false });
+      await mock(page, 200, { items: await events(page), truncated: false });
       await shot(page, info, role, 'list', () => openList(page));
+      await shot(page, info, role, 'filtered-empty', async () => {
+        await openHydrated(
+          page,
+          `${WEEK}&type=SCREENING&participant=${IDS.lead}`,
+        );
+        await expect(page.getByText(t.emptyFiltered)).toBeVisible();
+      });
       await shot(page, info, role, 'panel', async () => {
         await openList(page, `${WEEK}&event=${IDS.interview}`);
         await expect(
@@ -103,7 +122,7 @@ for (const [role, email] of [
     test(`captures the filters and the states for ${role}`, async ({
       page,
     }, info) => {
-      await mock(page, 200, { items: ITEMS, truncated: true });
+      await mock(page, 200, { items: await events(page), truncated: true });
       await shot(page, info, role, 'truncated', async () => {
         await openList(page);
         await expect(page.getByText(t.truncated)).toBeVisible();
@@ -128,13 +147,6 @@ for (const [role, email] of [
           await expect(page.getByRole('dialog', { name: NAME })).toBeVisible();
         });
       }
-      await shot(page, info, role, 'filtered-empty', async () => {
-        await openHydrated(
-          page,
-          `${WEEK}&type=SCREENING&participant=${IDS.lead}`,
-        );
-        await expect(page.getByText(t.emptyFiltered)).toBeVisible();
-      });
     });
 
     test(`captures the empty week and the failure for ${role}`, async ({
@@ -154,10 +166,11 @@ for (const [role, email] of [
       await shot(page, info, role, 'error', async () => {
         await openHydrated(page, WEEK);
         await page.getByRole('button', { name: t.next }).click();
-        await expect(page.getByRole('alert')).toContainText(
-          messages.states.errorTitle,
-          { timeout: 20_000 },
-        );
+        await expect(
+          page
+            .getByRole('alert')
+            .filter({ hasText: messages.states.errorTitle }),
+        ).toBeVisible({ timeout: 20_000 });
       });
     });
   });

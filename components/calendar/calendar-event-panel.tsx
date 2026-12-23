@@ -53,7 +53,7 @@ export function CalendarEventPanel({
         size="sm"
         closeLabel={tCommon('close')}
         aria-describedby={undefined}
-        className="gap-4 pt-5 pr-[max(1.25rem,env(safe-area-inset-right))] pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-5"
+        className="gap-3 pt-5 pr-[max(1.25rem,env(safe-area-inset-right))] pb-0 pl-5 max-md:max-h-[92dvh]"
         onOpenAutoFocus={(focus) => {
           focus.preventDefault();
           heading.current?.focus();
@@ -62,7 +62,7 @@ export function CalendarEventPanel({
         <SheetTitle
           ref={heading}
           tabIndex={-1}
-          className="pr-10 text-base font-semibold"
+          className="mr-10 text-base font-semibold"
         >
           {t('panel.title')}
         </SheetTitle>
@@ -134,7 +134,7 @@ export function CalendarEventPanel({
             </p>
           </Section>
         )}
-        <div className="mt-auto flex flex-col gap-2">
+        <div className="bg-surface sticky bottom-0 mt-auto flex shrink-0 flex-col gap-2 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           {meetUrl && canJoin(event, now) && (
             <Button asChild className={actionClass}>
               <a href={meetUrl} target="_blank" rel="noopener noreferrer">
