@@ -67,6 +67,7 @@ export interface Seeded {
 export async function seedApplication(
   owner: E2EUser,
   fullName: string,
+  vacancyId = VACANCY,
 ): Promise<Seeded> {
   const api = await as(owner);
   const verticals = await json<{ items: { id: string; name: string }[] }>(
@@ -84,7 +85,7 @@ export async function seedApplication(
   const application = await json<{ id: string }>(
     await write(api, '/applications', {
       candidateId: candidate.id,
-      vacancyId: VACANCY,
+      vacancyId,
     }),
     201,
   );

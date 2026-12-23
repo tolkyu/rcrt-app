@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 
@@ -13,8 +14,14 @@ export default function CandidatePipelineScreening({
   const t = useTranslations('applications.pipeline.submit');
   return (
     <details data-card-screening="" className="group text-sm break-words">
-      <summary className="focus-visible:ring-ring min-h-15 cursor-pointer rounded-md focus-visible:ring-2 focus-visible:outline-none">
-        <span className="text-muted-foreground text-xs">{t('summary')}</span>
+      <summary className="focus-visible:ring-ring min-h-15 cursor-pointer list-none rounded-md focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+        <span className="text-muted-foreground flex items-center gap-1 text-xs">
+          <ChevronRight
+            aria-hidden="true"
+            className="size-3.5 shrink-0 group-open:rotate-90"
+          />
+          {t('summary')}
+        </span>
         <span className="line-clamp-2 whitespace-pre-line group-open:line-clamp-none">
           {screening?.summary}
         </span>
