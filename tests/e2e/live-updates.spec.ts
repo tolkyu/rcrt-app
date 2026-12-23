@@ -80,12 +80,7 @@ async function submit(page: Page) {
 }
 
 async function moveBack(page: Page) {
-  const item = page.getByRole('menuitem', {
-    name: copy.menu.moveBack,
-    exact: true,
-  });
-  if (await item.isVisible()) await item.click();
-  else await pickMenuItem(page, copy.menu.moveBack);
+  await pickMenuItem(page, copy.menu.moveBack);
   const dialog = dialogOf(page);
   await dialog
     .getByLabel(new RegExp(copy.moveBack.comment))
