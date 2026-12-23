@@ -44,14 +44,17 @@ export function inviteType(input: {
 }
 
 export function sinceLastLetter(
-  lastSent: DeliveryParams | null,
-  startsAt: Date,
+  last: (DeliveryParams & { readonly revision: number }) | null,
+  current: { readonly startsAt: Date; readonly revision: number },
 ) {
-  const sentFor = lastSent?.startsAt;
+  const sentFor = last?.startsAt;
+  if (!last || sentFor === undefined)
+    return { invitedBefore: false, timeChanged: false, linkChanged: false };
+  const timeChanged = Date.parse(sentFor) !== current.startsAt.getTime();
   return {
-    invitedBefore: sentFor !== undefined,
-    timeChanged:
-      sentFor !== undefined && Date.parse(sentFor) !== startsAt.getTime(),
+    invitedBefore: true,
+    timeChanged,
+    linkChanged: !timeChanged && last.revision !== current.revision,
   };
 }
 
@@ -59,6 +62,7 @@ export type NotSendable =
   | 'NOT_CONFIGURED'
   | 'NO_EMAIL'
   | 'NO_CONSENT'
+  | 'RECRUITER_INACTIVE'
   | 'VACANCY_ON_HOLD'
   | 'VACANCY_NOT_OPEN'
   | 'STALE'
@@ -75,6 +79,7 @@ export interface SendFacts {
     readonly startsAt: Date;
   };
   readonly applicationActive: boolean;
+  readonly recruiterActive: boolean;
   readonly vacancy: {
     readonly status: VacancyStatus;
     readonly deleted: boolean;
@@ -103,7 +108,8 @@ function refusalOf(facts: SendFacts, now: Date): NotSendable | null {
       : 'VACANCY_NOT_OPEN';
   if (!facts.configured) return 'NOT_CONFIGURED';
   if (!candidate.hasEmail) return 'NO_EMAIL';
-  return candidate.hasConsent ? null : 'NO_CONSENT';
+  if (!candidate.hasConsent) return 'NO_CONSENT';
+  return facts.recruiterActive ? null : 'RECRUITER_INACTIVE';
 }
 
 export function sendDecision(

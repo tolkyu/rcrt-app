@@ -231,7 +231,7 @@ describe('createEmailSender', () => {
     [500, 'application_error', 'UNAVAILABLE', true],
     [408, '', 'TIMEOUT', true],
     [409, 'concurrent_idempotent_requests', 'UNAVAILABLE', true],
-    [409, 'invalid_idempotent_request', 'REJECTED', false],
+    [409, 'invalid_idempotent_request', 'KEY_REUSED', false],
     [422, 'validation_error', 'REJECTED', false],
     [401, 'missing_api_key', 'MISCONFIGURED', true],
     [403, 'validation_error', 'MISCONFIGURED', true],

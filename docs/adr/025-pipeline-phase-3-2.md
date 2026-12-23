@@ -293,6 +293,21 @@ No letter at «Передати тімліду» (unsent screening letters are c
 | E1b | Attachment names carry no candidate data                                                                                                                                                                                           |
 | E1b | Escape the candidate name in HTML and in `.ics`                                                                                                                                                                                    |
 
+### 7.3.2 E2a as built
+
+| Row event                                                                               | `status`                        | `attempts` | `last_error_code`                          | History                  |
+| --------------------------------------------------------------------------------------- | ------------------------------- | ---------- | ------------------------------------------ | ------------------------ |
+| Claim (one row at a time, lease 2 min)                                                  | unchanged                       | +1         | `IN_FLIGHT`, or the earlier uncertain code | —                        |
+| Accepted                                                                                | `SENT`                          | kept       | null                                       | `candidate_email.sent`   |
+| `TIMEOUT`, `UNAVAILABLE`                                                                | `RETRY`, after the 8th `FAILED` | kept       | the code (uncertain)                       | none                     |
+| `QUOTA` 60 min, `RATE_LIMITED` 1 min, `MISCONFIGURED` 15 min; the run stops             | `RETRY`                         | given back | the code                                   | none                     |
+| `REJECTED`                                                                              | `FAILED`                        | kept       | `REJECTED`                                 | `candidate_email.failed` |
+| `KEY_REUSED` (409 `invalid_idempotent_request`)                                         | `FAILED`                        | kept       | `KEY_REUSED` (uncertain)                   | none                     |
+| Guard refuses: `NOT_CONFIGURED`, `NO_EMAIL`, `NO_CONSENT` on an invitation or change    | `MANUAL_REQUIRED`               | —          | —                                          | none                     |
+| Guard refuses: the same on a reminder, or any other reason (incl. `RECRUITER_INACTIVE`) | `SKIPPED`                       | —          | —                                          | none                     |
+
+Uncertain codes are `DELIVERY_UNCERTAIN_CODES`: once set, no later failure or skip replaces them, and no `candidate_email.failed` is written. Cards (R1, E2c) must not call such a letter unsent. The link is not stored: with the same start time, a row `revision` other than the last received letter's means a link change (`sinceLastLetter`, `findLastReceivedLetter`).
+
 ### 7.4 Send-time guard (otherwise `SKIPPED`, `reason_code`)
 
 Interview `SCHEDULED` (a reminder also goes while `RESCHEDULE_PENDING`: the old time stays valid until a slot is confirmed, D200 (11)); `revision` current; start in the future; 24 h reminder not inside the last hour; application active; vacancy not deleted and `vacancyPolicy(status).sendLetters` (§3.3: OPEN and FILLED); candidate not deleted or purged, with email and consent. Address, name, link and reply-to are read here. A cancel between claim and send can still deliver one letter; accepted.
@@ -561,6 +576,7 @@ export type SendResult =
         | 'RATE_LIMITED'
         | 'MISCONFIGURED'
         | 'REJECTED'
+        | 'KEY_REUSED'
         | 'TIMEOUT'
         | 'UNAVAILABLE';
       readonly retryable: boolean;

@@ -360,6 +360,7 @@ const VACANCY_TABLE_MODULES = [
   'server/repositories/candidate-card-application.ts',
   'server/repositories/candidate.ts',
   'server/repositories/dashboard-kpi.ts',
+  'server/repositories/notification-delivery.ts',
   'server/repositories/position.ts',
   'server/repositories/tasks.ts',
   'server/repositories/vacancy-delete.ts',

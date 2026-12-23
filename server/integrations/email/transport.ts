@@ -26,6 +26,7 @@ export type SendErrorCode =
   | 'RATE_LIMITED'
   | 'MISCONFIGURED'
   | 'REJECTED'
+  | 'KEY_REUSED'
   | 'TIMEOUT'
   | 'UNAVAILABLE';
 
@@ -155,7 +156,11 @@ function request(target: Provider, message: Outgoing) {
 }
 
 function failure(errorCode: SendErrorCode): SendResult {
-  return { ok: false, errorCode, retryable: errorCode !== 'REJECTED' };
+  return {
+    ok: false,
+    errorCode,
+    retryable: errorCode !== 'REJECTED' && errorCode !== 'KEY_REUSED',
+  };
 }
 
 async function stringField(
@@ -182,6 +187,8 @@ async function errorResult(response: Response): Promise<SendResult> {
     return failure(quotaErrors.has(name ?? '') ? 'QUOTA' : 'RATE_LIMITED');
   if (status === 409 && name === 'concurrent_idempotent_requests')
     return failure('UNAVAILABLE');
+  if (status === 409 && name === 'invalid_idempotent_request')
+    return failure('KEY_REUSED');
   return failure('REJECTED');
 }
 

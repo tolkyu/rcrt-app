@@ -89,23 +89,31 @@ describe('letter type [PIPE-05, D200-5]', () => {
     },
   );
 
-  it('judges the time against the last letter really sent [D202-9]', () => {
-    const sent = { startsAt: at(-hour).toISOString() };
-    const afterUnsentMove = sinceLastLetter(sent, start);
-    expect(afterUnsentMove).toEqual({ invitedBefore: true, timeChanged: true });
-    expect(inviteType({ ...base, ...afterUnsentMove, linkChanged: true })).toBe(
-      'TL_CHANGED',
-    );
-    expect(sinceLastLetter({ startsAt: start.toISOString() }, start)).toEqual({
-      invitedBefore: true,
-      timeChanged: false,
-    });
-    for (const none of [null, {}])
-      expect(sinceLastLetter(none, start)).toEqual({
+  it.each([
+    ['unsent move, then link edit', -hour, 1, 3, 'TL_CHANGED'],
+    ['unsent link edit, then duration only', 0, 1, 2, 'TL_LINK_CHANGED'],
+    ['duration only since the letter', 0, 2, 2, null],
+  ] as const)(
+    'judges against the last received letter: %s [D202-9]',
+    (_, sentOffset, sentRevision, revision, expected) => {
+      const since = sinceLastLetter(
+        { startsAt: at(sentOffset).toISOString(), revision: sentRevision },
+        { startsAt: start, revision },
+      );
+      expect(inviteType({ ...base, ...since })).toBe(expected);
+    },
+  );
+
+  it.each([null, { revision: 1 }])(
+    'invites when no letter was received: %j',
+    (last) => {
+      expect(sinceLastLetter(last, { startsAt: start, revision: 4 })).toEqual({
         invitedBefore: false,
         timeChanged: false,
+        linkChanged: false,
       });
-  });
+    },
+  );
 
   it('needs a link and a future time', () => {
     expect(inviteType({ ...base, meetUrl: null })).toBeNull();
@@ -121,6 +129,7 @@ describe('send-time guard [PIPE-05, PIPE-10, D200-8]', () => {
     configured: true,
     interview: { status: 'SCHEDULED', revision: 2, startsAt: start },
     applicationActive: true,
+    recruiterActive: true,
     vacancy: { status: 'OPEN', deleted: false },
     candidate: { gone: false, hasEmail: true, hasConsent: true },
   };
