@@ -2,7 +2,7 @@
 
 Behaviour: PRD D200, RESCH-01..05; ADR-025; `docs/stories/phase-3-2.md`. Patterns: `phase-3-1-pipeline.md` (dialogs, errors, focus, toasts apply unchanged unless said here). Look: `design-system.md`. Calendar wireframes: `wireframes/calendar.md`.
 
-Status: draft. Texts in «» without a mark are approved (D200, glossary) or already in `messages/uk.json`. **[Nn]** = not approved, see §9.
+Status: draft. Texts in «» without a mark are approved (D200, glossary) or already in `messages/uk.json`. **[Nn]** = new text, approved in D202, listed in §9.
 
 ## 0. Conventions
 
@@ -336,9 +336,9 @@ Spec: `wireframes/calendar.md` (D64 layout; read only in 3.2).
 
 Desktop 1440×900 and phone 390×844, light and dark. Team Lead phone shots first.
 
-## 9. Нові тексти на погодження
+## 9. Нові тексти — погоджено
 
-Not approved. Recommended Ukrainian text.
+**Approved by the owner on 2026-12-23 (PRD D202 (10)): N1–N26, wording as below.** The **[Nn]** marks elsewhere in this file point here.
 
 | #   | Place                                                    | Recommended text                                                                                                                                                                      |
 | --- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
