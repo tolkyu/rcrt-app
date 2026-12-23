@@ -85,6 +85,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
         tlOnBehalf: can(pipeline.tlOnBehalf),
         moveBack: can(pipeline.moveBack),
         interviewReject: can(pipeline.interviewReject),
+        moveTlInterview: can(pipeline.moveTlInterview),
         undoReject: can(pipeline.undoReject),
       },
       screening: scopes.screening

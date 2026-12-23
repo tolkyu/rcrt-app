@@ -6206,6 +6206,198 @@
         }
       }
     },
+    "/applications/{applicationId}/schedule-tl-interview": {
+      "post": {
+        "operationId": "scheduleTlInterview",
+        "summary": "Schedule the Team Lead interview (PIPE-08, transition T08 `SUBMITTED_TO_TL → TL_INTERVIEW`). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical and the Recruiter who owns the application; needs the Team Lead accept and an `OPEN` vacancy; the interviewer is the Team Lead of the application. `scheduledAt` is an instant with an offset in the future, `meetUrl` a Google Meet link, `durationMinutes` 5 to 480 (45 by default). Stores a `TL_INTERVIEW` row, moves the stage counters and writes `application.stage_changed {via: SCHEDULE_TL_INTERVIEW}`, `interview.scheduled` and an audit row. No candidate letter is queued yet. 400 for a malformed body or a past time (`time_in_past`); 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `TL_NOT_ACCEPTED`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `VACANCY_HAS_NO_TEAM_LEAD`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "tags": ["Applications"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+                  },
+                  "scheduledAt": { "type": "string", "format": "date-time" },
+                  "meetUrl": {
+                    "type": "string",
+                    "pattern": "^https:\\/\\/meet\\.google\\.com\\/[a-z]{3}-[a-z]{4}-[a-z]{3}$",
+                    "description": "Google Meet link `https://meet.google.com/xxx-xxxx-xxx` (PIPE-04)."
+                  },
+                  "durationMinutes": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 480,
+                    "default": 45
+                  }
+                },
+                "required": ["expectedVersion", "scheduledAt", "meetUrl"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/applications/{applicationId}/start-screening": {
       "post": {
         "operationId": "startScreening",

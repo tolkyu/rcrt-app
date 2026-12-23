@@ -1856,5 +1856,197 @@
     "status": 404,
     "code": "NOT_FOUND",
     "body": {}
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR cannot schedule an interview",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Team Lead cannot schedule an interview, whatever the body",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0005"
+    },
+    "body": {},
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a malformed Meet link is a field error",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://example.com/abc"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.meetUrl",
+        "code": "invalid_format"
+      }
+    ]
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a duration under 5 minutes is a field error",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://meet.google.com/abc-defg-hij",
+      "durationMinutes": 4
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.durationMinutes",
+        "code": "too_small"
+      }
+    ]
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0010"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://meet.google.com/abc-defg-hij",
+      "stage": "TL_INTERVIEW"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
   }
 ]

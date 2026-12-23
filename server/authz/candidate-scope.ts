@@ -371,6 +371,7 @@ export interface ApplicationPipelineScopes {
   readonly tlOnBehalf: SQL;
   readonly moveBack: SQL;
   readonly interviewReject: SQL;
+  readonly moveTlInterview: SQL;
   readonly undoReject: SQL;
 }
 
@@ -401,6 +402,10 @@ export function applicationPipelineScopes(
       'application.move_back.hr',
     ),
     interviewReject: applicationWriteWhere(ctx, 'application.interview.reject'),
+    moveTlInterview: applicationWriteWhere(
+      ctx,
+      'application.move.tl_interview',
+    ),
     undoReject: applicationWriteWhere(ctx, 'application.reject.undo'),
   };
 }

@@ -24,10 +24,12 @@ export async function findScheduledScreening(
   return row ?? null;
 }
 
-export async function insertScreening(
+export async function insertInterview(
   db: DbExecutor,
   values: {
     readonly applicationId: string;
+    readonly kind: (typeof INTERVIEW_KINDS)[number];
+    readonly durationMinutes?: number;
     readonly scheduledAt: Date;
     readonly meetUrl: string | null;
     readonly interviewerId: string;
@@ -40,7 +42,8 @@ export async function insertScreening(
     .insert(interview)
     .values({
       applicationId: values.applicationId,
-      kind: 'SCREENING',
+      kind: values.kind,
+      durationMinutes: values.durationMinutes,
       status: values.completedAt ? 'COMPLETED' : 'SCHEDULED',
       meetUrl: values.meetUrl,
       scheduledAt: values.scheduledAt,

@@ -94,6 +94,7 @@ function machineOf(
       atPolygraph ? 'application.reject.hr' : 'application.reject.recruiting',
     ],
     [app.can.interviewReject, 'application.interview.reject'],
+    [app.can.moveTlInterview, 'application.move.tl_interview'],
     [app.canWithdraw, 'application.withdraw'],
   ];
   const ownerMoves = [
