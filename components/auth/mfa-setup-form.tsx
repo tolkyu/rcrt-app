@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { apiRequest, isSessionLoss } from '@/lib/api-client';
+import { ApiError, apiRequest, isSessionLoss } from '@/lib/api-client';
 import type { MfaEnrollment } from '@/lib/schemas/auth';
 import { AUTH_BUTTON, AuthCard, FormMessage, Spinner } from './auth-card';
 import { TotpCodeForm } from './totp-code-form';
@@ -36,13 +36,15 @@ export function MfaSetupForm({
   const t = useTranslations('auth');
   const tCommon = useTranslations('common');
   const [enrollment, setEnrollment] = useState<MfaEnrollment | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'enrollFailed' | 'unavailable' | null>(
+    null,
+  );
   const [copyState, setCopyState] = useState<
     'idle' | 'copying' | 'copied' | 'failed'
   >('idle');
 
   const enroll = useCallback(async () => {
-    setFailed(false);
+    setFailed(null);
     try {
       setEnrollment(
         await apiRequest('/auth/mfa/enroll', {
@@ -52,7 +54,12 @@ export function MfaSetupForm({
       );
     } catch (error) {
       if (isSessionLoss(error)) window.location.replace('/session-expired');
-      else setFailed(true);
+      else
+        setFailed(
+          error instanceof ApiError && error.code === 'AUTH_UNAVAILABLE'
+            ? 'unavailable'
+            : 'enrollFailed',
+        );
     }
   }, []);
 
@@ -70,7 +77,7 @@ export function MfaSetupForm({
     >
       {failed ? (
         <>
-          <FormMessage tone="error">{t('mfa.enrollFailed')}</FormMessage>
+          <FormMessage tone="error">{t(`mfa.${failed}`)}</FormMessage>
           <Button variant="secondary" className={AUTH_BUTTON} onClick={enroll}>
             {t('retry')}
           </Button>

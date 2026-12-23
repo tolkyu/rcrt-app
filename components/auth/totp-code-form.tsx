@@ -78,7 +78,9 @@ export function TotpCodeForm({
                 ? t('mfa.invalidCode')
                 : code === 'NOT_FOUND'
                   ? t('mfa.noFactor')
-                  : t('genericError'),
+                  : code === 'AUTH_UNAVAILABLE'
+                    ? t('mfa.unavailable')
+                    : t('genericError'),
         );
       }
     })(event);

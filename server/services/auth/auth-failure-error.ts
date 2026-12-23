@@ -10,6 +10,12 @@ import {
 
 const PROVIDER_RETRY_SECONDS = 60;
 
+export const CHALLENGE_REASONS = {
+  code_rejected: 'CODE_INVALID',
+  rate_limited: 'RATE_LIMITED',
+  unavailable: 'AUTH_UNAVAILABLE',
+} as const;
+
 export function authFailureError(failure: AuthFailure): DomainError {
   switch (failure) {
     case 'code_rejected':

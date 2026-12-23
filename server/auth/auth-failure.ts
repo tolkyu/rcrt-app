@@ -1,3 +1,5 @@
+import { logger } from '../observability/logger';
+
 export type AuthFailure =
   | 'code_rejected'
   | 'rate_limited'
@@ -41,5 +43,10 @@ export function authFailure<T>(error: {
           : code === 'mfa_factor_not_found'
             ? 'factor_missing'
             : 'unavailable';
+  if (failure === 'unavailable')
+    logger.warn(
+      { status: error.status, code: error.code },
+      'auth provider unavailable',
+    );
   return { ok: false, failure };
 }

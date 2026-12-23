@@ -214,7 +214,7 @@ export async function reserveMfaAttempt(
       unansweredKey,
       window.start,
     );
-    if (unanswered >= AUTH_LIMITS.mfaUnansweredPerUser)
+    if (unanswered + pending >= AUTH_LIMITS.mfaUnansweredPerUser)
       throw new RateLimitedError(window.retryAfter, 'AUTH_RATE_LIMITED');
     await incrementRateLimitBuckets(tx, [pendingKey], window.start);
     return window.start;

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAuthClient } from '@/server/auth/client';
 import { createAuthCookieStore } from '@/server/auth/cookies';
+import { logger } from '@/server/observability/logger';
 
 const FACTOR = '1692ead0-7054-4a51-8809-4e9a126e4800';
 
@@ -86,6 +87,7 @@ const failures: [string, Reply, string][] = [
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 describe('Auth failures are told apart from a wrong TOTP [D22, D63]', () => {
@@ -124,6 +126,33 @@ describe('Auth failures are told apart from a wrong TOTP [D22, D63]', () => {
       ok: false,
       failure: 'session_lost',
     });
+  });
+
+  it('logs an unavailable Auth server with only the status and code', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const auth = client({
+      challenge: challenged,
+      verify: problem(500, 'unexpected_failure'),
+    });
+    await auth.verifyTotp(FACTOR, '480215');
+    expect(warn.mock.calls).toEqual([
+      [{ status: 500, code: undefined }, 'auth provider unavailable'],
+    ]);
+    warn.mockClear();
+    await client({ user: problem(422, 'something_new') }).listTotpFactors();
+    expect(warn.mock.calls).toEqual([
+      [{ status: 422, code: 'something_new' }, 'auth provider unavailable'],
+    ]);
+  });
+
+  it('logs nothing for a rejected code', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const auth = client({
+      challenge: challenged,
+      verify: problem(422, 'mfa_verification_failed'),
+    });
+    await auth.verifyTotp(FACTOR, '000000');
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('returns the raised access token after an accepted code', async () => {

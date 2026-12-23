@@ -25,18 +25,12 @@ import {
   consumeRateLimit,
   reserveMfaAttempt,
 } from '@/server/security/rate-limit';
-import { authFailureError } from './auth-failure-error';
+import { authFailureError, CHALLENGE_REASONS } from './auth-failure-error';
 import { boundSession } from './bound-session';
 import type { AuthDependencies } from './deps';
 import { revokeMfaResetSessions } from './session';
 
 export const MAX_VERIFIED_FACTORS = 2;
-
-const CHALLENGE_REASONS = {
-  code_rejected: 'CODE_INVALID',
-  rate_limited: 'RATE_LIMITED',
-  unavailable: 'AUTH_UNAVAILABLE',
-} as const;
 
 export async function mfaStatus(deps: AuthDependencies, ctx: RequestContext) {
   const factors = await deps.admin().listTotpFactorIds(ctx.identity.authUserId);
@@ -138,7 +132,11 @@ export async function verifyTotp(
     const result = await client.verifyTotp(input.factorId, input.code);
     if (!result.ok) {
       if (result.failure === 'code_rejected') outcome = 'invalid';
-      else if (result.failure !== 'unavailable') outcome = 'aborted';
+      else if (
+        result.failure === 'session_lost' ||
+        result.failure === 'factor_missing'
+      )
+        outcome = 'aborted';
       if (
         result.failure === 'code_rejected' ||
         result.failure === 'rate_limited' ||
