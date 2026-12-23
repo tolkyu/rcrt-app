@@ -40,6 +40,10 @@ export function createAuthClient(cookies: AuthCookieStore): AuthClient {
     },
     cookieOptions: { httpOnly: true, sameSite: 'lax', path: '/' },
     auth: { flowType: 'pkce', detectSessionInUrl: false },
+    global: {
+      fetch: (input, init) =>
+        fetch(input, { ...init, signal: AbortSignal.timeout(10_000) }),
+    },
   });
   return {
     async verifyMagicLink(tokenHash) {

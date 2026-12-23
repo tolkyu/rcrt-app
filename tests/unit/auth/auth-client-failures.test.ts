@@ -159,9 +159,9 @@ describe('Auth failures are told apart from a wrong TOTP [D22, D63]', () => {
   const counted = (replies: Reply[]) => vi.fn<Reply>(() => replies.shift()!());
 
   it.each([
-    ['500', problem(500, 'unexpected_failure')],
-    ['network failure', offline],
-  ])('repeats a challenge once after a %s', async (_name, broken) => {
+    ['500', problem(500, 'unexpected_failure'), 500],
+    ['network failure', offline, 0],
+  ])('repeats a challenge once after a %s', async (_name, broken, status) => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
     const challenge = counted([broken, challenged]);
     const verify = counted([accepted]);
@@ -172,9 +172,16 @@ describe('Auth failures are told apart from a wrong TOTP [D22, D63]', () => {
     });
     expect(challenge).toHaveBeenCalledTimes(2);
     expect(verify).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls.map(([, message]) => message)).toEqual([
-      'auth challenge retried',
-    ]);
+    expect(warn.mock.calls).toEqual([[{ status }, 'auth challenge retried']]);
+  });
+
+  it('limits the time of every Auth request', async () => {
+    const auth = client({ challenge: challenged, verify: accepted });
+    const limit = vi.spyOn(AbortSignal, 'timeout');
+    await auth.verifyTotp(FACTOR, '123456');
+    const signals = vi.mocked(fetch).mock.calls.map(([, init]) => init?.signal);
+    expect(signals).toEqual(limit.mock.results.map(({ value }) => value));
+    expect(limit.mock.calls).toEqual([[10_000], [10_000]]);
   });
 
   it('stops after the second failed challenge and never sends the code', async () => {
