@@ -2,23 +2,24 @@
 
 ## Phase 3.1 S15 live updates on a real Realtime server - 2026-12-23
 
-- Branch `tolkyu/p3-s15-hardening`. `tests/e2e/live-updates.spec.ts` runs against the local Supabase Realtime (v2.147.1) with real tokens: 6 tests, 12/12 on desktop and on mobile with `--repeat-each=2`. No product code changed. Hosted Supabase and the CI run are not verified.
+- Branch `tolkyu/p3-s15-hardening`. `tests/e2e/live-updates.spec.ts` runs against the local Supabase Realtime (v2.147.1) with real tokens: 6 tests, 12/12 on desktop and on mobile with `--repeat-each=2`. That run changed no product code. Hosted Supabase and the CI run are not verified.
 - Latency over ten moves: confirm click to visible on the second user's card and vacancy page 566-748 ms (desktop and mobile); server response to visible 289-317 ms. The own write is refetched once (the check fails when echo suppression is removed).
 - Isolation: another vertical and Finance receive nothing. A Team Lead of the same vertical without a right to the row receives the opaque ids (ADR-007 vertical topic, by design); the reads stay 404. Frames carry no names or contacts.
 - Refused: a private join of a foreign `vertical:` or `user:` topic, an anonymous private join, client broadcasts into a private channel. The local server accepts public channels: an outsider with the publishable key can join any topic name publicly and exchange own messages there, but receives no database event and reaches no private subscriber. Closing setting: Realtime settings, public access off (deploy checklist item 2).
 - Reconnect refetches; a renewed token keeps the subscription. One local 17 minute run of `startChangeFeed` outside the browser: events arrived 150 s after the first token expired; a client without renewal was closed with `Token has expired`. Sign-out closes the socket of the signing-out tab; another open tab still receives ids and its refetch answers 401 (accepted limit, ADR-007 errata).
-- Defect (not fixed, outside the realtime files): after the card `⋯` menu was used once, it opens by itself when its actions disappear and return, also after a live update. Cause: `components/ui/row-actions-menu.tsx` keeps `openedBy` while it renders nothing. Pinned by `tests/unit/candidates/card/menu-reappear.test.ts` (`it.fails`; make it `it` with the fix).
+- Fixed: a row menu (desktop) or sheet (phone) stays closed when its actions disappear and return. Candidate merge emits one `application` change per moved application in its transaction.
+- Limits: a change between page render and the first channel join is missed; what a second tab shows after sign-out is not checked.
 - Writers that emit no change row, so another user's open page stays old until focus, navigation or reload:
 
-| Writers                                                                      | Stale for other users                                                         |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| candidate create, edit, former-employee flag set and clear, delete, transfer | candidate list and card                                                       |
-| candidate merge (also moves applications, without an application row)        | candidate list and card, vacancy candidates, board data                       |
-| candidate file and CV complete and remove, photo                             | files, CV and photo on the card                                               |
-| vacancy request, create, clone, draft edit, publish, cancel, delete          | vacancy list, draft counter, vacancy page                                     |
-| published vacancy edit, content, status, urgency, Team Lead change           | vacancy list and page (application rows are sent only for moved applications) |
-| vacancy claim, assign, unassign recruiter                                    | vacancy list and page, recruiter's own vacancies                              |
-| vacancy delete (only the closed applications emit)                           | vacancy without active applications stays listed                              |
+| Writers                                                                          | Stale for other users                                                         |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| candidate create, edit, former-employee flag set and clear, delete, transfer     | candidate list and card                                                       |
+| candidate merge of a candidate without applications (moved applications do emit) | candidate list and card                                                       |
+| candidate file and CV complete and remove, photo                                 | files, CV and photo on the card                                               |
+| vacancy request, create, clone, draft edit, publish, cancel, delete              | vacancy list, draft counter, vacancy page                                     |
+| published vacancy edit, content, status, urgency, Team Lead change               | vacancy list and page (application rows are sent only for moved applications) |
+| vacancy claim, assign, unassign recruiter                                        | vacancy list and page, recruiter's own vacancies                              |
+| vacancy delete (only the closed applications emit)                               | vacancy without active applications stays listed                              |
 
 ## Phase 3.1 S12: «Мої задачі» - 2026-12-22
 
