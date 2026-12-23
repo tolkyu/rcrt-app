@@ -70,6 +70,12 @@ describe('ConfirmDialog [UI foundation F8, G16]', () => {
     await waitFor(() => expect(document.activeElement).toBe(cancel()));
   });
 
+  it('offers only the close action, focused, when it is retired', async () => {
+    mount({ retired: true });
+    expect(screen.getAllByRole('button')).toEqual([confirm()]);
+    await waitFor(() => expect(document.activeElement).toBe(confirm()));
+  });
+
   it('is an alertdialog named by its title and described by its description', () => {
     mount({ description: 'Дію не можна скасувати.' });
     const dialog = screen.getByRole('alertdialog', {

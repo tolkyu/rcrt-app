@@ -52,6 +52,7 @@ export interface ConfirmDialogProps {
   blockedReason?: string | null;
   blockedById?: string | undefined;
   focusConfirm?: boolean;
+  retired?: boolean;
   initialFocus?: RefObject<HTMLElement | null>;
 }
 
@@ -76,6 +77,7 @@ function ConfirmBody({
   blockedReason = null,
   blockedById,
   onConfirm,
+  retired = false,
   confirmRef,
 }: Omit<
   ConfirmDialogProps,
@@ -201,15 +203,17 @@ function ConfirmBody({
         {pending ? t('confirmPending') : ''}
       </span>
       <AlertDialogFooter>
-        <AlertDialogCancel asChild>
-          <Button
-            variant="outline"
-            aria-disabled={pending || undefined}
-            className={actionClass}
-          >
-            {cancelLabel ?? t('cancel')}
-          </Button>
-        </AlertDialogCancel>
+        {!retired && (
+          <AlertDialogCancel asChild>
+            <Button
+              variant="outline"
+              aria-disabled={pending || undefined}
+              className={actionClass}
+            >
+              {cancelLabel ?? t('cancel')}
+            </Button>
+          </AlertDialogCancel>
+        )}
         <span className="inline-flex max-w-full flex-col items-start gap-1.5 max-md:w-full">
           <Button
             ref={confirmRef}
@@ -266,7 +270,7 @@ export function ConfirmDialog({
       <AlertDialogContent
         onCloseAutoFocus={onCloseAutoFocus}
         onOpenAutoFocus={
-          focusConfirm || initialFocus
+          focusConfirm || initialFocus || body.retired
             ? (event) => {
                 event.preventDefault();
                 (initialFocus?.current ?? confirmRef.current)?.focus();
