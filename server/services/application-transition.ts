@@ -6,14 +6,19 @@ import {
 } from '../../lib/idempotency';
 import type { ApplicationDto } from '../../lib/schemas/application';
 import { writeAudit } from '../audit';
-import { hasAnyGrant, requirePermission } from '../authz/can';
+import { can, hasAnyGrant, requirePermission } from '../authz/can';
 import type { AuthContext } from '../authz/context';
 import {
   applicationReadWhere,
   applicationWriteWhere,
   type ApplicationWritePermission,
 } from '../authz/candidate-scope';
-import type { Stage } from '../authz/types';
+import {
+  STAGES,
+  type Stage,
+  type UserId,
+  type VerticalId,
+} from '../authz/types';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
 import {
@@ -122,6 +127,19 @@ function refuse(code: Extract<TransitionPlan, { ok: false }>['code']): never {
   throw new ConflictError(code);
 }
 
+export const applicationRefOf = (locked: LockedApplication) =>
+  ({
+    type: 'application' as const,
+    id: locked.id,
+    verticalId: locked.verticalId as VerticalId,
+    stage: locked.stage,
+    maxStageReached: STAGES[locked.maxStageReached - 1]!,
+    ownerId: locked.ownerId as UserId,
+    sourcerId: locked.sourcerId as UserId,
+    teamLeadId: locked.teamLeadId as UserId | null,
+    splitRecipientIds: [],
+  }) as const;
+
 const PROGRESS_STAGES = 8;
 
 const rank = (stage: Stage) => {
@@ -191,7 +209,11 @@ export async function applyTransition<
     if (!locked.canWrite) throw new ForbiddenError();
     const grants =
       definition.grants?.(auth, locked) ??
-      new Set(definition.permissions.filter((code) => hasAnyGrant(auth, code)));
+      new Set(
+        definition.permissions.filter((code) =>
+          can(auth, code, applicationRefOf(locked)),
+        ),
+      );
 
     const prepared = await definition.prepare(tx, locked, now);
     const planned = releasedPlan(

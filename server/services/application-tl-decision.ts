@@ -9,7 +9,6 @@ import { applicationWriteWhere } from '../authz/candidate-scope';
 import { TL_DECISION_PERMISSIONS } from '../authz/application-tl-decision';
 import { can } from '../authz/can';
 import type { AuthContext } from '../authz/context';
-import { STAGES, type UserId, type VerticalId } from '../authz/types';
 import type { RequestContext } from '../context/request-context';
 import {
   activeStageOf,
@@ -24,6 +23,7 @@ import {
   applyTransition,
   type TransitionDefinition,
   type TransitionPreparation,
+  applicationRefOf,
 } from './application-transition';
 
 export const HANDOVER_WINDOW_MS = 5000;
@@ -39,19 +39,6 @@ export const tlDecisionWhere = (auth: AuthContext) =>
       applicationWriteWhere(auth, 'application.tl_decision.on_behalf'),
     ),
   )!;
-
-export const applicationRefOf = (locked: LockedApplication) =>
-  ({
-    type: 'application' as const,
-    id: locked.id,
-    verticalId: locked.verticalId as VerticalId,
-    stage: locked.stage,
-    maxStageReached: STAGES[locked.maxStageReached - 1]!,
-    ownerId: locked.ownerId as UserId,
-    sourcerId: locked.sourcerId as UserId,
-    teamLeadId: locked.teamLeadId as UserId | null,
-    splitRecipientIds: [],
-  }) as const;
 
 export function tlDecisionGrants(auth: AuthContext, locked: LockedApplication) {
   const resource = applicationRefOf(locked);

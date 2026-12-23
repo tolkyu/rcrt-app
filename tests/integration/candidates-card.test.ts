@@ -1196,6 +1196,60 @@ describe('candidate history: an application event without an application id [L-1
   });
 });
 
+describe('candidate history: part 3.2 rows [VIS-01, VIS-02, ADR-025]', () => {
+  const seed = async (maxStageReached: number) => {
+    const id = await newCandidate();
+    const applicationId = await newApplication(id, {
+      stage: maxStageReached === 5 ? 'POLYGRAPH' : 'TL_INTERVIEW',
+      maxStageReached,
+    });
+    await newEvent(id, 'candidate.updated', BASE, {
+      payload: { v: 1, fields: ['location'] },
+    });
+    await newEvent(id, 'interview.no_show', BASE, {
+      applicationId,
+      payload: { v: 1, who: 'CANDIDATE' },
+    });
+    await newEvent(id, 'candidate_email.failed', BASE, { applicationId });
+    return id;
+  };
+  const types = async (email: string, id: string) =>
+    eventTypes(await history(email, id)).sort();
+  const all = [
+    'candidate.updated',
+    'candidate_email.failed',
+    'interview.no_show',
+  ];
+
+  it('hides a candidate_email row without an application from every reader', async () => {
+    const id = await newCandidate();
+    await newApplication(id, { stage: 'TL_INTERVIEW', maxStageReached: 4 });
+    await newEvent(id, 'candidate.updated', BASE, {
+      payload: { v: 1, fields: ['location'] },
+    });
+    await newEvent(id, 'candidate_email.sent_manually', BASE, {
+      applicationId: null,
+    });
+    for (const email of [ADMIN, HEAD, REC1, VASYL])
+      expect(await types(email, id), email).toEqual(['candidate.updated']);
+  });
+
+  it('shows HR the application rows only from «Поліграф»', async () => {
+    const before = await seed(4);
+    await expect(history(HR, before)).rejects.toBeInstanceOf(NotFoundError);
+    expect(await types(HR, await seed(5))).toEqual(all);
+  });
+
+  it('shows another recruiter the candidate rows only, or nothing', async () => {
+    const id = await seed(4);
+    expect(await types(REC1, id)).toEqual(all);
+    const other = await history(REC2, id).catch((error: unknown) => error);
+    if (other instanceof NotFoundError) return;
+    expect(JSON.stringify(other)).not.toContain('candidate_email');
+    expect(JSON.stringify(other)).not.toContain('interview.no_show');
+  });
+});
+
 describe('candidate history: a malformed payload [L-3]', () => {
   afterEach(() => vi.restoreAllMocks());
 

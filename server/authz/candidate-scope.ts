@@ -503,6 +503,21 @@ const seesAllVerticals = (ctx: AuthContext) =>
     ({ scope }) => scope.kind === 'GLOBAL',
   );
 
+const beyondSubmittedScope = {
+  ...applicationScope,
+  SUBMITTED_TO_ME: () => sql`false`,
+} satisfies ScopeAdapter<'application'>;
+
+export function declineReasonReadWhere(ctx: AuthContext): SQL {
+  return sql`coalesce(${or(
+    eq(entityEvent.actorId, ctx.userId),
+    sql`exists (select 1 from ${application} where ${application.id} = ${entityEvent.applicationId} and ${and(
+      isNull(application.deletedAt),
+      scopeWhere(ctx, 'application.read', beyondSubmittedScope),
+    )})`,
+  )}, false)`;
+}
+
 export function candidateEventReadWhere(
   ctx: AuthContext,
   visible: VisibleCandidate,

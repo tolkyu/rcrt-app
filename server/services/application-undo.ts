@@ -18,12 +18,8 @@ import { appendEvent } from '../events';
 import { findActiveInGroup } from '../repositories/application';
 import { isSystemRejectionReason } from '../repositories/application-undo';
 import { restoreCancelledScreening } from '../repositories/interview';
-import {
-  applicationRefOf,
-  tlDecisionGrants,
-  tlDecisionWhere,
-} from './application-tl-decision';
-import { applyTransition } from './application-transition';
+import { tlDecisionGrants, tlDecisionWhere } from './application-tl-decision';
+import { applicationRefOf, applyTransition } from './application-transition';
 
 export const undoApplicationClose = (
   ctx: RequestContext,

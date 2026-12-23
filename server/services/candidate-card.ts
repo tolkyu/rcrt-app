@@ -22,6 +22,7 @@ import { canActOn, hasAnyGrant, requirePermission } from '../authz/can';
 import {
   candidateCardScopes,
   candidateEventReadWhere,
+  declineReasonReadWhere,
   findVisibleCandidateOrThrow,
   seesCandidatePool,
 } from '../authz/candidate-scope';
@@ -263,6 +264,17 @@ function payloadData<T>(
   return {};
 }
 
+const TL_REJECTIONS: readonly string[] = ['TL_DECLINE', 'TL_INTERVIEW_REJECT'];
+
+function stageChangeData(row: EventRow) {
+  const { data } = payloadData(stageChange, row);
+  if (!data) return {};
+  const { reasonCode, ...facts } = data;
+  const hidden =
+    !row.declineReasonReadable && TL_REJECTIONS.includes(data.via ?? '');
+  return { data: hidden || !reasonCode ? facts : { ...facts, reasonCode } };
+}
+
 function presentEvent(
   row: EventRow,
   type: HistoryEventType,
@@ -277,7 +289,7 @@ function presentEvent(
     case 'application.created':
       return { ...base, type, ...payloadData(sourceType, row) };
     case 'application.stage_changed':
-      return { ...base, type, ...payloadData(stageChange, row) };
+      return { ...base, type, ...stageChangeData(row) };
     case 'interview.scheduled':
       return { ...base, type, ...payloadData(interviewScheduled, row) };
     case 'interview.completed':
@@ -362,6 +374,7 @@ export async function getCandidateHistory(
     scope: candidateEventReadWhere(ctx.auth, visible),
     types,
     vacancyReadable: vacancyReadWhere(ctx.auth),
+    declineReasonReadable: declineReasonReadWhere(ctx.auth),
     cursor,
     limit: CANDIDATE_HISTORY_PAGE_SIZE + 1,
   });
