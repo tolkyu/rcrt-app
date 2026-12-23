@@ -1,10 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { DisabledReason } from '@/components/ui/disabled-reason';
 import { BLOCK_TEXT } from '@/lib/application-actions';
+import { DATE_ONLY } from '@/lib/format';
+import { kyivDayAfter, UNDO_DAYS } from '@/lib/pipeline-dates';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 
 type Application = CandidateCard['applications'][number];
@@ -13,6 +15,7 @@ const BUTTON = {
   START_SCREENING: { card: 'start', label: 'actions.start' },
   SUBMIT_TO_TL: { card: 'submit', label: 'actions.submit' },
   TL_ACCEPT: { card: 'accept', label: 'actions.accept' },
+  UNDO_REJECT: { card: 'undo', label: 'undo.action' },
 } as const;
 
 export default function CandidatePipelineBlocked({
@@ -23,6 +26,19 @@ export default function CandidatePipelineBlocked({
   canSetTeamLead: boolean;
 }) {
   const t = useTranslations('applications.pipeline');
+  const format = useFormatter();
+  const expiredText = () =>
+    t('undo.expired', {
+      days: UNDO_DAYS,
+      date: application.closedAt
+        ? format.dateTime(
+            new Date(
+              `${kyivDayAfter(application.closedAt, UNDO_DAYS)}T12:00:00Z`,
+            ),
+            DATE_ONLY,
+          )
+        : '',
+    });
   return (application.blocked ?? []).map(({ action, reason }) =>
     reason === 'OTHER_OWNER' ? (
       <p
@@ -33,7 +49,13 @@ export default function CandidatePipelineBlocked({
       </p>
     ) : (
       <div key={action} className="flex flex-col gap-1.5">
-        <DisabledReason reason={t(BLOCK_TEXT[reason])}>
+        <DisabledReason
+          reason={
+            reason === 'UNDO_WINDOW_EXPIRED'
+              ? expiredText()
+              : t(BLOCK_TEXT[reason])
+          }
+        >
           <Button
             data-card-action={BUTTON[action].card}
             type="button"

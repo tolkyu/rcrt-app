@@ -158,7 +158,12 @@ function blockedReason(card: BoardCard, stage: BoardStage): DropReason | null {
   const blocked = card.blocked.find(
     (item) => item.action === FORWARD_ACTION[stage],
   );
-  if (!blocked || blocked.reason === 'OTHER_OWNER') return null;
+  if (
+    !blocked ||
+    blocked.reason === 'OTHER_OWNER' ||
+    blocked.reason === 'UNDO_WINDOW_EXPIRED'
+  )
+    return null;
   return blocked.reason;
 }
 
