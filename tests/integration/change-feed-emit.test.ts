@@ -55,6 +55,7 @@ async function mergeFixture() {
   return {
     world,
     ctx,
+    winnerId,
     loserId,
     ids,
     body: {
@@ -65,6 +66,15 @@ async function mergeFixture() {
     },
     merged: async () =>
       (await feedOf(ids)).filter((row) => row.kind === 'candidate_merged'),
+    candidates: async () =>
+      (await feedOf([loserId, winnerId])).map((row) => ({
+        entityType: row.entityType,
+        entityId: row.entityId,
+        kind: row.kind,
+        verticalId: row.verticalId,
+        userId: row.userId,
+        mutationId: row.mutationId,
+      })),
   };
 }
 
@@ -345,6 +355,18 @@ describe('change feed rows written by application services [ADR-007, ADR-024 §1
     }
     await mergeCandidates(merge.ctx, merge.loserId, merge.body, key);
     expect(await merge.merged()).toHaveLength(2);
+    const changed = (entityId: string, kind: string) => ({
+      entityType: 'candidate',
+      entityId,
+      kind,
+      verticalId: merge.world.verticalId,
+      userId: null,
+      mutationId: merge.ctx.mutationId,
+    });
+    expect(await merge.candidates()).toEqual([
+      changed(merge.loserId, 'updated'),
+      changed(merge.winnerId, 'updated'),
+    ]);
   });
 
   it('a rolled-back mergeCandidates leaves no feed row', async () => {
@@ -361,5 +383,6 @@ describe('change feed rows written by application services [ADR-007, ADR-024 §1
       }),
     ).rejects.toThrow('rollback');
     expect(await merge.merged()).toHaveLength(0);
+    expect(await merge.candidates()).toHaveLength(0);
   });
 });

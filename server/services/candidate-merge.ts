@@ -12,7 +12,7 @@ import {
 } from '../authz/candidate-scope';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
-import { appendEvent, emitChange } from '../events';
+import { appendEvent, emitCandidateChange, emitChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -236,6 +236,8 @@ export async function mergeCandidates(
       after: { version: winner.version + 1 },
       details: { ...details, role: 'WINNER', counterpartId: loserId },
     });
+    await emitCandidateChange(tx, ctx, loserId, loser.verticalId, 'updated');
+    await emitCandidateChange(tx, ctx, winnerId, winner.verticalId, 'updated');
     return readCandidateCard(scoped, tx, winnerId);
   });
 }

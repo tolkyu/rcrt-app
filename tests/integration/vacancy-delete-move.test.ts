@@ -25,6 +25,7 @@ import {
   closeCommitted,
   committedWorld,
   now,
+  runtimeDb,
 } from '../support/committed-world';
 import { signIn, type Signed } from '../support/signed-in';
 import { startJwksFixture } from '../unit/auth/jwks-fixture';
@@ -682,6 +683,91 @@ describe('moving applications on vacancy delete [STORY-ARCH-03-2, D152, D194 Q10
         now,
       }),
     ).resolves.toMatchObject([{ vacancyId: target }]);
+  });
+});
+
+describe('live updates of a vacancy delete [ADR-007, PERF-03]', () => {
+  const feedOf = async (ids: string[]) =>
+    (
+      await adminDb
+        .select()
+        .from(schema.changeFeed)
+        .where(inArray(schema.changeFeed.entityId, ids))
+    )
+      .map((row) => ({
+        entityType: row.entityType,
+        entityId: row.entityId,
+        kind: row.kind,
+        verticalId: row.verticalId,
+        userId: row.userId,
+      }))
+      .sort((a, b) => a.entityId.localeCompare(b.entityId));
+
+  async function mixed() {
+    const context = await setup();
+    const { world, head, source, target } = context;
+    const moved = await add(world, source);
+    const pooled = await add(world, source, 'IN_WORK');
+    const rejected = await add(world, source);
+    const body = await bodyFor(head, source, (id) =>
+      id === moved.id
+        ? move(target)
+        : id === pooled.id
+          ? { action: 'POOL' }
+          : { action: 'REJECT', reasonCode: 'DUPLICATE' },
+    );
+    const ids = [source, target, moved.id, pooled.id, rejected.id];
+    return { ...context, body, ids, moved, pooled, rejected };
+  }
+
+  it('publishes the vacancy once and every closed and moved application once, also after a replay', async () => {
+    const { world, head, source, body, ids, moved, pooled, rejected } =
+      await mixed();
+    const earlier = await feedOf(ids);
+    const key = randomUUID();
+    await remove(head, source, body, key);
+    await remove(head, source, body, key);
+
+    const row = (entityType: string, entityId: string, kind: string) => ({
+      entityType,
+      entityId,
+      kind,
+      verticalId: world.verticalId,
+      userId: null,
+    });
+    expect(earlier).toEqual([]);
+    expect(await feedOf(ids)).toEqual(
+      [
+        row('vacancy', source, 'updated'),
+        row('application', moved.id, 'vacancy_changed'),
+        row('application', pooled.id, 'stage_changed'),
+        row('application', rejected.id, 'stage_changed'),
+      ].sort((a, b) => a.entityId.localeCompare(b.entityId)),
+    );
+  });
+
+  it('publishes nothing for a refused delete', async () => {
+    const { head, source, body, ids } = await mixed();
+    await expect(
+      remove(head, source, {
+        ...body,
+        expectedVersion: body.expectedVersion + 1,
+      }),
+    ).rejects.toMatchObject({ code: 'STALE_STATE' });
+    expect(await feedOf(ids)).toEqual([]);
+  });
+
+  it('publishes nothing when the transaction rolls back after the delete', async () => {
+    const { head, source, body, ids } = await mixed();
+    const abort = new Error('abort');
+    await expect(
+      runtimeDb.transaction(async (tx) => {
+        await deleteVacancy(head(tx), source, body, randomUUID());
+        throw abort;
+      }),
+    ).rejects.toBe(abort);
+    expect(await feedOf(ids)).toEqual([]);
+    expect((await vacancyOf(source)).deletedAt).toBeNull();
   });
 });
 

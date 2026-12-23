@@ -19,6 +19,7 @@ import {
   syntheticContacts,
 } from './candidates';
 import { demoId } from './index';
+import { interviewFollowUps } from './perf-interviews';
 import { pipelineSeed } from './pipeline';
 
 type Insert<T extends { $inferInsert: unknown }> = T['$inferInsert'];
@@ -265,6 +266,7 @@ function candidateBundle(i: number, org: Organisation, next: () => number) {
     const pipeline = pipelineSeed({
       applicationId,
       interviewId: perfId(`interview:${i}:${n}`),
+      teamLeadInterviewId: perfId(`interview:tl:${i}:${n}`),
       ownerId,
       teamLeadId: vacancy.leadId,
       end,
@@ -274,7 +276,7 @@ function candidateBundle(i: number, org: Organisation, next: () => number) {
       path,
       routedIn,
     });
-    if (pipeline.interview) interviews.push(pipeline.interview);
+    interviews.push(...pipeline.interviews);
     applications.push({
       ...pipeline.application,
       id: applicationId,
@@ -377,7 +379,14 @@ function candidateBundle(i: number, org: Organisation, next: () => number) {
     index: i,
     candidate,
     applications,
-    interviews,
+    ...interviewFollowUps({
+      seedIndex: i,
+      candidateId: id,
+      requestedBy: (applicationId) =>
+        applications.find((a) => a.id === applicationId)?.teamLeadId,
+      removed: removal !== null,
+      interviews,
+    }),
     events,
     removal,
     transferredAt: transferred ? changedAt : null,
@@ -428,6 +437,14 @@ export async function seedPerf(
         const interviews = bundles.flatMap((b) => b.interviews);
         if (interviews.length)
           await tx.insert(schema.interview).values(interviews);
+        const requests = bundles.flatMap((b) => b.requests);
+        if (requests.length)
+          await tx.insert(schema.rescheduleRequest).values(requests);
+        const deliveries = bundles.flatMap((b) => b.deliveries);
+        for (let from = 0; from < deliveries.length; from += 1_000)
+          await tx
+            .insert(schema.notificationDelivery)
+            .values(deliveries.slice(from, from + 1_000));
         const events = bundles.flatMap((b) => b.events);
         if (events.length) await tx.insert(schema.entityEvent).values(events);
         for (const {
@@ -447,7 +464,8 @@ export async function seedPerf(
       await recountStageCounts(tx);
     });
     await client`vacuum (analyze) app.vertical, app.app_user, app.user_role, app.position, app.vacancy,
-      app.vacancy_recruiter, app.candidate, app.application, app.interview, app.candidate_vertical_transfer, app.entity_event`;
+      app.vacancy_recruiter, app.candidate, app.application, app.interview, app.reschedule_request, app.notification_delivery,
+      app.candidate_vertical_transfer, app.entity_event`;
   } finally {
     await client.end();
   }

@@ -11,8 +11,27 @@ export const PIPELINE_ACTIONS = [
   'TL_DECLINE',
   'MOVE_BACK',
   'UNDO_REJECT',
+  'SCHEDULE_TL_INTERVIEW',
+  'TL_INTERVIEW_PASS',
+  'TL_INTERVIEW_REJECT',
+  'CHANGE_SCREENING',
+  'INTERVIEW_UPDATE',
+  'REQUEST_RESCHEDULE',
+  'CONFIRM_RESCHEDULE',
+  'COUNTER_PROPOSE',
+  'TL_CONFIRM_COUNTER',
+  'MARK_NO_SHOW',
 ] as const;
 export type PipelineAction = (typeof PIPELINE_ACTIONS)[number];
+
+export type InterviewAction =
+  | 'CHANGE_SCREENING'
+  | 'INTERVIEW_UPDATE'
+  | 'REQUEST_RESCHEDULE'
+  | 'CONFIRM_RESCHEDULE'
+  | 'COUNTER_PROPOSE'
+  | 'TL_CONFIRM_COUNTER'
+  | 'MARK_NO_SHOW';
 
 export type ApplicationSourceType = 'DIRECT' | 'POSITION' | 'ROUTED';
 export type ClosingStage = 'REJECTED' | 'WITHDRAWN';
@@ -24,10 +43,24 @@ export type PipelinePermission =
 
 export interface PipelineTransition {
   readonly id:
-    'T01' | 'T04' | 'T05' | 'T06' | 'T07' | 'T23' | 'T24' | 'T25' | 'T29';
+    | 'T01'
+    | 'T04'
+    | 'T05'
+    | 'T06'
+    | 'T07'
+    | 'T08'
+    | 'T09'
+    | 'T10'
+    | 'T23'
+    | 'T24'
+    | 'T25'
+    | 'T29'
+    | 'IN_PLACE';
   readonly from: readonly (Stage | null)[];
   readonly to: Stage | 'CLOSED_FROM_STAGE';
   readonly permission: PipelinePermission;
+  readonly permissionFrom?: Partial<Record<Stage, PipelinePermission>>;
+  readonly toFrom?: Partial<Record<Stage, Stage>>;
   readonly onBehalfPermission?: PipelinePermission;
   readonly requiredData: readonly string[];
   readonly commentRequired?: 'REASON' | '7D';
@@ -44,15 +77,16 @@ export const PIPELINE_TRANSITIONS = {
   },
   REJECT: {
     id: 'T23',
-    from: ['NEW', 'IN_WORK', 'SUBMITTED_TO_TL'],
+    from: ['NEW', 'IN_WORK', 'SUBMITTED_TO_TL', 'TL_INTERVIEW', 'POLYGRAPH'],
     to: 'REJECTED',
     permission: 'application.reject.recruiting',
+    permissionFrom: { POLYGRAPH: 'application.reject.hr' },
     requiredData: ['reasonCode'],
     commentRequired: 'REASON',
   },
   WITHDRAW: {
     id: 'T24',
-    from: ['NEW', 'IN_WORK', 'SUBMITTED_TO_TL'],
+    from: ['NEW', 'IN_WORK', 'SUBMITTED_TO_TL', 'TL_INTERVIEW', 'POLYGRAPH'],
     to: 'WITHDRAWN',
     permission: 'application.withdraw',
     requiredData: [],
@@ -90,9 +124,11 @@ export const PIPELINE_TRANSITIONS = {
   },
   MOVE_BACK: {
     id: 'T25',
-    from: ['SUBMITTED_TO_TL'],
+    from: ['SUBMITTED_TO_TL', 'TL_INTERVIEW', 'POLYGRAPH'],
     to: 'IN_WORK',
+    toFrom: { TL_INTERVIEW: 'SUBMITTED_TO_TL', POLYGRAPH: 'TL_INTERVIEW' },
     permission: 'application.move_back.recruiting',
+    permissionFrom: { POLYGRAPH: 'application.move_back.hr' },
     requiredData: ['comment'],
   },
   UNDO_REJECT: {
@@ -102,6 +138,76 @@ export const PIPELINE_TRANSITIONS = {
     permission: 'application.reject.undo',
     requiredData: [],
     commentRequired: '7D',
+  },
+  SCHEDULE_TL_INTERVIEW: {
+    id: 'T08',
+    from: ['SUBMITTED_TO_TL'],
+    to: 'TL_INTERVIEW',
+    permission: 'application.move.tl_interview',
+    requiredData: ['scheduledAt', 'meetUrl'],
+  },
+  TL_INTERVIEW_PASS: {
+    id: 'T09',
+    from: ['TL_INTERVIEW'],
+    to: 'POLYGRAPH',
+    permission: 'application.move.polygraph',
+    requiredData: ['feedback'],
+  },
+  TL_INTERVIEW_REJECT: {
+    id: 'T10',
+    from: ['TL_INTERVIEW'],
+    to: 'REJECTED',
+    permission: 'application.interview.reject',
+    requiredData: ['reasonCode', 'feedback'],
+  },
+  CHANGE_SCREENING: {
+    id: 'IN_PLACE',
+    from: ['IN_WORK'],
+    to: 'IN_WORK',
+    permission: 'application.interview.manage',
+    requiredData: [],
+  },
+  INTERVIEW_UPDATE: {
+    id: 'IN_PLACE',
+    from: ['TL_INTERVIEW'],
+    to: 'TL_INTERVIEW',
+    permission: 'application.interview.manage',
+    requiredData: [],
+  },
+  REQUEST_RESCHEDULE: {
+    id: 'IN_PLACE',
+    from: ['TL_INTERVIEW'],
+    to: 'TL_INTERVIEW',
+    permission: 'application.interview.reschedule_request',
+    requiredData: ['slots', 'comment'],
+  },
+  CONFIRM_RESCHEDULE: {
+    id: 'IN_PLACE',
+    from: ['TL_INTERVIEW'],
+    to: 'TL_INTERVIEW',
+    permission: 'application.interview.manage',
+    requiredData: ['slotIndex'],
+  },
+  COUNTER_PROPOSE: {
+    id: 'IN_PLACE',
+    from: ['TL_INTERVIEW'],
+    to: 'TL_INTERVIEW',
+    permission: 'application.interview.manage',
+    requiredData: ['slots', 'comment'],
+  },
+  TL_CONFIRM_COUNTER: {
+    id: 'IN_PLACE',
+    from: ['TL_INTERVIEW'],
+    to: 'TL_INTERVIEW',
+    permission: 'application.interview.reschedule_request',
+    requiredData: ['slotIndex'],
+  },
+  MARK_NO_SHOW: {
+    id: 'IN_PLACE',
+    from: ['TL_INTERVIEW'],
+    to: 'TL_INTERVIEW',
+    permission: 'application.interview.manage',
+    requiredData: ['who'],
   },
 } as const satisfies Record<
   PipelineAction,

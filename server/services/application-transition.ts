@@ -17,14 +17,11 @@ import type { Stage } from '../authz/types';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
 import {
-  plan as planTransition,
   type ApplicationState,
+  type PipelineCall,
   type TransitionPlan,
 } from '../domain/pipeline/machine';
-import type {
-  PipelineAction,
-  PipelinePermission,
-} from '../domain/pipeline/transitions';
+import type { PipelinePermission } from '../domain/pipeline/transitions';
 import { appendEvent, emitChange, type STAGE_CHANGE_VIA } from '../events';
 import {
   ConflictError,
@@ -50,6 +47,7 @@ import { moveStageCount } from '../repositories/vacancy-stage-count';
 import { requestHash } from '../security/idempotency';
 import { toApplicationDto } from './shared/application-dto';
 import { consumeCandidateWriteLimit } from './shared/candidate-write';
+import { releasedPlan } from './shared/pipeline-release';
 import { lockAuthors } from './shared/lock-authors';
 
 export const UNDO_POLICY = {
@@ -87,7 +85,8 @@ export interface TransitionDefinition<
   B extends { readonly expectedVersion: number },
   P extends TransitionPreparation,
 > {
-  readonly action: PipelineAction;
+  readonly action:
+    Extract<PipelineCall, string> | ((prepared: P) => PipelineCall);
   readonly operation: string;
   readonly permissions: readonly [
     ApplicationWritePermission,
@@ -195,7 +194,7 @@ export async function applyTransition<
       new Set(definition.permissions.filter((code) => hasAnyGrant(auth, code)));
 
     const prepared = await definition.prepare(tx, locked, now);
-    const planned = planTransition(
+    const planned = releasedPlan(
       {
         stage: locked.stage,
         version: locked.version,
@@ -210,7 +209,9 @@ export async function applyTransition<
         vacancyDeleted: vacancy.deleted,
         ...prepared.state,
       },
-      definition.action,
+      typeof definition.action === 'function'
+        ? definition.action(prepared)
+        : definition.action,
       {
         actorId: ctx.auth.userId,
         permissions: grants,
