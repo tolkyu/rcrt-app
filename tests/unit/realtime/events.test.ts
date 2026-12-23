@@ -32,6 +32,7 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
         ['candidate'],
         ['candidates'],
         ['dashboard', 'kpi'],
+        ['calendar'],
       ],
     ],
     [
@@ -41,11 +42,17 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
         ['vacancies'],
         ['dashboard', 'kpi'],
         ['applications', 'board'],
+        ['calendar'],
       ],
     ],
     [
       'candidate',
-      [['candidate', ID], ['candidates'], ['applications', 'board']],
+      [
+        ['candidate', ID],
+        ['candidates'],
+        ['applications', 'board'],
+        ['calendar'],
+      ],
     ],
     ['notification', []],
     ['unknown_entity', []],

@@ -1,0 +1,209 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { PageHeader } from '@/components/shell/page-header';
+import { SectionError } from '@/components/states/section-error';
+import { Button } from '@/components/ui/button';
+import type { RowAction } from '@/components/ui/row-actions-menu';
+import { denialOf } from '@/lib/access-denial';
+import { kyivDate } from '@/lib/kyiv-date';
+import { loadOrReload } from '@/lib/load-or-reload';
+import { calendarQuery } from '@/lib/queries/calendar';
+import type { CalendarEventItem } from '@/lib/schemas/calendar';
+import { CalendarFilterControls } from './calendar-filters';
+import { CalendarList } from './calendar-list';
+import {
+  addDays,
+  candidateHref,
+  canJoin,
+  clampDay,
+  eventsByDay,
+  filterEvents,
+  hasFilters,
+  navigateCalendar,
+  parseCalendarUrl,
+  participantOptions,
+  stripDays,
+  verticalOptions,
+  weekOf,
+  type Option,
+} from './calendar-model';
+import { CalendarListSkeleton } from './calendar-skeleton';
+import { CalendarToolbar } from './calendar-toolbar';
+import { CalendarWeekStrip } from './calendar-week-strip';
+import { useIcsDownload } from './use-ics-download';
+import { useNow } from './use-now';
+
+const loadPanel = () => import('./calendar-event-panel');
+const CalendarEventPanel = lazy(() =>
+  loadOrReload(loadPanel).then((module) => ({
+    default: module.CalendarEventPanel,
+  })),
+);
+
+export function CalendarView({
+  today,
+  verticals,
+}: {
+  today: string;
+  verticals: readonly Option[];
+}) {
+  const t = useTranslations('calendar');
+  const tStates = useTranslations('states');
+  const tCommon = useTranslations('common');
+  const router = useRouter();
+  const params = useSearchParams();
+  const searchKey = params.toString();
+  const url = useMemo(() => {
+    const search = new URLSearchParams(searchKey);
+    return parseCalendarUrl((name) => search.get(name));
+  }, [searchKey]);
+  const selected = url.date ?? today;
+  const week = weekOf(selected);
+  const query = useQuery(calendarQuery(week.from, week.to));
+  const denied = denialOf(query.error);
+  const data = denied ? undefined : query.data;
+  useEffect(() => {
+    if (denied?.code) router.refresh();
+  }, [denied?.code, router]);
+
+  const items = useMemo(() => data?.items ?? [], [data]);
+  const shown = filterEvents(items, url);
+  const byDay = eventsByDay(shown);
+  const participants = participantOptions(items);
+  const [remembered, setRemembered] = useState<Option | null>(null);
+  const present = participants.find((person) => person.id === url.participant);
+  if (present && present.name !== remembered?.name) setRemembered(present);
+  if (!present && remembered && remembered.id === url.participant)
+    participants.push(remembered);
+
+  const now = useNow();
+  const ics = useIcsDownload();
+  const active = items.find((item) => item.interviewId === url.event);
+  const open = (event: string) => navigateCalendar({ event });
+  const goTo = (date: string | undefined) =>
+    navigateCalendar({ date, event: undefined });
+
+  const actionsOf = (event: CalendarEventItem): RowAction[] => [
+    ...(event.meetUrl && canJoin(event, now)
+      ? [
+          {
+            id: 'join',
+            label: t('panel.join'),
+            onSelect: () => {
+              window.open(event.meetUrl!, '_blank', 'noopener,noreferrer');
+            },
+          },
+        ]
+      : []),
+    {
+      id: 'ics',
+      label: t('panel.addToCalendar'),
+      onSelect: () => void ics.download(event.interviewId),
+    },
+    {
+      id: 'card',
+      label: t('panel.openCard'),
+      onSelect: () => router.push(candidateHref(event)),
+    },
+  ];
+
+  let body;
+  if (data)
+    body = (
+      <CalendarList
+        days={week.days}
+        byDay={byDay}
+        selected={selected}
+        openId={active?.interviewId}
+        filtered={hasFilters(url) && items.length > 0}
+        actionsOf={actionsOf}
+        onOpen={open}
+      />
+    );
+  else if (query.isError)
+    body = (
+      <SectionError
+        onRetry={() => void query.refetch()}
+        retrying={query.isFetching}
+        description=""
+      />
+    );
+  else
+    body = (
+      <div role="status">
+        <span className="sr-only">{tStates('loading')}</span>
+        <CalendarListSkeleton />
+      </div>
+    );
+
+  return (
+    <>
+      <PageHeader title={t('title')} />
+      <CalendarToolbar
+        from={week.days[0]!}
+        to={week.days[6]!}
+        onToday={() => goTo(undefined)}
+        onStep={(direction) => goTo(clampDay(addDays(selected, direction * 7)))}
+      />
+      <CalendarFilterControls
+        filters={url}
+        verticals={verticalOptions(verticals, items)}
+        participants={participants}
+        onChange={(patch) => navigateCalendar({ ...patch, event: undefined })}
+      />
+      <CalendarWeekStrip
+        days={stripDays(week.days, byDay, selected, today)}
+        selected={selected}
+        today={today}
+        onSelect={goTo}
+      />
+      {data && query.isError && (
+        <div
+          role="alert"
+          className="bg-warning-subtle text-warning-text mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm"
+        >
+          <span>{tStates('errorTitle')}</span>
+          <Button
+            variant="outline"
+            className="h-11"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            {tCommon('retry')}
+          </Button>
+        </div>
+      )}
+      {data?.truncated && (
+        <p
+          role="status"
+          className="bg-warning-subtle text-warning-text mb-3 rounded-lg px-3 py-2 text-sm"
+        >
+          {t('truncated')}
+        </p>
+      )}
+      {ics.failedId && !active && (
+        <p role="alert" className="text-error-text mb-3 text-sm">
+          {t('downloadFailed')}
+        </p>
+      )}
+      <div aria-busy={query.isFetching}>{body}</div>
+      {active && (
+        <Suspense fallback={null}>
+          <CalendarEventPanel
+            event={active}
+            day={kyivDate(new Date(active.startsAt))}
+            now={now}
+            busy={ics.busyId === active.interviewId}
+            failed={ics.failedId === active.interviewId}
+            onDownload={() => void ics.download(active.interviewId)}
+            onClose={() => navigateCalendar({ event: undefined })}
+          />
+        </Suspense>
+      )}
+    </>
+  );
+}

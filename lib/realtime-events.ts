@@ -49,6 +49,7 @@ function keysFor(event: ChangeEvent): readonly QueryKey[] {
         queryKeys.candidateAll(),
         queryKeys.candidatesAll(),
         queryKeys.dashboardKpi(),
+        queryKeys.calendarAll(),
       ];
     case 'vacancy':
       return [
@@ -56,12 +57,14 @@ function keysFor(event: ChangeEvent): readonly QueryKey[] {
         queryKeys.vacanciesAll(),
         queryKeys.dashboardKpi(),
         queryKeys.applicationBoards(),
+        queryKeys.calendarAll(),
       ];
     case 'candidate':
       return [
         queryKeys.candidate(event.entityId),
         queryKeys.candidatesAll(),
         queryKeys.applicationBoards(),
+        queryKeys.calendarAll(),
       ];
     default:
       return [];

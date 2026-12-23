@@ -306,7 +306,7 @@ async function expectMobileNav(page: Page) {
   ).toBeHidden();
   await expect(
     page.getByRole('button', { name: t.shell.more, exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await page.getByRole('button', { name: t.shell.userMenu }).click();
   await page
     .getByRole('menuitem', { name: t.nav.profile, exact: true })
@@ -328,11 +328,8 @@ test('navigation follows the viewport: sidebar rail on desktop, bottom nav on mo
       t.nav.home,
       t.nav.vacancies,
       t.nav.candidates,
-      t.nav.profile,
+      t.nav.calendar,
     ]);
-    await expect(
-      bottomNav.getByRole('link', { name: t.nav.profile, exact: true }),
-    ).toHaveAttribute('aria-current', 'page');
     await expectMobileNav(page);
   } else {
     await expect(bottomNav).toBeHidden();
