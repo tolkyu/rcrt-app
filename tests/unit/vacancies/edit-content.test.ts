@@ -7,6 +7,7 @@ import { useEditVacancyContent } from '@/components/vacancies/use-edit-vacancy-c
 import { useVacancyContentAccess } from '@/components/vacancies/use-vacancy-content-access';
 import { vacancyContentQuery } from '@/lib/queries/vacancy-content';
 import { queryKeys } from '@/lib/query-keys';
+import { invalidationFilters } from '@/lib/realtime-invalidation';
 import { parseEditorDocument } from '@/lib/rich-text-editor-document';
 import {
   updateVacancyContentSchema,
@@ -544,5 +545,32 @@ describe('content mutation lifecycle [ADR-020]', () => {
     expect(view.result.current.edit.baseline).toBeNull();
     expect(view.result.current.edit.fields).toBeNull();
     expect(view.result.current.edit.protectLeave).toBe(false);
+  });
+});
+
+describe('a live change while the content editor is open [ADR-007]', () => {
+  it('keeps the unsaved text, marks the form stale and sends nothing', async () => {
+    const view = mount();
+    await activate(view);
+    const typed = view.result.current.edit.fields;
+    read = { ...read, version: 2, descriptionDoc: doc('From another user') };
+    await act(async () => {
+      for (const filter of invalidationFilters([
+        {
+          entityType: 'vacancy',
+          entityId: ID,
+          verticalId: OTHER,
+          kind: 'content_changed',
+          mutationId: null,
+          at: '2026-12-23T10:00:00.000Z',
+        },
+      ]))
+        await client.invalidateQueries(filter);
+    });
+    await waitFor(() => expect(view.result.current.edit.stale).toBe(true));
+    expect(view.result.current.edit.fields).toEqual(typed);
+    expect(view.result.current.edit.dirty).toBe(true);
+    expect(view.result.current.edit.baseline?.version).toBe(1);
+    expect(writes()).toHaveLength(0);
   });
 });

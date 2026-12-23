@@ -55,9 +55,24 @@ export const HANDOVER_WINDOW_SECONDS = 5;
 export const CANDIDATE_EMAIL_TYPES = [
   'SCREENING_INVITE',
   'SCREENING_CHANGED',
+  'SCREENING_LINK_CHANGED',
   'TL_INVITE',
   'TL_CHANGED',
+  'TL_LINK_CHANGED',
   'TL_REMINDER_24H',
   'TL_REMINDER_1H',
 ] as const;
 export type CandidateEmailType = (typeof CANDIDATE_EMAIL_TYPES)[number];
+export interface DeliveryParams {
+  readonly startsAt?: string;
+}
+export const DELIVERY_UNCERTAIN_CODES = [
+  'IN_FLIGHT',
+  'TIMEOUT',
+  'UNAVAILABLE',
+  'KEY_REUSED',
+] as const;
+export const isUncertainDelivery = (lastErrorCode: string | null): boolean =>
+  (DELIVERY_UNCERTAIN_CODES as readonly (string | null)[]).includes(
+    lastErrorCode,
+  );

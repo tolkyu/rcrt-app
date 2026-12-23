@@ -1,6 +1,3 @@
-import type { QueryKey } from '@tanstack/react-query';
-import { queryKeys } from './query-keys';
-
 export interface ChangeEvent {
   readonly entityType: string;
   readonly entityId: string;
@@ -9,6 +6,15 @@ export interface ChangeEvent {
   readonly mutationId: string | null;
   readonly at: string;
 }
+
+export type CandidateChangeKind = 'created' | 'updated' | 'files_changed';
+export type VacancyChangeKind =
+  | 'created'
+  | 'updated'
+  | 'team_changed'
+  | 'content_changed'
+  | 'urgency_changed'
+  | 'draft_changed';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NAME = /^[a-z_]+$/;
@@ -34,45 +40,4 @@ export function parseChangeEvent(payload: unknown): ChangeEvent | null {
   )
     return null;
   return { entityType, entityId, verticalId, kind, mutationId, at };
-}
-
-function keysFor(event: ChangeEvent): readonly QueryKey[] {
-  switch (event.entityType) {
-    case 'application':
-      return [
-        queryKeys.applicationsAll(),
-        queryKeys.application(event.entityId),
-        queryKeys.tasksMe(),
-        queryKeys.timelineApplication(event.entityId),
-        queryKeys.vacancyAll(),
-        queryKeys.vacanciesAll(),
-        queryKeys.candidateAll(),
-        queryKeys.candidatesAll(),
-        queryKeys.dashboardKpi(),
-      ];
-    case 'vacancy':
-      return [
-        queryKeys.vacancy(event.entityId),
-        queryKeys.vacanciesAll(),
-        queryKeys.dashboardKpi(),
-        queryKeys.applicationBoards(),
-      ];
-    case 'candidate':
-      return [
-        queryKeys.candidate(event.entityId),
-        queryKeys.candidatesAll(),
-        queryKeys.applicationBoards(),
-      ];
-    default:
-      return [];
-  }
-}
-
-export function invalidationKeys(
-  events: readonly ChangeEvent[],
-): readonly QueryKey[] {
-  const unique = new Map<string, QueryKey>();
-  for (const event of events)
-    for (const key of keysFor(event)) unique.set(JSON.stringify(key), key);
-  return [...unique.values()];
 }

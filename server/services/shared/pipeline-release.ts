@@ -4,6 +4,7 @@ import type { AuthContext } from '../../authz/context';
 import type { Stage } from '../../authz/types';
 import {
   availableActions,
+  blockedActions,
   plan,
   type ApplicationState,
   type AvailableAction,
@@ -25,6 +26,9 @@ const UNOFFERED_SOURCES: Partial<Record<PipelineAction, readonly Stage[]>> = {
 function isReleased(action: PipelineAction): action is ReleasedAction {
   return (BOARD_ACTIONS as readonly PipelineAction[]).includes(action);
 }
+
+const isOffered = (action: PipelineAction, stage: Stage | null) =>
+  !(stage && UNOFFERED_SOURCES[action]?.includes(stage));
 
 export function offersReject(auth: AuthContext, stage: Stage) {
   return (
@@ -60,9 +64,17 @@ export function releasedActions(
 ) {
   return availableActions(state, context).flatMap(
     ({ action, ...rest }): (AvailableAction & { action: ReleasedAction })[] =>
-      isReleased(action) &&
-      !(state.stage && UNOFFERED_SOURCES[action]?.includes(state.stage))
+      isReleased(action) && isOffered(action, state.stage)
         ? [{ action, ...rest }]
         : [],
+  );
+}
+
+export function releasedBlocked(
+  state: ApplicationState,
+  context: MachineContext,
+) {
+  return blockedActions(state, context).filter(
+    ({ action }) => isReleased(action) && isOffered(action, state.stage),
   );
 }

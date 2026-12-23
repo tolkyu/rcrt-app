@@ -384,7 +384,6 @@ function candidateBundle(i: number, org: Organisation, next: () => number) {
       candidateId: id,
       requestedBy: (applicationId) =>
         applications.find((a) => a.id === applicationId)?.teamLeadId,
-      removed: removal !== null,
       interviews,
     }),
     events,

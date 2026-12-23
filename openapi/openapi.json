@@ -301,7 +301,12 @@
         "properties": {
           "action": {
             "type": "string",
-            "enum": ["START_SCREENING", "SUBMIT_TO_TL", "TL_ACCEPT"]
+            "enum": [
+              "START_SCREENING",
+              "SUBMIT_TO_TL",
+              "TL_ACCEPT",
+              "MOVE_BACK"
+            ]
           },
           "reason": {
             "type": "string",
@@ -1525,8 +1530,10 @@
                     "enum": [
                       "SCREENING_INVITE",
                       "SCREENING_CHANGED",
+                      "SCREENING_LINK_CHANGED",
                       "TL_INVITE",
                       "TL_CHANGED",
+                      "TL_LINK_CHANGED",
                       "TL_REMINDER_24H",
                       "TL_REMINDER_1H"
                     ]

@@ -5,6 +5,7 @@ import {
 } from '../../../lib/interview-options';
 import {
   inviteType,
+  sinceLastLetter,
   reminderTimes,
   retryAt,
   sendDecision,
@@ -55,26 +56,62 @@ describe('letter type [PIPE-05, D200-5]', () => {
   const base = {
     kind: 'TL_INTERVIEW',
     invitedBefore: false,
-    timeOrLinkChanged: false,
+    timeChanged: false,
+    linkChanged: false,
     startsAt: start,
     meetUrl: 'https://meet.google.com/abc-defg-hij',
     now: at(-1),
   } as const;
 
   it.each([
-    ['TL_INTERVIEW', false, false, 'TL_INVITE'],
-    ['TL_INTERVIEW', false, true, 'TL_INVITE'],
-    ['TL_INTERVIEW', true, true, 'TL_CHANGED'],
-    ['TL_INTERVIEW', true, false, null],
-    ['SCREENING', false, false, 'SCREENING_INVITE'],
-    ['SCREENING', true, true, 'SCREENING_CHANGED'],
-    ['SCREENING', true, false, null],
+    ['TL_INTERVIEW', false, false, false, 'TL_INVITE'],
+    ['TL_INTERVIEW', false, true, true, 'TL_INVITE'],
+    ['TL_INTERVIEW', true, true, false, 'TL_CHANGED'],
+    ['TL_INTERVIEW', true, true, true, 'TL_CHANGED'],
+    ['TL_INTERVIEW', true, false, true, 'TL_LINK_CHANGED'],
+    ['TL_INTERVIEW', true, false, false, null],
+    ['SCREENING', false, false, false, 'SCREENING_INVITE'],
+    ['SCREENING', true, true, true, 'SCREENING_CHANGED'],
+    ['SCREENING', true, false, true, 'SCREENING_LINK_CHANGED'],
+    ['SCREENING', true, false, false, null],
   ] as const)(
-    '%s invited=%s changed=%s',
-    (kind, invitedBefore, timeOrLinkChanged, expected) => {
+    '%s invited=%s time=%s link=%s',
+    (kind, invitedBefore, timeChanged, linkChanged, expected) => {
       expect(
-        inviteType({ ...base, kind, invitedBefore, timeOrLinkChanged }),
+        inviteType({
+          ...base,
+          kind,
+          invitedBefore,
+          timeChanged,
+          linkChanged,
+        }),
       ).toBe(expected);
+    },
+  );
+
+  it.each([
+    ['unsent move, then link edit', -hour, 1, 3, 'TL_CHANGED'],
+    ['unsent link edit, then duration only', 0, 1, 2, 'TL_LINK_CHANGED'],
+    ['duration only since the letter', 0, 2, 2, null],
+  ] as const)(
+    'judges against the last received letter: %s [D202-9]',
+    (_, sentOffset, sentRevision, revision, expected) => {
+      const since = sinceLastLetter(
+        { startsAt: at(sentOffset).toISOString(), revision: sentRevision },
+        { startsAt: start, revision },
+      );
+      expect(inviteType({ ...base, ...since })).toBe(expected);
+    },
+  );
+
+  it.each([null, { revision: 1 }])(
+    'invites when no letter was received: %j',
+    (last) => {
+      expect(sinceLastLetter(last, { startsAt: start, revision: 4 })).toEqual({
+        invitedBefore: false,
+        timeChanged: false,
+        linkChanged: false,
+      });
     },
   );
 
@@ -92,6 +129,7 @@ describe('send-time guard [PIPE-05, PIPE-10, D200-8]', () => {
     configured: true,
     interview: { status: 'SCHEDULED', revision: 2, startsAt: start },
     applicationActive: true,
+    recruiterActive: true,
     vacancy: { status: 'OPEN', deleted: false },
     candidate: { gone: false, hasEmail: true, hasConsent: true },
   };

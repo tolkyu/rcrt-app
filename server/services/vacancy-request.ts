@@ -16,7 +16,7 @@ import { VACANCY_PROBATION_DEFAULT } from '../../lib/vacancy-options';
 import { writeAudit } from '../audit';
 import { canRequestVacancy, requestsAnywhere } from '../authz/vacancy-request';
 import type { RequestContext } from '../context/request-context';
-import { appendEvent } from '../events';
+import { appendEvent, emitVacancyChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -57,7 +57,6 @@ export async function requestVacancy(
       expiredBefore: new Date(now.getTime() - IDEMPOTENCY_TTL_MS),
     });
     const authors = await lockAuthors(ctx, tx, []);
-    // The role was withdrawn after the request context was built: access revoked, not a missing object.
     if (!requestsAnywhere(authors.auth)) throw new ForbiddenError();
     const freshCtx = { ...ctx, auth: authors.auth };
     if (claim.replayed) {
@@ -136,6 +135,7 @@ export async function requestVacancy(
         source: 'APP',
       },
     });
+    await emitVacancyChange(tx, freshCtx, vacancyId, { verticalId }, 'created');
     return readVacancy(freshCtx, tx, vacancyId);
   });
 }

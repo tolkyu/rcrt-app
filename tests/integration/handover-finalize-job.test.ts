@@ -4,10 +4,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as schema from '../../server/db/schema';
 import {
   HANDOVER_FINALIZE_JOB,
-  HANDOVER_SLOT_MS,
-  handoverSlotKey,
   runHandoverFinalize,
 } from '../../server/jobs/handover-finalize';
+import { CRON_SLOT_MS, cronSlotKey } from '../../server/jobs/run-job';
 import { dueHandoversQuery } from '../../server/repositories/application-handover';
 import { createTemporaryDatabase } from './temporary-database';
 
@@ -15,7 +14,7 @@ const NOW = new Date('2026-11-16T09:32:10Z');
 const SLOT_A = new Date('2026-11-16T09:30:00Z');
 const iso = (value: Date) => value.toISOString();
 const slot = (index: number) =>
-  new Date(SLOT_A.getTime() + index * HANDOVER_SLOT_MS + 90_000);
+  new Date(SLOT_A.getTime() + index * CRON_SLOT_MS + 90_000);
 const clockAt = (value: Date) => ({ now: () => new Date(value) });
 
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
@@ -146,14 +145,14 @@ const jobRun = async (key: string) =>
       where job_name = ${HANDOVER_FINALIZE_JOB} and run_key = ${key}`
   )[0];
 
-describe('handoverSlotKey', () => {
+describe('cronSlotKey', () => {
   it.each([
     ['2026-11-16T09:30:00.000Z', '2026-11-16T09:30:00.000Z'],
     ['2026-11-16T09:34:59.999Z', '2026-11-16T09:30:00.000Z'],
     ['2026-11-16T09:35:00.000Z', '2026-11-16T09:35:00.000Z'],
     ['2026-11-16T23:59:59.999Z', '2026-11-16T23:55:00.000Z'],
   ])('maps %s to the slot %s', (now, key) => {
-    expect(handoverSlotKey(new Date(now))).toBe(key);
+    expect(cronSlotKey(new Date(now))).toBe(key);
   });
 });
 
@@ -194,7 +193,7 @@ describe('cron job handover-finalize [PIPE-07, ADR-004, ADR-024 §6]', () => {
     expect(
       await handedOverEvents([...future, ...deleted, ...undone]),
     ).toHaveLength(0);
-    expect(await jobRun(handoverSlotKey(NOW))).toMatchObject({
+    expect(await jobRun(cronSlotKey(NOW))).toMatchObject({
       status: 'SUCCEEDED',
       attempt: 1,
       stats: { finalized: finalized.length, skipped: 0, failed: 0 },
@@ -303,7 +302,7 @@ describe('cron job handover-finalize [PIPE-07, ADR-004, ADR-024 §6]', () => {
         status: 'FAILED',
         stats: { finalized: 1, failed: 1 },
       });
-      expect(await jobRun(handoverSlotKey(slot(50)))).toMatchObject({
+      expect(await jobRun(cronSlotKey(slot(50)))).toMatchObject({
         status: 'FAILED',
         error_code: 'ROW_FAILURES',
       });
@@ -317,7 +316,7 @@ describe('cron job handover-finalize [PIPE-07, ADR-004, ADR-024 §6]', () => {
       status: 'SUCCEEDED',
       stats: { finalized: 1 },
     });
-    expect(await jobRun(handoverSlotKey(slot(50)))).toMatchObject({
+    expect(await jobRun(cronSlotKey(slot(50)))).toMatchObject({
       attempt: 2,
     });
     expect(await handedOverEvents([bad!])).toHaveLength(1);
