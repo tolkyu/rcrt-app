@@ -12,6 +12,7 @@ import { buildAuthContext } from '../../server/authz/context';
 import type { UserId } from '../../server/authz/types';
 import type { RequestContext } from '../../server/context/request-context';
 import { createDatabase } from '../../server/db';
+import type * as SendAfter from '../../server/jobs/send-after';
 import { seedDemoCandidates } from '../../server/db/seed/candidates';
 import {
   DEMO_USERS,
@@ -21,12 +22,15 @@ import {
 } from '../../server/db/seed/index';
 import { seedDemoVacancies } from '../../server/db/seed/vacancies';
 import { logger } from '../../server/observability/logger';
+import { dispatchDueDeliveries } from '../../server/services/notification/dispatch';
+import { CANDIDATE_WRITE_RATE_LIMIT } from '../../lib/schemas/candidate-create';
 import { enqueueCandidateLetter } from '../../server/services/notification/enqueue';
 import { createTemporaryDatabase } from './temporary-database';
 
 const holder = vi.hoisted(() => ({
   ctx: null as unknown,
   sendAfter: null as unknown,
+  realSendAfter: false,
 }));
 vi.mock('@/server/context/app', () => ({
   appContextDependencies: { db: () => null, clock: null },
@@ -35,10 +39,15 @@ vi.mock('../../server/context/request-context', async (original) => ({
   ...(await original()),
   resolveRequestContext: async () => holder.ctx,
 }));
-vi.mock('@/server/jobs/send-after', () => ({
-  sendAfterResponse: (ids: readonly string[]) =>
-    (holder.sendAfter as (ids: readonly string[]) => void)(ids),
-}));
+vi.mock('@/server/jobs/send-after', async (original) => {
+  const actual = await original<typeof SendAfter>();
+  return {
+    sendAfterResponse: (ids: readonly string[], requestId: string) =>
+      holder.realSendAfter
+        ? actual.sendAfterResponse(ids, requestId)
+        : (holder.sendAfter as (ids: readonly string[]) => void)(ids),
+  };
+});
 
 import { GET as getCancellation } from '../../app/api/v1/applications/[applicationId]/cancellation-text/route';
 import { POST as postMark } from '../../app/api/v1/applications/[applicationId]/candidate-emails/[deliveryId]/mark-sent/route';
@@ -94,6 +103,7 @@ afterAll(async () => {
 beforeEach(async () => {
   now = NOW;
   sendAfter.mockClear();
+  holder.realSendAfter = false;
   vi.stubEnv('APP_URL', APP_URL);
   vi.stubEnv('APP_ENV', 'local');
   vi.stubEnv('MAILPIT_URL', 'http://127.0.0.1:1');
@@ -108,12 +118,19 @@ async function reset() {
   await admin`delete from app.rate_limit_bucket`;
   await admin`delete from app.notification_delivery`;
   await admin`delete from app.interview where application_id = ${applicationId}`;
+  await admin`update app.candidate set deleted_at = null, deleted_by = null,
+    delete_reason = null, merged_into_id = null where id = ${candidateId}`;
   await admin`update app.candidate set email = ${EMAIL}, email_normalized = ${EMAIL},
     full_name = ${NAME}, consent_given_on = '2026-11-01' where id = ${candidateId}`;
-  await admin`update app.vacancy set status = 'OPEN' where id = ${vacancyId}`;
+  await admin.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`update app.vacancy set status = 'OPEN', closed_at = null,
+      cancelled_at = null where id = ${vacancyId}`;
+  });
   await admin`update app.application set stage = 'TL_INTERVIEW', max_stage_reached = 4,
     tl_decision = 'ACCEPTED', owner_id = ${idOf(OWNER)}, sourcer_id = ${idOf(SOURCER)},
-    team_lead_id = ${idOf(LEAD)} where id = ${applicationId}`;
+    team_lead_id = ${idOf(LEAD)}, closed_at = null, closed_by = null,
+    closed_from_stage = null, closed_reason_code = null where id = ${applicationId}`;
   interviewId = randomUUID();
   await admin`insert into app.interview
     (id, application_id, kind, status, meet_url, scheduled_at, interviewer_id, created_by)
@@ -504,5 +521,184 @@ describe('ready texts', () => {
     expect(await read()).toContain(`${NAME}!`);
     now = START;
     expect(await read()).toBeNull();
+  });
+});
+
+describe('a candidate who is gone [D202, security review]', () => {
+  it.each([
+    [
+      'deleted',
+      () =>
+        temporary.admin`update app.candidate set deleted_at = ${NOW},
+          deleted_by = ${idOf('admin@demo')}, delete_reason = 'test' where id = ${candidateId}`,
+    ],
+    [
+      'merged',
+      () =>
+        temporary.admin`update app.candidate set merged_into_id =
+          (select id from app.candidate where id <> ${candidateId} order by id limit 1),
+          deleted_at = ${NOW}, deleted_by = ${idOf('admin@demo')}, delete_reason = 'MERGED'
+          where id = ${candidateId}`,
+    ],
+  ])('answers 404 on all five endpoints once %s', async (_name, remove) => {
+    const id = await letter('FAILED');
+    await temporary.admin`update app.interview set status = 'CANCELLED',
+      cancelled_at = ${NOW} where id = ${interviewId}`;
+    expect((await cancellation()).status).toBe(200);
+    await remove();
+    for (const email of [OWNER, 'admin@demo']) {
+      as(email);
+      expect([
+        (await list()).status,
+        (await text(id)).status,
+        (await cancellation()).status,
+        (await mark(id)).status,
+        (await resend(id)).status,
+      ]).toEqual([404, 404, 404, 404, 404]);
+    }
+    expect(await letters()).toHaveLength(1);
+  });
+});
+
+describe('guards found untested by the security review', () => {
+  it('does not reach a letter of another application', async () => {
+    const [other] =
+      await temporary.admin`select a.id, a.candidate_id from app.application a
+      where a.id <> ${applicationId} and a.vertical_id = ${DEMO_VERTICALS.gambling}
+        and a.deleted_at is null order by a.id limit 1`;
+    const foreignInterview = randomUUID();
+    const foreign = randomUUID();
+    await temporary.admin`delete from app.interview where application_id = ${other!.id}`;
+    await temporary.admin`insert into app.interview
+      (id, application_id, kind, status, meet_url, scheduled_at, interviewer_id, created_by)
+      values (${foreignInterview}, ${other!.id}, 'TL_INTERVIEW', 'SCHEDULED', ${MEET}, ${START},
+        ${idOf(LEAD)}, ${idOf(OWNER)})`;
+    await temporary.admin`insert into app.notification_delivery
+      (id, type, recipient_kind, recipient_candidate_id, entity_type, entity_id,
+       application_id, revision, status, dedupe_key)
+      values (${foreign}, 'TL_INVITE', 'CANDIDATE', ${other!.candidate_id}, 'interview',
+        ${foreignInterview}, ${other!.id}, 1, 'FAILED', ${`foreign:${foreign}`})`;
+    expect([
+      (await text(foreign)).status,
+      (await mark(foreign)).status,
+      (await resend(foreign)).status,
+    ]).toEqual([404, 404, 404]);
+    expect(await item(foreign)).toBeUndefined();
+  });
+
+  it.each([
+    ['loses write access', 403, SOURCER, OWNER],
+    ['loses all access', 404, SOURCER, SOURCER],
+  ])(
+    'checks access again on a replay when the caller %s',
+    async (_name, status, owner, sourcer) => {
+      const id = await letter('MANUAL_REQUIRED');
+      const key = randomUUID();
+      expect((await mark(id, '2027-01-11', key)).status).toBe(200);
+      await temporary.admin`update app.application set owner_id = ${idOf(owner)},
+        sourcer_id = ${idOf(sourcer)} where id = ${applicationId}`;
+      expect((await mark(id, '2027-01-11', key)).status).toBe(status);
+    },
+  );
+
+  it('refuses a letter of an older revision', async () => {
+    const id = await letter('FAILED');
+    await temporary.admin`update app.interview set schedule_revision = schedule_revision + 1
+      where id = ${interviewId}`;
+    expect(await item(id)).toMatchObject({
+      canResend: false,
+      canMarkSent: false,
+    });
+    expect([
+      (await text(id)).status,
+      (await mark(id)).status,
+      (await resend(id)).status,
+    ]).toEqual([409, 409, 409]);
+  });
+
+  it.each([
+    ['mark', (id: string) => mark(id)],
+    ['resend', (id: string) => resend(id)],
+  ])('limits how often one user can %s', async (_name, write) => {
+    const unknown = randomUUID();
+    for (let count = 0; count < CANDIDATE_WRITE_RATE_LIMIT.perUser; count += 1)
+      await write(unknown);
+    expect((await write(unknown)).status).toBe(429);
+  });
+
+  it('refuses every action on a closed application', async () => {
+    const id = await letter('FAILED');
+    await temporary.admin`update app.application set stage = 'REJECTED', closed_at = ${NOW},
+      closed_by = ${idOf(OWNER)}, closed_from_stage = 'TL_INTERVIEW',
+      closed_reason_code = 'OTHER' where id = ${applicationId}`;
+    expect(await item(id)).toMatchObject({
+      canResend: false,
+      canMarkSent: false,
+    });
+    expect([
+      (await text(id)).status,
+      (await mark(id)).status,
+      (await resend(id)).status,
+    ]).toEqual([409, 409, 409]);
+    expect(await letters()).toHaveLength(1);
+  });
+
+  it('adds no second letter while the dispatcher is sending', async () => {
+    const id = await letter('FAILED');
+    expect((await resend(id)).status).toBe(200);
+    const next = (await letters())[1]!.id as string;
+    let release!: () => void;
+    let started!: () => void;
+    const sending = new Promise<void>((resolve) => (started = resolve));
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const running = dispatchDueDeliveries({
+      db: database.db,
+      clock,
+      requestId: randomUUID(),
+      send: async () => {
+        started();
+        await held;
+        return { ok: true, providerMessageId: null };
+      },
+    });
+    await sending;
+    expect((await resend(next)).status).toBe(409);
+    expect((await resend(id)).status).toBe(409);
+    release();
+    expect(await running).toMatchObject({ sent: 1 });
+    expect((await letters()).map((row) => row.status)).toEqual([
+      'FAILED',
+      'SENT',
+    ]);
+  });
+
+  it('answers and keeps the letter queued when the first attempt cannot start', async () => {
+    const id = await letter('FAILED');
+    holder.realSendAfter = true;
+    expect((await resend(id)).status).toBe(200);
+    expect((await letters())[1]!.status).toBe('PENDING');
+  });
+});
+
+describe('ready invitation text on a vacancy without new invitations [D200 (8)]', () => {
+  it.each([
+    ['ON_HOLD', 'VACANCY_ON_HOLD'],
+    ['CANCELLED', 'VACANCY_NOT_OPEN'],
+  ])('is refused on %s, the manual mark stays', async (status, problem) => {
+    const id = await letter('MANUAL_REQUIRED');
+    await temporary.admin`update app.vacancy set status = ${status},
+      closed_at = ${status === 'CANCELLED' ? NOW : null},
+      cancelled_at = ${status === 'CANCELLED' ? NOW : null} where id = ${vacancyId}`;
+    const refused = await text(id);
+    expect(refused.status).toBe(409);
+    expect(await code(refused)).toBe(problem);
+    expect((await mark(id)).status).toBe(200);
+  });
+
+  it('is still given on a filled vacancy (D202 (1))', async () => {
+    const id = await letter('MANUAL_REQUIRED');
+    await temporary.admin`update app.vacancy set status = 'FILLED', closed_at = ${NOW}
+      where id = ${vacancyId}`;
+    expect((await text(id)).status).toBe(200);
   });
 });

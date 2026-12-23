@@ -1,5 +1,8 @@
 import { and, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
-import { CANDIDATE_EMAIL_TYPES } from '../../lib/interview-options';
+import {
+  CANDIDATE_EMAIL_TYPES,
+  CLOSED_APPLICATION_STAGES,
+} from '../../lib/interview-options';
 import type { DbExecutor } from '../db';
 import {
   application,
@@ -10,6 +13,12 @@ import {
 } from '../db/schema';
 
 const LIST_LIMIT = 50;
+
+export const liveApplicationWhere = (read: SQL, candidateReadable: SQL): SQL =>
+  and(
+    read,
+    sql`exists (select 1 from ${candidate} where ${candidate.id} = ${application.candidateId} and ${candidateReadable})`,
+  )!;
 
 const isLetterOf = (applicationId: string) =>
   and(
@@ -59,9 +68,14 @@ export async function listApplicationLetters(
       interviewStatus: interview.status,
       interviewRevision: interview.scheduleRevision,
       startsAt: interview.scheduledAt,
+      applicationClosed: sql<boolean>`${inArray(application.stage, [...CLOSED_APPLICATION_STAGES])}`,
     })
     .from(notificationDelivery)
     .innerJoin(interview, eq(interview.id, notificationDelivery.entityId))
+    .innerJoin(
+      application,
+      eq(application.id, notificationDelivery.applicationId),
+    )
     .leftJoin(appUser, eq(appUser.id, notificationDelivery.manualBy))
     .where(isLetterOf(applicationId))
     .orderBy(
@@ -126,6 +140,7 @@ export async function markDeliverySent(
 export async function findLatestCancelledInterview(
   db: DbExecutor,
   applicationId: string,
+  readable: SQL,
 ) {
   const [row] = await db
     .select({
@@ -140,6 +155,7 @@ export async function findLatestCancelledInterview(
       and(
         eq(interview.applicationId, applicationId),
         eq(interview.kind, 'TL_INTERVIEW'),
+        readable,
       ),
     )
     .orderBy(desc(interview.createdAt), desc(interview.id))

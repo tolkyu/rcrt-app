@@ -23,6 +23,7 @@ import type { AuthContext } from '../authz/context';
 import {
   applicationReadWhere,
   applicationWriteWhere,
+  candidateRowReadWhere,
 } from '../authz/candidate-scope';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
@@ -32,6 +33,7 @@ import {
   sinceLastLetter,
   type NotSendable,
 } from '../domain/notification/candidate-email';
+import { vacancyPolicy } from '../domain/pipeline/vacancy-policy';
 import { appendEvent, emitChange } from '../events';
 import {
   ConflictError,
@@ -46,7 +48,6 @@ import {
 } from '../integrations/email/candidate-templates';
 import { candidateEmailConfig } from '../integrations/email/transport';
 import {
-  findReadableApplication,
   lockCandidateRow,
   lockVacancyForTransition,
 } from '../repositories/application';
@@ -58,6 +59,7 @@ import {
   countInterviewLetters,
   findLatestCancelledInterview,
   findLetterAccess,
+  liveApplicationWhere,
   listApplicationLetters,
   markDeliverySent,
   type LetterRow,
@@ -73,6 +75,9 @@ import { consumeCandidateWriteLimit } from './shared/candidate-write';
 import { lockAuthors } from './shared/lock-authors';
 
 const MANAGE = 'application.interview.manage';
+
+const readableApplication = (auth: AuthContext) =>
+  liveApplicationWhere(applicationReadWhere(auth), candidateRowReadWhere(auth));
 
 type Env = Record<string, string | undefined>;
 type Facts = NonNullable<Awaited<ReturnType<typeof readDeliveryFacts>>>;
@@ -102,6 +107,7 @@ const isLatestOfOpenInterview = (
   now: Date,
 ) =>
   !isReminder(row.type) &&
+  !row.applicationClosed &&
   rows.find(
     (other) => other.interviewId === row.interviewId && !isReminder(other.type),
   )?.id === row.id &&
@@ -125,6 +131,9 @@ const canBeResent = (row: LetterRow, rows: readonly LetterRow[]) =>
 
 const canBeMarked = (row: LetterRow) =>
   row.status === 'FAILED' || row.status === 'MANUAL_REQUIRED';
+
+const vacancyRefusal = (status: Facts['vacancyStatus']) =>
+  status === 'ON_HOLD' ? 'VACANCY_ON_HOLD' : 'VACANCY_NOT_OPEN';
 
 function refusal(
   type: CandidateEmailType,
@@ -208,7 +217,7 @@ function requireManager(auth: AuthContext): void {
 async function accessOf(ctx: RequestContext, applicationId: string) {
   requireManager(ctx.auth);
   const access = await findLetterAccess(ctx.db, applicationId, {
-    read: applicationReadWhere(ctx.auth),
+    read: readableApplication(ctx.auth),
     write: applicationWriteWhere(ctx.auth, MANAGE),
     userId: ctx.auth.userId,
   });
@@ -246,6 +255,8 @@ export async function getCandidateEmailText(
   const facts = await readDeliveryFacts(ctx.db, row.id);
   if (!facts?.candidateName || !facts.meetUrl)
     throw new ConflictError('STALE_STATE');
+  if (!vacancyPolicy(facts.vacancyStatus).sendLetters)
+    throw new ConflictError(vacancyRefusal(facts.vacancyStatus));
   const type = emailType(row.type);
   const company = companyNameSchema.parse(env.COMPANY_NAME);
   return {
@@ -264,7 +275,11 @@ export async function getCancellationText(
   applicationId: string,
 ) {
   await writerOf(ctx, applicationId);
-  const row = await findLatestCancelledInterview(ctx.db, applicationId);
+  const row = await findLatestCancelledInterview(
+    ctx.db,
+    applicationId,
+    readableApplication(ctx.auth),
+  );
   if (
     row?.status !== 'CANCELLED' ||
     !row.candidateName ||
@@ -320,7 +335,7 @@ async function writeLetter(
       expiredBefore: new Date(now.getTime() - IDEMPOTENCY_TTL_MS),
     });
     const { auth } = await lockAuthors(ctx, tx, []);
-    const readable = applicationReadWhere(auth);
+    const readable = readableApplication(auth);
     const write = applicationWriteWhere(auth, MANAGE);
     const respond = async (dueIds: readonly string[]) => ({
       list: await present(tx, applicationId, true, now, request.env),
@@ -329,14 +344,13 @@ async function writeLetter(
     if (claim.replayed) {
       if (claim.requestHash !== hash)
         throw new ConflictError('IDEMPOTENCY_KEY_REUSED');
-      if (!(await findReadableApplication(tx, readable, applicationId)))
-        throw new NotFoundError();
       const access = await findLetterAccess(tx, applicationId, {
         read: readable,
         write,
         userId: ctx.auth.userId,
       });
-      if (!access?.canWrite) throw new ForbiddenError();
+      if (!access) throw new NotFoundError();
+      if (!access.canWrite) throw new ForbiddenError();
       return respond([]);
     }
 

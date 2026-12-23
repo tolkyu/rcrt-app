@@ -322,17 +322,21 @@ For W1: a transaction that has cancelled delivery rows must not afterwards take 
 
 ### 7.3.3 E2c as built
 
-| Topic             | Rule                                                                                                                                                                                     |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Routes            | §11 under `/applications/{applicationId}`; POSTs answer the letter list                                                                                                                  |
-| Who               | §6. Without `application.interview.manage` 403 before the object is looked up (as other writes); unreadable application 404; a sourcer reads the list without actions; Finance 404       |
-| Actions           | Only on the latest invitation or change letter of an open interview, current revision, before the start                                                                                  |
-| Resend            | `FAILED`, `SKIPPED`, `MANUAL_REQUIRED`; interview `SCHEDULED`; no invitation or change of the revision `PENDING` or `RETRY`; type judged again against the last received letter; `:r{n}` |
-| Refusals          | `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `LETTER_NOT_SENDABLE` (`details.reason`), else `STALE_STATE`                                                                                      |
-| Manual mark       | `MANUAL_REQUIRED` or `FAILED`; ready text is served for the same rows                                                                                                                    |
-| State in the DTO  | `UNCERTAIN` when the last error is uncertain and the letter is not queued or received                                                                                                    |
-| Cancellation text | Latest `TL_INTERVIEW` row `CANCELLED` with the start ahead; screenings have no text                                                                                                      |
-| First attempt     | Resend calls the dispatcher in `after()`                                                                                                                                                 |
+| Topic                | Rule                                                                                                                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Routes               | §11 under `/applications/{applicationId}`; POSTs answer the letter list                                                                                                                  |
+| Who                  | §6. Without `application.interview.manage` 403 before the object is looked up (as other writes); unreadable application 404; a sourcer reads the list without actions; Finance 404       |
+| Actions              | Only on the latest invitation or change letter of an open interview, current revision, before the start                                                                                  |
+| Resend               | `FAILED`, `SKIPPED`, `MANUAL_REQUIRED`; interview `SCHEDULED`; no invitation or change of the revision `PENDING` or `RETRY`; type judged again against the last received letter; `:r{n}` |
+| Refusals             | `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `LETTER_NOT_SENDABLE` (`details.reason`), else `STALE_STATE`                                                                                      |
+| Manual mark          | `MANUAL_REQUIRED` or `FAILED`; ready text is served for the same rows                                                                                                                    |
+| State in the DTO     | `UNCERTAIN` when the last error is uncertain and the letter is not queued or received                                                                                                    |
+| Cancellation text    | Latest `TL_INTERVIEW` row `CANCELLED` with the start ahead; screenings have no text                                                                                                      |
+| First attempt        | Resend calls the dispatcher in `after()`                                                                                                                                                 |
+| Candidate gone       | All five endpoints answer 404 once the candidate is deleted, merged or purged (`candidateRowReadWhere`), replays included                                                                |
+| Closed application   | No action on its letters                                                                                                                                                                 |
+| Ready invitation     | Refused with `VACANCY_ON_HOLD` or `VACANCY_NOT_OPEN` where no new letter is sent (D200 (8)); `FILLED` works (D202 (1)); the manual mark stays                                            |
+| Known limit, backlog | No limit per letter: only the write limit per user restricts repeated resends                                                                                                            |
 
 ### 7.4 Send-time guard (otherwise `SKIPPED`, `reason_code`)
 
