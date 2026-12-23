@@ -11,17 +11,23 @@ import { Sheet, SheetContent, SheetTitle } from './sheet';
 const itemClass =
   'hover:bg-surface-muted active:bg-surface-muted flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-base font-medium disabled:opacity-60';
 
-export function RowActionsSheet({
-  label,
-  title,
-  actions,
-  defaultOpen = false,
-}: {
+interface SheetProps {
   label: string;
   title: string;
   actions: readonly RowAction[];
   defaultOpen?: boolean;
-}) {
+}
+
+export function RowActionsSheet(props: SheetProps) {
+  return props.actions.length ? <ActionsSheet {...props} /> : null;
+}
+
+function ActionsSheet({
+  label,
+  title,
+  actions,
+  defaultOpen = false,
+}: SheetProps) {
   const tCommon = useTranslations('common');
   const [open, setOpen] = useState(defaultOpen);
   const openRef = useRef(defaultOpen);
@@ -29,7 +35,6 @@ export function RowActionsSheet({
     openRef.current = next;
     setOpen(next);
   };
-  if (!actions.length) return null;
   const select = (action: RowAction) => {
     let kept = false;
     action.onSelect({
