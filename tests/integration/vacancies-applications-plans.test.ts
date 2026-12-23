@@ -17,7 +17,10 @@ import {
   perfVerticalId,
   seedPerf,
 } from '../../server/db/seed/perf';
-import { vacancyHistoryWhere } from '../../server/authz/vacancy-scope';
+import {
+  vacancyHistoryWhere,
+  vacancyReadWhere,
+} from '../../server/authz/vacancy-scope';
 import { listVacancyApplications } from '../../server/repositories/vacancy-application';
 import { listVacancyPoolCandidates } from '../../server/repositories/vacancy-pool';
 import { vacancyHistoryQuery } from '../../server/repositories/vacancy-history';
@@ -158,6 +161,7 @@ const history = (role: 'HEAD_RECRUITER' | 'RECRUITER', member = 0) => {
         verticalId: perfVerticalId(0),
       }),
       candidateReadable: candidateRowReadWhere(auth),
+      vacancyReadable: vacancyReadWhere(auth),
       cursor: null,
       limit: 31,
     },

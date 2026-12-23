@@ -13,6 +13,17 @@ describe('classifyDeleteFailure [STORY-ARCH-03-1]', () => {
     [new ApiError(409, 'VACANCY_IS_DRAFT'), 'draft'],
     [new ApiError(409, 'IDEMPOTENCY_KEY_REUSED'), 'keyConflict'],
     [new ApiError(409, 'OTHER_CODE'), 'failed'],
+    [new ApiError(409, 'VACANCY_NOT_OPEN'), 'targetGone'],
+    [new ApiError(409, 'ACTIVE_APPLICATION_IN_GROUP'), 'inGroup'],
+    [new ApiError(409, 'VACANCY_DELETE_TOO_MANY'), 'tooMany'],
+    ...(['unknown_vacancy', 'invalid_target'] as const).map(
+      (code): [unknown, DeleteFailure] => [
+        new ApiError(400, 'VALIDATION_FAILED', [
+          { path: 'body.applications.0.decision.targetVacancyId', code },
+        ]),
+        'targetGone',
+      ],
+    ),
     [new ApiError(400, 'VALIDATION_FAILED'), 'invalid'],
     [new ApiError(429, 'RATE_LIMITED'), 'rateLimited'],
     [new ApiError(404, 'NOT_FOUND'), 'gone'],

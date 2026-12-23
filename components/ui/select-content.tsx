@@ -104,9 +104,11 @@ export default function SelectContent({
           via.current = 'keyboard';
         }}
       >
-        <SelectPrimitive.Value placeholder={placeholder} className={valueClass}>
-          {selected?.label}
-        </SelectPrimitive.Value>
+        <span className={valueClass}>
+          <SelectPrimitive.Value placeholder={placeholder}>
+            {selected?.label}
+          </SelectPrimitive.Value>
+        </span>
         <SelectPrimitive.Icon asChild>
           <ChevronDown
             aria-hidden="true"

@@ -49,6 +49,7 @@ export const AUDIT_ACTION_GROUPS = {
     'application.owner_reassigned',
     'application.stage_changed',
     'application.team_lead_changed',
+    'application.vacancy_changed',
   ],
 } as const;
 export type AuditActionGroup = keyof typeof AUDIT_ACTION_GROUPS;

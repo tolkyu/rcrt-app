@@ -253,6 +253,13 @@
       "when": 1797947852640,
       "tag": "0037_application_tl_recorded_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797971563581,
+      "tag": "0038_application_vacancy_move",
+      "breakpoints": true
     }
   ]
 }

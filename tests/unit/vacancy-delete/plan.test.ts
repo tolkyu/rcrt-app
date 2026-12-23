@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { VACANCY_DELETE_ACTIVE_MAX } from '@/lib/schemas/vacancy-delete';
 import {
   planVacancyDelete,
+  stageDeltas,
   VACANCY_DELETED_REASON,
   type LockedApplication,
   type SubmittedDecision,
@@ -41,9 +43,11 @@ describe('planVacancyDelete [STORY-ARCH-03-1, D152]', () => {
       planVacancyDelete([app('a'), app('b')], sent([pool('a'), pool('b')])),
     ).toEqual({
       refusal: null,
+      moves: [],
       closes: ['a', 'b'].map((applicationId) => ({
         applicationId,
         storedVersion: 1,
+        fromStage: 'NEW',
         reasonCode: VACANCY_DELETED_REASON,
         comment: undefined,
       })),
@@ -108,10 +112,62 @@ describe('planVacancyDelete [STORY-ARCH-03-1, D152]', () => {
     expect(planVacancyDelete([], sent([]))).toEqual({
       refusal: null,
       closes: [],
+      moves: [],
     });
   });
 
-  it.each(['IN_WORK', 'POLYGRAPH', 'PROBATION'] as const)(
+  it('plans a mix of move, reject and pool and keeps read-only and hidden rows in the pool [D194 Q10, D196]', () => {
+    const plan = planVacancyDelete(
+      [
+        app('a', { stage: 'IN_WORK', version: 2 }),
+        app('b'),
+        app('c', { stage: 'IN_WORK' }),
+        readOnly('d'),
+        hidden('e', { stage: 'IN_WORK' }),
+      ],
+      sent(
+        [
+          {
+            applicationId: 'a',
+            expectedVersion: 2,
+            decision: { action: 'MOVE', targetVacancyId: 't' },
+          },
+          {
+            applicationId: 'b',
+            expectedVersion: 1,
+            decision: { action: 'REJECT', reasonCode: 'X' },
+          },
+          pool('c'),
+        ],
+        [listed('d')],
+      ),
+    );
+    expect(plan).toMatchObject({
+      refusal: null,
+      moves: [
+        { applicationId: 'a', fromStage: 'IN_WORK', targetVacancyId: 't' },
+      ],
+      closes: [
+        { applicationId: 'b', fromStage: 'NEW', reasonCode: 'X' },
+        { applicationId: 'c', fromStage: 'IN_WORK' },
+        { applicationId: 'd', reasonCode: VACANCY_DELETED_REASON },
+        { applicationId: 'e', fromStage: 'IN_WORK' },
+      ],
+    });
+  });
+
+  it(`refuses above ${VACANCY_DELETE_ACTIVE_MAX} active applications and accepts exactly that many`, () => {
+    const many = (count: number) =>
+      Array.from({ length: count }, (_, index) => hidden(`h${index}`));
+    expect(
+      planVacancyDelete(many(VACANCY_DELETE_ACTIVE_MAX), sent([])).refusal,
+    ).toBeNull();
+    expect(
+      planVacancyDelete(many(VACANCY_DELETE_ACTIVE_MAX + 1), sent([])),
+    ).toEqual({ refusal: 'VACANCY_DELETE_TOO_MANY' });
+  });
+
+  it.each(['SUBMITTED_TO_TL', 'POLYGRAPH', 'PROBATION'] as const)(
     'refuses with VACANCY_HAS_ACTIVE_APPLICATIONS when one application is at %s, before any stale check',
     (stage) => {
       expect(
@@ -154,5 +210,41 @@ describe('planVacancyDelete [STORY-ARCH-03-1, D152]', () => {
     expect(planVacancyDelete(applications, submitted)).toEqual({
       refusal: 'STALE_STATE',
     });
+  });
+});
+
+describe('stageDeltas [ADR-024 §19.3]', () => {
+  it('sums closes and moves per vacancy, vacancies in id order, stages in pipeline order', () => {
+    expect(
+      stageDeltas('m', {
+        closes: [{ fromStage: 'IN_WORK' }, { fromStage: 'NEW' }],
+        moves: [
+          { fromStage: 'IN_WORK', targetVacancyId: 'z' },
+          { fromStage: 'NEW', targetVacancyId: 'a' },
+          { fromStage: 'NEW', targetVacancyId: 'z' },
+        ],
+      }),
+    ).toEqual([
+      { vacancyId: 'a', deltas: [{ stage: 'NEW', delta: 1 }] },
+      {
+        vacancyId: 'm',
+        deltas: [
+          { stage: 'NEW', delta: -3 },
+          { stage: 'IN_WORK', delta: -2 },
+          { stage: 'REJECTED', delta: 2 },
+        ],
+      },
+      {
+        vacancyId: 'z',
+        deltas: [
+          { stage: 'NEW', delta: 1 },
+          { stage: 'IN_WORK', delta: 1 },
+        ],
+      },
+    ]);
+  });
+
+  it('is empty when nothing is closed or moved', () => {
+    expect(stageDeltas('m', { closes: [], moves: [] })).toEqual([]);
   });
 });
