@@ -10,6 +10,11 @@ export const APPLICATION_ACTIONS = [
 ] as const;
 export type ApplicationActionCode = (typeof APPLICATION_ACTIONS)[number];
 
+export const BOARD_ACTIONS = [
+  'ADD_TO_VACANCY',
+  ...APPLICATION_ACTIONS,
+] as const;
+
 export const APPLICATION_SUB_STATES = ['TL_PENDING', 'TL_ACCEPTED'] as const;
 export type ApplicationSubState = (typeof APPLICATION_SUB_STATES)[number];
 

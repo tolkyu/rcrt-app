@@ -3,7 +3,7 @@ import {
   ACTIVE_APPLICATION_STAGES,
   APPLICATION_STAGES,
 } from '../candidate-options';
-import { PIPELINE_ACTIONS } from '../../server/domain/pipeline/transitions';
+import { BOARD_ACTIONS } from '../application-actions';
 
 export const BOARD_PAGE_SIZE = 20;
 export const BOARD_COUNT_CAP = 1000;
@@ -47,7 +47,7 @@ export const boardCardSchema = z.strictObject({
   isOwner: z.boolean(),
   actions: z.array(
     z.strictObject({
-      action: z.enum(PIPELINE_ACTIONS),
+      action: z.enum(BOARD_ACTIONS),
       to: z.enum(APPLICATION_STAGES),
       onBehalf: z.boolean(),
     }),
