@@ -265,6 +265,7 @@ No letter at «Передати тімліду» (unsent screening letters are c
 | E2a | Default rate limit: 10 requests per second per team; the response carries `retry-after`                                                                                                                                            |
 | E2a | Reply-to is required: the current responsible recruiter at send time, no fallback to `EMAIL_FROM`                                                                                                                                  |
 | E2a | `createEmailSender` may throw; the dispatcher catches it and loses no rows                                                                                                                                                         |
+| E2a | `candidateLetter` takes `issuedAt` (the `.ics` `DTSTAMP`): pass the delivery row's `created_at`, so retries are byte-identical                                                                                                     |
 | E1b | Attachment names carry no candidate data                                                                                                                                                                                           |
 | E1b | Escape the candidate name in HTML and in `.ics`                                                                                                                                                                                    |
 
