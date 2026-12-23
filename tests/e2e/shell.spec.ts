@@ -330,6 +330,15 @@ test('navigation follows the viewport: sidebar rail on desktop, bottom nav on mo
       t.nav.candidates,
       t.nav.calendar,
     ]);
+    const more = page.getByRole('button', { name: t.shell.more, exact: true });
+    await expect(more).toHaveClass(/text-link/);
+    await more.click();
+    const sheet = page.getByRole('dialog', { name: t.shell.moreTitle });
+    await expect(
+      sheet.getByRole('link', { name: t.nav.profile, exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
     await expectMobileNav(page);
   } else {
     await expect(bottomNav).toBeHidden();

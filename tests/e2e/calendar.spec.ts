@@ -4,6 +4,9 @@ import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import { sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
+import { blockChunksContaining } from '../support/lazy-chunks';
+import type { Calendar } from '../../lib/schemas/calendar';
+import { kyivDate } from '../../lib/kyiv-date';
 import { viewportOf } from './screens';
 import {
   advance,
@@ -45,6 +48,52 @@ const openButton = (page: Page, name: string) =>
   rowOf(page, name).locator('button[aria-expanded]:not([aria-label])');
 const panelOf = (page: Page) =>
   page.getByRole('dialog', { name: t.panel.title });
+
+const DEMO_WINDOWS = [
+  ['2026-09-07', '2026-10-18'],
+  ['2026-10-19', '2026-11-29'],
+  ['2026-11-30', '2027-01-10'],
+] as const;
+
+async function demoEvent(page: Page, kind: 'SCREENING' | 'TL_INTERVIEW') {
+  for (const [from, to] of DEMO_WINDOWS) {
+    const response = await page.request.get(
+      `/api/v1/calendar?from=${from}&to=${to}`,
+    );
+    expect(response.status()).toBe(200);
+    const { items } = (await response.json()) as Calendar;
+    const found = items.find(
+      (item) => item.kind === kind && !item.candidateName.includes('календар'),
+    );
+    if (found) return found;
+  }
+  return null;
+}
+
+async function expectWeekMatchesApi(
+  page: Page,
+  event: Calendar['items'][number],
+) {
+  const day = kyivDate(new Date(event.startsAt));
+  const monday = new Date(day);
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+  const sunday = new Date(monday);
+  sunday.setUTCDate(sunday.getUTCDate() + 6);
+  await openHydrated(page, `/calendar?date=${day}`);
+  const response = await page.request.get(
+    `/api/v1/calendar?from=${monday.toISOString().slice(0, 10)}&to=${sunday.toISOString().slice(0, 10)}`,
+  );
+  const { items } = (await response.json()) as Calendar;
+  await expect
+    .poll(() =>
+      page
+        .locator('[data-calendar-event]')
+        .evaluateAll((rows) =>
+          rows.map((row) => row.getAttribute('data-calendar-event')).sort(),
+        ),
+    )
+    .toEqual(items.map((item) => item.interviewId).sort());
+}
 
 test.describe('recruiter', () => {
   test.use({ storageState: sessionFile(RECRUITER) });
@@ -99,6 +148,62 @@ test.describe('recruiter', () => {
     await expect(page).not.toHaveURL(/type=/);
   });
 
+  test('keeps the list and offers a retry when the panel chunk fails [PERF-04]', async ({
+    page,
+  }, info) => {
+    const item = await seed(info, 'календар чанк');
+    const blocked = await blockChunksContaining(page, 'panel.organiser');
+    await openHydrated(page, WEEK);
+    await openButton(page, item.name).click();
+    const alert = page
+      .getByRole('alert')
+      .filter({ hasText: messages.states.errorTitle });
+    await expect(alert).toBeVisible({ timeout: 20_000 });
+    expect(blocked.length).toBeGreaterThan(0);
+    await expect(rowOf(page, item.name)).toBeVisible();
+    await expect(panelOf(page)).toHaveCount(0);
+    await page.unroute('**/_next/static/chunks/**');
+    await alert.getByRole('button', { name: messages.common.retry }).click();
+    await expect(panelOf(page)).toContainText(item.name);
+  });
+
+  test('loads without a layout shift and fits 320 px [PERF-04, A-46]', async ({
+    page,
+  }, info) => {
+    await seed(info, 'календар зсув');
+    await page.addInitScript(() => {
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries())
+          if (!Reflect.get(entry, 'hadRecentInput'))
+            document.documentElement.dataset.shift = String(
+              Number(document.documentElement.dataset.shift ?? 0) +
+                Number(Reflect.get(entry, 'value')),
+            );
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
+    await openHydrated(page, WEEK);
+    await page.waitForLoadState('networkidle');
+    expect(
+      Number(
+        await page.evaluate(() => document.documentElement.dataset.shift ?? 0),
+      ),
+    ).toBeLessThan(0.05);
+    if (viewportOf(info) !== 'mobile') return;
+    await page.setViewportSize({ width: 320, height: 700 });
+    const small = await page
+      .locator('#main button:visible, #main [role="combobox"]:visible')
+      .evaluateAll((nodes) =>
+        nodes
+          .map((node) => ({
+            text: node.textContent || node.getAttribute('aria-label'),
+            box: node.getBoundingClientRect(),
+          }))
+          .filter(({ box }) => box.height < 44 || box.width < 44)
+          .map(({ text, box }) => `${text}: ${box.width}x${box.height}`),
+      );
+    expect(small).toEqual([]);
+  });
+
   test('offers the row actions and the week strip on a phone [A-25]', async ({
     page,
   }, info) => {
@@ -139,9 +244,48 @@ test.describe('team lead', () => {
     page,
   }, info) => {
     const item = await seed(info, 'календар тімлід', 'SUBMITTED_TO_TL');
+    const early = await seed(info, 'календар ще не тімліда');
     await openHydrated(page, WEEK);
+    await expect(rowOf(page, early.name)).toHaveCount(0);
     await openButton(page, item.name).click();
     await expect(panelOf(page)).toContainText(t.panel.summary);
+  });
+
+  test('sees the demo interviews exactly as the API returns them', async ({
+    page,
+  }) => {
+    const event =
+      (await demoEvent(page, 'TL_INTERVIEW')) ??
+      (await demoEvent(page, 'SCREENING'));
+    expect(event, 'no demo event visible to the Team Lead').not.toBeNull();
+    await expectWeekMatchesApi(page, event!);
+    await rowOf(page, event!.candidateName)
+      .first()
+      .locator('button[aria-expanded]:not([aria-label])')
+      .click();
+    await expect(panelOf(page)).toContainText(t.kindFull[event!.kind]);
+  });
+});
+
+test.describe('hr', () => {
+  test.use({ storageState: sessionFile('hr@demo') });
+
+  test('sees only applications that reached the polygraph [ADR-025 §6]', async ({
+    page,
+  }, info) => {
+    const early = await seed(info, 'календар не для HR', 'SUBMITTED_TO_TL');
+    await openHydrated(page, WEEK);
+    await expect(rowOf(page, early.name)).toHaveCount(0);
+    const event =
+      (await demoEvent(page, 'TL_INTERVIEW')) ??
+      (await demoEvent(page, 'SCREENING'));
+    expect(event, 'no demo event visible to HR').not.toBeNull();
+    await expectWeekMatchesApi(page, event!);
+    await rowOf(page, event!.candidateName)
+      .first()
+      .locator('button[aria-expanded]:not([aria-label])')
+      .click();
+    await expect(panelOf(page)).toContainText(event!.vacancy.title);
   });
 });
 

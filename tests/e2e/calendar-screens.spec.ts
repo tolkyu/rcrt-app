@@ -25,6 +25,7 @@ const ITEMS: Calendar['items'] = [
     status: 'COMPLETED',
     startsAt: '2026-11-18T07:00:00.000Z',
     durationMinutes: 45,
+    participants: [calendarEvent().participants[0]!],
   }),
   calendarEvent(),
   calendarEvent({
@@ -128,7 +129,10 @@ for (const [role, email] of [
         });
       }
       await shot(page, info, role, 'filtered-empty', async () => {
-        await openHydrated(page, `${WEEK}&participant=${IDS.head}`);
+        await openHydrated(
+          page,
+          `${WEEK}&type=SCREENING&participant=${IDS.lead}`,
+        );
         await expect(page.getByText(t.emptyFiltered)).toBeVisible();
       });
     });
