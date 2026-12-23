@@ -93,7 +93,9 @@ function vacancyFilters({ entityId, kind }: ChangeEvent) {
     ...own,
     ...filters(queryKeys.dashboardKpi(), queryKeys.globalSearchAll()),
   ];
-  if (kind === 'created' || kind === 'team_changed') return counted;
+  if (kind === 'created') return counted;
+  if (kind === 'team_changed')
+    return [...counted, ...filters(queryKeys.applicationBoards())];
   return [
     ...counted,
     ...filters(

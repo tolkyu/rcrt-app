@@ -41,15 +41,24 @@ for (const size of [10000, 50000]) {
     afterAll(async () => {
       await db?.drop();
     });
-    it.each(['HEAD_RECRUITER', 'RECRUITER', 'TEAM_LEAD'] as const)(
-      '%s: uses a board index and no application sequential scan',
-      async (role) => {
+    it.each([
+      ['HEAD_RECRUITER', false],
+      ['RECRUITER', false],
+      ['TEAM_LEAD', false],
+      ['HEAD_RECRUITER', true],
+      ['RECRUITER', true],
+    ] as const)(
+      '%s (mine %s): uses a board index and no application sequential scan',
+      async (role, mine) => {
         const ctx = candidateContextFactory(() => db.runtime)('admin@demo', {
           as: perfUserId(0, role),
           roles: [{ role, verticalId: perfVerticalId(0) }],
         });
         const statement = boardStatement({
-          filters: boardQuerySchema.parse({ verticalId: perfVerticalId(0) }),
+          filters: boardQuerySchema.parse({
+            verticalId: perfVerticalId(0),
+            mine: String(mine),
+          }),
           stages: ACTIVE_APPLICATION_STAGES,
           read: applicationReadWhere(ctx.auth),
           writes: new Map(
@@ -68,7 +77,10 @@ for (const size of [10000, 50000]) {
         const encoded = JSON.stringify(plan, null, 2);
         const reportDir = `.cache/p3-s9-board-read/${process.env.S9_PLAN_RUN ?? 'latest'}`;
         mkdirSync(reportDir, { recursive: true });
-        writeFileSync(`${reportDir}/${size}-${role}.json`, encoded);
+        writeFileSync(
+          `${reportDir}/${size}-${role}${mine ? '-mine' : ''}.json`,
+          encoded,
+        );
         const parsed = z
           .array(
             z.object({
@@ -77,12 +89,16 @@ for (const size of [10000, 50000]) {
           )
           .parse(plan);
         const elapsed = parsed[0]?.['QUERY PLAN'][0]?.['Execution Time'];
-        console.log(`BOARD ${size} ${role}: ${elapsed} ms`);
+        console.log(`BOARD ${size} ${role} mine=${mine}: ${elapsed} ms`);
         expect(Number.isFinite(elapsed)).toBe(true);
         expect(encoded).not.toMatch(
           /"Node Type": "Seq Scan",[^{}]*"Relation Name": "application"/u,
         );
-        for (const index of expectedIndexes[role])
+        for (const index of [
+          ...expectedIndexes[mine ? 'RECRUITER' : role],
+          'interview_application_idx',
+          'app_user_pkey',
+        ])
           expect(encoded).toContain(`"Index Name": "${index}"`);
       },
       120000,

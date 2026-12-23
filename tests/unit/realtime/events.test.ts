@@ -70,7 +70,7 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
     ['candidate', 'flag_changed', card],
     ['candidate', 'files_changed', card],
     ['vacancy', 'created', counted],
-    ['vacancy', 'team_changed', counted],
+    ['vacancy', 'team_changed', [...counted, ['applications', 'board']]],
     ['vacancy', 'updated', vacancy],
     ['vacancy', 'content_changed', own],
     ['vacancy', 'urgency_changed', own],

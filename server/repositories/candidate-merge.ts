@@ -72,24 +72,23 @@ export async function moveApplications(
   fromId: string,
   toId: string,
   now: Date,
-): Promise<number> {
+) {
   const moving = await db
-    .select({ id: application.id })
+    .select({ id: application.id, verticalId: application.verticalId })
     .from(application)
     .where(eq(application.candidateId, fromId))
     .orderBy(application.id)
     .for('update');
-  if (moving.length === 0) return 0;
-  const rows = await db.execute(sql`
+  if (moving.length === 0) return moving;
+  await db.execute(sql`
     update app.application
     set candidate_id = ${toId}::uuid, version = version + 1, updated_at = ${now.toISOString()}::timestamptz
     where id in (${sql.join(
       moving.map(({ id }) => sql`${id}::uuid`),
       sql`, `,
     )})
-    returning id
   `);
-  return rows.length;
+  return moving;
 }
 
 export async function moveAndRenumberFiles(

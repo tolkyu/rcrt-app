@@ -32,6 +32,8 @@ const OPEN_LIST_SPECS = [
   'e2e/candidates-close.spec.ts',
   'e2e/home-tasks-link.spec.ts',
   'e2e/candidates-pipeline.spec.ts',
+  'e2e/live-updates.spec.ts',
+  'e2e/candidates-board.spec.ts',
 ];
 
 export default defineConfig({
