@@ -15,7 +15,7 @@ export const POST = defineAuthenticatedAuthRoute(
     tags: ['Auth'],
     body: mfaVerifySchema,
     response: redirectResponseSchema,
-    errors: [401, 404, 429],
+    errors: [401, 404, 429, 503],
   },
   (ctx, body, cookies) => verifyTotp(authDependencies, ctx, body, cookies),
 );
