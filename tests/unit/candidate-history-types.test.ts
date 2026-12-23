@@ -24,6 +24,7 @@ describe('history filters [STORY-CAND-04-2]', () => {
       'interview.updated',
       'interview.result_recorded',
       'interview.reschedule_requested',
+      'interview.reschedule_answered',
       'interview.reschedule_escalated',
       'interview.no_show',
     ]);

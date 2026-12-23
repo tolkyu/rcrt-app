@@ -96,7 +96,13 @@ export function describeHistoryEvent(
           : 'history.events.interviewCompletedBare',
       );
     case 'interview.updated':
-      return t('history.events.interviewUpdated');
+      return t(
+        event.data?.timeChanged
+          ? 'history.events.interviewUpdated'
+          : 'history.events.interviewDetailsUpdated',
+      );
+    case 'interview.reschedule_answered':
+      return t('history.events.rescheduleClosed');
     case 'interview.result_recorded': {
       if (!event.data) return t('history.events.interviewCompletedBare');
       const { result, onBehalf } = event.data;

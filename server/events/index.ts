@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CLOSED_RESCHEDULE_OUTCOMES } from '../../lib/candidate-history';
 import {
   APPLICATION_STAGES,
   CANDIDATE_EDIT_FIELDS,
@@ -103,7 +104,13 @@ const PIPELINE_EVENT_PAYLOADS = {
     .extend({ slots: z.array(instant).min(1).max(3) })
     .strict(),
   'interview.reschedule_answered': rescheduleRef
-    .extend({ outcome: z.enum(['CONFIRMED', 'COUNTERED']) })
+    .extend({
+      outcome: z.enum([
+        'CONFIRMED',
+        'COUNTERED',
+        ...CLOSED_RESCHEDULE_OUTCOMES,
+      ]),
+    })
     .strict(),
   'interview.reschedule_escalated': rescheduleRef
     .extend({ recipientUserIds: z.array(id).max(500) })

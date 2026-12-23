@@ -1234,6 +1234,43 @@ describe('candidate history: part 3.2 rows [VIS-01, VIS-02, ADR-025]', () => {
       expect(await types(email, id), email).toEqual(['candidate.updated']);
   });
 
+  it('reports a link-only change as no time change, and lists only closed reschedule answers', async () => {
+    const id = await newCandidate();
+    const applicationId = await newApplication(id, {
+      stage: 'TL_INTERVIEW',
+      maxStageReached: 4,
+    });
+    const change = async (minute: number, scheduledAt: string) =>
+      newEvent(id, 'interview.updated', new Date(+BASE + minute * 60_000), {
+        applicationId,
+        payload: {
+          v: 1,
+          previousAt: '2026-11-20T10:00:00.000Z',
+          scheduledAt,
+          linkChanged: true,
+          durationMinutes: null,
+        },
+      });
+    await change(2, '2026-11-20T10:00:00Z');
+    await change(1, '2026-11-21T10:00:00.000Z');
+    for (const outcome of ['CONFIRMED', 'COUNTERED', 'CLOSED_BY_RESULT'])
+      await newEvent(id, 'interview.reschedule_answered', BASE, {
+        applicationId,
+        payload: { v: 1, outcome },
+      });
+    const { items } = await history(HEAD, id);
+    expect(
+      items.map((item) => [
+        item.type,
+        item.type === 'interview.updated' ? item.data?.timeChanged : null,
+      ]),
+    ).toEqual([
+      ['interview.updated', false],
+      ['interview.updated', true],
+      ['interview.reschedule_answered', null],
+    ]);
+  });
+
   it('shows HR the application rows only from «Поліграф»', async () => {
     const before = await seed(4);
     await expect(history(HR, before)).rejects.toBeInstanceOf(NotFoundError);

@@ -234,6 +234,10 @@ const interviewResult = z.object({
   result: z.enum(INTERVIEW_RESULTS),
   onBehalf: z.boolean(),
 });
+const interviewChange = z.object({
+  previousAt: z.iso.datetime({ offset: true }),
+  scheduledAt: z.iso.datetime({ offset: true }),
+});
 const noShow = z.object({ who: z.enum(['CANDIDATE', 'TL']) });
 const sentEmail = z.object({ type: z.enum(CANDIDATE_EMAIL_TYPES) });
 const tlAccepted = z.object({ onBehalf: z.boolean() });
@@ -298,6 +302,21 @@ function presentEvent(
       return { ...base, type, ...payloadData(interviewKind, row) };
     case 'interview.result_recorded':
       return { ...base, type, ...payloadData(interviewResult, row) };
+    case 'interview.updated': {
+      const { data } = payloadData(interviewChange, row);
+      return {
+        ...base,
+        type,
+        ...(data
+          ? {
+              data: {
+                timeChanged:
+                  Date.parse(data.previousAt) !== Date.parse(data.scheduledAt),
+              },
+            }
+          : {}),
+      };
+    }
     case 'interview.no_show':
       return { ...base, type, ...payloadData(noShow, row) };
     case 'candidate_email.sent':
@@ -337,8 +356,8 @@ function presentEvent(
     case 'application.owner_reassigned':
     case 'application.handed_over':
     case 'application.handover_revoked':
-    case 'interview.updated':
     case 'interview.reschedule_requested':
+    case 'interview.reschedule_answered':
     case 'interview.reschedule_escalated':
     case 'candidate_email.failed':
     case 'candidate_email.sent_manually':

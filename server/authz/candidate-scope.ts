@@ -16,7 +16,10 @@ import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import type { VacancyApplicationState } from '../../lib/schemas/vacancy-application';
 import type { ParsedCandidateSearch } from '../../lib/candidate-search';
 import { containsPattern } from '../../lib/candidate-search';
-import { historyTypes } from '../../lib/candidate-history';
+import {
+  CLOSED_RESCHEDULE_OUTCOMES,
+  historyTypes,
+} from '../../lib/candidate-history';
 import type { DbExecutor } from '../db';
 import { application, candidate, entityEvent, vertical } from '../db/schema';
 import { NotFoundError } from '../http/errors';
@@ -545,6 +548,12 @@ export function candidateEventReadWhere(
       historyTypes('all', seesCandidatePool(ctx, visible)),
     ),
     eq(entityEvent.sensitivity, 'GENERAL'),
+    or(
+      ne(entityEvent.type, 'interview.reschedule_answered'),
+      inArray(sql`${entityEvent.payload}->>'outcome'`, [
+        ...CLOSED_RESCHEDULE_OUTCOMES,
+      ]),
+    ),
     or(
       ne(entityEvent.type, 'candidate.merged'),
       eq(entityEvent.candidateId, visible.id),

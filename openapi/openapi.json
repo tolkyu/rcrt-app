@@ -1433,6 +1433,31 @@
                 "description": "`null` for the system."
               },
               "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": { "type": "string", "enum": ["interview.updated"] },
+              "data": {
+                "type": "object",
+                "properties": { "timeChanged": { "type": "boolean" } },
+                "required": ["timeChanged"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
               "type": {
                 "type": "string",
                 "enum": ["interview.result_recorded"]
@@ -1730,8 +1755,8 @@
                   "application.owner_reassigned",
                   "application.handed_over",
                   "application.handover_revoked",
-                  "interview.updated",
                   "interview.reschedule_requested",
+                  "interview.reschedule_answered",
                   "interview.reschedule_escalated",
                   "candidate_email.failed",
                   "candidate_email.sent_manually"
@@ -8212,10 +8237,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated known action codes (maximum 43 before deduplication), ORed together. Cannot be combined with `action`."
+              "description": "Comma-separated known action codes (maximum 46 before deduplication), ORed together. Cannot be combined with `action`."
             },
             "required": false,
-            "description": "Comma-separated known action codes (maximum 43 before deduplication), ORed together. Cannot be combined with `action`.",
+            "description": "Comma-separated known action codes (maximum 46 before deduplication), ORed together. Cannot be combined with `action`.",
             "name": "actions",
             "in": "query"
           },
