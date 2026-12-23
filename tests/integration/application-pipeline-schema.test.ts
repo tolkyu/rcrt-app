@@ -28,6 +28,7 @@ const APPLICATION_UPDATE_COLUMNS = [
   'submitted_at',
 ];
 const ROLLBACK = [
+  'DROP TABLE app.reschedule_request, app.notification_delivery',
   'DROP TABLE app.interview',
   'DROP INDEX app.application_board_vertical_idx, app.application_board_owner_idx, app.application_board_sourcer_idx, app.application_board_team_lead_idx',
   `ALTER TABLE app.application DROP COLUMN tl_decided_by, DROP COLUMN tl_rejected_at,
@@ -417,7 +418,6 @@ describe('grants and row-level security [VIS-01, DG-17]', () => {
       'routed',
       'source_type',
       'vertical_id',
-      'vacancy_id',
       'created_at',
       'deleted_at',
     ])

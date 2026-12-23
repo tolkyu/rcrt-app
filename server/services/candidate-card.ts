@@ -21,7 +21,7 @@ import {
   seesCandidatePool,
 } from '../authz/candidate-scope';
 import { STAGES } from '../authz/types';
-import { addsApplicationsIn } from '../authz/vacancy-scope';
+import { addsApplicationsIn, vacancyReadWhere } from '../authz/vacancy-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
@@ -30,6 +30,7 @@ import { NotFoundError, ValidationError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import { logger } from '../observability/logger';
 import { candidateEventsQuery } from '../repositories/candidate-history';
+import { movedVacancyData } from './shared/moved-vacancy';
 import {
   candidateCardApplicationsQuery,
   type CardApplicationRow,
@@ -225,6 +226,10 @@ const teamLeadChanged = z.object({
   from: z.uuid().nullable(),
   to: z.uuid(),
 });
+const vacancyChanged = z.object({
+  fromVacancyId: z.uuid(),
+  toVacancyId: z.uuid(),
+});
 const flag = z.object({ flag: z.literal('FORMER_EMPLOYEE') });
 const fileKind = z.object({ kind: z.string().regex(/^[A-Z_]{1,30}$/) });
 
@@ -269,6 +274,14 @@ function presentEvent(
         type,
         ...(payloadData(teamLeadChanged, row).data
           ? { data: { from: row.teamLeadFrom, to: row.teamLeadTo } }
+          : {}),
+      };
+    case 'application.vacancy_changed':
+      return {
+        ...base,
+        type,
+        ...(payloadData(vacancyChanged, row).data
+          ? { data: movedVacancyData(row) }
           : {}),
       };
     case 'candidate.updated':
@@ -321,6 +334,7 @@ export async function getCandidateHistory(
   const rows = await candidateEventsQuery(ctx.db, {
     scope: candidateEventReadWhere(ctx.auth, visible),
     types,
+    vacancyReadable: vacancyReadWhere(ctx.auth),
     cursor,
     limit: CANDIDATE_HISTORY_PAGE_SIZE + 1,
   });

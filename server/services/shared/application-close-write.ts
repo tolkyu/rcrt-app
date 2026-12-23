@@ -7,15 +7,13 @@ import {
   closeApplicationRow,
   touchCandidateActivity,
 } from '../../repositories/application';
-import {
-  decrementStageCount,
-  incrementStageCount,
-} from '../../repositories/vacancy-stage-count';
+import { cancelOpenScreening } from '../../repositories/interview';
 
 export interface ApplicationClose {
   readonly id: string;
   readonly storedVersion: number;
   readonly expectedVersion: number;
+  readonly fromStage: 'NEW' | 'IN_WORK';
   readonly stage: 'REJECTED' | 'WITHDRAWN';
   readonly reasonCode: string | null;
   readonly comment: string | undefined;
@@ -30,6 +28,7 @@ export async function writeApplicationClose(
   const closed = await closeApplicationRow(tx, {
     id: close.id,
     expectedVersion: close.expectedVersion,
+    fromStage: close.fromStage,
     stage: close.stage,
     reasonCode: close.reasonCode,
     closedBy: ctx.auth.userId,
@@ -37,8 +36,11 @@ export async function writeApplicationClose(
   });
   if (!closed) throw new ConflictError('STALE_STATE');
   await touchCandidateActivity(tx, closed.candidateId, close.now);
-  await decrementStageCount(tx, closed.vacancyId, 'NEW');
-  await incrementStageCount(tx, closed.vacancyId, close.stage);
+  if (close.fromStage === 'IN_WORK')
+    await cancelOpenScreening(tx, {
+      applicationId: closed.id,
+      now: close.now,
+    });
   await appendEvent(tx, ctx, {
     type: 'application.stage_changed',
     subjectType: 'application',
@@ -48,7 +50,7 @@ export async function writeApplicationClose(
     candidateId: closed.candidateId,
     applicationId: closed.id,
     payload: {
-      from: 'NEW',
+      from: close.fromStage,
       to: close.stage,
       ...(close.reasonCode ? { reasonCode: close.reasonCode } : {}),
     },
@@ -65,7 +67,7 @@ export async function writeApplicationClose(
     entityType: 'application',
     entityId: closed.id,
     candidateId: closed.candidateId,
-    before: { stage: 'NEW', version: close.storedVersion },
+    before: { stage: close.fromStage, version: close.storedVersion },
     after: {
       stage: close.stage,
       version: closed.version,

@@ -8,18 +8,28 @@ import {
   entityEvent,
   entityEventPii,
   position,
+  vacancy,
 } from '../db/schema';
+
+export const movedVacancyNumber = (
+  scope: SQL,
+  key: 'fromVacancyId' | 'toVacancyId',
+) =>
+  sql<
+    string | null
+  >`case when ${entityEvent.type} = 'application.vacancy_changed' then (select ${vacancy.publicNo} from ${vacancy} where ${vacancy.id} = (${entityEvent.payload}->>${sql.raw(`'${key}'`)})::uuid and ${scope}) end`;
 
 export function vacancyHistoryQuery(
   db: DbExecutor,
   input: {
     readonly scope: SQL;
     readonly candidateReadable: SQL;
+    readonly vacancyReadable: SQL;
     readonly cursor: HistoryCursor | null;
     readonly limit: number;
   },
 ) {
-  const { scope, candidateReadable, cursor, limit } = input;
+  const { scope, candidateReadable, vacancyReadable, cursor, limit } = input;
   const named = sql`${candidate.deletedAt} is null and ${candidate.purgedAt} is null and ${candidate.mergedIntoId} is null and ${candidateReadable}`;
   const page = db
     .select({ eventId: sql<bigint>`${entityEvent.id}`.as('event_id') })
@@ -54,6 +64,8 @@ export function vacancyHistoryQuery(
       candidateName: sql<
         string | null
       >`case when ${named} then ${candidate.fullName} end`,
+      movedFrom: movedVacancyNumber(vacancyReadable, 'fromVacancyId'),
+      movedTo: movedVacancyNumber(vacancyReadable, 'toVacancyId'),
     })
     .from(page)
     .innerJoin(entityEvent, eq(entityEvent.id, page.eventId))

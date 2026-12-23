@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gt, gte, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { APPLICATION_STAGES } from '../../lib/candidate-options';
 import type { Stage } from '../authz/types';
 import type { DbExecutor } from '../db';
@@ -48,6 +48,37 @@ export async function moveStageCount(
     throw new Error('STAGE_COUNT_DRIFT');
   await decrementStageCount(db, vacancyId, from);
   await incrementStageCount(db, vacancyId, to);
+}
+
+export async function applyStageDeltas(
+  db: DbExecutor,
+  vacancyId: string,
+  deltas: readonly { readonly stage: Stage; readonly delta: number }[],
+) {
+  for (const { stage, delta } of deltas) {
+    if (delta > 0) {
+      await db
+        .insert(vacancyStageCount)
+        .values({ vacancyId, stage, count: delta })
+        .onConflictDoUpdate({
+          target: [vacancyStageCount.vacancyId, vacancyStageCount.stage],
+          set: { count: sql`${vacancyStageCount.count} + ${delta}` },
+        });
+      continue;
+    }
+    const rows = await db
+      .update(vacancyStageCount)
+      .set({ count: sql`${vacancyStageCount.count} + ${delta}` })
+      .where(
+        and(
+          eq(vacancyStageCount.vacancyId, vacancyId),
+          eq(vacancyStageCount.stage, stage),
+          gte(vacancyStageCount.count, -delta),
+        ),
+      )
+      .returning({ count: vacancyStageCount.count });
+    if (rows.length !== 1) throw new Error('STAGE_COUNT_DRIFT');
+  }
 }
 
 export async function recountStageCounts(db: DbExecutor) {

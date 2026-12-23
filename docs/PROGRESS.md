@@ -11,8 +11,14 @@
 ## Phase 3.1 merges - 2026-12-22
 
 - On `main`: S1-S7, S9, S11 and S13 (PR 90, 92-97). Still open: S8 card UI, S10 board UI, S12 «Мої задачі», S14, S15.
+- S14 «На іншу вакансію» is on `tolkyu/p3-s14-vacancy-move` (D199): server, dialog, histories, unit/integration tests, security and code review, `build`, `perf:size`, E2E `vacancy-delete*.spec.ts` (desktop and mobile) and the screenshots `303-*` are done. Gaps before merge: Newman runs only in GitHub CI; no successful move in Newman (ADR-024 §20).
 - Stories, UX spec and owner decisions D196 and D197 for part 3.1 are recorded.
 - `main` runs after PR 94 and PR 95 were red. PR 94: the vacancy history test changed the last two cursor characters to `AA`, which can decode to the same cursor; it now changes a middle character. PR 95: gitleaks found the fake S11 test key, now allowed by exact fingerprint. No product defect.
+
+## Phase 3.1 S10 board - 2026-12-22
+
+- `/candidates/board` (D138, UI-01, UI-05, UI-07); accepted deviations are in ADR-024 «S10 as built».
+- Gap for S15: the board P95 config `tests/perf/application-board.config.ts` is not part of CI; run it by hand.
 
 ## Phase 3.1 S8 card pipeline actions - 2026-12-22
 

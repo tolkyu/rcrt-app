@@ -1,6 +1,7 @@
 import type { createTranslator } from 'next-intl';
 import type messages from '../messages/uk.json';
 import type { CandidateHistoryEvent } from './schemas/candidate-card';
+import { vacancyMovedMessage } from './vacancy-moved-text';
 
 type Messages = typeof messages;
 type Translate = ReturnType<typeof createTranslator<Messages, 'candidates'>>;
@@ -95,6 +96,10 @@ export function describeHistoryEvent(
             to: event.data.to ?? t('history.events.userUnavailable'),
           })
         : t('history.events.teamLeadChangedBare');
+    case 'application.vacancy_changed': {
+      const { key, values } = vacancyMovedMessage(event.data);
+      return t(key, values);
+    }
     case 'application.handed_over':
       return t('history.events.handedOver');
     case 'application.handover_revoked':

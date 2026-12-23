@@ -7,6 +7,7 @@ import {
   isNotNull,
   isNull,
   ne,
+  notInArray,
   or,
   sql,
   type SQL,
@@ -14,6 +15,7 @@ import {
 import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import type { DbExecutor } from '../db';
 import { appUser, application, candidate, vacancy } from '../db/schema';
+import { addTargetColumns } from './application';
 
 const vacancyColumns = {
   id: vacancy.id,
@@ -24,6 +26,7 @@ const vacancyColumns = {
   teamLeadId: vacancy.teamLeadId,
   recruiterInitiated: vacancy.recruiterInitiated,
   openedAt: vacancy.openedAt,
+  positionId: vacancy.positionId,
 };
 
 export async function findVacancyForDelete(
@@ -72,19 +75,22 @@ export async function findMaxStageRank(db: DbExecutor, vacancyId: string) {
   return row?.rank ?? null;
 }
 
-const pastNew = or(
-  gt(application.maxStageReached, 1),
+const pastInWork = or(
+  gt(application.maxStageReached, 2),
   and(
     inArray(application.stage, [...ACTIVE_APPLICATION_STAGES]),
-    ne(application.stage, 'NEW'),
+    notInArray(application.stage, ['NEW', 'IN_WORK']),
   ),
 )!;
 
-export async function hasApplicationPastNew(db: DbExecutor, vacancyId: string) {
+export async function hasApplicationPastInWork(
+  db: DbExecutor,
+  vacancyId: string,
+) {
   const [row] = await db
     .select({ id: application.id })
     .from(application)
-    .where(and(liveInVacancy(vacancyId), pastNew))
+    .where(and(liveInVacancy(vacancyId), pastInWork))
     .limit(1);
   return row !== undefined;
 }
@@ -127,7 +133,9 @@ const retainedColumns = (access: DeleteAccess) => ({
   ownerId: application.ownerId,
   stage: application.stage,
   maxStageReached: application.maxStageReached,
-  pastNew: sql<boolean>`coalesce(${pastNew}, false)`,
+  positionId: application.positionId,
+  teamLeadId: application.teamLeadId,
+  pastInWork: sql<boolean>`coalesce(${pastInWork}, false)`,
   visible: sql<boolean>`coalesce(${access.read}, false) and exists (select 1 from ${candidate} where ${candidate.id} = ${application.candidateId} and ${access.candidateRead})`,
   decidable: sql<boolean>`coalesce(${access.write}, false)`,
 });
@@ -164,4 +172,48 @@ export async function readDeleteSnapshot(
       sql`${candidate.fullName} collate "uk-UA-x-icu"`,
       asc(application.id),
     );
+}
+
+export async function listMoveTargets(
+  db: DbExecutor,
+  input: {
+    readonly scope: SQL;
+    readonly sourceId: string;
+    readonly positionId: string;
+    readonly verticalId: string;
+  },
+) {
+  return db
+    .select({
+      ...addTargetColumns,
+      number: vacancy.publicNo,
+      title: vacancy.title,
+      teamLeadName: appUser.fullName,
+    })
+    .from(vacancy)
+    .leftJoin(appUser, eq(appUser.id, vacancy.teamLeadId))
+    .where(
+      and(
+        eq(vacancy.positionId, input.positionId),
+        eq(vacancy.verticalId, input.verticalId),
+        isNull(vacancy.deletedAt),
+        sql`${vacancy.status} = 'OPEN'`,
+        ne(vacancy.id, input.sourceId),
+        input.scope,
+      ),
+    )
+    .orderBy(asc(vacancy.publicNo));
+}
+
+export async function lockMoveTarget(
+  db: DbExecutor,
+  scope: SQL,
+  vacancyId: string,
+) {
+  const [row] = await db
+    .select({ ...addTargetColumns, deletedAt: vacancy.deletedAt })
+    .from(vacancy)
+    .where(and(eq(vacancy.id, vacancyId), scope))
+    .for('share');
+  return row ?? null;
 }

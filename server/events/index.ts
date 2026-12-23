@@ -124,6 +124,10 @@ export const EVENT_PAYLOADS = {
   'vacancy.team_lead_changed': z
     .object({ from: id, to: id.nullable(), by: id })
     .strict(),
+  'application.vacancy_changed': z
+    .object({ fromVacancyId: id, toVacancyId: id })
+    .strict()
+    .refine((value) => value.fromVacancyId !== value.toVacancyId),
   'application.team_lead_changed': z
     .object({ from: id.nullable(), to: id, by: id })
     .strict(),

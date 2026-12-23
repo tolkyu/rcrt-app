@@ -34,8 +34,19 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
         ['dashboard', 'kpi'],
       ],
     ],
-    ['vacancy', [['vacancy', ID], ['vacancies'], ['dashboard', 'kpi']]],
-    ['candidate', [['candidate', ID], ['candidates']]],
+    [
+      'vacancy',
+      [
+        ['vacancy', ID],
+        ['vacancies'],
+        ['dashboard', 'kpi'],
+        ['applications', 'board'],
+      ],
+    ],
+    [
+      'candidate',
+      [['candidate', ID], ['candidates'], ['applications', 'board']],
+    ],
     ['notification', []],
     ['unknown_entity', []],
   ])('maps %s to its cache keys', (entityType, expected) => {

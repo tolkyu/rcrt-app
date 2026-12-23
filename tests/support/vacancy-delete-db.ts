@@ -13,7 +13,7 @@ export interface DeleteCandidateSeed {
   readonly name: string;
   readonly owner: DeleteActor;
   readonly sourcer?: DeleteActor;
-  readonly stage?: 'NEW' | 'IN_WORK';
+  readonly stage?: 'NEW' | 'IN_WORK' | 'SUBMITTED_TO_TL';
 }
 
 export interface DeleteWorldSeed {
@@ -41,7 +41,7 @@ export function addDeleteCandidate(
   const applicationId = randomUUID();
   const ownerId = userId(owner);
   const sourcerId = userId(sourcer);
-  const rank = stage === 'NEW' ? 1 : 2;
+  const rank = { NEW: 1, IN_WORK: 2, SUBMITTED_TO_TL: 3 }[stage];
   return withOwner(async (sql) => {
     await sql`
       insert into app.candidate (
@@ -131,4 +131,19 @@ export const removeDeleteWorld = (world: DeleteWorld) =>
       update app.candidate
       set deleted_at = now(), deleted_by = created_by, delete_reason = 'E2E cleanup'
       where id in ${sql(world.candidateIds)} and deleted_at is null`;
+  });
+
+export const storedPlacement = (applicationIds: readonly string[]) =>
+  withOwner(async (sql) => {
+    const rows = await sql<
+      {
+        id: string;
+        vacancyId: string;
+        stage: string;
+        reason: string | null;
+      }[]
+    >`
+      select id, vacancy_id as "vacancyId", stage, closed_reason_code as reason
+      from app.application where id in ${sql([...applicationIds])}`;
+    return new Map(rows.map(({ id, ...row }) => [id, row]));
   });

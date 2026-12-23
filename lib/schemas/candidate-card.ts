@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { movedVacancyNumbersSchema } from './moved-vacancy';
 import {
   APPLICATION_ACTIONS,
   BLOCK_REASONS,
@@ -303,6 +304,11 @@ export const candidateHistoryEventSchema = z
       data: z
         .object({ from: z.string().nullable(), to: z.string().nullable() })
         .optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.literal('application.vacancy_changed'),
+      data: movedVacancyNumbersSchema.optional(),
     }),
     z.object({
       ...eventBase,

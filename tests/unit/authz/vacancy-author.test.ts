@@ -367,6 +367,7 @@ const VACANCY_TABLE_MODULES = [
   'server/repositories/vacancy-stage-count.ts',
   'server/repositories/open-work.ts',
   'server/repositories/vacancy.ts',
+  'server/repositories/vacancy-history.ts',
 ];
 const TABLE_IMPORT =
   /import\s*\{[^}]*(?:vacancy|vacancyRecruiter)[^}]*\}\s*from\s*'[^']*db\/schema'/;

@@ -1,0 +1,1 @@
+GRANT UPDATE ("vacancy_id") ON "app"."application" TO app_rw;

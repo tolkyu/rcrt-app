@@ -69,7 +69,7 @@ export async function findReadableCandidateVertical(
   return row?.verticalId ?? null;
 }
 
-const addTargetColumns = {
+export const addTargetColumns = {
   id: vacancy.id,
   verticalId: vacancy.verticalId,
   positionId: vacancy.positionId,
@@ -145,6 +145,45 @@ export async function findActiveInGroup(
   return row ?? null;
 }
 
+const asGroupConflict = (error: unknown) => {
+  const info = pgErrorInfo(error);
+  return info?.sqlState === '23505' &&
+    info.constraint === 'application_active_in_group_uq'
+    ? new ActiveApplicationInGroupError()
+    : error;
+};
+
+export async function moveApplicationRows(
+  db: DbExecutor,
+  move: {
+    readonly ids: readonly string[];
+    readonly vacancyId: string;
+    readonly teamLeadId: string | null;
+    readonly now: Date;
+  },
+) {
+  try {
+    return await db
+      .update(application)
+      .set({
+        vacancyId: move.vacancyId,
+        teamLeadId: move.teamLeadId,
+        lastActivityAt: move.now,
+        updatedAt: move.now,
+        version: sql`${application.version} + 1`,
+      })
+      .where(
+        and(
+          inArray(application.id, [...move.ids]),
+          isNull(application.deletedAt),
+        ),
+      )
+      .returning(applicationColumns);
+  } catch (error) {
+    throw asGroupConflict(error);
+  }
+}
+
 export async function insertApplication(
   db: DbExecutor,
   values: typeof application.$inferInsert,
@@ -156,13 +195,7 @@ export async function insertApplication(
       .returning(applicationColumns);
     return row!;
   } catch (error) {
-    const info = pgErrorInfo(error);
-    if (
-      info?.sqlState === '23505' &&
-      info.constraint === 'application_active_in_group_uq'
-    )
-      throw new ActiveApplicationInGroupError();
-    throw error;
+    throw asGroupConflict(error);
   }
 }
 
@@ -187,7 +220,7 @@ export async function findApplicationCreatedBy(
 
 export async function touchCandidateActivity(
   db: DbExecutor,
-  candidateId: string,
+  candidateId: string | readonly string[],
   at: Date,
 ) {
   await db
@@ -195,7 +228,12 @@ export async function touchCandidateActivity(
     .set({
       lastActivityAt: sql`greatest(${candidate.lastActivityAt}, ${at.toISOString()}::timestamptz)`,
     })
-    .where(eq(candidate.id, candidateId));
+    .where(
+      inArray(
+        candidate.id,
+        typeof candidateId === 'string' ? [candidateId] : [...candidateId],
+      ),
+    );
 }
 
 export async function lockCandidateRow(db: DbExecutor, candidateId: string) {
@@ -255,6 +293,7 @@ export async function closeApplicationRow(
   close: {
     readonly id: string;
     readonly expectedVersion: number;
+    readonly fromStage: 'NEW' | 'IN_WORK';
     readonly stage: 'REJECTED' | 'WITHDRAWN';
     readonly reasonCode: string | null;
     readonly closedBy: string;
@@ -266,6 +305,7 @@ export async function closeApplicationRow(
     .set({
       stage: close.stage,
       closedReasonCode: close.reasonCode,
+      closedFromStage: close.fromStage,
       closedAt: close.now,
       closedBy: close.closedBy,
       stageEnteredAt: close.now,
@@ -277,7 +317,7 @@ export async function closeApplicationRow(
       and(
         eq(application.id, close.id),
         eq(application.version, close.expectedVersion),
-        eq(application.stage, 'NEW'),
+        eq(application.stage, close.fromStage),
         isNull(application.deletedAt),
       ),
     )
