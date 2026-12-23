@@ -209,13 +209,13 @@ All have the candidate name as description. Confirm label = the button label tha
 
 ### 2.4 Errors
 
-| Code                                                                          | Text                                                                     |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `TL_NOT_ACCEPTED`                                                             | «Тімлід ще не прийняв кандидата.»                                        |
-| `INTERVIEW_NOT_HELD`                                                          | «Результат можна внести після початку співбесіди без відкритого запиту.» |
-| `TIME_IN_PAST`, `SLOT_IN_PAST`                                                | «Цей час уже минув.»                                                     |
-| `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`                                         | existing 3.1 texts                                                       |
-| `INTERVIEW_ALREADY_STARTED`, `INTERVIEW_NOT_STARTED`, `NO_RESCHEDULE_PENDING` | existing `stale` (reached only by a race)                                |
+| Code                                                                          | Text                                               |
+| ----------------------------------------------------------------------------- | -------------------------------------------------- |
+| `TL_NOT_ACCEPTED`                                                             | «Тімлід ще не прийняв кандидата.»                  |
+| `INTERVIEW_NOT_HELD`                                                          | «Результат можна внести після початку співбесіди.» |
+| `TIME_IN_PAST`, `SLOT_IN_PAST`                                                | «Цей час уже минув.»                               |
+| `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`                                         | existing 3.1 texts                                 |
+| `INTERVIEW_ALREADY_STARTED`, `INTERVIEW_NOT_STARTED`, `NO_RESCHEDULE_PENDING` | existing `stale` (reached only by a race)          |
 
 ## 3. Candidate email
 

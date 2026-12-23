@@ -164,7 +164,7 @@ As a **Team Lead in Гемблінг** I record «Пройдено» or «Не �
 - Given the start has passed, When «Пройдено» with feedback of 10–2000 characters, Then the application moves to «Поліграф», history shows «Співбесіду пройдено».
 - When «Не пройдено» with a reason («Співбесіду з тімлідом не пройдено» default, «Невідповідність зарплатних очікувань», «Інше») and feedback, which serves as the comment, Then «Відмова» at once, hand-over after 5 s with «Скасувати», history «Співбесіду не пройдено»; no routing until 3.3.
 - Given someone other than the application's TL records it, Then history shows «від імені тімліда» and the TL gets «Зафіксовано за вас» until the end of Kyiv day 3.
-- Given shorter or longer feedback → 400; before the start → 409 `INTERVIEW_NOT_HELD`, «Результат можна внести після початку співбесіди без відкритого запиту.» (approved text; see D202-7 on the request).
+- Given shorter or longer feedback → 400; before the start → 409 `INTERVIEW_NOT_HELD`, «Результат можна внести після початку співбесіди.» (D203-2).
 - Given `ON_HOLD`: «Пройдено» refused, «Не пройдено» allowed.
 - (negative) HR, Head HR, sourcer-only recruiter → 403; another Team Lead → 404; Finance → 404. The next Team Lead never reads reason or feedback.
 
@@ -324,5 +324,5 @@ D202 changes the slices must include:
 ## 6. Status
 
 - **Ready for design and build:** all stories.
-- **Open:** Q-248 only (text of the history row for an auto-closed request); Q-222…Q-247 are decided in D200 and D202.
+- **Open:** none; Q-222…Q-248 are decided in D200, D202 and D203.
 - **Needed from the owner later:** company name (configuration); domain and Resend account before launch.
