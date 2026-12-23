@@ -23,6 +23,7 @@ import { vacancyListWhere } from '../../server/authz/vacancy-scope';
 import type { UserId } from '../../server/authz/types';
 import * as schema from '../../server/db/schema';
 import { fixedClock } from '../../server/domain/clock';
+import { vacancyReadWhere } from '../../server/authz/vacancy-scope';
 import { candidateEventsQuery } from '../../server/repositories/candidate-history';
 import { trigramSchemaOf } from '../../server/repositories/trigram-schema';
 import { paletteVacanciesQuery } from '../../server/repositories/vacancy';
@@ -842,6 +843,7 @@ describe('C1-API-2 card and history at PERF-01 volume [ADR-021 gate: card < 100 
         ),
         events: await explain(
           candidateEventsQuery(ctx.db, {
+            vacancyReadable: vacancyReadWhere(ctx.auth),
             scope: candidateEventReadWhere(ctx.auth, visible),
             types: historyTypes('all', seesCandidatePool(ctx.auth, visible)),
             cursor: null,

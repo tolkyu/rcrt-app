@@ -3,6 +3,7 @@ import type { createTranslator } from 'next-intl';
 import type messages from '../messages/uk.json';
 import type { VacancyHistoryChange } from './schemas/vacancy-history';
 import type { VacancyHistoryEvent } from './schemas/vacancy-history-page';
+import { vacancyMovedMessage } from './vacancy-moved-text';
 
 type Messages = typeof messages;
 type Translate = ReturnType<typeof createTranslator<Messages, 'vacancies'>>;
@@ -234,6 +235,10 @@ export function describeVacancyHistoryEvent(
             })
           : t('history.events.stageChangedBare'),
       );
+    case 'application.vacancy_changed': {
+      const { key, values } = vacancyMovedMessage(event.data);
+      return only(t(key, values));
+    }
     case 'application.owner_reassigned':
       return only(t('history.events.ownerReassigned'));
     default: {

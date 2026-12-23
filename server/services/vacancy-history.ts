@@ -11,7 +11,7 @@ import {
   type VacancyHistoryEventType,
 } from '../../lib/vacancy-history-types';
 import { candidateRowReadWhere } from '../authz/candidate-scope';
-import { vacancyHistoryWhere } from '../authz/vacancy-scope';
+import { vacancyHistoryWhere, vacancyReadWhere } from '../authz/vacancy-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import { EVENT_PAYLOADS } from '../events';
@@ -27,6 +27,7 @@ import {
   openHistoryCursor,
   sealHistoryCursor,
 } from '../security/candidate-cursor';
+import { movedVacancyData } from './shared/moved-vacancy';
 import { readableVacancy } from './vacancy-application';
 
 interface Names {
@@ -191,6 +192,13 @@ function present(row: VacancyHistoryRow, names: Names): VacancyHistoryEvent {
         data: payload && { from: payload.from, to: payload.to },
       };
     }
+    case 'application.vacancy_changed':
+      return {
+        ...base,
+        type,
+        candidate,
+        data: payloadOf(row, type) && movedVacancyData(row),
+      };
     case 'application.owner_reassigned':
       return { ...base, type, candidate };
     default: {
@@ -216,6 +224,7 @@ export async function listVacancyHistoryPage(
   const rows = await vacancyHistoryQuery(ctx.db, {
     scope: vacancyHistoryWhere(ctx.auth, vacancy),
     candidateReadable: candidateRowReadWhere(ctx.auth),
+    vacancyReadable: vacancyReadWhere(ctx.auth),
     cursor,
     limit: VACANCY_HISTORY_PAGE_SIZE + 1,
   });

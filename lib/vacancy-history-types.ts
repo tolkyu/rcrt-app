@@ -16,6 +16,7 @@ export const APPLICATION_SUBJECT_EVENT_TYPES = [
   'application.created',
   'application.stage_changed',
   'application.owner_reassigned',
+  'application.vacancy_changed',
 ] as const;
 
 export const VACANCY_HISTORY_EVENT_TYPES = [

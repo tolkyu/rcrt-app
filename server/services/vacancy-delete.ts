@@ -247,7 +247,10 @@ async function writeMoves(
     readonly sourceId: string;
     readonly moves: readonly PlannedMove[];
     readonly targets: ReadonlyMap<string, MoveTarget>;
-    readonly previousTeamLeads: ReadonlyMap<string, string | null>;
+    readonly previous: ReadonlyMap<
+      string,
+      { readonly teamLeadId: string | null; readonly version: number }
+    >;
     readonly now: Date;
   },
 ) {
@@ -292,18 +295,38 @@ async function writeMoves(
           toVacancyId: targetVacancyId,
         },
       });
-      const previous = input.previousTeamLeads.get(row.id) ?? null;
-      if (teamLeadId && teamLeadId !== previous)
+      const before = input.previous.get(row.id)!;
+      if (teamLeadId && teamLeadId !== before.teamLeadId)
         await appendEvent(tx, ctx, {
           ...envelope,
           type: 'application.team_lead_changed',
-          payload: { from: previous, to: teamLeadId, by: ctx.auth.userId },
+          payload: {
+            from: before.teamLeadId,
+            to: teamLeadId,
+            by: ctx.auth.userId,
+          },
         });
       await emitChange(tx, ctx, {
         entityType: 'application',
         entityId: row.id,
         kind: 'vacancy_changed',
         topic: { verticalId: row.verticalId },
+      });
+      await writeAudit(tx, ctx, {
+        action: 'application.vacancy_changed',
+        entityType: 'application',
+        entityId: row.id,
+        candidateId: row.candidateId,
+        before: {
+          vacancyId: input.sourceId,
+          teamLeadId: before.teamLeadId,
+          version: before.version,
+        },
+        after: {
+          vacancyId: targetVacancyId,
+          teamLeadId,
+          version: row.version,
+        },
       });
     }
   }
@@ -457,9 +480,7 @@ export async function deleteVacancy(
       sourceId: id,
       moves: plan.moves,
       targets,
-      previousTeamLeads: new Map(
-        active.map((item) => [item.id, item.teamLeadId]),
-      ),
+      previous: new Map(active.map((item) => [item.id, item])),
       now,
     });
     for (const { vacancyId, deltas } of stageDeltas(id, plan))

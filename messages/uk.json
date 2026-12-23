@@ -856,7 +856,11 @@
         "applicationCreated": "Кандидата додано до вакансії",
         "stageChanged": "Етап змінено: {from} → {to}",
         "stageChangedBare": "Етап кандидатури змінено",
-        "ownerReassigned": "Змінено відповідального за кандидатуру"
+        "ownerReassigned": "Змінено відповідального за кандидатуру",
+        "vacancyMoved": "Переведено з вакансії {from} на вакансію {to}",
+        "vacancyMovedFrom": "Переведено з вакансії {from}",
+        "vacancyMovedTo": "Переведено на вакансію {to}",
+        "vacancyMovedBare": "Переведено на іншу вакансію"
       }
     },
     "actions": {
@@ -1844,7 +1848,8 @@
           "stage_changed": "Змінено етап кандидатури",
           "owner_reassigned": "Змінено відповідального за кандидатуру",
           "team_lead_changed": "Змінено тімліда кандидатури",
-          "tl_accepted": "Рішення тімліда: прийнято"
+          "tl_accepted": "Рішення тімліда: прийнято",
+          "vacancy_changed": "Кандидатуру переведено на іншу вакансію"
         },
         "candidate": {
           "deleted": "Видалено кандидата",
@@ -2237,6 +2242,10 @@
         "photoSet": "Оновлено фото кандидата",
         "photoRemoved": "Видалено фото кандидата",
         "ownerReassigned": "Змінено відповідального за кандидатуру",
+        "vacancyMoved": "Переведено з вакансії {from} на вакансію {to}",
+        "vacancyMovedFrom": "Переведено з вакансії {from}",
+        "vacancyMovedTo": "Переведено на вакансію {to}",
+        "vacancyMovedBare": "Переведено на іншу вакансію",
         "unknown": "Подія кандидата"
       }
     },
