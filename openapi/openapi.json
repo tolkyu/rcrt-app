@@ -1458,6 +1458,45 @@
                 "description": "`null` for the system."
               },
               "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": {
+                "type": "string",
+                "enum": ["application.vacancy_changed"]
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": ["string", "null"],
+                    "pattern": "^V-\\d{4,19}$"
+                  },
+                  "to": {
+                    "type": ["string", "null"],
+                    "pattern": "^V-\\d{4,19}$"
+                  }
+                },
+                "required": ["from", "to"],
+                "additionalProperties": false,
+                "description": "Numbers of the old and the new vacancy; null when the reader may not read that vacancy. Never ids or titles."
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
               "type": { "type": "string", "enum": ["candidate.updated"] },
               "data": {
                 "type": "object",
@@ -4006,13 +4045,37 @@
               "required": ["id", "version", "candidate", "owner", "decidable"],
               "additionalProperties": false
             }
+          },
+          "moveTargets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "number": { "type": "string", "pattern": "^V-\\d{4,19}$" },
+                "title": { "type": "string" },
+                "teamLead": {
+                  "type": ["object", "null"],
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "fullName": { "type": "string" }
+                  },
+                  "required": ["id", "fullName"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["id", "number", "title", "teamLead"],
+              "additionalProperties": false
+            },
+            "description": "OPEN vacancies of the same position and vertical that the caller may add candidates to, ordered by number. Empty when there is none or the vacancy has no position."
           }
         },
         "required": [
           "vacancyVersion",
           "baseline",
           "rejectionReasons",
-          "applications"
+          "applications",
+          "moveTargets"
         ],
         "additionalProperties": false
       },
@@ -4103,9 +4166,18 @@
             },
             "required": ["action", "reasonCode"],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": { "type": "string", "enum": ["MOVE"] },
+              "targetVacancyId": { "type": "string", "format": "uuid" }
+            },
+            "required": ["action", "targetVacancyId"],
+            "additionalProperties": false
           }
         ],
-        "description": "POOL closes the application with the system reason «Вакансію видалено» so the candidate returns to the talent pool; REJECT closes it with an offered rejection reason (T23)."
+        "description": "POOL closes the application with the system reason «Вакансію видалено» so the candidate returns to the talent pool; REJECT closes it with an offered rejection reason (T23); MOVE keeps the stage and moves it to another OPEN vacancy of the same position and vertical."
       },
       "PublishedVacancyUpdated": {
         "type": "object",
@@ -4725,6 +4797,53 @@
                   }
                 },
                 "required": ["from", "to"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type", "candidate"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": {
+                "type": "string",
+                "enum": ["application.vacancy_changed"]
+              },
+              "candidate": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "applicationId": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" }
+                },
+                "required": ["id", "applicationId", "fullName"],
+                "description": "Null when the candidate is removed, merged away or not readable by the caller."
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": ["string", "null"],
+                    "pattern": "^V-\\d{4,19}$"
+                  },
+                  "to": {
+                    "type": ["string", "null"],
+                    "pattern": "^V-\\d{4,19}$"
+                  }
+                },
+                "required": ["from", "to"],
+                "additionalProperties": false,
+                "description": "Numbers of the old and the new vacancy; null when the reader may not read that vacancy. Never ids or titles."
               }
             },
             "required": ["id", "occurredAt", "actor", "type", "candidate"]
@@ -7934,10 +8053,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated known action codes (maximum 38 before deduplication), ORed together. Cannot be combined with `action`."
+              "description": "Comma-separated known action codes (maximum 39 before deduplication), ORed together. Cannot be combined with `action`."
             },
             "required": false,
-            "description": "Comma-separated known action codes (maximum 38 before deduplication), ORed together. Cannot be combined with `action`.",
+            "description": "Comma-separated known action codes (maximum 39 before deduplication), ORed together. Cannot be combined with `action`.",
             "name": "actions",
             "in": "query"
           },
@@ -13858,7 +13977,7 @@
     "/vacancies/{vacancyId}/delete-preview": {
       "get": {
         "operationId": "previewVacancyDelete",
-        "summary": "List what the delete dialog shows for a published vacancy (ARCH-03, D152): the `NEW` applications the caller can read, each with its stored version and `decidable` (true for an application the caller may close: all in the vertical for Admin and Head Recruiter, only owned ones for a Recruiter). The answer also has an opaque `baseline` of every application of the vacancy; the delete must send it back (D164). Applications the caller cannot read are never listed, counted or hinted at (VIS-02). 403 without the grant or, for a Recruiter, on a vacancy they did not initiate or one with an application that ever went past `NEW`; 404 for a vacancy the caller cannot read; 409 `VACANCY_HAS_ACTIVE_APPLICATIONS` when any application ever went past `NEW`, also a closed one (D163), `VACANCY_IS_DRAFT` for a draft (use `DELETE /vacancies/{vacancyId}`)",
+        "summary": "List what the delete dialog shows for a published vacancy (ARCH-03, D152): the `NEW` and `IN_WORK` applications the caller can read, each with its stored version and `decidable` (true for an application the caller may close: all in the vertical for Admin and Head Recruiter, only owned ones for a Recruiter). The answer also has an opaque `baseline` of every application of the vacancy, and `moveTargets`; the delete must send it back (D164). Applications the caller cannot read are never listed, counted or hinted at (VIS-02). 403 without the grant or, for a Recruiter, on a vacancy they did not initiate or one with an application that ever went past `NEW`; 404 for a vacancy the caller cannot read; 409 `VACANCY_HAS_ACTIVE_APPLICATIONS` when any application ever went past `IN_WORK`, also a closed one (D163), `VACANCY_IS_DRAFT` for a draft (use `DELETE /vacancies/{vacancyId}`)",
         "tags": ["Vacancies"],
         "parameters": [
           {
@@ -13933,7 +14052,7 @@
     "/vacancies/{vacancyId}/delete": {
       "post": {
         "operationId": "deleteVacancy",
-        "summary": "Soft-delete a published vacancy and resolve its `NEW` applications in one transaction (ARCH-03, D13, D152). `applications` carries one decision for every listed application the caller may decide: `POOL` (closes it as `REJECTED` with the system reason `VACANCY_DELETED` «Вакансію видалено», so the candidate returns to the talent pool) or `REJECT` with an offered reason (T23). `readOnlyApplications` echoes the listed ones the caller may not decide (readable but not owned by a Recruiter); they go to the pool, and so do the ones the caller cannot read. `baseline` is the value from the delete preview and covers every application of the vacancy, also closed and unreadable ones (D164). Locks the candidates of all of them, then the vacancy, then the applications. Writes `application.stage_changed` and an audit row per application, decrements the `NEW` counters, then `vacancy.deleted` and one audit row. Afterwards the vacancy is 404 for everyone and its number is not reused. 400 `unknown_reason`/`required` at `body.applications.N.decision`; 403 without the grant, for a Recruiter on a vacancy he did not initiate or with an application that ever went past `NEW`, or for `REJECT` without the reject grant; 404 for a vacancy the caller cannot read; 409 `STALE_STATE` (the vacancy version changed, or any application of the vacancy appeared, changed or disappeared after the preview, also one the caller cannot read; the answer names nothing), `VACANCY_HAS_ACTIVE_APPLICATIONS` (any application that ever went past `NEW`, also a closed one, D163), `VACANCY_IS_DRAFT`, `IDEMPOTENCY_KEY_REUSED`; 429 after 30 writes per user per minute. A replay answers 200 with the stored result",
+        "summary": "Soft-delete a published vacancy and resolve its `NEW` and `IN_WORK` applications in one transaction (ARCH-03, D13, D152). `applications` carries one decision for every listed application the caller may decide: `POOL` (closes it as `REJECTED` with the system reason `VACANCY_DELETED` «Вакансію видалено», so the candidate returns to the talent pool) `REJECT` with an offered reason (T23), or `MOVE` with `targetVacancyId` (another OPEN vacancy of the same position and vertical the caller may add candidates to; stage, owner and screening are kept, the Team Lead becomes the one of the target). `readOnlyApplications` echoes the listed ones the caller may not decide (readable but not owned by a Recruiter); they go to the pool, and so do the ones the caller cannot read. `baseline` is the value from the delete preview and covers every application of the vacancy, also closed and unreadable ones (D164). Locks the candidates of all of them, then the vacancy, then the applications. Writes `application.stage_changed` and an audit row per application, cancels an open screening of a closed `IN_WORK` application, writes `application.vacancy_changed` per moved one, updates the stage counters of both vacancies, then `vacancy.deleted` and one audit row. Afterwards the vacancy is 404 for everyone and its number is not reused. 400 `unknown_reason`/`required`/`unknown_vacancy`/`invalid_target` at `body.applications.N.decision`; 403 without the grant, for a Recruiter on a vacancy he did not initiate or with an application that ever went past `NEW`, for a `MOVE` to a vacancy the caller may not add to, or for `REJECT` without the reject grant; 404 for a vacancy the caller cannot read; 409 `STALE_STATE` (the vacancy version changed, or any application of the vacancy appeared, changed or disappeared after the preview, also one the caller cannot read; the answer names nothing), `VACANCY_HAS_ACTIVE_APPLICATIONS` (any application that ever went past `IN_WORK`, also a closed one, D163, D196), `VACANCY_NOT_OPEN` (a move target is not OPEN or was deleted), `ACTIVE_APPLICATION_IN_GROUP`, `VACANCY_DELETE_TOO_MANY` (more than 500 active applications), `VACANCY_IS_DRAFT`, `IDEMPOTENCY_KEY_REUSED`; 429 after 30 writes per user per minute. A replay answers 200 with the stored result",
         "tags": ["Vacancies"],
         "parameters": [
           {

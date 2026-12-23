@@ -5109,8 +5109,8 @@
   },
   {
     "operation": "deleteVacancy",
-    "name": "a decision action outside the contract is refused",
-    "as": "head_recruiter_gambling",
+    "name": "a MOVE decision without a target is refused",
+    "as": "admin",
     "params": {
       "vacancyId": "{{vacancy_gambling_id}}"
     },
@@ -5246,6 +5246,20 @@
       "Idempotency-Key": "newman-delete-vacancy-stale-{{vacancy_run}}"
     },
     "body": "{\"expectedVersion\":{{vacancy_delete_version}},\"baseline\":\"newman\",\"applications\":[],\"readOnlyApplications\":[]}",
+    "status": 409,
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "deleteVacancy",
+    "name": "a move decision for an application the preview did not list is stale",
+    "as": "admin",
+    "params": {
+      "vacancyId": "{{vacancy_delete_id}}"
+    },
+    "headers": {
+      "Idempotency-Key": "newman-delete-vacancy-move-stale-{{vacancy_run}}"
+    },
+    "body": "{\"expectedVersion\":{{vacancy_delete_version}},\"baseline\":\"{{vacancy_delete_baseline}}\",\"applications\":[{\"applicationId\":\"00000000-0000-4000-8000-00000000a001\",\"expectedVersion\":1,\"decision\":{\"action\":\"MOVE\",\"targetVacancyId\":\"00000000-0000-4000-8000-00000000a002\"}}],\"readOnlyApplications\":[]}",
     "status": 409,
     "code": "STALE_STATE"
   },
