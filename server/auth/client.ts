@@ -1,5 +1,6 @@
 import 'server-only';
 import { createServerClient } from '@supabase/ssr';
+import { logger } from '../observability/logger';
 import { authFailure, type AuthResult } from './auth-failure';
 import type { AuthCookieStore } from './cookies';
 import { supabaseAuthConfig } from './config';
@@ -39,6 +40,10 @@ export function createAuthClient(cookies: AuthCookieStore): AuthClient {
     },
     cookieOptions: { httpOnly: true, sameSite: 'lax', path: '/' },
     auth: { flowType: 'pkce', detectSessionInUrl: false },
+    global: {
+      fetch: (input, init) =>
+        fetch(input, { ...init, signal: AbortSignal.timeout(10_000) }),
+    },
   });
   return {
     async verifyMagicLink(tokenHash) {
@@ -112,8 +117,18 @@ export function createAuthClient(cookies: AuthCookieStore): AuthClient {
       };
     },
     async verifyTotp(factorId, code) {
-      const { data, error } = await client.auth.mfa.challengeAndVerify({
+      let challenge = await client.auth.mfa.challenge({ factorId });
+      if (challenge.error?.name === 'AuthRetryableFetchError') {
+        logger.warn(
+          { status: challenge.error.status },
+          'auth challenge retried',
+        );
+        challenge = await client.auth.mfa.challenge({ factorId });
+      }
+      if (challenge.error) return authFailure(challenge.error);
+      const { data, error } = await client.auth.mfa.verify({
         factorId,
+        challengeId: challenge.data.id,
         code,
       });
       if (error) return authFailure(error);

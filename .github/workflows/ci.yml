@@ -155,7 +155,7 @@ jobs:
         run: >-
           docker ps --filter name=supabase_auth_ --format '{{.Names}}' |
           xargs -r -n1 docker logs 2>&1 |
-          jq -Rrc 'fromjson? | select((.status // 0) >= 400) | {time, method, status, error_code, route: ((.path // "") | gsub("[0-9a-fA-F-]{36}"; "ID"))}' |
+          jq -Rrc 'fromjson? | select((.status // 0) >= 400) | {time, method, status, error_code, server_error: (if .status >= 500 then ((.error // .msg // "") | tostring | gsub("[0-9a-fA-F-]{36}"; "ID") | .[0:300]) else null end), route: ((.path // "") | gsub("[0-9a-fA-F-]{36}"; "ID"))}' |
           tail -n 40
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
