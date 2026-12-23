@@ -342,6 +342,7 @@ erDiagram
     app_user |o--o{ audit_log : "actor"
     app_user ||--o{ notification : "recipient"
     notification |o--o{ notification_delivery : "external channels"
+    application ||--o{ notification_delivery : "candidate emails"
     app_user ||--o{ notification_pref : "overrides"
     vertical |o--o{ change_feed : "topic vertical"
     candidate ||--o{ purge_log : "purged stub"
@@ -822,10 +823,12 @@ NN = NOT NULL. Defaults left blank = none.
 | interviewer_id              | uuid        | null |                   | FK; NN for `TL_INTERVIEW`                                                                                                                                                               |
 | result                      | text        | null |                   | `PASS`, `REJECT`; `result_recorded_by` uuid null FK (differs from the interviewer ⇒ recorded on behalf, D178)                                                                           |
 | completed_at / cancelled_at | timestamptz | null |                   |                                                                                                                                                                                         |
+| schedule_revision           | integer     | NN   | 1                 | CHECK `> 0`; +1 only on a change of time or link and on restore (ADR-025)                                                                                                               |
 | [ts], [by]                  |             |      |                   |                                                                                                                                                                                         |
 
 - CHECK `result IS NULL OR (kind = 'TL_INTERVIEW' AND status = 'COMPLETED')`; `status = 'COMPLETED' ⇒ completed_at`. **No free-text columns**: screening notes, TL summary and feedback go to `entity_event_pii` (state machine §2), so purge covers them (T-D11). CHECK `kind = 'SCREENING' OR meet_url IS NOT NULL` and `status <> 'COMPLETED' OR meet_url IS NOT NULL`.
 - Partial UQ: one open interview per application (N08).
+- CHECK `interview_tl_result_chk`: a completed `TL_INTERVIEW` has a result. Index `(scheduled_at, id) WHERE status <> 'CANCELLED'` (calendar).
 
 #### `reschedule_request`
 
@@ -843,6 +846,8 @@ NN = NOT NULL. Defaults left blank = none.
 | [ts]                      |                    |      |                     |                                                             |
 
 - Partial UQ `(interview_id) WHERE status IN ('PENDING_RECRUITER','PENDING_TL')`. Comments → `entity_event_pii`.
+- `closed_reason` text null: `SUPERSEDED`, `TIME_CHANGED`, `NO_SHOW`, `CLOSED`; set exactly when `status = 'CANCELLED'`. FKs RESTRICT.
+- Indexes: `(application_id)` pending, `(application_id, created_at)`. `app_rw`: SELECT, INSERT, UPDATE of `status, counter_slots, confirmed_slot_at, answered_by, answered_at, closed_reason, updated_at`.
 
 #### `polygraph` (one row per attempt, owner 2026-10-31)
 
@@ -1143,25 +1148,31 @@ NN = NOT NULL. Defaults left blank = none.
 
 #### `notification_delivery` (outbox)
 
-| Column                                     | Type        | Null | Default           | Notes                                                                                 |
-| ------------------------------------------ | ----------- | ---- | ----------------- | ------------------------------------------------------------------------------------- |
-| id                                         | uuid        | NN   | gen_random_uuid() |                                                                                       |
-| notification_id                            | uuid        | null |                   | FK (null for candidate emails)                                                        |
-| type                                       | text        | NN   |                   |                                                                                       |
-| channel                                    | text        | NN   |                   |                                                                                       |
-| recipient_kind                             | text        | NN   |                   | `USER`, `CANDIDATE`                                                                   |
-| recipient_user_id / recipient_candidate_id | uuid        | null |                   | exactly one per kind; the candidate address is resolved at send time and never stored |
-| entity_type / entity_id                    | text / uuid | NN   |                   |                                                                                       |
-| params                                     | jsonb       | NN   | '{}'              |                                                                                       |
-| status                                     | text        | NN   | 'PENDING'         | `PENDING`, `RETRY`, `SENT`, `DELIVERED`, `FAILED`, `BOUNCED`, `CANCELLED`             |
-| attempts                                   | smallint    | NN   | 0                 | CHECK 0..8                                                                            |
-| next_attempt_at                            | timestamptz | null |                   | NN when `PENDING`/`RETRY`                                                             |
-| provider_message_id                        | text        | null |                   | UQ, Resend webhook lookup (`svix-id` dedupe is in the handler, DG-04)                 |
-| last_error_code                            | text        | null |                   |                                                                                       |
-| dedupe_key                                 | text        | null |                   | UQ                                                                                    |
-| created_at, sent_at, updated_at            |             |      |                   |                                                                                       |
+| Column                                     | Type        | Null      | Default           | Notes                                                                                                                    |
+| ------------------------------------------ | ----------- | --------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| id                                         | uuid        | NN        | gen_random_uuid() |                                                                                                                          |
+| type                                       | text        | NN        |                   |                                                                                                                          |
+| channel                                    | text        | NN        | 'EMAIL'           | no value CHECK (pluggable)                                                                                               |
+| recipient_kind                             | text        | NN        |                   | `USER`, `CANDIDATE`                                                                                                      |
+| recipient_user_id / recipient_candidate_id | uuid        | null      |                   | exactly one per kind; address, name and text are resolved at send time and never stored                                  |
+| entity_type / entity_id                    | text / uuid | NN        |                   |                                                                                                                          |
+| application_id                             | uuid        | NN        |                   | FK                                                                                                                       |
+| revision                                   | integer     | NN        |                   | `interview.schedule_revision` the letter was built for                                                                   |
+| params                                     | jsonb       | NN        | '{}'              | ids and enums only                                                                                                       |
+| status                                     | text        | NN        | 'PENDING'         | `PENDING`, `RETRY`, `SENT`, `DELIVERED`, `BOUNCED`, `FAILED`, `CANCELLED`, `SKIPPED`, `MANUAL_REQUIRED`, `SENT_MANUALLY` |
+| reason_code / last_error_code              | text        | null      |                   | codes only                                                                                                               |
+| attempts                                   | smallint    | NN        | 0                 | CHECK 0..8                                                                                                               |
+| next_attempt_at                            | timestamptz | null      |                   | set exactly when `PENDING`/`RETRY`                                                                                       |
+| provider_message_id                        | text        | null      |                   | UQ where not null                                                                                                        |
+| dedupe_key                                 | text        | NN        |                   | UQ                                                                                                                       |
+| manual_sent_on / manual_by                 | date / uuid | null      |                   | both set exactly when `SENT_MANUALLY`                                                                                    |
+| created_at, updated_at / sent_at           | timestamptz | NN / null | now() / none      |                                                                                                                          |
 
-- CHECK `notification_delivery_recipient_chk` (kind ↔ id columns).
+- CHECK `delivery_recipient_chk`, `delivery_due_chk`, `delivery_manual_chk`, `delivery_attempts_chk`, `delivery_status_chk`. FKs RESTRICT.
+- Indexes: `(next_attempt_at)` and `(recipient_candidate_id)` for `PENDING`/`RETRY`; `(application_id, created_at DESC)`.
+- `app_rw`: SELECT, INSERT, UPDATE of `status, reason_code, attempts, next_attempt_at, provider_message_id, last_error_code, manual_sent_on, manual_by, sent_at, recipient_candidate_id, updated_at`; no DELETE.
+- No soft delete: rows follow the application. Candidate merge repoints `recipient_candidate_id`, candidate delete cancels due rows (both in slice W1). Purge keeps the rows: they hold no PII and point at the candidate stub.
+- The in-app `notification_id` link arrives with the `notification` table (Phase 5).
 
 #### `change_feed` (ADR-007, DG-11)
 
