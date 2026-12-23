@@ -509,7 +509,7 @@ One transaction, in this order:
 Consistent with transitions and the finalizer (candidate → vacancy → application) and with S13 (vacancy → applications, no candidate lock). A transition that waited on us sees a new `version`/`vacancy_id` → 409 `STALE_STATE`. An add-to-vacancy on the source waits; one already committed fails the baseline.
 
 - Replay: same key and body → 200 `{id}`, no second write; other body → 409 `IDEMPOTENCY_KEY_REUSED`.
-- Bound: the body arrays have no maximum today. Recommended: at most 500 active applications per delete (**OQ-4**). Application and candidate rows are updated set-based per target; events, change feed and audit stay one per application. Estimate, not measured: about 5 s at 500; the delete route sets no `maxDuration` today.
+- Bound: at most 500 active applications per delete (OQ-4, D199); a longer `applications` list is refused before the reason checks and locks. Moves are set-based per target (application and candidate rows); closes (pool, reject) are written row by row; events, change feed and audit stay one per application. Measured locally at 500: move 1.2–2.1 s, pool close 2.9–3.8 s, about 4.8 s for both in a loaded parallel run. The delete route sets no `maxDuration`; closes are not batched for now.
 
 ### 19.6 API, change feed, audit
 
