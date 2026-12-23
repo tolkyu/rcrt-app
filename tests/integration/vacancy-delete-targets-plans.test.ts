@@ -13,6 +13,13 @@ import {
 import { listMoveTargets } from '../../server/repositories/vacancy-delete';
 import { createTemporaryDatabase } from './temporary-database';
 
+interface PlanNode {
+  'Node Type': string;
+  'Index Name'?: string;
+  'Relation Name'?: string;
+  Plans?: PlanNode[];
+}
+
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
 
 beforeAll(async () => {
@@ -57,10 +64,21 @@ describe('move targets plan at PERF-01 volume [ARCH-03, ADR-024 §19.6]', () => 
       `explain (analyze, format json) ${query}`,
       params as ParameterOrJSON<never>[],
     );
-    const plan = JSON.stringify(rows[0]!['QUERY PLAN']);
-    expect(plan).toContain('vacancy_position_open_idx');
-    expect(plan).not.toContain(
-      '"Node Type":"Seq Scan","Parallel Aware":false,"Async Capable":false,"Relation Name":"vacancy"',
+    const nodes: PlanNode[] = [];
+    const walk = (node: PlanNode) => {
+      nodes.push(node);
+      node.Plans?.forEach(walk);
+    };
+    walk((rows[0]!['QUERY PLAN'] as { Plan: PlanNode }[])[0]!.Plan);
+    expect(nodes.map((node) => node['Index Name'])).toContain(
+      'vacancy_position_open_idx',
     );
+    expect(
+      nodes.filter(
+        (node) =>
+          node['Node Type'] === 'Seq Scan' &&
+          node['Relation Name'] === 'vacancy',
+      ),
+    ).toEqual([]);
   });
 });

@@ -53,7 +53,8 @@ type Decision =
     : never;
 
 async function addUser(
-  role: 'ADMIN' | 'HEAD_RECRUITER' | 'RECRUITER' | 'TEAM_LEAD',
+  role:
+    'ADMIN' | 'HEAD_RECRUITER' | 'RECRUITER' | 'TEAM_LEAD' | 'HEAD_HR' | 'HR',
   verticalId: string | null,
 ) {
   const id = randomUUID();
@@ -684,6 +685,167 @@ describe('moving applications on vacancy delete [STORY-ARCH-03-2, D152, D194 Q10
   });
 });
 
+describe('targets and history outside the reader’s scope [ADR-024 §19.1, §19.2]', () => {
+  async function recruiterSetup() {
+    const context = await setup();
+    const { world, source } = context;
+    await add(world, source);
+    await adminDb
+      .update(schema.vacancy)
+      .set({ createdBy: world.recruiterId })
+      .where(eq(schema.vacancy.id, source));
+    await adminDb.insert(schema.vacancyRecruiter).values({
+      vacancyId: source,
+      userId: world.recruiterId,
+      assignedBy: world.headId,
+    });
+    const recruiter = await signIn(provider, world.recruiterId);
+    return { ...context, recruiter };
+  }
+
+  it('answers an unreadable vacancy and a foreign draft exactly like an unknown id', async () => {
+    const { world, source, recruiter } = await recruiterSetup();
+    const colleague = await addUser('RECRUITER', world.verticalId);
+    const unreadable = await world.addVacancy();
+    await adminDb.insert(schema.vacancyRecruiter).values({
+      vacancyId: unreadable,
+      userId: colleague,
+      assignedBy: world.headId,
+    });
+    const draft = randomUUID();
+    await adminDb.insert(schema.vacancy).values({
+      id: draft,
+      title: 'Чужа чернетка',
+      verticalId: world.verticalId,
+      positionId: world.positionId,
+      createdBy: colleague,
+      recruiterInitiated: true,
+      status: 'DRAFT',
+    });
+    const before = await snapshot([source, unreadable, draft]);
+    const answers = [];
+    for (const chosen of [randomUUID(), unreadable, draft]) {
+      const body = await bodyFor(recruiter, source, () => move(chosen));
+      const error = await remove(recruiter, source, body).catch(
+        (thrown: unknown) => thrown,
+      );
+      expect(error).toMatchObject({ status: 400 });
+      answers.push((error as { errors: unknown }).errors);
+    }
+    expect(answers[0]).toEqual([
+      {
+        path: 'body.applications.0.decision.targetVacancyId',
+        code: 'unknown_vacancy',
+      },
+    ]);
+    expect(answers[1]).toEqual(answers[0]);
+    expect(answers[2]).toEqual(answers[0]);
+    expect(await snapshot([source, unreadable, draft])).toEqual(before);
+  });
+
+  it('never offers another position, another vertical or a deleted vacancy', async () => {
+    const { world, head, source, target } = await setup();
+    const otherPosition = await world.addVacancy();
+    const deleted = await world.addVacancy();
+    const foreign = await (await committedWorld()).addVacancy();
+    const positionId = randomUUID();
+    await adminDb.insert(schema.position).values({
+      id: positionId,
+      verticalId: world.verticalId,
+      name: `Дизайнер ${positionId}`,
+      nameKey: `designer-${positionId}`,
+      createdBy: world.headId,
+    });
+    await adminDb
+      .update(schema.vacancy)
+      .set({ positionId })
+      .where(eq(schema.vacancy.id, otherPosition));
+    await adminDb
+      .update(schema.vacancy)
+      .set({
+        deletedAt: now,
+        deletedBy: world.headId,
+        deleteReason: 'vacancy_deleted',
+      })
+      .where(eq(schema.vacancy.id, deleted));
+    const admin = await signIn(provider, await addUser('ADMIN', null), 'aal2');
+    for (const actor of [head, admin]) {
+      const { moveTargets } = await previewVacancyDelete(actor(), source);
+      const offered = moveTargets.map(({ id }) => id);
+      expect(offered).toContain(target);
+      for (const hidden of [otherPosition, deleted, foreign, source])
+        expect(offered).not.toContain(hidden);
+    }
+  });
+
+  it('gives a reader of neither vacancy of a move no number at all', async () => {
+    const { world, head, source, target } = await setup();
+    const colleague = await addUser('RECRUITER', world.verticalId);
+    const third = await world.addVacancy();
+    await adminDb.insert(schema.vacancyRecruiter).values(
+      [source, target].map((vacancyId) => ({
+        vacancyId,
+        userId: colleague,
+        assignedBy: world.headId,
+      })),
+    );
+    const app = await add(world, source);
+    await remove(head, source, await bodyFor(head, source, () => move(target)));
+    await remove(head, target, await bodyFor(head, target, () => move(third)));
+    const viewer = await signIn(provider, world.recruiterId);
+    const page = await getCandidateHistory(viewer(), app.candidateId, {
+      filter: 'stages',
+    });
+    const moves = page.items.filter(
+      ({ type }) => type === 'application.vacancy_changed',
+    );
+    expect(moves).toHaveLength(2);
+    expect(moves).toContainEqual(
+      expect.objectContaining({ data: { from: null, to: null } }),
+    );
+    expect(JSON.stringify(moves)).not.toContain(source);
+  });
+
+  it.each(['HEAD_HR', 'HR'] as const)(
+    'gives %s the numbers of the vacancies of the vertical and nothing else',
+    async (role) => {
+      const { world, head, source, target } = await setup();
+      const app = await add(world, source);
+      await remove(
+        head,
+        source,
+        await bodyFor(head, source, () => move(target)),
+      );
+      await adminDb
+        .update(schema.application)
+        .set({ stage: 'POLYGRAPH', maxStageReached: 5 })
+        .where(eq(schema.application.id, app.id));
+      const viewer = await signIn(
+        provider,
+        await addUser(role, world.verticalId),
+        role === 'HR' ? 'aal1' : 'aal2',
+      );
+      const expected = {
+        from: formatVacancyNumber((await vacancyOf(source)).publicNo),
+        to: formatVacancyNumber((await vacancyOf(target)).publicNo),
+      };
+      const pages = [
+        await getCandidateHistory(viewer(), app.candidateId, {
+          filter: 'stages',
+        }),
+        await listVacancyHistoryPage(viewer(), target, {}),
+      ];
+      for (const page of pages) {
+        const event = page.items.find(
+          ({ type }) => type === 'application.vacancy_changed',
+        );
+        expect(event).toMatchObject({ data: expected });
+        expect(JSON.stringify(event)).not.toContain(source);
+      }
+    },
+  );
+});
+
 describe('history of a moved application [ADR-024 §19.1]', () => {
   const numberOf = async (vacancyId: string) =>
     formatVacancyNumber((await vacancyOf(vacancyId)).publicNo);
@@ -917,5 +1079,28 @@ describe('volume and plans [ADR-024 §19.7]', () => {
     });
     expect((await vacancyOf(source)).deletedAt).toBeNull();
     expect(await countersOf(source)).toEqual({ NEW: BULK + 1 });
+  });
+
+  it('refuses an oversized decision list before it looks at the reasons', async () => {
+    const { head, source } = await setup();
+    const { expectedVersion, baseline } = await bodyFor(head, source, () => ({
+      action: 'POOL',
+    }));
+    await expect(
+      remove(head, source, {
+        expectedVersion,
+        baseline,
+        readOnlyApplications: [],
+        applications: Array.from({ length: BULK + 1 }, () => ({
+          applicationId: randomUUID(),
+          expectedVersion: 1,
+          decision: { action: 'REJECT', reasonCode: 'NOT_A_REASON' },
+        })),
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'VACANCY_DELETE_TOO_MANY',
+    });
+    expect((await vacancyOf(source)).deletedAt).toBeNull();
   });
 });
