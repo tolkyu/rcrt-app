@@ -15,6 +15,7 @@ import type { createTemporaryDatabase } from '../integration/temporary-database'
 export async function measureApplicationBoardRoute(
   db: Awaited<ReturnType<typeof createTemporaryDatabase>>,
   role: 'HEAD_RECRUITER' | 'RECRUITER' | 'TEAM_LEAD',
+  mine = false,
 ) {
   const authUserId = randomUUID();
   const sessionId = randomUUID();
@@ -53,7 +54,7 @@ export async function measureApplicationBoardRoute(
   for (let sample = 0; sample <= 30; sample += 1) {
     const response = await handler(
       new Request(
-        `http://localhost:3100/api/v1/applications/board?verticalId=${perfVerticalId(0)}`,
+        `http://localhost:3100/api/v1/applications/board?verticalId=${perfVerticalId(0)}&mine=${mine}`,
         { headers: { 'X-Activity': 'background' } },
       ),
       { params: Promise.resolve({}) },
@@ -72,6 +73,7 @@ export async function measureApplicationBoardRoute(
   const report = {
     candidates: 50000,
     role,
+    mine,
     warmupDiscardedMs,
     samples,
     p95,
@@ -81,7 +83,7 @@ export async function measureApplicationBoardRoute(
   const reportDir = `.cache/p3-s9-board-read/${process.env.S9_PLAN_RUN ?? 'perf'}`;
   mkdirSync(reportDir, { recursive: true });
   writeFileSync(
-    `${reportDir}/50000-${role}-server-perf.json`,
+    `${reportDir}/50000-${role}${mine ? '-mine' : ''}-server-perf.json`,
     JSON.stringify(report, null, 2),
   );
   console.log(`BOARD server P95 50000 ${role}: ${p95} ms; 30 samples`);

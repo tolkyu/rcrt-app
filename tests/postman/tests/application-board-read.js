@@ -28,12 +28,22 @@ pm.test('Board columns and card data stay bounded and contact-free', () => {
           'tlDecision',
           'isOwner',
           'actions',
+          'teamLeadName',
+          'screeningAt',
+          'blocked',
         ].sort(),
       );
       pm.expect(Object.keys(card.candidate).sort()).to.eql(
         ['id', 'fullName', 'initials'].sort(),
       );
       pm.expect(card.version).to.be.at.least(1);
+      pm.expect(card.blocked).to.be.an('array');
+      if (card.stage !== 'IN_WORK') pm.expect(card.screeningAt).to.eql(null);
+      if (
+        card.stage !== 'IN_WORK' &&
+        !(card.stage === 'SUBMITTED_TO_TL' && card.tlDecision === 'PENDING')
+      )
+        pm.expect(card.teamLeadName).to.eql(null);
     }
   }
 });

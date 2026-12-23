@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 
 export type StageChipStage = (typeof APPLICATION_STAGES)[number];
 
-const STAGE_ICONS = {
+export const STAGE_ICONS = {
   NEW: CircleDashed,
   IN_WORK: Phone,
   SUBMITTED_TO_TL: Send,

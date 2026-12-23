@@ -15,16 +15,22 @@ interface SheetProps {
   label: string;
   title: string;
   actions: readonly RowAction[];
+  defaultOpen?: boolean;
 }
 
 export function RowActionsSheet(props: SheetProps) {
   return props.actions.length ? <ActionsSheet {...props} /> : null;
 }
 
-function ActionsSheet({ label, title, actions }: SheetProps) {
+function ActionsSheet({
+  label,
+  title,
+  actions,
+  defaultOpen = false,
+}: SheetProps) {
   const tCommon = useTranslations('common');
-  const [open, setOpen] = useState(false);
-  const openRef = useRef(false);
+  const [open, setOpen] = useState(defaultOpen);
+  const openRef = useRef(defaultOpen);
   const change = (next: boolean) => {
     openRef.current = next;
     setOpen(next);

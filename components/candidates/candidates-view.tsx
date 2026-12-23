@@ -62,11 +62,13 @@ export function CandidatesView({
   canSearchContacts,
   canFilterPool,
   createAction,
+  viewSwitch,
 }: {
   grants: Me['grants'];
   canSearchContacts: boolean;
   canFilterPool: boolean;
   createAction?: ReactNode;
+  viewSwitch?: ReactNode;
 }) {
   const t = useTranslations('candidates.list');
   const router = useRouter();
@@ -212,6 +214,7 @@ export function CandidatesView({
         subtitle={t('subtitle')}
         primary={createAction}
       />
+      {viewSwitch}
       <CandidatesFilters
         filters={filters}
         options={optionData}

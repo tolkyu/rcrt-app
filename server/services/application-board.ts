@@ -16,7 +16,14 @@ import {
 } from '../authz/candidate-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
-import { availableActions } from '../domain/pipeline/machine';
+import {
+  availableActions,
+  blockedActions,
+  type ApplicationState,
+  type MachineContext,
+} from '../domain/pipeline/machine';
+import { readsScreening } from '../authz/application-screening';
+import { stageOrdinal } from '../authz/types';
 import { NotFoundError, ValidationError } from '../http/errors';
 import {
   BOARD_WRITE_PERMISSIONS,
@@ -46,35 +53,43 @@ function cursorContext(
   };
 }
 
-function present(ctx: RequestContext, row: BoardRow): BoardCard {
+const RECRUITING_SCOPES = new Set(['GLOBAL', 'VERTICAL', 'OWN']);
+
+function present(
+  ctx: RequestContext,
+  row: BoardRow,
+  recruiting: boolean,
+): BoardCard {
+  const screening = readsScreening(ctx.auth, stageOrdinal(row.stage) + 1);
   const initials = (row.candidate.fullName ?? '')
     .trim()
     .split(/\s+/u)
     .slice(0, 2)
     .map((part) => Array.from(part)[0] ?? '')
     .join('');
-  const actions = availableActions(
-    {
-      stage: row.stage,
-      version: row.version,
-      vacancyStatus: row.vacancyStatus,
-      teamLeadId: row.teamLeadId,
-      vacancyTeamLeadId: row.vacancyTeamLeadId,
-      tlDecision: row.tlDecision,
-      meetUrl: row.meetUrl,
-      undo: null,
-      systemRejection: false,
-      activeInGroup: false,
-      vacancyDeleted: false,
-    },
-    {
-      actorId: ctx.auth.userId,
-      permissions: new Set(row.permissions),
-      clock: ctx.clock,
-      undoPolicy: { deciderGraceMs: 2000, headRecruiterDays: 7 },
-      canUndoClose: false,
-    },
-  ).map(({ action, to, onBehalf }) => ({ action, to, onBehalf }));
+  const state: ApplicationState = {
+    stage: row.stage,
+    version: row.version,
+    vacancyStatus: row.vacancyStatus,
+    teamLeadId: row.teamLeadId,
+    vacancyTeamLeadId: row.vacancyTeamLeadId,
+    tlDecision: row.tlDecision,
+    meetUrl: row.meetUrl,
+    undo: null,
+    systemRejection: false,
+    activeInGroup: false,
+    vacancyDeleted: false,
+  };
+  const machine: MachineContext = {
+    actorId: ctx.auth.userId,
+    permissions: new Set(row.permissions),
+    clock: ctx.clock,
+    undoPolicy: { deciderGraceMs: 2000, headRecruiterDays: 7 },
+    canUndoClose: false,
+  };
+  const actions = availableActions(state, machine).map(
+    ({ action, to, onBehalf }) => ({ action, to, onBehalf }),
+  );
   return {
     id: row.id,
     version: row.version,
@@ -85,6 +100,9 @@ function present(ctx: RequestContext, row: BoardRow): BoardCard {
     stageEnteredAt: row.stageEnteredAt,
     tlDecision: row.tlDecision,
     isOwner: row.owner.id === ctx.auth.userId,
+    teamLeadName: recruiting ? row.teamLeadName : null,
+    screeningAt: screening ? row.screeningAt : null,
+    blocked: [...blockedActions(state, machine)],
     actions,
   };
 }
@@ -103,6 +121,9 @@ async function list(
         grant.verticalIds.some((id) => id === query.verticalId)),
   );
   if (!relevant.length) throw new NotFoundError();
+  const recruiting = relevant.some((grant) =>
+    RECRUITING_SCOPES.has(grant.scope.kind),
+  );
   const stage = stages[0];
   const secret = rateLimitSecret();
   const cursor =
@@ -136,7 +157,7 @@ async function list(
       stage: column.stage,
       count: Math.min(column.count, BOARD_COUNT_CAP),
       countCapped: column.count > BOARD_COUNT_CAP,
-      items: page.map((row) => present(ctx, row)),
+      items: page.map((row) => present(ctx, row, recruiting)),
       nextCursor:
         last && column.items.length > BOARD_PAGE_SIZE
           ? sealApplicationCursor(
