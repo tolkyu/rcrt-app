@@ -4,6 +4,7 @@ import messages from '../../messages/uk.json' with { type: 'json' };
 import { demoCandidateId } from '../../server/db/seed/candidates';
 import { demoVacancyId } from '../../server/db/seed/vacancies';
 import { checkAccessibility } from '../support/accessibility';
+import { resetRateLimits } from '../support/candidate-db';
 import {
   E2E_ORIGIN,
   MUTATION_HEADERS,
@@ -80,6 +81,7 @@ test.describe('close an application at NEW: head recruiter [STORY-CAND-03-4, D14
   let applicationId = '';
 
   test.beforeEach(async ({ page }) => {
+    await resetRateLimits();
     const verticals = (await (
       await page.request.get('/api/v1/verticals')
     ).json()) as { items: { id: string; name: string }[] };
@@ -103,6 +105,7 @@ test.describe('close an application at NEW: head recruiter [STORY-CAND-03-4, D14
   });
 
   test.afterEach(async ({ page }) => {
+    await resetRateLimits();
     await page.request.post(`/api/v1/applications/${applicationId}/withdraw`, {
       headers: mutation(),
       data: { expectedVersion: 1 },
