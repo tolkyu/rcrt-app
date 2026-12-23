@@ -667,6 +667,68 @@ describe('POST /api/v1/applications/{id}/submit-to-tl [PIPE-01, PIPE-04, T05, HI
   });
 });
 
+describe('forward actions: cancelled vacancy, MFA and write limit [PIPE-10, VIS-02, SEC-CORE-09]', () => {
+  it.each([
+    ['start', undefined, startBody()],
+    ['submit', 'IN_WORK', submitBody({ expectedVersion: 1 })],
+  ] as const)(
+    '%s refuses a CANCELLED vacancy with VACANCY_NOT_OPEN and writes nothing',
+    async (action, stage, body) => {
+      await fixture.run(async (args) => {
+        const api = routes(args, args.identity);
+        const cancelled = await scenario(args, {
+          ...(stage ? { stage } : {}),
+          vacancy: { status: 'CANCELLED' },
+        });
+        const refused = await api[action](cancelled.application.id, body);
+        expect(refused.status).toBe(409);
+        expect((await problem(refused)).code).toBe('VACANCY_NOT_OPEN');
+
+        expect((await stored(args, cancelled.application.id)).version).toBe(1);
+        expect(await eventsOf(args, cancelled.application.id)).toHaveLength(0);
+      });
+    },
+  );
+
+  it('answers 401 MFA_REQUIRED to an Admin at aal1 on start-screening and submit-to-tl and writes nothing', async () => {
+    await fixture.run(async (args) => {
+      const fresh = await scenario(args);
+      const working = await scenario(args, { stage: 'IN_WORK' });
+      const admin = await addUser(args, 'ADMIN', null);
+      const api = routes(args, admin.identity);
+      for (const response of [
+        await api.start(fresh.application.id, startBody()),
+        await api.submit(
+          working.application.id,
+          submitBody({ expectedVersion: 1 }),
+        ),
+      ]) {
+        expect(response.status).toBe(401);
+        expect((await problem(response)).code).toBe('MFA_REQUIRED');
+      }
+      for (const s of [fresh, working])
+        expect((await stored(args, s.application.id)).version).toBe(1);
+    });
+  });
+
+  it('shares the 30 candidate writes per user per minute between start and submit, then 429 RATE_LIMITED', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args);
+      const api = routes(args, args.identity);
+      for (let attempt = 0; attempt < 30; attempt++)
+        expect((await api.start(randomUUID(), startBody())).status).toBe(404);
+      for (const response of [
+        await api.start(s.application.id, startBody()),
+        await api.submit(s.application.id, submitBody({ expectedVersion: 1 })),
+      ]) {
+        expect(response.status).toBe(429);
+        expect((await problem(response)).code).toBe('RATE_LIMITED');
+      }
+      expect((await stored(args, s.application.id)).stage).toBe('NEW');
+    });
+  });
+});
+
 describe('stage counter drift [ADR-024 §5.4]', () => {
   it('rolls the whole transition back with a 500 when the source counter is already zero', async () => {
     await fixture.run(async (args) => {
