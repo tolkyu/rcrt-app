@@ -246,11 +246,5 @@ export function candidateEmailConfig(
 ): { readonly companyName: string; readonly from: string } | null {
   const companyName = companyNameSchema.parse(env.COMPANY_NAME);
   const from = candidateEmailFromSchema.parse(env.CANDIDATE_EMAIL_FROM);
-  if (!companyName || !from) return null;
-  try {
-    provider(env);
-  } catch {
-    return null;
-  }
-  return { companyName, from };
+  return companyName && from ? { companyName, from } : null;
 }

@@ -25,6 +25,15 @@ export function reminderTimes(startsAt: Date, now: Date) {
   })).filter(({ dueAt }) => dueAt.getTime() > now.getTime());
 }
 
+export function firstDueAt(
+  type: CandidateEmailType,
+  createdAt: Date,
+  startsAt: Date,
+): Date {
+  const reminder = REMINDERS.find((item) => item.type === type);
+  return reminder ? new Date(startsAt.getTime() - reminder.leadMs) : createdAt;
+}
+
 export function inviteType(input: {
   readonly kind: (typeof INTERVIEW_KINDS)[number];
   readonly invitedBefore: boolean;

@@ -55,6 +55,37 @@ export async function readLetterContext(db: DbExecutor, interviewId: string) {
   return row ?? null;
 }
 
+export async function lockLetterParents(
+  db: DbExecutor,
+  ids: {
+    readonly applicationId: string;
+    readonly candidateId: string;
+    readonly vacancyId: string;
+  },
+) {
+  await db
+    .select({ id: candidate.id })
+    .from(candidate)
+    .where(eq(candidate.id, ids.candidateId))
+    .for('key share');
+  await db
+    .select({ id: vacancy.id })
+    .from(vacancy)
+    .where(eq(vacancy.id, ids.vacancyId))
+    .for('key share');
+  const [row] = await db
+    .select({
+      applicationId: application.id,
+      candidateId: application.candidateId,
+      vacancyId: application.vacancyId,
+      verticalId: application.verticalId,
+    })
+    .from(application)
+    .where(eq(application.id, ids.applicationId))
+    .for('key share');
+  return row!;
+}
+
 export async function readDeliveryFacts(db: DbExecutor, deliveryId: string) {
   const [row] = await db
     .select({
@@ -100,13 +131,22 @@ export type DeliveryTarget =
   | { readonly candidateId: string }
   | { readonly interviewId: string; readonly beforeRevision?: number };
 
+const ofInterview = (interviewId: string) =>
+  and(
+    eq(
+      notificationDelivery.applicationId,
+      sql`(select ${interview.applicationId} from ${interview} where ${interview.id} = ${interviewId})`,
+    ),
+    eq(notificationDelivery.entityId, interviewId),
+  );
+
 function targetWhere(target: DeliveryTarget) {
   if ('applicationId' in target)
     return eq(notificationDelivery.applicationId, target.applicationId);
   if ('candidateId' in target)
     return eq(notificationDelivery.recipientCandidateId, target.candidateId);
   return and(
-    eq(notificationDelivery.entityId, target.interviewId),
+    ofInterview(target.interviewId),
     target.beforeRevision === undefined
       ? undefined
       : lt(notificationDelivery.revision, target.beforeRevision),
@@ -205,7 +245,7 @@ export async function findLastReceivedLetter(
     .from(notificationDelivery)
     .where(
       and(
-        eq(notificationDelivery.entityId, interviewId),
+        ofInterview(interviewId),
         inArray(notificationDelivery.status, [...RECEIVED_STATUSES]),
       ),
     )

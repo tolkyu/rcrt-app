@@ -29,6 +29,8 @@ export async function enqueueCandidateLetter(
 ): Promise<readonly string[]> {
   const context = await readLetterContext(tx, letter.interviewId);
   if (!context) return [];
+  if (letter.type.startsWith('SCREENING_') !== (context.kind === 'SCREENING'))
+    throw new Error('CANDIDATE_LETTER_KIND_MISMATCH');
   const now = ctx.clock.now();
   const { startsAt, revision } = context;
   const configured = candidateEmailConfig(env) !== null;

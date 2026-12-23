@@ -254,16 +254,16 @@ No letter at «Передати тімліду» (unsent screening letters are c
 
 ### 7.2 Configuration and sender
 
-| Topic                                                                | Rule                                                                                                                                                                     |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Configured                                                           | `COMPANY_NAME` and `CANDIDATE_EMAIL_FROM` set and a transport available. Otherwise email is off: rows are `MANUAL_REQUIRED` (`NOT_CONFIGURED`) and the manual path works |
-| Sender                                                               | «{Компанія} · рекрутинг» `<CANDIDATE_EMAIL_FROM>`                                                                                                                        |
-| Reply-to                                                             | Email of the application owner, resolved at send time                                                                                                                    |
-| Not sendable at enqueue (`NOT_CONFIGURED`, `NO_EMAIL`, `NO_CONSENT`) | One `MANUAL_REQUIRED` invite row, no reminder rows. Adding an email later sends nothing by itself                                                                        |
-| ON_HOLD, CANCELLED                                                   | Invite row `SKIPPED` with the reason; reminder rows are kept and checked when due                                                                                        |
-| Limits                                                               | Resend free: 100 per day, 3000 per month, each recipient counts; shared with login mail                                                                                  |
-| No verified domain                                                   | Assumed that Resend delivers only to the account owner; verify before enabling                                                                                           |
-| Delivery status                                                      | `SENT` = accepted by the provider. «Доставлено» (webhook) is added before launch                                                                                         |
+| Topic                                                                | Rule                                                                                                                                                                                                                            |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Configured                                                           | `COMPANY_NAME` and `CANDIDATE_EMAIL_FROM` set. Otherwise email is off: rows are `MANUAL_REQUIRED` (`NOT_CONFIGURED`) and the manual path works. Set but no usable transport: rows stay due and are postponed as `MISCONFIGURED` |
+| Sender                                                               | «{Компанія} · рекрутинг» `<CANDIDATE_EMAIL_FROM>`                                                                                                                                                                               |
+| Reply-to                                                             | Email of the application owner, resolved at send time                                                                                                                                                                           |
+| Not sendable at enqueue (`NOT_CONFIGURED`, `NO_EMAIL`, `NO_CONSENT`) | One `MANUAL_REQUIRED` invite row, no reminder rows. Adding an email later sends nothing by itself                                                                                                                               |
+| ON_HOLD, CANCELLED                                                   | Invite row `SKIPPED` with the reason; reminder rows are kept and checked when due                                                                                                                                               |
+| Limits                                                               | Resend free: 100 per day, 3000 per month, each recipient counts; shared with login mail                                                                                                                                         |
+| No verified domain                                                   | Assumed that Resend delivers only to the account owner; verify before enabling                                                                                                                                                  |
+| Delivery status                                                      | `SENT` = accepted by the provider. «Доставлено» (webhook) is added before launch                                                                                                                                                |
 
 ### 7.3 Flow
 
@@ -307,6 +307,16 @@ No letter at «Передати тімліду» (unsent screening letters are c
 | Guard refuses: the same on a reminder, or any other reason (incl. `RECRUITER_INACTIVE`) | `SKIPPED`                       | —          | —                                          | none                     |
 
 Uncertain codes are `DELIVERY_UNCERTAIN_CODES`: once set, no later failure or skip replaces them, and no `candidate_email.failed` is written. Cards (R1, E2c) must not call such a letter unsent. The link is not stored: with the same start time, a row `revision` other than the last received letter's means a link change (`sinceLastLetter`, `findLastReceivedLetter`).
+
+Added after the security review:
+
+- The result transaction locks candidate, vacancy, application (`FOR KEY SHARE`) before the delivery row, so it cannot deadlock with a business write that cancels letters.
+- `Idempotency-Key` = delivery id plus 12 hex characters of the SHA-256 of the address: a corrected address is a new request. The key is never logged.
+- After an unknown result nothing is sent again from 23 h after the first due time (`created_at`; reminders: start minus lead): the row is `FAILED` with the uncertain code.
+- `enqueueCandidateLetter` refuses a type that does not match the interview kind.
+- Accepted: a time moved A, B, A while unsent gives a «new link» letter.
+
+For W1 and E2c: callers authorize and lock the application before enqueue; resend only for `FAILED`, `SKIPPED` or `MANUAL_REQUIRED`; after a cancel at the same revision the reminders stay `CANCELLED`, so the writer needs a new revision or an explicit revive; merge repoints `recipient_candidate_id`.
 
 ### 7.4 Send-time guard (otherwise `SKIPPED`, `reason_code`)
 

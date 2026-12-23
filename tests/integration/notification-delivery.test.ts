@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { application } from '../../server/db/schema';
 import { seedDemoCandidates } from '../../server/db/seed/candidates';
 import { seedDemo } from '../../server/db/seed/index';
 import { seedDemoVacancies } from '../../server/db/seed/vacancies';
-import { createDatabase } from '../../server/db';
+import { createDatabase, type DbExecutor } from '../../server/db';
 import type {
   EmailMessage,
   SendErrorCode,
@@ -119,14 +121,35 @@ const sender = (result: SendResult = accepted) =>
 const dispatch = (
   send: (message: EmailMessage) => Promise<SendResult>,
   environment: Record<string, string | undefined> = env,
+  db: DbExecutor = database.db,
 ) =>
   dispatchDueDeliveries({
-    db: database.db,
+    db,
     clock,
     requestId: randomUUID(),
     env: environment,
     send,
   });
+
+const pause = (ms: number) =>
+  new Promise<'pause'>((resolve) => setTimeout(() => resolve('pause'), ms));
+function gate<T = void>() {
+  let open!: (value: T) => void;
+  const opened = new Promise<T>((resolve) => {
+    open = resolve;
+  });
+  return { open, opened };
+}
+async function blockedBackend() {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const [row] = await temporary.admin`select count(*)::int as waiting
+      from pg_stat_activity
+      where datname = current_database() and wait_event_type = 'Lock'`;
+    if ((row!.waiting as number) > 0) return;
+    await pause(10);
+  }
+  throw new Error('no backend is waiting');
+}
 
 const events = async () =>
   (
@@ -251,7 +274,9 @@ describe('dispatch [PIPE-05, D200-7]', () => {
     const message = send.mock.calls[0]![0];
     expect(message.to).toBe(EMAIL);
     expect(message.text).toContain('Нове Імʼя');
-    expect(message.idempotencyKey).toBe((await invite()).id);
+    expect(message.idempotencyKey).toMatch(
+      new RegExp(`^${(await invite()).id as string}:[0-9a-f]{12}$`),
+    );
     expect(await invite()).toMatchObject({
       status: 'SENT',
       attempts: 1,
@@ -265,18 +290,236 @@ describe('dispatch [PIPE-05, D200-7]', () => {
     });
   });
 
-  it('two dispatchers send each letter once', async () => {
+  it('two dispatchers that overlap send each letter once', async () => {
     const id = await interview();
     await enqueue(id);
     await enqueue(id, 'TL_INVITE', env, 1);
     await enqueue(id, 'TL_INVITE', env, 2);
-    const send = sender();
+    const both = gate();
+    let inFlight = 0;
+    let overlap = 0;
+    const send = vi.fn<(message: EmailMessage) => Promise<SendResult>>(
+      async () => {
+        inFlight += 1;
+        overlap = Math.max(overlap, inFlight);
+        if (inFlight === 2) both.open();
+        await Promise.race([both.opened, pause(3_000)]);
+        inFlight -= 1;
+        return accepted;
+      },
+    );
     const [a, b] = await Promise.all([dispatch(send), dispatch(send)]);
+    expect(overlap).toBe(2);
     expect(a.sent + b.sent).toBe(3);
     expect(new Set(send.mock.calls.map(([m]) => m.idempotencyKey)).size).toBe(
       3,
     );
     expect(send).toHaveBeenCalledTimes(3);
+  });
+
+  it('skips a row that another transaction holds', async () => {
+    const id = await interview();
+    await enqueue(id);
+    await enqueue(id, 'TL_INVITE', env, 1);
+    const held = gate();
+    const locked = gate();
+    const holder = temporary.admin.begin(async (tx) => {
+      await tx`select 1 from app.notification_delivery
+        where dedupe_key = ${`candidate:TL_INVITE:${id}:1`} for update`;
+      locked.open();
+      await held.opened;
+    });
+    await locked.opened;
+    const send = sender();
+    const run = dispatch(send);
+    const first = await Promise.race([run, pause(3_000)]);
+    held.open();
+    await holder;
+    await run;
+    expect(first).toMatchObject({ sent: 1 });
+  });
+
+  it('a stale worker cannot overwrite the row another worker took over', async () => {
+    const id = await interview();
+    await enqueue(id);
+    await newEvents();
+    const slow = gate<SendResult>();
+    const slowStarted = gate();
+    const stale = dispatch(() => {
+      slowStarted.open();
+      return slow.opened;
+    });
+    await slowStarted.opened;
+    now = new Date(NOW.getTime() + 2 * MINUTE);
+    const taken = gate<SendResult>();
+    const takenStarted = gate();
+    const owner = dispatch(() => {
+      takenStarted.open();
+      return taken.opened;
+    });
+    await takenStarted.opened;
+    slow.open(refused('REJECTED'));
+    await stale;
+    expect(await invite()).toMatchObject({ status: 'PENDING', attempts: 2 });
+    expect(await newEvents()).toEqual([]);
+    taken.open(accepted);
+    await owner;
+    expect(await invite()).toMatchObject({ status: 'SENT' });
+  });
+
+  it.each([
+    [
+      'another worker took the lease',
+      () =>
+        temporary.admin`update app.notification_delivery
+          set next_attempt_at = next_attempt_at + interval '1 minute'
+          where type = 'TL_INVITE'`,
+    ],
+    [
+      'the letter was cancelled',
+      () => cancelDeliveries(database.db, { applicationId }, now),
+    ],
+  ])('sends nothing when %s after the claim', async (_, interfere) => {
+    const id = await interview();
+    await enqueue(id);
+    let pending = true;
+    const db = new Proxy(database.db, {
+      get(target, key) {
+        if (key !== 'transaction') {
+          const value: unknown = Reflect.get(target, key);
+          return typeof value === 'function' ? value.bind(target) : value;
+        }
+        return async (work: Parameters<typeof target.transaction>[0]) => {
+          const result = await target.transaction(work);
+          if (pending) {
+            pending = false;
+            await interfere();
+          }
+          return result;
+        };
+      },
+    });
+    const send = sender();
+    await dispatch(send, env, db);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('does not deadlock with a business write that cancels the letter', async () => {
+    const id = await interview();
+    await enqueue(id);
+    await newEvents();
+    const answer = gate<SendResult>();
+    const sending = gate();
+    const run = dispatch(() => {
+      sending.open();
+      return answer.opened;
+    });
+    await sending.opened;
+    const business = database.db.transaction(async (tx) => {
+      await tx
+        .select({ id: application.id })
+        .from(application)
+        .where(eq(application.id, applicationId))
+        .for('update');
+      answer.open(accepted);
+      await blockedBackend();
+      return cancelDeliveries(tx, { applicationId }, now);
+    });
+    await expect(business).resolves.toBeGreaterThan(0);
+    await expect(run).resolves.toMatchObject({ sent: 1 });
+    expect(await invite()).toMatchObject({ status: 'SENT' });
+    expect(await newEvents()).toEqual(['candidate_email.sent']);
+  });
+
+  it('gives a corrected address a new key and the same address the old one', async () => {
+    const id = await interview();
+    await enqueue(id);
+    const send = sender(refused('TIMEOUT'));
+    await dispatch(send);
+    now = new Date(NOW.getTime() + MINUTE);
+    await dispatch(send);
+    await temporary.admin`update app.candidate set email = 'fixed@fixture.test',
+      email_normalized = 'fixed@fixture.test' where id = ${candidateId}`;
+    now = new Date(NOW.getTime() + 6 * MINUTE);
+    await dispatch(send);
+    const keys = send.mock.calls.map(([m]) => m.idempotencyKey);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it.each([
+    ['sends just before', -1, 'SENT', 1],
+    ['stops at', 0, 'FAILED', 0],
+  ] as const)(
+    'after an unknown result %s 23 hours',
+    async (_, offset, status, calls) => {
+      const id = await interview();
+      await enqueue(id);
+      await dispatch(sender(refused('TIMEOUT')));
+      await newEvents();
+      now = new Date(NOW.getTime() + 23 * 60 * MINUTE + offset);
+      const send = sender();
+      await dispatch(send);
+      expect(send).toHaveBeenCalledTimes(calls);
+      expect(await invite()).toMatchObject({
+        status,
+        last_error_code: status === 'SENT' ? null : 'TIMEOUT',
+      });
+      expect(await newEvents()).toEqual(
+        status === 'SENT' ? ['candidate_email.sent'] : [],
+      );
+    },
+  );
+
+  it('counts the 23 hours of a reminder from its own due time', async () => {
+    const id = await interview();
+    await enqueue(id);
+    await temporary.admin`update app.notification_delivery set last_error_code = 'TIMEOUT',
+      status = 'RETRY', attempts = 1 where type = 'TL_REMINDER_24H'`;
+    now = new Date(START.getTime() - 2 * 60 * MINUTE);
+    const send = sender();
+    await dispatch(send);
+    expect(send.mock.calls.map(([m]) => m.subject)).toContain(
+      'Нагадування про співбесіду · Фікстура',
+    );
+  });
+
+  it('postpones invitations and reminders while the transport is missing', async () => {
+    const id = await interview();
+    const broken = { ...env, APP_ENV: 'production', MAILPIT_URL: undefined };
+    await enqueue(id, 'TL_INVITE', broken);
+    const run = () =>
+      dispatchDueDeliveries({
+        db: database.db,
+        clock,
+        requestId: randomUUID(),
+        env: broken,
+      });
+    await run();
+    expect(await invite()).toMatchObject({
+      status: 'RETRY',
+      attempts: 0,
+      last_error_code: 'MISCONFIGURED',
+    });
+    now = new Date(START.getTime() - 24 * 60 * MINUTE);
+    await run();
+    await run();
+    expect(
+      (await rows()).filter((r) => r.type === 'TL_REMINDER_24H'),
+    ).toMatchObject([
+      { status: 'RETRY', attempts: 0, last_error_code: 'MISCONFIGURED' },
+    ]);
+  });
+
+  it.each([
+    ['SCREENING', 'TL_INVITE'],
+    ['TL_INTERVIEW', 'SCREENING_INVITE'],
+  ] as const)('refuses a %s interview for %s', async (kind, type) => {
+    const id = await interview(kind);
+    await expect(enqueue(id, type)).rejects.toThrow(
+      'CANDIDATE_LETTER_KIND_MISMATCH',
+    );
+    expect(await rows()).toEqual([]);
   });
 
   it('after a crash between send and record repeats the same bytes and key', async () => {
@@ -492,21 +735,35 @@ describe('dispatch [PIPE-05, D200-7]', () => {
     });
   });
 
-  it('logs no address, name or link, also when the send throws', async () => {
+  it('keeps address, name, link and key out of logs and event rows', async () => {
     const id = await interview();
     await enqueue(id);
     const spies = (['info', 'warn', 'error'] as const).map((level) =>
       vi.spyOn(logger, level),
     );
-    await dispatch(async () => {
+    const keys: string[] = [];
+    await dispatch(async (message) => {
+      keys.push(message.idempotencyKey!);
       throw new Error(`${EMAIL} ${NAME} ${MEET}`);
     });
     await enqueue(id, 'TL_INVITE', env, 1);
     await dispatch(sender(refused('QUOTA')));
-    const logged = JSON.stringify(spies.flatMap((spy) => spy.mock.calls));
-    expect(logged).toContain('candidate email');
-    for (const secret of [EMAIL, NAME, MEET, 'jobs@'])
-      expect(logged).not.toContain(secret);
+    await enqueue(id, 'TL_INVITE', env, 2);
+    await dispatch(sender(refused('REJECTED')));
+    await enqueue(id, 'TL_INVITE', env, 3);
+    await dispatch(sender());
+    const written = JSON.stringify([
+      spies.flatMap((spy) => spy.mock.calls),
+      await temporary.admin`select payload from app.entity_event
+        where application_id = ${applicationId}`,
+      await temporary.admin`select p.data from app.entity_event_pii p
+        join app.entity_event e on e.id = p.event_id
+        where e.application_id = ${applicationId} and e.type like 'candidate_email.%'`,
+    ]);
+    expect(written).toContain('candidate email');
+    expect(keys).toHaveLength(1);
+    for (const secret of [EMAIL, NAME, MEET, 'jobs@', keys[0]!.split(':')[1]!])
+      expect(written).not.toContain(secret);
     spies.forEach((spy) => spy.mockRestore());
   });
 });

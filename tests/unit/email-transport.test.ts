@@ -299,7 +299,7 @@ describe('candidate email switch', () => {
     CANDIDATE_EMAIL_FROM: 'jobs@fixture.test',
   };
 
-  it('is on with a company name, a sender and a transport', () => {
+  it('is on with a company name and a sender', () => {
     expect(candidateEmailConfig(on)).toEqual({
       companyName: 'Фікстура',
       from: 'jobs@fixture.test',
@@ -320,10 +320,15 @@ describe('candidate email switch', () => {
     { CANDIDATE_EMAIL_FROM: undefined },
     { CANDIDATE_EMAIL_FROM: '' },
     { CANDIDATE_EMAIL_FROM: 'Name <jobs@fixture.test>' },
-    { MAILPIT_URL: undefined },
-    { MAILPIT_URL: 'http://mail.example.com' },
   ])('is off for %j', (override) => {
     expect(candidateEmailConfig({ ...on, ...override })).toBeNull();
+  });
+
+  it.each([
+    { MAILPIT_URL: undefined },
+    { MAILPIT_URL: 'http://mail.example.com' },
+  ])('stays switched on when only the transport is missing: %j', (override) => {
+    expect(candidateEmailConfig({ ...on, ...override })).not.toBeNull();
   });
 
   const base = {

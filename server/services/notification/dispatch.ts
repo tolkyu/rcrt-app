@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
   CANDIDATE_EMAIL_TYPES,
@@ -8,6 +9,7 @@ import {
 import type { DbExecutor } from '../../db';
 import type { Clock } from '../../domain/clock';
 import {
+  firstDueAt,
   retryAt,
   sendDecision,
 } from '../../domain/notification/candidate-email';
@@ -23,6 +25,7 @@ import {
 import { describeError, logger } from '../../observability/logger';
 import {
   lockDueDelivery,
+  lockLetterParents,
   readDeliveryFacts,
   updateDelivery,
 } from '../../repositories/notification-delivery';
@@ -31,6 +34,7 @@ import { systemContextOf } from '../application-handover';
 const MINUTE = 60_000;
 const LEASE_MS = 2 * MINUTE;
 const BATCH = 50;
+const RESEND_SAFE_MS = 23 * 60 * MINUTE;
 
 const POSTPONE_MINUTES: Partial<Record<SendErrorCode, number>> = {
   RATE_LIMITED: 1,
@@ -109,6 +113,7 @@ async function record(
   event: 'candidate_email.sent' | 'candidate_email.failed' | null,
 ): Promise<boolean> {
   return deps.db.transaction(async (tx) => {
+    const current = await lockLetterParents(tx, facts);
     const applied = await updateDelivery(
       tx,
       claim.id,
@@ -130,18 +135,18 @@ async function record(
       await appendEvent(tx, system, {
         type: event,
         subjectType: 'application',
-        subjectId: facts.applicationId,
-        verticalId: facts.verticalId,
-        vacancyId: facts.vacancyId,
-        candidateId: facts.candidateId,
-        applicationId: facts.applicationId,
+        subjectId: current.applicationId,
+        verticalId: current.verticalId,
+        vacancyId: current.vacancyId,
+        candidateId: current.candidateId,
+        applicationId: current.applicationId,
         payload: { type: claim.type, interviewId: facts.interviewId },
       });
     await emitChange(tx, system, {
       entityType: 'application',
-      entityId: facts.applicationId,
+      entityId: current.applicationId,
       kind: 'interview_changed',
-      topic: { verticalId: facts.verticalId },
+      topic: { verticalId: current.verticalId },
     });
     return true;
   });
@@ -195,6 +200,9 @@ function outcomeOf(claim: Claim, result: SendResult, now: Date) {
   };
 }
 
+const idempotencyKey = (deliveryId: string, to: string) =>
+  `${deliveryId}:${createHash('sha256').update(to).digest('hex').slice(0, 12)}`;
+
 function senderFor(env: DispatchDependencies['env']) {
   return async (message: EmailMessage): Promise<SendResult> => {
     let send: (message: EmailMessage) => Promise<SendResult>;
@@ -223,7 +231,10 @@ async function deliver(
   const env = deps.env ?? process.env;
   const config = candidateEmailConfig(env);
   const uncertain = isUncertainDelivery(claim.priorCode);
-  if (claim.exhausted) {
+  const due = firstDueAt(claim.type, facts.createdAt, facts.startsAt);
+  const unsafeToRepeat =
+    uncertain && deps.clock.now().getTime() - due.getTime() >= RESEND_SAFE_MS;
+  if (claim.exhausted || unsafeToRepeat) {
     const applied = await record(
       deps,
       claim,
@@ -295,7 +306,7 @@ async function deliver(
       revision: facts.deliveryRevision,
       issuedAt: facts.createdAt,
     }),
-    idempotencyKey: claim.id,
+    idempotencyKey: idempotencyKey(claim.id, to),
   });
   if (!result.ok && POSTPONE_MINUTES[result.errorCode] !== undefined)
     logger.warn(
