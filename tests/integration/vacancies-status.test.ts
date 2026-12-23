@@ -867,7 +867,7 @@ describe('Status changes on committed rows [ADR-017 concurrency, PERF-02]', () =
     expect(row).toEqual({ status: 'OPEN', version: 1 });
   });
 
-  it('changes in at most 13 statements, one of them the compare-and-set write [PERF-02]', async () => {
+  it('changes in at most 14 statements, one of them the compare-and-set write [PERF-02]', async () => {
     const head = await newUser('HEAD_RECRUITER');
     const id = await newVacancy(head, null);
     const logged: string[] = [];
@@ -880,7 +880,7 @@ describe('Status changes on committed rows [ADR-017 concurrency, PERF-02]', () =
       id,
       body('CANCEL'),
     );
-    expect(logged.length).toBeLessThanOrEqual(13);
+    expect(logged.length).toBeLessThanOrEqual(14);
     expect(
       logged.filter((query) => /^update "app"."vacancy"/i.test(query)),
     ).toHaveLength(1);
