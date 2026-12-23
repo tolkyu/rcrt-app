@@ -2656,6 +2656,65 @@
         "confirmAction": "Оновити",
         "confirmStay": "Залишити мої правки"
       }
+    },
+    "board": {
+      "metaTitle": "Дошка кандидатів",
+      "switch": {
+        "label": "Вигляд списку",
+        "table": "Таблиця",
+        "board": "Канбан"
+      },
+      "regionLabel": "Дошка кандидатів",
+      "filtersLabel": "Фільтри дошки",
+      "vertical": "Вертикаль",
+      "vacancy": "Вакансія",
+      "vacancySearch": "Знайдіть вакансію за номером або назвою",
+      "mine": "Лише мої",
+      "updated": "Оновлено {at, date, ::HH:mm}",
+      "refresh": "Оновити",
+      "stagesLabel": "Етапи",
+      "empty": {
+        "title": "У вертикалі «{vertical}» ще немає кандидатур",
+        "add": "Додати кандидата"
+      },
+      "columnEmpty": "Немає кандидатів",
+      "countOver": "{limit}+",
+      "countLabel": "{stage}: {count, number}",
+      "countOverLabel": "{stage}: понад {limit}",
+      "loadedMore": "{count, plural, one {Завантажено ще # кандидата} few {Завантажено ще # кандидатів} many {Завантажено ще # кандидатів} other {Завантажено ще # кандидата}}",
+      "softLimit": "Показано {count}. Уточніть фільтри.",
+      "pageFailed": "Не вдалося завантажити.",
+      "staleBanner": "Не вдалося оновити дошку. Показано дані від {at, date, ::HH:mm}.",
+      "staleToast": "Етап уже змінився. Оновили дошку.",
+      "moved": "Етап змінено",
+      "card": {
+        "unnamed": "Кандидат без імені",
+        "link": "{name}, {vacancy}, {stage}, {state}",
+        "vacancy": "{number} · {title}",
+        "teamLead": "{vacancy} · {teamLead}",
+        "screening": "Скринінг {at, date, ::dd.MM, HH:mm}",
+        "inStageDays": "{days} дн.",
+        "justNow": "щойно",
+        "owner": "Відповідальний: {name}"
+      },
+      "menu": {
+        "trigger": "Перемістити до…",
+        "triggerFor": "Перемістити до… · {name}"
+      },
+      "drop": {
+        "notAdjacent": "Можна перемістити лише на сусідній етап.",
+        "back": "Повертати кандидатів назад може лише керівник рекрутингу.",
+        "builtLater": "На цей етап кандидатів поки не можна переміщувати.",
+        "teamLead": "Рішення — кнопками «Прийняти» і «Відхилити»."
+      },
+      "dnd": {
+        "instructions": "Щоб підхопити картку, натисніть пропуск. Стрілки — вибір колонки, пропуск — покласти, Esc — скасувати.",
+        "pickup": "Підхоплено кандидата {name}. Етап «{stage}». Стрілки — вибір колонки, пропуск — покласти, Esc — скасувати.",
+        "overAllowed": "Колонка «{stage}»: можна покласти, відкриється вікно «{action}».",
+        "overForbidden": "Колонка «{stage}»: {reason}",
+        "drop": "Відкрито вікно «{action}» для {name}.",
+        "cancel": "Переміщення скасовано. Кандидата повернуто в колонку «{stage}»."
+      }
     }
   },
   "devUi": {

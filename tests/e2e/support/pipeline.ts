@@ -149,20 +149,35 @@ export async function bumpVersion(actor: E2EUser, applicationId: string) {
   await api.dispose();
 }
 
+const expectOk = async (response: APIResponse) =>
+  expect(response.ok(), await response.text()).toBe(true);
+
 export async function cleanup(seeded: Seeded | null) {
   if (!seeded) return;
   const api = await as('head.recruiter.gambling@demo');
   const detail = await api.get(`/api/v1/applications/${seeded.applicationId}`);
-  if (detail.ok())
-    await write(api, `/applications/${seeded.applicationId}/withdraw`, {
-      expectedVersion: ((await detail.json()) as { version: number }).version,
-    });
+  if (detail.status() !== 404) {
+    const { version, actions } = await json<{
+      version: number;
+      actions: { action: string }[];
+    }>(detail, 200);
+    if (actions.some((item) => item.action === 'WITHDRAW'))
+      await expectOk(
+        await write(api, `/applications/${seeded.applicationId}/withdraw`, {
+          expectedVersion: version,
+        }),
+      );
+  }
   const card = await api.get(`/api/v1/candidates/${seeded.candidateId}`);
-  if (card.ok())
-    await write(api, `/candidates/${seeded.candidateId}/delete`, {
-      expectedVersion: ((await card.json()) as { version: number }).version,
-      reason: 'Прибирання після тесту',
-    });
+  if (card.status() !== 404) {
+    const { version } = await json<{ version: number }>(card, 200);
+    await expectOk(
+      await write(api, `/candidates/${seeded.candidateId}/delete`, {
+        expectedVersion: version,
+        reason: 'Прибирання після тесту',
+      }),
+    );
+  }
   await api.dispose();
 }
 

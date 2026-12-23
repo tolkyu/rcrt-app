@@ -15,6 +15,11 @@
 - Stories, UX spec and owner decisions D196 and D197 for part 3.1 are recorded.
 - `main` runs after PR 94 and PR 95 were red. PR 94: the vacancy history test changed the last two cursor characters to `AA`, which can decode to the same cursor; it now changes a middle character. PR 95: gitleaks found the fake S11 test key, now allowed by exact fingerprint. No product defect.
 
+## Phase 3.1 S10 board - 2026-12-22
+
+- `/candidates/board` (D138, UI-01, UI-05, UI-07); accepted deviations are in ADR-024 «S10 as built».
+- Gap for S15: the board P95 config `tests/perf/application-board.config.ts` is not part of CI; run it by hand.
+
 ## Phase 3.1 S8 card pipeline actions - 2026-12-22
 
 - Branch `tolkyu/p3-s8-card-ui`. The card panel renders from `actions[]` and `blocked[]`: start screening, submit to the Team Lead, accept and decline, reject and withdraw, move back, 5-second and 7-day undo, on-behalf notice, screening time, Team Lead name, block reasons, Team Lead change in history. Start, submit and decline use `Dialog` [PIPE-02..08].

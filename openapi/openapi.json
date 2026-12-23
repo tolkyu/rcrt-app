@@ -7198,6 +7198,17 @@
                             "enum": ["PENDING", "ACCEPTED", null]
                           },
                           "isOwner": { "type": "boolean" },
+                          "teamLeadName": { "type": ["string", "null"] },
+                          "screeningAt": {
+                            "type": ["string", "null"],
+                            "format": "date-time"
+                          },
+                          "blocked": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/BlockedApplicationAction"
+                            }
+                          },
                           "actions": {
                             "type": "array",
                             "items": {
@@ -7250,6 +7261,9 @@
                           "stageEnteredAt",
                           "tlDecision",
                           "isOwner",
+                          "teamLeadName",
+                          "screeningAt",
+                          "blocked",
                           "actions"
                         ],
                         "additionalProperties": false
@@ -7437,6 +7451,17 @@
                                   "enum": ["PENDING", "ACCEPTED", null]
                                 },
                                 "isOwner": { "type": "boolean" },
+                                "teamLeadName": { "type": ["string", "null"] },
+                                "screeningAt": {
+                                  "type": ["string", "null"],
+                                  "format": "date-time"
+                                },
+                                "blocked": {
+                                  "type": "array",
+                                  "items": {
+                                    "$ref": "#/components/schemas/BlockedApplicationAction"
+                                  }
+                                },
                                 "actions": {
                                   "type": "array",
                                   "items": {
@@ -7489,6 +7514,9 @@
                                 "stageEnteredAt",
                                 "tlDecision",
                                 "isOwner",
+                                "teamLeadName",
+                                "screeningAt",
+                                "blocked",
                                 "actions"
                               ],
                               "additionalProperties": false

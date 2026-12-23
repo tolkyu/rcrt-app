@@ -154,6 +154,7 @@ describe('the candidates page hydration state [CAND-04]', () => {
       grants: GRANTS,
       canSearchContacts: false,
       canFilterPool: true,
+      viewSwitch: expect.anything(),
     });
   });
 

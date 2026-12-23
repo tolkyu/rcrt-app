@@ -11,21 +11,20 @@ import { Sheet, SheetContent, SheetTitle } from './sheet';
 const itemClass =
   'hover:bg-surface-muted active:bg-surface-muted flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-base font-medium disabled:opacity-60';
 
-/** Phone version of `RowActionsMenu`: an icon button opens a bottom sheet with 48 px items, destructive ones red and after a divider (wireframe §2). */
 export function RowActionsSheet({
   label,
   title,
   actions,
+  defaultOpen = false,
 }: {
-  /** Name of the trigger. */
   label: string;
-  /** Heading of the sheet: what the actions act on. */
   title: string;
   actions: readonly RowAction[];
+  defaultOpen?: boolean;
 }) {
   const tCommon = useTranslations('common');
-  const [open, setOpen] = useState(false);
-  const openRef = useRef(false);
+  const [open, setOpen] = useState(defaultOpen);
+  const openRef = useRef(defaultOpen);
   const change = (next: boolean) => {
     openRef.current = next;
     setOpen(next);
