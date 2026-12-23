@@ -155,6 +155,68 @@ describe('Auth failures are told apart from a wrong TOTP [D22, D63]', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  const accepted = json(200, { ...session, access_token: 'fixture-aal2' });
+  const counted = (replies: Reply[]) => vi.fn<Reply>(() => replies.shift()!());
+
+  it.each([
+    ['500', problem(500, 'unexpected_failure'), 500],
+    ['network failure', offline, 0],
+  ])('repeats a challenge once after a %s', async (_name, broken, status) => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const challenge = counted([broken, challenged]);
+    const verify = counted([accepted]);
+    const auth = client({ challenge, verify });
+    expect(await auth.verifyTotp(FACTOR, '123456')).toEqual({
+      ok: true,
+      value: { accessToken: 'fixture-aal2' },
+    });
+    expect(challenge).toHaveBeenCalledTimes(2);
+    expect(verify).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls).toEqual([[{ status }, 'auth challenge retried']]);
+  });
+
+  it('limits the time of every Auth request', async () => {
+    const auth = client({ challenge: challenged, verify: accepted });
+    const limit = vi.spyOn(AbortSignal, 'timeout');
+    await auth.verifyTotp(FACTOR, '123456');
+    const signals = vi.mocked(fetch).mock.calls.map(([, init]) => init?.signal);
+    expect(signals).toEqual(limit.mock.results.map(({ value }) => value));
+    expect(limit.mock.calls).toEqual([[10_000], [10_000]]);
+  });
+
+  it('stops after the second failed challenge and never sends the code', async () => {
+    const challenge = counted([
+      problem(500, 'unexpected_failure'),
+      problem(500, 'unexpected_failure'),
+    ]);
+    const verify = counted([]);
+    const auth = client({ challenge, verify });
+    expect(await auth.verifyTotp(FACTOR, '123456')).toEqual({
+      ok: false,
+      failure: 'unavailable',
+    });
+    expect(challenge).toHaveBeenCalledTimes(2);
+    expect(verify).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'refused challenge',
+      { challenge: problem(429, 'over_request_rate_limit') },
+    ],
+    [
+      'broken code check',
+      { challenge: challenged, verify: problem(500, 'unexpected_failure') },
+    ],
+  ])('does not repeat a %s', async (_name, routes: Record<string, Reply>) => {
+    const spies = Object.fromEntries(
+      Object.entries(routes).map(([path, reply]) => [path, vi.fn(reply)]),
+    );
+    await client(spies).verifyTotp(FACTOR, '123456');
+    for (const spy of Object.values(spies))
+      expect(spy).toHaveBeenCalledTimes(1);
+  });
+
   it('returns the raised access token after an accepted code', async () => {
     const auth = client({
       challenge: challenged,
