@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loadAuthContext } from '../../server/context/request-context';
 import type { DbExecutor } from '../../server/db';
 import { initialDraft, toDeleteBody } from '../../lib/vacancy-delete-plan';
 import * as schema from '../../server/db/schema';
@@ -25,6 +24,7 @@ import {
 } from '../support/committed-world';
 import { FakeAuthServer } from '../support/auth-fakes';
 import { whileHeld } from '../support/held-write';
+import { signIn, type Signed } from '../support/signed-in';
 import { startJwksFixture } from '../unit/auth/jwks-fixture';
 import { connectTestDatabase, testDatabaseUrls } from './database';
 
@@ -45,35 +45,7 @@ afterAll(async () => {
 
 type World = Awaited<ReturnType<typeof committedWorld>>;
 
-async function signedIn(userId: string) {
-  const authUserId = randomUUID();
-  const { sessionId } = await provider.issueSession(authUserId);
-  await adminDb
-    .update(schema.appUser)
-    .set({ authUserId })
-    .where(eq(schema.appUser.id, userId));
-  await adminDb.insert(schema.userSession).values({
-    userId,
-    sessionId,
-    method: 'MAGIC_LINK',
-    startedAt: now,
-    lastSeenAt: now,
-  });
-  const identity = { authUserId, sessionId, aal: 'aal1' } as const;
-  const auth = await loadAuthContext(runtimeDb, identity, clock);
-  return (db: DbExecutor = runtimeDb) => ({
-    db,
-    auth,
-    identity,
-    clock,
-    requestId: randomUUID(),
-    ip: null,
-    userAgent: null,
-    mutationId: null,
-  });
-}
-
-type Signed = Awaited<ReturnType<typeof signedIn>>;
+const signedIn = (userId: string) => signIn(provider, userId);
 
 const deletionOf = async (head: Signed, vacancyId: string) =>
   toDeleteBody(await previewVacancyDelete(head(), vacancyId), initialDraft());

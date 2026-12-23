@@ -8,10 +8,12 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { APPLICATION_CLOSE_COMMENT_MAX } from '@/lib/schemas/application';
+import { DeleteTargetField } from './delete-target-field';
 import type { VacancyDeletePreview } from '@/lib/schemas/vacancy-delete';
 import {
   choiceFor,
   decidable,
+  moveOf,
   POOL_CHOICE,
   readOnly,
   type DeleteChoice,
@@ -19,6 +21,9 @@ import {
 } from '@/lib/vacancy-delete-plan';
 
 type Reason = VacancyDeletePreview['rejectionReasons'][number];
+
+const POOL_OPTION = 'pool';
+const MOVE_OPTION = 'move';
 
 const rejectOf = (reasonCode: string, comment: string): DeleteChoice => ({
   action: 'REJECT',
@@ -97,7 +102,12 @@ function Overrides({
 }) {
   const t = useTranslations('vacancies.deleteDialog');
   const options = [
-    { value: 'POOL', label: t('toPool') },
+    { value: POOL_OPTION, label: t('toPool') },
+    {
+      value: MOVE_OPTION,
+      label: t('toMove'),
+      disabled: preview.moveTargets.length === 0,
+    },
     ...preview.rejectionReasons.map(({ code, label }) => ({
       value: code,
       label: `${t('reject')}: ${label}`,
@@ -128,19 +138,40 @@ function Overrides({
               })}
               disabled={disabled}
               options={options}
-              value={choice.action === 'POOL' ? 'POOL' : choice.reasonCode}
+              value={
+                choice.action === 'REJECT'
+                  ? choice.reasonCode
+                  : choice.action === 'MOVE'
+                    ? MOVE_OPTION
+                    : POOL_OPTION
+              }
               onValueChange={(value) =>
                 setChoice(
                   application.id,
-                  value === 'POOL'
+                  value === POOL_OPTION
                     ? POOL_CHOICE
-                    : rejectOf(
-                        value,
-                        choice.action === 'REJECT' ? choice.comment : '',
-                      ),
+                    : value === MOVE_OPTION
+                      ? moveOf(
+                          draft.shared.action === 'MOVE'
+                            ? draft.shared.targetVacancyId
+                            : '',
+                        )
+                      : rejectOf(
+                          value,
+                          choice.action === 'REJECT' ? choice.comment : '',
+                        ),
                 )
               }
             />
+            {choice.action === 'MOVE' && (
+              <DeleteTargetField
+                id={`${idPrefix}-target`}
+                value={choice.targetVacancyId}
+                targets={preview.moveTargets}
+                disabled={disabled}
+                onChange={(target) => setChoice(application.id, moveOf(target))}
+              />
+            )}
             {choice.action === 'REJECT' &&
               preview.rejectionReasons.find(
                 ({ code }) => code === choice.reasonCode,
@@ -205,29 +236,30 @@ export function DeleteDecisionFields({
             {(control) => (
               <RadioGroup
                 {...control}
-                value={draft.shared.action}
+                value={
+                  draft.shared.action === 'REJECT'
+                    ? 'reject'
+                    : draft.shared.action === 'MOVE'
+                      ? MOVE_OPTION
+                      : POOL_OPTION
+                }
                 disabled={disabled}
                 onValueChange={(value) =>
                   onChange({
                     ...draft,
                     custom: false,
                     shared:
-                      value === 'POOL'
+                      value === POOL_OPTION
                         ? POOL_CHOICE
-                        : rejectOf(
-                            draft.shared.action === 'REJECT'
-                              ? draft.shared.reasonCode
-                              : '',
-                            draft.shared.action === 'REJECT'
-                              ? draft.shared.comment
-                              : '',
-                          ),
+                        : value === MOVE_OPTION
+                          ? moveOf('')
+                          : rejectOf('', ''),
                   })
                 }
               >
                 <RadioGroupItem
                   id={`${groupId}-pool`}
-                  value="POOL"
+                  value={POOL_OPTION}
                   label={t('toPool')}
                 />
                 {draft.shared.action === 'POOL' && (
@@ -236,13 +268,45 @@ export function DeleteDecisionFields({
                   </p>
                 )}
                 <RadioGroupItem
+                  id={`${groupId}-move`}
+                  value={MOVE_OPTION}
+                  label={t('toMove')}
+                  disabled={preview.moveTargets.length === 0}
+                  aria-describedby={
+                    preview.moveTargets.length === 0
+                      ? `${groupId}-no-targets`
+                      : undefined
+                  }
+                />
+                {preview.moveTargets.length === 0 && (
+                  <p
+                    id={`${groupId}-no-targets`}
+                    className="text-muted-foreground-strong ps-8 text-sm"
+                  >
+                    {t('noTargets')}
+                  </p>
+                )}
+                <RadioGroupItem
                   id={`${groupId}-reject`}
-                  value="REJECT"
+                  value="reject"
                   label={t('reject')}
                 />
               </RadioGroup>
             )}
           </FormField>
+          {draft.shared.action === 'MOVE' && (
+            <div className="ps-8">
+              <DeleteTargetField
+                id={`${groupId}-shared-target`}
+                value={draft.shared.targetVacancyId}
+                targets={preview.moveTargets}
+                disabled={disabled}
+                onChange={(target) =>
+                  onChange({ ...draft, shared: moveOf(target) })
+                }
+              />
+            </div>
+          )}
           {draft.shared.action === 'REJECT' && (
             <ReasonFields
               idPrefix={`${groupId}-shared`}

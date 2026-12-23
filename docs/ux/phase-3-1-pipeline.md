@@ -77,16 +77,17 @@ State blocks (button stays, `aria-disabled`; reject, withdraw, move back, undo s
 
 ### 1.4 Timeline (Історія) rows — `candidates.history.events.*` ★
 
-| Event (`via`)                     | Text                                                                                                                                                 |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| START_SCREENING                   | «Взято в роботу · скринінг {at}»                                                                                                                     |
-| SUBMIT_TO_TL                      | «Передано тімліду»                                                                                                                                   |
-| `tl_accepted`                     | «Тімлід прийняв кандидата» (+ «від імені тімліда» chip when `onBehalf`, actor = the recorder); audit viewer label «Рішення тімліда: прийнято» (D196) |
-| TL_DECLINE                        | «Тімлід відхилив кандидата» + reason label (comment never shown, §7 ADR)                                                                             |
-| MOVE_BACK                         | «Повернуто на етап «В роботі»»                                                                                                                       |
-| UNDO_REJECT                       | «Відмову скасовано»                                                                                                                                  |
-| `interview.scheduled/completed`   | «Скринінг-дзвінок {at}» / «Скринінг проведено» (notes and summary never in the feed)                                                                 |
-| `handed_over`, `handover_revoked` | not rendered in 3.1 (Open O9)                                                                                                                        |
+| Event (`via`)                     | Text                                                                                                                                                                                                                              |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| START_SCREENING                   | «Взято в роботу · скринінг {at}»                                                                                                                                                                                                  |
+| SUBMIT_TO_TL                      | «Передано тімліду»                                                                                                                                                                                                                |
+| `tl_accepted`                     | «Тімлід прийняв кандидата» (+ «від імені тімліда» chip when `onBehalf`, actor = the recorder); audit viewer label «Рішення тімліда: прийнято» (D196)                                                                              |
+| TL_DECLINE                        | «Тімлід відхилив кандидата» + reason label (comment never shown, §7 ADR)                                                                                                                                                          |
+| MOVE_BACK                         | «Повернуто на етап «В роботі»»                                                                                                                                                                                                    |
+| UNDO_REJECT                       | «Відмову скасовано»                                                                                                                                                                                                               |
+| `interview.scheduled/completed`   | «Скринінг-дзвінок {at}» / «Скринінг проведено» (notes and summary never in the feed)                                                                                                                                              |
+| `handed_over`, `handover_revoked` | not rendered in 3.1 (Open O9)                                                                                                                                                                                                     |
+| `vacancy_changed` (D199)          | «Переведено з вакансії {from} на вакансію {to}»; one readable number: «Переведено з вакансії {from}» or «Переведено на вакансію {to}»; none: «Переведено на іншу вакансію». Audit label «Кандидатуру переведено на іншу вакансію» |
 
 ## 2. Dialogs
 

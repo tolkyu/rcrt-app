@@ -1,7 +1,7 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DeleteVacancyDialog from '@/components/vacancies/delete-vacancy-dialog';
 import { queryKeys } from '@/lib/query-keys';
 import type { Me } from '@/lib/schemas/me';
@@ -48,6 +48,7 @@ const person = (id: string, fullName: string) => ({ id, fullName });
 const preview = (overrides: Record<string, unknown> = {}) => ({
   vacancyVersion: 4,
   baseline: 'seal-1',
+  moveTargets: [],
   rejectionReasons: [
     { code: 'DUPLICATE', label: 'Дублікат', requiresComment: false },
     { code: 'OTHER', label: 'Інше', requiresComment: true },
@@ -305,6 +306,293 @@ describe('delete vacancy dialog [STORY-ARCH-03-1, D152]', () => {
       applications: [],
       readOnlyApplications: [],
     });
+  });
+});
+
+const T1 = '44444444-4444-4444-8444-444444444444';
+const T2 = '55555555-5555-4555-8555-555555555555';
+const TARGETS = [
+  {
+    id: T1,
+    number: 'V-0012',
+    title: 'Медіабаєр — Google',
+    teamLead: person('b0000001-0000-4000-8000-000000000000', 'Василь Мороз'),
+  },
+  { id: T2, number: 'V-0013', title: 'Медіабаєр — TikTok', teamLead: null },
+];
+const FIRST_OPTION = 'V-0012 · Медіабаєр — Google · тімлід Василь Мороз';
+const SECOND_OPTION = 'V-0013 · Медіабаєр — TikTok · без тімліда';
+
+async function choose(label: string | RegExp, option: string) {
+  await userEvent.click(screen.getByRole('combobox', { name: label }));
+  await userEvent.click(await screen.findByRole('option', { name: option }));
+}
+const targetName = new RegExp(`^${t.targetLabel}`);
+const move = (targetVacancyId: string) => ({
+  action: 'MOVE',
+  targetVacancyId,
+});
+
+describe('delete dialog moves applications [STORY-ARCH-03-2, D199]', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = () => undefined;
+    Element.prototype.hasPointerCapture = () => false;
+  });
+
+  it('disables the move with the reason when there is no target', async () => {
+    stubApi({ [PREVIEW]: () => json(preview()) });
+    mount();
+    await screen.findByTestId('delete-count');
+    const radio = screen.getByRole('radio', { name: t.toMove });
+    expect(radio.hasAttribute('disabled')).toBe(true);
+    const reason = document.getElementById(
+      radio.getAttribute('aria-describedby')!,
+    );
+    expect(reason?.textContent).toBe(t.noTargets);
+    expect(screen.queryByRole('combobox', { name: targetName })).toBeNull();
+  });
+
+  it('asks for the target before it sends and then moves every decidable application there', async () => {
+    const api = stubApi({
+      [PREVIEW]: () => json(preview({ moveTargets: TARGETS })),
+      [DELETE]: () => json({ id: ID }),
+    });
+    const { queryClient } = mount();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    await screen.findByTestId('delete-count');
+    await userEvent.click(screen.getByRole('radio', { name: t.toMove }));
+    expect(screen.getByText(t.blocker.target)).toBeTruthy();
+    await userEvent.click(confirm());
+    expect(posts(api)).toHaveLength(0);
+    await choose(targetName, FIRST_OPTION);
+    expect(screen.queryByText(t.blocker.target)).toBeNull();
+    await userEvent.click(confirm());
+    await waitFor(() => expect(posts(api)).toHaveLength(1));
+    expect(posts(api)[0]!.body).toMatchObject({
+      applications: [
+        { applicationId: A1, decision: move(T1) },
+        { applicationId: A2, decision: move(T1) },
+      ],
+      readOnlyApplications: [{ applicationId: A3, expectedVersion: 1 }],
+    });
+    for (const queryKey of [
+      queryKeys.vacancyAll(),
+      queryKeys.candidateAll(),
+      queryKeys.applicationsAll(),
+      queryKeys.tasksMe(),
+    ])
+      await waitFor(() =>
+        expect(invalidate).toHaveBeenCalledWith({ queryKey }),
+      );
+  });
+
+  it('keeps the shared target by default and lets one application differ', async () => {
+    const api = stubApi({
+      [PREVIEW]: () => json(preview({ moveTargets: TARGETS })),
+      [DELETE]: () => json({ id: ID }),
+    });
+    mount();
+    await screen.findByTestId('delete-count');
+    await userEvent.click(screen.getByRole('radio', { name: t.toMove }));
+    await choose(targetName, FIRST_OPTION);
+    await userEvent.click(screen.getByRole('button', { name: t.customize }));
+    const list = await screen.findByTestId('delete-overrides');
+    const second = within(list).getAllByRole('listitem')[1]!;
+    await userEvent.click(
+      within(second).getByRole('combobox', { name: targetName }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: SECOND_OPTION }),
+    );
+    await userEvent.click(confirm());
+    await waitFor(() => expect(posts(api)).toHaveLength(1));
+    expect(posts(api)[0]!.body).toMatchObject({
+      applications: [
+        { applicationId: A1, decision: move(T1) },
+        { applicationId: A2, decision: move(T2) },
+      ],
+    });
+  });
+
+  const invalidTarget = () =>
+    problem(400, 'VALIDATION_FAILED', [
+      {
+        path: 'body.applications.0.decision.targetVacancyId',
+        code: 'invalid_target',
+      },
+    ]);
+
+  async function draftWithMoveAndOverride() {
+    await screen.findByTestId('delete-count');
+    await userEvent.click(screen.getByRole('radio', { name: t.toMove }));
+    await choose(targetName, FIRST_OPTION);
+    await userEvent.click(screen.getByRole('button', { name: t.customize }));
+    const second = within(
+      await screen.findByTestId('delete-overrides'),
+    ).getAllByRole('listitem')[1]!;
+    await userEvent.click(
+      within(second).getByRole('combobox', {
+        name: t.perApplication.replace('{name}', 'Іван Шевчук'),
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: `${t.reject}: Інше` }),
+    );
+    await userEvent.type(
+      within(second).getByRole('textbox', {
+        name: new RegExp(`^${t.commentLabel}`),
+      }),
+      'Бюджет закрито',
+    );
+    await userEvent.click(confirm());
+  }
+
+  const comment = () =>
+    screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: new RegExp(`^${t.commentLabel}`),
+    });
+
+  it.each([
+    ['a closed target', () => problem(409, 'VACANCY_NOT_OPEN')],
+    ['a target outside the position', invalidTarget],
+  ])(
+    'keeps the whole draft after %s, clears only the gone target and blocks confirm',
+    async (_name, answer) => {
+      let read = 0;
+      const api = stubApi({
+        [PREVIEW]: () => {
+          read += 1;
+          return json(
+            preview({
+              moveTargets: read === 1 ? TARGETS : TARGETS.slice(1),
+            }),
+          );
+        },
+        [DELETE]: answer,
+      });
+      mount();
+      await draftWithMoveAndOverride();
+      const message = await screen.findByText(t.error.targetGone);
+      expect(message.closest('[role="alert"]')).toBeTruthy();
+      expect(read).toBe(2);
+      expect(
+        screen
+          .getByRole('radio', { name: t.toMove })
+          .getAttribute('aria-checked'),
+      ).toBe('true');
+      expect(comment().value).toBe('Бюджет закрито');
+      expect(screen.queryByText(FIRST_OPTION)).toBeNull();
+      expect(screen.getByText(t.blocker.target)).toBeTruthy();
+      expect(confirm().getAttribute('aria-disabled')).toBe('true');
+      await userEvent.click(confirm());
+      expect(posts(api)).toHaveLength(1);
+      await userEvent.click(
+        screen.getAllByRole('combobox', { name: targetName })[0]!,
+      );
+      await userEvent.click(
+        await screen.findByRole('option', { name: SECOND_OPTION }),
+      );
+      await userEvent.click(confirm());
+      await waitFor(() => expect(posts(api)).toHaveLength(2));
+      expect(posts(api)[1]!.body).toMatchObject({
+        applications: [
+          { applicationId: A1, decision: move(T2) },
+          {
+            applicationId: A2,
+            decision: {
+              action: 'REJECT',
+              reasonCode: 'OTHER',
+              comment: 'Бюджет закрито',
+            },
+          },
+        ],
+      });
+    },
+  );
+
+  it('keeps the move refused when no target is left, never falling back to the reserve', async () => {
+    let read = 0;
+    const api = stubApi({
+      [PREVIEW]: () => {
+        read += 1;
+        return json(preview({ moveTargets: read === 1 ? TARGETS : [] }));
+      },
+      [DELETE]: () => problem(409, 'VACANCY_NOT_OPEN'),
+    });
+    mount();
+    await draftWithMoveAndOverride();
+    expect(await screen.findByText(t.error.targetGone)).toBeTruthy();
+    expect(screen.getByText(t.noTargets)).toBeTruthy();
+    expect(
+      screen
+        .getByRole('radio', { name: t.toPool })
+        .getAttribute('aria-checked'),
+    ).toBe('false');
+    expect(screen.queryByRole('combobox', { name: targetName })).toBeNull();
+    expect(comment().value).toBe('Бюджет закрито');
+    expect(confirm().getAttribute('aria-disabled')).toBe('true');
+    await userEvent.click(confirm());
+    expect(posts(api)).toHaveLength(1);
+    await userEvent.click(screen.getByRole('radio', { name: t.toPool }));
+    expect(confirm().getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('blocks at once and says why when the preview lists more than the limit', async () => {
+    const [listed] = preview().applications;
+    const api = stubApi({
+      [PREVIEW]: () =>
+        json(
+          preview({
+            applications: Array.from({ length: 501 }, (_, index) => ({
+              ...listed!,
+              id: `11111111-1111-4111-8111-${String(index).padStart(12, '0')}`,
+            })),
+          }),
+        ),
+    });
+    mount();
+    expect(await screen.findByText(t.error.tooMany)).toBeTruthy();
+    expect(confirm().getAttribute('aria-disabled')).toBe('true');
+    await userEvent.click(confirm());
+    expect(posts(api)).toHaveLength(0);
+  });
+
+  it.each([
+    [
+      'a closed target',
+      () => problem(409, 'VACANCY_NOT_OPEN'),
+      t.error.targetGone,
+      2,
+    ],
+    [
+      'a group conflict',
+      () => problem(409, 'ACTIVE_APPLICATION_IN_GROUP'),
+      t.error.inGroup,
+      1,
+    ],
+    [
+      'too many applications',
+      () => problem(409, 'VACANCY_DELETE_TOO_MANY'),
+      t.error.tooMany,
+      1,
+    ],
+  ])('explains %s', async (_name, answer, message, reads) => {
+    let read = 0;
+    stubApi({
+      [PREVIEW]: () => {
+        read += 1;
+        return json(preview({ moveTargets: TARGETS }));
+      },
+      [DELETE]: answer,
+    });
+    mount();
+    await screen.findByTestId('delete-count');
+    await userEvent.click(confirm());
+    expect(await screen.findByText(message)).toBeTruthy();
+    await waitFor(() => expect(read).toBe(reads));
+    expect(router.replace).not.toHaveBeenCalled();
+    if (message === t.error.tooMany)
+      expect(confirm().getAttribute('aria-disabled')).toBe('true');
   });
 });
 
@@ -611,6 +899,7 @@ describe('delete dialog explains a blocked confirm [ARCH-03]', () => {
 
   it('names the missing reason and then the missing comment', async () => {
     Element.prototype.scrollIntoView = () => undefined;
+    Element.prototype.hasPointerCapture = () => false;
     stubApi({ [PREVIEW]: () => json(preview()) });
     mount();
     await screen.findByTestId('delete-count');

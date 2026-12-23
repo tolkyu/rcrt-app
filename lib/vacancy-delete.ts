@@ -14,6 +14,9 @@ import type { QueryClient } from '@tanstack/react-query';
 export type DeleteFailure =
   | 'stale'
   | 'blocked'
+  | 'targetGone'
+  | 'inGroup'
+  | 'tooMany'
   | 'draft'
   | 'forbidden'
   | 'gone'
@@ -49,9 +52,17 @@ export function classifyDeleteFailure(error: unknown): DeleteFailure {
     if (error.code === 'STALE_STATE') return 'stale';
     if (error.code === 'VACANCY_HAS_ACTIVE_APPLICATIONS') return 'blocked';
     if (error.code === 'VACANCY_IS_DRAFT') return 'draft';
+    if (error.code === 'VACANCY_NOT_OPEN') return 'targetGone';
+    if (error.code === 'ACTIVE_APPLICATION_IN_GROUP') return 'inGroup';
+    if (error.code === 'VACANCY_DELETE_TOO_MANY') return 'tooMany';
     if (error.code === 'IDEMPOTENCY_KEY_REUSED') return 'keyConflict';
   }
-  if (error.status === 400) return 'invalid';
+  if (error.status === 400)
+    return error.fieldErrors.some(
+      ({ code }) => code === 'unknown_vacancy' || code === 'invalid_target',
+    )
+      ? 'targetGone'
+      : 'invalid';
   if (error.status === 429) return 'rateLimited';
   if (error.status === 404) return 'gone';
   if (error.status === 403) return 'forbidden';
@@ -77,5 +88,9 @@ export async function applyDeleted(
   await Promise.all([
     client.invalidateQueries({ queryKey: queryKeys.vacanciesAll() }),
     client.invalidateQueries({ queryKey: queryKeys.candidatesAll() }),
+    client.invalidateQueries({ queryKey: queryKeys.vacancyAll() }),
+    client.invalidateQueries({ queryKey: queryKeys.candidateAll() }),
+    client.invalidateQueries({ queryKey: queryKeys.applicationsAll() }),
+    client.invalidateQueries({ queryKey: queryKeys.tasksMe() }),
   ]);
 }

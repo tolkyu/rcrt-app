@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import { sessionFile } from '../support/e2e-session';
@@ -9,6 +9,7 @@ import {
   removeDeleteWorld,
   seedDeleteWorld,
   storedDelete,
+  storedPlacement,
   type DeleteWorld,
   type DeleteWorldSeed,
 } from '../support/vacancy-delete-db';
@@ -261,11 +262,13 @@ test.describe('delete a vacancy with active applications [STORY-ARCH-03-1, ARCH-
     expect((await storedDelete(world)).deleted).toBe(true);
   });
 
-  test('an application past «Новий» leaves no delete action', async ({
+  test('an application handed to the Team Lead leaves no delete action', async ({
     page,
     isMobile,
   }) => {
-    const world = await seed('в роботі', [{ ...TWO[0], stage: 'IN_WORK' }]);
+    const world = await seed('у тімліда', [
+      { ...TWO[0], stage: 'SUBMITTED_TO_TL' },
+    ]);
     await openHydrated(page, cardPath(world));
     await expect(
       page.getByRole('heading', { level: 1, name: world.title }),
@@ -278,6 +281,120 @@ test.describe('delete a vacancy with active applications [STORY-ARCH-03-1, ARCH-
     await expect(
       page.getByRole(isMobile ? 'button' : 'menuitem', { name: menu.delete }),
     ).toHaveCount(0);
+  });
+});
+
+const targetOption = (world: DeleteWorld) => new RegExp(` · ${world.title} · `);
+
+async function chooseTarget(page: Page, field: Locator, world: DeleteWorld) {
+  await field.click();
+  await page.getByRole('option', { name: targetOption(world) }).click();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+}
+
+const targetField = (scope: Locator) =>
+  scope.getByRole('combobox', { name: new RegExp(`^${t.targetLabel}`) });
+
+test.describe('move applications to another vacancy on delete [STORY-ARCH-03-2, D199]', () => {
+  test.use({ storageState: sessionFile(HEAD) });
+  test.describe.configure({ mode: 'serial' });
+
+  test('moves every application with its stage to the chosen vacancy', async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    const target = await seed('ціль усіх', []);
+    const source = await seed('перевести всіх', [
+      TWO[0],
+      { ...TWO[1], stage: 'IN_WORK' },
+    ]);
+    const sent = deletes(page);
+    await openDelete(page, source, isMobile);
+    await dialog(page).getByRole('radio', { name: t.toMove }).click();
+    await expect(confirm(page)).toHaveAccessibleDescription(t.blocker.target);
+    await confirm(page).click({ force: true });
+    expect(sent).toHaveLength(0);
+    await chooseTarget(page, targetField(dialog(page)), target);
+    await checkAccessibility(page, testInfo);
+    const box = (await confirm(page).boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await confirm(page).click();
+    await expectDeleted(page, source);
+    expect(sent).toHaveLength(1);
+    const placed = await storedPlacement(source.applicationIds);
+    expect(source.applicationIds.map((id) => placed.get(id))).toEqual(
+      ['NEW', 'IN_WORK'].map((stage) => ({
+        vacancyId: target.vacancyId,
+        stage,
+        reason: null,
+      })),
+    );
+  });
+
+  test('keeps the shared target and lets one application go to another vacancy or the reserve', async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    const first = await seed('ціль перша', []);
+    const second = await seed('ціль друга', []);
+    const source = await seed('різні рішення', [
+      TWO[0],
+      TWO[1],
+      { name: 'Олена Видалення', owner: 'recruiter1.gambling@demo' },
+    ]);
+    await openDelete(page, source, isMobile);
+    await dialog(page).getByRole('radio', { name: t.toMove }).click();
+    await chooseTarget(page, targetField(dialog(page)), first);
+    await dialog(page).getByRole('button', { name: t.customize }).click();
+    const rows = dialog(page)
+      .getByTestId('delete-overrides')
+      .getByRole('listitem');
+    await chooseTarget(
+      page,
+      targetField(rows.filter({ hasText: TWO[1].name })),
+      second,
+    );
+    await chooseOption(
+      page,
+      dialog(page).getByRole('combobox', {
+        name: t.perApplication.replace('{name}', 'Олена Видалення'),
+      }),
+      t.toPool,
+    );
+    await checkAccessibility(page, testInfo);
+    await confirm(page).click();
+    await expectDeleted(page, source);
+    const placed = await storedPlacement(source.applicationIds);
+    expect(source.applicationIds.map((id) => placed.get(id))).toEqual([
+      { vacancyId: first.vacancyId, stage: 'NEW', reason: null },
+      { vacancyId: second.vacancyId, stage: 'NEW', reason: null },
+      {
+        vacancyId: source.vacancyId,
+        stage: 'REJECTED',
+        reason: 'VACANCY_DELETED',
+      },
+    ]);
+  });
+
+  test('without a target the move is disabled with its reason', async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    await page.route('**/api/v1/vacancies/*/delete-preview', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        json: { ...(await response.json()), moveTargets: [] },
+      });
+    });
+    const source = await seed('без цілі', TWO);
+    await openDelete(page, source, isMobile);
+    const radio = dialog(page).getByRole('radio', { name: t.toMove });
+    await expect(radio).toBeDisabled();
+    await expect(radio).toHaveAccessibleDescription(t.noTargets);
+    await checkAccessibility(page, testInfo);
+    await confirm(page).click();
+    await expectDeleted(page, source);
   });
 });
 

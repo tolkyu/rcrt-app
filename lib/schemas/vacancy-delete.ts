@@ -7,6 +7,8 @@ import { multilineText } from './reason';
 import { uuid } from './uuid';
 import { expectedVersion } from './vacancy';
 
+export const VACANCY_DELETE_ACTIVE_MAX = 500;
+
 const reasonCode = z
   .string()
   .regex(/^[A-Z][A-Z0-9_]*$/)
@@ -24,11 +26,12 @@ export const vacancyDeleteDecisionSchema = z
   .discriminatedUnion('action', [
     z.object({ action: z.literal('POOL') }).strict(),
     z.object({ action: z.literal('REJECT'), reasonCode, comment }).strict(),
+    z.object({ action: z.literal('MOVE'), targetVacancyId: uuid }).strict(),
   ])
   .meta({
     id: 'VacancyDeleteDecision',
     description:
-      'POOL closes the application with the system reason «Вакансію видалено» so the candidate returns to the talent pool; REJECT closes it with an offered rejection reason (T23).',
+      'POOL closes the application with the system reason «Вакансію видалено» so the candidate returns to the talent pool; REJECT closes it with an offered rejection reason (T23); MOVE keeps the stage and moves it to another OPEN vacancy of the same position and vertical.',
   });
 export type VacancyDeleteDecision = z.output<
   typeof vacancyDeleteDecisionSchema
@@ -92,6 +95,24 @@ export const vacancyDeletePreviewSchema = z
         })
         .strict(),
     ),
+    moveTargets: z
+      .array(
+        z
+          .object({
+            id: z.uuid(),
+            number: z.string().regex(/^V-\d{4,19}$/),
+            title: z.string(),
+            teamLead: z
+              .object({ id: z.uuid(), fullName: z.string() })
+              .strict()
+              .nullable(),
+          })
+          .strict(),
+      )
+      .meta({
+        description:
+          'OPEN vacancies of the same position and vertical that the caller may add candidates to, ordered by number. Empty when there is none or the vacancy has no position.',
+      }),
   })
   .strict()
   .meta({ id: 'VacancyDeletePreview' });

@@ -417,7 +417,6 @@ describe('grants and row-level security [VIS-01, DG-17]', () => {
       'routed',
       'source_type',
       'vertical_id',
-      'vacancy_id',
       'created_at',
       'deleted_at',
     ])

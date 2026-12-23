@@ -7,6 +7,7 @@ const STAGE_TYPES = [
   'application.stage_changed',
   'application.tl_accepted',
   'application.team_lead_changed',
+  'application.vacancy_changed',
   'application.handed_over',
   'application.handover_revoked',
   'interview.scheduled',

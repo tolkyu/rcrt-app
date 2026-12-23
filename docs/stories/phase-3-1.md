@@ -290,7 +290,7 @@ As a **Head Recruiter or Admin deleting a vacancy**, I want to move its early ap
 
 **Acceptance criteria**
 
-- Given a vacancy with applications at `NEW`/`IN_WORK`, When I choose «На іншу вакансію» and pick an `OPEN` vacancy of the **same position and vertical**, Then the applications move, stage and history are kept, counters of both vacancies change, the history shows old → new vacancy number (ADR-024 §7 names no event for this move: the architect must add one before S14 starts), the vacancy is deleted, all in one transaction.
+- Given a vacancy with applications at `NEW`/`IN_WORK`, When I choose «На іншу вакансію» and pick an `OPEN` vacancy of the **same position and vertical**, Then the applications move, stage and history are kept, counters of both vacancies change, the history shows old → new vacancy number (event `application.vacancy_changed`, ADR-024 §19.1; copy and limits D199), the vacancy is deleted, all in one transaction.
 - Given one choice for all and «Налаштувати окремо» per application (D152); «У кадровий резерв» (reason «Вакансію видалено») and «Відхилити з причиною» stay available.
 - Given any application at `SUBMITTED_TO_TL` or later → 409 and the delete is blocked (Phase 2 rule kept).
 - Given the target became non-`OPEN` or another position → 409 `VACANCY_NOT_OPEN` / validation error and nothing moved.
@@ -332,4 +332,4 @@ As a **Head Recruiter or Admin deleting a vacancy**, I want to move its early ap
 ## Status
 
 - **Ready for design:** S4–S10, S12–S14 (all questions resolved by D196, 2026-12-22).
-- **Blocked by questions:** none. Still to do outside this file: the architect adds the vacancy-move event (S14) and aligns `pipeline-state-machine.md` T29/T07/T06 (C1, C3, C4).
+- **Blocked by questions:** none. Still to do outside this file: the architect aligns `pipeline-state-machine.md` T29/T07/T06 (C1, C3, C4).

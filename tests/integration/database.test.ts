@@ -796,6 +796,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       'application.tl_rejected_at|app_rw|UPDATE',
       'application.tl_remind_on|app_rw|UPDATE',
       'application.updated_at|app_rw|UPDATE',
+      'application.vacancy_id|app_rw|UPDATE',
       'application.version|app_rw|UPDATE',
       'audit_log.after|app_purge|UPDATE',
       'audit_log.before|app_purge|UPDATE',

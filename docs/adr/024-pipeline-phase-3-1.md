@@ -449,11 +449,149 @@ Caveats: S5 and S6 both add route folders and touch `openapi.json` and `messages
 
 (+) One state-machine table drives card, board and API; the delayed hand-over needs no queue. (−) Boards are stale until S11; hand-over timing is best-effort within 5 minutes.
 
-## 19. Errata
+## 19. S14 — «На іншу вакансію» (STORY-ARCH-03-2; D152, D194 Q10, D196 Q-220)
 
-| Slice | Spec line                                          | Change                                                                                                                                                                                                      |
-| ----- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S12   | §11 «Source (index)»: IDX-01/02/03 serve every arm | «Зафіксовано за вас» also reads closed (declined) applications, which the active-stage partial indexes do not hold; new index `application_tl_recorded_idx` (migration 0037)                                |
-| S12   | §10 `GET /me/tasks`: `application.read` only       | Arms are chosen per grant and scope kind (`server/authz/task-scope.ts`): a global grant (Admin) gives only the silent Team Lead arm; an own-scope grant never gives it; HR gets an empty list               |
-| S12   | UX §4: TL mobile buttons                           | Built: a tap reads the candidate card afresh, then opens the S8 dialog for that application and version; no S8 file changed. The dialog messages reach `/home` only for a viewer with the decision arm      |
-| S12   | UX §4: recruiter summary (2 lines, mobile only)    | Built: `recruiterSummary` (the `tlSummary` field, max 500 characters) on `TL_DECISION` rows only, read in the same statement and only for rows the Team Lead may decide; screening notes are never returned |
+Design of 2026-12-22. It extends the shipped delete (`delete-preview`, `delete`); no new route, permission or table. Items marked **OQ** are decided in §19.8 (D199).
+
+### 19.1 Event
+
+| Item                   | Decision                                                                                                                                                                                                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name, subject          | `application.vacancy_changed`, subject = application, `v:1`, `GENERAL`, no pii                                                                                                                                                                                            |
+| Envelope               | `vacancyId` = **target**, `verticalId`, `candidateId`, `applicationId`                                                                                                                                                                                                    |
+| Payload                | `{fromVacancyId, toVacancyId}`; actor is the event actor                                                                                                                                                                                                                  |
+| Candidate timeline     | All readers of the application (existing `candidateEventReadWhere`); added to `STAGE_TYPES`                                                                                                                                                                               |
+| Target vacancy history | Yes, through `APPLICATION_SUBJECT_EVENT_TYPES` (needs a readable application that is still in that vacancy)                                                                                                                                                               |
+| Source vacancy history | None: the source is deleted and its history is 404. `vacancy.deleted` is unchanged; audit keeps the trace                                                                                                                                                                 |
+| Redaction              | The DTO is `{from: string \| null, to: string \| null}` (formatted `V-NNNN`), never ids, never titles. Each number is resolved in SQL under the **viewer's** `vacancyReadWhere`, **without** the `deletedAt` filter (the source is always deleted). Not readable → `null` |
+| N-6 (ADR-021)          | Documented exception: this payload names another vacancy. It never leaves the server                                                                                                                                                                                      |
+
+Older events keep `vacancy_id` = source, so the target history does not show them. Phase 4 statistics must take per-vacancy attribution from the event, not from `application.vacancy_id`.
+
+### 19.2 Valid targets
+
+| Rule                                             | Decision                                                                                                            |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Target                                           | Not deleted, `OPEN`, same `position_id` and `vertical_id` as the source, not the source                             |
+| Caller scope                                     | Same predicate as adding a candidate: `vacancyWorkWhere` + `application.create` on that vacancy (`mayAddToVacancy`) |
+| Target without a Team Lead, or full by headcount | Allowed (adding a candidate has neither guard)                                                                      |
+| Source without a position                        | No targets                                                                                                          |
+| No target exists                                 | `moveTargets: []`; pool and reject still work. Presentation: **OQ-3**                                               |
+| Target changes during the operation              | It is locked `FOR SHARE` and re-read. Not `OPEN` or deleted → 409 `VACANCY_NOT_OPEN`, nothing written               |
+
+### 19.3 Who moves, and what changes
+
+The block moves from «past `NEW`» to «past `IN_WORK`»: `max_stage_reached ≥ 3`, or an active stage other than `NEW`/`IN_WORK` (D196). It applies to the preview, the locked delete and the delete control (`hasApplicationPastNew`, `planVacancyDelete`). The Recruiter rule `ownN` (D13, D65: nothing past `NEW`) is **not** widened (**OQ-1**). Applications the caller cannot decide or read go to the pool, as today (D152 #4).
+
+| Field or object                                                                                                                                                                                       | Move                                                                                                                        | Pool or reject of an `IN_WORK` row (new case) |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `vacancy_id`                                                                                                                                                                                          | target                                                                                                                      | unchanged                                     |
+| `team_lead_id`                                                                                                                                                                                        | target's Team Lead, may be null (submit then gives `VACANCY_HAS_NO_TEAM_LEAD`)                                              | unchanged                                     |
+| `version`, `updated_at`, `last_activity_at` (also the candidate's)                                                                                                                                    | bump                                                                                                                        | bump                                          |
+| `stage`, `stage_entered_at`, `max_stage_reached`, `position_id`, `vertical_id`, `owner_id`, `sourcer_id`, `source_type`, `routed`, `routed_from_application_id`, `submitted_at`, `tl_*`, `handover_*` | unchanged                                                                                                                   | close as T23: `closed_from_stage` = `IN_WORK` |
+| Screening `interview` and `entity_event_pii`                                                                                                                                                          | travel with the application; a `SCHEDULED` call keeps time and Meet link                                                    | open screening cancelled (D196 #1)            |
+| Reminder dates                                                                                                                                                                                        | null at `NEW`/`IN_WORK`, not written                                                                                        | same                                          |
+| Events                                                                                                                                                                                                | `application.vacancy_changed`; plus `application.team_lead_changed` when the new Team Lead is not null and differs (as S13) | `application.stage_changed {from: 'IN_WORK'}` |
+| Tasks                                                                                                                                                                                                 | derived (S12): they follow `vacancy_id`, no writes                                                                          | disappear                                     |
+
+- `writeApplicationClose` hard-codes `NEW` (row predicate, counter, event, audit). It takes the stored stage instead and sets `closed_from_stage`.
+- Closed applications stay on the deleted source. A 5-second window cannot be pending there: only a Team Lead decline opens one, and it needs `max_stage_reached = 3`, which blocks the delete. The 7-day undo of them answers `VACANCY_NOT_OPEN` and the card hides it (D196 #2); this includes the rows closed by this delete.
+- Counters: sum the deltas and apply them **once per vacancy, stage rows in `STAGES` order**, vacancies in id order. Source: minus moved and closed, plus closed. Target: plus moved. A per-application increment loop on the target can deadlock with a transition on the target. A missing or short row → `STAGE_COUNT_DRIFT`.
+
+### 19.4 Conflicts
+
+| Case                                                                                                   | Result                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Candidate already has an active application on the target or in its routing group                      | Cannot exist: `application_active_in_group_uq (candidate_id, position_id)` over active stages, and source and target share the position |
+| Two active applications of one candidate on the source                                                 | Cannot exist (same index)                                                                                                               |
+| Closed applications of the candidate on source or target                                               | Allowed; closed rows never move                                                                                                         |
+| Unique violation anyway                                                                                | 409 `ACTIVE_APPLICATION_IN_GROUP`; **the whole operation is refused**                                                                   |
+| Active application whose `position_id` differs from the target (data drift; the D134 guard forbids it) | Invariant error, rollback                                                                                                               |
+| Any other refusal for any one application                                                              | The whole operation is refused                                                                                                          |
+
+### 19.5 Transaction and locks
+
+One transaction, in this order:
+
+1. Idempotency claim (`vacancy.delete`, hash of vacancy id + body, as today) → `lockAuthors`.
+2. Unlocked scoped checks: source visible, may delete, grants, reject reasons.
+3. Candidates of **all** source applications `NO KEY UPDATE`, sorted by id.
+4. Vacancy rows **in ascending id order**, one statement each: source `NO KEY UPDATE`, every distinct target `SHARE`. Without the id order, «delete A into B» and «delete B into A» deadlock.
+5. Source applications `FOR UPDATE` by id. Target applications are never locked.
+6. Block rule → candidate-set and baseline check → plan → vacancy version → target checks.
+7. Application writes, counters, events, change feed, audit, soft delete.
+
+Consistent with transitions and the finalizer (candidate → vacancy → application) and with S13 (vacancy → applications, no candidate lock). A transition that waited on us sees a new `version`/`vacancy_id` → 409 `STALE_STATE`. An add-to-vacancy on the source waits; one already committed fails the baseline.
+
+- Replay: same key and body → 200 `{id}`, no second write; other body → 409 `IDEMPOTENCY_KEY_REUSED`.
+- Bound: at most 500 active applications per delete (OQ-4, D199); a longer `applications` list is refused before the reason checks and locks. Moves are set-based per target (application and candidate rows); closes (pool, reject) are written row by row; events, change feed and audit stay one per application. Measured locally at 500: move 1.2–2.1 s, pool close 2.9–3.8 s, about 4.8 s for both in a loaded parallel run. The delete route sets no `maxDuration`; closes are not batched for now.
+
+### 19.6 API, change feed, audit
+
+| Surface      | Change                                                                                                                                                                                             |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Preview      | lists `NEW` **and** `IN_WORK` readable applications; adds `moveTargets: {id, number, title, teamLead: {id, fullName} \| null}[]`, ordered by number, from one query on `vacancy_position_open_idx` |
+| Delete body  | third decision `{action: 'MOVE', targetVacancyId}`; the target is per application, the UI choice is **OQ-2**. `baseline`, `readOnlyApplications`, response: unchanged                              |
+| change_feed  | one `application` / `vacancy_changed` row per moved application (closed ones as today), vertical topic. No vacancy row: the `application` keys already refresh both vacancies                      |
+| Client cache | `applyDeleted` also invalidates `vacancyAll`, `candidateAll`, `applicationsAll`, `tasksMe`                                                                                                         |
+| Audit        | `application.vacancy_changed` per moved application, before/after `{vacancyId, teamLeadId, version}`; needs a viewer label (**OQ-5**). `vacancy.deleted` as today                                  |
+
+| Status, code                                                                                   | When                                                          |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| 400 `VALIDATION_FAILED` `unknown_vacancy` at `body.applications.N.decision.targetVacancyId`    | target does not exist or the caller cannot read it            |
+| 400 `VALIDATION_FAILED` `invalid_target`                                                       | readable, but the source itself, another position or vertical |
+| 403                                                                                            | caller may not add candidates to the target                   |
+| 409 `VACANCY_NOT_OPEN`                                                                         | readable target not `OPEN` or deleted                         |
+| 409 `VACANCY_HAS_ACTIVE_APPLICATIONS`                                                          | block rule of §19.3                                           |
+| 409 `STALE_STATE`, `ACTIVE_APPLICATION_IN_GROUP`, `IDEMPOTENCY_KEY_REUSED`, `VACANCY_IS_DRAFT` | as above                                                      |
+| existing 404, 429                                                                              | unchanged                                                     |
+
+On `VACANCY_NOT_OPEN` and the target 400s the dialog reloads the preview. No error names a vacancy.
+
+### 19.7 Tests and migration
+
+**Migration required: `0038_application_vacancy_move`** — `GRANT UPDATE ("vacancy_id") ON app.application TO app_rw` (no such grant exists). Merge after S12's 0037 so the journal timestamps stay ascending. Rollback: `REVOKE` the same and delete the journal row. No index.
+
+| Layer                      | Cases                                                                                                                                                                                                                                                                |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit                       | `planVacancyDelete`: `NEW`/`IN_WORK`, mixed move/pool/reject, read-only rows; counter delta aggregation and order; history DTO and text with 0, 1, 2 readable numbers                                                                                                |
+| Authz (allowed and denied) | Admin, Head Recruiter of the vertical; other vertical 404; Recruiter on own recruiter-initiated vacancy with `NEW` (allowed) and `IN_WORK` (403); Team Lead 403; target the caller may not add to (403); unreadable target (400)                                     |
+| Integration                | both counters; row fields; Team Lead same, other, none; screening kept (move) and cancelled (pool/reject of `IN_WORK`); `SUBMITTED_TO_TL`, closed with rank 3 and each block; every target refusal writes nothing; replay; baseline stale; undo after delete refused |
+| Redaction                  | candidate and vacancy history per role: no id, title or unreadable number in the JSON                                                                                                                                                                                |
+| Concurrency                | A→B with B→A; delete with a transition on the target; delete with target status change and with S13 on the target; `STAGE_COUNT_DRIFT` rollback                                                                                                                      |
+| Plans, perf                | EXPLAIN of the targets query; one timed delete of 500 rows                                                                                                                                                                                                           |
+| E2E, Newman                | move all; per-application mix; no target; OpenAPI and Postman regenerated                                                                                                                                                                                            |
+
+### 19.8 Owner decisions (D199, 2026-12-22: every recommendation approved)
+
+| #    | Question                                                                                                                                                    | Recommendation                                                                                                           |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| OQ-1 | May a Recruiter delete his own recruiter-initiated vacancy when it has an `IN_WORK` application (D13/D65 say «not past `NEW`»; D196 speaks about the block) | No, keep D13/D65. This is the fail-closed default until answered                                                         |
+| OQ-2 | One target vacancy for all moved applications, or a target per application in «Налаштувати окремо»                                                          | Per application, with the shared choice as default, as for reject reasons                                                |
+| OQ-3 | No valid target: hide «На іншу вакансію» or show it disabled with a reason                                                                                  | Disabled with «Немає відкритої вакансії на цю посаду у вертикалі.»                                                       |
+| OQ-4 | Maximum number of active applications in one delete                                                                                                         | 500; above it 409 `VACANCY_DELETE_TOO_MANY`, «На вакансії понад 500 активних кандидатур. Спершу закрийте частину з них.» |
+| OQ-5 | New Ukrainian copy (table below)                                                                                                                            | Approve as listed                                                                                                        |
+| OQ-6 | Should the owner of a moved application be notified (delivery is Phase 5)                                                                                   | Not in 3.1; the history row is enough                                                                                    |
+
+| Place (OQ-5)                                       | Recommended text                                                                                                                                                  |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Target field, placeholder, missing-choice hint     | «Вакансія» / «Оберіть вакансію» / «Оберіть вакансію для переведення.»                                                                                             |
+| Target option                                      | «{number} · {title} · тімлід {name}»; without one «… · без тімліда»                                                                                               |
+| History (candidate and vacancy)                    | «Переведено з вакансії {from} на вакансію {to}»; one number: «Переведено з вакансії {from}» or «Переведено на вакансію {to}»; none: «Переведено на іншу вакансію» |
+| Audit label                                        | «Кандидатуру переведено на іншу вакансію»                                                                                                                         |
+| `deleteDialog.blocked` (today says «етап «Новий»») | «На вакансії є кандидатури, передані тімліду або далі. Видалити вакансію не можна, доки вони не завершать роботу.»                                                |
+| `deleteDialog.error.blocked`                       | «Тим часом кандидатуру передали тімліду. Видалити вакансію зараз не можна.»                                                                                       |
+| Target no longer valid                             | «Обрана вакансія вже недоступна для переведення. Нічого не змінено — оберіть іншу.»                                                                               |
+| Group conflict                                     | «У кандидата вже є активна кандидатура на цю посаду. Нічого не змінено.»                                                                                          |
+
+## 20. Errata
+
+| Slice | Spec line                                               | Change                                                                                                                                                                                                                                                              |
+| ----- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S12   | §11 «Source (index)»: IDX-01/02/03 serve every arm      | «Зафіксовано за вас» also reads closed (declined) applications, which the active-stage partial indexes do not hold; new index `application_tl_recorded_idx` (migration 0037)                                                                                        |
+| S12   | §10 `GET /me/tasks`: `application.read` only            | Arms are chosen per grant and scope kind (`server/authz/task-scope.ts`): a global grant (Admin) gives only the silent Team Lead arm; an own-scope grant never gives it; HR gets an empty list                                                                       |
+| S12   | UX §4: TL mobile buttons                                | Built: a tap reads the candidate card afresh, then opens the S8 dialog for that application and version; no S8 file changed. The dialog messages reach `/home` only for a viewer with the decision arm                                                              |
+| S12   | UX §4: recruiter summary (2 lines, mobile only)         | Built: `recruiterSummary` (the `tlSummary` field, max 500 characters) on `TL_DECISION` rows only, read in the same statement and only for rows the Team Lead may decide; screening notes are never returned                                                         |
+| S14   | §19.7 Newman «move all; per-application mix; no target» | A successful move needs vacancies, a candidate and an application from three Postman folders, and `Vacancies` runs before them. Newman covers the preview `moveTargets`, the MOVE contract refusal and a stale MOVE; moves are covered by integration and E2E tests |
+| S14   | §19.3 names `hasApplicationPastNew`                     | Renamed to `hasApplicationPastInWork`; `writeApplicationClose` no longer moves counters, the delete applies summed deltas (`applyStageDeltas`)                                                                                                                      |
+| S14   | §19.5 bound                                             | A body with more than 500 `applications` is refused with `VACANCY_DELETE_TOO_MANY` before any lock; 500 rows took about 1–2 s (move) and 3–4 s (pool) locally, so no `maxDuration` was added                                                                        |
