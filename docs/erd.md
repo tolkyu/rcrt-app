@@ -828,22 +828,23 @@ NN = NOT NULL. Defaults left blank = none.
 
 - CHECK `result IS NULL OR (kind = 'TL_INTERVIEW' AND status = 'COMPLETED')`; `status = 'COMPLETED' ⇒ completed_at`. **No free-text columns**: screening notes, TL summary and feedback go to `entity_event_pii` (state machine §2), so purge covers them (T-D11). CHECK `kind = 'SCREENING' OR meet_url IS NOT NULL` and `status <> 'COMPLETED' OR meet_url IS NOT NULL`.
 - Partial UQ: one open interview per application (N08).
+- UQ `(id, application_id)`, target of the `reschedule_request` FK.
 - CHECK `interview_tl_result_chk`: a completed `TL_INTERVIEW` has a result. Index `(scheduled_at, id) WHERE status <> 'CANCELLED'` (calendar).
 
 #### `reschedule_request`
 
-| Column                    | Type               | Null | Default             | Notes                                                       |
-| ------------------------- | ------------------ | ---- | ------------------- | ----------------------------------------------------------- |
-| id                        | uuid               | NN   | gen_random_uuid()   |                                                             |
-| interview_id              | uuid               | NN   |                     | FK                                                          |
-| application_id            | uuid               | NN   |                     | denorm, RESCH-03 count per application                      |
-| requested_by              | uuid               | NN   |                     | FK (TL)                                                     |
-| status                    | text               | NN   | 'PENDING_RECRUITER' | `PENDING_RECRUITER`, `PENDING_TL`, `CONFIRMED`, `CANCELLED` |
-| slots                     | jsonb              | NN   |                     | `[{startsAt}]`, CHECK array length 1..3                     |
-| counter_slots             | jsonb              | null |                     | same CHECK; NN when `PENDING_TL`                            |
-| confirmed_slot_at         | timestamptz        | null |                     | NN when `CONFIRMED`                                         |
-| answered_by / answered_at | uuid / timestamptz | null |                     |                                                             |
-| [ts]                      |                    |      |                     |                                                             |
+| Column                    | Type               | Null | Default             | Notes                                                                            |
+| ------------------------- | ------------------ | ---- | ------------------- | -------------------------------------------------------------------------------- |
+| id                        | uuid               | NN   | gen_random_uuid()   |                                                                                  |
+| interview_id              | uuid               | NN   |                     | composite FK `(interview_id, application_id)` → `interview (id, application_id)` |
+| application_id            | uuid               | NN   |                     | denorm, RESCH-03 count per application                                           |
+| requested_by              | uuid               | NN   |                     | FK (TL)                                                                          |
+| status                    | text               | NN   | 'PENDING_RECRUITER' | `PENDING_RECRUITER`, `PENDING_TL`, `CONFIRMED`, `CANCELLED`                      |
+| slots                     | jsonb              | NN   |                     | `[{startsAt}]`, CHECK array length 1..3                                          |
+| counter_slots             | jsonb              | null |                     | same CHECK; NN when `PENDING_TL`                                                 |
+| confirmed_slot_at         | timestamptz        | null |                     | NN when `CONFIRMED`                                                              |
+| answered_by / answered_at | uuid / timestamptz | null |                     |                                                                                  |
+| [ts]                      |                    |      |                     |                                                                                  |
 
 - Partial UQ `(interview_id) WHERE status IN ('PENDING_RECRUITER','PENDING_TL')`. Comments → `entity_event_pii`.
 - `closed_reason` text null: `SUPERSEDED`, `TIME_CHANGED`, `NO_SHOW`, `CLOSED`; set exactly when `status = 'CANCELLED'`. FKs RESTRICT.

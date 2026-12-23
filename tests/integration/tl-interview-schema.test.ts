@@ -22,7 +22,7 @@ const TABLES = ['reschedule_request', 'notification_delivery'];
 const ROLLBACK = [
   'DROP TABLE app.reschedule_request, app.notification_delivery',
   'DROP INDEX app.interview_calendar_idx',
-  'ALTER TABLE app.interview DROP CONSTRAINT interview_tl_result_chk, DROP COLUMN schedule_revision',
+  'ALTER TABLE app.interview DROP CONSTRAINT interview_tl_result_chk, DROP CONSTRAINT interview_id_application_uq, DROP COLUMN schedule_revision',
 ];
 
 type Row = Record<string, unknown>;
@@ -294,6 +294,15 @@ describe('reschedule_request [RESCH-01, RESCH-02]', () => {
       });
     },
   );
+
+  it('refuses a request whose application is not the one of its interview', async () => {
+    const [other] = await db.admin`select id from app.application
+      where id <> ${applicationId} order by id limit 1`;
+    await refusedRequest({ application_id: other!.id }).toMatchObject({
+      code: '23503',
+      constraint_name: 'reschedule_request_interview_application_fk',
+    });
+  });
 
   it('allows one pending request per interview and any number of closed ones', async () => {
     await expect(

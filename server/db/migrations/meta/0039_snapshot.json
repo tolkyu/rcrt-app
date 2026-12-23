@@ -1,5 +1,5 @@
 {
-  "id": "570e1d1f-bf4e-4350-a4d1-6cc833cb1337",
+  "id": "250bf044-360c-4a53-b770-acb15846394f",
   "prevId": "c0fa629d-2d98-46f5-8193-2b4c7541b72d",
   "version": "7",
   "dialect": "postgresql",
@@ -3410,7 +3410,13 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "interview_id_application_uq": {
+          "name": "interview_id_application_uq",
+          "nullsNotDistinct": false,
+          "columns": ["id", "application_id"]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "interview_kind_chk": {
@@ -4292,16 +4298,6 @@
         }
       },
       "foreignKeys": {
-        "reschedule_request_interview_id_interview_id_fk": {
-          "name": "reschedule_request_interview_id_interview_id_fk",
-          "tableFrom": "reschedule_request",
-          "tableTo": "interview",
-          "schemaTo": "app",
-          "columnsFrom": ["interview_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "reschedule_request_application_id_application_id_fk": {
           "name": "reschedule_request_application_id_application_id_fk",
           "tableFrom": "reschedule_request",
@@ -4329,6 +4325,16 @@
           "schemaTo": "app",
           "columnsFrom": ["answered_by"],
           "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "reschedule_request_interview_application_fk": {
+          "name": "reschedule_request_interview_application_fk",
+          "tableFrom": "reschedule_request",
+          "tableTo": "interview",
+          "schemaTo": "app",
+          "columnsFrom": ["interview_id", "application_id"],
+          "columnsTo": ["id", "application_id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }

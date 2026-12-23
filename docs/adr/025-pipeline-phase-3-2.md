@@ -116,19 +116,20 @@ After a restore, `schedule_revision + 1`, future reminders are re-enqueued, no n
 
 ### 5.1 `interview`
 
-| Change                          | Definition                                                                                                                                 |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Column                          | `schedule_revision integer NOT NULL DEFAULT 1`, CHECK `interview_revision_chk` (`> 0`); +1 only on a change of time or link and on restore |
-| CHECK `interview_tl_result_chk` | `kind <> 'TL_INTERVIEW' OR status <> 'COMPLETED' OR result IS NOT NULL` (count violating rows first)                                       |
-| Index `interview_calendar_idx`  | `(scheduled_at, id) WHERE status <> 'CANCELLED'`                                                                                           |
-| Grant                           | UPDATE (`schedule_revision`) to `app_rw`                                                                                                   |
+| Change                               | Definition                                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Column                               | `schedule_revision integer NOT NULL DEFAULT 1`, CHECK `interview_revision_chk` (`> 0`); +1 only on a change of time or link and on restore |
+| CHECK `interview_tl_result_chk`      | `kind <> 'TL_INTERVIEW' OR status <> 'COMPLETED' OR result IS NOT NULL` (count violating rows first)                                       |
+| Index `interview_calendar_idx`       | `(scheduled_at, id) WHERE status <> 'CANCELLED'`                                                                                           |
+| Grant                                | UPDATE (`schedule_revision`) to `app_rw`                                                                                                   |
+| Unique `interview_id_application_uq` | `(id, application_id)`, target of the composite FK of §5.2                                                                                 |
 
 ### 5.2 `reschedule_request` (new, one row per Team Lead request)
 
 | Column                     | Type                           | Null | Default               |
 | -------------------------- | ------------------------------ | ---- | --------------------- |
 | `id`                       | uuid PK                        | no   | `gen_random_uuid()`   |
-| `interview_id`             | uuid FK `interview` RESTRICT   | no   |                       |
+| `interview_id`             | uuid, composite FK below       | no   |                       |
 | `application_id`           | uuid FK `application` RESTRICT | no   |                       |
 | `requested_by`             | uuid FK `app_user` RESTRICT    | no   |                       |
 | `status`                   | text                           | no   | `'PENDING_RECRUITER'` |
@@ -140,16 +141,17 @@ After a restore, `schedule_revision + 1`, future reminders are re-enqueued, no n
 | `closed_reason`            | text                           | yes  |                       |
 | `created_at`, `updated_at` | timestamptz                    | no   | `now()`               |
 
-| Constraint                             | Rule                                                                                                                 |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `reschedule_status_chk`                | `PENDING_RECRUITER`, `PENDING_TL`, `CONFIRMED`, `CANCELLED`                                                          |
-| `reschedule_slots_chk`, `_counter_chk` | `CASE WHEN jsonb_typeof(x) = 'array' THEN jsonb_array_length(x) BETWEEN 1 AND 3 ELSE false END`; counter may be null |
-| `reschedule_pending_tl_chk`            | `status <> 'PENDING_TL' OR counter_slots IS NOT NULL`                                                                |
-| `reschedule_confirmed_chk`             | `(status = 'CONFIRMED') = (confirmed_slot_at IS NOT NULL)`                                                           |
-| `reschedule_closed_chk`                | `(status = 'CANCELLED') = (closed_reason IS NOT NULL)`; reasons `SUPERSEDED`, `TIME_CHANGED`, `NO_SHOW`, `CLOSED`    |
-| `reschedule_pending_uq`                | unique `(interview_id) WHERE status IN ('PENDING_RECRUITER','PENDING_TL')`                                           |
-| `reschedule_pending_idx`               | `(application_id) WHERE status IN ('PENDING_RECRUITER','PENDING_TL')`                                                |
-| `reschedule_application_idx`           | `(application_id, created_at)`                                                                                       |
+| Constraint                                    | Rule                                                                                                                                |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `reschedule_request_interview_application_fk` | `(interview_id, application_id)` → `interview (id, application_id)` RESTRICT: a request belongs to the application of its interview |
+| `reschedule_status_chk`                       | `PENDING_RECRUITER`, `PENDING_TL`, `CONFIRMED`, `CANCELLED`                                                                         |
+| `reschedule_slots_chk`, `_counter_chk`        | `CASE WHEN jsonb_typeof(x) = 'array' THEN jsonb_array_length(x) BETWEEN 1 AND 3 ELSE false END`; counter may be null                |
+| `reschedule_pending_tl_chk`                   | `status <> 'PENDING_TL' OR counter_slots IS NOT NULL`                                                                               |
+| `reschedule_confirmed_chk`                    | `(status = 'CONFIRMED') = (confirmed_slot_at IS NOT NULL)`                                                                          |
+| `reschedule_closed_chk`                       | `(status = 'CANCELLED') = (closed_reason IS NOT NULL)`; reasons `SUPERSEDED`, `TIME_CHANGED`, `NO_SHOW`, `CLOSED`                   |
+| `reschedule_pending_uq`                       | unique `(interview_id) WHERE status IN ('PENDING_RECRUITER','PENDING_TL')`                                                          |
+| `reschedule_pending_idx`                      | `(application_id) WHERE status IN ('PENDING_RECRUITER','PENDING_TL')`                                                               |
+| `reschedule_application_idx`                  | `(application_id, created_at)`                                                                                                      |
 
 Comments live in `entity_event_pii`. Grants: SELECT, INSERT, UPDATE on `status, counter_slots, confirmed_slot_at, answered_by, answered_at, closed_reason, updated_at`.
 
