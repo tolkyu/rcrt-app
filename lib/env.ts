@@ -1,5 +1,6 @@
 import type { Sql } from 'postgres';
 import { z } from 'zod';
+import { hasOnlyVisibleChars } from './visible-text';
 
 const connectionOptions = new Set([
   'sslmode',
@@ -60,15 +61,31 @@ export const companyNameSchema = z
   .trim()
   .min(1)
   .max(100)
-  .refine((value) => !headerBreakPattern.test(value))
+  .refine(hasOnlyVisibleChars)
   .optional()
   .catch(undefined);
 export const candidateEmailFromSchema = z
   .string()
   .trim()
-  .regex(headerAddressPattern)
+  .pipe(z.email())
   .optional()
   .catch(undefined);
+
+const candidateEmailSettings = {
+  COMPANY_NAME: companyNameSchema,
+  CANDIDATE_EMAIL_FROM: candidateEmailFromSchema,
+};
+
+export function rejectedCandidateEmailSettings(
+  source: Record<string, string | undefined>,
+): string[] {
+  return Object.entries(candidateEmailSettings)
+    .filter(
+      ([name, setting]) =>
+        source[name]?.trim() && setting.parse(source[name]) === undefined,
+    )
+    .map(([name]) => name);
+}
 
 const schema = z.object({
   APP_ENV: appEnvSchema,

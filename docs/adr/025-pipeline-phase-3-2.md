@@ -249,11 +249,24 @@ No letter at «Передати тімліду» (unsent screening letters are c
 | Enqueue             | In the business transaction. `dedupe_key = candidate:{type}:{interviewId}:{revision}`, manual resend adds `:r{n}`                                                                   |
 | First attempt       | `after()` once committed; the same call also drains other due rows (small batch)                                                                                                    |
 | Retry               | Dispatcher claims ≤ 50 due rows `FOR UPDATE SKIP LOCKED`, sets a 2-minute lease in `next_attempt_at`, `attempts + 1`, commits, sends one by one, records. Backoff; `FAILED` after 8 |
-| Quota or rate error | Postpone without spending an attempt                                                                                                                                                |
+| Quota or rate error | Postpone without spending an attempt. `MISCONFIGURED` (401, 403): same, the letter keeps its attempts and operators get a warning (E2a)                                             |
 | Provider dedupe     | `Idempotency-Key` = delivery id                                                                                                                                                     |
 | Failure on the card | «Лист не надіслано» + «Надіслати повторно» (also for `SKIPPED` and, once sendable, `MANUAL_REQUIRED`)                                                                               |
 | Manual mark         | Admin, Head Recruiter, owner; invite or change row only, reminders have no manual mark; date from the Kyiv day the row was created to today; a new revision needs a new mark        |
 | Record              | `candidate_email.{sent,failed,sent_manually}` in the timeline                                                                                                                       |
+
+### 7.3.1 Notes for E1b and E2a
+
+| For | Rule                                                                                                                                                                                                                               |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E2a | The same key with a changed body gives 409 `invalid_idempotent_request` within 24 h (resend.com/docs/api-reference/errors). Keep the payload stable between retries, `.ics` `DTSTAMP` included, or change the key with the content |
+| E2a | An attempt with an unknown result (timeout, network error, that 409) is not shown as surely unsent                                                                                                                                 |
+| E2a | The backoff over all attempts stays inside 24 h                                                                                                                                                                                    |
+| E2a | Default rate limit: 10 requests per second per team; the response carries `retry-after`                                                                                                                                            |
+| E2a | Reply-to is required: the current responsible recruiter at send time, no fallback to `EMAIL_FROM`                                                                                                                                  |
+| E2a | `createEmailSender` may throw; the dispatcher catches it and loses no rows                                                                                                                                                         |
+| E1b | Attachment names carry no candidate data                                                                                                                                                                                           |
+| E1b | Escape the candidate name in HTML and in `.ics`                                                                                                                                                                                    |
 
 ### 7.4 Send-time guard (otherwise `SKIPPED`, `reason_code`)
 
@@ -486,7 +499,12 @@ export type SendResult =
   | {
       readonly ok: false;
       readonly errorCode:
-        'QUOTA' | 'RATE_LIMITED' | 'REJECTED' | 'TIMEOUT' | 'UNAVAILABLE';
+        | 'QUOTA'
+        | 'RATE_LIMITED'
+        | 'MISCONFIGURED'
+        | 'REJECTED'
+        | 'TIMEOUT'
+        | 'UNAVAILABLE';
       readonly retryable: boolean;
     };
 export declare function createEmailSender(
@@ -500,7 +518,8 @@ export declare function candidateEmailConfig(
 ```
 
 - `sendEmail` stays boolean, so login-mail callers do not change.
-- Env (both optional, never a boot failure): `COMPANY_NAME` (trimmed, 1–100), `CANDIDATE_EMAIL_FROM` (address). Add to `lib/env.ts` and `.env.example`.
+- `MISCONFIGURED` (401, 403) is retryable: a configuration fault, not a bad letter. E2a: it does not use up the letter's attempts, and operators get a warning.
+- Env (both optional, never a boot failure): `COMPANY_NAME` (trimmed, 1–100), `CANDIDATE_EMAIL_FROM` (`z.email()`). The name refuses invisible and bidi characters (`lib/visible-text.ts`); a non-blank rejected value is logged at boot by variable name only. Add to `lib/env.ts` and `.env.example`.
 - Also add `server/services/notification/types.ts` (`NotificationChannel`, envelope and outcome types of `architecture.md` §6).
 - Files: `server/integrations/email/transport.ts`, `lib/env.ts`, `.env.example`, the types file, unit tests (both providers, attachments, reply-to, error mapping, no address in logs).
 

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { register } from '@/instrumentation';
 import { parseEnv, parseRuntimeEnv } from '@/lib/env';
 import {
   candidateEmailConfig,
@@ -6,6 +7,7 @@ import {
   EmailConfigurationError,
   type EmailMessage,
 } from '@/server/integrations/email/transport';
+import { logger } from '@/server/observability/logger';
 
 const mailpit = {
   APP_ENV: 'local',
@@ -97,6 +99,12 @@ describe('login mail is unchanged', () => {
       html: '<p>Текст</p>',
       text: 'Текст',
     });
+  });
+
+  it('refuses to follow a redirect', async () => {
+    respond(200);
+    await createEmailSender(resend)(login);
+    expect(fetchMock.mock.calls[0]![1]?.redirect).toBe('error');
   });
 
   it('returns false on a provider or network failure', async () => {
@@ -225,7 +233,8 @@ describe('createEmailSender', () => {
     [409, 'concurrent_idempotent_requests', 'UNAVAILABLE', true],
     [409, 'invalid_idempotent_request', 'REJECTED', false],
     [422, 'validation_error', 'REJECTED', false],
-    [403, 'validation_error', 'REJECTED', false],
+    [401, 'missing_api_key', 'MISCONFIGURED', true],
+    [403, 'validation_error', 'MISCONFIGURED', true],
   ])(
     'maps %i %s to %s without provider text',
     async (status, name, errorCode, retryable) => {
@@ -250,14 +259,22 @@ describe('createEmailSender', () => {
     });
   });
 
-  it('writes nothing to the console on success or failure', async () => {
-    const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map(
-      (method) => vi.spyOn(console, method),
-    );
-    respond(422, { name: 'validation_error', message: login.to });
+  it('writes nothing to the console or the shared logger', async () => {
+    const spies = [
+      ...(['log', 'info', 'warn', 'error', 'debug'] as const).map((method) =>
+        vi.spyOn(console, method),
+      ),
+      ...(['trace', 'debug', 'info', 'warn', 'error', 'fatal'] as const).map(
+        (method) => vi.spyOn(logger, method),
+      ),
+    ];
+    respond(200, { id: 'msg-1' });
+    await createEmailSender(resend)(letter);
+    respond(403, { name: 'validation_error', message: login.to });
     await createEmailSender(resend)(letter);
     fetchMock.mockRejectedValue(new TypeError(login.to));
     await createEmailSender(resend)(letter);
+    await createEmailSender(resend)({ ...letter, subject: `a\n${login.to}` });
     for (const spy of spies) {
       expect(spy).not.toHaveBeenCalled();
       spy.mockRestore();
@@ -294,6 +311,12 @@ describe('candidate email switch', () => {
     { COMPANY_NAME: '   ' },
     { COMPANY_NAME: 'a'.repeat(101) },
     { COMPANY_NAME: 'A\r\nBcc: x' },
+    { COMPANY_NAME: 'A\u202Eb' },
+    { COMPANY_NAME: 'A\u200Bb' },
+    { COMPANY_NAME: '\u3164' },
+    { COMPANY_NAME: '\uFE0F' },
+    { CANDIDATE_EMAIL_FROM: 'jobs@localhost' },
+    { CANDIDATE_EMAIL_FROM: 'jobs..x@fixture.test' },
     { CANDIDATE_EMAIL_FROM: undefined },
     { CANDIDATE_EMAIL_FROM: '' },
     { CANDIDATE_EMAIL_FROM: 'Name <jobs@fixture.test>' },
@@ -303,17 +326,17 @@ describe('candidate email switch', () => {
     expect(candidateEmailConfig({ ...on, ...override })).toBeNull();
   });
 
+  const base = {
+    APP_ENV: 'local',
+    APP_URL: 'http://localhost:3000',
+    SUPABASE_URL: 'http://127.0.0.1:55321',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture_value_0001',
+    SUPABASE_SECRET_KEY: 'sb_secret_fixture_value_000000001',
+    AUTH_RATE_LIMIT_SECRET: 'fixture-rate-limit-secret-of-32-chars!',
+    EMAIL_FROM: 'auth@fixture.test',
+    DATABASE_URL: 'postgresql://app_rw:password@127.0.0.1:55322/postgres',
+  };
   it('never stops the boot on a missing or invalid value', () => {
-    const base = {
-      APP_ENV: 'local',
-      APP_URL: 'http://localhost:3000',
-      SUPABASE_URL: 'http://127.0.0.1:55321',
-      SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture_value_0001',
-      SUPABASE_SECRET_KEY: 'sb_secret_fixture_value_000000001',
-      AUTH_RATE_LIMIT_SECRET: 'fixture-rate-limit-secret-of-32-chars!',
-      EMAIL_FROM: 'auth@fixture.test',
-      DATABASE_URL: 'postgresql://app_rw:password@127.0.0.1:55322/postgres',
-    };
     expect(parseRuntimeEnv(base).COMPANY_NAME).toBeUndefined();
     const invalid = parseEnv({
       ...base,
@@ -322,5 +345,29 @@ describe('candidate email switch', () => {
     });
     expect(invalid.COMPANY_NAME).toBeUndefined();
     expect(invalid.CANDIDATE_EMAIL_FROM).toBeUndefined();
+  });
+
+  it('warns at boot with the variable name only', async () => {
+    const shared = (await import('@/server/observability/logger')).logger;
+    const warn = vi.spyOn(shared, 'warn').mockImplementation(() => {});
+    for (const [name, value] of Object.entries({
+      ...base,
+      NEXT_RUNTIME: 'nodejs',
+      COMPANY_NAME: 'Secret\u202EName',
+      CANDIDATE_EMAIL_FROM: 'secret-not-an-address',
+    }))
+      vi.stubEnv(name, value);
+    await register();
+    expect(warn.mock.calls).toEqual([
+      [{ setting: 'COMPANY_NAME' }, 'candidate email setting rejected'],
+      [{ setting: 'CANDIDATE_EMAIL_FROM' }, 'candidate email setting rejected'],
+    ]);
+
+    warn.mockClear();
+    vi.stubEnv('COMPANY_NAME', '  ');
+    vi.stubEnv('CANDIDATE_EMAIL_FROM', 'jobs@fixture.test');
+    await register();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

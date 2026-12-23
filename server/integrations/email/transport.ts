@@ -22,7 +22,12 @@ export interface EmailMessage {
 }
 
 export type SendErrorCode =
-  'QUOTA' | 'RATE_LIMITED' | 'REJECTED' | 'TIMEOUT' | 'UNAVAILABLE';
+  | 'QUOTA'
+  | 'RATE_LIMITED'
+  | 'MISCONFIGURED'
+  | 'REJECTED'
+  | 'TIMEOUT'
+  | 'UNAVAILABLE';
 
 export type SendResult =
   | { readonly ok: true; readonly providerMessageId: string | null }
@@ -171,6 +176,7 @@ async function errorResult(response: Response): Promise<SendResult> {
   const { status } = response;
   if (status >= 500) return failure('UNAVAILABLE');
   if (status === 408) return failure('TIMEOUT');
+  if (status === 401 || status === 403) return failure('MISCONFIGURED');
   const name = await stringField(response, 'name');
   if (status === 429)
     return failure(quotaErrors.has(name ?? '') ? 'QUOTA' : 'RATE_LIMITED');
@@ -189,6 +195,7 @@ async function deliver(
       method: 'POST',
       headers,
       body: JSON.stringify(body),
+      redirect: 'error',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!response.ok) return await errorResult(response);
