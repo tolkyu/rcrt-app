@@ -1,298 +1,599 @@
 # ADR-025 — Pipeline part 3.2: Team Lead interview, reschedule, result, candidate emails
 
-- Status: Proposed (planning only; the owner has not approved the build)
+- Status: Accepted (owner approved Q-222…Q-240 and the start of the build on 2026-12-23; recorded as D200)
 - Date: 2026-12-23
-- PRD: PIPE-01/02/04/05/06/07/08, RESCH-01..05, VIS-01..03, HIST-01..03, UI-01/04, PERF-02..05; D7, D177–D179, D182, D186, D187, D193, D196.
-- Builds on: ADR-002, 003, 004, 007, 024. Docs to align with the build: `pipeline-state-machine.md`, `erd.md`, `authz-matrix.md`, `architecture.md`, ADR-004 (reminders).
+- PRD: PIPE-01/02/04..08, RESCH-01..05, VIS-01..03, HIST-01..03, UI-01/04, PERF-02..05; D7, D177–D179, D182, D186, D187, D193, D196, D200.
+- Builds on: ADR-002, 003, 004, 007, 024. Stories: `docs/stories/phase-3-2.md`. Copy: D200. Pending: Q-241…Q-244 (§18).
+- Docs to align during the build: `pipeline-state-machine.md`, `erd.md`, `authz-matrix.md`, `architecture.md`, ADR-004.
 
 ## 1. Context: code state
 
-| Provided by 3.1                                                                                                                                | Where                                                                                                                 |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Pure machine (`plan`, `availableActions`), transition table                                                                                    | `server/domain/pipeline/{machine,transitions,undo,working-days}.ts`                                                   |
-| One write path: idempotency, lock order, version CAS, counters, event, audit, change feed                                                      | `server/services/application-transition.ts`                                                                           |
-| `interview` table with `TL_INTERVIEW`, Meet, duration, result and status CHECKs, one open row per application                                  | `server/db/schema.ts`, migration 0035; repository holds screening functions only (`server/repositories/interview.ts`) |
-| Permission codes `application.move.tl_interview`, `.interview.manage`, `.interview.reschedule_request`, `.move.polygraph`, `.interview.reject` | `server/authz/permissions.ts` (declared, unused)                                                                      |
-| 5-second undo, hand-over finalizer and cron, `runJob`                                                                                          | `services/application-{undo,handover}.ts`, `server/jobs/`                                                             |
-| Email transport (Resend, Mailpit), used by auth mail only                                                                                      | `server/integrations/email/{transport,templates}.ts`                                                                  |
-| Derived «Мої задачі», board, card pipeline panel, lazy dialog host                                                                             | `repositories/tasks.ts`, `services/candidate-card-pipeline.ts`, `components/candidates/candidate-pipeline-*`          |
+| Provided by 3.1                                                                                                                                                               | Where                                                                                                        |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Pure machine (`plan`, `availableActions`), transition table                                                                                                                   | `server/domain/pipeline/{machine,transitions,undo,working-days}.ts`                                          |
+| One write path: idempotency, lock order, version CAS, counters, event, audit, change feed                                                                                     | `server/services/application-transition.ts`                                                                  |
+| `interview` table with `TL_INTERVIEW`, Meet, duration, result and status CHECKs, one open row per application                                                                 | `server/db/schema.ts`, migration 0035; `server/repositories/interview.ts` holds screening functions only     |
+| Permission codes `application.move.tl_interview`, `.interview.manage`, `.interview.reschedule_request`, `.move.polygraph`, `.interview.reject`, `.reject.hr`, `.move_back.hr` | `server/authz/permissions.ts` (declared, unused)                                                             |
+| 5-second undo, hand-over finalizer, `runJob`, cron auth                                                                                                                       | `services/application-{undo,handover}.ts`, `server/jobs/`, `server/security/cron-auth.ts`                    |
+| Email transport (Resend, Mailpit), used by login mail only                                                                                                                    | `server/integrations/email/{transport,templates}.ts`                                                         |
+| Derived «Мої задачі», board, card pipeline panel, lazy dialog host                                                                                                            | `repositories/tasks.ts`, `services/candidate-card-pipeline.ts`, `components/candidates/candidate-pipeline-*` |
 
-| Missing                                                                                                                                |
-| -------------------------------------------------------------------------------------------------------------------------------------- |
-| T08–T10, interview sub-actions, `reschedule_request`, delivery outbox, candidate emails and templates, dispatch cron, calendar, `.ics` |
+Missing: T08–T10, interview sub-actions, actions at `POLYGRAPH`, `reschedule_request`, delivery outbox, candidate emails, dispatch cron, calendar, `.ics`.
 
-### 1.1 3.1 code that is wrong once `TL_INTERVIEW` exists (must change)
+### 1.1 3.1 code that is wrong once 3.2 stages are live (must change)
 
-| File                                                                    | Problem                                                                                                 | Change                                                                                 |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `repositories/tasks.ts` (`latestSummary`) and the card screening reader | Take the latest `interview.completed`; a TL result under the same type would hide the screening summary | New event type `interview.result_recorded`; `interview.completed` stays screening-only |
-| `services/application-move-back.ts`                                     | Always reopens the completed screening                                                                  | Branch on the source stage                                                             |
-| `services/application-close.ts`                                         | Cancels only an open screening                                                                          | Cancel any open interview and pending reschedule request                               |
-| `services/application-undo.ts`                                          | `tlRejectedAt` set ⇒ clears `tl_decided_*`; wrong for an interview reject (the Accept must survive)     | Clear only when `closed_from_stage = SUBMITTED_TO_TL`                                  |
-| same                                                                    | Decider grants and `canUndoClose` know only `tl_decision*`                                              | For `closed_from_stage = TL_INTERVIEW` use `application.interview.reject`              |
-| same                                                                    | Restores only a cancelled screening                                                                     | Also restore the TL interview (§4)                                                     |
+| File                                                                                    | Problem                                                                                             | Change                                                                                 | Slice    |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------- |
+| `repositories/tasks.ts` (`latestSummary`), `repositories/candidate-card-application.ts` | Read the latest `interview.completed`; a TL result under that type would hide the screening summary | TL result uses `interview.result_recorded`; `interview.completed` stays screening-only | B1c      |
+| `services/application-move-back.ts`                                                     | Always reopens the completed screening; one permission                                              | Branch on source stage (§4); permission by source stage                                | B1a      |
+| `services/application-close.ts`                                                         | Cancels only an open screening                                                                      | Cancel any open interview, pending request, unsent emails                              | B1a, W1  |
+| `services/application-undo.ts`                                                          | `tlRejectedAt` set ⇒ clears `tl_decided_*`; an interview reject must keep the Accept                | Clear only when `closed_from_stage = SUBMITTED_TO_TL`                                  | B1a      |
+| same                                                                                    | Decider grants and `canUndoClose` know only `tl_decision*`                                          | For `closed_from_stage = TL_INTERVIEW` use `application.interview.reject`              | B1a      |
+| same                                                                                    | Restores only a cancelled screening                                                                 | Also restore the TL interview                                                          | B1a      |
+| `domain/pipeline/transitions.ts`                                                        | One permission per action                                                                           | `permissionFrom` per source stage (§ M1a)                                              | M1a      |
+| `vercel.json`                                                                           | `handover-finalize` every 5 min fails a Vercel Hobby deployment                                     | Move to pg_cron; keep a daily entry as backstop (§7.5)                                 | E2b      |
+| `GET /rejection-reasons`                                                                | Audiences `RECRUITER`, `TEAM_LEAD` only                                                             | Add `TL_INTERVIEW` and `HR`                                                            | B1c, B1a |
 
 ## 2. Decisions
 
-| #   | Decision                                                                                                                              | Trade-off                                                                                                           | Rejected                                                                                      |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| 1   | Reschedule updates the same `interview` row; history is in events. A no-show is final for its row; a new time inserts a new row       | No-show count is a plain row count; differs from the state-machine text «back to SCHEDULED»                         | New row per reschedule (noisy); reopening a no-show row (loses the fact)                      |
-| 2   | `application.version` is the only staleness token for every interview write                                                           | Unrelated edits of the application give `STALE_STATE`                                                               | `interview.version`                                                                           |
-| 3   | Candidate emails are rows in `notification_delivery` (ERD shape, `notification` table not built), written in the business transaction | One new table now; Phase 5 reuses it                                                                                | Send inside the request (lost on failure, breaks ADR-024 §5.2 rule 5); a queue service (paid) |
-| 4   | Reminders are outbox rows with a future `next_attempt_at`; no `interview-reminders` job                                               | Writers cancel rows; correctness does not depend on it because of the send-time guard (§7.3). Deviates from ADR-004 | Window scan every 5 minutes                                                                   |
-| 5   | Interview routes live under `/applications/{id}/…` and reuse `applyTransition`                                                        | Long path list                                                                                                      | `/interviews/{id}` writes with a second lock and version scheme                               |
+| #   | Decision                                                                                                                        | Trade-off                                                                                   | Rejected                                                     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| 1   | Reschedule updates the same `interview` row; history is in events. A no-show is final for its row; a new time inserts a new row | No-show count is a plain row count; differs from the state-machine text «back to SCHEDULED» | New row per reschedule; reopening a no-show row              |
+| 2   | `application.version` is the only staleness token for every interview write                                                     | Unrelated application edits give `STALE_STATE`                                              | `interview.version`                                          |
+| 3   | Candidate emails are `notification_delivery` rows written in the business transaction                                           | One table now; Phase 5 reuses it                                                            | Send inside the request; a paid queue                        |
+| 4   | Reminders are outbox rows with a future `next_attempt_at`; no `interview-reminders` job                                         | Writers cancel rows; the send-time guard keeps it correct. Deviates from ADR-004            | Window scan                                                  |
+| 5   | Interview routes live under `/applications/{id}/…` and reuse `applyTransition`                                                  | Longer path list                                                                            | `/interviews/{id}` writes with a second lock scheme          |
+| 6   | 5-minute jobs are triggered by Supabase `pg_cron` + `pg_net`, not `vercel.json`                                                 | A call can be lost silently; the job is state-based and catches up                          | Vercel Pro now (paid); external scheduler stays the fallback |
 
 No stack change.
 
 ## 3. Transitions and guards
 
-Common: ADR-021 order G0–G6, `expectedVersion`, every success bumps `version`. `stage_entered_at` changes only with the stage.
+Order G0–G6 of ADR-021, `expectedVersion`, every success bumps `version`. `stage_entered_at` changes only with the stage.
 
-| Action                      | From → to                                        | Permission               | Data                                                                                | Guards                                                                                                                                   |
-| --------------------------- | ------------------------------------------------ | ------------------------ | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| T08 `SCHEDULE_TL_INTERVIEW` | SUBMITTED_TO_TL → TL_INTERVIEW                   | `move.tl_interview`      | `scheduledAt`, `meetUrl`, `durationMinutes` (45), interviewer = application TL (P1) | `tl_decision = ACCEPTED` (`TL_NOT_ACCEPTED`); vacancy OPEN (`VACANCY_ON_HOLD`/`NOT_OPEN`); TL present; `scheduledAt > now`; Meet pattern |
-| T09 `TL_INTERVIEW_PASS`     | TL_INTERVIEW → POLYGRAPH                         | `move.polygraph`         | `feedback` ≥ 10                                                                     | interview SCHEDULED, `scheduled_at ≤ now`, no pending request (`INTERVIEW_NOT_HELD`); vacancy not ON_HOLD                                |
-| T10 `TL_INTERVIEW_REJECT`   | TL_INTERVIEW → REJECTED                          | `interview.reject`       | `reasonCode` (default `TL_INTERVIEW_FAILED`), `feedback` ≥ 10                       | as T09 except ON_HOLD is allowed                                                                                                         |
-| T23 / T24                   | widened to TL_INTERVIEW                          | existing                 | existing                                                                            | —                                                                                                                                        |
-| T25 `MOVE_BACK`             | TL_INTERVIEW → SUBMITTED_TO_TL (`ACCEPTED` kept) | `move_back.recruiting`   | comment                                                                             | —                                                                                                                                        |
-| T29 `UNDO_REJECT`           | REJECTED → TL_INTERVIEW                          | decider or `reject.undo` | existing                                                                            | existing                                                                                                                                 |
+### 3.1 Stage changes
 
-In place (stage stays `TL_INTERVIEW`):
+| Action                      | From → to                            | Permission               | Data                                                                                                               | Guards                                                                                                                                                      |
+| --------------------------- | ------------------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T08 `SCHEDULE_TL_INTERVIEW` | SUBMITTED_TO_TL → TL_INTERVIEW       | `move.tl_interview`      | `scheduledAt`, `meetUrl`, `durationMinutes` (45)                                                                   | `tl_decision = ACCEPTED` (`TL_NOT_ACCEPTED`); vacancy OPEN; TL present; time in future. Interviewer is always the application's Team Lead; no overlap check |
+| T09 `TL_INTERVIEW_PASS`     | TL_INTERVIEW → POLYGRAPH             | `move.polygraph`         | `feedback` 10–2000                                                                                                 | interview SCHEDULED, started, no pending request (`INTERVIEW_NOT_HELD`); vacancy OPEN                                                                       |
+| T10 `TL_INTERVIEW_REJECT`   | TL_INTERVIEW → REJECTED              | `interview.reject`       | `reasonCode` ∈ `TL_INTERVIEW_FAILED` (default), `SALARY_MISMATCH`, `OTHER`; `feedback` 10–2000 (it is the comment) | as T09, any vacancy status                                                                                                                                  |
+| T23 reject                  | TL_INTERVIEW → REJECTED              | `reject.recruiting`      | as 3.1                                                                                                             | —                                                                                                                                                           |
+| T23b reject                 | POLYGRAPH → REJECTED                 | `reject.hr`              | reason, comment                                                                                                    | —                                                                                                                                                           |
+| T24 withdraw                | TL_INTERVIEW, POLYGRAPH → WITHDRAWN  | `withdraw`               | as 3.1                                                                                                             | —                                                                                                                                                           |
+| T25 move back               | TL_INTERVIEW → SUBMITTED_TO_TL       | `move_back.recruiting`   | comment                                                                                                            | vacancy not CANCELLED                                                                                                                                       |
+| T25b move back              | POLYGRAPH → TL_INTERVIEW             | `move_back.hr`           | comment                                                                                                            | —                                                                                                                                                           |
+| T29 undo                    | REJECTED → TL_INTERVIEW or POLYGRAPH | decider or `reject.undo` | as 3.1                                                                                                             | as 3.1                                                                                                                                                      |
 
-| Action               | Permission                     | Interview / request                                        | Data                               | Guards                                                |
-| -------------------- | ------------------------------ | ---------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------- |
-| `INTERVIEW_UPDATE`   | `interview.manage`             | SCHEDULED stays; after NO_SHOW inserts a new SCHEDULED row | time, link, duration               | future time; a pending request becomes CANCELLED      |
-| `REQUEST_RESCHEDULE` | `interview.reschedule_request` | → RESCHEDULE_PENDING; request PENDING_RECRUITER            | 1–3 future distinct slots, comment | SCHEDULED, not started                                |
-| `CONFIRM_RESCHEDULE` | `interview.manage`             | → SCHEDULED; CONFIRMED                                     | `slotIndex`, `meetUrl?`            | PENDING_RECRUITER; slot still future                  |
-| `COUNTER_PROPOSE`    | `interview.manage`             | → PENDING_TL                                               | 1–3 slots, comment                 | PENDING_RECRUITER                                     |
-| `TL_CONFIRM_COUNTER` | `interview.reschedule_request` | → SCHEDULED; CONFIRMED                                     | `slotIndex`                        | PENDING_TL; slot still future                         |
-| `MARK_NO_SHOW`       | `interview.manage`             | → NO_SHOW_CANDIDATE or NO_SHOW_TL; request CANCELLED       | `who`                              | SCHEDULED or RESCHEDULE_PENDING, `scheduled_at ≤ now` |
+- T10 is a Team Lead rejection: `tl_rejected_at`, `handover_due_at = now + 5 s`, same finalizer (ADR-024 §6). Other rejects have no hand-over.
+- T09 moves the stage only. 3.4 creates the `polygraph` table and backfills attempt 1 for applications at `POLYGRAPH`.
 
-- The interview reject is a Team Lead rejection: `closed_from_stage`, `tl_rejected_at`, `handover_due_at = now + 5 s`, same finalizer (ADR-024 §6).
-- T09 moves the stage only. The `polygraph` table and attempt 1 arrive in 3.4, which backfills applications already at `POLYGRAPH` (see risk R1).
-- The derived view «Потрібно перепризначити» = latest non-cancelled TL interview is `NO_SHOW_*`. «Propose rejection» = 2 rows `NO_SHOW_CANDIDATE`.
+### 3.2 In place
 
-## 4. Reschedule model, history, undo
+| Action                                          | Stage        | Permission                     | Effect                                                                                 | Data                                      | Guards                                                                                                                               |
+| ----------------------------------------------- | ------------ | ------------------------------ | -------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `CHANGE_SCREENING` («Змінити скринінг-дзвінок») | IN_WORK      | `interview.manage`             | SCHEDULED screening updated                                                            | `scheduledAt?`, `meetUrl?` (at least one) | past time allowed (D196)                                                                                                             |
+| `INTERVIEW_UPDATE`                              | TL_INTERVIEW | `interview.manage`             | SCHEDULED stays, a pending request closes; after a no-show inserts a new SCHEDULED row | time, link, duration                      | new time in future; a SCHEDULED or pending row must not have started (`INTERVIEW_ALREADY_STARTED`): after the start only via no-show |
+| `REQUEST_RESCHEDULE`                            | TL_INTERVIEW | `interview.reschedule_request` | interview → RESCHEDULE_PENDING; request PENDING_RECRUITER                              | 1–3 distinct future slots, comment 1–500  | interview not started; status SCHEDULED, or request PENDING_TL (old request closes `SUPERSEDED`, a new one is counted)               |
+| `CONFIRM_RESCHEDULE`                            | TL_INTERVIEW | `interview.manage`             | → SCHEDULED; CONFIRMED                                                                 | `slotIndex`, `meetUrl?`                   | PENDING_RECRUITER; slot in future                                                                                                    |
+| `COUNTER_PROPOSE`                               | TL_INTERVIEW | `interview.manage`             | → PENDING_TL                                                                           | 1–3 slots, comment 1–500                  | PENDING_RECRUITER                                                                                                                    |
+| `TL_CONFIRM_COUNTER`                            | TL_INTERVIEW | `interview.reschedule_request` | → SCHEDULED; CONFIRMED                                                                 | `slotIndex`                               | PENDING_TL; slot in future                                                                                                           |
+| `MARK_NO_SHOW`                                  | TL_INTERVIEW | `interview.manage`             | → NO_SHOW_CANDIDATE or NO_SHOW_TL; request closes                                      | `who`                                     | SCHEDULED or pending, started. TL interview only                                                                                     |
 
-| Object                                    | Rule                                                                                                                                            |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `interview`                               | One current row; `schedule_revision` +1 on every change of time or link and on restore                                                          |
-| `reschedule_request`                      | One pending per interview; a counter-proposal updates the same row                                                                              |
-| RESCH-03                                  | Count TL requests by `application_id`; on the 2nd write `interview.reschedule_escalated` with Head Recruiter addressees (delivery Phase 5) (P4) |
-| History                                   | Events with old and new time; comments and feedback only in `entity_event_pii`                                                                  |
-| Close, withdraw, move back                | Open interview → CANCELLED (`cancelled_at = closed_at`), pending request → CANCELLED, unsent emails → CANCELLED                                 |
-| Undo of interview reject                  | COMPLETED/REJECT → SCHEDULED, `result`, `result_recorded_by`, `completed_at` cleared                                                            |
-| Undo of plain reject or withdraw (7 days) | Restore the row cancelled at `closed_at`; the request stays CANCELLED; reminders are re-enqueued, no new invitation                             |
+- A request cannot be withdrawn. While pending, the old time stays valid; an unanswered request survives that time.
+- «Потрібно перепризначити» = latest non-cancelled TL interview is `NO_SHOW_*`. Second candidate no-show proposes rejection with `CANDIDATE_UNRESPONSIVE`; nothing closes by itself.
+- RESCH-03: TL requests are counted per application; from the second (per application, pending Q-243), write `interview.reschedule_escalated` with Head Recruiter addressees.
 
-The past time of a restored interview is valid: the next step is the result, a no-show or a new time.
+### 3.3 Vacancy status
 
-## 5. Schema: migration `0039_tl_interview_and_delivery`
+| Action                                                 | OPEN | ON_HOLD           | CANCELLED                          | FILLED              |
+| ------------------------------------------------------ | ---- | ----------------- | ---------------------------------- | ------------------- |
+| T08, T09                                               | yes  | `VACANCY_ON_HOLD` | `VACANCY_NOT_OPEN`                 | `VACANCY_NOT_OPEN`  |
+| Screening change, interview update, reschedule actions | yes  | yes               | `VACANCY_NOT_OPEN`                 | yes (pending Q-241) |
+| No-show, T10, reject, withdraw                         | yes  | yes               | yes                                | yes                 |
+| T25 from TL_INTERVIEW                                  | yes  | yes               | `VACANCY_NOT_OPEN` (pending Q-241) | yes                 |
+| New invitation or change letter                        | yes  | no                | no                                 | yes (pending Q-241) |
+| Reminders                                              | yes  | no                | no                                 | yes (pending Q-241) |
 
-0038 belongs to S14. Merge after S14 so journal timestamps stay ascending.
+The card shows a warning on ON_HOLD and CANCELLED. Moves from `POLYGRAPH` keep the 3.1 rules. The whole table is one function, `vacancyPolicy` (§14.1), used by the machine and the send-time guard.
 
-| Object                        | Change                                                                                                                                                                                                            |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `interview`                   | `schedule_revision integer NOT NULL DEFAULT 1 CHECK > 0` (+ UPDATE grant); CHECK: completed `TL_INTERVIEW` has a `result` (verify seed data first)                                                                |
-| `reschedule_request` (new)    | ERD §2.3 columns; FKs RESTRICT; CHECK status, `slots`/`counter_slots` are arrays of 1–3, counter present when PENDING_TL, `confirmed_slot_at` when CONFIRMED; partial unique `(interview_id)` pending             |
-| `notification_delivery` (new) | ERD §2.5 columns without `notification_id`; `recipient_kind = 'CANDIDATE'` only for now; statuses add `SKIPPED`, `MANUAL_REQUIRED`, `SENT_MANUALLY`; plus `manual_sent_on date`, `manual_by uuid`; `channel text` |
-| Grants, RLS                   | `app_rw`: SELECT, INSERT, UPDATE on mutable columns; no DELETE; RLS enabled                                                                                                                                       |
-| `params`                      | ids, kind, revision only. No address, name, link or text                                                                                                                                                          |
+## 4. History and undo of interview rows
 
-`dedupe_key` = `candidate:{kind}:{interviewId}:{revision}`; a manual resend adds `:r{n}`.
+| Event on the application                 | Interview rows                                                                                                                                                       |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reject or withdraw                       | Open interview → CANCELLED (`cancelled_at = closed_at`), request closes `CLOSED`, unsent emails → CANCELLED. No cancellation letter; the recruiter sees a ready text |
+| Move back TL_INTERVIEW → SUBMITTED_TO_TL | Same cancellation; `tl_decision = ACCEPTED` stays                                                                                                                    |
+| Move back SUBMITTED_TO_TL → IN_WORK      | 3.1: screening reopened                                                                                                                                              |
+| Move back POLYGRAPH → TL_INTERVIEW       | Latest completed TL interview → SCHEDULED; `result`, `result_recorded_by`, `completed_at` cleared (pending Q-244)                                                    |
+| Undo of T10                              | Same reopening                                                                                                                                                       |
+| Undo of reject or withdraw               | Restore the row cancelled at `closed_at`; request stays closed                                                                                                       |
+
+After a restore, `schedule_revision + 1`, future reminders are re-enqueued, no new invitation. A restored time in the past stays past (X1).
+
+## 5. Schema: migration `0039_tl_interview_and_delivery` (slice D1a)
+
+0038 belongs to S14. `schema.ts` can be written now; generate the migration after S14 is merged so journal timestamps stay ascending.
+
+### 5.1 `interview`
+
+| Change                          | Definition                                                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Column                          | `schedule_revision integer NOT NULL DEFAULT 1`, CHECK `interview_revision_chk` (`> 0`); +1 only on a change of time or link and on restore |
+| CHECK `interview_tl_result_chk` | `kind <> 'TL_INTERVIEW' OR status <> 'COMPLETED' OR result IS NOT NULL` (count violating rows first)                                       |
+| Index `interview_calendar_idx`  | `(scheduled_at, id) WHERE status <> 'CANCELLED'`                                                                                           |
+| Grant                           | UPDATE (`schedule_revision`) to `app_rw`                                                                                                   |
+
+### 5.2 `reschedule_request` (new, one row per Team Lead request)
+
+| Column                     | Type                           | Null | Default               |
+| -------------------------- | ------------------------------ | ---- | --------------------- |
+| `id`                       | uuid PK                        | no   | `gen_random_uuid()`   |
+| `interview_id`             | uuid FK `interview` RESTRICT   | no   |                       |
+| `application_id`           | uuid FK `application` RESTRICT | no   |                       |
+| `requested_by`             | uuid FK `app_user` RESTRICT    | no   |                       |
+| `status`                   | text                           | no   | `'PENDING_RECRUITER'` |
+| `slots`                    | jsonb (`[{"startsAt": iso}]`)  | no   |                       |
+| `counter_slots`            | jsonb                          | yes  |                       |
+| `confirmed_slot_at`        | timestamptz                    | yes  |                       |
+| `answered_by`              | uuid FK `app_user` RESTRICT    | yes  |                       |
+| `answered_at`              | timestamptz                    | yes  |                       |
+| `closed_reason`            | text                           | yes  |                       |
+| `created_at`, `updated_at` | timestamptz                    | no   | `now()`               |
+
+| Constraint                             | Rule                                                                                                                 |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `reschedule_status_chk`                | `PENDING_RECRUITER`, `PENDING_TL`, `CONFIRMED`, `CANCELLED`                                                          |
+| `reschedule_slots_chk`, `_counter_chk` | `CASE WHEN jsonb_typeof(x) = 'array' THEN jsonb_array_length(x) BETWEEN 1 AND 3 ELSE false END`; counter may be null |
+| `reschedule_pending_tl_chk`            | `status <> 'PENDING_TL' OR counter_slots IS NOT NULL`                                                                |
+| `reschedule_confirmed_chk`             | `(status = 'CONFIRMED') = (confirmed_slot_at IS NOT NULL)`                                                           |
+| `reschedule_closed_chk`                | `(status = 'CANCELLED') = (closed_reason IS NOT NULL)`; reasons `SUPERSEDED`, `TIME_CHANGED`, `NO_SHOW`, `CLOSED`    |
+| `reschedule_pending_uq`                | unique `(interview_id) WHERE status IN ('PENDING_RECRUITER','PENDING_TL')`                                           |
+| `reschedule_pending_idx`               | `(application_id) WHERE status IN ('PENDING_RECRUITER','PENDING_TL')`                                                |
+| `reschedule_application_idx`           | `(application_id, created_at)`                                                                                       |
+
+Comments live in `entity_event_pii`. Grants: SELECT, INSERT, UPDATE on `status, counter_slots, confirmed_slot_at, answered_by, answered_at, closed_reason, updated_at`.
+
+### 5.3 `notification_delivery` (new)
+
+| Column                                   | Type                             | Null | Default             |
+| ---------------------------------------- | -------------------------------- | ---- | ------------------- |
+| `id`                                     | uuid PK                          | no   | `gen_random_uuid()` |
+| `type`                                   | text                             | no   |                     |
+| `channel`                                | text (no value CHECK: pluggable) | no   | `'EMAIL'`           |
+| `recipient_kind`                         | text `USER`/`CANDIDATE`          | no   |                     |
+| `recipient_user_id`                      | uuid FK `app_user`               | yes  |                     |
+| `recipient_candidate_id`                 | uuid FK `candidate`              | yes  |                     |
+| `entity_type`, `entity_id`               | text, uuid                       | no   |                     |
+| `application_id`                         | uuid FK `application`            | no   |                     |
+| `revision`                               | integer                          | no   |                     |
+| `params`                                 | jsonb (ids and enums only)       | no   | `'{}'`              |
+| `status`                                 | text                             | no   | `'PENDING'`         |
+| `reason_code`                            | text                             | yes  |                     |
+| `attempts`                               | smallint                         | no   | `0`                 |
+| `next_attempt_at`                        | timestamptz                      | yes  |                     |
+| `provider_message_id`, `last_error_code` | text                             | yes  |                     |
+| `dedupe_key`                             | text                             | no   |                     |
+| `manual_sent_on`                         | date                             | yes  |                     |
+| `manual_by`                              | uuid FK `app_user`               | yes  |                     |
+| `sent_at`                                | timestamptz                      | yes  |                     |
+| `created_at`, `updated_at`               | timestamptz                      | no   | `now()`             |
+
+| Constraint               | Rule                                                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `delivery_status_chk`    | `PENDING`, `RETRY`, `SENT`, `DELIVERED`, `BOUNCED`, `FAILED`, `CANCELLED`, `SKIPPED`, `MANUAL_REQUIRED`, `SENT_MANUALLY`                                     |
+| `delivery_recipient_chk` | kind matches exactly one id column                                                                                                                           |
+| `delivery_due_chk`       | `(status IN ('PENDING','RETRY')) = (next_attempt_at IS NOT NULL)`                                                                                            |
+| `delivery_manual_chk`    | `(status = 'SENT_MANUALLY') = (manual_sent_on IS NOT NULL)` and `= (manual_by IS NOT NULL)`                                                                  |
+| `delivery_attempts_chk`  | 0–8                                                                                                                                                          |
+| Unique                   | `dedupe_key`; `provider_message_id` where not null                                                                                                           |
+| Indexes                  | `(next_attempt_at) WHERE status IN ('PENDING','RETRY')`; `(application_id, created_at DESC)`; `(recipient_candidate_id) WHERE status IN ('PENDING','RETRY')` |
+
+Grants: SELECT, INSERT, UPDATE on `status, reason_code, attempts, next_attempt_at, provider_message_id, last_error_code, manual_sent_on, manual_by, sent_at, recipient_candidate_id, updated_at`. No DELETE; RLS enabled on both new tables.
+
+D1a files: `server/db/schema.ts`, `server/db/migrations/0039_*.sql` + meta, `lib/interview-options.ts` (status, reason and kind constants), `tests/integration/tl-interview-schema.test.ts` (each constraint, grants, rollback).
 
 ## 6. Authorization
 
-| Action                                         | Admin               | Head Recruiter      | Recruiter       | Team Lead   | HR, Head HR   | Finance |
-| ---------------------------------------------- | ------------------- | ------------------- | --------------- | ----------- | ------------- | ------- |
-| Schedule, edit, confirm, counter, no-show      | G                   | V                   | owner           | 403         | 403           | 404     |
-| Request reschedule, confirm counter            | G                   | 403                 | 403             | own         | 403           | 404     |
-| Pass, Reject (result)                          | G                   | V                   | owner           | own         | 403           | 404     |
-| Candidate email: ready text, mark sent, resend | G                   | V                   | owner           | 403         | 403           | 404     |
-| Calendar read                                  | G                   | V                   | own and sourced | own         | readable only | 404     |
-| Undo interview reject                          | 5 s decider; 7 days | 5 s decider; 7 days | 5 s decider     | 5 s decider | 403           | 404     |
+| Action                                                             | Admin                      | Head Recruiter | Recruiter       | Team Lead | Head HR           | HR                | Finance |
+| ------------------------------------------------------------------ | -------------------------- | -------------- | --------------- | --------- | ----------------- | ----------------- | ------- |
+| Schedule; change screening or interview; confirm, counter; no-show | G                          | V              | owner           | 403       | 403               | 403               | 404     |
+| Request reschedule; confirm counter                                | G                          | 403            | 403             | own       | 403               | 403               | 404     |
+| Pass, Not pass                                                     | G                          | V              | owner           | own       | 403               | 403               | 404     |
+| Reject at TL_INTERVIEW                                             | G                          | V              | owner           | 403       | 403               | 403               | 404     |
+| Reject at POLYGRAPH (`reject.hr`)                                  | G                          | V              | 403             | 403       | V                 | V                 | 404     |
+| Withdraw at TL_INTERVIEW, POLYGRAPH                                | G                          | V              | owner           | 403       | 403               | 403               | 404     |
+| Move back from TL_INTERVIEW                                        | G                          | V              | 403             | 403       | 403               | 403               | 404     |
+| Move back from POLYGRAPH (`move_back.hr`)                          | G                          | V              | 403             | 403       | V                 | 403               | 404     |
+| Undo reject (7 days)                                               | G                          | V              | 403             | 403       | 403               | 403               | 404     |
+| 5-second undo of Not pass                                          | the person who recorded it |                |                 |           |                   |                   |         |
+| Manual mark, ready text, resend                                    | G                          | V              | owner           | 403       | 403               | 403               | 404     |
+| Calendar, `.ics`                                                   | all                        | V              | own and sourced | own       | reached POLYGRAPH | reached POLYGRAPH | 404     |
 
-- «On behalf» = actor ≠ `application.team_lead_id` (data, not role). Stored in `result_recorded_by` and the event `onBehalf`. No new code: `move.polygraph` and `interview.reject` already carry owner and vertical scopes.
-- Out of scope → 404; sourcer reads, gets 403 on writes; TL floor `max_stage_reached ≥ 3`.
-- Email DTOs never return the address. TL sees neither contacts nor email text (D20).
-- Feedback visibility follows the screening-notes rule of ADR-024 §7; never to a next Team Lead (D188) (P7).
+- «On behalf» = actor ≠ `application.team_lead_id`; stored in `result_recorded_by` and the event.
+- Out of scope → 404; sourcer reads and gets 403 on writes; TL floor `max_stage_reached ≥ 3`.
+- Feedback: readers of the screening notes (HR from POLYGRAPH), a card field, never in the timeline, never to a next Team Lead (D188).
+- Email DTOs never return an address. TL gets neither contacts nor ready text (D20).
+- A move back from POLYGRAPH lowers `max_stage_reached` to 4, so HR and Head HR lose read access; the card leaves to the list.
 
 ## 7. Candidate emails
 
-### 7.1 Which email, when
+### 7.1 Which email
 
-| Kind                                | Trigger                                               | `next_attempt_at`         |
-| ----------------------------------- | ----------------------------------------------------- | ------------------------- |
-| `SCREENING_INVITE`                  | start screening with a Meet link and a future time    | now                       |
-| `TL_INVITE`                         | T08; new time or link (P3)                            | now                       |
-| `TL_REMINDER_24H`, `TL_REMINDER_1H` | with each invite revision; not created if already due | start − 24 h, start − 1 h |
+| `type`                              | Trigger                                                               | Due                 | `.ics`             |
+| ----------------------------------- | --------------------------------------------------------------------- | ------------------- | ------------------ |
+| `SCREENING_INVITE`                  | T04 or screening change: first time there is a link and a future time | now                 | no (pending Q-242) |
+| `SCREENING_CHANGED`                 | screening change of link or future time after an invite               | now                 | no (pending Q-242) |
+| `TL_INVITE`                         | T08; new row after a no-show                                          | now                 | yes                |
+| `TL_CHANGED`                        | change of time or link                                                | now                 | yes                |
+| `TL_REMINDER_24H`, `TL_REMINDER_1H` | with every invite or change; not created if already due               | start − 24 h, − 1 h | no                 |
 
-No rejection email (D187). Polygraph and offer emails: 3.4, 3.5.
+No letter at «Передати тімліду» (unsent screening letters are cancelled there), on cancellation or on rejection. A duration-only change sends nothing. Subjects and bodies are D200 (3) and (4); the reminder and screening-change subjects, and {імʼя} = full name from the card, are pending Q-242.
 
-### 7.2 Flow
+### 7.2 Configuration and sender
 
-| Step            | Rule                                                                                                                                                                                            |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Enqueue         | Same transaction. No email or no consent → `MANUAL_REQUIRED`                                                                                                                                    |
-| First attempt   | `after()` once the commit succeeded                                                                                                                                                             |
-| Retry           | Cron `notifications-dispatch` every 5 min: claim ≤ 50 rows `FOR UPDATE SKIP LOCKED`, set a 2-minute lease in `next_attempt_at`, `attempts + 1`, commit, send, record. Backoff; `FAILED` after 8 |
-| Provider dedupe | `Idempotency-Key` = delivery id                                                                                                                                                                 |
-| Record          | `candidate_email.sent` / `.failed` / `.sent_manually` events (`{kind, interviewId}`), shown in the timeline (PIPE-05)                                                                           |
+| Topic                                                                | Rule                                                                                                                                                                     |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Configured                                                           | `COMPANY_NAME` and `CANDIDATE_EMAIL_FROM` set and a transport available. Otherwise email is off: rows are `MANUAL_REQUIRED` (`NOT_CONFIGURED`) and the manual path works |
+| Sender                                                               | «{Компанія} · рекрутинг» `<CANDIDATE_EMAIL_FROM>`                                                                                                                        |
+| Reply-to                                                             | Email of the application owner, resolved at send time                                                                                                                    |
+| Not sendable at enqueue (`NOT_CONFIGURED`, `NO_EMAIL`, `NO_CONSENT`) | One `MANUAL_REQUIRED` invite row, no reminder rows. Adding an email later sends nothing by itself                                                                        |
+| ON_HOLD, CANCELLED                                                   | Invite row `SKIPPED` with the reason; reminder rows are kept and checked when due                                                                                        |
+| Limits                                                               | Resend free: 100 per day, 3000 per month, each recipient counts; shared with login mail                                                                                  |
+| No verified domain                                                   | Assumed that Resend delivers only to the account owner; verify before enabling                                                                                           |
+| Delivery status                                                      | `SENT` = accepted by the provider. «Доставлено» (webhook) is added before launch                                                                                         |
 
-### 7.3 Send-time guard (otherwise `SKIPPED`)
+### 7.3 Flow
 
-Interview SCHEDULED (invite) or SCHEDULED without a pending request (reminder); `revision` matches; time in the future; 24 h reminder not sent inside the last hour; application active, vacancy not CANCELLED or deleted; candidate not deleted or purged, has email and consent. Address and template are resolved here. A cancel that lands between claim and send can still deliver one email; accepted.
+| Step                | Rule                                                                                                                                                                                |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enqueue             | In the business transaction. `dedupe_key = candidate:{type}:{interviewId}:{revision}`, manual resend adds `:r{n}`                                                                   |
+| First attempt       | `after()` once committed; the same call also drains other due rows (small batch)                                                                                                    |
+| Retry               | Dispatcher claims ≤ 50 due rows `FOR UPDATE SKIP LOCKED`, sets a 2-minute lease in `next_attempt_at`, `attempts + 1`, commits, sends one by one, records. Backoff; `FAILED` after 8 |
+| Quota or rate error | Postpone without spending an attempt                                                                                                                                                |
+| Provider dedupe     | `Idempotency-Key` = delivery id                                                                                                                                                     |
+| Failure on the card | «Лист не надіслано» + «Надіслати повторно» (also for `SKIPPED` and, once sendable, `MANUAL_REQUIRED`)                                                                               |
+| Manual mark         | Admin, Head Recruiter, owner; invite or change row only, reminders have no manual mark; date from the Kyiv day the row was created to today; a new revision needs a new mark        |
+| Record              | `candidate_email.{sent,failed,sent_manually}` in the timeline                                                                                                                       |
 
-### 7.4 Sender, free tier, no domain
+### 7.4 Send-time guard (otherwise `SKIPPED`, `reason_code`)
 
-| Topic              | Design                                                                                                                                                                                                                 |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pluggable          | `NotificationChannel` of `architecture.md` §6; the `EMAIL` adapter wraps the transport. The transport returns `{ok, messageId, errorCode, retryable}` instead of boolean (auth callers adapted). Local and CI: Mailpit |
-| Free tier          | Assumed about 100 per day, 3000 per month, low request rate; verify before build. Send sequentially; a quota error delays the row without spending an attempt; an expired reminder ends `SKIPPED`                      |
-| No verified domain | Assumed Resend delivers only to the account owner; verify. Proposed: env `CANDIDATE_EMAIL_ENABLED` (false until DNS is verified) makes every row `MANUAL_REQUIRED` (P2)                                                |
-| Manual path        | Server renders subject and text on request; «Позначити як надіслане вручну» with a date → `SENT_MANUALLY`. Works for `MANUAL_REQUIRED` and `FAILED`                                                                    |
-| Bounce status      | Resend webhook (ADR-006) is not in 3.2; `SENT` means accepted by the provider                                                                                                                                          |
-| PII                | No address, name, body, Meet link or provider response body in logs, rows or events; only delivery id, kind, `last_error_code`. Sentry scrubbing as ADR-006                                                            |
-| Merge, delete      | `candidate-merge` repoints `recipient_candidate_id`; candidate delete cancels pending rows                                                                                                                             |
+Interview `SCHEDULED` (a reminder also goes while `RESCHEDULE_PENDING`: the old time stays valid until a slot is confirmed, D200 (11)); `revision` current; start in the future; 24 h reminder not inside the last hour; application active; vacancy `OPEN` and not deleted; candidate not deleted or purged, with email and consent. Address, name, link and reply-to are read here. A cancel between claim and send can still deliver one letter; accepted.
+
+### 7.5 Scheduler (cron)
+
+| Topic                                             | Rule                                                                                                                                            |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Facts (checked by the coordinator in vendor docs) | Vercel Hobby: cron once per day at most, a more frequent expression fails the deployment; Pro: once per minute                                  |
+| Trigger                                           | `pg_cron` every 5 min → `pg_net` GET `/api/cron/notifications-dispatch` and `/api/cron/handover-finalize`, `Authorization: Bearer CRON_SECRET`  |
+| Setup                                             | `scripts/cron-schedule.ts` per environment (URL and secret in Supabase Vault); not a migration, so local and CI need no extension               |
+| Lost call                                         | `pg_net` has no retry or alert. The job selects by `next_attempt_at <= now`, so the next call catches up; invitations also go through `after()` |
+| Backstop                                          | A daily `vercel.json` entry for both routes (allowed on Hobby)                                                                                  |
+| Visibility                                        | Each run writes `job_run`; it logs a warning when a due row is older than 30 min                                                                |
+| Not confirmed                                     | `pg_cron`/`pg_net` for this schedule on the Supabase free tier. Fallback: external scheduler (ADR-004), same routes                             |
+
+PII: no address, name, body, link or provider response in logs, rows or events; only delivery id, type, `reason_code`, `last_error_code`. `candidate-merge` repoints `recipient_candidate_id`; candidate delete cancels due rows.
+
+### 7.6 Calendar file
+
+| File                                       | `SUMMARY`                            | Other                            |
+| ------------------------------------------ | ------------------------------------ | -------------------------------- |
+| Attachment to TL invite and change letters | «Співбесіда · {компанія}»            | Meet link; no vacancy name       |
+| Staff download                             | «Співбесіда: {кандидат}, {вакансія}» | Meet link; no contacts or salary |
+
+`UID` = interview id, `SEQUENCE` = `schedule_revision`, UTC times. No `ATTENDEE`, no cancel message.
 
 ## 8. Concurrency
 
-| Case                                      | Result                                                                                                                                                                                                                                                    |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lock order                                | Unchanged (users → candidate → vacancy `FOR SHARE` → application `FOR UPDATE`). Interview and request rows are written only under the application lock                                                                                                    |
-| Dispatcher                                | Locks delivery rows only, holds no lock while sending                                                                                                                                                                                                     |
-| Two writers                               | Second gets 409 `STALE_STATE`                                                                                                                                                                                                                             |
-| Retry after lost response                 | Idempotency key replay; operations `application.{schedule_tl_interview,tl_interview_pass,tl_interview_reject,interview_update,reschedule_request,reschedule_confirm,reschedule_counter,reschedule_accept_counter,no_show}`, `delivery.{mark_sent,resend}` |
-| Vacancy delete/move (S14, ADR-024 §19)    | `TL_INTERVIEW` has rank 4, so delete is blocked. Both lock the vacancy, so T08 serializes with delete; the loser gets `STALE_STATE` or a blocked delete                                                                                                   |
-| Moved back to IN_WORK, then vacancy moved | Cancelled TL rows travel with the application; unsent emails are already cancelled; screening rows render at send time                                                                                                                                    |
-| Vacancy ON_HOLD                           | T08, T09 refused; reject, withdraw, move back, T10, no-show allowed; reschedule actions and reminders: P5                                                                                                                                                 |
-| Vacancy CANCELLED                         | Forward actions refused; emails skipped by the guard                                                                                                                                                                                                      |
-| Team Lead change (D189)                   | Already blocked from SUBMITTED_TO_TL on                                                                                                                                                                                                                   |
-| Undo vs finalizer                         | As ADR-024 §6                                                                                                                                                                                                                                             |
+| Case                                      | Result                                                                                                                                                                                                                                                                 |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lock order                                | Unchanged (users → candidate → vacancy `FOR SHARE` → application `FOR UPDATE`). Interview and request rows are written only under the application lock                                                                                                                 |
+| Dispatcher                                | Locks delivery rows only; no lock while sending                                                                                                                                                                                                                        |
+| Two writers                               | Second gets 409 `STALE_STATE`                                                                                                                                                                                                                                          |
+| Lost response                             | Idempotency replay; operations `application.{schedule_tl_interview,tl_interview_pass,tl_interview_reject,change_screening,interview_update,reschedule_request,reschedule_confirm,reschedule_counter,reschedule_accept_counter,no_show}`, `delivery.{mark_sent,resend}` |
+| Vacancy delete/move (S14, ADR-024 §19)    | Rank ≥ 4 blocks delete; T08 and delete serialize on the vacancy lock                                                                                                                                                                                                   |
+| Moved back to IN_WORK, then vacancy moved | Cancelled TL rows travel with the application; unsent letters are already cancelled                                                                                                                                                                                    |
+| Team Lead change (D189)                   | Blocked from SUBMITTED_TO_TL on                                                                                                                                                                                                                                        |
+| Undo vs finalizer                         | ADR-024 §6                                                                                                                                                                                                                                                             |
 
-## 9. Events, audit, change feed
+## 9. Events, audit, change feed (registry in slice B0)
 
-| Event                                                                             | Payload (`v:1`)                                                                                          | pii      |
-| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------- |
-| `application.stage_changed`                                                       | `via` adds `SCHEDULE_TL_INTERVIEW`, `TL_INTERVIEW_PASS`, `TL_INTERVIEW_REJECT`; `onBehalf`, `reasonCode` | comment  |
-| `interview.scheduled`, `.updated`                                                 | `kind, interviewId, scheduledAt, previousAt?`                                                            | —        |
-| `interview.result_recorded`                                                       | `interviewId, result, onBehalf`                                                                          | feedback |
-| `interview.reschedule_requested`, `.reschedule_answered`, `.reschedule_escalated` | `interviewId, slots/outcome`; addressees (D93)                                                           | comment  |
-| `interview.no_show`                                                               | `interviewId, who`                                                                                       | —        |
-| `candidate_email.{sent,failed,sent_manually}`                                     | `kind, interviewId`                                                                                      | —        |
+| Event                                                    | Payload (`v:1`)                                                                                          | pii                 |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------- |
+| `application.stage_changed`                              | `via` adds `SCHEDULE_TL_INTERVIEW`, `TL_INTERVIEW_PASS`, `TL_INTERVIEW_REJECT`; `onBehalf`, `reasonCode` | comment or feedback |
+| `interview.scheduled`                                    | `kind, interviewId` (extends the screening payload)                                                      | —                   |
+| `interview.updated`                                      | `kind, interviewId, previousAt, scheduledAt, linkChanged, durationMinutes`                               | —                   |
+| `interview.result_recorded`                              | `interviewId, result, onBehalf`                                                                          | `feedback`          |
+| `interview.reschedule_requested`, `.reschedule_answered` | `interviewId, requestId`, `slots` or `outcome`                                                           | `comment`           |
+| `interview.reschedule_escalated`                         | `interviewId, requestId`; addressees (D93)                                                               | —                   |
+| `interview.no_show`                                      | `interviewId, who`                                                                                       | —                   |
+| `candidate_email.sent`, `.failed`, `.sent_manually`      | `type, interviewId`                                                                                      | —                   |
 
-- All new types join the allowlist and card Zod union (`lib/candidate-history.ts`); one stage change = one stage row.
-- Audit: stage change as today; in-place actions get their own actions (widen `inPlaceAudit`, add viewer labels).
-- `emitChange` on every write and delivery status change (`kind: interview_changed`, vertical topic); client invalidates application, board, candidate, timeline, `tasks/me`, `calendar`.
+- All join `lib/candidate-history.ts` and the card union; one stage change = one stage row.
+- Audit: stage changes as today; in-place actions get own actions with viewer labels.
+- `emitChange` on every write and delivery status change (`interview_changed`, vertical topic); client invalidates application, board, candidate, timeline, `tasks/me`, `calendar`.
 
 ## 10. «Мої задачі», board, calendar
 
-| Task                                | For   | Source                                          |
-| ----------------------------------- | ----- | ----------------------------------------------- |
-| Result of the interview             | TL    | SCHEDULED, ended                                |
-| «Позначте явку» (start + 2 h, D186) | owner | SCHEDULED, `scheduled_at + 2 h ≤ now`           |
-| Reschedule request                  | owner | request PENDING_RECRUITER                       |
-| Counter-proposal                    | TL    | request PENDING_TL                              |
-| «Потрібно перепризначити»           | owner | latest TL row NO_SHOW                           |
-| Send the letter manually            | owner | `MANUAL_REQUIRED` or `FAILED`, interview future |
-| «Зафіксовано за вас» (result)       | TL    | `result_recorded_by ≠ team_lead_id`, 3 days     |
-| Schedule the interview              | owner | SUBMITTED_TO_TL, ACCEPTED (P6)                  |
+| Task (Q-239)                            | For            | Appears                                               | Goes              |
+| --------------------------------------- | -------------- | ----------------------------------------------------- | ----------------- |
+| «Призначте співбесіду»                  | owner          | ACCEPTED at SUBMITTED_TO_TL                           | scheduled         |
+| «Відповідайте на запит про перенесення» | owner          | PENDING_RECRUITER                                     | answered          |
+| «Позначте явку»                         | owner          | start + 2 h, still SCHEDULED                          | result or no-show |
+| «Перепризначте співбесіду»              | owner          | latest TL row NO_SHOW                                 | new time or close |
+| «Надішліть запрошення вручну»           | owner          | invite `MANUAL_REQUIRED` or `FAILED`, start in future | marked or sent    |
+| «Внесіть результат співбесіди»          | TL             | after start + duration                                | result or no-show |
+| «Підтвердьте новий час»                 | TL             | PENDING_TL                                            | answered          |
+| «Тімлід повторно переносить співбесіду» | Head Recruiter | second or later request pending                       | answered          |
+| «Зафіксовано за вас» (result)           | TL             | `result_recorded_by ≠ team_lead_id`                   | end of Kyiv day 3 |
 
-- Arms join `interview` by partial indexes; existing caps and one `UNION ALL` statement stay.
-- Board: drop ACCEPTED card on TL_INTERVIEW opens schedule; drop on POLYGRAPH opens Pass; back opens move-back. Card chip: time, «Перенесення очікує», «Потрібно перепризначити».
-- Calendar (ADR-024 assigns it to 3.2; D177, UI-04): `/calendar`, read-only, range ≤ 42 days, ≤ 500 rows, interviews only until 3.4. «Додати в календар» = `.ics` download for staff (P9).
+- Arms use partial indexes; one `UNION ALL` statement and existing caps.
+- Board: drop an ACCEPTED card on «Співбесіда» opens schedule; on «Поліграф» opens Pass; back opens move-back. Chip: time, «Очікує перенесення», «Потрібно перепризначити».
+- Calendar: `/calendar`, screenings and TL interviews, range ≤ 42 days, ≤ 500 rows, week on desktop, day list on mobile. Actions only «Відкрити картку», «Приєднатися», «Додати в календар». Completed and no-show muted, cancelled hidden.
 
 ## 11. API (`/api/v1`, Zod `.strict()`, `Idempotency-Key` on writes)
 
-| Method and path                                                                                                          | Note                         |
-| ------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
-| POST `/applications/{id}/schedule-tl-interview`                                                                          | T08                          |
-| POST `/applications/{id}/interview-pass`, `/interview-reject`                                                            | T09, T10                     |
-| POST `/applications/{id}/interview-update`, `/interview-no-show`                                                         |                              |
-| POST `/applications/{id}/reschedule-request`, `/reschedule-confirm`, `/reschedule-counter`, `/reschedule-accept-counter` |                              |
-| existing `reject`, `withdraw`, `move-back`, `undo-close`                                                                 | widened                      |
-| GET `/applications/{id}/candidate-emails`                                                                                | status list, no address      |
-| GET `…/candidate-emails/{deliveryId}/text`, POST `…/mark-sent`, `…/resend`                                               | manual path                  |
-| GET `/calendar?from&to`, GET `/interviews/{id}/ics`                                                                      | scoped by `application.read` |
-| GET `/api/cron/notifications-dispatch`                                                                                   | `CRON_SECRET`, 404 otherwise |
+| Method and path                                                            | Body after `expectedVersion`               |
+| -------------------------------------------------------------------------- | ------------------------------------------ |
+| POST `/applications/{id}/schedule-tl-interview`                            | `scheduledAt, meetUrl, durationMinutes?`   |
+| POST `…/interview-pass`                                                    | `feedback`                                 |
+| POST `…/interview-reject`                                                  | `reasonCode, feedback`                     |
+| POST `…/change-screening`                                                  | `scheduledAt?, meetUrl?`                   |
+| POST `…/interview-update`                                                  | `scheduledAt?, meetUrl?, durationMinutes?` |
+| POST `…/interview-no-show`                                                 | `who: 'CANDIDATE' \| 'TL'`                 |
+| POST `…/reschedule-request`, `…/reschedule-counter`                        | `slots: {startsAt}[], comment`             |
+| POST `…/reschedule-confirm`                                                | `slotIndex, meetUrl?`                      |
+| POST `…/reschedule-accept-counter`                                         | `slotIndex`                                |
+| existing `reject`, `withdraw`, `move-back`, `undo-close`                   | unchanged, wider `from`                    |
+| GET `…/candidate-emails`                                                   | —                                          |
+| GET `…/candidate-emails/{deliveryId}/text`, POST `…/mark-sent`, `…/resend` | `sentOn` for mark-sent                     |
+| GET `…/cancellation-text`                                                  | —                                          |
+| GET `/calendar?from&to`, GET `/interviews/{id}/ics`                        | scoped by `application.read`               |
+| GET `/api/cron/notifications-dispatch`                                     | `CRON_SECRET`, else 404                    |
 
 ## 12. Hot paths and indexes
 
-| Query                                                         | Index                                                                                                     | Expected plan                                                                                               |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Card (current TL interview, pending request, last deliveries) | `interview_application_idx`; pending partial unique; `delivery (entity_type, entity_id, created_at DESC)` | 3 lateral index scans inside the existing card statement; no new round-trip                                 |
-| Calendar                                                      | new `interview (scheduled_at, id) WHERE status <> 'CANCELLED'` (replaces IDX-36b)                         | range index scan → application PK; narrow scopes start from owner or TL index → `interview_application_idx` |
-| Dispatch claim                                                | `delivery (next_attempt_at) WHERE status IN ('PENDING','RETRY')`                                          | index scan, LIMIT 50                                                                                        |
-| Tasks arms                                                    | calendar index; request partial index by status; `reschedule_request (application_id)`                    | no sequential scan at 50k                                                                                   |
+| Query                                            | Index                                                                            | Expected plan                                                                                         |
+| ------------------------------------------------ | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Card (TL interview, pending request, deliveries) | `interview_application_idx`, `reschedule_pending_uq`, delivery application index | lateral index scans inside the card statement; no new round-trip                                      |
+| Calendar                                         | `interview_calendar_idx`                                                         | range scan → application PK; narrow scopes start from owner or TL index → `interview_application_idx` |
+| Dispatch claim                                   | delivery due index                                                               | index scan, LIMIT 50                                                                                  |
+| Tasks arms                                       | calendar index, `reschedule_pending_idx`                                         | no sequential scan on the perf seed                                                                   |
 
-- Writes answer within PERF-02; no network send inside a request's transaction or response path.
-- Plans are proven by EXPLAIN tests on the perf seed before merge.
+Writes stay within PERF-02; no network call inside a transaction. EXPLAIN tests on the perf seed before merge.
 
 ## 13. Bundle limits
 
-Routes 180000 B; candidate card 185000 B (`scripts/client-size-config.mjs`), card now about 182.8 kB, so about 2.2 kB headroom.
+Routes 180000 B, card 185000 B; the card is at about 182.6–182.8 kB.
 
-- New `components/interviews/interview-dialog-host.tsx`, loaded by `import()` on click; each dialog is its own chunk. Do not add the kinds to the static imports of `pipeline-dialog.tsx` (also imported by `components/home/task-decision.tsx`).
-- Interview block and email status go inside the already lazy `candidate-pipeline-panel`, as a lazy sub-chunk.
-- Card view gains only kind names and the loader. Date and time input: native controls, no picker library.
-- Calendar: own route, agenda/week list, no calendar library, ≤ 180000 B.
-- Measure after U1 (copy in `uk.json` also counts where it is bundled); over budget → split, do not raise the limit.
+- `components/interviews/interview-dialog-host.tsx` loaded by `import()` on click; one chunk per dialog. Do not add static imports to `components/applications/pipeline-dialog.tsx` (also imported by `components/home/task-decision.tsx`).
+- Interview and email blocks are lazy sub-chunks of `candidate-pipeline-panel`.
+- Native date and time inputs; no picker or calendar library.
+- Measure in U1a; over budget → split, never raise the limit.
 
-## 14. Slice plan
+## 14. Start now: M1a, M1b, E1a (with D1a in §5)
 
-| #   | Slice                                                         | Main files                                                                                                                                                            | After      | Parallel with |
-| --- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------- |
-| D1  | Migration 0039, schema, seed, EXPLAIN                         | `server/db/{schema.ts,migrations,seed}`                                                                                                                               | S14 merged | M1, E1        |
-| M1  | Domain table, guards, slots, reminder times (pure)            | `server/domain/pipeline/*`, `server/domain/notification/*`, `lib/schemas`                                                                                             | —          | D1, E1        |
-| E1  | Transport outcome, channel, templates, flag                   | `server/integrations/email/*`, `server/services/notification/{types,catalog}.ts`, `lib/env.ts`, `messages/uk.json` (email)                                            | —          | D1, M1        |
-| B1  | T08–T10, widened close, move back, undo, events, authz (§1.1) | `server/services/application-{transition,interview,close,move-back,undo}*.ts`, `repositories/interview.ts`, `server/authz/*`, `server/events`, routes                 | D1, M1     | E2            |
-| E2  | Outbox repository, enqueue, dispatcher, cron, manual routes   | `repositories/notification-delivery.ts`, `services/notification/*`, `server/jobs/notifications-dispatch.ts`, `app/api/cron`, `vercel.json`, merge/delete repositories | D1, E1     | B1            |
-| B2  | Reschedule and no-show services and routes                    | `services/application-reschedule.ts`, `repositories/reschedule.ts`, routes                                                                                            | B1         | R1            |
-| W1  | Enqueue hooks in B1, B2, start-screening                      | interview and screening services                                                                                                                                      | B2, E2     | R1            |
-| R1  | Card DTO, history allowlist, board sub-state                  | `candidate-card-pipeline.ts`, `repositories/candidate-card*.ts`, `application-board*`, `lib/candidate-history*.ts`                                                    | B1         | B2            |
-| T1  | Tasks arms                                                    | `repositories/tasks.ts`, `authz/task-scope.ts`, `lib/schemas/tasks.ts`                                                                                                | B2, E2     | R1            |
-| U1  | Card dialogs and interview panel                              | `components/interviews/*`, `candidate-pipeline-*`, `messages/uk.json`                                                                                                 | R1, B2     | C1            |
-| U2  | Email status and manual path on card                          | `components/interviews/*`                                                                                                                                             | U1, W1     | C1            |
-| U3  | Board drops, home task rows                                   | `components/{applications,home}/*`                                                                                                                                    | U1, T1     | C1            |
-| C1  | Calendar API, page, `.ics`, nav                               | `app/(dashboard)/calendar`, `services/calendar.ts`, `repositories/calendar.ts`, `lib/nav.ts`                                                                          | D1         | U1–U3         |
+### 14.1 M1a: pipeline domain (pure)
 
-- One migration owner (D1). `messages/uk.json`, `server/events/index.ts` and `permissions.ts` are shared: merge those slices in order E1 → B1 → B2 → W1.
-- Every slice: tests → code review. Security review: B1, B2, E2, R1, C1. Performance: D1, T1, U1, C1. QA screenshots: U1–U3, C1; a shared screen change runs all its E2E specs.
+```ts
+export type StageAction =
+  'SCHEDULE_TL_INTERVIEW' | 'TL_INTERVIEW_PASS' | 'TL_INTERVIEW_REJECT';
+export type InterviewAction =
+  | 'CHANGE_SCREENING'
+  | 'INTERVIEW_UPDATE'
+  | 'REQUEST_RESCHEDULE'
+  | 'CONFIRM_RESCHEDULE'
+  | 'COUNTER_PROPOSE'
+  | 'TL_CONFIRM_COUNTER'
+  | 'MARK_NO_SHOW';
 
-## 15. Test plan
+export interface PipelineTransition {
+  readonly permissionFrom?: Partial<Record<Stage, PipelinePermission>>;
+}
 
-| Layer       | Cases                                                                                                                                                                                        |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit        | Every row of §3 allowed and refused; time boundaries at start, start + 2 h, −24 h, −1 h, Kyiv DST; slot rules; on-behalf; second no-show; undo matrix per `closed_from_stage`; guard of §7.3 |
-| Authz       | §6 per role: allowed and denied, other vertical 404, sourcer 403, TL below floor 404; `can()` = `scopeWhere()` contract; DTOs without address, TL without email text                         |
-| Integration | Counters = recount; idempotency replay and hash mismatch; summary survives a TL result; move back and undo from TL_INTERVIEW; partial uniques                                                |
-| Concurrency | confirm vs no-show; Pass vs request; T08 vs vacancy delete; two dispatchers (one send); cancel vs claim; finalize vs undo                                                                    |
-| Email       | Mailpit: invite, reschedule, reminders with injected clock, skip cases, retry, quota, no consent, flag off; log scan for PII                                                                 |
-| API, E2E    | OpenAPI, Postman/Newman; schedule → reschedule → result per Recruiter and TL, HR denied; mobile TL flow; screenshots roles × themes × viewports                                              |
-| Perf        | EXPLAIN of §12, bundle check, tasks and calendar timing on perf seed                                                                                                                         |
+export interface InterviewFacts {
+  readonly kind: 'SCREENING' | 'TL_INTERVIEW';
+  readonly status: InterviewStatus;
+  readonly scheduledAt: Date;
+  readonly pending: 'PENDING_RECRUITER' | 'PENDING_TL' | null;
+}
+export interface ApplicationState {
+  readonly interview?: InterviewFacts | null;
+}
+export interface ActionInput {
+  readonly scheduledAt?: Date;
+  readonly slotAt?: Date;
+}
+export declare function plan(
+  state: ApplicationState,
+  action: PipelineAction,
+  context: MachineContext,
+  expectedVersion?: number,
+  input?: ActionInput,
+): TransitionPlan;
+```
 
-## 16. Risks
+- Fields shown inside `PipelineTransition` and `ApplicationState` are additions; `interview` is optional so M1a merges alone.
+- New refusals: `TL_NOT_ACCEPTED`, `INTERVIEW_NOT_HELD`, `INTERVIEW_ALREADY_STARTED`, `INTERVIEW_NOT_STARTED`, `NO_RESCHEDULE_PENDING`, `TIME_IN_PAST` (service maps to 400), `SLOT_IN_PAST` (409).
+- `from` widening and `permissionFrom`: `REJECT` (`POLYGRAPH` → `application.reject.hr`), `WITHDRAW`, `MOVE_BACK` (`POLYGRAPH` → `application.move_back.hr`, target by source). Rules: §3.
+- Widened `REJECT`/`WITHDRAW` reach the shipped services: M1a keeps the new `from` values in the table, and M1a merges together with B1a (or after it is ready). Existing tests that expect 409 on seeded later stages change here.
+- Vacancy rules (§3.3) live in `server/domain/pipeline/vacancy-policy.ts`, owned by M1a and imported by M1b:
 
-| #   | Risk                                                                                              | Mitigation                                                                                |
-| --- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| R1  | After Pass an application sits at POLYGRAPH with no actions until 3.4 (T23b, T24, T25b not built) | Owner choice P10; recommend shipping 3.4 next                                             |
-| R2  | No domain: emails do not reach candidates                                                         | Flag and manual path; decide the domain before release                                    |
-| R3  | `*/5` cron needs Vercel Pro or an external scheduler (ADR-004); late reminders until then         | Verify the plan; `after()` covers invitations                                             |
-| R4  | Card bundle headroom about 2.2 kB                                                                 | §13; measure in U1                                                                        |
-| R5  | 3.1 readers assume screening only                                                                 | §1.1 with regression tests in B1                                                          |
-| R6  | Free-tier daily cap shared with login emails                                                      | Alert on quota errors; login mail is not queued behind candidate mail, but shares the cap |
-| R7  | Seeded `TL_INTERVIEW` and later applications lack interview rows                                  | D1 seed                                                                                   |
+```ts
+export declare function vacancyPolicy(status: VacancyStatus): {
+  readonly advance: boolean;
+  readonly changeInterview: boolean;
+  readonly moveBack: boolean;
+  readonly sendLetters: boolean;
+};
+```
 
-## 17. Product questions (not decided; the design assumes the default)
+- Files: `server/domain/pipeline/{transitions,machine,close-application,undo,vacancy-policy}.ts`, `lib/application-actions.ts`, `lib/schemas/interview.ts` (bodies of §11), `tests/unit/domain/pipeline-interview.test.ts`.
 
-| #   | Question                                                                                       | Default assumed here                       |
-| --- | ---------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| P1  | May the recruiter choose an interviewer other than the vacancy's Team Lead?                    | No                                         |
-| P2  | With no verified domain: manual mode for all letters? Sender address, sender name, reply-to?   | Manual mode                                |
-| P3  | Send a new invitation after a reschedule, and a notice when an interview is cancelled?         | New invitation yes; no cancellation notice |
-| P4  | RESCH-03 «second request for the same candidate»: per application or across applications?      | Per application                            |
-| P5  | Vacancy ON_HOLD: may the interview be rescheduled, and do reminders still go?                  | No reschedule; reminders still go          |
-| P6  | Add the task «Призначте співбесіду» after Accept?                                              | Yes                                        |
-| P7  | Who reads the Team Lead's feedback?                                                            | Same readers as screening notes            |
-| P8  | Can a screening be rescheduled, and is an invitation sent if the link is added only at submit? | Out of 3.2; no                             |
-| P9  | Calendar and `.ics` inside 3.2? Attach `.ics` to the candidate letter?                         | Calendar in 3.2; no attachment             |
-| P10 | Release Pass before the polygraph part exists?                                                 | Release together with or just before 3.4   |
+### 14.2 M1b: interview and email rules (pure)
+
+```ts
+export declare function reminderTimes(
+  startsAt: Date,
+  now: Date,
+): readonly { type: 'TL_REMINDER_24H' | 'TL_REMINDER_1H'; dueAt: Date }[];
+export declare function inviteType(input: {
+  kind: 'SCREENING' | 'TL_INTERVIEW';
+  invitedBefore: boolean;
+  timeOrLinkChanged: boolean;
+  startsAt: Date;
+  meetUrl: string | null;
+  now: Date;
+}): CandidateEmailType | null;
+export type NotSendable =
+  | 'NOT_CONFIGURED'
+  | 'NO_EMAIL'
+  | 'NO_CONSENT'
+  | 'VACANCY_ON_HOLD'
+  | 'VACANCY_NOT_OPEN'
+  | 'STALE'
+  | 'EXPIRED'
+  | 'GONE';
+export declare function sendDecision(
+  facts: SendFacts,
+  now: Date,
+):
+  | { readonly send: true }
+  | { readonly send: false; readonly reason: NotSendable };
+export declare function retryAt(attempts: number, now: Date): Date | null;
+```
+
+`SendFacts` = the values listed in §7.4. Cases: stories §2.2 including the 28.03.2027 clock change (reminders are exact hours before the instant). Files: `server/domain/notification/candidate-email.ts`, `lib/interview-options.ts` additions (coordinate with D1a), unit tests.
+
+### 14.3 E1a: transport and configuration
+
+```ts
+export interface EmailMessage {
+  readonly to: string;
+  readonly subject: string;
+  readonly html: string;
+  readonly text: string;
+  readonly from?: { readonly email: string; readonly name: string };
+  readonly replyTo?: string;
+  readonly attachments?: readonly {
+    readonly filename: string;
+    readonly contentType: string;
+    readonly content: string; // base64
+  }[];
+  readonly idempotencyKey?: string;
+}
+export type SendResult =
+  | { readonly ok: true; readonly providerMessageId: string | null }
+  | {
+      readonly ok: false;
+      readonly errorCode:
+        'QUOTA' | 'RATE_LIMITED' | 'REJECTED' | 'TIMEOUT' | 'UNAVAILABLE';
+      readonly retryable: boolean;
+    };
+export declare function createEmailSender(
+  env?: Record<string, string | undefined>,
+): (message: EmailMessage) => Promise<SendResult>;
+export declare const sendEmail: (message: EmailMessage) => Promise<boolean>;
+
+export declare function candidateEmailConfig(
+  env: Record<string, string | undefined>,
+): { readonly companyName: string; readonly from: string } | null;
+```
+
+- `sendEmail` stays boolean, so login-mail callers do not change.
+- Env (both optional, never a boot failure): `COMPANY_NAME` (trimmed, 1–100), `CANDIDATE_EMAIL_FROM` (address). Add to `lib/env.ts` and `.env.example`.
+- Also add `server/services/notification/types.ts` (`NotificationChannel`, envelope and outcome types of `architecture.md` §6).
+- Files: `server/integrations/email/transport.ts`, `lib/env.ts`, `.env.example`, the types file, unit tests (both providers, attachments, reply-to, error mapping, no address in logs).
+
+## 15. Slice plan
+
+Sizes are changed lines including tests, without generated files. Id families (D1, M1, E1, E2, B1, B2, U1, C1) match those in `docs/stories/phase-3-2.md` §4.
+
+| #   | Slice                                                                                                                                          | Files                                                                                                                                    | After                       | Lines |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ----- |
+| D1a | Migration 0039, schema, constants (§5)                                                                                                         | as §5                                                                                                                                    | S14 merged (migration file) | 400   |
+| D1b | Seed, perf seed, EXPLAIN                                                                                                                       | `server/db/seed/*`, plan tests                                                                                                           | D1a                         | 300   |
+| M1a | Pipeline domain, vacancy policy (§14.1)                                                                                                        | as §14.1                                                                                                                                 | —                           | 450   |
+| M1b | Email and reminder rules (§14.2)                                                                                                               | as §14.2                                                                                                                                 | —                           | 250   |
+| E1a | Transport, config, types (§14.3)                                                                                                               | as §14.3                                                                                                                                 | —                           | 350   |
+| E1b | Candidate templates, `.ics` builder, copy                                                                                                      | `server/integrations/email/candidate-templates.ts`, `server/integrations/calendar/ics.ts`, `messages/uk.json` (`email.candidate`), tests | E1a, M1b                    | 350   |
+| B0  | Write scopes for new codes, event registry, audit labels, history types                                                                        | `server/authz/*`, `server/events/index.ts`, `lib/{audit-actions,candidate-history}.ts`, tests                                            | D1a, M1a                    | 400   |
+| B1a | Close, withdraw, move back, undo at TL_INTERVIEW and POLYGRAPH; `HR` reasons                                                                   | `services/application-{close,move-back,undo}.ts`, `rejection-reasons.ts`, `repositories/interview.ts`, tests                             | B0                          | 450   |
+| B1b | Schedule (T08)                                                                                                                                 | `services/application-interview-schedule.ts`, `repositories/interview.ts`, route                                                         | B1a                         | 350   |
+| B1c | Pass, Not pass, `TL_INTERVIEW` reasons                                                                                                         | `services/application-interview-result.ts`, route folders, card summary readers                                                          | B1b                         | 400   |
+| B2a | «Змінити скринінг-дзвінок», interview update, no-show                                                                                          | `services/application-interview-change.ts`, routes                                                                                       | B1b                         | 400   |
+| B2b | Reschedule request, confirm, counter, new proposal, escalation event                                                                           | `services/application-reschedule.ts`, `repositories/reschedule.ts`, routes                                                               | B2a                         | 450   |
+| E2a | Outbox repository, enqueue, cancel, send-time guard                                                                                            | `repositories/notification-delivery.ts`, `services/notification/{enqueue,dispatch}.ts`                                                   | D1a, E1b, B0                | 400   |
+| E2b | Cron route and job, `pg_cron` schedule script, `vercel.json`                                                                                   | `server/jobs/notifications-dispatch.ts`, `app/api/cron/*`, `scripts/cron-schedule.ts`                                                    | E2a                         | 250   |
+| E2c | Email list, ready texts (manual and cancellation), mark sent, resend                                                                           | `services/candidate-email.ts`, `lib/schemas/candidate-email.ts`, routes                                                                  | E2a                         | 400   |
+| W1  | Enqueue hooks incl. screening letters, merge and delete repositories                                                                           | interview, screening, close services; `repositories/candidate-{merge,delete}.ts`                                                         | E2a, B2b, B1c               | 350   |
+| R1  | Card DTO, history rows, board sub-state, vacancy warning                                                                                       | `services/candidate-card*.ts`, `repositories/candidate-card*.ts`, `application-board*`, `lib/schemas/candidate-card.ts`                  | B1c, B2b                    | 450   |
+| T1  | Tasks (§10) incl. Head Recruiter escalation                                                                                                    | `repositories/tasks.ts`, `authz/task-scope.ts`, `lib/schemas/tasks.ts`                                                                   | B1c, B2b, E2a               | 400   |
+| U1a | Card: schedule and result dialogs                                                                                                              | `components/interviews/*`, `candidate-pipeline-*`, `messages/uk.json`                                                                    | R1                          | 450   |
+| U1b | Card: screening change, interview update, reschedule, no-show                                                                                  | same                                                                                                                                     | U1a                         | 450   |
+| U1c | Card: reject, withdraw, move back, undo at «Співбесіда» and «Поліграф» (incl. HR); ready text after a cancellation; ON_HOLD/CANCELLED warnings | same, `components/applications/move-back-dialog.tsx`, close dialog                                                                       | U1b, E2c                    | 400   |
+| U2  | Card: email status, manual mark, resend                                                                                                        | `components/interviews/*`, `messages/uk.json`                                                                                            | U1c, W1                     | 350   |
+| U3  | Board drops, home task rows                                                                                                                    | `components/{applications,home}/*`                                                                                                       | U1a, T1                     | 350   |
+| C1a | Calendar and `.ics` API                                                                                                                        | `services/calendar.ts`, `repositories/calendar.ts`, routes                                                                               | D1a, E1b, B0                | 350   |
+| C1b | Calendar page and nav                                                                                                                          | `app/(dashboard)/calendar`, `components/calendar/*`, `lib/nav.ts`                                                                        | C1a                         | 450   |
+| Q1  | Closing: E2E, Newman, OpenAPI, screenshots, `docs/PROGRESS.md`, doc alignment (header)                                                         | `tests/{e2e,postman}`, `screenshots/`, `docs/*`                                                                                          | U1a–U3, C1b, E2b            | 400   |
+
+| Parallel rule                     | Detail                                                                                                                                                            |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Today                             | M1a, M1b, E1a, D1a (schema)                                                                                                                                       |
+| Chains                            | B0 → B1a → B1b → B1c / B2a → B2b; E2a → E2b / E2c; C1a → C1b                                                                                                      |
+| Release                           | M1a merges with or after B1a is ready (§14.1)                                                                                                                     |
+| Shared files, one slice at a time | `messages/uk.json` (E1b, U1a–U3, C1b), `server/events/index.ts` (B0), `repositories/interview.ts` (B1a → B1b → B1c → B2a), `lib/interview-options.ts` (D1a → M1b) |
+| Gates                             | Code review all; security: B0, B1a–B2b, E1a, E2a–E2c, R1, C1a; performance: D1b, T1, U1a, C1a, C1b; screenshots U1a–U3, C1b                                       |
+
+| Gap                                                                                      | Design     | Slices                     |
+| ---------------------------------------------------------------------------------------- | ---------- | -------------------------- |
+| G1 screening call change and its letters                                                 | §3.2, §7.1 | M1a, B2a, W1, U1b          |
+| G2 new proposal after a counter; request only before start; after start only via no-show | §3.2       | M1a, B2b, U1b              |
+| G3 ready text after a cancellation                                                       | §4, §11    | E2c, U1c                   |
+| G4 reject, withdraw, move back at POLYGRAPH                                              | §3.1, §6   | M1a, B0, B1a, U1c          |
+| G5 `.ics`, company name, sender, reply-to                                                | §7.2, §7.6 | E1a, E1b, E2a              |
+| G6 hosted `pg_cron` caller                                                               | §7.5       | E2b                        |
+| G7 ON_HOLD and CANCELLED                                                                 | §3.3, §7.4 | M1a, B1a–B2b, E2a, R1, U1c |
+| G8 Head Recruiter task for a repeated request                                            | §10        | B2b, T1, U3                |
+| G9 closing slice                                                                         | —          | Q1                         |
+
+## 16. Test plan
+
+| Layer       | Cases                                                                                                                                                                                |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Unit        | §3 rows allowed and refused; vacancy matrix §3.3; boundaries at start, start + 2 h, −24 h, −1 h, DST; slots; on behalf; second no-show; undo per `closed_from_stage`; guard §7.4     |
+| Authz       | §6 per role, allowed and denied; other vertical 404; sourcer 403; TL floor; `can()` = `scopeWhere()`; DTOs without address                                                           |
+| Integration | counters = recount; replay and hash mismatch; summary survives a TL result; move back from POLYGRAPH and TL_INTERVIEW; undo restores rows; partial uniques                           |
+| Concurrency | confirm vs no-show; Pass vs request; T08 vs vacancy delete; two dispatchers send once; cancel vs claim; finalize vs undo                                                             |
+| Email       | Mailpit: invite with `.ics` and reply-to, change, reminders with injected clock, unconfigured, no consent, ON_HOLD, CANCELLED, retry, quota, missed cron then catch-up, PII log scan |
+| API, E2E    | OpenAPI, Newman; schedule → reschedule → result per Recruiter and TL; HR at POLYGRAPH; mobile TL flow; screenshots roles × themes × viewports                                        |
+| Perf        | EXPLAIN of §12, bundle check, tasks and calendar timing                                                                                                                              |
+
+## 17. Risks
+
+| #   | Risk                                                                                | Mitigation                                                    |
+| --- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| R1  | Company name and domain unknown: letters stay off on hosted environments            | Manual path; set before release                               |
+| R2  | `pg_cron`/`pg_net` unavailable or calls lost                                        | §7.5: catch-up, `after()`, daily backstop, external scheduler |
+| R3  | 100 letters per day, shared with login mail: a full quota also blocks sign-in links | Warning on quota errors; review volume before launch          |
+| R4  | Card bundle headroom about 2.2 kB                                                   | §13; measure in U1a                                           |
+| R5  | 3.1 readers assume screening only                                                   | §1.1 with regression tests                                    |
+| R6  | After Pass the application waits at POLYGRAPH until 3.4                             | Reject, withdraw, move back exist                             |
+| R7  | Seeded rows at TL_INTERVIEW and later lack interview rows                           | D1b seed                                                      |
+| R8  | The owner's work address is visible to the candidate (reply-to)                     | Owner decision (D200)                                         |
+
+## 18. Pending and undecided
+
+Asked to the owner, not decided. The build uses the recommended option; each answer changes one place.
+
+| Question                                       | Built as                                                                                                                                                                                            | One place to change                                      |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Q-241 CANCELLED move back; FILLED vacancy      | No move back on CANCELLED; FILLED: reschedule, no-show, letters and reminders as usual                                                                                                              | `server/domain/pipeline/vacancy-policy.ts` (M1a)         |
+| Q-242 missing letter texts                     | Reminder subject «Нагадування про співбесіду · {компанія}»; screening change «Скринінг-дзвінок перенесено · {компанія}», same body; `.ics` only in TL invite and change letters; {імʼя} = full name | template table and copy (E1b)                            |
+| Q-243 RESCH-03 scope                           | Per application                                                                                                                                                                                     | the request count in `repositories/reschedule.ts` (B2b)  |
+| Q-244 interview after move back from POLYGRAPH | Same interview SCHEDULED again, result cleared, kept in history                                                                                                                                     | the POLYGRAPH branch of `application-move-back.ts` (B1a) |
+
+| #   | Still without a question                                                                                                                                                        | Default                                                                                  |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| X1  | Undo can restore an interview whose time has passed; D200 (11) then allows a new time only through a no-show, while D196 and STORY-PIPE-07-3 expect the recruiter to reschedule | Follow D200: record a result or a no-show                                                |
+| X2  | D200 (4) asks for a ready text after a cancellation but gives no wording                                                                                                        | «Добрий день, {імʼя}! Співбесіду {дата} о {час} (за Києвом) скасовано.» for owner review |
