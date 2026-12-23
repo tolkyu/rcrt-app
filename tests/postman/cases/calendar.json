@@ -1,0 +1,67 @@
+[
+  {
+    "operation": "listCalendar",
+    "name": "Team Lead reads own interviews",
+    "as": "tl_vasyl",
+    "query": { "from": "2026-11-16", "to": "2026-11-22" },
+    "status": 200,
+    "script": "calendar-tl-vasyl"
+  },
+  {
+    "operation": "listCalendar",
+    "name": "range longer than 42 days",
+    "as": "tl_vasyl",
+    "query": { "from": "2026-11-01", "to": "2026-12-13" },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [{ "path": "query.to", "code": "invalid_range" }]
+  },
+  {
+    "operation": "listCalendar",
+    "name": "Finance has no calendar",
+    "as": "finance",
+    "query": { "from": "2026-11-16", "to": "2026-11-22" },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listCalendar",
+    "name": "no token",
+    "as": null,
+    "query": { "from": "2026-11-16", "to": "2026-11-22" },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "downloadInterviewCalendar",
+    "name": "Team Lead downloads own interview",
+    "as": "tl_vasyl",
+    "params": { "interviewId": "{{calendarInterviewId}}" },
+    "status": 200,
+    "script": "calendar-file"
+  },
+  {
+    "operation": "downloadInterviewCalendar",
+    "name": "Recruiter of another vertical",
+    "as": "recruiter_crypto",
+    "params": { "interviewId": "{{calendarInterviewId}}" },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "downloadInterviewCalendar",
+    "name": "Finance has no calendar file",
+    "as": "finance",
+    "params": { "interviewId": "{{calendarInterviewId}}" },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "downloadInterviewCalendar",
+    "name": "no token",
+    "as": null,
+    "params": { "interviewId": "{{calendarInterviewId}}" },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  }
+]

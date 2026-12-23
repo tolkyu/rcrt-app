@@ -227,6 +227,8 @@ Calendar fields (C1a). Rows come only from `applicationReadWhere` (candidate not
 
 - The summary is selected only when `readsScreening(auth, maxStageReached)` holds and `max_stage_reached ≥ 3`, as on the card. Every readable row of a built-in role passes the first test; the call stays so the rule has one source.
 - Participants = the application owner (recruiter), the interviewer of a TL interview (Team Lead) and `created_by` («Організатор»), deduplicated.
+- As built (C1a): a row also needs the candidate row read scope and a vacancy that is not deleted; `from` and `to` are inclusive Europe/Kyiv days (years 2000-2100).
+- As built (C1a): `role` of a participant is null when the organiser is neither the owner nor the interviewer. The staff `.ics` of an interview without a link has no `LOCATION` and no `URL`.
 
 - «On behalf» = actor ≠ `application.team_lead_id`; stored in `result_recorded_by` and the event.
 - Out of scope → 404; sourcer reads and gets 403 on writes; TL floor `max_stage_reached ≥ 3`.
