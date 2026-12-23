@@ -1,5 +1,36 @@
-import type { QueryKey } from '@tanstack/react-query';
+import type { InvalidateQueryFilters } from '@tanstack/react-query';
 import { queryKeys } from './query-keys';
+
+export type CandidateChangeKind =
+  | 'created'
+  | 'updated'
+  | 'deleted'
+  | 'transferred'
+  | 'flag_changed'
+  | 'files_changed';
+export type VacancyChangeKind =
+  | 'created'
+  | 'updated'
+  | 'team_changed'
+  | 'content_changed'
+  | 'urgency_changed'
+  | 'draft_changed';
+
+const CARD_ONLY: readonly string[] = [
+  'flag_changed',
+  'files_changed',
+] satisfies CandidateChangeKind[];
+const VACANCY_ONLY: readonly string[] = [
+  'content_changed',
+  'urgency_changed',
+  'draft_changed',
+] satisfies VacancyChangeKind[];
+
+const vacancyCandidateLists: InvalidateQueryFilters = {
+  queryKey: queryKeys.vacancyAll(),
+  predicate: ({ queryKey }) =>
+    queryKey[2] === 'applications' || queryKey[2] === 'pool',
+};
 
 export interface ChangeEvent {
   readonly entityType: string;
@@ -36,10 +67,48 @@ export function parseChangeEvent(payload: unknown): ChangeEvent | null {
   return { entityType, entityId, verticalId, kind, mutationId, at };
 }
 
-function keysFor(event: ChangeEvent): readonly QueryKey[] {
+const filters = (
+  ...keys: InvalidateQueryFilters['queryKey'][]
+): InvalidateQueryFilters[] => keys.map((queryKey) => ({ queryKey }));
+
+function candidateFilters({ entityId, kind }: ChangeEvent) {
+  const card = filters(queryKeys.candidate(entityId));
+  if (CARD_ONLY.includes(kind)) return card;
+  return [
+    ...card,
+    ...filters(
+      queryKeys.candidatesAll(),
+      queryKeys.globalSearchAll(),
+      queryKeys.applicationsAll(),
+      queryKeys.tasksMe(),
+    ),
+    vacancyCandidateLists,
+  ];
+}
+
+function vacancyFilters({ entityId, kind }: ChangeEvent) {
+  const own = filters(queryKeys.vacancy(entityId), queryKeys.vacanciesAll());
+  if (VACANCY_ONLY.includes(kind)) return own;
+  const counted = [
+    ...own,
+    ...filters(queryKeys.dashboardKpi(), queryKeys.globalSearchAll()),
+  ];
+  if (kind === 'created' || kind === 'team_changed') return counted;
+  return [
+    ...counted,
+    ...filters(
+      queryKeys.candidatesAll(),
+      queryKeys.candidateAll(),
+      queryKeys.applicationsAll(),
+      queryKeys.tasksMe(),
+    ),
+  ];
+}
+
+function filtersFor(event: ChangeEvent): readonly InvalidateQueryFilters[] {
   switch (event.entityType) {
     case 'application':
-      return [
+      return filters(
         queryKeys.applicationsAll(),
         queryKeys.application(event.entityId),
         queryKeys.tasksMe(),
@@ -49,25 +118,25 @@ function keysFor(event: ChangeEvent): readonly QueryKey[] {
         queryKeys.candidateAll(),
         queryKeys.candidatesAll(),
         queryKeys.dashboardKpi(),
-      ];
+      );
     case 'vacancy':
-      return [
-        queryKeys.vacancy(event.entityId),
-        queryKeys.vacanciesAll(),
-        queryKeys.dashboardKpi(),
-      ];
+      return vacancyFilters(event);
     case 'candidate':
-      return [queryKeys.candidate(event.entityId), queryKeys.candidatesAll()];
+      return candidateFilters(event);
     default:
       return [];
   }
 }
 
-export function invalidationKeys(
+export function invalidationFilters(
   events: readonly ChangeEvent[],
-): readonly QueryKey[] {
-  const unique = new Map<string, QueryKey>();
+): readonly InvalidateQueryFilters[] {
+  const unique = new Map<string, InvalidateQueryFilters>();
   for (const event of events)
-    for (const key of keysFor(event)) unique.set(JSON.stringify(key), key);
+    for (const filter of filtersFor(event))
+      unique.set(
+        `${JSON.stringify(filter.queryKey)}${filter.predicate ? '?' : ''}`,
+        filter,
+      );
   return [...unique.values()];
 }

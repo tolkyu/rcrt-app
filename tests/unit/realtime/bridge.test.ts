@@ -1,4 +1,4 @@
-import type { QueryKey } from '@tanstack/react-query';
+import type { InvalidateQueryFilters } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FEED_BUFFER_MS,
@@ -42,14 +42,14 @@ function harness(overrides: Partial<FeedDependencies> = {}) {
     setAccessToken: vi.fn<FeedConnection['setAccessToken']>(),
     close: vi.fn<FeedConnection['close']>(),
   };
-  const invalidated: QueryKey[][] = [];
+  const invalidated: InvalidateQueryFilters[][] = [];
   const deps: FeedDependencies = {
     loadSession: vi.fn(async () => session()),
     connect: vi.fn(async (_session, given) => {
       handlers.current = given;
       return connection;
     }),
-    invalidate: (keys) => invalidated.push([...keys]),
+    invalidate: (filters) => invalidated.push([...filters]),
     invalidateAll: vi.fn(),
     ownMutationId: OWN,
     ...overrides,
@@ -80,8 +80,8 @@ describe('change feed bridge [ADR-007, PERF-03]', () => {
     expect(h.invalidated).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(FEED_BUFFER_MS);
     expect(h.invalidated).toHaveLength(1);
-    expect(h.invalidated[0]).toContainEqual(['applications']);
-    expect(h.invalidated[0]).toContainEqual(['application', APP]);
+    expect(h.invalidated[0]).toContainEqual({ queryKey: ['applications'] });
+    expect(h.invalidated[0]).toContainEqual({ queryKey: ['application', APP] });
     stop();
   });
 

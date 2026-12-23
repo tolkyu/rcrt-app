@@ -25,6 +25,7 @@ import type {
   FormContentHandle,
 } from '@/lib/vacancy-content-form';
 import { recordVacancyDenial } from '@/lib/denial-log';
+import { invalidationFilters } from '@/lib/realtime-events';
 import { vacancyFormValues } from '@/lib/vacancy-edit-form';
 import type { VacancyFormMode, VacancyFormValues } from '@/lib/vacancy-form';
 import messages from '@/messages/uk.json';
@@ -773,4 +774,30 @@ describe('D117 edit cancellation releases only its recoverable lock [C2]', () =>
     });
     await waitFor(() => expect(router.replace).toHaveBeenCalledOnce());
   });
+});
+
+describe('a live change while the draft form is open [ADR-007]', () => {
+  it.each(['draft_changed', 'updated'])(
+    'keeps the typed value after vacancy %s and sends nothing',
+    async (kind) => {
+      await mount();
+      await type('location', 'Харків');
+      await act(async () => {
+        for (const filter of invalidationFilters([
+          {
+            entityType: 'vacancy',
+            entityId: ID,
+            verticalId: null,
+            kind,
+            mutationId: null,
+            at: '2026-12-23T10:00:00.000Z',
+          },
+        ]))
+          await queryClient.invalidateQueries(filter);
+      });
+      expect(current().form.getValues('location')).toBe('Харків');
+      expect(current().dirty).toBe(true);
+      expect(calls()).toEqual([]);
+    },
+  );
 });

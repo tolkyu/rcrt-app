@@ -29,9 +29,9 @@ export function RealtimeBridge() {
             session,
             handlers,
           ),
-        invalidate: (keys) => {
-          for (const queryKey of keys)
-            queryClient.invalidateQueries({ queryKey }).catch(() => undefined);
+        invalidate: (filters) => {
+          for (const filter of filters)
+            queryClient.invalidateQueries(filter).catch(() => undefined);
         },
         invalidateAll: () => {
           queryClient.invalidateQueries().catch(() => undefined);

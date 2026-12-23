@@ -1,6 +1,6 @@
-import type { QueryKey } from '@tanstack/react-query';
+import type { InvalidateQueryFilters } from '@tanstack/react-query';
 import {
-  invalidationKeys,
+  invalidationFilters,
   parseChangeEvent,
   type ChangeEvent,
 } from './realtime-events';
@@ -27,7 +27,7 @@ export interface FeedDependencies {
     session: RealtimeSession,
     handlers: FeedHandlers,
   ) => Promise<FeedConnection>;
-  readonly invalidate: (keys: readonly QueryKey[]) => void;
+  readonly invalidate: (filters: readonly InvalidateQueryFilters[]) => void;
   readonly invalidateAll: () => void;
   readonly ownMutationId: string;
 }
@@ -43,8 +43,8 @@ export function startChangeFeed(deps: FeedDependencies): () => void {
     flushTimer = null;
     const events = pending;
     pending = [];
-    const keys = invalidationKeys(events);
-    if (keys.length > 0) deps.invalidate(keys);
+    const filters = invalidationFilters(events);
+    if (filters.length > 0) deps.invalidate(filters);
   };
 
   const handlers: FeedHandlers = {
