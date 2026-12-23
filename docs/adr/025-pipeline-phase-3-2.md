@@ -320,6 +320,20 @@ For W1 and E2c: callers authorize and lock the application before enqueue; resen
 
 For W1: a transaction that has cancelled delivery rows must not afterwards take `FOR UPDATE` on the candidate, vacancy or application. Changing `candidate.photo_file_id` does that, because the column is unique.
 
+### 7.3.3 E2c as built
+
+| Topic             | Rule                                                                                                                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Routes            | §11 under `/applications/{applicationId}`; POSTs answer the letter list                                                                                                                  |
+| Who               | §6. Without `application.interview.manage` 403 before the object is looked up (as other writes); unreadable application 404; a sourcer reads the list without actions; Finance 404       |
+| Actions           | Only on the latest invitation or change letter of an open interview, current revision, before the start                                                                                  |
+| Resend            | `FAILED`, `SKIPPED`, `MANUAL_REQUIRED`; interview `SCHEDULED`; no invitation or change of the revision `PENDING` or `RETRY`; type judged again against the last received letter; `:r{n}` |
+| Refusals          | `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `LETTER_NOT_SENDABLE` (`details.reason`), else `STALE_STATE`                                                                                      |
+| Manual mark       | `MANUAL_REQUIRED` or `FAILED`; ready text is served for the same rows                                                                                                                    |
+| State in the DTO  | `UNCERTAIN` when the last error is uncertain and the letter is not queued or received                                                                                                    |
+| Cancellation text | Latest `TL_INTERVIEW` row `CANCELLED` with the start ahead; screenings have no text                                                                                                      |
+| First attempt     | Resend calls the dispatcher in `after()`                                                                                                                                                 |
+
 ### 7.4 Send-time guard (otherwise `SKIPPED`, `reason_code`)
 
 Interview `SCHEDULED` (a reminder also goes while `RESCHEDULE_PENDING`: the old time stays valid until a slot is confirmed, D200 (11)); `revision` current; start in the future; 24 h reminder not inside the last hour; application active; vacancy not deleted and `vacancyPolicy(status).sendLetters` (§3.3: OPEN and FILLED); candidate not deleted or purged, with email and consent. Address, name, link and reply-to are read here. A cancel between claim and send can still deliver one letter; accepted.
