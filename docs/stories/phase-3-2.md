@@ -1,6 +1,6 @@
 # Phase 3.2 — Team Lead interview, reschedule, result, candidate emails · User stories
 
-> **Approved by the owner on 2026-12-23** (all recommendations for Q-222…Q-240 and the start of the build): PRD **D200**. `D200-n` below is item n of that decision. Small residual points: **OQ Q-241…Q-244** (`docs/OPEN_QUESTIONS.md`); criteria marked with them show the recommended default.
+> **Approved by the owner on 2026-12-23** (all recommendations for Q-222…Q-240 and the start of the build): PRD **D200**. `D200-n` below is item n of that decision. Follow-ups Q-241…Q-247 and the texts N1–N26 (`docs/ux/phase-3-2-interview.md` §9) were approved the same day: **D202** (`D202-n`). One text is still open: Q-248.
 > Sources: PRD PIPE-01/02/04..10, RESCH-01..05, HIST-01..03, VIS-01..03, UI-01/04/05/07, D7, D64, D177–D200; `docs/pipeline-state-machine.md` (T08–T10, T23–T25, T29); `docs/authz-matrix.md` §2.3; ADR-024; ADR-025 (design and slice ids). Labels: `docs/ux/glossary.md`.
 > Not from the owner: the company name. The build reads it from configuration; it is never hard-coded or invented.
 
@@ -40,14 +40,14 @@
 - Deleted candidate, application or vacancy → 404, gone from calendar and tasks, unsent letters cancelled. Purge cancels unsent letters.
 - Deactivated TL: the result is recorded on behalf; reassignment per ROLE-06. Deactivated owner: Head Recruiter or Admin act.
 
-### 2.1 Vacancy status (D182, D194 (8), D200-8)
+### 2.1 Vacancy status (D182, D194 (8), D200-8, D202-1)
 
 | Vacancy     | Schedule, «Пройдено» | Reschedule, no-show, «Не пройдено» | Reject, withdraw | Move back     | New invitation, reminders |
 | ----------- | -------------------- | ---------------------------------- | ---------------- | ------------- | ------------------------- |
 | `OPEN`      | yes                  | yes                                | yes              | yes           | yes                       |
 | `ON_HOLD`   | `VACANCY_ON_HOLD`    | yes                                | yes              | yes           | none; warning on the card |
-| `CANCELLED` | `VACANCY_NOT_OPEN`   | only no-show and «Не пройдено»     | yes              | no (OQ Q-241) | none; warning on the card |
-| `FILLED`    | `VACANCY_NOT_OPEN`   | yes (OQ Q-241)                     | yes              | yes           | yes (OQ Q-241)            |
+| `CANCELLED` | `VACANCY_NOT_OPEN`   | only no-show and «Не пройдено»     | yes              | no, any stage | none; warning on the card |
+| `FILLED`    | `VACANCY_NOT_OPEN`   | yes                                | yes              | yes           | yes                       |
 
 ### 2.2 Who may do what
 
@@ -99,7 +99,7 @@ As a **Recruiter in Гемблінг** (owner), I want to set link, time and dur
 As a **Recruiter** (owner), I want to change the screening time and link in «В роботі», so that the candidate is invited.
 
 - Given a screening without a link and a future time, When I save a link, Then the invitation goes (or the manual block appears) once.
-- Given a changed time or link after an invitation, Then the change letter goes (text for screening: OQ Q-242).
+- Given a changed time after an invitation, Then «Скринінг-дзвінок перенесено · {компанія}» goes; given only the link changed, Then the link-only letter with «скринінг-дзвінок» goes (D202-2/9). No calendar file.
 - Given the call time is in the past, or the link first appears in «Передати тімліду», Then no letter is sent or offered.
 - (negative) Team Lead, HR → 403; application not in «В роботі» → 409 `INVALID_TRANSITION`.
 
@@ -109,7 +109,9 @@ As a **Recruiter** (owner), I want to change the screening time and link in «В
 
 As a **Recruiter** (owner), I want to move the interview, for example at the candidate's request.
 
-- Given a scheduled interview before its start, When I save a new time or link, Then it applies at once, history shows «Час співбесіди змінено», the TL gets an event and may request another time, the change letter goes, reminders are recalculated.
+- Given a scheduled interview before its start, When I save a new time or link, Then it applies at once, history shows «Час співбесіди змінено», the TL gets an event and the task «Перегляньте час співбесіди» and may request another time, the change letter goes, reminders are recalculated.
+- Given only the link changed, Then the link-only letter goes (D202-9) and no TL task appears.
+- Given a restored interview whose time has passed, Then the recruiter records a result or a no-show; a new time only after a no-show (D202-5).
 - Given a TL request is pending, When I change the time, Then the request closes (D200-10).
 - Given the start has passed and no no-show is marked, Then a time change is refused (D200-11).
 - Given a no-show, When I set a new time, Then a new appointment exists and «Потрібно перепризначити» disappears.
@@ -125,7 +127,7 @@ As a **Team Lead in Гемблінг**, I want to propose 1–3 other slots with
 - Given my scheduled interview before its start, When I send 1–3 future distinct slots and a comment of up to 500 characters, Then it shows «Очікує перенесення», the old time stays valid, the recruiter gets a task, history shows «Запит на перенесення».
 - Given no comment, 0 or 4 slots, a past or repeated slot → 400. Given the interview has started → 409.
 - Given my request is waiting for the recruiter → 409 on a second one. I cannot withdraw a request.
-- Given this is my second request for this application (OQ Q-243), Then the Head Recruiter gets the task «Тімлід повторно переносить співбесіду» until the request is answered. Example: a request on 11.01, a counter-proposal, then a new proposal by the TL → the new proposal is the second request and escalates.
+- Given this is my second request for this application (counted per application, D202-3), Then the Head Recruiter gets the task «Тімлід повторно переносить співбесіду» until the request is answered. Example: a request on 11.01, a counter-proposal, then a new proposal by the TL → the new proposal is the second request and escalates.
 - (negative) Team Lead of another vacancy → 404; Recruiter and Head Recruiter → 403; HR → 403.
 
 **Data:** slots, comment (purgeable). **Events:** `interview.reschedule_requested`, `…_escalated`. **Statistics:** TL reschedules. **Edges:** request against a result or a withdrawal → loser `STALE_STATE`.
@@ -136,7 +138,7 @@ As a **Recruiter** (owner) I confirm a slot («Підтвердити час») 
 
 - Given a pending request, When I confirm a future slot (optionally a new link), Then the interview is scheduled at that time, the change letter goes, reminders are recalculated, the TL sees the new time.
 - Given none fits, When I send 1–3 slots, Then the TL picks one or proposes again; a new proposal is a new request for RESCH-03 (D200-10).
-- Given the chosen slot is past → refused, «Цей час уже минув.» The request stays until the recruiter answers, also after the old time passed (D200-11).
+- Given the chosen slot is past → refused, «Цей час уже минув.» The request stays until the recruiter answers, also after the old time passed (D200-11), unless a result or no-show closes it (D202-7).
 - (negative) TL cannot confirm his own request; a recruiter cannot accept his own counter-proposal (Admin excepted); HR → 403; other vertical → 404.
 
 **Events:** `interview.reschedule_answered`, `interview.updated`. **Edges:** two confirmations → one wins; owner deactivated while pending → Head Recruiter answers.
@@ -147,6 +149,7 @@ As a **Recruiter** (owner), I want to record who did not come.
 
 - Given the interview start has passed, When I mark one side, Then the card shows «Потрібно перепризначити», the stage stays «Співбесіда», reminders stop.
 - Given the start is in the future → refused. Screening calls have no no-show (D200-12).
+- Given an open reschedule request and a passed start, When I mark a no-show, Then the request closes with a history row, also on a `CANCELLED` vacancy (D202-7).
 - Given the second candidate no-show, Then a rejection with «Кандидат не виходить на звʼязок» is proposed; nothing closes by itself.
 - Given a wrong mark, Then it is corrected only by a new appointment; the mark stays in history.
 - (negative) Team Lead → 403; HR → 403; Finance → 404.
@@ -157,10 +160,11 @@ As a **Recruiter** (owner), I want to record who did not come.
 
 As a **Team Lead in Гемблінг** I record «Пройдено» or «Не пройдено»; as a **Recruiter or Head Recruiter** I record it on his behalf.
 
-- Given the start has passed and no request is open, When «Пройдено» with feedback of 10–2000 characters, Then the application moves to «Поліграф», history shows «Співбесіду пройдено».
+- Given the start has passed and a request is open, When a result is saved, Then the request closes with a history row and the result is recorded, also «Не пройдено» on a `CANCELLED` vacancy (D202-7).
+- Given the start has passed, When «Пройдено» with feedback of 10–2000 characters, Then the application moves to «Поліграф», history shows «Співбесіду пройдено».
 - When «Не пройдено» with a reason («Співбесіду з тімлідом не пройдено» default, «Невідповідність зарплатних очікувань», «Інше») and feedback, which serves as the comment, Then «Відмова» at once, hand-over after 5 s with «Скасувати», history «Співбесіду не пройдено»; no routing until 3.3.
 - Given someone other than the application's TL records it, Then history shows «від імені тімліда» and the TL gets «Зафіксовано за вас» until the end of Kyiv day 3.
-- Given shorter or longer feedback → 400; before the start or with an open request → 409 `INTERVIEW_NOT_HELD`, «Результат можна внести після початку співбесіди без відкритого запиту.»
+- Given shorter or longer feedback → 400; before the start → 409 `INTERVIEW_NOT_HELD`, «Результат можна внести після початку співбесіди без відкритого запиту.» (approved text; see D202-7 on the request).
 - Given `ON_HOLD`: «Пройдено» refused, «Не пройдено» allowed.
 - (negative) HR, Head HR, sourcer-only recruiter → 403; another Team Lead → 404; Finance → 404. The next Team Lead never reads reason or feedback.
 
@@ -171,7 +175,8 @@ As a **Team Lead in Гемблінг** I record «Пройдено» or «Не �
 
 As a **Head Recruiter or owning Recruiter**, I want to close or correct an application at the interview stage.
 
-- When reject or withdraw, Then open interview and request are cancelled, unsent letters cancelled, no routing, no letter; the card shows the recruiter a ready text to tell the candidate (D200-4).
+- When reject or withdraw, Then open interview and request are cancelled, unsent letters cancelled, no routing, no letter; the card shows «Повідомте кандидата» with «Добрий день, {імʼя}! Співбесіду {дата} о {час} (за Києвом) скасовано.» and «Скопіювати», while that time is ahead (D200-4, D202-6).
+- Given a `CANCELLED` vacancy, Then move back is refused at every stage (D202-1).
 - When Head Recruiter moves back with a comment, Then «У тімліда» with «Прийнято тімлідом», interview cancelled, same ready text.
 - When a rejection is undone, Then «Співбесіда» returns and the cancelled or completed interview is scheduled again with its link; the request stays cancelled; reminders are planned again, no new invitation; a past time stays past.
 - Given `CANCELLED` vacancy → undo refused (D197); «Самовідвід» is never undone.
@@ -183,7 +188,7 @@ As a **Head Recruiter or owning Recruiter**, I want to close or correct an appli
 
 As a **Head Recruiter in Гемблінг**, I want to correct a mistaken «Пройдено» or close the application before the polygraph part exists.
 
-- Given «Поліграф», When move back with a comment, Then «Співбесіда», the interview is scheduled again with its result cleared and kept in history (OQ Q-244).
+- Given «Поліграф», When move back with a comment, Then «Співбесіда», the interview is scheduled again with its result cleared and kept in history (D202-4); Head HR sees «Після повернення кандидатура стане вам недоступна.»; on a `CANCELLED` vacancy it is refused (D202-1).
 - When reject (Head Recruiter, Head HR, HR, Admin) with a reason, Then «Відмова», no routing (ROUTE-05); 7-day undo returns it to «Поліграф».
 - When withdraw (Admin, Head Recruiter, owning recruiter), Then «Самовідвід».
 - (negative) Recruiter owner cannot reject or move back here (403); Team Lead → 403; HR cannot move back (403); other vertical → 404; Finance → 404.
@@ -196,8 +201,10 @@ As a **candidate** I receive date, time and link; as the **Recruiter** I see tha
 
 - Given email and consent, When the interview is scheduled, Then one letter with subject «Запрошення на співбесіду · {компанія}» and the D200-3 text is sent from «{Компанія} · рекрутинг», reply-to the responsible recruiter's email; history «Запрошення надіслано».
 - Screening: the same text with «скринінг-дзвінок».
-- Given a changed time or link, Then «Співбесіду перенесено · {компанія}» with the D200-4 text.
-- The TL interview letter carries a calendar file titled «Співбесіда · {компанія}» with the Meet link and **without the vacancy name** (D200-16). Screening and reminder letters: OQ Q-242.
+- Given a changed time (with or without a new link), Then «Співбесіду перенесено · {компанія}» with the D200-4 text.
+- Given only the link changed, Then «Нове посилання на співбесіду · {компанія}»: «Добрий день, {імʼя}! Для співбесіди {дата} о {час} (за Києвом) змінилося посилання, час той самий. Нове посилання: {Meet}» (D202-9).
+- TL interview invitation and change letters carry a calendar file titled «Співбесіда · {компанія}» with the Meet link and **without the vacancy name** (D200-16). Screening and reminder letters carry none (D202-2).
+- `{імʼя}` is the full name on the card (D202-2).
 - Given no domain yet, Then local letters land in the free local inbox; nothing is sent to real candidates.
 - Given a failure, Then scheduling still succeeds; automatic retries, then «Лист не надіслано» and «Надіслати повторно» (D200-7).
 - Given a repeated request or double click → one letter.
@@ -209,7 +216,7 @@ As a **candidate** I receive date, time and link; as the **Recruiter** I see tha
 
 As a **candidate**, I am reminded before the Team Lead interview.
 
-- Given a scheduled interview, email and consent, When 24 h and 1 h remain, Then one letter each, «Нагадуємо: співбесіда {дата} о {час} (за Києвом). Посилання: {Meet}» (subject OQ Q-242); history «Нагадування надіслано».
+- Given a scheduled interview, email and consent, When 24 h and 1 h remain, Then one letter each, «Нагадуємо: співбесіда {дата} о {час} (за Києвом). Посилання: {Meet}» with subject «Нагадування про співбесіду · {компанія}» (D202-2); history «Нагадування надіслано».
 - Given an open reschedule request, Then the old time is valid and its reminders go (D200-11).
 - Given a changed time, Then only reminders for the new time; a job run twice sends once.
 - (negative) None for a screening, a cancelled or completed interview, a no-show, a closed application, `ON_HOLD` or `CANCELLED` vacancy.
@@ -228,7 +235,7 @@ As a **Recruiter** (owner) without the candidate's email or consent, I want a re
 
 **Edges:** two users at once → one record.
 
-### STORY-UI-01-2: Interview tasks (D200-18)
+### STORY-UI-01-2: Interview tasks (D200-18, D202-8)
 
 As a **Team Lead on a phone** or a **Recruiter**, I see what waits for me.
 
@@ -241,8 +248,11 @@ As a **Team Lead on a phone** or a **Recruiter**, I see what waits for me.
 | «Надішліть запрошення вручну»           | owner          | manual or failed letter, interview ahead | marked, resent, or start passed |
 | «Внесіть результат співбесіди»          | TL             | interview ended                          | result, no-show or close        |
 | «Підтвердьте новий час»                 | TL             | counter-proposal                         | answered                        |
+| «Перегляньте час співбесіди»            | TL             | recruiter schedules or changes the time  | start, or end of Kyiv day 3     |
 | «Тімлід повторно переносить співбесіду» | Head Recruiter | second request                           | request answered                |
 
+- «Перегляньте час співбесіди» does not appear when the TL himself confirms a counter slot; screening changes give no task. Example: changed Mon 04.01.2027 for Tue 12.01 → shown until the end of Thu 07.01.
+- A result or no-show that closes a request also removes its request tasks (D202-7).
 - (negative) No task for an application the user cannot open; HR gets none; Finance → 404.
 
 ### STORY-UI-04-1: Calendar and «Додати в календар» (D200-16/17)
@@ -264,23 +274,34 @@ As a user who can read the card, I want every interview step visible.
 - Given another user acts, Then my card, board, tasks and calendar update without reload.
 - (negative) History never shows the email address or feedback text; HR sees these rows only after the application reaches «Поліграф».
 
-## 4. Slices (ids of ADR-025 §14; the ADR owns files and order)
+## 4. Slices (ids of ADR-025 §15; the ADR owns files and order)
 
-| Story                           | Slices                    | Not covered by an ADR slice (gap)                                                                                                        |
-| ------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| all                             | D1, M1                    | —                                                                                                                                        |
-| PIPE-04-1                       | B1, U1, U3                | —                                                                                                                                        |
-| PIPE-04-2                       | W1 (start screening only) | **G1:** «Змінити скринінг-дзвінок» and its letters (D200-5)                                                                              |
-| RESCH-05-1, -01-1, -02-1, -04-1 | B2, U1                    | **G2:** TL proposes again after a counter; request only before the start; recruiter change only via no-show after the start (D200-10/11) |
-| PIPE-08-1, PIPE-07-3            | B1, U1, R1                | **G3:** ready text after a cancellation (D200-4)                                                                                         |
-| PIPE-02-2                       | —                         | **G4:** actions at «Поліграф» (D200-15)                                                                                                  |
-| PIPE-05-1                       | E1, E2, W1, U2            | **G5:** calendar file in the candidate letter; company name from configuration, sender name, reply-to (D200-2/16)                        |
-| PIPE-05-2                       | M1, E2                    | **G6:** hosted `pg_cron` scheduler (D200-1)                                                                                              |
-| PIPE-05-3                       | E2, U2                    | —                                                                                                                                        |
-| vacancy rules §2.1              | B1, B2, E2                | **G7:** `ON_HOLD`/`CANCELLED` rules as D200-8                                                                                            |
-| UI-01-2                         | T1, U3                    | **G8:** Head Recruiter escalation task                                                                                                   |
-| UI-04-1                         | C1                        | —                                                                                                                                        |
-| HIST-01-1                       | R1                        | **G9:** closing slice: E2E, Newman, screenshots, PROGRESS                                                                                |
+| Story                | Slices                     |
+| -------------------- | -------------------------- |
+| all                  | D1a, D1b, M1a, B0          |
+| PIPE-04-1            | B1b, U1a, U3               |
+| PIPE-04-2            | M1b, B2a, W1, U1b          |
+| RESCH-05-1           | B2a, U1b                   |
+| RESCH-01-1, -02-1    | B2b, U1b                   |
+| RESCH-04-1           | B2a, U1b                   |
+| PIPE-08-1            | B1c, U1a                   |
+| PIPE-07-3, PIPE-02-2 | B1a, E2c, U1c              |
+| PIPE-05-1            | M1b, E1a, E1b, E2a, W1, U2 |
+| PIPE-05-2            | M1b, E2a, E2b              |
+| PIPE-05-3            | E2c, U2                    |
+| UI-01-2              | T1, U3                     |
+| UI-04-1              | C1a, C1b                   |
+| HIST-01-1            | B0, R1                     |
+| closing              | Q1                         |
+
+D202 changes the slices must include:
+
+| Decision | Change                                                                   | Slice             |
+| -------- | ------------------------------------------------------------------------ | ----------------- |
+| D202-1   | no move back on `CANCELLED`, also the shipped move back from «У тімліда» | M1a, B1a          |
+| D202-7   | result or no-show closes an open request, history row                    | M1a, B1c, B2a, B0 |
+| D202-8   | task «Перегляньте час співбесіди»                                        | T1, U3            |
+| D202-9   | link-only letter type                                                    | M1b, E1b, E2a, W1 |
 
 ## 5. Traceability
 
@@ -303,5 +324,5 @@ As a user who can read the card, I want every interview step visible.
 ## 6. Status
 
 - **Ready for design and build:** all stories.
-- **Residual questions, not blocking the start:** Q-241 (cancelled and filled vacancy), Q-242 (missing letter texts), Q-243 (RESCH-03 scope), Q-244 (interview after move back from «Поліграф»).
+- **Open:** Q-248 only (text of the history row for an auto-closed request); Q-222…Q-247 are decided in D200 and D202.
 - **Needed from the owner later:** company name (configuration); domain and Resend account before launch.
