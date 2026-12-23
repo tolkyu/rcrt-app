@@ -674,4 +674,4 @@ Sizes are changed lines including tests, without generated files. Id families (D
 | Q-247         | A result or no-show after the start closes the open request (§3)                                                                                                                             |
 | D202 (8)–(10) | Team Lead task «Перегляньте час співбесіди»; link-only letter; UX texts N1–N26                                                                                                               |
 
-No open product question blocks a slice. One approved text no longer matches the rule: D200 (19) «Результат можна внести після початку співбесіди без відкритого запиту.» After D202 (7) an open request does not block a result; `INTERVIEW_NOT_HELD` means «not started» or no scheduled interview. The words «без відкритого запиту» should go before B1c adds the key.
+No open product question blocks a slice. The texts that were missing or outdated are decided in D203.
