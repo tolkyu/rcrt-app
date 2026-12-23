@@ -38,25 +38,32 @@
 - Routing group panel visible to Admin / HRec / Rec; hidden for TL, HR ⚠ OPEN-V1.
 - Days open counter pauses when ON_HOLD? ⚠ OPEN-V2.
 
-## Delete dialog (ARCH-03) — vacancy with active applications
+## Delete dialog (ARCH-03, D152, D199) — vacancy with active applications
 
 ```
-┌ Видалити вакансію «Медіабаєр — Facebook»? ─────────────────────────┐
-│ Вакансію буде приховано з усіх списків і перенесено в               │
-│ Архів → Видалені. Відновити її може адміністратор або керівник      │
-│ рекрутингу.                                                         │
-│                                                                     │
-│ На вакансії є 8 активних кандидатур. Що з ними зробити?             │
-│ (•) Перенести в кадровий резерв                                     │
-│ ( ) Перенести на іншу вакансію  [Оберіть вакансію ▾]                │
-│ ( ) Відмовити                    [Причина ▾] [Коментар……]           │
-│                                                                     │
-│ Причина видалення *  [………………………………………………]                         │
-│                                          [Скасувати] [Видалити]     │
-└─────────────────────────────────────────────────────────────────────┘
+┌ Видалити вакансію ─────────────────────────────────────────────────┐
+│ {number} · {title} · {vertical}                                    │
+│ Вакансію буде приховано з усіх списків. Скасувати видалення тут    │
+│ не можна.                                                          │
+│ На вакансії 8 активних кандидатур. Що з ними зробити?              │
+│ (•) У кадровий резерв                                              │
+│ ( ) На іншу вакансію                                               │
+│       Вакансія *  [Оберіть вакансію ▾]                             │
+│ ( ) Відхилити з причиною                                           │
+│ Налаштувати окремо                                                 │
+│                          [Залишити вакансію] [Видалити вакансію]   │
+└────────────────────────────────────────────────────────────────────┘
 ```
 
-- Per-candidate override (expand «Налаштувати окремо») ⚠ OPEN-V3 (PRD implies one choice for all).
+| Case                              | Behaviour                                                                                                                                          |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Target option                     | «{number} · {title} · тімлід {name}» or «… · без тімліда»; the chosen option is repeated in full under the field, because the trigger truncates it |
+| No target chosen                  | Confirm stays refused, «Оберіть вакансію для переведення.»; nothing is preselected                                                                 |
+| No valid target                   | «На іншу вакансію» is disabled with «Немає відкритої вакансії на цю посаду у вертикалі.»; the same option is disabled per application              |
+| Per application                   | One select per application: reserve, move, reject reasons; a moved one gets its own «Вакансія» field, prefilled with the shared target             |
+| Target no longer valid            | Preview reloads, choices reset, «Обрана вакансія вже недоступна для переведення. Нічого не змінено — оберіть іншу.»                                |
+| Group conflict                    | «У кандидата вже є активна кандидатура на цю посаду. Нічого не змінено.»                                                                           |
+| More than 500 active applications | Confirm blocked, «На вакансії понад 500 активних кандидатур. Спершу закрийте частину з них.»                                                       |
 
 ## Role differences
 
@@ -102,7 +109,7 @@
 
 ## ⚠ OPEN
 
-V1 routing-group panel visibility · V2 days-open with ON_HOLD · V3 per-candidate choice on vacancy delete · V4 recruiter edit rights on vacancy · V5 TL visibility of pre-submission candidates on own vacancy (matrix: "submitted to them").
+V1 routing-group panel visibility · V2 days-open with ON_HOLD · V3 per-candidate choice on vacancy delete (decided, D152/D199) · V4 recruiter edit rights on vacancy · V5 TL visibility of pre-submission candidates on own vacancy (matrix: "submitted to them").
 
 ## Терміновість (VAC-08-2, VAC-04-4)
 
