@@ -163,7 +163,7 @@ function vacancyRefusal(
     return 'VACANCY_NOT_OPEN';
   if (
     action === 'MOVE_BACK' &&
-    state.stage === 'TL_INTERVIEW' &&
+    state.stage !== 'SUBMITTED_TO_TL' &&
     !policy.moveBack
   )
     return 'VACANCY_NOT_OPEN';

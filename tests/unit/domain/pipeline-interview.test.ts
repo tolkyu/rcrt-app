@@ -417,11 +417,19 @@ describe('vacancy status [PIPE-10, D200]', () => {
     expect(closedCodes(action)).toEqual(['OK', 'OK', 'OK', 'OK', 'OK']);
   });
 
-  it('keeps the move back from the polygraph in any status', () => {
-    for (const vacancyStatus of statuses)
-      expect(
-        outcome('MOVE_BACK', { vacancyStatus }, before, undefined, 'POLYGRAPH'),
-      ).toBe('OK');
+  it.each([
+    ['POLYGRAPH', 'VACANCY_NOT_OPEN'],
+    ['SUBMITTED_TO_TL', 'OK'],
+  ] as const)('move back from %s on a cancelled vacancy: %s', (stage, code) => {
+    expect(
+      outcome(
+        'MOVE_BACK',
+        { vacancyStatus: 'CANCELLED' },
+        before,
+        undefined,
+        stage,
+      ),
+    ).toBe(code);
   });
 
   it('refuses interview changes on a deleted vacancy', () => {
