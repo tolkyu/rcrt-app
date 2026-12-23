@@ -1,5 +1,6 @@
 import 'server-only';
 import { createServerClient } from '@supabase/ssr';
+import { authFailure, type AuthResult } from './auth-failure';
 import type { AuthCookieStore } from './cookies';
 import { supabaseAuthConfig } from './config';
 
@@ -9,11 +10,9 @@ export interface TotpFactor {
   readonly status: 'verified' | 'unverified';
 }
 
-/** Supabase Auth calls bound to the caller's session cookies; every token it returns is re-verified by the caller. */
 export interface AuthClient {
   verifyMagicLink(tokenHash: string): Promise<{ accessToken: string } | null>;
   googleAuthorizeUrl(redirectTo: string): Promise<string | null>;
-  /** Google identity email and its verification flag come from the provider record, not user metadata. */
   exchangeCode(code: string): Promise<{
     accessToken: string;
     googleEmail: string | null;
@@ -21,14 +20,14 @@ export interface AuthClient {
   } | null>;
   currentAccessToken(): Promise<string | null>;
   signOut(scope: 'local' | 'others'): Promise<boolean>;
-  listTotpFactors(): Promise<TotpFactor[] | null>;
+  listTotpFactors(): Promise<AuthResult<TotpFactor[]>>;
   enrollTotp(
     friendlyName: string,
-  ): Promise<{ factorId: string; qrCode: string; secret: string } | null>;
+  ): Promise<AuthResult<{ factorId: string; qrCode: string; secret: string }>>;
   verifyTotp(
     factorId: string,
     code: string,
-  ): Promise<{ accessToken: string } | null>;
+  ): Promise<AuthResult<{ accessToken: string }>>;
 }
 
 export function createAuthClient(cookies: AuthCookieStore): AuthClient {
@@ -84,14 +83,17 @@ export function createAuthClient(cookies: AuthCookieStore): AuthClient {
     },
     async listTotpFactors() {
       const { data, error } = await client.auth.mfa.listFactors();
-      if (error) return null;
-      return data.all
-        .filter((factor) => factor.factor_type === 'totp')
-        .map((factor) => ({
-          id: factor.id,
-          friendlyName: factor.friendly_name ?? null,
-          status: factor.status === 'verified' ? 'verified' : 'unverified',
-        }));
+      if (error) return authFailure(error);
+      return {
+        ok: true,
+        value: data.all
+          .filter((factor) => factor.factor_type === 'totp')
+          .map((factor) => ({
+            id: factor.id,
+            friendlyName: factor.friendly_name ?? null,
+            status: factor.status === 'verified' ? 'verified' : 'unverified',
+          })),
+      };
     },
     async enrollTotp(friendlyName) {
       const { data, error } = await client.auth.mfa.enroll({
@@ -99,20 +101,23 @@ export function createAuthClient(cookies: AuthCookieStore): AuthClient {
         friendlyName,
         issuer: 'Hiring',
       });
-      return !error && data
-        ? {
-            factorId: data.id,
-            qrCode: data.totp.qr_code,
-            secret: data.totp.secret,
-          }
-        : null;
+      if (error) return authFailure(error);
+      return {
+        ok: true,
+        value: {
+          factorId: data.id,
+          qrCode: data.totp.qr_code,
+          secret: data.totp.secret,
+        },
+      };
     },
     async verifyTotp(factorId, code) {
       const { data, error } = await client.auth.mfa.challengeAndVerify({
         factorId,
         code,
       });
-      return !error && data ? { accessToken: data.access_token } : null;
+      if (error) return authFailure(error);
+      return { ok: true, value: { accessToken: data.access_token } };
     },
   };
 }
