@@ -17,7 +17,6 @@ import {
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import {
-  availableActions,
   blockedActions,
   type ApplicationState,
   type MachineContext,
@@ -34,6 +33,7 @@ import {
   openApplicationCursor,
   sealApplicationCursor,
 } from '../security/candidate-cursor';
+import { releasedActions } from './shared/pipeline-release';
 
 function cursorContext(
   ctx: RequestContext,
@@ -87,7 +87,7 @@ function present(
     undoPolicy: { deciderGraceMs: 2000, headRecruiterDays: 7 },
     canUndoClose: false,
   };
-  const actions = availableActions(state, machine).map(
+  const actions = releasedActions(state, machine).map(
     ({ action, to, onBehalf }) => ({ action, to, onBehalf }),
   );
   return {

@@ -8,7 +8,6 @@ import type { CandidateCardApplication } from '../../lib/schemas/candidate-card'
 import { readsScreening } from '../authz/application-screening';
 import type { RequestContext } from '../context/request-context';
 import {
-  availableActions,
   blockedActions,
   type ApplicationState,
   type MachineContext,
@@ -17,6 +16,7 @@ import type { PipelinePermission } from '../domain/pipeline/transitions';
 import { logger } from '../observability/logger';
 import type { CardApplicationRow } from '../repositories/candidate-card-application';
 import { UNDO_POLICY } from './application-transition';
+import { releasedActions } from './shared/pipeline-release';
 
 type Pipeline = Pick<
   CandidateCardApplication,
@@ -139,7 +139,7 @@ export function presentPipeline(
       : null;
   const state = stateOf(app);
   const machine = machineOf(ctx, app);
-  const actions = availableActions(state, machine).flatMap(
+  const actions = releasedActions(state, machine).flatMap(
     ({ action, to, onBehalf, undo }) =>
       isCardAction(action)
         ? [{ action, to, onBehalf, undoWindow: undo?.window ?? null }]

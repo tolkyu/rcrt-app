@@ -5,7 +5,7 @@ import {
 } from '../candidate-options';
 import { BOARD_COUNT_CAP, BOARD_PAGE_SIZE } from '../application-board-options';
 import { blockedActionSchema } from './candidate-card';
-import { PIPELINE_ACTIONS } from '../../server/domain/pipeline/transitions';
+import { BOARD_ACTIONS } from '../application-actions';
 
 export { BOARD_COUNT_CAP, BOARD_PAGE_SIZE };
 export const boardStageSchema = z.enum(ACTIVE_APPLICATION_STAGES);
@@ -51,7 +51,7 @@ export const boardCardSchema = z.strictObject({
   blocked: z.array(blockedActionSchema),
   actions: z.array(
     z.strictObject({
-      action: z.enum(PIPELINE_ACTIONS),
+      action: z.enum(BOARD_ACTIONS),
       to: z.enum(APPLICATION_STAGES),
       onBehalf: z.boolean(),
     }),
