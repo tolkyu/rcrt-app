@@ -1,0 +1,62 @@
+import { z } from 'zod';
+import { TASK_LIST_CAP } from '../task-options';
+
+const base = {
+  applicationId: z.uuid(),
+  candidateId: z.uuid(),
+  candidateName: z.string().nullable(),
+  vacancyId: z.uuid(),
+  vacancyTitle: z.string(),
+  source: z.literal('SYSTEM'),
+};
+const at = { at: z.iso.datetime() };
+
+export const taskItemSchema = z
+  .discriminatedUnion('kind', [
+    z.strictObject({
+      ...base,
+      ...at,
+      kind: z.literal('TL_DECISION'),
+      overdue: z.boolean(),
+      recruiterName: z.string().nullable(),
+      recruiterSummary: z.string().nullable(),
+    }),
+    z.strictObject({
+      ...base,
+      ...at,
+      kind: z.literal('TL_RECORDED'),
+      outcome: z.enum(['ACCEPTED', 'DECLINED']),
+      actorName: z.string().nullable(),
+    }),
+    z.strictObject({ ...base, ...at, kind: z.literal('START_SCREENING') }),
+    z.strictObject({
+      ...base,
+      at: z.iso.datetime().nullable(),
+      kind: z.literal('HAND_OVER'),
+      meetMissing: z.boolean(),
+    }),
+    z.strictObject({
+      ...base,
+      ...at,
+      kind: z.literal('TL_SILENT'),
+      teamLeadName: z.string().nullable(),
+    }),
+  ])
+  .meta({ id: 'TaskItem' });
+export type TaskItem = z.output<typeof taskItemSchema>;
+export type TaskKind = TaskItem['kind'];
+
+export const myTasksSchema = z
+  .strictObject({
+    items: z.array(taskItemSchema).max(TASK_LIST_CAP),
+    total: z
+      .number()
+      .int()
+      .min(0)
+      .max(TASK_LIST_CAP)
+      .meta({
+        description: `Number of open tasks, capped at ${TASK_LIST_CAP}. Items are sorted overdue first, then oldest first.`,
+      }),
+  })
+  .meta({ id: 'MyTasks' });
+export type MyTasks = z.output<typeof myTasksSchema>;

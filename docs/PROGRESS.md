@@ -1,5 +1,13 @@
 # PROGRESS
 
+## Phase 3.1 S12: «Мої задачі» - 2026-12-22
+
+- `GET /api/v1/me/tasks` and the home block (`components/home/*`, key `['tasks','me']`, RSC prefetch, hidden for roles without a task arm). One statement: four arms `UNION ALL`, each `LIMIT 50`, outer `LIMIT 99`, total capped at 99. Kinds: `TL_DECISION`, `TL_RECORDED`, `START_SCREENING`, `HAND_OVER`, `TL_SILENT`. Scope comes from `server/authz/task-scope.ts`: Team Lead `SUBMITTED_TO_ME`, Recruiter and Head Recruiter own `NEW`/`IN_WORK`, Head Recruiter (vertical) and Admin (global) silent Team Lead; an own-scope grant never yields the escalation arm.
+- New index `application_tl_recorded_idx (team_lead_id, tl_decided_at DESC) WHERE deleted_at IS NULL AND tl_decided_by <> team_lead_id` (migration 0037): «Зафіксовано за вас» reads closed (declined) rows that IDX-01..03 do not cover. Plan test on the PERF-01 seed: no seq scan on `application`, each role under 40 ms.
+- Gaps: no personal tasks (Phase 5); reminders delivery (Phase 5).
+- Team Lead on a phone: «Відхилити» and «Прийняти» on `TL_DECISION` rows open the card dialogs, loaded lazily.
+- Sizes with the final S8 code: the candidate card route is 182.61 kB of 185 kB (S12 adds 38 B to the webpack chunk map), `/home` is 154.05 kB of 180 kB.
+
 ## Phase 3.1 merges - 2026-12-22
 
 - On `main`: S1-S7, S9, S11 and S13 (PR 90, 92-97). Still open: S8 card UI, S10 board UI, S12 «Мої задачі», S14, S15.

@@ -446,3 +446,12 @@ Caveats: S5 and S6 both add route folders and touch `openapi.json` and `messages
 | Realtime trigger and policies are security-sensitive and unbuilt                          | S11 requires security review before any board relies on it        |
 
 (+) One state-machine table drives card, board and API; the delayed hand-over needs no queue. (−) Boards are stale until S11; hand-over timing is best-effort within 5 minutes.
+
+## 19. Errata
+
+| Slice | Spec line                                          | Change                                                                                                                                                                                                      |
+| ----- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S12   | §11 «Source (index)»: IDX-01/02/03 serve every arm | «Зафіксовано за вас» also reads closed (declined) applications, which the active-stage partial indexes do not hold; new index `application_tl_recorded_idx` (migration 0037)                                |
+| S12   | §10 `GET /me/tasks`: `application.read` only       | Arms are chosen per grant and scope kind (`server/authz/task-scope.ts`): a global grant (Admin) gives only the silent Team Lead arm; an own-scope grant never gives it; HR gets an empty list               |
+| S12   | UX §4: TL mobile buttons                           | Built: a tap reads the candidate card afresh, then opens the S8 dialog for that application and version; no S8 file changed. The dialog messages reach `/home` only for a viewer with the decision arm      |
+| S12   | UX §4: recruiter summary (2 lines, mobile only)    | Built: `recruiterSummary` (the `tlSummary` field, max 500 characters) on `TL_DECISION` rows only, read in the same statement and only for rows the Team Lead may decide; screening notes are never returned |

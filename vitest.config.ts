@@ -33,7 +33,10 @@ const searchDomTests = [
   'tests/unit/shell/global-search-loading.test.ts',
 ];
 
-const dashboardDomTests = ['tests/unit/dashboard/kpi-row.test.ts'];
+const dashboardDomTests = [
+  'tests/unit/dashboard/kpi-row.test.ts',
+  'tests/unit/dashboard/my-tasks.test.ts',
+];
 const boardDomTests = [
   'tests/unit/board/board-column.test.ts',
   'tests/unit/board/board-view-access.test.ts',
