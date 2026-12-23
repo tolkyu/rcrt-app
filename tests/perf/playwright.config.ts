@@ -5,7 +5,11 @@ import { E2E_ORIGIN } from '../support/origins';
 export default defineConfig({
   testDir: '.',
   captureGitInfo: { commit: false, diff: false },
-  testMatch: ['foundation.spec.ts', 'vacancy-forms.spec.ts'],
+  testMatch: [
+    'foundation.spec.ts',
+    'vacancy-forms.spec.ts',
+    'pipeline-screens.spec.ts',
+  ],
   workers: 1,
   retries: 0,
   timeout: 240_000,
