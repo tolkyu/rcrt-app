@@ -112,6 +112,75 @@ test.describe('delete dialog: head recruiter [SHOT-01..03, STORY-ARCH-03-1]', ()
     });
   });
 
+  test('move to another vacancy: chosen target, per application, no target', async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.setTimeout(180_000);
+    await freezeGalleryClock(page, { wallClock: true });
+    const target = await seedDeleteWorld({
+      title: 'Медіабаєр — Google Ads, вечірня зміна',
+      createdBy: HEAD,
+      candidates: [],
+    });
+    const moveShot = (state: string, theme: string) =>
+      captureScreen(
+        page,
+        info,
+        `303-head-recruiter-vacancy-delete-${state}-${viewportOf(info)}-${theme}.png`,
+        'phase-3',
+      );
+    try {
+      await forEachTheme(page, async (theme) => {
+        await open(page, TWO, HEAD, isMobile);
+        const dialog = page.getByRole('alertdialog');
+        await dialog.getByRole('radio', { name: t.toMove }).click();
+        await expect(dialog.getByText(t.blocker.target)).toBeVisible();
+        await moveShot('move-missing', theme);
+        await dialog
+          .getByRole('combobox', { name: new RegExp(`^${t.targetLabel}`) })
+          .click();
+        await page
+          .getByRole('option', { name: new RegExp(target.title) })
+          .click();
+        await checkAccessibility(page, info);
+        await moveShot('move-chosen', theme);
+        await dialog.getByRole('button', { name: t.customize }).click();
+        await chooseOption(
+          page,
+          dialog.getByRole('combobox', {
+            name: t.perApplication.replace('{name}', TWO[1].name),
+          }),
+          t.toPool,
+        );
+        await dialog.getByTestId('delete-overrides').scrollIntoViewIfNeeded();
+        await moveShot('move-per-application', theme);
+        await removeDeleteWorld(world!);
+        world = undefined;
+      });
+      await page.route(
+        '**/api/v1/vacancies/*/delete-preview',
+        async (route) => {
+          const response = await route.fetch();
+          await route.fulfill({
+            response,
+            json: { ...(await response.json()), moveTargets: [] },
+          });
+        },
+      );
+      await forEachTheme(page, async (theme) => {
+        await open(page, TWO, HEAD, isMobile);
+        await expect(page.getByText(t.noTargets)).toBeVisible();
+        await checkAccessibility(page, info);
+        await moveShot('move-no-target', theme);
+        await removeDeleteWorld(world!);
+        world = undefined;
+      });
+    } finally {
+      await removeDeleteWorld(target);
+    }
+  });
+
   test('a refused preview shows the reason without names or a retry', async ({
     page,
     isMobile,

@@ -132,3 +132,18 @@ export const removeDeleteWorld = (world: DeleteWorld) =>
       set deleted_at = now(), deleted_by = created_by, delete_reason = 'E2E cleanup'
       where id in ${sql(world.candidateIds)} and deleted_at is null`;
   });
+
+export const storedPlacement = (applicationIds: readonly string[]) =>
+  withOwner(async (sql) => {
+    const rows = await sql<
+      {
+        id: string;
+        vacancyId: string;
+        stage: string;
+        reason: string | null;
+      }[]
+    >`
+      select id, vacancy_id as "vacancyId", stage, closed_reason_code as reason
+      from app.application where id in ${sql([...applicationIds])}`;
+    return new Map(rows.map(({ id, ...row }) => [id, row]));
+  });
