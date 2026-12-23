@@ -12,7 +12,7 @@ import type { UserId, VerticalId } from '../authz/types';
 import { canEditVacancyContent } from '../authz/vacancy-content';
 import { findVisibleVacancyOrThrow } from '../authz/vacancy-scope';
 import type { RequestContext } from '../context/request-context';
-import { appendEvent, VACANCY_EDIT_FIELDS } from '../events';
+import { appendEvent, emitVacancyChange, VACANCY_EDIT_FIELDS } from '../events';
 import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import {
@@ -68,7 +68,6 @@ export async function updateVacancyContent(
     const row = await lockVacancy(tx, id, { docs: true });
     if (!row || row.deletedAt) throw new NotFoundError();
     const members = await listRecruiterIds(tx, id);
-    // UUID columns and foreign keys validate these stored identity facts at the DB boundary.
     const verticalId = row.verticalId as VerticalId;
     if (
       !canEditVacancyContent(auth, {
@@ -136,6 +135,7 @@ export async function updateVacancyContent(
         after: { version },
         details: { fields },
       });
+      await emitVacancyChange(tx, ctx, id, { verticalId }, 'content_changed');
     }
     await readVacancy({ ...ctx, auth }, tx, id);
     return { id, version, updatedAt: updatedAt.toISOString(), ...documents };

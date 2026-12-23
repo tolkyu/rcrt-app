@@ -1,12 +1,8 @@
-import type { QueryKey } from '@tanstack/react-query';
-import {
-  invalidationKeys,
-  parseChangeEvent,
-  type ChangeEvent,
-} from './realtime-events';
+import { parseChangeEvent, type ChangeEvent } from './realtime-events';
 import type { RealtimeSession } from './schemas/realtime';
 
 export const FEED_BUFFER_MS = 250;
+export const FEED_JITTER_MS = 500;
 export const FEED_RETRY_MS = 30_000;
 export const FEED_REFRESH_MARGIN_MS = 60_000;
 export const FEED_MIN_REFRESH_MS = 10_000;
@@ -27,7 +23,8 @@ export interface FeedDependencies {
     session: RealtimeSession,
     handlers: FeedHandlers,
   ) => Promise<FeedConnection>;
-  readonly invalidate: (keys: readonly QueryKey[]) => void;
+  readonly invalidate: (events: readonly ChangeEvent[]) => void;
+  readonly random: () => number;
   readonly invalidateAll: () => void;
   readonly ownMutationId: string;
 }
@@ -38,13 +35,26 @@ export function startChangeFeed(deps: FeedDependencies): () => void {
   let pending: ChangeEvent[] = [];
   let flushTimer: ReturnType<typeof setTimeout> | null = null;
   let sessionTimer: ReturnType<typeof setTimeout> | null = null;
+  let flushAt = Infinity;
 
   const flush = () => {
     flushTimer = null;
+    flushAt = Infinity;
     const events = pending;
     pending = [];
-    const keys = invalidationKeys(events);
-    if (keys.length > 0) deps.invalidate(keys);
+    deps.invalidate(events);
+  };
+
+  const plan = ({ entityType }: ChangeEvent) => {
+    const urgent = entityType === 'application';
+    if (flushTimer && !urgent) return;
+    const wait = urgent
+      ? FEED_BUFFER_MS
+      : FEED_BUFFER_MS + Math.floor(deps.random() * FEED_JITTER_MS);
+    if (Date.now() + wait >= flushAt) return;
+    if (flushTimer) clearTimeout(flushTimer);
+    flushAt = Date.now() + wait;
+    flushTimer = setTimeout(flush, wait);
   };
 
   const handlers: FeedHandlers = {
@@ -52,7 +62,7 @@ export function startChangeFeed(deps: FeedDependencies): () => void {
       const event = parseChangeEvent(payload);
       if (!event || event.mutationId === deps.ownMutationId) return;
       pending.push(event);
-      flushTimer ??= setTimeout(flush, FEED_BUFFER_MS);
+      plan(event);
     },
     onResubscribed() {
       deps.invalidateAll();

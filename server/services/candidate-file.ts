@@ -30,7 +30,7 @@ import { candidateFileScopes } from '../authz/candidate-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
-import { appendEvent } from '../events';
+import { appendEvent, emitCandidateChange } from '../events';
 import { uuidOf } from '../http/params';
 import {
   ConflictError,
@@ -322,6 +322,13 @@ export async function completeUpload(
       candidateId: current.id,
       details: { kind, version, extension, sizeBytes: stored.size },
     });
+    await emitCandidateChange(
+      tx,
+      ctx,
+      current.id,
+      current.verticalId,
+      'files_changed',
+    );
     return {
       fileId: file.id,
       kind,
@@ -450,6 +457,13 @@ export async function removeCandidateFile(
       candidateId,
       details: { kind: 'ATTACHMENT', version: file.version },
     });
+    await emitCandidateChange(
+      tx,
+      ctx,
+      candidateId,
+      file.verticalId,
+      'files_changed',
+    );
   });
   return getCandidateFiles(ctx, candidateId);
 }

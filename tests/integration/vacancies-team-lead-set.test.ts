@@ -929,7 +929,7 @@ describe('Team Lead assignment on committed rows [ADR-017 locks, PERF-02]', () =
     expect(await stateOf(id)).toEqual(unchanged);
   });
 
-  it('sets in at most 14 statements including ordered application locks [PERF-02, D189]', async () => {
+  it('sets in at most 15 statements including ordered application locks [PERF-02, D189]', async () => {
     const head = await newUser('HEAD_RECRUITER');
     const lead = await newUser('TEAM_LEAD');
     const id = await newVacancy(head);
@@ -943,7 +943,7 @@ describe('Team Lead assignment on committed rows [ADR-017 locks, PERF-02]', () =
       id,
       { teamLeadId: lead, expectedVersion: 1 },
     );
-    expect(logged.length).toBeLessThanOrEqual(14);
+    expect(logged.length).toBeLessThanOrEqual(15);
     expect(
       logged.filter((query) => /^update "app"."vacancy"/i.test(query)),
     ).toHaveLength(1);

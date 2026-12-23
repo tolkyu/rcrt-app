@@ -24,7 +24,7 @@ import {
 } from '../authz/candidate-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
-import { appendEvent } from '../events';
+import { appendEvent, emitCandidateChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -250,6 +250,13 @@ export async function completePhoto(
           replaced: row.photoFileId !== null,
         },
       });
+      await emitCandidateChange(
+        tx,
+        ctx,
+        row.id,
+        row.verticalId,
+        'files_changed',
+      );
       return {
         fileId: cleanId,
         kind: 'PHOTO' as const,
@@ -375,6 +382,7 @@ export async function removeCandidatePhoto(
       entityId: row.photoFileId,
       candidateId: id,
     });
+    await emitCandidateChange(tx, ctx, id, row.verticalId, 'files_changed');
     return readCandidateCard(ctx, tx, id);
   });
 }
