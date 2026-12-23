@@ -6,6 +6,7 @@ import {
   type ApplicationState,
   type AvailableAction,
   type MachineContext,
+  type PipelineCall,
   type TransitionPlan,
 } from '../../domain/pipeline/machine';
 import {
@@ -41,13 +42,14 @@ export function releasedTransitionFor(
 
 export function releasedPlan(
   state: ApplicationState,
-  action: PipelineAction,
+  call: PipelineCall,
   context: MachineContext,
   expectedVersion: number,
 ): TransitionPlan {
+  const action = typeof call === 'string' ? call : call.action;
   return plan(
     isReleased(action, state.stage) ? state : { ...state, stage: null },
-    action,
+    call,
     context,
     expectedVersion,
   );

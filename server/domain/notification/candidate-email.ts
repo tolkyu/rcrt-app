@@ -75,7 +75,6 @@ function refusalOf(facts: SendFacts, now: Date): NotSendable | null {
   if (candidate.gone || vacancy.deleted || !facts.applicationActive)
     return 'GONE';
   const reminder = type === 'TL_REMINDER_24H' || type === 'TL_REMINDER_1H';
-  // The old time stays valid until a new slot is confirmed (D200-11).
   const current =
     interview.status === 'SCHEDULED' ||
     (reminder && interview.status === 'RESCHEDULE_PENDING');

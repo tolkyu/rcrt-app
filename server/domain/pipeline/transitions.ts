@@ -24,8 +24,6 @@ export const PIPELINE_ACTIONS = [
 ] as const;
 export type PipelineAction = (typeof PIPELINE_ACTIONS)[number];
 
-export type StageAction =
-  'SCHEDULE_TL_INTERVIEW' | 'TL_INTERVIEW_PASS' | 'TL_INTERVIEW_REJECT';
 export type InterviewAction =
   | 'CHANGE_SCREENING'
   | 'INTERVIEW_UPDATE'

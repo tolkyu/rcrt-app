@@ -3,7 +3,7 @@
 - Status: Accepted (owner approved Q-222…Q-240 and the start of the build on 2026-12-23; recorded as D200)
 - Date: 2026-12-23
 - PRD: PIPE-01/02/04..08, RESCH-01..05, VIS-01..03, HIST-01..03, UI-01/04, PERF-02..05; D7, D177–D179, D182, D186, D187, D193, D196, D200.
-- Builds on: ADR-002, 003, 004, 007, 024. Stories: `docs/stories/phase-3-2.md`. Copy: D200. Pending: Q-241…Q-244 (§18).
+- Builds on: ADR-002, 003, 004, 007, 024. Stories: `docs/stories/phase-3-2.md`. Copy: D200. Pending: Q-241…Q-247 (§18).
 - Docs to align during the build: `pipeline-state-machine.md`, `erd.md`, `authz-matrix.md`, `architecture.md`, ADR-004.
 
 ## 1. Context: code state
@@ -375,8 +375,6 @@ Routes 180000 B, card 185000 B; the card is at about 182.6–182.8 kB.
 ### 14.1 M1a: pipeline domain (pure)
 
 ```ts
-export type StageAction =
-  'SCHEDULE_TL_INTERVIEW' | 'TL_INTERVIEW_PASS' | 'TL_INTERVIEW_REJECT';
 export type InterviewAction =
   | 'CHANGE_SCREENING'
   | 'INTERVIEW_UPDATE'
@@ -399,21 +397,35 @@ export interface InterviewFacts {
 export interface ApplicationState {
   readonly interview?: InterviewFacts | null;
 }
-export interface ActionInput {
-  readonly scheduledAt?: Date;
-  readonly slotAt?: Date;
+export interface TimedInputs {
+  SCHEDULE_TL_INTERVIEW: { scheduledAt: Date };
+  INTERVIEW_UPDATE: { scheduledAt: Date | null }; // null = link or duration only
+  REQUEST_RESCHEDULE: { slotsAt: readonly Date[] };
+  CONFIRM_RESCHEDULE: { slotsAt: readonly Date[] };
+  COUNTER_PROPOSE: { slotsAt: readonly Date[] };
+  TL_CONFIRM_COUNTER: { slotsAt: readonly Date[] };
 }
+export type PipelineCall =
+  | Exclude<PipelineAction, keyof TimedInputs>
+  | {
+      [A in keyof TimedInputs]: { action: A; input: TimedInputs[A] };
+    }[keyof TimedInputs];
+
 export declare function plan(
   state: ApplicationState,
-  action: PipelineAction,
+  call: PipelineCall,
   context: MachineContext,
   expectedVersion?: number,
-  input?: ActionInput,
 ): TransitionPlan;
+export declare function availableActions(
+  state: ApplicationState,
+  context: MachineContext,
+): readonly AvailableAction[];
 ```
 
 - Fields shown inside `PipelineTransition` and `ApplicationState` are additions; `interview` is optional so M1a merges alone.
-- New refusals: `TL_NOT_ACCEPTED`, `INTERVIEW_NOT_HELD`, `INTERVIEW_ALREADY_STARTED`, `INTERVIEW_NOT_STARTED`, `NO_RESCHEDULE_PENDING`, `TIME_IN_PAST` (service maps to 400), `SLOT_IN_PAST` (409).
+- `plan` is the write entry: a timed action needs its input (compile error without it, `INPUT_REQUIRED` at run time), and any past slot refuses. `availableActions` is the listing entry and takes no input. `applyTransition` receives `action` as a `PipelineCall` or as a function of the prepared data that returns one.
+- New refusals: `TL_NOT_ACCEPTED`, `INTERVIEW_NOT_HELD`, `INTERVIEW_ALREADY_STARTED`, `INTERVIEW_NOT_STARTED`, `NO_RESCHEDULE_PENDING`, `TIME_IN_PAST` (service maps to 400), `SLOT_IN_PAST` (409), `INPUT_REQUIRED` (a programming error).
 - `from` widening and `permissionFrom`: `REJECT` (`POLYGRAPH` → `application.reject.hr`), `WITHDRAW`, `MOVE_BACK` (`POLYGRAPH` → `application.move_back.hr`, target by source). Rules: §3.
 - Release boundary: the table holds every new row and `from` value, and `server/services/shared/pipeline-release.ts` keeps them closed in the running app. Services reach the machine only through it (a unit test enforces this).
 - A held action or stage answers as in 3.1 (409 `INVALID_TRANSITION` or `STALE_STATE`) and is not offered on the card or board.
@@ -588,12 +600,13 @@ Sizes are changed lines including tests, without generated files. Id families (D
 
 Asked to the owner, not decided. The build uses the recommended option; each answer changes one place.
 
-| Question                                       | Built as                                                                                                                                                                                            | One place to change                                                                                             |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Q-241 CANCELLED move back; FILLED vacancy      | No move back on CANCELLED from TL_INTERVIEW and POLYGRAPH; the shipped SUBMITTED_TO_TL move back stays until the owner answers. FILLED: reschedule, no-show, letters and reminders as usual         | `server/domain/pipeline/vacancy-policy.ts`; the SUBMITTED_TO_TL exception is in `vacancyRefusal` (`machine.ts`) |
-| Q-242 missing letter texts                     | Reminder subject «Нагадування про співбесіду · {компанія}»; screening change «Скринінг-дзвінок перенесено · {компанія}», same body; `.ics` only in TL invite and change letters; {імʼя} = full name | template table and copy (E1b)                                                                                   |
-| Q-243 RESCH-03 scope                           | Per application                                                                                                                                                                                     | the request count in `repositories/reschedule.ts` (B2b)                                                         |
-| Q-244 interview after move back from POLYGRAPH | Same interview SCHEDULED again, result cleared, kept in history                                                                                                                                     | the POLYGRAPH branch of `application-move-back.ts` (B1a)                                                        |
+| Question                                             | Built as                                                                                                                                                                                            | One place to change                                                                                             |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Q-241 CANCELLED move back; FILLED vacancy            | No move back on CANCELLED from TL_INTERVIEW and POLYGRAPH; the shipped SUBMITTED_TO_TL move back stays until the owner answers. FILLED: reschedule, no-show, letters and reminders as usual         | `server/domain/pipeline/vacancy-policy.ts`; the SUBMITTED_TO_TL exception is in `vacancyRefusal` (`machine.ts`) |
+| Q-242 missing letter texts                           | Reminder subject «Нагадування про співбесіду · {компанія}»; screening change «Скринінг-дзвінок перенесено · {компанія}», same body; `.ics` only in TL invite and change letters; {імʼя} = full name | template table and copy (E1b)                                                                                   |
+| Q-243 RESCH-03 scope                                 | Per application                                                                                                                                                                                     | the request count in `repositories/reschedule.ts` (B2b)                                                         |
+| Q-244 interview after move back from POLYGRAPH       | Same interview SCHEDULED again, result cleared, kept in history                                                                                                                                     | the POLYGRAPH branch of `application-move-back.ts` (B1a)                                                        |
+| Q-247 result while a request is open after the start | The result is refused (`INTERVIEW_NOT_HELD`); a no-show is allowed and closes the request                                                                                                           | the Pass / Not pass guard in `stageRefusal` (`server/domain/pipeline/machine.ts`)                               |
 
 | #   | Still without a question                                                                                                                                                        | Default                                                                                  |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |

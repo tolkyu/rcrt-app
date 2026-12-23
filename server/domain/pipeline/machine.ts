@@ -31,9 +31,56 @@ export interface InterviewFacts {
   readonly pending: 'PENDING_RECRUITER' | 'PENDING_TL' | null;
 }
 
-export interface ActionInput {
-  readonly scheduledAt?: Date;
-  readonly slotAt?: Date;
+type SlotAction =
+  | 'REQUEST_RESCHEDULE'
+  | 'CONFIRM_RESCHEDULE'
+  | 'COUNTER_PROPOSE'
+  | 'TL_CONFIRM_COUNTER';
+
+export interface TimedInputs extends Record<
+  SlotAction,
+  { readonly slotsAt: readonly Date[] }
+> {
+  readonly SCHEDULE_TL_INTERVIEW: { readonly scheduledAt: Date };
+  readonly INTERVIEW_UPDATE: { readonly scheduledAt: Date | null };
+}
+
+type TimedAction = keyof TimedInputs;
+
+export type PipelineCall =
+  | Exclude<PipelineAction, TimedAction>
+  | {
+      [A in TimedAction]: {
+        readonly action: A;
+        readonly input: TimedInputs[A];
+      };
+    }[TimedAction];
+
+interface ActionInput {
+  readonly scheduledAt?: Date | null;
+  readonly slotsAt?: readonly Date[];
+}
+
+const REQUIRED_INPUT: Record<TimedAction, keyof ActionInput> = {
+  SCHEDULE_TL_INTERVIEW: 'scheduledAt',
+  INTERVIEW_UPDATE: 'scheduledAt',
+  REQUEST_RESCHEDULE: 'slotsAt',
+  CONFIRM_RESCHEDULE: 'slotsAt',
+  COUNTER_PROPOSE: 'slotsAt',
+  TL_CONFIRM_COUNTER: 'slotsAt',
+};
+
+const isTimedAction = (action: PipelineAction): action is TimedAction =>
+  action in REQUIRED_INPUT;
+
+function inputMissing(
+  action: PipelineAction,
+  input: ActionInput | undefined,
+): boolean {
+  if (!isTimedAction(action)) return false;
+  const value = input?.[REQUIRED_INPUT[action]];
+  if (value === undefined) return true;
+  return REQUIRED_INPUT[action] === 'slotsAt' && !input?.slotsAt?.length;
 }
 
 export interface ApplicationState {
@@ -77,6 +124,7 @@ export type TransitionRefusal =
   | 'NO_RESCHEDULE_PENDING'
   | 'TIME_IN_PAST'
   | 'SLOT_IN_PAST'
+  | 'INPUT_REQUIRED'
   | Extract<UndoDecision, { ok: false }>['code'];
 
 export interface AvailableAction {
@@ -176,8 +224,9 @@ function interviewRefusal(
   now: Date,
   input: ActionInput | undefined,
 ): TransitionRefusal | null {
-  const past = (at: Date | undefined) =>
-    at !== undefined && at.getTime() <= now.getTime();
+  const past = (at: Date | null | undefined) =>
+    !!at && at.getTime() <= now.getTime();
+  const pastSlot = () => input?.slotsAt?.some(past) ?? false;
   if (action === 'CHANGE_SCREENING')
     return interview?.kind === 'SCREENING' && interview.status === 'SCHEDULED'
       ? null
@@ -201,16 +250,16 @@ function interviewRefusal(
       if (!open) return 'INVALID_TRANSITION';
       if (started) return 'INTERVIEW_ALREADY_STARTED';
       if (pending === 'PENDING_RECRUITER') return 'INVALID_TRANSITION';
-      return past(input?.slotAt) ? 'TIME_IN_PAST' : null;
+      return pastSlot() ? 'TIME_IN_PAST' : null;
     case 'CONFIRM_RESCHEDULE':
       if (pending !== 'PENDING_RECRUITER') return 'NO_RESCHEDULE_PENDING';
-      return past(input?.slotAt) ? 'SLOT_IN_PAST' : null;
+      return pastSlot() ? 'SLOT_IN_PAST' : null;
     case 'COUNTER_PROPOSE':
       if (pending !== 'PENDING_RECRUITER') return 'NO_RESCHEDULE_PENDING';
-      return past(input?.slotAt) ? 'TIME_IN_PAST' : null;
+      return pastSlot() ? 'TIME_IN_PAST' : null;
     case 'TL_CONFIRM_COUNTER':
       if (pending !== 'PENDING_TL') return 'NO_RESCHEDULE_PENDING';
-      return past(input?.slotAt) ? 'SLOT_IN_PAST' : null;
+      return pastSlot() ? 'SLOT_IN_PAST' : null;
     case 'MARK_NO_SHOW':
       if (!open) return 'INVALID_TRANSITION';
       return started ? null : 'INTERVIEW_NOT_STARTED';
@@ -242,12 +291,12 @@ function stageRefusal(
   return null;
 }
 
-export function plan(
+function evaluate(
   state: ApplicationState,
   action: PipelineAction,
   context: MachineContext,
-  expectedVersion: number = state.version,
-  input?: ActionInput,
+  expectedVersion: number,
+  write: { readonly input: ActionInput | undefined } | null,
 ): TransitionPlan {
   if (!permitted(action, state, context))
     return { ok: false, code: 'FORBIDDEN' };
@@ -257,7 +306,8 @@ export function plan(
   if (row === null) return { ok: false, code: 'INVALID_TRANSITION' };
   const refusal =
     vacancyRefusal(action, state) ??
-    stageRefusal(action, state, context.clock.now(), input);
+    (write && inputMissing(action, write.input) ? 'INPUT_REQUIRED' : null) ??
+    stageRefusal(action, state, context.clock.now(), write?.input);
   if (refusal) return { ok: false, code: refusal };
   if (action === 'SUBMIT_TO_TL') {
     if (state.vacancyTeamLeadId === null)
@@ -316,12 +366,23 @@ export function plan(
   };
 }
 
+export function plan(
+  state: ApplicationState,
+  call: PipelineCall,
+  context: MachineContext,
+  expectedVersion: number = state.version,
+): TransitionPlan {
+  const { action, input } =
+    typeof call === 'string' ? { action: call, input: undefined } : call;
+  return evaluate(state, action, context, expectedVersion, { input });
+}
+
 export function availableActions(
   state: ApplicationState,
   context: MachineContext,
 ): readonly AvailableAction[] {
   return PIPELINE_ACTIONS.flatMap((action) => {
-    const result = plan(state, action, context);
+    const result = evaluate(state, action, context, state.version, null);
     if (!result.ok) return [];
     return [
       {

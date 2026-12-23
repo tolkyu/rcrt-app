@@ -14,6 +14,7 @@ import {
   type ApplicationState,
   type InterviewFacts,
   type MachineContext,
+  type PipelineCall,
 } from '../../../server/domain/pipeline/machine';
 
 const now = new Date('2027-01-11T12:00:00Z');
@@ -122,6 +123,22 @@ const facts: Partial<Record<PipelineAction, InterviewFacts>> = {
   }),
   MARK_NO_SHOW: interview(held),
 };
+const future = new Date(now.getTime() + 86_400_000);
+function callOf(action: PipelineAction): PipelineCall {
+  switch (action) {
+    case 'SCHEDULE_TL_INTERVIEW':
+      return { action, input: { scheduledAt: future } };
+    case 'INTERVIEW_UPDATE':
+      return { action, input: { scheduledAt: null } };
+    case 'REQUEST_RESCHEDULE':
+    case 'CONFIRM_RESCHEDULE':
+    case 'COUNTER_PROPOSE':
+    case 'TL_CONFIRM_COUNTER':
+      return { action, input: { slotsAt: [future] } };
+    default:
+      return action;
+  }
+}
 const onBehalfActions: readonly PipelineAction[] = [
   'TL_ACCEPT',
   'TL_DECLINE',
@@ -212,7 +229,7 @@ describe('transition table [PIPE-01, PIPE-06, PIPE-08, RESCH-01..04]', () => {
             [new Set<PipelinePermission>(), false],
           ] as const) {
             const mctx = { ...context(grants), actorId };
-            const result = plan(input, action, mctx);
+            const result = plan(input, callOf(action), mctx);
             expect(result.ok).toBe(allowed && granted);
             if (result.ok) {
               expect(result.to).toBe(

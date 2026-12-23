@@ -18,12 +18,10 @@ import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
 import {
   type ApplicationState,
+  type PipelineCall,
   type TransitionPlan,
 } from '../domain/pipeline/machine';
-import type {
-  PipelineAction,
-  PipelinePermission,
-} from '../domain/pipeline/transitions';
+import type { PipelinePermission } from '../domain/pipeline/transitions';
 import { appendEvent, emitChange, type STAGE_CHANGE_VIA } from '../events';
 import {
   ConflictError,
@@ -87,7 +85,8 @@ export interface TransitionDefinition<
   B extends { readonly expectedVersion: number },
   P extends TransitionPreparation,
 > {
-  readonly action: PipelineAction;
+  readonly action:
+    Extract<PipelineCall, string> | ((prepared: P) => PipelineCall);
   readonly operation: string;
   readonly permissions: readonly [
     ApplicationWritePermission,
@@ -210,7 +209,9 @@ export async function applyTransition<
         vacancyDeleted: vacancy.deleted,
         ...prepared.state,
       },
-      definition.action,
+      typeof definition.action === 'function'
+        ? definition.action(prepared)
+        : definition.action,
       {
         actorId: ctx.auth.userId,
         permissions: grants,

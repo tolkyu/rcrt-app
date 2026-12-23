@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   changeScreeningSchema,
   interviewNoShowSchema,
@@ -16,10 +16,10 @@ import type { Stage, VacancyStatus } from '../../../server/authz/types';
 import {
   availableActions,
   plan,
-  type ActionInput,
   type ApplicationState,
   type InterviewFacts,
   type MachineContext,
+  type PipelineCall,
 } from '../../../server/domain/pipeline/machine';
 import {
   PIPELINE_ACTIONS,
@@ -104,20 +104,37 @@ function state(
   };
 }
 
+interface Input {
+  readonly scheduledAt?: Date;
+  readonly slotsAt?: readonly Date[];
+}
+
+const future = new Date('2027-02-01T10:00:00Z');
+
+function call(action: PipelineAction, input: Input = {}): PipelineCall {
+  switch (action) {
+    case 'SCHEDULE_TL_INTERVIEW':
+      return { action, input: { scheduledAt: input.scheduledAt ?? future } };
+    case 'INTERVIEW_UPDATE':
+      return { action, input: { scheduledAt: input.scheduledAt ?? null } };
+    case 'REQUEST_RESCHEDULE':
+    case 'CONFIRM_RESCHEDULE':
+    case 'COUNTER_PROPOSE':
+    case 'TL_CONFIRM_COUNTER':
+      return { action, input: { slotsAt: input.slotsAt ?? [future] } };
+    default:
+      return action;
+  }
+}
+
 function outcome(
   action: PipelineAction,
   patch: Partial<ApplicationState>,
   now: Date,
-  input?: ActionInput,
+  input?: Input,
   stage: Stage = 'TL_INTERVIEW',
 ) {
-  const result = plan(
-    state(stage, patch),
-    action,
-    context(now),
-    undefined,
-    input,
-  );
+  const result = plan(state(stage, patch), call(action, input), context(now));
   return result.ok ? 'OK' : result.code;
 }
 
@@ -220,7 +237,7 @@ describe('required interview state', () => {
   });
 
   it('keeps an unanswered request answerable after the old time', () => {
-    const slot = { slotAt: at(86_400_000) };
+    const slot = { slotsAt: [at(86_400_000)] };
     expect(
       outcome(
         'CONFIRM_RESCHEDULE',
@@ -261,9 +278,11 @@ describe('required interview state', () => {
   ] as const)('%s needs a future slot', (action, facts, code) => {
     const now = at(-3_600_000);
     const patch = { interview: facts };
-    expect(outcome(action, patch, now, { slotAt: now })).toBe(code);
     expect(
-      outcome(action, patch, now, { slotAt: new Date(now.getTime() + 1) }),
+      outcome(action, patch, now, { slotsAt: [at(86_400_000), now] }),
+    ).toBe(code);
+    expect(
+      outcome(action, patch, now, { slotsAt: [new Date(now.getTime() + 1)] }),
     ).toBe('OK');
   });
 
@@ -292,9 +311,7 @@ describe('no-show and new appointment [RESCH-04]', () => {
       expect(
         outcome('INTERVIEW_UPDATE', patch, after, { scheduledAt: at(2) }),
       ).toBe('OK');
-      expect(outcome('INTERVIEW_UPDATE', patch, after, {})).toBe(
-        'TIME_IN_PAST',
-      );
+      expect(outcome('INTERVIEW_UPDATE', patch, after)).toBe('TIME_IN_PAST');
       expect(
         outcome('INTERVIEW_UPDATE', patch, after, { scheduledAt: after }),
       ).toBe('TIME_IN_PAST');
@@ -512,26 +529,104 @@ describe('release boundary until the later slices', () => {
       PIPELINE_ACTIONS.indexOf('SCHEDULE_TL_INTERVIEW'),
     ))
       for (const stage of ['IN_WORK', 'SUBMITTED_TO_TL', ...later] as const)
-        expect(releasedPlan(state(stage), action, context(), 1)).toEqual({
+        expect(releasedPlan(state(stage), call(action), context(), 1)).toEqual({
           ok: false,
           code: 'INVALID_TRANSITION',
         });
   });
 
-  it('is the only way services reach the state machine', () => {
-    const root = join(process.cwd(), 'server/services');
-    const direct = readdirSync(root, { recursive: true, encoding: 'utf8' })
-      .filter((file) => file.endsWith('.ts'))
-      .filter((file) => !file.endsWith('pipeline-release.ts'))
-      .filter((file) => {
-        const source = readFileSync(join(root, file), 'utf8');
-        return (
-          /import \{[^}]*\b(plan|availableActions)\b[^}]*\} from '[./]*domain\/pipeline\/machine'/.test(
-            source,
-          ) || /\btransitionFor\('(REJECT|WITHDRAW|MOVE_BACK)'/.test(source)
-        );
-      });
+  const machinePath = String.raw`['"][^'"]*pipeline\/machine['"]`;
+  const bypasses = [
+    new RegExp(
+      String.raw`(?:import|export)\s*(?:type\s+)?\{[^}]*\b(?:plan|availableActions)\b[^}]*\}\s*from\s*${machinePath}`,
+    ),
+    new RegExp(String.raw`\*\s*(?:as\s+\w+\s+)?from\s*${machinePath}`),
+    new RegExp(String.raw`import\(\s*${machinePath}`),
+    /\bPIPELINE_TRANSITIONS\b/,
+    /\btransitionFor\(\s*(?!'ADD_TO_VACANCY')/,
+  ];
+  const bypassing = (source: string) =>
+    bypasses.some((pattern) => pattern.test(source));
+
+  it.each([
+    "import { plan } from '@/server/domain/pipeline/machine';",
+    "import {\n  availableActions as list,\n} from '../domain/pipeline/machine';",
+    "import * as machine from '@/server/domain/pipeline/machine';",
+    "export { plan } from '../pipeline/machine';",
+    "const machine = await import('@/server/domain/pipeline/machine');",
+    'const row = PIPELINE_TRANSITIONS[action];',
+    "transitionFor('REJECT', stage)",
+    'transitionFor(action, stage)',
+  ])('recognises the bypass %s', (source) => {
+    expect(bypassing(source)).toBe(true);
+  });
+
+  it('is the only way server and app code reaches the state machine', () => {
+    const direct = ['server', 'app'].flatMap((root) =>
+      readdirSync(join(process.cwd(), root), {
+        recursive: true,
+        encoding: 'utf8',
+      })
+        .map((file) => `${root}/${file.replaceAll('\\', '/')}`)
+        .filter((file) => /\.tsx?$/.test(file))
+        .filter((file) => !file.startsWith('server/domain/pipeline/'))
+        .filter((file) => file !== 'server/services/shared/pipeline-release.ts')
+        .filter((file) =>
+          bypassing(readFileSync(join(process.cwd(), file), 'utf8')),
+        ),
+    );
     expect(direct).toEqual([]);
+  });
+});
+
+describe('write entry input [RESCH-01, RESCH-02]', () => {
+  const timed = [
+    'SCHEDULE_TL_INTERVIEW',
+    'INTERVIEW_UPDATE',
+    'REQUEST_RESCHEDULE',
+    'CONFIRM_RESCHEDULE',
+    'COUNTER_PROPOSE',
+    'TL_CONFIRM_COUNTER',
+  ] as const;
+  const stateFor = (action: (typeof timed)[number]) =>
+    state(
+      action === 'SCHEDULE_TL_INTERVIEW' ? 'SUBMITTED_TO_TL' : 'TL_INTERVIEW',
+      {
+        interview:
+          action === 'TL_CONFIRM_COUNTER'
+            ? pendingLead
+            : action === 'CONFIRM_RESCHEDULE' || action === 'COUNTER_PROPOSE'
+              ? pendingRecruiter
+              : interview(),
+      },
+    );
+
+  it('is a compile error to pass a timed action without input', () => {
+    expectTypeOf<Extract<PipelineCall, (typeof timed)[number]>>().toBeNever();
+  });
+
+  it.each(timed)('%s cannot be written without its input', (action) => {
+    expect(plan(stateFor(action), action as PipelineCall, context())).toEqual({
+      ok: false,
+      code: 'INPUT_REQUIRED',
+    });
+    expect(
+      availableActions(stateFor(action), context()).map((item) => item.action),
+    ).toContain(action);
+  });
+
+  it('refuses an empty slot list', () => {
+    expect(outcome('REQUEST_RESCHEDULE', {}, before, { slotsAt: [] })).toBe(
+      'INPUT_REQUIRED',
+    );
+  });
+
+  it('refuses when any slot is past', () => {
+    expect(
+      outcome('REQUEST_RESCHEDULE', {}, before, {
+        slotsAt: [at(86_400_000), before],
+      }),
+    ).toBe('TIME_IN_PAST');
   });
 });
 
