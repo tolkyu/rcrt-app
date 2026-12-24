@@ -33,6 +33,7 @@ type Pipeline = Pick<
   | 'teamLeadName'
   | 'verticalId'
   | 'meetLinkStored'
+  | 'candidateNoShows'
   | 'decidedAt'
 >;
 
@@ -95,6 +96,7 @@ function machineOf(
     ],
     [app.can.interviewReject, 'application.interview.reject'],
     [app.can.moveTlInterview, 'application.move.tl_interview'],
+    [app.can.interviewManage, 'application.interview.manage'],
     [app.canWithdraw, 'application.withdraw'],
   ];
   const ownerMoves = [
@@ -177,6 +179,9 @@ export function presentPipeline(
     teamLeadName: app.teamLeadName,
     verticalId: app.verticalId,
     ...(app.screeningAt === null ? {} : { screeningAt: app.screeningAt }),
+    ...(app.candidateNoShows === null
+      ? {}
+      : { candidateNoShows: app.candidateNoShows }),
     ...(readsScreening(ctx.auth, app.maxStageReached)
       ? { screening: screeningOf(app) }
       : {}),

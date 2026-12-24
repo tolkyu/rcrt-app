@@ -88,6 +88,15 @@ export interface TransitionDetails {
   readonly comment?: string;
 }
 
+export interface InPlaceAudit {
+  readonly action:
+    | 'application.tl_accepted'
+    | 'application.interview_updated'
+    | 'application.interview_details_updated'
+    | 'application.no_show';
+  readonly changeKind?: 'interview_changed';
+}
+
 export interface TransitionDefinition<
   B extends { readonly expectedVersion: number },
   P extends TransitionPreparation,
@@ -107,7 +116,7 @@ export interface TransitionDefinition<
     auth: AuthContext,
     locked: LockedApplication,
   ) => ReadonlySet<PipelinePermission>;
-  readonly inPlaceAudit?: { readonly action: 'application.tl_accepted' };
+  readonly inPlaceAudit?: InPlaceAudit | ((prepared: P) => InPlaceAudit);
   readonly body: B;
   readonly prepare: (
     tx: DbExecutor,
@@ -310,7 +319,9 @@ export async function applyTransition<
     await definition.afterWrite?.(tx, ctx, step);
     const audit = stageChanged
       ? ({ action: 'application.stage_changed' } as const)
-      : definition.inPlaceAudit;
+      : typeof definition.inPlaceAudit === 'function'
+        ? definition.inPlaceAudit(prepared)
+        : definition.inPlaceAudit;
     if (!audit) throw new Error('IN_PLACE_TRANSITION_WITHOUT_AUDIT');
     await writeAudit(tx, ctx, {
       action: audit.action,
@@ -323,7 +334,7 @@ export async function applyTransition<
     await emitChange(tx, ctx, {
       entityType: 'application',
       entityId: locked.id,
-      kind: 'stage_changed',
+      kind: ('changeKind' in audit && audit.changeKind) || 'stage_changed',
       topic: { verticalId: locked.verticalId },
     });
     return toApplicationDto(applied);

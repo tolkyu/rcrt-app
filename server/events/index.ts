@@ -91,6 +91,7 @@ const PIPELINE_EVENT_PAYLOADS = {
         kind: z.literal('TL_INTERVIEW'),
         interviewId: id,
         scheduledAt: instant,
+        ...addressed,
       })
       .strict(),
   ]),
@@ -101,6 +102,7 @@ const PIPELINE_EVENT_PAYLOADS = {
       scheduledAt: instant,
       linkChanged: z.boolean(),
       durationMinutes: z.number().int().positive().nullable(),
+      ...addressed,
     })
     .strict(),
   'interview.result_recorded': interviewRef

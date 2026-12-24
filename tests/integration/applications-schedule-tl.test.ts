@@ -282,6 +282,7 @@ describe('schedule the Team Lead interview once released [PIPE-08, RESCH-01]', (
               kind: 'TL_INTERVIEW',
               interviewId: row!.id,
               scheduledAt: '2027-03-01T10:00:00.000Z',
+              recipientUserIds: [s.teamLead.id],
             },
           ],
         ]);
