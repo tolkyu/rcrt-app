@@ -7,6 +7,7 @@ import { migrateDatabase } from '../../server/db/migrate';
 import { seedDemoCandidates } from '../../server/db/seed/candidates';
 import { seedDemo } from '../../server/db/seed/index';
 import { seedDemoVacancies } from '../../server/db/seed/vacancies';
+import { ROUTING_ROLLBACK } from '../support/routing-rollback';
 import { createTemporaryDatabase } from './temporary-database';
 
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
@@ -27,6 +28,8 @@ const APPLICATION_UPDATE_COLUMNS = [
   'handover_due_at',
   'handover_at',
   'submitted_at',
+  'routed',
+  'handover_offer',
 ];
 const ROLLBACK = [
   'DROP TABLE app.reschedule_request, app.notification_delivery',
@@ -417,7 +420,7 @@ describe('grants and row-level security [VIS-01, DG-17]', () => {
     const names = rows.map((r) => r.name as string);
     expect(names).toEqual(expect.arrayContaining(APPLICATION_UPDATE_COLUMNS));
     for (const column of [
-      'routed',
+      'routed_from_application_id',
       'source_type',
       'vertical_id',
       'created_at',
@@ -426,7 +429,7 @@ describe('grants and row-level security [VIS-01, DG-17]', () => {
       expect(names, column).not.toContain(column);
     await expect(
       db.runtime.begin((tx) =>
-        tx.unsafe(`update app.application set routed = false`),
+        tx.unsafe(`update app.application set source_type = source_type`),
       ),
     ).rejects.toMatchObject({ code: '42501' });
   });
@@ -668,6 +671,7 @@ describe('reversibility of migration 0035', () => {
 
     await db.admin.begin(async (tx) => {
       await tx.unsafe('set local role app_migrator');
+      for (const statement of ROUTING_ROLLBACK) await tx.unsafe(statement);
       await tx.unsafe('drop index app.application_tl_recorded_idx');
       await tx.unsafe('alter table app.application drop column tl_decided_for');
       await tx.unsafe(

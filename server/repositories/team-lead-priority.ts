@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { DbExecutor } from '../db';
 import {
@@ -8,7 +8,10 @@ import {
   userRole,
   vertical,
 } from '../db/schema';
-import { eligibleTeamLeadSql } from './team-lead-eligibility';
+import {
+  eligibleTeamLeadSql,
+  holdsEligibleTeamLeadSql,
+} from './team-lead-eligibility';
 
 /** Tabs follow Ukrainian alphabetical order, like every other vertical list the Admin sees. */
 export function listVerticalsByName(db: DbExecutor) {
@@ -42,11 +45,6 @@ const listRowSchema = z.object({
   ),
   pendingInvites: z.number().int(),
 });
-
-const isEligible = (userId: SQL, verticalId: SQL) => sql`exists (
-  select 1 from ${userRole} er join ${appUser} eu on eu.id = er.user_id
-  where er.user_id = ${userId} and er.vertical_id = ${verticalId} and ${eligibleTeamLeadSql('er', 'eu')}
-)`;
 
 const assignableRowSchema = z.object({
   items: z.array(
@@ -126,7 +124,7 @@ export async function lockTeamLeadEligibility(
     order by u.id for no key update of u
   `);
   const rows = await db.execute(sql`
-    select u.id, ${isEligible(sql`u.id`, sql`${verticalId}::uuid`)} as eligible
+    select u.id, ${holdsEligibleTeamLeadSql(sql`u.id`, sql`${verticalId}::uuid`)} as eligible
     from ${appUser} u
     where u.id in (${sql.join(
       userIds.map((id) => sql`${id}::uuid`),

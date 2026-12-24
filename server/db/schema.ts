@@ -754,6 +754,7 @@ export const vacancy = app
         onDelete: 'restrict',
       }),
       deleteReason: text('delete_reason'),
+      tlPriorityOverride: smallint('tl_priority_override'),
       version: version(),
       ...timestamps(),
     },
@@ -823,6 +824,14 @@ export const vacancy = app
         sql`(${t.deletedAt} IS NULL) = (${t.deletedBy} IS NULL) AND (${t.deletedAt} IS NULL OR length(trim(coalesce(${t.deleteReason}, ''))) > 0)`,
       ),
       check('vacancy_version_chk', sql`${t.version} > 0`),
+      check(
+        'vacancy_tl_priority_override_chk',
+        sql`${t.tlPriorityOverride} BETWEEN 0 AND 99`,
+      ),
+      check(
+        'vacancy_tl_priority_override_lead_chk',
+        sql`${t.tlPriorityOverride} IS NULL OR ${t.teamLeadId} IS NOT NULL`,
+      ),
       index('vacancy_vertical_list_idx')
         .on(t.verticalId, t.publicNo.desc())
         .where(sql`${t.deletedAt} IS NULL`),
@@ -1226,6 +1235,9 @@ export const application = app
         (): AnyPgColumn => application.id,
         { onDelete: 'restrict' },
       ),
+      handoverOffer: text('handover_offer', {
+        enum: ['SUGGEST', 'PICK', 'PICK_HEAD'],
+      }),
       reactivatedFromApplicationId: uuid(
         'reactivated_from_application_id',
       ).references((): AnyPgColumn => application.id, { onDelete: 'restrict' }),
@@ -1298,6 +1310,14 @@ export const application = app
         sql`${t.handoverAt} IS NULL OR ${t.handoverDueAt} IS NOT NULL`,
       ),
       check(
+        'application_routed_handover_chk',
+        sql`NOT ${t.routed} OR ${t.handoverAt} IS NOT NULL`,
+      ),
+      check(
+        'application_handover_offer_chk',
+        sql`${t.handoverOffer} IS NULL OR (${t.handoverOffer} IN ('SUGGEST','PICK','PICK_HEAD') AND ${t.stage} = 'REJECTED' AND ${t.handoverAt} IS NOT NULL AND NOT ${t.routed})`,
+      ),
+      check(
         'application_tl_remind_chk',
         sql`(${t.tlRemindOn} IS NULL) = (${t.tlEscalateOn} IS NULL) AND (${t.tlRemindOn} IS NULL OR ${t.tlEscalateOn} > ${t.tlRemindOn})`,
       ),
@@ -1346,6 +1366,15 @@ export const application = app
         .where(
           sql`${t.deletedAt} IS NULL AND ${t.tlDecidedBy} <> ${t.teamLeadId}`,
         ),
+      uniqueIndex('application_routed_from_uq')
+        .on(t.routedFromApplicationId)
+        .where(sql`${t.routedFromApplicationId} IS NOT NULL`),
+      index('application_tl_rejection_idx')
+        .on(t.candidateId, t.positionId)
+        .where(sql`${t.tlRejectedAt} IS NOT NULL`),
+      index('application_handover_offer_idx')
+        .on(t.ownerId, t.closedAt)
+        .where(sql`${t.handoverOffer} IS NOT NULL AND ${t.deletedAt} IS NULL`),
       index('application_handover_due_idx')
         .on(t.handoverDueAt)
         .where(sql`${t.handoverAt} IS NULL AND ${t.handoverDueAt} IS NOT NULL`),
