@@ -65,3 +65,23 @@ export async function findHandedOverPayload(
     .limit(1);
   return row?.payload ?? null;
 }
+
+export async function listActiveHeadRecruiters(
+  db: DbExecutor,
+  verticalId: string,
+): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ id: appUser.id })
+    .from(appUser)
+    .innerJoin(userRole, eq(userRole.userId, appUser.id))
+    .where(
+      and(
+        eq(userRole.role, 'HEAD_RECRUITER'),
+        eq(userRole.verticalId, verticalId),
+        eq(appUser.isActive, true),
+        isNotNull(appUser.activatedAt),
+      ),
+    )
+    .orderBy(appUser.id);
+  return rows.map((row) => row.id);
+}

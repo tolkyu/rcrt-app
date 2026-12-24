@@ -94,7 +94,9 @@ export interface InPlaceAudit {
     | 'application.tl_accepted'
     | 'application.interview_updated'
     | 'application.interview_details_updated'
-    | 'application.no_show';
+    | 'application.no_show'
+    | 'application.reschedule_requested'
+    | 'application.reschedule_answered';
   readonly changeKind?: 'interview_changed';
 }
 
@@ -112,6 +114,7 @@ export interface TransitionDefinition<
   readonly via: (typeof STAGE_CHANGE_VIA)[number] | null;
   readonly canUndoClose?: (grants: ReadonlySet<PipelinePermission>) => boolean;
   readonly recomputesMaxStage?: boolean;
+  readonly pastTimePath?: 'body.slots';
   readonly writeWhere?: (auth: AuthContext) => SQL;
   readonly grants?: (
     auth: AuthContext,
@@ -133,13 +136,14 @@ export interface TransitionDefinition<
   ) => Promise<void>;
 }
 
-function refuse(code: Extract<TransitionPlan, { ok: false }>['code']): never {
+function refuse(
+  code: Extract<TransitionPlan, { ok: false }>['code'],
+  pastTimePath = 'body.scheduledAt',
+): never {
   if (code === 'FORBIDDEN') throw new ForbiddenError();
   if (code === 'INVALID_TRANSITION') throw new InvalidTransitionError(code);
   if (code === 'TIME_IN_PAST')
-    throw new ValidationError([
-      { path: 'body.scheduledAt', code: 'time_in_past' },
-    ]);
+    throw new ValidationError([{ path: pastTimePath, code: 'time_in_past' }]);
   throw new ConflictError(code);
 }
 
@@ -259,7 +263,7 @@ export async function applyTransition<
       },
       definition.body.expectedVersion,
     );
-    if (!planned.ok) refuse(planned.code);
+    if (!planned.ok) refuse(planned.code, definition.pastTimePath);
     const to = planned.to;
     const step: TransitionStep<P> = {
       locked,
