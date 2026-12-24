@@ -96,4 +96,6 @@ export const MATRIX = `
 094 | position.read | G | V | V | V | V | V | 404
 095 | application.tl_decision.on_behalf | G | V | own | 403 | 403 | 403 | 404
 096 | application.reject.undo | G | V | 403 | 403 | 403 | 403 | 404
+097 | user.invite.recruiter | G | V | 404 | 404 | 404 | 404 | 404
+098 | user.invite.hr | G | 404 | 404 | V | 404 | 404 | 404
 `;
