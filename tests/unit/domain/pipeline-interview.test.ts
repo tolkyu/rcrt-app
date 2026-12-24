@@ -395,11 +395,11 @@ describe('vacancy status [PIPE-10, D200]', () => {
     expect(
       statuses.map((status) => Object.values(vacancyPolicy(status))),
     ).toEqual([
-      [true, true, true, true],
-      [false, true, true, false],
-      [false, false, false, false],
-      [false, true, true, true],
-      [false, false, false, false],
+      [true, true, true],
+      [false, true, true],
+      [false, false, false],
+      [false, true, true],
+      [false, false, false],
     ]);
   });
 

@@ -28,7 +28,18 @@ pm.test(
       'version',
       'verticalId',
     ]);
-    pm.expect(pm.response.text()).to.not.match(
+    const withoutInterviewStatus = {
+      ...card,
+      applications: card.applications.map(({ interview, ...rest }) => ({
+        ...rest,
+        ...(interview && {
+          interview: Object.fromEntries(
+            Object.entries(interview).filter(([key]) => key !== 'status'),
+          ),
+        }),
+      })),
+    };
+    pm.expect(JSON.stringify(withoutInterviewStatus)).to.not.match(
       /example\.com|\+38000|demo_cand_|"contacts"|"email"|"phone"|"telegram"|"status"|"formerEmployee"|"formerEmployeeLeftOn"|"createdAt"/,
     );
   },

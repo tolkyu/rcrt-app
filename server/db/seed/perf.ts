@@ -381,7 +381,6 @@ function candidateBundle(i: number, org: Organisation, next: () => number) {
     applications,
     ...interviewFollowUps({
       seedIndex: i,
-      candidateId: id,
       requestedBy: (applicationId) =>
         applications.find((a) => a.id === applicationId)?.teamLeadId,
       interviews,
@@ -439,11 +438,6 @@ export async function seedPerf(
         const requests = bundles.flatMap((b) => b.requests);
         if (requests.length)
           await tx.insert(schema.rescheduleRequest).values(requests);
-        const deliveries = bundles.flatMap((b) => b.deliveries);
-        for (let from = 0; from < deliveries.length; from += 1_000)
-          await tx
-            .insert(schema.notificationDelivery)
-            .values(deliveries.slice(from, from + 1_000));
         const events = bundles.flatMap((b) => b.events);
         if (events.length) await tx.insert(schema.entityEvent).values(events);
         for (const {
@@ -463,7 +457,7 @@ export async function seedPerf(
       await recountStageCounts(tx);
     });
     await client`vacuum (analyze) app.vertical, app.app_user, app.user_role, app.position, app.vacancy,
-      app.vacancy_recruiter, app.candidate, app.application, app.interview, app.reschedule_request, app.notification_delivery,
+      app.vacancy_recruiter, app.candidate, app.application, app.interview, app.reschedule_request,
       app.candidate_vertical_transfer, app.entity_event`;
   } finally {
     await client.end();

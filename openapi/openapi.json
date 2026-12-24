@@ -55,147 +55,6 @@
         "required": ["type", "status", "code", "requestId"],
         "description": "RFC 9457 problem details; `code` is a stable error code."
       },
-      "CandidateEmailList": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/CandidateEmail" }
-          }
-        },
-        "required": ["items"],
-        "additionalProperties": false
-      },
-      "CandidateEmail": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "interviewId": { "type": "string", "format": "uuid" },
-          "type": {
-            "type": "string",
-            "enum": [
-              "SCREENING_INVITE",
-              "SCREENING_CHANGED",
-              "SCREENING_LINK_CHANGED",
-              "TL_INVITE",
-              "TL_CHANGED",
-              "TL_LINK_CHANGED",
-              "TL_REMINDER_24H",
-              "TL_REMINDER_1H"
-            ]
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "QUEUED",
-              "SENT",
-              "DELIVERED",
-              "SENT_MANUALLY",
-              "UNCERTAIN",
-              "FAILED",
-              "BOUNCED",
-              "SKIPPED",
-              "MANUAL_REQUIRED",
-              "CANCELLED"
-            ]
-          },
-          "reason": {
-            "type": ["string", "null"],
-            "enum": [
-              "NOT_CONFIGURED",
-              "NO_EMAIL",
-              "NO_CONSENT",
-              "RECRUITER_INACTIVE",
-              "VACANCY_ON_HOLD",
-              "VACANCY_NOT_OPEN",
-              "STALE",
-              "EXPIRED",
-              "GONE",
-              null
-            ]
-          },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "sentAt": { "type": ["string", "null"], "format": "date-time" },
-          "manualSentOn": { "type": ["string", "null"], "format": "date" },
-          "manualBy": {
-            "type": ["object", "null"],
-            "properties": {
-              "id": { "type": "string", "format": "uuid" },
-              "fullName": { "type": "string" }
-            },
-            "required": ["id", "fullName"],
-            "additionalProperties": false
-          },
-          "canResend": { "type": "boolean" },
-          "resendBlockedBy": {
-            "type": ["string", "null"],
-            "enum": [
-              "NOT_CONFIGURED",
-              "NO_EMAIL",
-              "NO_CONSENT",
-              "RECRUITER_INACTIVE",
-              "VACANCY_ON_HOLD",
-              "VACANCY_NOT_OPEN",
-              "STALE",
-              "EXPIRED",
-              "GONE",
-              null
-            ]
-          },
-          "canMarkSent": { "type": "boolean" },
-          "markSentFrom": { "type": ["string", "null"], "format": "date" }
-        },
-        "required": [
-          "id",
-          "interviewId",
-          "type",
-          "state",
-          "reason",
-          "createdAt",
-          "sentAt",
-          "manualSentOn",
-          "manualBy",
-          "canResend",
-          "resendBlockedBy",
-          "canMarkSent",
-          "markSentFrom"
-        ],
-        "additionalProperties": false
-      },
-      "MarkCandidateEmailSent": {
-        "type": "object",
-        "properties": {
-          "expectedVersion": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
-          },
-          "sentOn": { "type": "string", "format": "date" }
-        },
-        "required": ["expectedVersion", "sentOn"],
-        "additionalProperties": false
-      },
-      "ResendCandidateEmail": {
-        "type": "object",
-        "properties": {
-          "expectedVersion": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
-          }
-        },
-        "required": ["expectedVersion"],
-        "additionalProperties": false
-      },
-      "CandidateEmailText": {
-        "type": "object",
-        "properties": {
-          "subject": { "type": ["string", "null"] },
-          "body": { "type": "string" }
-        },
-        "required": ["subject", "body"],
-        "additionalProperties": false
-      },
       "MoveApplicationBack": {
         "type": "object",
         "properties": {
@@ -307,7 +166,7 @@
           "vacancyWarning": {
             "type": "string",
             "enum": ["ON_HOLD", "CANCELLED"],
-            "description": "The vacancy of an active application is on hold or cancelled; omitted otherwise. No letters go to the candidate then."
+            "description": "The vacancy of an active application is on hold or cancelled; omitted otherwise."
           },
           "screeningAt": {
             "type": ["string", "null"],
@@ -1475,7 +1334,7 @@
           "vacancyWarning": {
             "type": "string",
             "enum": ["ON_HOLD", "CANCELLED"],
-            "description": "The vacancy of an active application is on hold or cancelled; omitted otherwise. No letters go to the candidate then."
+            "description": "The vacancy of an active application is on hold or cancelled; omitted otherwise."
           },
           "screeningAt": {
             "type": ["string", "null"],
@@ -2007,45 +1866,6 @@
                 "description": "`null` for the system."
               },
               "applicationId": { "type": ["string", "null"], "format": "uuid" },
-              "type": { "type": "string", "enum": ["candidate_email.sent"] },
-              "data": {
-                "type": "object",
-                "properties": {
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "SCREENING_INVITE",
-                      "SCREENING_CHANGED",
-                      "SCREENING_LINK_CHANGED",
-                      "TL_INVITE",
-                      "TL_CHANGED",
-                      "TL_LINK_CHANGED",
-                      "TL_REMINDER_24H",
-                      "TL_REMINDER_1H"
-                    ]
-                  }
-                },
-                "required": ["type"]
-              }
-            },
-            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
-              "occurredAt": { "type": "string", "format": "date-time" },
-              "actor": {
-                "type": ["object", "null"],
-                "properties": {
-                  "id": { "type": "string", "format": "uuid" },
-                  "fullName": { "type": "string" },
-                  "isActive": { "type": "boolean" }
-                },
-                "required": ["id", "fullName", "isActive"],
-                "description": "`null` for the system."
-              },
-              "applicationId": { "type": ["string", "null"], "format": "uuid" },
               "type": { "type": "string", "enum": ["application.tl_accepted"] },
               "data": {
                 "type": "object",
@@ -2249,9 +2069,7 @@
                   "application.handed_over",
                   "application.handover_revoked",
                   "interview.reschedule_requested",
-                  "interview.reschedule_escalated",
-                  "candidate_email.failed",
-                  "candidate_email.sent_manually"
+                  "interview.reschedule_escalated"
                 ]
               }
             },
@@ -6167,7 +5985,7 @@
     "/applications/{applicationId}/cancellation-text": {
       "get": {
         "operationId": "getCancellationText",
-        "summary": "Ready text after a cancelled Team Lead interview whose time is still ahead, else `text: null` (PIPE-05, D202), for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. Never cached. 403 for Team Lead, Head HR, HR and a reader without write scope; 404 for Finance and for an application the caller cannot read",
+        "summary": "Ready text after a cancelled Team Lead interview whose time is still ahead, else `text: null` (D202, D209), for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. Never cached. 403 for Team Lead, Head HR, HR and a reader without write scope; 404 for Finance and for an application the caller cannot read",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -6183,392 +6001,6 @@
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/CancellationText" }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthenticated, session expired, user deactivated or MFA required",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found or out of scope",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected error",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/applications/{applicationId}/candidate-emails/{deliveryId}/mark-sent": {
-      "post": {
-        "operationId": "markCandidateEmailSent",
-        "summary": "Mark the latest letter of the open interview as sent by hand (PIPE-05, D200), for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. Only a `MANUAL_REQUIRED` or `FAILED` letter, before the start; `sentOn` from the Kyiv day of the letter to today. 409 `STALE_STATE`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. 403 for Team Lead, Head HR, HR and a reader without write scope; 404 for Finance and for an application the caller cannot read",
-        "tags": ["Applications"],
-        "parameters": [
-          {
-            "schema": { "type": "string", "format": "uuid" },
-            "required": true,
-            "name": "applicationId",
-            "in": "path"
-          },
-          {
-            "schema": { "type": "string", "format": "uuid" },
-            "required": true,
-            "name": "deliveryId",
-            "in": "path"
-          },
-          {
-            "schema": { "type": "string", "enum": ["1"] },
-            "required": true,
-            "name": "X-CSRF-Protection",
-            "in": "header"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9_-]{16,64}$",
-              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
-            },
-            "required": true,
-            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
-            "name": "Idempotency-Key",
-            "in": "header"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MarkCandidateEmailSent"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/CandidateEmailList" }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthenticated, session expired, user deactivated or MFA required",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found or out of scope",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "413": {
-            "description": "Request body exceeds 1 MiB",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected error",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/applications/{applicationId}/candidate-emails/{deliveryId}/resend": {
-      "post": {
-        "operationId": "resendCandidateEmail",
-        "summary": "Queue the latest letter of the open interview again (PIPE-05, D200), for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. Only a `FAILED`, `SKIPPED` or `MANUAL_REQUIRED` letter. 409 `STALE_STATE`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `LETTER_NOT_SENDABLE` with `details.reason`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. 403 for Team Lead, Head HR, HR and a reader without write scope; 404 for Finance and for an application the caller cannot read",
-        "tags": ["Applications"],
-        "parameters": [
-          {
-            "schema": { "type": "string", "format": "uuid" },
-            "required": true,
-            "name": "applicationId",
-            "in": "path"
-          },
-          {
-            "schema": { "type": "string", "format": "uuid" },
-            "required": true,
-            "name": "deliveryId",
-            "in": "path"
-          },
-          {
-            "schema": { "type": "string", "enum": ["1"] },
-            "required": true,
-            "name": "X-CSRF-Protection",
-            "in": "header"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9_-]{16,64}$",
-              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
-            },
-            "required": true,
-            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
-            "name": "Idempotency-Key",
-            "in": "header"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": { "$ref": "#/components/schemas/ResendCandidateEmail" }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/CandidateEmailList" }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthenticated, session expired, user deactivated or MFA required",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found or out of scope",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "413": {
-            "description": "Request body exceeds 1 MiB",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected error",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/applications/{applicationId}/candidate-emails/{deliveryId}/text": {
-      "get": {
-        "operationId": "getCandidateEmailText",
-        "summary": "Ready text of a letter to send by hand (PIPE-05, D200), for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. Holds the candidate name, the time and the meeting link; never cached. 409 `STALE_STATE` when the letter cannot be marked. 403 for Team Lead, Head HR, HR and a reader without write scope; 404 for Finance and for an application the caller cannot read",
-        "tags": ["Applications"],
-        "parameters": [
-          {
-            "schema": { "type": "string", "format": "uuid" },
-            "required": true,
-            "name": "applicationId",
-            "in": "path"
-          },
-          {
-            "schema": { "type": "string", "format": "uuid" },
-            "required": true,
-            "name": "deliveryId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/CandidateEmailText" }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthenticated, session expired, user deactivated or MFA required",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found or out of scope",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected error",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/applications/{applicationId}/candidate-emails": {
-      "get": {
-        "operationId": "listCandidateEmails",
-        "summary": "Candidate letters of the application, newest first (PIPE-05, D200), for Admin, Head Recruiter of the vertical and the Recruiter who owns the application; a sourcer reads them without actions. `UNCERTAIN` means the provider result is unknown. 403 for Team Lead, Head HR, HR and a reader without write scope; 404 for Finance and for an application the caller cannot read",
-        "tags": ["Applications"],
-        "parameters": [
-          {
-            "schema": { "type": "string", "format": "uuid" },
-            "required": true,
-            "name": "applicationId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/CandidateEmailList" }
               }
             }
           },
@@ -11165,10 +10597,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated known action codes (maximum 46 before deduplication), ORed together. Cannot be combined with `action`."
+              "description": "Comma-separated known action codes (maximum 44 before deduplication), ORed together. Cannot be combined with `action`."
             },
             "required": false,
-            "description": "Comma-separated known action codes (maximum 46 before deduplication), ORed together. Cannot be combined with `action`.",
+            "description": "Comma-separated known action codes (maximum 44 before deduplication), ORed together. Cannot be combined with `action`.",
             "name": "actions",
             "in": "query"
           },

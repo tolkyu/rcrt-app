@@ -1,6 +1,6 @@
 import { applicationIdParamsSchema } from '@/lib/schemas/application';
-import { cancellationTextSchema } from '@/lib/schemas/candidate-email';
-import { getCancellationText } from '@/server/services/candidate-email';
+import { cancellationTextSchema } from '@/lib/schemas/cancellation-text';
+import { getCancellationText } from '@/server/services/cancellation-text';
 import { hasAnyGrant } from '@/server/authz/can';
 import { defineRoute } from '@/server/http/route';
 
@@ -13,7 +13,7 @@ export const GET = defineRoute(
     permission: 'application.read',
     hideUnless: (auth) => hasAnyGrant(auth, 'application.read'),
     summary:
-      'Ready text after a cancelled Team Lead interview whose time is still ahead, else `text: null` (PIPE-05, D202), for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. Never cached. 403 for Team Lead, Head HR, HR and a reader without write scope; 404 for Finance and for an application the caller cannot read',
+      'Ready text after a cancelled Team Lead interview whose time is still ahead, else `text: null` (D202, D209), for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. Never cached. 403 for Team Lead, Head HR, HR and a reader without write scope; 404 for Finance and for an application the caller cannot read',
     tags: ['Applications'],
     params: applicationIdParamsSchema,
     response: cancellationTextSchema,

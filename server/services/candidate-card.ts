@@ -8,7 +8,6 @@ import {
 import { STAGE_CHANGE_VIA, UNDO_WINDOWS } from '../../lib/application-actions';
 import { APPLICATION_STAGES } from '../../lib/candidate-options';
 import {
-  CANDIDATE_EMAIL_TYPES,
   INTERVIEW_KINDS,
   INTERVIEW_RESULTS,
 } from '../../lib/interview-options';
@@ -243,7 +242,6 @@ const rescheduleAnswer = z.object({
   outcome: z.enum(SHOWN_RESCHEDULE_OUTCOMES),
 });
 const noShow = z.object({ who: z.enum(['CANDIDATE', 'TL']) });
-const sentEmail = z.object({ type: z.enum(CANDIDATE_EMAIL_TYPES) });
 const tlAccepted = z.object({ onBehalf: z.boolean() });
 const updated = z.object({
   fields: z.array(z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)).max(30),
@@ -325,8 +323,6 @@ function presentEvent(
       return { ...base, type, ...payloadData(rescheduleAnswer, row) };
     case 'interview.no_show':
       return { ...base, type, ...payloadData(noShow, row) };
-    case 'candidate_email.sent':
-      return { ...base, type, ...payloadData(sentEmail, row) };
     case 'application.tl_accepted':
       return { ...base, type, ...payloadData(tlAccepted, row) };
     case 'application.team_lead_changed':
@@ -364,8 +360,6 @@ function presentEvent(
     case 'application.handover_revoked':
     case 'interview.reschedule_requested':
     case 'interview.reschedule_escalated':
-    case 'candidate_email.failed':
-    case 'candidate_email.sent_manually':
       return { ...base, type };
     default: {
       const unreachable: never = type;

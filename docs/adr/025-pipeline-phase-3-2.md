@@ -3,6 +3,7 @@
 - Status: Accepted (owner approved Q-222…Q-240 and the start of the build on 2026-12-23; recorded as D200; Q-241…Q-247 and the follow-ups approved the same day, D202)
 - Date: 2026-12-23
 - PRD: PIPE-01/02/04..08, RESCH-01..05, VIS-01..03, HIST-01..03, UI-01/04, PERF-02..05; D7, D177–D179, D182, D186, D187, D193, D196, D200, D202.
+- **Replaced by D209 (2026-12-24):** the app sends no letters to candidates. §7 (except the cancellation text and the staff calendar file), the letter rows of §14 and §15 (E1a, E1b, E2a, E2b, E2c, W1, U2) and every other mention of candidate letters or reminders are history. The table `notification_delivery` stays; nothing writes to it.
 - Builds on: ADR-002, 003, 004, 007, 024. Stories: `docs/stories/phase-3-2.md`. Copy: D200, D202. UX: `docs/ux/phase-3-2-interview.md`, `docs/ux/wireframes/calendar.md`.
 - Docs to align during the build: `pipeline-state-machine.md`, `erd.md`, `authz-matrix.md`, `architecture.md`, ADR-004.
 
@@ -240,6 +241,8 @@ Calendar fields (C1a). Rows come only from `applicationReadWhere` (candidate not
 - A move back from POLYGRAPH lowers `max_stage_reached` to 4, so HR and Head HR lose read access; the card leaves to the list.
 
 ## 7. Candidate emails
+
+> Replaced by D209. The letter code is removed.
 
 ### 7.1 Which email
 
