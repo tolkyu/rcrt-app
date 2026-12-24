@@ -104,6 +104,22 @@ export const acceptByTeamLead = (
     },
   });
 
+export const teamLeadRejectionColumns = (
+  locked: Pick<LockedApplication, 'stage'>,
+  rejection: {
+    readonly reasonCode: string;
+    readonly actorId: string;
+    readonly now: Date;
+  },
+) => ({
+  closedFromStage: activeStageOf(locked.stage),
+  closedAt: rejection.now,
+  closedBy: rejection.actorId,
+  closedReasonCode: rejection.reasonCode,
+  tlRejectedAt: rejection.now,
+  handoverDueAt: new Date(rejection.now.getTime() + HANDOVER_WINDOW_MS),
+});
+
 export const declineByTeamLead = (
   ctx: RequestContext,
   applicationId: string,
@@ -134,15 +150,14 @@ export const declineByTeamLead = (
       return { state: {} };
     },
     columns: ({ locked, now }) => ({
-      closedFromStage: activeStageOf(locked.stage),
-      closedAt: now,
-      closedBy: ctx.auth.userId,
-      closedReasonCode: body.reasonCode,
+      ...teamLeadRejectionColumns(locked, {
+        reasonCode: body.reasonCode,
+        actorId: ctx.auth.userId,
+        now,
+      }),
       tlDecidedAt: now,
       tlDecidedBy: ctx.auth.userId,
       tlDecidedFor: locked.teamLeadId,
-      tlRejectedAt: now,
-      handoverDueAt: new Date(now.getTime() + HANDOVER_WINDOW_MS),
     }),
     details: ({ locked }) => ({
       reasonCode: body.reasonCode,

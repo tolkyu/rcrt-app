@@ -27,6 +27,7 @@ export const BOARD_WRITE_PERMISSIONS = [
   'application.move.submitted_to_tl',
   'application.tl_decision',
   'application.tl_decision.on_behalf',
+  'application.move.tl_interview',
   'application.reject.recruiting',
   'application.reject.hr',
   'application.withdraw',

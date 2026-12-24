@@ -33,6 +33,7 @@ import {
   ForbiddenError,
   InvalidTransitionError,
   NotFoundError,
+  ValidationError,
 } from '../http/errors';
 import {
   findReadableApplication,
@@ -88,6 +89,17 @@ export interface TransitionDetails {
   readonly comment?: string;
 }
 
+export interface InPlaceAudit {
+  readonly action:
+    | 'application.tl_accepted'
+    | 'application.interview_updated'
+    | 'application.interview_details_updated'
+    | 'application.no_show'
+    | 'application.reschedule_requested'
+    | 'application.reschedule_answered';
+  readonly changeKind?: 'interview_changed';
+}
+
 export interface TransitionDefinition<
   B extends { readonly expectedVersion: number },
   P extends TransitionPreparation,
@@ -102,12 +114,13 @@ export interface TransitionDefinition<
   readonly via: (typeof STAGE_CHANGE_VIA)[number] | null;
   readonly canUndoClose?: (grants: ReadonlySet<PipelinePermission>) => boolean;
   readonly recomputesMaxStage?: boolean;
+  readonly pastTimePath?: 'body.slots';
   readonly writeWhere?: (auth: AuthContext) => SQL;
   readonly grants?: (
     auth: AuthContext,
     locked: LockedApplication,
   ) => ReadonlySet<PipelinePermission>;
-  readonly inPlaceAudit?: { readonly action: 'application.tl_accepted' };
+  readonly inPlaceAudit?: InPlaceAudit | ((prepared: P) => InPlaceAudit);
   readonly body: B;
   readonly prepare: (
     tx: DbExecutor,
@@ -123,9 +136,14 @@ export interface TransitionDefinition<
   ) => Promise<void>;
 }
 
-function refuse(code: Extract<TransitionPlan, { ok: false }>['code']): never {
+function refuse(
+  code: Extract<TransitionPlan, { ok: false }>['code'],
+  pastTimePath = 'body.scheduledAt',
+): never {
   if (code === 'FORBIDDEN') throw new ForbiddenError();
   if (code === 'INVALID_TRANSITION') throw new InvalidTransitionError(code);
+  if (code === 'TIME_IN_PAST')
+    throw new ValidationError([{ path: pastTimePath, code: 'time_in_past' }]);
   throw new ConflictError(code);
 }
 
@@ -245,7 +263,7 @@ export async function applyTransition<
       },
       definition.body.expectedVersion,
     );
-    if (!planned.ok) refuse(planned.code);
+    if (!planned.ok) refuse(planned.code, definition.pastTimePath);
     const to = planned.to;
     const step: TransitionStep<P> = {
       locked,
@@ -312,7 +330,9 @@ export async function applyTransition<
     await definition.afterWrite?.(tx, ctx, step);
     const audit = stageChanged
       ? ({ action: 'application.stage_changed' } as const)
-      : definition.inPlaceAudit;
+      : typeof definition.inPlaceAudit === 'function'
+        ? definition.inPlaceAudit(prepared)
+        : definition.inPlaceAudit;
     if (!audit) throw new Error('IN_PLACE_TRANSITION_WITHOUT_AUDIT');
     await writeAudit(tx, ctx, {
       action: audit.action,
@@ -325,7 +345,7 @@ export async function applyTransition<
     await emitChange(tx, ctx, {
       entityType: 'application',
       entityId: locked.id,
-      kind: 'stage_changed',
+      kind: ('changeKind' in audit && audit.changeKind) || 'stage_changed',
       topic: { verticalId: locked.verticalId },
     });
     return toApplicationDto(applied);

@@ -15,9 +15,10 @@ import { ConflictError } from '../http/errors';
 import {
   completeScreening,
   findScheduledScreening,
-  insertScreening,
+  insertInterview,
 } from '../repositories/interview';
 import { applyTransition } from './application-transition';
+import { recordInterviewWrite } from './shared/interview-events';
 
 export const startScreening = (
   ctx: RequestContext,
@@ -34,7 +35,8 @@ export const startScreening = (
     prepare: async () => ({ state: {} }),
     columns: () => ({}),
     afterWrite: async (tx, actor, { locked, now }) => {
-      const interviewId = await insertScreening(tx, {
+      const interviewId = await insertInterview(tx, {
+        kind: 'SCREENING',
         applicationId: locked.id,
         scheduledAt: new Date(body.scheduledAt),
         meetUrl: body.meetUrl ?? null,
@@ -43,15 +45,11 @@ export const startScreening = (
         completedAt: null,
         now,
       });
-      await appendEvent(tx, actor, {
-        type: 'interview.scheduled',
-        subjectType: 'application',
-        subjectId: locked.id,
-        verticalId: locked.verticalId,
-        vacancyId: locked.vacancyId,
-        candidateId: locked.candidateId,
-        applicationId: locked.id,
-        payload: { kind: 'SCREENING', interviewId },
+      await recordInterviewWrite(tx, actor, locked, {
+        type: 'scheduled',
+        kind: 'SCREENING',
+        interviewId,
+        scheduledAt: new Date(body.scheduledAt),
       });
     },
   });
@@ -95,7 +93,8 @@ export const submitToTeamLead = (
             meetUrl,
             now,
           })
-        : await insertScreening(tx, {
+        : await insertInterview(tx, {
+            kind: 'SCREENING',
             applicationId: locked.id,
             scheduledAt: now,
             meetUrl,

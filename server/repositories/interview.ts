@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   PENDING_RESCHEDULE_STATUSES,
   type INTERVIEW_KINDS,
+  type INTERVIEW_RESULTS,
 } from '../../lib/interview-options';
 import type { DbExecutor } from '../db';
 import { interview, rescheduleRequest } from '../db/schema';
@@ -24,10 +25,12 @@ export async function findScheduledScreening(
   return row ?? null;
 }
 
-export async function insertScreening(
+export async function insertInterview(
   db: DbExecutor,
   values: {
     readonly applicationId: string;
+    readonly kind: (typeof INTERVIEW_KINDS)[number];
+    readonly durationMinutes?: number;
     readonly scheduledAt: Date;
     readonly meetUrl: string | null;
     readonly interviewerId: string;
@@ -40,7 +43,8 @@ export async function insertScreening(
     .insert(interview)
     .values({
       applicationId: values.applicationId,
-      kind: 'SCREENING',
+      kind: values.kind,
+      durationMinutes: values.durationMinutes,
       status: values.completedAt ? 'COMPLETED' : 'SCHEDULED',
       meetUrl: values.meetUrl,
       scheduledAt: values.scheduledAt,
@@ -138,6 +142,7 @@ export async function reopenCompletedInterview(
       completedAt: null,
       result: null,
       resultRecordedBy: null,
+      resultRecordedFor: null,
       ...(change.interviewerId && change.kind === 'TL_INTERVIEW'
         ? { interviewerId: change.interviewerId }
         : {}),
@@ -174,6 +179,34 @@ export async function restoreCancelledInterview(
         eq(interview.applicationId, change.applicationId),
         eq(interview.status, 'CANCELLED'),
         eq(interview.cancelledAt, change.cancelledAt),
+      ),
+    );
+}
+
+export async function completeTlInterview(
+  db: DbExecutor,
+  change: {
+    readonly id: string;
+    readonly result: (typeof INTERVIEW_RESULTS)[number];
+    readonly recordedBy: string;
+    readonly recordedFor: string | null;
+    readonly now: Date;
+  },
+) {
+  await db
+    .update(interview)
+    .set({
+      status: 'COMPLETED',
+      result: change.result,
+      resultRecordedBy: change.recordedBy,
+      resultRecordedFor: change.recordedFor,
+      completedAt: change.now,
+      updatedAt: change.now,
+    })
+    .where(
+      and(
+        eq(interview.id, change.id),
+        inArray(interview.status, ['SCHEDULED', 'RESCHEDULE_PENDING']),
       ),
     );
 }
