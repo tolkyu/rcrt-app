@@ -3119,6 +3119,70 @@ const groups3 = [
     ],
   },
   {
+    screen: 'Картка кандидата: вікна співбесіди',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '322-recruiter-candidate-interview-started',
+        dir: 'phase-3',
+        heading: 'Співбесіда почалася: результат',
+      },
+      {
+        file: '322-recruiter-candidate-pass-dialog',
+        dir: 'phase-3',
+        heading: 'Вікно «Пройдено»: замалий відгук',
+      },
+      {
+        file: '322-recruiter-candidate-no-show-dialog',
+        dir: 'phase-3',
+        heading: 'Кандидат не зʼявився: підтвердження',
+      },
+      {
+        file: '322-recruiter-candidate-change-screening-dialog',
+        dir: 'phase-3',
+        heading: 'Зміна скринінгу: хибне посилання',
+      },
+      {
+        file: '322-recruiter-candidate-schedule-duration-error',
+        dir: 'phase-3',
+        heading: 'Тривалість поза межами',
+      },
+      {
+        file: '322-recruiter-candidate-interview-on-hold',
+        dir: 'phase-3',
+        heading: 'Вакансія на паузі: «Пройдено» недоступно',
+      },
+      {
+        file: '322-recruiter-candidate-counter-time-dialog',
+        dir: 'phase-3',
+        heading: 'Вікно «Запропонувати інший час»',
+      },
+    ],
+  },
+  {
+    screen: 'Картка кандидата: тімлід на співбесіді',
+    role: 'Тімлід',
+    roles: ['Тімлід'],
+    states: [
+      {
+        file: '322-team-lead-candidate-interview-started',
+        dir: 'phase-3',
+        heading: 'Співбесіда почалася: дії тімліда',
+      },
+      {
+        file: '322-team-lead-candidate-not-pass-dialog',
+        dir: 'phase-3',
+        heading: 'Вікно «Не пройдено»',
+      },
+      {
+        file: '322-team-lead-candidate-request-time-dialog',
+        dir: 'phase-3',
+        heading: 'Інший час: минулий варіант',
+      },
+    ],
+  },
+  {
     screen: 'Головна: мої задачі, межі',
     role: 'Тімлід',
     roles: ['Тімлід'],
