@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import { sessionFile, type E2EUser } from '../support/e2e-session';
 import { withOwner } from '../support/vacancy-request-db';
@@ -55,6 +56,15 @@ async function seed(info: TestInfo, label: string, vacancyId?: string) {
   return { ...item, name };
 }
 
+const backdate = (applicationId: string) =>
+  withOwner(
+    (sql) => sql`
+      update app.interview
+      set scheduled_at = ${STARTED}
+      where application_id = ${applicationId} and kind = 'TL_INTERVIEW'
+        and status in ('SCHEDULED', 'RESCHEDULE_PENDING')`,
+  );
+
 async function scheduled(
   info: TestInfo,
   label: string,
@@ -65,13 +75,7 @@ async function scheduled(
   await advance(RECRUITER, item.applicationId, 'SUBMITTED_TO_TL');
   await acceptAsTeamLead(item.applicationId);
   await scheduleInterview(HEAD, item.applicationId, FUTURE);
-  if (startsAt === 'started')
-    await withOwner(
-      (sql) => sql`
-        update app.interview
-        set scheduled_at = ${STARTED}
-        where application_id = ${item.applicationId} and kind = 'TL_INTERVIEW'`,
-    );
+  if (startsAt === 'started') await backdate(item.applicationId);
   return item;
 }
 
@@ -138,6 +142,11 @@ test.describe('recruiter owner after the start [PIPE-07, PIPE-09, RESCH-05]', ()
     await confirmIn(page, copy.interview.pass).click();
     await expect(toast(page, copy.interview.passed)).toBeVisible();
     await expect(dialogOf(page)).toBeHidden();
+    const line = messages.candidates.history.events.interviewPassedOnBehalf;
+    await expect(page.getByText(line).first()).toBeVisible();
+    await shot(page, info, 'recruiter', 'interview-passed', item, async () => {
+      await page.getByText(copy.interview.feedback, { exact: true }).click();
+    });
   });
 
   test('marks a candidate no-show from the menu', async ({ page }, info) => {
@@ -154,6 +163,62 @@ test.describe('recruiter owner after the start [PIPE-07, PIPE-09, RESCH-05]', ()
     await expect(toast(page, copy.interview.noShowCandidate)).toBeVisible();
     await expect(dialogOf(page)).toBeHidden();
     await expect(button(page, copy.interview.pass)).toHaveCount(0);
+    await expect(status(page)).toHaveText(copy.interview.noShowCandidate);
+    await expect(page.getByText(copy.interview.needsNewTime)).toBeVisible();
+    await shot(page, info, 'recruiter', 'interview-no-show', item);
+
+    await openCard(page, item, item.name);
+    await button(page, copy.interview.changeTime).click();
+    const when = fieldIn(page, copy.schedule.scheduledAt);
+    await expect(when).toHaveValue('');
+    await when.fill('2030-01-20T15:00');
+    await confirmIn(page, copy.interview.changeTime).click();
+    await expect(toast(page, copy.interview.timeChanged)).toBeVisible();
+    await expect(dialogOf(page)).toBeHidden();
+
+    await backdate(item.applicationId);
+    await openCard(page, item, item.name);
+    await pickMenuItem(page, copy.interview.noShowCandidate);
+    await confirmIn(page, copy.interview.noShowCandidate).click();
+    await expect(page.getByText(copy.interview.secondNoShow)).toBeVisible();
+    await checkAccessibility(page, info);
+    await shot(page, info, 'recruiter', 'interview-second-no-show', item);
+    const propose = page
+      .locator('[data-pipeline-status] p')
+      .filter({ hasText: copy.interview.secondNoShow })
+      .locator('..')
+      .getByRole('button', { name: messages.candidates.close.reject });
+    await openCard(page, item, item.name);
+    await propose.click();
+    await expect(dialogOf(page).getByRole('combobox')).toContainText(
+      'Кандидат не виходить на звʼязок',
+    );
+  });
+
+  test('changes the time and refuses a past one', async ({ page }, info) => {
+    const item = await scheduled(info, 'зміна часу', 'future');
+    await start(page, item, planned);
+    await expect(
+      page.getByRole('link', { name: copy.interview.join }),
+    ).toHaveAttribute('href', MEET);
+    await shot(page, info, 'recruiter', 'interview-planned', item);
+    await shot(page, info, 'recruiter', 'change-time-past', item, async () => {
+      await button(page, copy.interview.changeTime).click();
+      await fieldIn(page, copy.schedule.scheduledAt).fill('2020-01-15T15:00');
+      await expect(
+        dialogOf(page).getByText(copy.error.timeInPast),
+      ).toBeVisible();
+    });
+
+    await openCard(page, item, item.name);
+    await button(page, copy.interview.changeTime).click();
+    const confirm = confirmIn(page, copy.interview.changeTime);
+    await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    await fieldIn(page, copy.schedule.duration).fill('60');
+    await checkAccessibility(page, info);
+    await confirm.click();
+    await expect(toast(page, copy.interview.timeChanged)).toBeVisible();
+    await expect(dialogOf(page)).toBeHidden();
   });
 
   test('changes the screening call', async ({ page }, info) => {
@@ -259,7 +324,7 @@ test.describe('Team Lead on the card [PIPE-07, RESCH-01, RESCH-02]', () => {
     await expect(dialogOf(page)).toBeHidden();
   });
 
-  test('asks for another time and the recruiter answers with a counter', async ({
+  test('asks for another time, gets a counter and accepts it', async ({
     page,
   }, info) => {
     const item = await scheduled(info, 'перенесення', 'future');
@@ -293,6 +358,22 @@ test.describe('Team Lead on the card [PIPE-07, RESCH-01, RESCH-02]', () => {
 
     await asUser(page, RECRUITER);
     await openCard(page, item, item.name);
+    await expect(
+      page.getByText(copy.interview.pendingReschedule),
+    ).toBeVisible();
+    await expect(page.getByText('Маю планерку')).toBeVisible();
+    await shot(page, info, 'recruiter', 'request-pending', item);
+    await shot(
+      page,
+      info,
+      'recruiter',
+      'confirm-time-dialog',
+      item,
+      async () => {
+        await button(page, copy.interview.confirmTime).click();
+        await dialogOf(page).getByRole('radio').first().click();
+      },
+    );
     await shot(
       page,
       info,
@@ -312,5 +393,28 @@ test.describe('Team Lead on the card [PIPE-07, RESCH-01, RESCH-02]', () => {
     await confirmIn(page, copy.interview.counterTime).click();
     await expect(toast(page, copy.interview.countered)).toBeVisible();
     await expect(dialogOf(page)).toBeHidden();
+
+    await asUser(page, VASYL);
+    await openCard(page, item, item.name);
+    await shot(
+      page,
+      info,
+      'team-lead',
+      'accept-counter-dialog',
+      item,
+      async () => {
+        await button(page, copy.interview.confirmTime).click();
+      },
+    );
+    await openCard(page, item, item.name);
+    await button(page, copy.interview.confirmTime).click();
+    await dialogOf(page).getByRole('radio').first().click();
+    await checkAccessibility(page, info);
+    await confirmIn(page, copy.interview.confirmTime).click();
+    await expect(toast(page, copy.interview.timeChanged)).toBeVisible();
+    await expect(dialogOf(page)).toBeHidden();
+    await expect(page.getByText(copy.interview.pendingReschedule)).toHaveCount(
+      0,
+    );
   });
 });

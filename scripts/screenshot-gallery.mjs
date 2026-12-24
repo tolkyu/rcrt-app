@@ -3154,6 +3154,41 @@ const groups3 = [
         heading: 'Вакансія на паузі: «Пройдено» недоступно',
       },
       {
+        file: '322-recruiter-candidate-interview-planned',
+        dir: 'phase-3',
+        heading: 'Блок співбесіди: час і посилання',
+      },
+      {
+        file: '322-recruiter-candidate-change-time-past',
+        dir: 'phase-3',
+        heading: 'Зміна часу: минулий час',
+      },
+      {
+        file: '322-recruiter-candidate-interview-passed',
+        dir: 'phase-3',
+        heading: 'Співбесіду пройдено: відгук',
+      },
+      {
+        file: '322-recruiter-candidate-interview-no-show',
+        dir: 'phase-3',
+        heading: 'Потрібно перепризначити',
+      },
+      {
+        file: '322-recruiter-candidate-interview-second-no-show',
+        dir: 'phase-3',
+        heading: 'Друга неявка: пропозиція відмови',
+      },
+      {
+        file: '322-recruiter-candidate-request-pending',
+        dir: 'phase-3',
+        heading: 'Запит на перенесення очікує',
+      },
+      {
+        file: '322-recruiter-candidate-confirm-time-dialog',
+        dir: 'phase-3',
+        heading: 'Вікно «Підтвердити час»',
+      },
+      {
         file: '322-recruiter-candidate-counter-time-dialog',
         dir: 'phase-3',
         heading: 'Вікно «Запропонувати інший час»',
@@ -3174,6 +3209,11 @@ const groups3 = [
         file: '322-team-lead-candidate-not-pass-dialog',
         dir: 'phase-3',
         heading: 'Вікно «Не пройдено»',
+      },
+      {
+        file: '322-team-lead-candidate-accept-counter-dialog',
+        dir: 'phase-3',
+        heading: 'Тімлід підтверджує запропонований час',
       },
       {
         file: '322-team-lead-candidate-request-time-dialog',
