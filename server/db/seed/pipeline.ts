@@ -100,6 +100,7 @@ function teamLeadInterview(input: PipelineSeedInput): Interview | null {
     ),
     result: failed ? 'REJECT' : 'PASS',
     resultRecordedBy: teamLeadId,
+    resultRecordedFor: teamLeadId,
     completedAt: left.at,
     updatedAt: left.at,
   };
