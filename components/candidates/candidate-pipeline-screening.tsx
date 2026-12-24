@@ -14,7 +14,7 @@ export default function CandidatePipelineScreening({
   const t = useTranslations('applications.pipeline.submit');
   return (
     <details data-card-screening="" className="group text-sm break-words">
-      <summary className="focus-visible:ring-ring min-h-15 cursor-pointer list-none rounded-md focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+      <summary className="focus-visible:ring-ring min-h-11 cursor-pointer list-none rounded-md focus-visible:ring-2 focus-visible:outline-none md:min-h-15 [&::-webkit-details-marker]:hidden">
         <span className="text-muted-foreground flex items-center gap-1 text-xs">
           <ChevronRight
             aria-hidden="true"

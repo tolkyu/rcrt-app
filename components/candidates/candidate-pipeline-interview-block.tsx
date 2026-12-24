@@ -178,7 +178,9 @@ export default function CandidatePipelineInterviewBlock({
         />
       )}
       {planned && children && (
-        <div className="flex flex-wrap items-center gap-2">{children}</div>
+        <div className="flex flex-wrap items-center gap-2 empty:hidden">
+          {children}
+        </div>
       )}
       {planned && interview.reschedule && (
         <Request request={interview.reschedule} />

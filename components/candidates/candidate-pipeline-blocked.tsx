@@ -74,6 +74,16 @@ export default function CandidatePipelineBlocked({
     ) : (
       <div key={action} className="flex flex-col gap-1.5">
         <DisabledReason
+          helper={
+            !(
+              application.stage === 'TL_INTERVIEW' &&
+              application.vacancyWarning &&
+              reason !== 'UNDO_WINDOW_EXPIRED' &&
+              ['error.onHold', 'error.notOpen'].includes(
+                blockTextKey(action, reason),
+              )
+            )
+          }
           reason={
             reason === 'UNDO_WINDOW_EXPIRED'
               ? expiredText()
