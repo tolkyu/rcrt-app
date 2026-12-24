@@ -286,7 +286,7 @@ export function CalendarGrid({
     .map((day) => {
       const widest = Math.max(1, ...day.map((block) => block.columns));
       if (single) return `minmax(${Math.max(9, widest * 3)}rem, 1fr)`;
-      return `minmax(${widest > 2 ? 11 : 8}rem, 1fr)`;
+      return `minmax(${widest > 2 ? 10 : 8}rem, 1fr)`;
     })
     .join(' ');
   const height = (last - first) * 60;
