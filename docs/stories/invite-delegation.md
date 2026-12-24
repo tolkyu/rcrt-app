@@ -64,7 +64,7 @@ As a **Head Recruiter** (or **Head HR**) in my vertical, I want to invite a Recr
 - (negative) More than 20 sends (new, resend, again) in 24 h → refused with «E-LIMIT» (G3).
 
 **Data:** full name (2–100), email (normalised, ≤ 254), role@vertical pairs, inviter. **Validation:** role and vertical scope and the right are re-checked at the moment of saving.
-**Notifications:** invitation email with the inviter's name (§4). No staff notification to the Admin.
+**Notifications:** invitation email with the inviter's name (§4). The Admin gets an in-app notification for every such invitation; built in Phase 5, not in these stories (D212).
 **Events:** `user.invited` with the inviter as actor, on the user history and audit. **Statistics:** none.
 **Edge cases:** two inviters, or inviter and Admin, use one email at once → one succeeds, the other gets the duplicate message; Admin switches off during sending → whichever is saved first wins, never an invitation saved after the switch-off; existing person needs one more role or vertical → Admin only (G5).
 

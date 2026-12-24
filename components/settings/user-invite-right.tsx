@@ -108,9 +108,11 @@ export function UserInviteRight({
           disabled={busy}
           aria-labelledby={labelId}
           aria-describedby={hintId}
-          onCheckedChange={(next) =>
-            next ? submit(true) : setConfirming(true)
-          }
+          onCheckedChange={(next) => {
+            if (next) return submit(true);
+            setConfirming(true);
+            void queryClient.invalidateQueries({ queryKey: key, exact: true });
+          }}
         />
       </div>
       <p
