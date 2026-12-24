@@ -596,6 +596,7 @@ Side states: `CANCELLED` (trigger never reached, e.g. probation failed before tr
 | D204 | Part 3.2: three texts and the phone toolbar of the calendar | **Decided by owner 2026-12-23.** (1) Reason of a disabled «Повернути…» on a closed vacancy: «Вакансію закрито. Повернути кандидата не можна.»; forward actions keep their text. (2) Letter with an unknown sending result: «Статус листа невідомий. Уточніть у кандидата перед повторним надсиланням.» (3) Refused resend: «Цей лист уже не можна надіслати. Оновіть сторінку.» (4) The phone calendar keeps «Сьогодні» and the arrow to the next week |
 | D205 | Part 3.1: two texts with the name of the Team Lead | **Decided by owner 2026-12-24.** The name stays in the nominative, so it follows a colon or stands in brackets: (1) «Очікує рішення тімліда: {name}»; (2) «Ви фіксуєте рішення за тімліда ({name}). В історії буде позначка «від імені тімліда».» |
 | D206 | Part 3.2: two screen-reader names in the calendar | **Decided by owner 2026-12-24.** (1) View switch: «Вигляд календаря». (2) Button of hidden events: «Ще 2 події, 24 грудня. Відкрити день». |
+| D207 | Part 3.2: three texts of the interview dialogs | **Decided by owner 2026-12-24.** (1) Duration outside the range: «Вкажіть тривалість від 5 до 480 хвилин.» (2) State line at «Співбесіда» with no planned time and no no-show: «Час співбесіди не призначено». (3) A time that the clock change skips: «Такого часу немає через переведення годинника. Оберіть інший.», under the field. |
 
 ---
 
