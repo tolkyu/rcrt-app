@@ -2307,6 +2307,7 @@
         "interviewFailedOnBehalf": "Співбесіду не пройдено від імені тімліда",
         "rescheduleRequested": "Запит на перенесення",
         "rescheduleClosed": "Запит на перенесення закрито без відповіді",
+        "rescheduleCountered": "Запропоновано інший час",
         "rescheduleEscalated": "Тімлід повторно переносить співбесіду",
         "noShowCandidate": "Кандидат не зʼявився",
         "noShowLead": "Тімлід не зʼявився",

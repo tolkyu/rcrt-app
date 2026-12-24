@@ -17,7 +17,7 @@ import type { VacancyApplicationState } from '../../lib/schemas/vacancy-applicat
 import type { ParsedCandidateSearch } from '../../lib/candidate-search';
 import { containsPattern } from '../../lib/candidate-search';
 import {
-  CLOSED_RESCHEDULE_OUTCOMES,
+  SHOWN_RESCHEDULE_OUTCOMES,
   historyTypes,
 } from '../../lib/candidate-history';
 import type { DbExecutor } from '../db';
@@ -576,7 +576,7 @@ export function candidateEventReadWhere(
     or(
       ne(entityEvent.type, 'interview.reschedule_answered'),
       inArray(sql`${entityEvent.payload}->>'outcome'`, [
-        ...CLOSED_RESCHEDULE_OUTCOMES,
+        ...SHOWN_RESCHEDULE_OUTCOMES,
       ]),
     ),
     or(

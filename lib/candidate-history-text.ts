@@ -102,7 +102,11 @@ export function describeHistoryEvent(
           : 'history.events.interviewDetailsUpdated',
       );
     case 'interview.reschedule_answered':
-      return t('history.events.rescheduleClosed');
+      return t(
+        event.data?.outcome === 'COUNTERED'
+          ? 'history.events.rescheduleCountered'
+          : 'history.events.rescheduleClosed',
+      );
     case 'interview.result_recorded': {
       if (!event.data) return t('history.events.interviewCompletedBare');
       const { result, onBehalf } = event.data;

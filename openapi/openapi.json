@@ -304,6 +304,11 @@
             },
             "description": "Actions that would be offered if the vacancy or the owner allowed them, with the reason; computed by the same state machine as `actions`."
           },
+          "vacancyWarning": {
+            "type": "string",
+            "enum": ["ON_HOLD", "CANCELLED"],
+            "description": "The vacancy of an active application is on hold or cancelled; omitted otherwise. No letters go to the candidate then."
+          },
           "screeningAt": {
             "type": ["string", "null"],
             "format": "date-time",
@@ -546,7 +551,13 @@
               "TL_ACCEPT",
               "MOVE_BACK",
               "UNDO_REJECT",
-              "SCHEDULE_TL_INTERVIEW"
+              "SCHEDULE_TL_INTERVIEW",
+              "TL_INTERVIEW_PASS",
+              "INTERVIEW_UPDATE",
+              "REQUEST_RESCHEDULE",
+              "CONFIRM_RESCHEDULE",
+              "COUNTER_PROPOSE",
+              "TL_CONFIRM_COUNTER"
             ]
           },
           "reason": {
@@ -1452,6 +1463,11 @@
             },
             "description": "Actions that would be offered if the vacancy or the owner allowed them, with the reason; computed by the same state machine as `actions`."
           },
+          "vacancyWarning": {
+            "type": "string",
+            "enum": ["ON_HOLD", "CANCELLED"],
+            "description": "The vacancy of an active application is on hold or cancelled; omitted otherwise. No letters go to the candidate then."
+          },
           "screeningAt": {
             "type": ["string", "null"],
             "format": "date-time",
@@ -1918,6 +1934,43 @@
                 "description": "`null` for the system."
               },
               "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": {
+                "type": "string",
+                "enum": ["interview.reschedule_answered"]
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "COUNTERED",
+                      "CLOSED_BY_RESULT",
+                      "CLOSED_BY_NO_SHOW"
+                    ]
+                  }
+                },
+                "required": ["outcome"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
               "type": { "type": "string", "enum": ["interview.no_show"] },
               "data": {
                 "type": "object",
@@ -2187,7 +2240,6 @@
                   "application.handed_over",
                   "application.handover_revoked",
                   "interview.reschedule_requested",
-                  "interview.reschedule_answered",
                   "interview.reschedule_escalated",
                   "candidate_email.failed",
                   "candidate_email.sent_manually"
@@ -10142,6 +10194,35 @@
                             "type": ["string", "null"],
                             "format": "date-time"
                           },
+                          "interview": {
+                            "type": ["object", "null"],
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "SCHEDULED",
+                                  "RESCHEDULE_PENDING",
+                                  "COMPLETED",
+                                  "NO_SHOW_CANDIDATE",
+                                  "NO_SHOW_TL"
+                                ]
+                              },
+                              "scheduledAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "reschedule": {
+                                "type": ["string", "null"],
+                                "enum": [
+                                  "PENDING_RECRUITER",
+                                  "PENDING_TL",
+                                  null
+                                ]
+                              }
+                            },
+                            "required": ["status", "scheduledAt", "reschedule"],
+                            "additionalProperties": false
+                          },
                           "blocked": {
                             "type": "array",
                             "items": {
@@ -10203,6 +10284,7 @@
                           "isOwner",
                           "teamLeadName",
                           "screeningAt",
+                          "interview",
                           "blocked",
                           "actions"
                         ],
@@ -10396,6 +10478,39 @@
                                   "type": ["string", "null"],
                                   "format": "date-time"
                                 },
+                                "interview": {
+                                  "type": ["object", "null"],
+                                  "properties": {
+                                    "status": {
+                                      "type": "string",
+                                      "enum": [
+                                        "SCHEDULED",
+                                        "RESCHEDULE_PENDING",
+                                        "COMPLETED",
+                                        "NO_SHOW_CANDIDATE",
+                                        "NO_SHOW_TL"
+                                      ]
+                                    },
+                                    "scheduledAt": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    },
+                                    "reschedule": {
+                                      "type": ["string", "null"],
+                                      "enum": [
+                                        "PENDING_RECRUITER",
+                                        "PENDING_TL",
+                                        null
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "status",
+                                    "scheduledAt",
+                                    "reschedule"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "blocked": {
                                   "type": "array",
                                   "items": {
@@ -10457,6 +10572,7 @@
                                 "isOwner",
                                 "teamLeadName",
                                 "screeningAt",
+                                "interview",
                                 "blocked",
                                 "actions"
                               ],

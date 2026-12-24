@@ -7,6 +7,7 @@ import {
   APPLICATION_SUB_STATES,
   STAGE_CHANGE_VIA,
   UNDO_WINDOWS,
+  VACANCY_WARNINGS,
 } from '../application-actions';
 import {
   CANDIDATE_EMAIL_TYPES,
@@ -19,6 +20,7 @@ import {
   BARE_HISTORY_TYPES,
   CANDIDATE_HISTORY_PAGE_SIZE,
   HISTORY_FILTERS,
+  SHOWN_RESCHEDULE_OUTCOMES,
 } from '../candidate-history';
 import {
   APPLICATION_STAGES,
@@ -177,6 +179,10 @@ export const candidateCardApplicationSchema = z
     blocked: z.array(blockedActionSchema).optional().meta({
       description:
         'Actions that would be offered if the vacancy or the owner allowed them, with the reason; computed by the same state machine as `actions`.',
+    }),
+    vacancyWarning: z.enum(VACANCY_WARNINGS).optional().meta({
+      description:
+        'The vacancy of an active application is on hold or cancelled; omitted otherwise. No letters go to the candidate then.',
     }),
     screeningAt: z.iso.datetime().nullable().optional().meta({
       description:
@@ -386,6 +392,11 @@ export const candidateHistoryEventSchema = z
       data: z
         .object({ result: z.enum(INTERVIEW_RESULTS), onBehalf: z.boolean() })
         .optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.literal('interview.reschedule_answered'),
+      data: z.object({ outcome: z.enum(SHOWN_RESCHEDULE_OUTCOMES) }).optional(),
     }),
     z.object({
       ...eventBase,

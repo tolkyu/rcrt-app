@@ -23,6 +23,10 @@ export const CLOSED_RESCHEDULE_OUTCOMES = [
   'CLOSED_BY_RESULT',
   'CLOSED_BY_NO_SHOW',
 ] as const;
+export const SHOWN_RESCHEDULE_OUTCOMES = [
+  'COUNTERED',
+  ...CLOSED_RESCHEDULE_OUTCOMES,
+] as const;
 
 const EMAIL_TYPES = [
   'candidate_email.sent',
@@ -51,7 +55,6 @@ export const BARE_HISTORY_TYPES = [
   'application.handed_over',
   'application.handover_revoked',
   'interview.reschedule_requested',
-  'interview.reschedule_answered',
   'interview.reschedule_escalated',
   'candidate_email.failed',
   'candidate_email.sent_manually',
