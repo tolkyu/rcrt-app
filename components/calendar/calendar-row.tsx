@@ -1,6 +1,5 @@
 'use client';
 
-import { Phone, Video } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { RowActionsSheet } from '@/components/ui/row-actions-sheet';
 import type { RowAction } from '@/components/ui/row-actions-menu';
@@ -8,23 +7,9 @@ import { StageChip } from '@/components/ui/stage-chip';
 import type { CalendarEventItem } from '@/lib/schemas/calendar';
 import { cn } from '@/lib/utils';
 import { dayTitle, timeRange } from './calendar-format';
+import { KIND_STYLE } from './calendar-kind';
 import { endsAt, eventState, isMuted } from './calendar-model';
 import { CalendarStateBadge } from './calendar-state-badge';
-
-const KIND_STYLE = {
-  SCREENING: {
-    stage: 'IN_WORK',
-    icon: Phone,
-    accent: 'bg-stage-in-work',
-    tile: 'bg-stage-in-work-bg text-stage-in-work-fg',
-  },
-  TL_INTERVIEW: {
-    stage: 'TL_INTERVIEW',
-    icon: Video,
-    accent: 'bg-stage-interview',
-    tile: 'bg-stage-interview-bg text-stage-interview-fg',
-  },
-} as const;
 
 export function CalendarRow({
   event,
