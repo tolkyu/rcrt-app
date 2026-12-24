@@ -21,7 +21,6 @@ const SCANNED_BY_INDEX = [
   'application',
   'interview',
   'reschedule_request',
-  'notification_delivery',
   'entity_event',
 ];
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;

@@ -79,7 +79,6 @@ export function toTaskItem(row: TaskRow): TaskItem {
       return { ...base, at: requiredAt(row), kind: row.kind };
     case 'ANSWER_RESCHEDULE':
     case 'MARK_ATTENDANCE':
-    case 'SEND_INVITE':
     case 'ENTER_RESULT':
     case 'REPEAT_RESCHEDULE':
       return {

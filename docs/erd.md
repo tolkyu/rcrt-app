@@ -829,7 +829,7 @@ NN = NOT NULL. Defaults left blank = none.
 - CHECK `result IS NULL OR (kind = 'TL_INTERVIEW' AND status = 'COMPLETED')`; `status = 'COMPLETED' ⇒ completed_at`. **No free-text columns**: screening notes, TL summary and feedback go to `entity_event_pii` (state machine §2), so purge covers them (T-D11). CHECK `kind = 'SCREENING' OR meet_url IS NOT NULL` and `status <> 'COMPLETED' OR meet_url IS NOT NULL`.
 - Partial UQ: one open interview per application (N08).
 - UQ `(id, application_id)`, target of the `reschedule_request` FK.
-- CHECK `interview_tl_result_chk`: a completed `TL_INTERVIEW` has a result. Index `(scheduled_at, id) WHERE status <> 'CANCELLED'` (calendar). Index `(result_recorded_for, completed_at) WHERE result_recorded_by <> result_recorded_for` (task «Зафіксовано за вас», migration 0043).
+- CHECK `interview_tl_result_chk`: a completed `TL_INTERVIEW` has a result. Index `(scheduled_at, id) WHERE status <> 'CANCELLED'` (calendar). Index `(result_recorded_for, completed_at) WHERE result_recorded_by <> result_recorded_for` (task «Зафіксовано за вас», migration 0042).
 
 #### `reschedule_request`
 

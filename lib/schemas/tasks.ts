@@ -48,7 +48,6 @@ export const taskItemSchema = z
       [
         'ANSWER_RESCHEDULE',
         'MARK_ATTENDANCE',
-        'SEND_INVITE',
         'ENTER_RESULT',
         'REPEAT_RESCHEDULE',
       ] as const

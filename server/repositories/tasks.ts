@@ -1,7 +1,7 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { inArray, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { CANDIDATE_EMAIL_TYPES } from '../../lib/interview-options';
 import { TASK_ARM_LIMIT, TASK_LIST_CAP } from '../../lib/task-options';
+import { VACANCY_STATUSES } from '../../lib/vacancy-filters';
 import type { ApplicationTaskScopes } from '../authz/task-scope';
 import type { DbExecutor } from '../db';
 import {
@@ -11,16 +11,14 @@ import {
   entityEvent,
   entityEventPii,
   interview,
-  notificationDelivery,
   rescheduleRequest,
   vacancy,
 } from '../db/schema';
+import { vacancyPolicy } from '../domain/pipeline/vacancy-policy';
 import {
   ATTENDANCE_DUE_HOURS,
-  INVITE_URGENT_HOURS,
   type TaskDates,
 } from '../domain/tasks/task-dates';
-import { LATEST_LETTER_FIRST } from './candidate-email';
 
 const KYIV = sql`'Europe/Kyiv'`;
 const instantText = (column: SQL) =>
@@ -39,7 +37,6 @@ const taskRowSchema = z.object({
     'ANSWER_RESCHEDULE',
     'MARK_ATTENDANCE',
     'REAPPOINT',
-    'SEND_INVITE',
     'ENTER_RESULT',
     'CONFIRM_TIME',
     'REVIEW_TIME',
@@ -105,6 +102,13 @@ const instant = (value: Date) => sql`${value.toISOString()}::timestamptz`;
 const kyivStart = (day: string) =>
   sql`(${day}::date::timestamp at time zone ${KYIV})`;
 
+const ADVANCEABLE_VACANCY = VACANCY_STATUSES.filter(
+  (status) => vacancyPolicy(status).advance,
+);
+const vacancyAdvances = sql`exists (select 1 from ${vacancy}
+  where ${vacancy.id} = ${application.vacancyId}
+  and ${inArray(vacancy.status, ADVANCEABLE_VACANCY)})`;
+
 const openInterview = sql`${interview.status} in ('SCHEDULED', 'RESCHEDULE_PENDING')`;
 const tlInterviewJoin = (condition: SQL) =>
   sql`join ${interview} on ${interview.applicationId} = ${application.id}
@@ -119,27 +123,16 @@ const isLatestTlInterview = sql`not exists (select 1 from ${interview} later
   where later.application_id = ${application.id} and later.kind = 'TL_INTERVIEW' and later.status <> 'CANCELLED'
   and (later.created_at, later.id) > (${interview.createdAt}, ${interview.id}))`;
 
-const letterTypes = sql.join(
-  CANDIDATE_EMAIL_TYPES.filter((type) => !type.startsWith('TL_REMINDER')).map(
-    (type) => sql`${type}`,
-  ),
-  sql`, `,
-);
-const latestLetterJoin = sql`join lateral (select ${notificationDelivery.status} as status,
-    ${notificationDelivery.revision} as revision from ${notificationDelivery}
-  where ${notificationDelivery.applicationId} = ${application.id}
-    and ${notificationDelivery.entityId} = ${interview.id}
-    and ${notificationDelivery.recipientKind} = 'CANDIDATE'
-    and ${notificationDelivery.type} in (${letterTypes})
-  order by ${sql.join(LATEST_LETTER_FIRST, sql`, `)} limit 1) letter on true`;
-
 const latestTimingJoin = sql`join lateral (select ${entityEvent.actorId} as actor_id,
     ${entityEvent.occurredAt} as occurred_at from ${entityEvent}
   where ${entityEvent.applicationId} = ${application.id}
-    and ${entityEvent.type} in ('interview.scheduled', 'interview.updated')
     and ${entityEvent.payload}->>'interviewId' = ${interview.id}::text
     and (${entityEvent.type} = 'interview.scheduled'
-      or ${entityEvent.payload}->>'previousAt' is distinct from ${entityEvent.payload}->>'scheduledAt')
+      or (${entityEvent.type} = 'interview.updated'
+        and ${entityEvent.payload}->>'previousAt' is distinct from ${entityEvent.payload}->>'scheduledAt')
+      or (${entityEvent.type} = 'interview.reschedule_answered'
+        and ${entityEvent.payload}->>'outcome' = 'CONFIRMED'
+        and ${entityEvent.actorId} = ${application.teamLeadId}))
   order by ${entityEvent.occurredAt} desc, ${entityEvent.id} desc limit 1) timing on true`;
 
 function ownerArms(
@@ -152,13 +145,13 @@ function ownerArms(
   const now = instant(dates.now);
   const time = sql`${interview.scheduledAt}`;
   const passed = sql`${interview.scheduledAt} <= ${now}`;
-  const urgent = sql`${interview.scheduledAt} < ${now} + make_interval(hours => ${INVITE_URGENT_HOURS})`;
   const decidedAt = sql`coalesce(${application.tlDecidedAt}, ${application.stageEnteredAt})`;
   return [
     armSql(scopes, own, {
       kind: 'SCHEDULE_INTERVIEW',
       at: decidedAt,
-      where: sql`${stageIs('SUBMITTED_TO_TL')} and ${application.tlDecision} = 'ACCEPTED'`,
+      where: sql`${stageIs('SUBMITTED_TO_TL')} and ${application.tlDecision} = 'ACCEPTED'
+        and ${vacancyAdvances}`,
     }),
     armSql(scopes, own, {
       kind: 'ANSWER_RESCHEDULE',
@@ -172,9 +165,12 @@ function ownerArms(
       at: time,
       overdue: sql`true`,
       order: sql`${time}, ${application.id}`,
-      joins: tlInterviewJoin(sql`${interview.status} = 'SCHEDULED'`),
+      joins: tlInterviewJoin(openInterview),
       where: sql`${stageIs('TL_INTERVIEW')}
-        and ${interview.scheduledAt} <= ${now} - make_interval(hours => ${ATTENDANCE_DUE_HOURS})`,
+        and ${interview.scheduledAt} <= ${now} - make_interval(hours => ${ATTENDANCE_DUE_HOURS})
+        and not exists (select 1 from ${rescheduleRequest}
+          where ${rescheduleRequest.interviewId} = ${interview.id}
+          and ${rescheduleRequest.status} = 'PENDING_RECRUITER')`,
     }),
     armSql(scopes, own, {
       kind: 'REAPPOINT',
@@ -184,17 +180,6 @@ function ownerArms(
         sql`${interview.status} in ('NO_SHOW_CANDIDATE', 'NO_SHOW_TL')`,
       ),
       where: sql`${stageIs('TL_INTERVIEW')} and ${isLatestTlInterview}`,
-    }),
-    armSql(scopes, own, {
-      kind: 'SEND_INVITE',
-      at: time,
-      overdue: urgent,
-      joins: sql`join ${interview} on ${interview.applicationId} = ${application.id} and ${openInterview}
-        ${latestLetterJoin}`,
-      where: sql`${application.stage} in ('IN_WORK', 'TL_INTERVIEW')
-        and ${interview.scheduledAt} > ${now}
-        and letter.status in ('MANUAL_REQUIRED', 'FAILED')
-        and letter.revision = ${interview.scheduleRevision}`,
     }),
   ];
 }
@@ -333,6 +318,7 @@ export function taskArms(
         joins: requestJoin('PENDING_RECRUITER'),
         where: sql`${stageIs('TL_INTERVIEW')}
           and ${application.teamLeadId} is distinct from ${me}
+          and ${application.ownerId} is distinct from ${me}
           and (select count(*) from ${rescheduleRequest} where ${rescheduleRequest.applicationId} = ${application.id}) >= 2`,
       }),
     );

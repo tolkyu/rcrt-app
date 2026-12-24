@@ -6,8 +6,10 @@ import {
   BOARD_ACTIONS,
 } from '../../lib/application-actions';
 import type { MyTasks, TaskKind } from '../../lib/schemas/tasks';
+import { VACANCY_STATUSES } from '../../lib/vacancy-filters';
 import { buildAuthContext } from '../../server/authz/context';
 import type { RoleCode, UserId } from '../../server/authz/types';
+import { vacancyPolicy } from '../../server/domain/pipeline/vacancy-policy';
 import * as schema from '../../server/db/schema';
 import { recountStageCounts } from '../../server/repositories/vacancy-stage-count';
 import { updateTlInterview } from '../../server/services/application-interview-change';
@@ -318,7 +320,6 @@ describe('GET /api/v1/me/tasks: interview tasks by role [UI-01-2, D200-18, D202-
           ['ANSWER_RESCHEDULE', s.repeated],
           ['MARK_ATTENDANCE', s.held],
           ['REAPPOINT', s.missed],
-          ['SEND_INVITE', s.unsent],
         ),
       );
       expect(pairs(await read(args, w.teamLead))).toEqual(
@@ -360,7 +361,6 @@ describe('GET /api/v1/me/tasks: interview tasks by role [UI-01-2, D200-18, D202-
       expect(item(s.missed)).toMatchObject({ noShowBy: 'CANDIDATE' });
       expect(item(s.held)).toMatchObject({ overdue: true, at: STARTED });
       expect(item(s.asked)).toMatchObject({ overdue: false, at: AHEAD });
-      expect(item(s.unsent)).toMatchObject({ overdue: false });
       for (const secret of [MEET, 'recipientUserIds', '@example.test'])
         expect(text).not.toContain(secret);
     });
@@ -446,64 +446,67 @@ describe('interview tasks disappear [UI-01-2, D202-7]', () => {
     });
   });
 
-  it('asks to send by hand only while the latest letter of the current revision failed and the start is ahead', async () => {
-    await fixture.run(async (args) => {
-      const w = await tasksWorld(args);
-      const application = await tlStage(w);
-      const interview = await interviewOf(args, w, application);
-      const kinds = async () =>
-        (await read(args, owner(args))).items.map((item) => item.kind);
-      await at(args, NOW);
-      expect(await kinds()).toEqual([]);
-      await letter(args, application, interview, 'FAILED');
-      await letter(args, application, interview, 'CANCELLED', {
-        type: 'TL_REMINDER_24H',
-        createdAt: NOW,
+  it.each(['FAILED', 'MANUAL_REQUIRED'] as const)(
+    'asks nobody to send a %s letter by hand',
+    async (status) => {
+      await fixture.run(async (args) => {
+        const w = await tasksWorld(args);
+        const application = await tlStage(w);
+        const interview = await interviewOf(args, w, application);
+        await letter(args, application, interview, status);
+        await at(args, NOW);
+        for (const person of [owner(args), w.teamLead, w.head])
+          expect((await read(args, person)).items).toEqual([]);
       });
-      expect(await kinds()).toEqual(['SEND_INVITE']);
-      await at(args, '2026-11-19T09:00:00.000Z');
-      expect((await read(args, owner(args))).items[0]).toMatchObject({
-        overdue: false,
-      });
-      await at(args, '2026-11-19T09:00:00.001Z');
-      expect((await read(args, owner(args))).items[0]).toMatchObject({
-        overdue: true,
-      });
-      await at(args, AHEAD);
-      expect(await kinds()).toEqual([]);
-      await at(args, NOW);
-      await setInterview(args, interview.id, { scheduleRevision: 2 });
-      expect(await kinds()).toEqual([]);
-      await letter(args, application, interview, 'MANUAL_REQUIRED', {
-        revision: 2,
-        createdAt: '2026-11-17T10:00:00.000Z',
-      });
-      expect(await kinds()).toEqual(['SEND_INVITE']);
-      await letter(args, application, interview, 'PENDING', {
-        revision: 2,
-        createdAt: '2026-11-17T11:00:00.000Z',
-      });
-      expect(await kinds()).toEqual([]);
-    });
-  });
+    },
+  );
+});
 
-  it('covers a failed screening invitation too', async () => {
+describe('«Призначте співбесіду» follows the vacancy status [D208, ADR-025 §3.3]', () => {
+  it('shows only while the policy lets the vacancy advance and comes back on reopening', async () => {
     await fixture.run(async (args) => {
       const w = await tasksWorld(args);
-      const application = await w.place('IN_WORK', {
-        application: { maxStageReached: 2 },
-      });
-      const screening = await interviewOf(args, w, application, {
-        kind: 'SCREENING',
-        interviewerId: args.user.id,
-      });
-      await letter(args, application, screening, 'FAILED', {
-        type: 'SCREENING_INVITE',
+      const application = await w.place('SUBMITTED_TO_TL', {
+        teamLeadId: w.teamLead.id,
+        application: {
+          maxStageReached: 3,
+          tlDecision: 'ACCEPTED',
+          tlDecidedAt: new Date(YESTERDAY),
+          tlDecidedBy: w.teamLead.id,
+          submittedAt: new Date(YESTERDAY),
+        },
       });
       await at(args, NOW);
-      expect(pairs(await read(args, owner(args)))).toEqual(
-        expected(['HAND_OVER', application], ['SEND_INVITE', application]),
+      const path = [
+        'OPEN',
+        'ON_HOLD',
+        'OPEN',
+        'FILLED',
+        'OPEN',
+        'CANCELLED',
+      ] as const;
+      expect(new Set<string>([...path, 'DRAFT'])).toEqual(
+        new Set(VACANCY_STATUSES),
       );
+      for (const status of path) {
+        await args.ctx.db
+          .update(schema.vacancy)
+          .set({
+            status,
+            closedAt:
+              status === 'FILLED' || status === 'CANCELLED'
+                ? new Date(NOW)
+                : null,
+            cancelledAt: status === 'CANCELLED' ? new Date(NOW) : null,
+          })
+          .where(eq(schema.vacancy.id, w.ownVacancy));
+        expect([status, pairs(await read(args, owner(args)))]).toEqual([
+          status,
+          vacancyPolicy(status).advance
+            ? expected(['SCHEDULE_INTERVIEW', application])
+            : [],
+        ]);
+      }
     });
   });
 });
@@ -677,6 +680,43 @@ describe('interview task time limits [UI-01-2]', () => {
     });
   });
 
+  it.each([
+    ['PENDING_TL', ['MARK_ATTENDANCE']],
+    ['PENDING_RECRUITER', ['ANSWER_RESCHEDULE']],
+  ] as const)(
+    'gives the owner one task two hours after the start with a %s request',
+    async (status, kinds) => {
+      await fixture.run(async (args) => {
+        const w = await tasksWorld(args);
+        await pendingInterview(args, w, status, { scheduledAt: STARTED });
+        await at(args, NOW);
+        expect(
+          (await read(args, owner(args))).items.map((item) => item.kind),
+        ).toEqual(kinds);
+      });
+    },
+  );
+
+  it('gives a Head Recruiter who owns the application one task for a repeated request', async () => {
+    await fixture.run(async (args) => {
+      const w = await tasksWorld(args);
+      const { application } = await pendingInterview(
+        args,
+        w,
+        'PENDING_RECRUITER',
+        { earlier: 1 },
+      );
+      await args.ctx.db
+        .update(schema.application)
+        .set({ ownerId: w.head.id })
+        .where(eq(schema.application.id, application.id));
+      await at(args, NOW);
+      expect(pairs(await read(args, w.head))).toEqual(
+        expected(['ANSWER_RESCHEDULE', application]),
+      );
+    });
+  });
+
   it('marks a request overdue once the current time passed, for the owner and the Head Recruiter', async () => {
     await fixture.run(async (args) => {
       const w = await tasksWorld(args);
@@ -714,82 +754,92 @@ describe('interview tasks from the real writes [UI-01-2, ADR-025 §9]', () => {
     }),
   });
 
-  it('follows schedule, link change, request, counter-proposal and acceptance', async () => {
-    await fixture.run(async (args) => {
-      const w = await tasksWorld(args);
-      const application = await w.place('SUBMITTED_TO_TL', {
-        teamLeadId: w.teamLead.id,
-        application: {
-          maxStageReached: 3,
-          tlDecision: 'ACCEPTED',
-          tlDecidedAt: new Date(YESTERDAY),
-          tlDecidedBy: w.teamLead.id,
-          submittedAt: new Date(YESTERDAY),
-        },
+  it.each([
+    ['a new time', '2026-11-25T09:00:00.000Z'],
+    ['the present time', AHEAD],
+  ])(
+    'follows the writes up to an accepted counter slot with %s',
+    async (_, countered) => {
+      await fixture.run(async (args) => {
+        const w = await tasksWorld(args);
+        const application = await w.place('SUBMITTED_TO_TL', {
+          teamLeadId: w.teamLead.id,
+          application: {
+            maxStageReached: 3,
+            tlDecision: 'ACCEPTED',
+            tlDecidedAt: new Date(YESTERDAY),
+            tlDecidedBy: w.teamLead.id,
+            submittedAt: new Date(YESTERDAY),
+          },
+        });
+        await recountStageCounts(args.ctx.db);
+        await at(args, NOW);
+        const recruiter = () =>
+          contextOf(args, args.user.id, 'RECRUITER', w.verticalId);
+        const lead = () =>
+          contextOf(args, w.teamLead.id, 'TEAM_LEAD', w.verticalId);
+        const leadKinds = async () =>
+          (await read(args, w.teamLead)).items.map((item) => item.kind);
+
+        expect(pairs(await read(args, owner(args)))).toEqual(
+          expected(['SCHEDULE_INTERVIEW', application]),
+        );
+
+        await scheduleTlInterview(
+          recruiter(),
+          application.id,
+          {
+            expectedVersion: 1,
+            scheduledAt: AHEAD,
+            meetUrl: MEET,
+            durationMinutes: 45,
+          },
+          randomUUID(),
+        );
+        expect(await leadKinds()).toEqual(['REVIEW_TIME']);
+        expect((await read(args, owner(args))).items).toEqual([]);
+        await updateTlInterview(
+          recruiter(),
+          application.id,
+          { expectedVersion: 2, meetUrl: OTHER_MEET },
+          randomUUID(),
+        );
+        expect(await leadKinds()).toEqual(['REVIEW_TIME']);
+        const proposal = {
+          slots: [{ startsAt: '2026-11-25T09:00:00.000Z' }],
+          comment: 'Не встигаю',
+        };
+        await requestReschedule(
+          lead(),
+          application.id,
+          { expectedVersion: 3, ...proposal },
+          randomUUID(),
+        );
+        expect(await leadKinds()).toEqual([]);
+        expect(pairs(await read(args, owner(args)))).toEqual(
+          expected(['ANSWER_RESCHEDULE', application]),
+        );
+        await counterReschedule(
+          recruiter(),
+          application.id,
+          {
+            expectedVersion: 4,
+            ...proposal,
+            slots: [{ startsAt: countered }],
+          },
+          randomUUID(),
+        );
+        expect(await leadKinds()).toEqual(['CONFIRM_TIME']);
+        await acceptRescheduleCounter(
+          lead(),
+          application.id,
+          { expectedVersion: 5, slotIndex: 0 },
+          randomUUID(),
+        );
+        expect(await leadKinds()).toEqual([]);
       });
-      await recountStageCounts(args.ctx.db);
-      await at(args, NOW);
-      const recruiter = () =>
-        contextOf(args, args.user.id, 'RECRUITER', w.verticalId);
-      const lead = () =>
-        contextOf(args, w.teamLead.id, 'TEAM_LEAD', w.verticalId);
-      const leadKinds = async () =>
-        (await read(args, w.teamLead)).items.map((item) => item.kind);
-
-      expect(pairs(await read(args, owner(args)))).toEqual(
-        expected(['SCHEDULE_INTERVIEW', application]),
-      );
-
-      await scheduleTlInterview(
-        recruiter(),
-        application.id,
-        {
-          expectedVersion: 1,
-          scheduledAt: AHEAD,
-          meetUrl: MEET,
-          durationMinutes: 45,
-        },
-        randomUUID(),
-      );
-      expect(await leadKinds()).toEqual(['REVIEW_TIME']);
-      expect((await read(args, owner(args))).items).toEqual([]);
-      await updateTlInterview(
-        recruiter(),
-        application.id,
-        { expectedVersion: 2, meetUrl: OTHER_MEET },
-        randomUUID(),
-      );
-      expect(await leadKinds()).toEqual(['REVIEW_TIME']);
-      const proposal = {
-        slots: [{ startsAt: '2026-11-25T09:00:00.000Z' }],
-        comment: 'Не встигаю',
-      };
-      await requestReschedule(
-        lead(),
-        application.id,
-        { expectedVersion: 3, ...proposal },
-        randomUUID(),
-      );
-      expect(await leadKinds()).toEqual([]);
-      expect(pairs(await read(args, owner(args)))).toEqual(
-        expected(['ANSWER_RESCHEDULE', application]),
-      );
-      await counterReschedule(
-        recruiter(),
-        application.id,
-        { expectedVersion: 4, ...proposal },
-        randomUUID(),
-      );
-      expect(await leadKinds()).toEqual(['CONFIRM_TIME']);
-      await acceptRescheduleCounter(
-        lead(),
-        application.id,
-        { expectedVersion: 5, slotIndex: 0 },
-        randomUUID(),
-      );
-      expect(await leadKinds()).toEqual([]);
-    });
-  });
+    },
+  );
 });
 
 describe('a recorded result [UI-01-2, PIPE-08, D202-7]', () => {
