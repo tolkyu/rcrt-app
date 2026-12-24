@@ -2,6 +2,7 @@ import type { INTERVIEW_KINDS } from '../../../lib/interview-options';
 import type { RequestContext } from '../../context/request-context';
 import type { DbExecutor } from '../../db';
 import { appendEvent } from '../../events';
+import { closeRescheduleRequest } from '../../repositories/interview-change';
 import type { LockedApplication } from '../../repositories/application-transition';
 import { addressees } from './addressees';
 
@@ -37,6 +38,33 @@ export const subjectOf = (application: LockedApplication) =>
     candidateId: application.candidateId,
     applicationId: application.id,
   }) as const;
+
+export async function closeRequestByOutcome(
+  tx: DbExecutor,
+  ctx: RequestContext,
+  application: LockedApplication,
+  close: {
+    readonly interviewId: string;
+    readonly requestId: string;
+    readonly by: 'RESULT' | 'NO_SHOW';
+    readonly now: Date;
+  },
+): Promise<void> {
+  await closeRescheduleRequest(tx, {
+    id: close.requestId,
+    reason: close.by === 'RESULT' ? 'CLOSED' : 'NO_SHOW',
+    now: close.now,
+  });
+  await appendEvent(tx, ctx, {
+    ...subjectOf(application),
+    type: 'interview.reschedule_answered',
+    payload: {
+      interviewId: close.interviewId,
+      requestId: close.requestId,
+      outcome: `CLOSED_BY_${close.by}`,
+    },
+  });
+}
 
 export async function recordInterviewWrite(
   tx: DbExecutor,
