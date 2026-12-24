@@ -2,10 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  APPLICATION_ACTIONS,
-  BOARD_ACTIONS,
-} from '../../lib/application-actions';
-import {
   applicationIdParamsSchema,
   applicationSchema,
 } from '../../lib/schemas/application';
@@ -58,19 +54,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await Promise.all([jwks.stop(), fixture.close()]);
 });
-
-const ACTIONS = ['CONFIRM_RESCHEDULE', 'TL_CONFIRM_COUNTER'];
-
-function release() {
-  const lists = [APPLICATION_ACTIONS, BOARD_ACTIONS] as unknown as string[][];
-  beforeAll(() => {
-    for (const list of lists) list.push(...ACTIONS);
-  });
-  afterAll(() => {
-    for (const list of lists)
-      for (const action of ACTIONS) list.splice(list.indexOf(action), 1);
-  });
-}
 
 const HOUR = 3_600_000;
 const OTHER_MEET = 'https://meet.google.com/xyz-abcd-efg';
@@ -350,34 +333,7 @@ const serviceContext = (
   }),
 });
 
-describe('reschedule writes before their dialogs exist [ADR-025 §15]', () => {
-  it.each(
-    EVERY.filter((operation) =>
-      ['reschedule-confirm', 'reschedule-accept-counter'].includes(operation),
-    ),
-  )(
-    '%s refuses its permitted actor as a held action and writes nothing',
-    async (operation) => {
-      await fixture.run(async (args) => {
-        const s = await scenario(args);
-        await pending(args, s, OPERATIONS[operation].pending);
-        await refused(
-          args,
-          s,
-          actorOf(args, s, operation),
-          operation,
-          OPERATIONS[operation].body(args),
-          409,
-          'INVALID_TRANSITION',
-        );
-      });
-    },
-  );
-});
-
 describe('reschedule writes [RESCH-01..03, D202]', () => {
-  release();
-
   it.each(
     EVERY.flatMap((operation) =>
       ALLOWED[OPERATIONS[operation].side].map(

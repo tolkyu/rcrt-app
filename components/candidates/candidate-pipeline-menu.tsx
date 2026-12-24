@@ -11,6 +11,7 @@ export type PipelineMenuItem =
   | 'reject'
   | 'withdraw'
   | 'changeScreening'
+  | 'changeTime'
   | 'noShowCandidate'
   | 'noShowTl';
 
@@ -33,6 +34,7 @@ export default function CandidatePipelineMenu({
     if (item === 'reject' || item === 'withdraw') return tClose(item);
     if (
       item === 'changeScreening' ||
+      item === 'changeTime' ||
       item === 'noShowCandidate' ||
       item === 'noShowTl'
     )

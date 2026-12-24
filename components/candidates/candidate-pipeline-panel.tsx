@@ -21,6 +21,9 @@ import { CandidateCloseActions } from './candidate-close-actions';
 import {
   hasInterviewButtons,
   InterviewButtons,
+  InterviewChip,
+  interviewMenuItems,
+  useInterviewStatusLine,
 } from './candidate-pipeline-interview';
 import type { PipelineMenuItem } from './candidate-pipeline-menu';
 
@@ -33,6 +36,9 @@ const Menu = createMenu();
 const QuickUndo = createUndo();
 const Blocked = createBlocked();
 const Screening = createScreening();
+const createInterview = () =>
+  lazy(() => import('./candidate-pipeline-interview-block'));
+const Interview = createInterview();
 
 function LazyPart<T>({
   initial,
@@ -116,11 +122,12 @@ function Status({
     application.onBehalf &&
     application.decidedAt != null &&
     onBehalfNoticeActive(application.decidedAt, new Date());
+  const missedLine = useInterviewStatusLine(application);
   const interviewLine = application.interviewAt
     ? t('interviewAt', {
         at: format.dateTime(new Date(application.interviewAt), SCREENING_AT),
       })
-    : t('interviewNoTime');
+    : (missedLine ?? t('interviewNoTime'));
   const line =
     application.stage === 'TL_INTERVIEW'
       ? interviewLine
@@ -149,6 +156,9 @@ function Status({
       <p id={id} role="status" className="text-sm font-medium">
         {line}
       </p>
+      {application.stage === 'TL_INTERVIEW' && (
+        <InterviewChip application={application} />
+      )}
       {application.stage === 'IN_WORK' && !application.meetLinkStored && (
         <span className="bg-warning-subtle text-warning-text inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium">
           <Link2Off aria-hidden="true" className="size-3.5" />
@@ -176,6 +186,8 @@ const PIPELINE_STAGES: readonly Application['stage'][] = [
   'TL_INTERVIEW',
 ];
 
+const UNRESPONSIVE = 'CANDIDATE_UNRESPONSIVE';
+
 const PANEL =
   'border-border bg-surface flex flex-col gap-3 rounded-xl border p-4';
 
@@ -190,7 +202,7 @@ export function CandidatePipelinePanel({
   application: Application;
   grants: Me['grants'];
   onPipeline: (open: PipelineOpen) => void;
-  onClose: (kind: CloseKind) => void;
+  onClose: (kind: CloseKind, reasonCode?: string) => void;
 }) {
   const t = useTranslations('applications.pipeline');
   const statusId = useId();
@@ -222,16 +234,8 @@ export function CandidatePipelinePanel({
     Boolean(start ?? submit ?? schedule) ||
     ownAccept ||
     ownDecline;
-  const interviewItems: PipelineMenuItem[] = [
-    ...(hasAction(application, 'CHANGE_SCREENING')
-      ? (['changeScreening'] as const)
-      : []),
-    ...(hasAction(application, 'MARK_NO_SHOW')
-      ? (['noShowCandidate', 'noShowTl'] as const)
-      : []),
-  ];
   const desktop: PipelineMenuItem[] = [
-    ...interviewItems,
+    ...interviewMenuItems(application),
     ...(accept?.onBehalf ? (['onBehalfAccept'] as const) : []),
     ...(decline?.onBehalf ? (['onBehalfDecline'] as const) : []),
     ...(moveBack ? (['moveBack'] as const) : []),
@@ -245,6 +249,7 @@ export function CandidatePipelinePanel({
     if (item === 'reject' || item === 'withdraw') return onClose(item);
     if (
       item === 'changeScreening' ||
+      item === 'changeTime' ||
       item === 'noShowCandidate' ||
       item === 'noShowTl'
     )
@@ -334,6 +339,20 @@ export function CandidatePipelinePanel({
       {(Part) => <Part screening={application.screening} />}
     </LazyPart>
   );
+  const interview = application.interview && (
+    <LazyPart
+      initial={Interview}
+      create={createInterview}
+      fallback={<span aria-hidden="true" className="block h-11" />}
+    >
+      {(Part) => (
+        <Part
+          application={application}
+          onReject={() => onClose('reject', UNRESPONSIVE)}
+        />
+      )}
+    </LazyPart>
+  );
   const undoPanel = application.stage === 'REJECTED' && undoAction;
   const blocked = application.blocked && application.blocked.length > 0 && (
     <LazyPart
@@ -352,8 +371,9 @@ export function CandidatePipelinePanel({
   if (!PIPELINE_STAGES.includes(application.stage) && !undoPanel)
     return (
       <>
-        {(screening || blocked) && (
+        {(screening || blocked || interview) && (
           <div data-card-panel="" className={PANEL}>
+            {interview}
             {screening}
             {blocked && <div className="flex">{blocked}</div>}
           </div>
@@ -381,6 +401,7 @@ export function CandidatePipelinePanel({
         application={application}
         viewerIsTeamLead={viewerIsTeamLead}
       />
+      {interview}
       {screening}
       {actionRow && (
         <div className="flex flex-wrap items-center gap-2">

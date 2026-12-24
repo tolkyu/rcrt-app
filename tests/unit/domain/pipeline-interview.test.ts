@@ -27,7 +27,6 @@ import {
 } from '../../../server/domain/pipeline/transitions';
 import { vacancyPolicy } from '../../../server/domain/pipeline/vacancy-policy';
 import {
-  releasedActions,
   releasedBlocked,
   releasedPlan,
   releasedTransitionFor,
@@ -512,9 +511,12 @@ describe('blocked move back on a cancelled vacancy [D202-1]', () => {
   });
 
   it('shows the time request as held back on a cancelled vacancy', () => {
-    expect(releasedBlocked(cancelled('TL_INTERVIEW'), context())).toEqual([
-      { action: 'REQUEST_RESCHEDULE', reason: 'VACANCY_CLOSED' },
-    ]);
+    expect(releasedBlocked(cancelled('TL_INTERVIEW'), context())).toEqual(
+      [
+        { action: 'INTERVIEW_UPDATE', reason: 'VACANCY_CLOSED' },
+        { action: 'REQUEST_RESCHEDULE', reason: 'VACANCY_CLOSED' },
+      ].sort((a, b) => b.action.localeCompare(a.action)),
+    );
     expect(releasedBlocked(cancelled('POLYGRAPH'), context())).toEqual([]);
   });
 });
@@ -565,26 +567,6 @@ describe('release boundary', () => {
     }
   });
 
-  const held = [
-    'INTERVIEW_UPDATE',
-    'CONFIRM_RESCHEDULE',
-    'TL_CONFIRM_COUNTER',
-  ] as const;
-
-  it('keeps the actions without a dialog out of every list', () => {
-    for (const stage of later)
-      for (const facts of [interview(), pendingRecruiter, pendingLead])
-        for (const now of [before, after])
-          expect(
-            releasedActions(
-              state(stage, { interview: facts }),
-              context(now),
-            ).filter((item) =>
-              (held as readonly string[]).includes(item.action),
-            ),
-          ).toEqual([]);
-  });
-
   it('releases scheduling only after the Team Lead accepted', () => {
     expect(
       releasedPlan(
@@ -601,15 +583,6 @@ describe('release boundary', () => {
       ).map(({ action }) => action);
     expect(blockedFor('ACCEPTED')).toContain('SCHEDULE_TL_INTERVIEW');
     expect(blockedFor('PENDING')).not.toContain('SCHEDULE_TL_INTERVIEW');
-  });
-
-  it('refuses the actions without a dialog', () => {
-    for (const action of held)
-      for (const stage of ['IN_WORK', 'SUBMITTED_TO_TL', ...later] as const)
-        expect(releasedPlan(state(stage), call(action), context(), 1)).toEqual({
-          ok: false,
-          code: 'INVALID_TRANSITION',
-        });
   });
 
   const machinePath = String.raw`['"][^'"]*pipeline\/machine['"]`;

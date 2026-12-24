@@ -17,6 +17,7 @@ export interface PipelineOpening {
 const MENU_KINDS: readonly PipelineKind[] = [
   'moveBack',
   'changeScreening',
+  'changeTime',
   'noShowCandidate',
   'noShowTl',
 ];

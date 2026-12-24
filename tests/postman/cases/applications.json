@@ -2054,18 +2054,18 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "a stale version is refused",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-schedule-tl-0011"
     },
     "body": {
-      "expectedVersion": 1,
+      "expectedVersion": 999,
       "scheduledAt": "2026-11-17T10:00:00+02:00",
       "meetUrl": "https://meet.google.com/abc-defg-hij"
     },
     "status": 409,
-    "code": "INVALID_TRANSITION"
+    "code": "STALE_STATE"
   },
   {
     "operation": "changeScreening",
@@ -2209,17 +2209,17 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "a stale version is refused",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-change-screening-0009"
     },
     "body": {
-      "expectedVersion": 1,
+      "expectedVersion": 999,
       "meetUrl": "https://meet.google.com/abc-defg-hij"
     },
     "status": 409,
-    "code": "INVALID_TRANSITION"
+    "code": "STALE_STATE"
   },
   {
     "operation": "updateTlInterview",
@@ -2363,17 +2363,17 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "a stale version is refused",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-interview-update-0009"
     },
     "body": {
-      "expectedVersion": 1,
+      "expectedVersion": 999,
       "scheduledAt": "2026-11-17T10:00:00+02:00"
     },
     "status": 409,
-    "code": "INVALID_TRANSITION"
+    "code": "STALE_STATE"
   },
   {
     "operation": "markInterviewNoShow",
@@ -2517,17 +2517,17 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "a stale version is refused",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-no-show-0009"
     },
     "body": {
-      "expectedVersion": 1,
+      "expectedVersion": 999,
       "who": "CANDIDATE"
     },
     "status": 409,
-    "code": "INVALID_TRANSITION"
+    "code": "STALE_STATE"
   },
   {
     "operation": "listCandidateEmails",
@@ -2938,13 +2938,13 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "a stale version is refused",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-reschedule-request-0009"
     },
     "body": {
-      "expectedVersion": 1,
+      "expectedVersion": 999,
       "slots": [
         {
           "startsAt": "2026-11-18T10:00:00+02:00"
@@ -2953,7 +2953,7 @@
       "comment": "Інший час, будь ласка"
     },
     "status": 409,
-    "code": "INVALID_TRANSITION"
+    "code": "STALE_STATE"
   },
   {
     "operation": "counterTlReschedule",
@@ -3127,13 +3127,13 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "a stale version is refused",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-reschedule-counter-0009"
     },
     "body": {
-      "expectedVersion": 1,
+      "expectedVersion": 999,
       "slots": [
         {
           "startsAt": "2026-11-18T10:00:00+02:00"
@@ -3142,7 +3142,7 @@
       "comment": "Інший час, будь ласка"
     },
     "status": 409,
-    "code": "INVALID_TRANSITION"
+    "code": "STALE_STATE"
   },
   {
     "operation": "confirmTlReschedule",
@@ -3286,17 +3286,17 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "a stale version is refused",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-reschedule-confirm-0009"
     },
     "body": {
-      "expectedVersion": 1,
+      "expectedVersion": 999,
       "slotIndex": 0
     },
     "status": 409,
-    "code": "INVALID_TRANSITION"
+    "code": "STALE_STATE"
   },
   {
     "operation": "acceptTlRescheduleCounter",
@@ -3443,17 +3443,17 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "a stale version is refused",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-reschedule-accept-counter-0009"
     },
     "body": {
-      "expectedVersion": 1,
+      "expectedVersion": 999,
       "slotIndex": 0
     },
     "status": 409,
-    "code": "INVALID_TRANSITION"
+    "code": "STALE_STATE"
   },
   {
     "operation": "passTlInterview",
@@ -3623,17 +3623,17 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "a stale version is refused",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-interview-pass-0010"
     },
     "body": {
-      "expectedVersion": 1,
+      "expectedVersion": 999,
       "feedback": "Кандидат добре знає воронку та метрики"
     },
     "status": 409,
-    "code": "INVALID_TRANSITION"
+    "code": "STALE_STATE"
   },
   {
     "operation": "rejectTlInterview",
@@ -3835,18 +3835,18 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "a stale version is refused",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-interview-reject-0011"
     },
     "body": {
-      "expectedVersion": 1,
+      "expectedVersion": 999,
       "reasonCode": "TL_INTERVIEW_FAILED",
       "feedback": "Кандидат добре знає воронку та метрики"
     },
     "status": 409,
-    "code": "INVALID_TRANSITION"
+    "code": "STALE_STATE"
   },
   {
     "operation": "listRejectionReasons",

@@ -1,10 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  APPLICATION_ACTIONS,
-  BOARD_ACTIONS,
-} from '../../lib/application-actions';
 import { candidateCardApplicationSchema } from '../../lib/schemas/candidate-card';
 import { buildAuthContext } from '../../server/authz/context';
 import type { UserId } from '../../server/authz/types';
@@ -29,16 +25,11 @@ import { startJwksFixture } from '../unit/auth/jwks-fixture';
 
 let jwks: Awaited<ReturnType<typeof startJwksFixture>>;
 let fixture: ReturnType<typeof createAuthFixture>;
-const RELEASED = ['TL_INTERVIEW_PASS', 'REQUEST_RESCHEDULE', 'COUNTER_PROPOSE'];
-const lists = [APPLICATION_ACTIONS, BOARD_ACTIONS] as unknown as string[][];
 beforeAll(async () => {
   jwks = await startJwksFixture();
   fixture = createAuthFixture(jwks);
-  for (const list of lists) list.push(...RELEASED);
 });
 afterAll(async () => {
-  for (const list of lists)
-    list.splice(list.indexOf(RELEASED[0]!), RELEASED.length);
   await Promise.all([jwks.stop(), fixture.close()]);
 });
 
@@ -314,7 +305,7 @@ describe('card interview facts [PIPE-08, RESCH-01..03, ADR-025 §6]', () => {
     });
   });
 
-  it('derives the held actions from the interview facts per role once they are released', async () => {
+  it('derives the actions from the interview facts per role', async () => {
     await fixture.run(async (args) => {
       const before = await scenario(args, 48 * HOUR);
       expect(await codes(before, 'teamLead')).toContain('REQUEST_RESCHEDULE');

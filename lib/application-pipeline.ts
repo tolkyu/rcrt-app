@@ -13,6 +13,9 @@ import type {
   InterviewNoShowInput,
   InterviewPassInput,
   InterviewRejectInput,
+  InterviewUpdateInput,
+  RescheduleAcceptCounterInput,
+  RescheduleConfirmInput,
   RescheduleProposalInput,
   ScheduleTlInterviewInput,
 } from '@/lib/schemas/interview';
@@ -28,7 +31,10 @@ export type InterviewKind =
   | 'noShowCandidate'
   | 'noShowTl'
   | 'requestTime'
-  | 'counterTime';
+  | 'counterTime'
+  | 'changeTime'
+  | 'confirmTime'
+  | 'acceptCounter';
 
 export type PipelineKind = PipelineFormKind | InterviewKind;
 
@@ -50,6 +56,9 @@ const PATHS = {
   noShowTl: 'interview-no-show',
   requestTime: 'reschedule-request',
   counterTime: 'reschedule-counter',
+  changeTime: 'interview-update',
+  confirmTime: 'reschedule-confirm',
+  acceptCounter: 'reschedule-accept-counter',
 } as const satisfies Record<PipelineKind, string>;
 
 export interface PipelineBodies {
@@ -67,6 +76,9 @@ export interface PipelineBodies {
   noShowTl: InterviewNoShowInput;
   requestTime: RescheduleProposalInput;
   counterTime: RescheduleProposalInput;
+  changeTime: InterviewUpdateInput;
+  confirmTime: RescheduleConfirmInput;
+  acceptCounter: RescheduleAcceptCounterInput;
 }
 
 export type PipelineFailure =

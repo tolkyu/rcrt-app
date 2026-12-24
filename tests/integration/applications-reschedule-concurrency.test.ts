@@ -1,10 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  APPLICATION_ACTIONS,
-  BOARD_ACTIONS,
-} from '../../lib/application-actions';
+import { afterAll, describe, expect, it } from 'vitest';
 import { buildAuthContext } from '../../server/authz/context';
 import type { UserId } from '../../server/authz/types';
 import * as schema from '../../server/db/schema';
@@ -27,18 +23,7 @@ import {
   now,
 } from '../support/committed-world';
 
-const lists = [APPLICATION_ACTIONS, BOARD_ACTIONS] as unknown as string[][];
-const ACTIONS = [
-  'INTERVIEW_UPDATE',
-  'CONFIRM_RESCHEDULE',
-  'TL_CONFIRM_COUNTER',
-];
-beforeAll(() => {
-  for (const list of lists) list.push(...ACTIONS);
-});
 afterAll(async () => {
-  for (const list of lists)
-    for (const action of ACTIONS) list.splice(list.indexOf(action), 1);
   await closeCommitted();
 });
 

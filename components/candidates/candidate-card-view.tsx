@@ -129,6 +129,7 @@ function CandidateCardBody({
   const tShare = useTranslations('candidates.share');
   const [closing, setClosing] = useState<{
     kind: CloseKind;
+    reasonCode?: string | undefined;
     applicationId: string;
     token: string;
     version: number;
@@ -354,6 +355,7 @@ function CandidateCardBody({
             candidate={data}
             application={closingApplication}
             kind={closing.kind}
+            initialReason={closing.reasonCode}
             onClose={() => setClosing(null)}
             onClosed={() => {
               justClosed.current = true;
@@ -520,10 +522,11 @@ function CandidateCardBody({
                     token: crypto.randomUUID(),
                   });
                 }}
-                onClose={(kind) => {
+                onClose={(kind, reasonCode) => {
                   if (!access.enabled()) return;
                   setPipelining(null);
                   setClosing({
+                    reasonCode,
                     kind,
                     applicationId: selected.id,
                     version: selected.version,

@@ -53,15 +53,22 @@ const ACTION: Record<
   noShowTl: 'MARK_NO_SHOW',
   requestTime: 'REQUEST_RESCHEDULE',
   counterTime: 'COUNTER_PROPOSE',
+  changeTime: 'INTERVIEW_UPDATE',
+  confirmTime: 'CONFIRM_RESCHEDULE',
+  acceptCounter: 'TL_CONFIRM_COUNTER',
 };
 type Kind = keyof typeof ACTION;
 
 interface Options {
   onBehalf?: boolean;
   screeningAt?: string;
+  interview?: object;
 }
 
-const card = (kind: Kind, { onBehalf = false, screeningAt }: Options) =>
+const card = (
+  kind: Kind,
+  { onBehalf = false, screeningAt, interview }: Options,
+) =>
   candidateCardSchema.parse({
     id: CANDIDATE,
     publicNo: '1',
@@ -112,6 +119,7 @@ const card = (kind: Kind, { onBehalf = false, screeningAt }: Options) =>
         owner: { id: ACTOR, fullName: 'Відповідальний', isActive: true },
         teamLeadName: TEAM_LEAD,
         ...(screeningAt ? { screeningAt } : {}),
+        ...(interview ? { interview } : {}),
       },
     ],
   });
@@ -390,5 +398,117 @@ describe('propose other times [RESCH-01, RESCH-02]', () => {
     expect(screen.getByText(copy.error.timeInPast)).toBeTruthy();
     expect(blocked(copy.interview.requestTime)).toBe(true);
     expect(posts()).toEqual([]);
+  });
+});
+
+const interviewOf = (patch: object = {}) => ({
+  status: 'SCHEDULED',
+  scheduledAt: '2027-01-12T13:00:00.000Z',
+  durationMinutes: 45,
+  meetUrl: MEET,
+  result: null,
+  completedAt: null,
+  recordedOnBehalf: false,
+  reschedule: null,
+  ...patch,
+});
+const requested = (patch: object) =>
+  interviewOf({ status: 'RESCHEDULE_PENDING', reschedule: patch });
+const SLOTS = ['2026-12-19T09:00:00.000Z', '2027-01-14T09:00:00.000Z'];
+
+describe('change time, link and duration [RESCH-04]', () => {
+  it('prefills the interview and sends only what changed', async () => {
+    serve();
+    await open('changeTime', { interview: interviewOf() });
+    expect(field(copy.schedule.scheduledAt).value).toBe('2027-01-12T15:00');
+    expect(field(copy.schedule.duration).value).toBe('45');
+    expect(blocked(copy.interview.changeTime)).toBe(true);
+    type(copy.schedule.duration, '60');
+    fireEvent.click(button(copy.interview.changeTime));
+    await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+    expect(posts()).toEqual([
+      {
+        path: 'interview-update',
+        body: { expectedVersion: 4, durationMinutes: 60 },
+      },
+    ]);
+    expect(toast.success).toHaveBeenCalledWith(copy.interview.timeChanged);
+  });
+
+  it('asks for a new time after a no-show', async () => {
+    serve();
+    await open('changeTime', {
+      interview: interviewOf({ status: 'NO_SHOW_TL' }),
+    });
+    expect(field(copy.schedule.scheduledAt).value).toBe('');
+    expect(blocked(copy.interview.changeTime)).toBe(true);
+  });
+
+  it('warns that an open request closes with a new time', async () => {
+    serve();
+    await open('changeTime', {
+      interview: requested({ status: 'PENDING_RECRUITER' }),
+    });
+    expect(screen.queryByText(copy.interview.closesRequest)).toBeNull();
+    type(copy.schedule.scheduledAt, '2027-01-13T15:00');
+    expect(screen.getByText(copy.interview.closesRequest)).toBeTruthy();
+  });
+});
+
+describe('confirm a proposed time [RESCH-02]', () => {
+  it.each([
+    ['confirmTime', 'reschedule-confirm', 'PENDING_RECRUITER', 'slots'],
+    [
+      'acceptCounter',
+      'reschedule-accept-counter',
+      'PENDING_TL',
+      'counterSlots',
+    ],
+  ] as const)(
+    'sends the chosen slot of %s and keeps past ones closed',
+    async (kind, path, status, key) => {
+      serve();
+      await open(kind, {
+        interview: requested({ status, [key]: SLOTS, comment: 'Пізніше' }),
+      });
+      expect(screen.getByText('Пізніше')).toBeTruthy();
+      const radios = screen.getAllByRole<HTMLButtonElement>('radio');
+      expect(radios[0]!.disabled).toBe(true);
+      expect(radios[1]!.getAttribute('aria-checked')).toBe('false');
+      expect(blocked(copy.interview.confirmTime)).toBe(true);
+      fireEvent.click(radios[1]!);
+      fireEvent.click(button(copy.interview.confirmTime));
+      await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+      expect(posts()).toEqual([
+        { path, body: { expectedVersion: 4, slotIndex: 1 } },
+      ]);
+    },
+  );
+
+  it('sends a changed link with the confirmation', async () => {
+    serve();
+    await open('confirmTime', {
+      interview: requested({ status: 'PENDING_RECRUITER', slots: SLOTS }),
+    });
+    fireEvent.click(screen.getAllByRole('radio')[1]!);
+    type(copy.start.meetUrl, 'https://meet.google.com/xyz-abcd-efg');
+    fireEvent.click(button(copy.interview.confirmTime));
+    await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+    expect(posts()[0]!.body).toEqual({
+      expectedVersion: 4,
+      slotIndex: 1,
+      meetUrl: 'https://meet.google.com/xyz-abcd-efg',
+    });
+  });
+
+  it('cannot confirm when every slot passed', async () => {
+    serve();
+    await open('confirmTime', {
+      interview: requested({
+        status: 'PENDING_RECRUITER',
+        slots: [SLOTS[0]],
+      }),
+    });
+    expect(blocked(copy.interview.confirmTime)).toBe(true);
   });
 });

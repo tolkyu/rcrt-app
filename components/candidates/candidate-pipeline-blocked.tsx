@@ -21,6 +21,9 @@ const BUTTON = {
   TL_INTERVIEW_PASS: { card: 'pass', label: 'interview.pass' },
   REQUEST_RESCHEDULE: { card: 'requestTime', label: 'interview.requestTime' },
   COUNTER_PROPOSE: { card: 'counterTime', label: 'interview.counterTime' },
+  INTERVIEW_UPDATE: { card: 'changeTime', label: 'interview.changeTime' },
+  CONFIRM_RESCHEDULE: { card: 'confirmTime', label: 'interview.confirmTime' },
+  TL_CONFIRM_COUNTER: { card: 'acceptCounter', label: 'interview.confirmTime' },
 } as const;
 
 export default function CandidatePipelineBlocked({

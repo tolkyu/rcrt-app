@@ -14,6 +14,9 @@ export const APPLICATION_ACTIONS = [
   'MARK_NO_SHOW',
   'REQUEST_RESCHEDULE',
   'COUNTER_PROPOSE',
+  'INTERVIEW_UPDATE',
+  'CONFIRM_RESCHEDULE',
+  'TL_CONFIRM_COUNTER',
 ] as const;
 export type ApplicationActionCode = (typeof APPLICATION_ACTIONS)[number];
 
@@ -37,6 +40,9 @@ export const BLOCKED_ACTIONS = [
   'TL_INTERVIEW_PASS',
   'REQUEST_RESCHEDULE',
   'COUNTER_PROPOSE',
+  'INTERVIEW_UPDATE',
+  'CONFIRM_RESCHEDULE',
+  'TL_CONFIRM_COUNTER',
 ] as const;
 export const BLOCK_REASONS = [
   'VACANCY_ON_HOLD',
