@@ -77,6 +77,11 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
             string | null
           >`(select to_char(i.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') from ${interview} i where i.application_id = ${application.id} and i.kind = 'SCREENING' and ${application.stage} = 'IN_WORK' order by (i.status = 'SCHEDULED') desc, i.scheduled_at desc, i.id desc limit 1)`
         : sql<string | null>`null::text`,
+      screeningMeetUrl: scopes.screening
+        ? sql<
+            string | null
+          >`case when ${application.stage} = 'IN_WORK' and coalesce(${pipeline.interviewManage}, false) then (select i.meet_url from ${interview} i where i.application_id = ${application.id} and i.kind = 'SCREENING' and i.status = 'SCHEDULED' order by i.scheduled_at desc, i.id desc limit 1) end`
+        : sql<string | null>`null::text`,
       interview: cardInterviewColumn(scopes),
       meetLinkStored: scopes.screening
         ? sql<boolean>`coalesce((select i.meet_url is not null from ${interview} i where i.application_id = ${application.id} and i.kind = 'SCREENING' order by (i.status = 'SCHEDULED') desc, i.scheduled_at desc, i.id desc limit 1), false)`

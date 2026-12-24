@@ -1,10 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  APPLICATION_ACTIONS,
-  BOARD_ACTIONS,
-} from '../../lib/application-actions';
 import { initialDraft, toDeleteBody } from '../../lib/vacancy-delete-plan';
 import * as schema from '../../server/db/schema';
 import { buildAuthContext } from '../../server/authz/context';
@@ -40,25 +36,14 @@ import { signIn, type Signed } from '../support/signed-in';
 import { startJwksFixture } from '../unit/auth/jwks-fixture';
 import { connectTestDatabase, testDatabaseUrls } from './database';
 
-const RELEASED = [
-  'SCHEDULE_TL_INTERVIEW',
-  'TL_INTERVIEW_PASS',
-  'TL_INTERVIEW_REJECT',
-  'REQUEST_RESCHEDULE',
-];
-const lists = [APPLICATION_ACTIONS, BOARD_ACTIONS] as unknown as string[][];
-
 let jwks: Awaited<ReturnType<typeof startJwksFixture>>;
 let provider: FakeAuthServer;
 const providerSql = connectTestDatabase(testDatabaseUrls().migration);
 beforeAll(async () => {
-  for (const list of lists) list.push(...RELEASED);
   jwks = await startJwksFixture();
   provider = new FakeAuthServer(jwks, providerSql, clock.now);
 });
 afterAll(async () => {
-  for (const list of lists)
-    list.splice(list.indexOf(RELEASED[0]!), RELEASED.length);
   try {
     await provider.cleanup();
   } finally {

@@ -14,7 +14,7 @@ export const queryKeys = {
   cancellationText: (applicationId: string) =>
     ['cancellation-text', applicationId.toLowerCase()] as const,
   verticals: () => ['verticals'] as const,
-  rejectionReasons: (audience?: 'TEAM_LEAD' | 'HR') =>
+  rejectionReasons: (audience?: 'TEAM_LEAD' | 'TL_INTERVIEW' | 'HR') =>
     audience
       ? (['rejection-reasons', audience] as const)
       : (['rejection-reasons'] as const),
@@ -104,6 +104,8 @@ export const queryKeys = {
   globalSearch: (qHash: string) => ['global-search', qHash] as const,
   candidateAll: () => ['candidate'] as const,
   candidate: (id: string) => ['candidate', id.toLowerCase()] as const,
+  interviewDraft: (applicationId: string, kind: string) =>
+    ['interview-draft', applicationId, kind] as const,
   candidateHistory: (id: string, filter: HistoryFilter) =>
     ['candidate', id.toLowerCase(), 'history', filter] as const,
   applicationOwners: (candidateId: string) =>

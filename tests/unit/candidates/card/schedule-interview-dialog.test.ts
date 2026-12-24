@@ -112,6 +112,7 @@ function mount() {
           Suspense,
           { fallback: null },
           createElement(InterviewDialogHost, {
+            kind: 'schedule',
             openedVersion: 4,
             candidate: { id: CANDIDATE, fullName: NAME },
             application: value.applications[0]!,
@@ -184,11 +185,13 @@ afterEach(() => {
 });
 
 describe('schedule the Team Lead interview [PIPE-08]', () => {
-  it('opens on the empty time with the Team Lead, 45 minutes and the next stage', async () => {
+  it('opens on the next full Kyiv hour with the Team Lead, 45 minutes and the next stage', async () => {
     await open();
-    expect(field(copy.schedule.teamLead).value).toBe(TEAM_LEAD);
-    expect(field(copy.schedule.teamLead).readOnly).toBe(true);
-    expect(field(copy.schedule.scheduledAt).value).toBe('');
+    expect(screen.getByText(TEAM_LEAD)).toBeTruthy();
+    expect(
+      screen.queryByRole('textbox', { name: copy.schedule.teamLead }),
+    ).toBe(null);
+    expect(field(copy.schedule.scheduledAt).value).toBe('2026-12-20T11:00');
     expect(document.activeElement).toBe(field(copy.schedule.scheduledAt));
     expect(field(copy.schedule.duration).value).toBe('45');
     expect(
@@ -236,7 +239,7 @@ describe('schedule the Team Lead interview [PIPE-08]', () => {
     await open();
     fill();
     type(copy.schedule.scheduledAt, '2026-12-20T09:00');
-    expect(screen.getAllByText(copy.error.timeInPast).length).toBe(2);
+    expect(screen.getAllByText(copy.error.timeInPast)).toHaveLength(1);
     expect(blocked()).toBe(true);
     fireEvent.click(confirm());
     expect(posts()).toEqual([]);
@@ -251,12 +254,35 @@ describe('schedule the Team Lead interview [PIPE-08]', () => {
     await waitFor(() => expect(blocked()).toBe(true));
   });
 
+  it('names a time that the spring clock change skips under the field', async () => {
+    await open();
+    fill();
+    type(copy.schedule.scheduledAt, '2027-03-28T03:30');
+    expect(field(copy.schedule.scheduledAt).getAttribute('aria-invalid')).toBe(
+      'true',
+    );
+    expect(screen.getByText(copy.error.timeSkipped)).toBeTruthy();
+    expect(screen.queryByText(copy.slots.needTime)).toBeNull();
+    expect(blocked()).toBe(true);
+    expect(confirm().getAttribute('aria-describedby')).toContain('-error');
+  });
+
+  it('asks for the time only when the field is empty', async () => {
+    await open();
+    fill();
+    type(copy.schedule.scheduledAt, '');
+    expect(screen.getByText(copy.slots.needTime)).toBeTruthy();
+  });
+
   it.each(['4', '481', '', '45.5'])(
     'refuses the duration "%s"',
     async (value) => {
       await open();
       fill();
       type(copy.schedule.duration, value);
+      expect(screen.getAllByText(copy.schedule.durationInvalid)).toHaveLength(
+        1,
+      );
       expect(blocked()).toBe(true);
     },
   );

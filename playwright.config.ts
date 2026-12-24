@@ -33,6 +33,7 @@ const OPEN_LIST_SPECS = [
   'e2e/home-tasks-link.spec.ts',
   'e2e/candidates-pipeline.spec.ts',
   'e2e/candidates-interview.spec.ts',
+  'e2e/candidates-interview-dialogs.spec.ts',
   'e2e/candidates-late-stages.spec.ts',
   'e2e/pipeline-states-screens.spec.ts',
   'e2e/live-updates.spec.ts',

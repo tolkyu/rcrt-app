@@ -15,13 +15,22 @@ const KEYS = {
 
 export type CandidateMessageChange = keyof (typeof KEYS)['SCREENING'];
 
-export interface CandidateMessageInput {
-  readonly kind: (typeof INTERVIEW_KINDS)[number];
+type Kind = (typeof INTERVIEW_KINDS)[number];
+
+export type CandidateMessageInput = {
   readonly change: CandidateMessageChange;
   readonly startsAt: string;
-  readonly durationMinutes: number;
   readonly meetUrl: string | null;
-}
+} & (
+  | {
+      readonly kind: Extract<Kind, 'SCREENING'>;
+      readonly durationMinutes?: number;
+    }
+  | {
+      readonly kind: Exclude<Kind, 'SCREENING'>;
+      readonly durationMinutes: number;
+    }
+);
 
 type MessageKey = (typeof KEYS)[keyof typeof KEYS][CandidateMessageChange];
 
@@ -30,7 +39,13 @@ export function candidateMessage(
     key: MessageKey,
     values: { at: Date; duration: number; url: string },
   ) => string,
-  { kind, change, startsAt, durationMinutes, meetUrl }: CandidateMessageInput,
+  {
+    kind,
+    change,
+    startsAt,
+    durationMinutes = 0,
+    meetUrl,
+  }: CandidateMessageInput,
   now: Date,
 ): string | null {
   const at = new Date(startsAt);

@@ -8,12 +8,38 @@ import type {
   SubmitToTeamLeadInput,
   UndoApplicationCloseInput,
 } from '@/lib/schemas/application';
-import type { ScheduleTlInterviewInput } from '@/lib/schemas/interview';
+import type {
+  ChangeScreeningInput,
+  InterviewNoShowInput,
+  InterviewPassInput,
+  InterviewRejectInput,
+  InterviewUpdateInput,
+  RescheduleAcceptCounterInput,
+  RescheduleConfirmInput,
+  RescheduleProposalInput,
+  ScheduleTlInterviewInput,
+} from '@/lib/schemas/interview';
 
-export type PipelineKind =
-  'start' | 'submit' | 'accept' | 'decline' | 'moveBack' | 'undo' | 'schedule';
+export type PipelineFormKind =
+  'start' | 'submit' | 'accept' | 'decline' | 'moveBack' | 'undo';
 
-export type PipelineFormKind = Exclude<PipelineKind, 'schedule'>;
+export type InterviewKind =
+  | 'schedule'
+  | 'pass'
+  | 'notPass'
+  | 'changeScreening'
+  | 'noShowCandidate'
+  | 'noShowTl'
+  | 'requestTime'
+  | 'counterTime'
+  | 'changeTime'
+  | 'confirmTime'
+  | 'acceptCounter';
+
+export type PipelineKind = PipelineFormKind | InterviewKind;
+
+export const isFormKind = (kind: PipelineKind): kind is PipelineFormKind =>
+  ['start', 'submit', 'accept', 'decline', 'moveBack', 'undo'].includes(kind);
 
 const PATHS = {
   start: 'start-screening',
@@ -23,6 +49,16 @@ const PATHS = {
   moveBack: 'move-back',
   undo: 'undo-close',
   schedule: 'schedule-tl-interview',
+  pass: 'interview-pass',
+  notPass: 'interview-reject',
+  changeScreening: 'change-screening',
+  noShowCandidate: 'interview-no-show',
+  noShowTl: 'interview-no-show',
+  requestTime: 'reschedule-request',
+  counterTime: 'reschedule-counter',
+  changeTime: 'interview-update',
+  confirmTime: 'reschedule-confirm',
+  acceptCounter: 'reschedule-accept-counter',
 } as const satisfies Record<PipelineKind, string>;
 
 export interface PipelineBodies {
@@ -33,6 +69,16 @@ export interface PipelineBodies {
   moveBack: MoveApplicationBackInput;
   undo: UndoApplicationCloseInput;
   schedule: ScheduleTlInterviewInput;
+  pass: InterviewPassInput;
+  notPass: InterviewRejectInput;
+  changeScreening: ChangeScreeningInput;
+  noShowCandidate: InterviewNoShowInput;
+  noShowTl: InterviewNoShowInput;
+  requestTime: RescheduleProposalInput;
+  counterTime: RescheduleProposalInput;
+  changeTime: InterviewUpdateInput;
+  confirmTime: RescheduleConfirmInput;
+  acceptCounter: RescheduleAcceptCounterInput;
 }
 
 export type PipelineFailure =
@@ -53,6 +99,7 @@ const VACANCY_CONFLICTS: Readonly<Record<string, PipelineFailure>> = {
   MEET_LINK_REQUIRED: 'meetRequired',
   INTERVIEW_NOT_HELD: 'notHeld',
   TL_NOT_ACCEPTED: 'tlNotAccepted',
+  SLOT_IN_PAST: 'timeInPast',
   VACANCY_ON_HOLD: 'onHold',
   VACANCY_NOT_OPEN: 'notOpen',
   VACANCY_HAS_NO_TEAM_LEAD: 'noTeamLead',

@@ -5,7 +5,15 @@ import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { RowActionsSheet } from '@/components/ui/row-actions-sheet';
 
 export type PipelineMenuItem =
-  'onBehalfAccept' | 'onBehalfDecline' | 'moveBack' | 'reject' | 'withdraw';
+  | 'onBehalfAccept'
+  | 'onBehalfDecline'
+  | 'moveBack'
+  | 'reject'
+  | 'withdraw'
+  | 'changeScreening'
+  | 'changeTime'
+  | 'noShowCandidate'
+  | 'noShowTl';
 
 export default function CandidatePipelineMenu({
   desktop,
@@ -26,6 +34,13 @@ export default function CandidatePipelineMenu({
   const tClose = useTranslations('candidates.close');
   const itemLabel = (item: PipelineMenuItem) => {
     if (item === 'reject' || item === 'withdraw') return tClose(item);
+    if (
+      item === 'changeScreening' ||
+      item === 'changeTime' ||
+      item === 'noShowCandidate' ||
+      item === 'noShowTl'
+    )
+      return t(`interview.${item}`);
     if (item === 'moveBack' && moveBackLabel) return moveBackLabel;
     return t(`menu.${item}`);
   };

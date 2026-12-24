@@ -118,8 +118,17 @@ test.describe('Head Recruiter at the Team Lead interview [PIPE-05, PIPE-06]', ()
     const name = await seedAt(info, 'назад зі співбесіди', 'TL_INTERVIEW');
     await freezeGalleryClock(page, { wallClock: true });
     await openCard(page, seeded!, name);
-    await expect(button(page, close.reject)).toBeVisible();
-    await expect(button(page, close.withdraw)).toBeVisible();
+    if (viewportOf(info) === 'mobile') {
+      await pipelineTrigger(page).click();
+      for (const name of [close.reject, close.withdraw])
+        await expect(
+          page.getByRole('dialog').getByRole('button', { name, exact: true }),
+        ).toBeVisible();
+      await page.keyboard.press('Escape');
+    } else {
+      await expect(button(page, close.reject)).toBeVisible();
+      await expect(button(page, close.withdraw)).toBeVisible();
+    }
     await expect(pipelineTrigger(page)).toBeVisible();
     await checkAccessibility(page, info);
     await capture(

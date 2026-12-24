@@ -1,10 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  APPLICATION_ACTIONS,
-  BOARD_ACTIONS,
-} from '../../lib/application-actions';
 import { candidateCardApplicationSchema } from '../../lib/schemas/candidate-card';
 import { buildAuthContext } from '../../server/authz/context';
 import type { UserId } from '../../server/authz/types';
@@ -17,6 +13,7 @@ import {
   requestReschedule,
 } from '../../server/services/application-reschedule';
 import { listApplicationBoard } from '../../server/services/application-board';
+import { interviewCalendarFile } from '../../server/services/calendar';
 import { getCandidateCard } from '../../server/services/candidate-card';
 import {
   addUser,
@@ -30,16 +27,11 @@ import { startJwksFixture } from '../unit/auth/jwks-fixture';
 
 let jwks: Awaited<ReturnType<typeof startJwksFixture>>;
 let fixture: ReturnType<typeof createAuthFixture>;
-const RELEASED = ['TL_INTERVIEW_PASS', 'REQUEST_RESCHEDULE', 'COUNTER_PROPOSE'];
-const lists = [APPLICATION_ACTIONS, BOARD_ACTIONS] as unknown as string[][];
 beforeAll(async () => {
   jwks = await startJwksFixture();
   fixture = createAuthFixture(jwks);
-  for (const list of lists) list.push(...RELEASED);
 });
 afterAll(async () => {
-  for (const list of lists)
-    list.splice(list.indexOf(RELEASED[0]!), RELEASED.length);
   await Promise.all([jwks.stop(), fixture.close()]);
 });
 
@@ -68,21 +60,31 @@ const serviceContext = (
   }),
 });
 
-async function scenario(args: Args, startsInMs: number) {
-  const s = await closeScenario(args, { stage: 'SUBMITTED_TO_TL' });
+async function scenario(
+  args: Args,
+  startsInMs: number,
+  kind: 'SCREENING' | 'TL_INTERVIEW' = 'TL_INTERVIEW',
+) {
+  const s = await closeScenario(args, {
+    stage: kind === 'SCREENING' ? 'NEW' : 'SUBMITTED_TO_TL',
+  });
   const id = s.application.id;
   await args.ctx.db
     .update(schema.application)
-    .set({ stage: 'TL_INTERVIEW', maxStageReached: 4 })
+    .set(
+      kind === 'SCREENING'
+        ? { stage: 'IN_WORK', maxStageReached: 2 }
+        : { stage: 'TL_INTERVIEW', maxStageReached: 4 },
+    )
     .where(eq(schema.application.id, id));
   const startsAt = new Date(args.ctx.clock.now().getTime() + startsInMs);
   await args.ctx.db.insert(schema.interview).values({
     applicationId: id,
-    kind: 'TL_INTERVIEW',
+    kind,
     status: 'SCHEDULED',
     meetUrl: MEET,
     scheduledAt: startsAt,
-    interviewerId: s.teamLead.id,
+    interviewerId: kind === 'SCREENING' ? null : s.teamLead.id,
     createdBy: args.user.id,
   });
   await recountStageCounts(args.ctx.db);
@@ -157,6 +159,7 @@ describe('card interview facts [PIPE-08, RESCH-01..03, ADR-025 §6]', () => {
       ] as const) {
         const card = await cardOf(s, name);
         expect(card.interview, name).toEqual({
+          id: expect.any(String),
           status: 'SCHEDULED',
           scheduledAt: s.startsAt.toISOString(),
           durationMinutes: 45,
@@ -182,6 +185,43 @@ describe('card interview facts [PIPE-08, RESCH-01..03, ADR-025 §6]', () => {
         'finance',
         'otherVertical',
       ]);
+    });
+  });
+
+  it('gives the interview id only to those who may download its calendar file', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args, 48 * HOUR);
+      for (const name of [
+        'admin',
+        'head',
+        'owner',
+        'sourcer',
+        'teamLead',
+      ] as const) {
+        const { id } = (await cardOf(s, name)).interview!;
+        await expect(
+          interviewCalendarFile(s.people[name], id!),
+          name,
+        ).resolves.toContain('BEGIN:VCALENDAR');
+      }
+      const { id } = (await cardOf(s, 'owner')).interview!;
+      for (const name of ['otherTeamLead', 'hr', 'finance'] as const)
+        await expect(
+          interviewCalendarFile(s.people[name], id!),
+          name,
+        ).rejects.toThrow();
+      await args.ctx.db
+        .update(schema.vacancy)
+        .set({
+          deletedAt: args.ctx.clock.now(),
+          deletedBy: args.user.id,
+          deleteReason: 'Дубль',
+        })
+        .where(eq(schema.vacancy.id, s.application.vacancyId));
+      expect((await cardOf(s, 'admin')).interview).not.toHaveProperty('id');
+      await expect(
+        interviewCalendarFile(s.people.admin, id!),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
@@ -391,7 +431,7 @@ describe('card interview facts [PIPE-08, RESCH-01..03, ADR-025 §6]', () => {
     });
   });
 
-  it('derives the held actions from the interview facts per role once they are released', async () => {
+  it('derives the actions from the interview facts per role', async () => {
     await fixture.run(async (args) => {
       const before = await scenario(args, 48 * HOUR);
       expect(await codes(before, 'teamLead')).toContain('REQUEST_RESCHEDULE');
@@ -409,6 +449,47 @@ describe('card interview facts [PIPE-08, RESCH-01..03, ADR-025 §6]', () => {
       expect(await codes(started, 'sourcer')).not.toContain(
         'TL_INTERVIEW_PASS',
       );
+    });
+  });
+});
+
+describe('screening Meet link on the card [D211, PIPE-04]', () => {
+  const screening = (args: Args) => scenario(args, 48 * HOUR, 'SCREENING');
+
+  it('goes to the callers who manage the interview and to nobody else', async () => {
+    await fixture.run(async (args) => {
+      const s = await screening(args);
+      for (const name of ['admin', 'head', 'owner'] as const) {
+        const card = await cardOf(s, name);
+        expect(card.screeningMeetUrl, name).toBe(MEET);
+        expect(card.meetLinkStored, name).toBe(true);
+      }
+      const sourcer = await cardOf(s, 'sourcer');
+      expect(sourcer.meetLinkStored).toBe(true);
+      expect(sourcer).not.toHaveProperty('screeningMeetUrl');
+      expect(JSON.stringify(sourcer)).not.toContain(MEET);
+      await unreadable(s, [
+        'teamLead',
+        'otherTeamLead',
+        'hr',
+        'headHr',
+        'finance',
+        'otherVertical',
+      ]);
+    });
+  });
+
+  it('is gone after the screening stage', async () => {
+    await fixture.run(async (args) => {
+      const s = await screening(args);
+      await args.ctx.db
+        .update(schema.application)
+        .set({ stage: 'SUBMITTED_TO_TL', maxStageReached: 3 })
+        .where(eq(schema.application.id, s.id));
+      for (const name of ['admin', 'head', 'owner'] as const) {
+        const card = await cardOf(s, name);
+        expect(card, name).not.toHaveProperty('screeningMeetUrl');
+      }
     });
   });
 });
