@@ -73,6 +73,10 @@ const detailRowSchema = summaryRowSchema.extend({
   probationDays: z.number().int(),
   recruiterInitiated: z.boolean(),
   version: z.number().int(),
+  teamLeadApplications: z.object({
+    movable: z.number().int(),
+    passed: z.number().int(),
+  }),
 });
 export type VacancyDetailRow = z.infer<typeof detailRowSchema>;
 
@@ -84,6 +88,15 @@ const summaryColumns = sql`
   ${vacancy.status} as status, ${vacancy.priorityFlag} as priority, ${vacancy.source} as source,
   ${vacancy.openedAt} as "openedAt", ${vacancy.createdAt} as "createdAt", ${vacancy.updatedAt} as "updatedAt"
 `;
+const movableStage = sql`${application.stage} in ('NEW', 'IN_WORK')`;
+const teamLeadApplications = sql`(
+  select jsonb_build_object(
+    'movable', count(*) filter (where ${movableStage}),
+    'passed', count(*) filter (where not ${movableStage}))
+  from ${application}
+  where ${application.vacancyId} = ${vacancy.id} and ${application.deletedAt} is null
+    and ${inArray(application.stage, [...ACTIVE_APPLICATION_STAGES])}
+)`;
 const fromVacancies = sql`from ${vacancy}
   join ${vertical} on ${vertical.id} = ${vacancy.verticalId}
   left join ${position} on ${position.id} = ${vacancy.positionId} and ${position.verticalId} = ${vacancy.verticalId}
@@ -188,7 +201,8 @@ export async function findVacancy(db: DbExecutor, scope: SQL, id: string) {
       ${vacancy.workFormat} as "workFormat", ${vacancy.employmentType} as "employmentType",
       ${vacancy.location} as location, ${vacancy.salaryMinMinor}::text as "salaryMinMinor",
       ${vacancy.salaryMaxMinor}::text as "salaryMaxMinor", ${vacancy.salaryCurrency} as "salaryCurrency",
-      ${vacancy.probationDays} as "probationDays", ${vacancy.recruiterInitiated} as "recruiterInitiated", ${vacancy.version} as version
+      ${vacancy.probationDays} as "probationDays", ${vacancy.recruiterInitiated} as "recruiterInitiated", ${vacancy.version} as version,
+      ${teamLeadApplications} as "teamLeadApplications"
     ${fromVacancies}
     where ${and(eq(vacancy.id, id), isNull(vacancy.deletedAt), scope)}
     limit 1

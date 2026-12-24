@@ -131,6 +131,7 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 
 ⁴ Recruiter needs `candidate.read` on the candidate and `vacancy.read` on the target vacancy (submit-to-position: the routing group's vertical). T01 owner (ADR-021 decision 12, D148): candidate sourcer if active and REC/HREC in the candidate's vertical, else `candidate.owner_id` if eligible, else the actor picks an eligible REC/HREC (`OWNER_NOT_ELIGIBLE` otherwise).
 ᵇ Story CAND-03-4 (ADR-021 B-5): for every application **write** with Recruiter `own`, the scope is the application owner only (`a.owner_id = :me`); the sourcer keeps read access. Write checks run in the ADR-021 order: no grant 403 → scoped read 404 → `can(write)` 403 → body 400 → guards 409 → scoped CAS (0 rows: read-scope re-read → 404 / 409).
+
 **Part 3.2 actions (ADR-025 §6, D200).** Order of refusal on a write: no `application.read` → 404; no grant for the action → 403; application out of read scope → 404; readable but not writable → 403. HR and Head HR therefore get 403 for actions they never hold and 404 for `application.reject.hr` before «Поліграф».
 
 | Action                                                             | Permission                                                                                 | From stage                        |

@@ -119,13 +119,17 @@ export type MoveApplicationBackInput = z.output<
   typeof moveApplicationBackSchema
 >;
 
-export const REJECTION_REASON_AUDIENCES = ['RECRUITER', 'TEAM_LEAD'] as const;
+export const REJECTION_REASON_AUDIENCES = [
+  'RECRUITER',
+  'TEAM_LEAD',
+  'HR',
+] as const;
 
 export const rejectionReasonQuerySchema = z
   .object({
     audience: z.enum(REJECTION_REASON_AUDIENCES).optional().meta({
       description:
-        'Who picks the reason. `RECRUITER` (default) needs the right to reject; `TEAM_LEAD` needs the Team Lead decision right, also on behalf of the Team Lead.',
+        'Who picks the reason. `RECRUITER` (default) needs the right to reject; `HR` (same list) needs the right to reject at polygraph; `TEAM_LEAD` needs the Team Lead decision right, also on behalf of the Team Lead.',
     }),
   })
   .strict()

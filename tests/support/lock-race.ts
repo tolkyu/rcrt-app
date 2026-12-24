@@ -18,7 +18,11 @@ export function createLockRace(owner: postgres.Sql, probe: postgres.Sql) {
     lock: (tx: postgres.TransactionSql) => Promise<unknown>,
     change: (tx: postgres.TransactionSql) => Promise<void>,
     write: () => Promise<T>,
-    waitsOn: 'for share' | 'for update' | 'for no key update' = 'for share',
+    waitsOn:
+      | 'for share'
+      | 'for update'
+      | 'for no key update'
+      | 'select "id"' = 'for share',
   ): Promise<T> {
     let locked: () => void = () => undefined;
     const holding = new Promise<void>((resolve) => {

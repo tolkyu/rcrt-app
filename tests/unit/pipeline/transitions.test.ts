@@ -9,6 +9,7 @@ import {
 } from '../../../server/domain/pipeline/transitions';
 import {
   availableActions,
+  blockedActions,
   plan,
   isOnBehalf,
   type ApplicationState,
@@ -423,6 +424,18 @@ describe('machine guards and actor identity [PIPE-01, PIPE-10, D178, D194]', () 
     expect(
       plan({ ...closed, vacancyTeamLeadId: null }, 'UNDO_REJECT', context()),
     ).toEqual({ ok: false, code: 'VACANCY_HAS_NO_TEAM_LEAD' });
+    for (const closedFromStage of ['TL_INTERVIEW', 'POLYGRAPH'] as const)
+      expect(
+        plan(
+          {
+            ...closed,
+            vacancyTeamLeadId: null,
+            undo: { ...closed.undo, closedFromStage },
+          },
+          'UNDO_REJECT',
+          context(),
+        ),
+      ).toEqual({ ok: false, code: 'VACANCY_HAS_NO_TEAM_LEAD' });
     expect(
       plan(
         {
@@ -490,5 +503,51 @@ describe('machine guards and actor identity [PIPE-01, PIPE-10, D178, D194]', () 
       expect(
         plan({ ...closed, vacancyStatus }, 'UNDO_REJECT', decider).ok,
       ).toBe(true);
+  });
+});
+
+describe('expired undo is a blocked action [PIPE-05, D188]', () => {
+  const later = new Date(now.getTime() + 30 * 86_400_000);
+  const after = (grants?: ReadonlySet<PipelinePermission>) => ({
+    ...context(grants),
+    clock: { now: () => later },
+  });
+  const expired = {
+    action: 'UNDO_REJECT',
+    reason: 'UNDO_WINDOW_EXPIRED',
+  };
+  const rejected = state('REJECTED');
+  if (rejected.undo === null) throw new Error('Expected close facts');
+  const facts = rejected.undo;
+
+  it('is listed for a holder of the seven-day grant only', () => {
+    expect(blockedActions(rejected, after())).toEqual([expired]);
+    expect(
+      blockedActions(
+        { ...rejected, undo: { ...facts, closedBy: 'tl', handoverDueAt: now } },
+        { ...after(new Set()), canUndoClose: true },
+      ),
+    ).toEqual([]);
+    expect(blockedActions(rejected, context())).toEqual([]);
+  });
+
+  it('is never listed for a routed, system, unknown or withdrawn closure', () => {
+    for (const patch of [
+      { undo: { ...facts, routed: true } },
+      { undo: { ...facts, closedFromStage: null } },
+      { undo: null },
+      { systemRejection: true },
+    ])
+      expect(blockedActions({ ...rejected, ...patch }, after())).toEqual([]);
+    expect(blockedActions(state('WITHDRAWN'), after())).toEqual([]);
+  });
+
+  it('does not turn another undo refusal into a block', () => {
+    for (const patch of [
+      { vacancyStatus: 'CANCELLED' as const },
+      { vacancyTeamLeadId: null },
+      { activeInGroup: true },
+    ])
+      expect(blockedActions({ ...rejected, ...patch }, context())).toEqual([]);
   });
 });

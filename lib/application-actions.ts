@@ -25,12 +25,14 @@ export const BLOCKED_ACTIONS = [
   'SUBMIT_TO_TL',
   'TL_ACCEPT',
   'MOVE_BACK',
+  'UNDO_REJECT',
 ] as const;
 export const BLOCK_REASONS = [
   'VACANCY_ON_HOLD',
   'VACANCY_CLOSED',
   'NO_TEAM_LEAD',
   'OTHER_OWNER',
+  'UNDO_WINDOW_EXPIRED',
 ] as const;
 export type BlockReasonCode = (typeof BLOCK_REASONS)[number];
 
@@ -50,3 +52,11 @@ export const BLOCK_TEXT = {
   VACANCY_CLOSED: 'error.notOpen',
   NO_TEAM_LEAD: 'error.noTeamLead',
 } as const satisfies Partial<Record<BlockReasonCode, string>>;
+
+export const blockTextKey = (
+  action: (typeof BLOCKED_ACTIONS)[number],
+  reason: keyof typeof BLOCK_TEXT,
+) =>
+  action === 'MOVE_BACK' && reason === 'VACANCY_CLOSED'
+    ? ('error.moveBackClosed' as const)
+    : BLOCK_TEXT[reason];

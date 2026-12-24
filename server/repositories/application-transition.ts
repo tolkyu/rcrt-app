@@ -11,6 +11,7 @@ export type ApplicationTransitionColumns = Partial<
     | 'tlDecision'
     | 'tlDecidedAt'
     | 'tlDecidedBy'
+    | 'tlDecidedFor'
     | 'tlRejectedAt'
     | 'tlRemindOn'
     | 'tlEscalateOn'

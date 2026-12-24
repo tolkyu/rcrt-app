@@ -22,6 +22,7 @@ import { canActOn, hasAnyGrant, requirePermission } from '../authz/can';
 import {
   candidateCardScopes,
   candidateEventReadWhere,
+  declineReasonReadWhere,
   findVisibleCandidateOrThrow,
   seesCandidatePool,
 } from '../authz/candidate-scope';
@@ -50,7 +51,7 @@ import {
 } from '../security/candidate-cursor';
 import { presentPipeline } from './candidate-card-pipeline';
 import { flagClearTarget } from './shared/flag-clear-target';
-import { releasedTransitionFor } from './shared/pipeline-release';
+import { offersReject, releasedTransitionFor } from './shared/pipeline-release';
 
 const reachedStage = (rank: number) =>
   STAGES[Math.min(Math.max(rank, 1), 8) - 1]!;
@@ -65,7 +66,9 @@ export function presentApplication(
     version: app.version,
     stage: app.stage,
     canReject:
-      app.canReject && releasedTransitionFor('REJECT', app.stage) !== null,
+      app.canReject &&
+      offersReject(ctx.auth, app.stage) &&
+      releasedTransitionFor('REJECT', app.stage) !== null,
     canWithdraw:
       app.canWithdraw && releasedTransitionFor('WITHDRAW', app.stage) !== null,
     reachedStage: reachedStage(app.maxStageReached),
@@ -231,6 +234,10 @@ const interviewResult = z.object({
   result: z.enum(INTERVIEW_RESULTS),
   onBehalf: z.boolean(),
 });
+const interviewChange = z.object({
+  previousAt: z.iso.datetime({ offset: true }),
+  scheduledAt: z.iso.datetime({ offset: true }),
+});
 const noShow = z.object({ who: z.enum(['CANDIDATE', 'TL']) });
 const sentEmail = z.object({ type: z.enum(CANDIDATE_EMAIL_TYPES) });
 const tlAccepted = z.object({ onBehalf: z.boolean() });
@@ -263,6 +270,17 @@ function payloadData<T>(
   return {};
 }
 
+const TL_REJECTIONS: readonly string[] = ['TL_DECLINE', 'TL_INTERVIEW_REJECT'];
+
+function stageChangeData(row: EventRow) {
+  const { data } = payloadData(stageChange, row);
+  if (!data) return {};
+  const { reasonCode, ...facts } = data;
+  const hidden =
+    !row.declineReasonReadable && TL_REJECTIONS.includes(data.via ?? '');
+  return { data: hidden || !reasonCode ? facts : { ...facts, reasonCode } };
+}
+
 function presentEvent(
   row: EventRow,
   type: HistoryEventType,
@@ -277,13 +295,28 @@ function presentEvent(
     case 'application.created':
       return { ...base, type, ...payloadData(sourceType, row) };
     case 'application.stage_changed':
-      return { ...base, type, ...payloadData(stageChange, row) };
+      return { ...base, type, ...stageChangeData(row) };
     case 'interview.scheduled':
       return { ...base, type, ...payloadData(interviewScheduled, row) };
     case 'interview.completed':
       return { ...base, type, ...payloadData(interviewKind, row) };
     case 'interview.result_recorded':
       return { ...base, type, ...payloadData(interviewResult, row) };
+    case 'interview.updated': {
+      const { data } = payloadData(interviewChange, row);
+      return {
+        ...base,
+        type,
+        ...(data
+          ? {
+              data: {
+                timeChanged:
+                  Date.parse(data.previousAt) !== Date.parse(data.scheduledAt),
+              },
+            }
+          : {}),
+      };
+    }
     case 'interview.no_show':
       return { ...base, type, ...payloadData(noShow, row) };
     case 'candidate_email.sent':
@@ -323,8 +356,8 @@ function presentEvent(
     case 'application.owner_reassigned':
     case 'application.handed_over':
     case 'application.handover_revoked':
-    case 'interview.updated':
     case 'interview.reschedule_requested':
+    case 'interview.reschedule_answered':
     case 'interview.reschedule_escalated':
     case 'candidate_email.failed':
     case 'candidate_email.sent_manually':
@@ -362,6 +395,7 @@ export async function getCandidateHistory(
     scope: candidateEventReadWhere(ctx.auth, visible),
     types,
     vacancyReadable: vacancyReadWhere(ctx.auth),
+    declineReasonReadable: declineReasonReadWhere(ctx.auth),
     cursor,
     limit: CANDIDATE_HISTORY_PAGE_SIZE + 1,
   });

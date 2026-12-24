@@ -24,7 +24,10 @@ function writtenApplicationActions(): string[] {
 const awaitingWriter = [
   'application.candidate_email_marked_sent',
   'application.candidate_email_resent',
+  'application.interview_details_updated',
   'application.interview_updated',
+  'application.no_show',
+  'application.reschedule_answered',
   'application.reschedule_requested',
 ];
 

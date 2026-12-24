@@ -12,6 +12,7 @@ import {
 import {
   candidateCardScopes,
   candidateEventReadWhere,
+  declineReasonReadWhere,
   candidateListScopes,
   applicationReadWhere,
   candidateReadWhere,
@@ -1003,6 +1004,7 @@ describe('C1-API-2 card and history at PERF-01 volume [ADR-021 gate: card < 100 
         events: await explain(
           candidateEventsQuery(ctx.db, {
             vacancyReadable: vacancyReadWhere(ctx.auth),
+            declineReasonReadable: declineReasonReadWhere(ctx.auth),
             scope: candidateEventReadWhere(ctx.auth, visible),
             types: historyTypes('all', seesCandidatePool(ctx.auth, visible)),
             cursor: null,

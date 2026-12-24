@@ -54,6 +54,56 @@ const readableBy = async (args: Args, identity: Identity, id: string) => {
   return findReadableApplication(args.ctx.db, applicationReadWhere(auth), id);
 };
 
+describe('reject, withdraw and move back: MFA and write limit [PIPE-02, PIPE-06, SEC-CORE-09]', () => {
+  const calls = (
+    api: ReturnType<typeof closeRoutes>,
+    applicationId: string,
+  ) => [
+    () =>
+      api.reject(applicationId, {
+        expectedVersion: 1,
+        reasonCode: 'SALARY_MISMATCH',
+      }),
+    () => api.withdraw(applicationId, { expectedVersion: 1 }),
+    () => api.moveBack(applicationId, body()),
+  ];
+
+  it('answers 401 MFA_REQUIRED to an Admin at aal1 and writes nothing', async () => {
+    await fixture.run(async (args) => {
+      const s = await closeScenario(args, { stage: 'SUBMITTED_TO_TL' });
+      const admin = await addUser(args, 'ADMIN', null);
+      for (const call of calls(
+        closeRoutes(args, admin.identity),
+        s.application.id,
+      )) {
+        const response = await call();
+        expect(response.status).toBe(401);
+        expect((await problem(response)).code).toBe('MFA_REQUIRED');
+      }
+      expect(await stored(args, s.application.id)).toMatchObject({
+        stage: 'SUBMITTED_TO_TL',
+        version: 1,
+      });
+      expect(await eventsOf(args, s.application.id)).toHaveLength(0);
+    });
+  });
+
+  it('refuses all three with 429 RATE_LIMITED after 30 candidate writes in a minute', async () => {
+    await fixture.run(async (args) => {
+      const s = await closeScenario(args, { stage: 'SUBMITTED_TO_TL' });
+      const api = closeRoutes(args, s.head.identity);
+      for (let attempt = 0; attempt < 30; attempt++)
+        expect((await api.moveBack(randomUUID(), body())).status).toBe(404);
+      for (const call of calls(api, s.application.id)) {
+        const response = await call();
+        expect(response.status).toBe(429);
+        expect((await problem(response)).code).toBe('RATE_LIMITED');
+      }
+      expect((await stored(args, s.application.id)).version).toBe(1);
+    });
+  });
+});
+
 describe('POST /api/v1/applications/{id}/move-back [PIPE-06, T25, D181]', () => {
   it('returns SUBMITTED_TO_TL to IN_WORK: clears the decision and reminders, keeps submitted_at, re-opens the screening, recomputes max_stage_reached, moves the counters', async () => {
     await fixture.run(async (args) => {
@@ -268,7 +318,7 @@ describe('POST /api/v1/applications/{id}/move-back [PIPE-06, T25, D181]', () => 
         ['stranger recruiter', stranger.identity, 403],
         ['team lead', s.teamLead.identity, 403],
         ['hr', hr.identity, 403],
-        ['head hr', headHr.identity, 403],
+        ['head hr', headHr.identity, 404],
         ['finance', finance.identity, 404],
         ['other vertical', outsider.identity, 404],
       ];
@@ -331,8 +381,6 @@ describe('POST /api/v1/applications/{id}/move-back [PIPE-06, T25, D181]', () => 
   it.each([
     'NEW',
     'IN_WORK',
-    'TL_INTERVIEW',
-    'POLYGRAPH',
     'OFFER',
     'PROBATION',
     'REJECTED',
@@ -354,6 +402,26 @@ describe('POST /api/v1/applications/{id}/move-back [PIPE-06, T25, D181]', () => 
       });
     },
   );
+
+  it('refuses a cancelled vacancy with VACANCY_NOT_OPEN and writes nothing [D202]', async () => {
+    await fixture.run(async (args) => {
+      const s = await closeScenario(args, {
+        stage: 'SUBMITTED_TO_TL',
+        vacancy: { status: 'CANCELLED' },
+      });
+      const response = await closeRoutes(args, s.head.identity).moveBack(
+        s.application.id,
+        body(),
+      );
+      expect(response.status).toBe(409);
+      expect((await problem(response)).code).toBe('VACANCY_NOT_OPEN');
+      expect(await stored(args, s.application.id)).toMatchObject({
+        stage: 'SUBMITTED_TO_TL',
+        version: 1,
+      });
+      expect(await eventsOf(args, s.application.id)).toHaveLength(0);
+    });
+  });
 
   it('answers 409 STALE_STATE for another version and writes nothing', async () => {
     await fixture.run(async (args) => {

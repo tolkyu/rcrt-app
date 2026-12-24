@@ -55,7 +55,11 @@ const sentences = [
   ['application.vacancy_changed', 'Переведено на іншу вакансію'],
   ['application.handed_over', 'Відмову тімліда передано далі'],
   ['application.handover_revoked', 'Передачу відмови скасовано'],
-  ['interview.updated', 'Час співбесіди змінено'],
+  ['interview.updated', 'Дані зустрічі змінено'],
+  [
+    'interview.reschedule_answered',
+    'Запит на перенесення закрито без відповіді',
+  ],
   ['interview.result_recorded', 'Співбесіду проведено'],
   ['interview.reschedule_requested', 'Запит на перенесення'],
   ['interview.reschedule_escalated', 'Тімлід повторно переносить співбесіду'],
@@ -86,6 +90,17 @@ describe('projected history sentences with real Ukrainian translations', () => {
       describeHistoryEvent(event('application.created', { sourceType }), t),
     ).toBe(expected);
   });
+  it.each([
+    [true, 'Час співбесіди змінено'],
+    [false, 'Дані зустрічі змінено'],
+  ])(
+    'names a time change only when the time changed: %s',
+    (timeChanged, text) => {
+      expect(
+        describeHistoryEvent(event('interview.updated', { timeChanged }), t),
+      ).toBe(text);
+    },
+  );
   it('uses existing stage labels and never discloses a supplied reason', () => {
     expect(
       describeHistoryEvent(

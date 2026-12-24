@@ -15,9 +15,15 @@ const STAGE_TYPES = [
   'interview.updated',
   'interview.result_recorded',
   'interview.reschedule_requested',
+  'interview.reschedule_answered',
   'interview.reschedule_escalated',
   'interview.no_show',
 ] as const;
+export const CLOSED_RESCHEDULE_OUTCOMES = [
+  'CLOSED_BY_RESULT',
+  'CLOSED_BY_NO_SHOW',
+] as const;
+
 const EMAIL_TYPES = [
   'candidate_email.sent',
   'candidate_email.failed',
@@ -44,8 +50,8 @@ export const BARE_HISTORY_TYPES = [
   'application.owner_reassigned',
   'application.handed_over',
   'application.handover_revoked',
-  'interview.updated',
   'interview.reschedule_requested',
+  'interview.reschedule_answered',
   'interview.reschedule_escalated',
   'candidate_email.failed',
   'candidate_email.sent_manually',

@@ -7,7 +7,8 @@ import {
   closeApplicationRow,
   touchCandidateActivity,
 } from '../../repositories/application';
-import { cancelOpenScreening } from '../../repositories/interview';
+import { cancelOpenInterview } from '../../repositories/interview';
+import { stageAddressees, type ActiveLookup } from './addressees';
 
 export interface ApplicationClose {
   readonly id: string;
@@ -18,6 +19,7 @@ export interface ApplicationClose {
   readonly reasonCode: string | null;
   readonly comment: string | undefined;
   readonly now: Date;
+  readonly findActive?: ActiveLookup;
 }
 
 export async function writeApplicationClose(
@@ -38,10 +40,25 @@ export async function writeApplicationClose(
   if (!closed) throw new ConflictError('STALE_STATE');
   await touchCandidateActivity(tx, closed.candidateId, close.now);
   if (close.fromStage === 'IN_WORK')
-    await cancelOpenScreening(tx, {
+    await cancelOpenInterview(tx, {
       applicationId: closed.id,
       now: close.now,
     });
+  const recipients = await stageAddressees(
+    tx,
+    {
+      via: null,
+      from: close.fromStage,
+      to: close.stage,
+      verticalId: closed.verticalId,
+      actorId: ctx.auth.userId,
+      ownerId: closed.ownerId,
+      teamLeadId: null,
+      submittedToId: null,
+      onBehalf: false,
+    },
+    close.findActive,
+  );
   await appendEvent(tx, ctx, {
     type: 'application.stage_changed',
     subjectType: 'application',
@@ -54,6 +71,7 @@ export async function writeApplicationClose(
       from: close.fromStage,
       to: close.stage,
       ...(close.reasonCode ? { reasonCode: close.reasonCode } : {}),
+      ...recipients,
     },
     pii: close.comment ? { comment: close.comment } : null,
   });

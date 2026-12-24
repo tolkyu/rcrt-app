@@ -401,6 +401,32 @@ test.describe('undo a rejection [PIPE-05]', () => {
       await expect(status(page)).toHaveText(copy.status.pendingOwn);
     });
 
+    test('keeps the undo toast working after a move to another screen', async ({
+      page,
+    }, info) => {
+      const name = candidateName(info, 'перехід');
+      seeded = await seedApplication(HEAD, name);
+      await advance(HEAD, seeded.applicationId, 'SUBMITTED_TO_TL');
+      await openCard(page, seeded, name);
+      await button(page, copy.actions.decline).click();
+      await dialogOf(page)
+        .getByRole('button', { name: copy.decline.confirm })
+        .click();
+      const offered = toast(page, copy.decline.done);
+      await expect(offered).toBeVisible();
+      await page
+        .getByRole('link', { name: messages.nav.home, exact: true })
+        .filter({ visible: true })
+        .click();
+      await expect(page).toHaveURL(/\/home$/);
+      await offered
+        .getByRole('button', { name: copy.undo.toastAction })
+        .click();
+      await expect(toast(page, copy.undo.done)).toBeVisible();
+      await openCard(page, seeded, name);
+      await expect(status(page)).toHaveText(copy.status.pendingOwn);
+    });
+
     test('explains an expired window', async ({ page }, info) => {
       const name = candidateName(info, 'вікно минуло');
       seeded = await seedApplication(HEAD, name);

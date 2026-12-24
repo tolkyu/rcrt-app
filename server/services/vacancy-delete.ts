@@ -74,6 +74,7 @@ import {
   matchesDeleteBaseline,
   sealDeleteBaseline,
 } from '../security/vacancy-delete-baseline';
+import { preloadedLookup } from './shared/addressees';
 import { writeApplicationClose } from './shared/application-close-write';
 import { lockAuthors } from './shared/lock-authors';
 import { mayAddToVacancy, vacancyRef } from './shared/vacancy-add-access';
@@ -473,6 +474,11 @@ export async function deleteVacancy(
         topic: { verticalId: row.verticalId },
       },
     ];
+    const findActive = await preloadedLookup(
+      tx,
+      row.verticalId,
+      plan.closes.length > 0 ? active.map((item) => item.ownerId) : [],
+    );
     for (const close of plan.closes)
       await writeApplicationClose(
         writeContext,
@@ -486,6 +492,7 @@ export async function deleteVacancy(
           reasonCode: close.reasonCode,
           comment: close.comment,
           now,
+          findActive,
         },
         async (_tx, _ctx, draft) => {
           changes.push(draft);
