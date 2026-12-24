@@ -12,5 +12,6 @@ export interface PipelineDialogProps {
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
   onDone: () => void;
+  keepRoute?: boolean;
   onMessage?: (change: CandidateMessageChange, version: number) => void;
 }

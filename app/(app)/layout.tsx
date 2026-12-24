@@ -50,7 +50,16 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       CLIENT_NAMESPACES.map((namespace) => [namespace, messages[namespace]]),
     ),
     candidates: { stages: messages.candidates?.stages },
-    applications: { owner: messages.applications?.owner },
+    applications: {
+      owner: messages.applications?.owner,
+      pipeline: {
+        interview: {
+          noShowCandidate:
+            messages.applications?.pipeline?.interview?.noShowCandidate,
+          noShowTl: messages.applications?.pipeline?.interview?.noShowTl,
+        },
+      },
+    },
   };
 
   return (

@@ -39,7 +39,9 @@ const column = (overrides: Partial<BoardColumn> = {}): BoardColumn => ({
 
 function show(
   props: Partial<Parameters<typeof BoardColumnView>[0]> = {},
-  onOpen = vi.fn(() => Promise.resolve(true)),
+  onOpen = vi.fn<Parameters<typeof BoardColumnView>[0]['onOpen']>(() =>
+    Promise.resolve(true),
+  ),
 ) {
   const onLoadMore = vi.fn();
   render(
@@ -177,5 +179,71 @@ describe('mobile stage tabs', () => {
     fireEvent.keyDown(first!, { key: 'ArrowRight' });
     expect(onSelect).toHaveBeenCalledWith('IN_WORK');
     expect(document.activeElement).toBe(second);
+  });
+});
+
+describe('interview on the board [PIPE-08, RESCH-01..05]', () => {
+  const planned = {
+    status: 'SCHEDULED' as const,
+    scheduledAt: '2026-11-20T13:00:00.000Z',
+    reschedule: null,
+  };
+  const at = (overrides: Partial<BoardCard>) =>
+    show({
+      column: column({
+        stage: 'TL_INTERVIEW',
+        items: [card({ stage: 'TL_INTERVIEW', ...overrides })],
+      }),
+    });
+  const line = () =>
+    document.querySelector('[data-board-interview]')?.textContent;
+
+  it.each([
+    ['the planned time', planned, '20.11, 15:00'],
+    [
+      'a request without an answer',
+      { ...planned, reschedule: 'PENDING_RECRUITER' as const },
+      pipeline.interview.pendingReschedule,
+    ],
+    [
+      'a missed interview',
+      { ...planned, status: 'NO_SHOW_TL' as const },
+      pipeline.interview.needsNewTime,
+    ],
+    [
+      'a time long past',
+      { ...planned, scheduledAt: '2020-01-10T13:00:00.000Z' },
+      `10.01, 15:00 · ${pipeline.status.overdue}`,
+    ],
+  ])('shows %s', (_name, interview, text) => {
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2026-11-16T09:00:00Z'),
+    });
+    at({ interview });
+    expect(line()).toBe(text);
+    vi.useRealTimers();
+  });
+
+  it('offers the Team Lead the result and the new time, not on behalf', () => {
+    const own = (action: 'TL_INTERVIEW_PASS' | 'TL_CONFIRM_COUNTER') => ({
+      action,
+      to: 'TL_INTERVIEW' as const,
+      onBehalf: false,
+    });
+    const { onOpen } = at({
+      interview: planned,
+      actions: [own('TL_INTERVIEW_PASS'), own('TL_CONFIRM_COUNTER')],
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: pipeline.interview.confirmTime }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: pipeline.interview.pass }),
+    );
+    expect(onOpen.mock.calls.map(([opening]) => opening.kind)).toEqual([
+      'acceptCounter',
+      'pass',
+    ]);
   });
 });

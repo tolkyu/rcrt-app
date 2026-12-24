@@ -14,6 +14,7 @@ import { LazyDialog } from '@/components/vacancies/lazy-dialog';
 import type { ApplicationActionCode } from '@/lib/application-actions';
 import {
   acceptCardInBoard,
+  BOARD_STAGES,
   moveCardInBoard,
   removeCardFromBoard,
   type BoardFilters,
@@ -32,6 +33,7 @@ import type {
 import type { ApplicationDetail } from '@/lib/schemas/candidate-card';
 import { toast } from '@/lib/toast';
 import { focusBoardCard } from './board-focus';
+import type { BoardInterviewButton } from '@/lib/application-board';
 import type { ColumnGhost } from './board-column';
 import type {
   BoardActionKind,
@@ -43,7 +45,10 @@ const loadPipelineDialog = () =>
   import('@/components/applications/pipeline-dialog');
 const loadCloseShell = () =>
   import('@/components/candidates/candidate-close-shell');
+const loadInterviewHost = () =>
+  import('@/components/interviews/interview-dialog-host');
 const PipelineDialog = lazy(() => loadOrReload(loadPipelineDialog));
+const InterviewDialogHost = lazy(() => loadOrReload(loadInterviewHost));
 const CloseShell = lazy(() => loadOrReload(loadCloseShell));
 
 const ACTION_CODE = {
@@ -54,13 +59,36 @@ const ACTION_CODE = {
   moveBack: 'MOVE_BACK',
   reject: 'REJECT',
   withdraw: 'WITHDRAW',
+  schedule: 'SCHEDULE_TL_INTERVIEW',
+  pass: 'TL_INTERVIEW_PASS',
+  notPass: 'TL_INTERVIEW_REJECT',
+  acceptCounter: 'TL_CONFIRM_COUNTER',
 } as const satisfies Record<BoardActionKind, ApplicationActionCode>;
 
-const TARGET: Partial<Record<BoardActionKind, BoardStage>> = {
-  start: 'IN_WORK',
-  submit: 'SUBMITTED_TO_TL',
-  moveBack: 'IN_WORK',
-};
+const isInterviewKind = (
+  kind: BoardActionKind,
+): kind is 'schedule' | BoardInterviewButton =>
+  kind === 'schedule' ||
+  kind === 'pass' ||
+  kind === 'notPass' ||
+  kind === 'acceptCounter';
+
+function targetOf({ kind, card }: BoardOpening): BoardStage | undefined {
+  switch (kind) {
+    case 'start':
+      return 'IN_WORK';
+    case 'submit':
+      return 'SUBMITTED_TO_TL';
+    case 'schedule':
+      return 'TL_INTERVIEW';
+    case 'pass':
+      return 'POLYGRAPH';
+    case 'moveBack':
+      return BOARD_STAGES[BOARD_STAGES.indexOf(card.stage) - 1];
+    default:
+      return undefined;
+  }
+}
 
 interface Active {
   readonly opening: BoardOpening;
@@ -110,7 +138,9 @@ export function useBoardActions(
       const chunk =
         opening.kind === 'reject' || opening.kind === 'withdraw'
           ? loadCloseShell
-          : loadPipelineDialog;
+          : isInterviewKind(opening.kind)
+            ? loadInterviewHost
+            : loadPipelineDialog;
       chunk().catch(() => undefined);
       let detail: ApplicationDetail;
       try {
@@ -165,12 +195,13 @@ export function useBoardActions(
   const close = () => setActive(null);
   const finish = (current: Active) => {
     completed.current = true;
-    const target = TARGET[current.opening.kind];
+    const target = targetOf(current.opening);
     const { id, version } = current.opening.card;
     client.setQueryData<ApplicationBoard>(key, (board) => {
       if (!board) return board;
       if (current.opening.kind === 'accept')
         return acceptCardInBoard(board, id);
+      if (current.opening.kind === 'acceptCounter') return board;
       return target
         ? moveCardInBoard(board, id, {
             stage: target,
@@ -185,7 +216,7 @@ export function useBoardActions(
   const autoFocus = (current: Active) => (event: Event) => {
     event.preventDefault();
     const target = completed.current
-      ? (TARGET[current.opening.kind] ?? current.opening.card.stage)
+      ? (targetOf(current.opening) ?? current.opening.card.stage)
       : current.opening.card.stage;
     reveal(target);
     focusBoardCard(current.opening.card.id, target);
@@ -221,11 +252,25 @@ export function useBoardActions(
             onRetired={retired}
             onCloseAutoFocus={autoFocus(active)}
           />
+        ) : isInterviewKind(opening.kind) ? (
+          <InterviewDialogHost
+            key={identity}
+            kind={opening.kind}
+            openedVersion={detail.version}
+            candidate={candidate}
+            application={detail}
+            capture={capture}
+            onClose={close}
+            onDone={() => finish(active)}
+            onRetired={retired}
+            onCloseAutoFocus={autoFocus(active)}
+          />
         ) : (
           <PipelineDialog
             key={identity}
             kind={opening.kind}
             onBehalf={false}
+            keepRoute
             openedVersion={detail.version}
             candidate={candidate}
             application={detail}
@@ -240,7 +285,7 @@ export function useBoardActions(
     );
   }
   const opening = active?.opening ?? pending;
-  const target = opening?.ghost ? TARGET[opening.kind] : undefined;
+  const target = opening?.ghost ? targetOf(opening) : undefined;
   return {
     open,
     dialog,
