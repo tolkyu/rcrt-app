@@ -59,12 +59,13 @@ describe('BottomNav: 4 slots + «Ще» sheet with the overflow and «Вийти
     expect(nav.hasAttribute('data-bottom-nav')).toBe(true);
   });
 
-  it('shows «Головна», Вакансії and Кандидати directly and keeps Профіль and Налаштування in «Ще» for the Admin [UX-G-07]', async () => {
+  it('shows «Головна», Вакансії, Кандидати and Календар directly and keeps Профіль and Налаштування in «Ще» for the Admin [UX-G-07]', async () => {
     const nav = renderNav('/settings/users', NAV_ITEMS);
     expect(hrefs(within(nav).getAllByRole('link'))).toEqual([
       '/home',
       '/vacancies',
       '/candidates',
+      '/calendar',
     ]);
     await userEvent.click(
       await within(nav).findByRole('button', { name: messages.shell.more }),

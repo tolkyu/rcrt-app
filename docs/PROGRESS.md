@@ -1,5 +1,12 @@
 # PROGRESS
 
+## Phase 3.1 closing - 2026-12-24
+
+- Vacancy card: change and remove the Team Lead in separate dialogs with the number of moved applications and the blocked reasons (VAC-08, D189). Expired undo shows its date (D188). The screening summary stays visible at stages without a pipeline panel. Texts D204 and D205.
+- Pipeline and Team Lead events store their addressees for the Phase 5 notifications (ADR-024 §7); no notification is sent yet.
+- CI starts the test database from the first of three registries that answers.
+- Gaps: no approved status line for a plain rejection after the 7 days; the `urgency-open` images are out of date because the shared local stack holds leftover test rows; no real-device check.
+
 ## Phase 3.1 S15 live updates on a real Realtime server - 2026-12-23
 
 - Branch `tolkyu/p3-s15-hardening`. `tests/e2e/live-updates.spec.ts` runs against the local Supabase Realtime (v2.147.1) with real tokens: 6 tests, 12/12 on desktop and on mobile with `--repeat-each=2`. That run changed no product code. Hosted Supabase and the CI run are not verified.

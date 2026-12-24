@@ -22,6 +22,7 @@ export function refreshApplicationCaches(
     { queryKey: queryKeys.applicationsAll() },
     { queryKey: queryKeys.applicationAll() },
     { queryKey: queryKeys.tasksMe() },
+    { queryKey: queryKeys.calendarAll() },
   ];
   for (const target of targets)
     queryClient.invalidateQueries(target).catch(() => undefined);

@@ -79,14 +79,22 @@ for (const role of NON_ADMIN_ROLES) {
       ).toBeVisible();
       await expect(page.getByText(role.email).first()).toBeVisible();
       const sections = role.vacancies
-        ? [t.nav.home, t.nav.vacancies, t.nav.candidates, t.nav.profile]
+        ? [
+            t.nav.home,
+            t.nav.vacancies,
+            t.nav.candidates,
+            t.nav.calendar,
+            t.nav.profile,
+          ]
         : [t.nav.profile];
       if (isMobile) {
         const mobileNav = page.getByRole('navigation', {
           name: t.shell.mobileNav,
         });
         if (role.vacancies)
-          await expect(mobileNav.getByRole('link')).toHaveText(sections);
+          await expect(mobileNav.getByRole('link')).toHaveText(
+            sections.slice(0, 4),
+          );
         else await expect(mobileNav).toHaveCount(0);
       } else {
         await expect(

@@ -1,16 +1,11 @@
 import type { Page } from '@playwright/test';
 
-/**
- * Fails every script chunk that carries zod, the way a dropped connection would. Matching on content keeps the
- * helper independent of the hashed chunk names, and installing it before navigation beats the idle warm-up.
- * Returns the URLs that were refused.
- */
-export async function blockValidationChunks(page: Page) {
+export async function blockChunksContaining(page: Page, marker: string) {
   const blocked: string[] = [];
   await page.route('**/_next/static/chunks/**', async (route) => {
     try {
       const response = await route.fetch();
-      if ((await response.text()).includes('ZodError')) {
+      if ((await response.text()).includes(marker)) {
         blocked.push(route.request().url());
         await route.abort('failed');
         return;
@@ -23,3 +18,11 @@ export async function blockValidationChunks(page: Page) {
   });
   return blocked;
 }
+
+/**
+ * Fails every script chunk that carries zod, the way a dropped connection would. Matching on content keeps the
+ * helper independent of the hashed chunk names, and installing it before navigation beats the idle warm-up.
+ * Returns the URLs that were refused.
+ */
+export const blockValidationChunks = (page: Page) =>
+  blockChunksContaining(page, 'ZodError');
