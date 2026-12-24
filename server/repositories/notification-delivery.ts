@@ -32,6 +32,7 @@ const letterColumns = {
   revision: interview.scheduleRevision,
   startsAt: interview.scheduledAt,
   durationMinutes: interview.durationMinutes,
+  meetUrl: interview.meetUrl,
   applicationId: application.id,
   candidateId: application.candidateId,
   vacancyId: application.vacancyId,
@@ -97,7 +98,6 @@ export async function readDeliveryFacts(db: DbExecutor, deliveryId: string) {
       createdAt: notificationDelivery.createdAt,
       to: candidate.email,
       candidateName: candidate.fullName,
-      meetUrl: interview.meetUrl,
       replyTo: appUser.email,
       recruiterActive: appUser.isActive,
     })
@@ -169,6 +169,18 @@ export async function cancelDeliveries(
     )
     .returning({ id: notificationDelivery.id });
   return rows.length;
+}
+
+export async function repointDeliveries(
+  db: DbExecutor,
+  fromCandidateId: string,
+  toCandidateId: string,
+  now: Date,
+): Promise<void> {
+  await db
+    .update(notificationDelivery)
+    .set({ recipientCandidateId: toCandidateId, updatedAt: now })
+    .where(eq(notificationDelivery.recipientCandidateId, fromCandidateId));
 }
 
 export async function lockDueDelivery(

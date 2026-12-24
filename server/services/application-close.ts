@@ -16,6 +16,7 @@ import {
   type TransitionDefinition,
   type TransitionPreparation,
 } from './application-transition';
+import { closeApplicationLetters } from './notification/enqueue';
 
 type CloseAction = 'REJECT' | 'WITHDRAW';
 type CloseInput = {
@@ -54,6 +55,7 @@ function closeDefinition<I extends CloseInput>(
     }),
     afterWrite: async (tx, _actor, { locked, now }) => {
       await cancelOpenInterview(tx, { applicationId: locked.id, now });
+      await closeApplicationLetters(tx, ctx, locked.id);
     },
   };
 }

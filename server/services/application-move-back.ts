@@ -8,6 +8,10 @@ import {
   reopenCompletedInterview,
 } from '../repositories/interview';
 import { applyTransition } from './application-transition';
+import {
+  closeApplicationLetters,
+  queueRestoredReminders,
+} from './notification/enqueue';
 
 export const moveApplicationBack = (
   ctx: RequestContext,
@@ -38,15 +42,19 @@ export const moveApplicationBack = (
           }
         : {},
     details: () => ({ comment: body.comment }),
-    afterWrite: async (tx, _actor, { locked, now }) => {
+    afterWrite: async (tx, actor, { locked, now }) => {
       const change = { applicationId: locked.id, now };
-      if (locked.stage === 'TL_INTERVIEW')
-        return cancelOpenInterview(tx, change);
+      if (locked.stage === 'TL_INTERVIEW') {
+        await cancelOpenInterview(tx, change);
+        return closeApplicationLetters(tx, actor, locked.id);
+      }
       await reopenCompletedInterview(tx, {
         ...change,
         ...(locked.stage === 'POLYGRAPH'
           ? { kind: 'TL_INTERVIEW', interviewerId: locked.teamLeadId }
           : { kind: 'SCREENING' }),
       });
+      if (locked.stage === 'POLYGRAPH')
+        await queueRestoredReminders(tx, actor, locked.id);
     },
   });

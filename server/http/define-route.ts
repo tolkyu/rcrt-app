@@ -80,6 +80,10 @@ export interface RouteFactoryDependencies extends ContextDependencies {
   readonly appUrl: () => string;
   readonly registry: OpenAPIRegistry;
   readonly onComplete?: (entry: RouteLogEntry) => void;
+  readonly sendDue?: (
+    deliveryIds: readonly string[],
+    requestId: string,
+  ) => void;
 }
 
 export interface RouteLogEntry {
@@ -244,9 +248,14 @@ export function createRouteFactory(deps: RouteFactoryDependencies) {
               ) as Output<B>)
             : (undefined as Output<B>),
         };
+        const due: string[] = [];
         const output = spec.response.parse(
-          await handler(ctx, input as Parameters<typeof handler>[1]),
+          await handler(
+            { ...ctx, lettersDue: (ids) => due.push(...ids) },
+            input as Parameters<typeof handler>[1],
+          ),
         );
+        if (due.length > 0) deps.sendDue?.(due, meta.requestId);
         const init = {
           status: spec.successStatus ?? 200,
           headers: {

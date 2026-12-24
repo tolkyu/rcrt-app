@@ -75,6 +75,7 @@ import {
   sealDeleteBaseline,
 } from '../security/vacancy-delete-baseline';
 import { preloadedLookup } from './shared/addressees';
+import { closeApplicationLetters } from './notification/enqueue';
 import { writeApplicationClose } from './shared/application-close-write';
 import { lockAuthors } from './shared/lock-authors';
 import { mayAddToVacancy, vacancyRef } from './shared/vacancy-add-access';
@@ -509,6 +510,8 @@ export async function deleteVacancy(
     });
     for (const { vacancyId, deltas } of stageDeltas(id, plan))
       await applyStageDeltas(tx, vacancyId, deltas);
+    for (const close of plan.closes)
+      await closeApplicationLetters(tx, writeContext, close.applicationId);
 
     const applied = await updateVacancy(
       tx,

@@ -32,6 +32,7 @@ import {
   touchMergeWinner,
   type MergeCandidateRow,
 } from '../repositories/candidate-merge';
+import { repointDeliveries } from '../repositories/notification-delivery';
 import { claimIdempotencyKey } from '../repositories/idempotency';
 import { requestHash } from '../security/idempotency';
 import { readCandidateCard } from './candidate-card';
@@ -160,6 +161,7 @@ export async function mergeCandidates(
       now,
     });
     if (!merged || !touched) throw new ConflictError('STALE_STATE');
+    await repointDeliveries(tx, loserId, winnerId, now);
 
     await appendEvent(tx, ctx, {
       type: 'candidate.merged',

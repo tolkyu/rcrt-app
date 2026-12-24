@@ -26,6 +26,7 @@ export interface RequestContext extends RequestMeta {
   readonly auth: AuthContext;
   readonly db: DbExecutor;
   readonly clock: Clock;
+  readonly lettersDue?: (deliveryIds: readonly string[]) => void;
 }
 
 /** Cron/system work: same services, no user (actor_kind SYSTEM). */

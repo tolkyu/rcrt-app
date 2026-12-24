@@ -2,16 +2,55 @@ import type { CandidateEmailType } from '../../../lib/interview-options';
 import type { DbExecutor } from '../../db';
 import type { Clock } from '../../domain/clock';
 import {
+  inviteType,
   reminderTimes,
   sendDecision,
+  sinceLastLetter,
   type ImmediateEmailType,
 } from '../../domain/notification/candidate-email';
 import { candidateEmailConfig } from '../../integrations/email/transport';
 import {
   cancelDeliveries,
+  findLastReceivedLetter,
   insertDeliveries,
   readLetterContext,
 } from '../../repositories/notification-delivery';
+import { findCurrentInterview } from '../../repositories/interview-change';
+
+type Env = Record<string, string | undefined>;
+type LetterContext = NonNullable<Awaited<ReturnType<typeof readLetterContext>>>;
+
+const canBeReached = (context: LetterContext, env: Env) =>
+  candidateEmailConfig(env) !== null &&
+  context.hasEmail &&
+  context.hasConsent &&
+  !context.candidateGone;
+
+const letterRow = (
+  context: LetterContext,
+  interviewId: string,
+  type: CandidateEmailType,
+  now: Date,
+  suffix = '',
+) => ({
+  type,
+  recipientKind: 'CANDIDATE' as const,
+  recipientCandidateId: context.candidateId,
+  entityType: 'interview',
+  entityId: interviewId,
+  applicationId: context.applicationId,
+  revision: context.revision,
+  params: { startsAt: context.startsAt.toISOString() },
+  dedupeKey: `candidate:${type}:${interviewId}:${context.revision}${suffix}`,
+  createdAt: now,
+  updatedAt: now,
+});
+
+const reminderRows = (context: LetterContext, interviewId: string, now: Date) =>
+  reminderTimes(context.startsAt, now).map(({ type, dueAt }) => ({
+    ...letterRow(context, interviewId, type, now),
+    nextAttemptAt: dueAt,
+  }));
 
 export async function enqueueCandidateLetter(
   tx: DbExecutor,
@@ -50,34 +89,12 @@ export async function enqueueCandidateLetter(
     },
     now,
   );
-  const reachable =
-    configured &&
-    context.hasEmail &&
-    context.hasConsent &&
-    !context.candidateGone;
   const manual =
     !decision.send &&
     ['NOT_CONFIGURED', 'NO_EMAIL', 'NO_CONSENT'].includes(decision.reason);
-
-  const row = (type: CandidateEmailType, suffix = '') => ({
-    type,
-    recipientKind: 'CANDIDATE' as const,
-    recipientCandidateId: context.candidateId,
-    entityType: 'interview',
-    entityId: letter.interviewId,
-    applicationId: context.applicationId,
-    revision,
-    params: { startsAt: startsAt.toISOString() },
-    dedupeKey: `candidate:${type}:${letter.interviewId}:${revision}${suffix}`,
-    createdAt: now,
-    updatedAt: now,
-  });
   const reminders =
-    reachable && letter.type.startsWith('TL_')
-      ? reminderTimes(startsAt, now).map(({ type, dueAt }) => ({
-          ...row(type),
-          nextAttemptAt: dueAt,
-        }))
+    canBeReached(context, env) && letter.type.startsWith('TL_')
+      ? reminderRows(context, letter.interviewId, now)
       : [];
 
   await cancelDeliveries(
@@ -87,8 +104,11 @@ export async function enqueueCandidateLetter(
   );
   const inserted = await insertDeliveries(tx, [
     {
-      ...row(
+      ...letterRow(
+        context,
+        letter.interviewId,
         letter.type,
+        now,
         letter.resend === undefined ? '' : `:r${letter.resend}`,
       ),
       ...(decision.send
@@ -108,4 +128,60 @@ export async function enqueueCandidateLetter(
         nextAttemptAt !== null && nextAttemptAt.getTime() <= now.getTime(),
     )
     .map(({ id }) => id);
+}
+
+export async function queueInterviewLetter(
+  tx: DbExecutor,
+  ctx: { readonly clock: Clock },
+  interviewId: string,
+  env: Env = process.env,
+): Promise<readonly string[]> {
+  const context = await readLetterContext(tx, interviewId);
+  if (!context) return [];
+  const now = ctx.clock.now();
+  const type = inviteType({
+    kind: context.kind,
+    ...sinceLastLetter(await findLastReceivedLetter(tx, interviewId), context),
+    startsAt: context.startsAt,
+    meetUrl: context.meetUrl,
+    now,
+  });
+  if (type) return enqueueCandidateLetter(tx, ctx, { interviewId, type }, env);
+  await cancelDeliveries(
+    tx,
+    { interviewId, beforeRevision: context.revision },
+    now,
+  );
+  return [];
+}
+
+export async function queueRestoredReminders(
+  tx: DbExecutor,
+  ctx: { readonly clock: Clock },
+  applicationId: string,
+  env: Env = process.env,
+): Promise<void> {
+  const current = await findCurrentInterview(tx, applicationId, 'TL_INTERVIEW');
+  if (current?.status !== 'SCHEDULED') return;
+  const context = await readLetterContext(tx, current.id);
+  if (!context || !context.applicationActive || !canBeReached(context, env))
+    return;
+  const rows = reminderRows(context, current.id, ctx.clock.now());
+  if (rows.length > 0) await insertDeliveries(tx, rows);
+}
+
+export async function closeInterviewLetters(
+  tx: DbExecutor,
+  ctx: { readonly clock: Clock },
+  interviewId: string,
+): Promise<void> {
+  await cancelDeliveries(tx, { interviewId }, ctx.clock.now());
+}
+
+export async function closeApplicationLetters(
+  tx: DbExecutor,
+  ctx: { readonly clock: Clock },
+  applicationId: string,
+): Promise<void> {
+  await cancelDeliveries(tx, { applicationId }, ctx.clock.now());
 }

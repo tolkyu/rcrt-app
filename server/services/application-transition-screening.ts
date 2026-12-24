@@ -18,6 +18,7 @@ import {
   insertInterview,
 } from '../repositories/interview';
 import { applyTransition } from './application-transition';
+import { closeInterviewLetters } from './notification/enqueue';
 import { recordInterviewWrite } from './shared/interview-events';
 
 export const startScreening = (
@@ -104,6 +105,7 @@ export const submitToTeamLead = (
             now,
           });
       if (!interviewId) throw new ConflictError('STALE_STATE');
+      await closeInterviewLetters(tx, actor, interviewId);
       await appendEvent(tx, actor, {
         type: 'interview.completed',
         subjectType: 'application',

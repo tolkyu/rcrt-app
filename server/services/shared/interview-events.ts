@@ -3,6 +3,10 @@ import type { RequestContext } from '../../context/request-context';
 import type { DbExecutor } from '../../db';
 import { appendEvent } from '../../events';
 import type { LockedApplication } from '../../repositories/application-transition';
+import {
+  closeInterviewLetters,
+  queueInterviewLetter,
+} from '../notification/enqueue';
 import { addressees } from './addressees';
 
 export type InterviewWrite =
@@ -54,6 +58,7 @@ export async function recordInterviewWrite(
       type: 'interview.no_show',
       payload: { interviewId: write.interviewId, who: write.who },
     });
+    await closeInterviewLetters(tx, ctx, write.interviewId);
     return;
   }
   const { kind, interviewId } = write;
@@ -71,6 +76,7 @@ export async function recordInterviewWrite(
               ...(await teamLead()),
             },
     });
+    ctx.lettersDue?.(await queueInterviewLetter(tx, ctx, interviewId));
     return;
   }
   const meetingMoved =
@@ -89,4 +95,6 @@ export async function recordInterviewWrite(
       ...(kind === 'TL_INTERVIEW' && meetingMoved ? await teamLead() : {}),
     },
   });
+  if (meetingMoved)
+    ctx.lettersDue?.(await queueInterviewLetter(tx, ctx, interviewId));
 }

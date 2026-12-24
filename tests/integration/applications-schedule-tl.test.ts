@@ -295,7 +295,13 @@ describe('schedule the Team Lead interview once released [PIPE-08, RESCH-01]', (
         ).toHaveLength(1);
         expect(
           await args.ctx.db.select().from(schema.notificationDelivery),
-        ).toHaveLength(0);
+        ).toMatchObject([
+          {
+            type: 'TL_INVITE',
+            status: 'MANUAL_REQUIRED',
+            applicationId: s.application.id,
+          },
+        ]);
         expect(await recounted(args, s.vacancyId)).toEqual({
           TL_INTERVIEW: 1,
         });

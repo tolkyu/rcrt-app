@@ -27,6 +27,7 @@ import {
   lockCandidateForDelete,
   markCandidateDeleted,
 } from '../repositories/candidate-delete';
+import { cancelDeliveries } from '../repositories/notification-delivery';
 import { claimIdempotencyKey } from '../repositories/idempotency';
 import { requestHash } from '../security/idempotency';
 import { consumeCandidateWriteLimit } from './shared/candidate-write';
@@ -112,6 +113,7 @@ export async function deleteCandidate(
     if (!deleted) throw new ConflictError('STALE_STATE');
 
     const writeContext = { ...ctx, auth };
+    await cancelDeliveries(tx, { candidateId: id }, now);
     await appendEvent(tx, writeContext, {
       type: 'candidate.deleted',
       subjectType: 'candidate',

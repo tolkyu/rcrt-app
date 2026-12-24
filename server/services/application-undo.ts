@@ -25,6 +25,7 @@ import {
 import { tlDecisionGrants, tlDecisionWhere } from './application-tl-decision';
 import { applicationRefOf, applyTransition } from './application-transition';
 import { handedOverAddressees } from './shared/addressees';
+import { queueRestoredReminders } from './notification/enqueue';
 
 export const undoApplicationClose = (
   ctx: RequestContext,
@@ -138,6 +139,7 @@ export const undoApplicationClose = (
             kind: 'TL_INTERVIEW',
             completedAt: locked.closedAt,
           });
+        await queueRestoredReminders(tx, actor, locked.id);
       }
       if (locked.handoverAt)
         await appendEvent(tx, actor, {
