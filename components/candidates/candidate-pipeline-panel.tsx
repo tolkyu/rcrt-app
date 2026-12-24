@@ -14,12 +14,16 @@ import {
   UNDO_DAYS,
 } from '@/lib/pipeline-dates';
 import { DATE_ONLY, DAY_MONTH_TIME } from '@/lib/format';
+import type { CandidateMessageChange } from '@/lib/candidate-message';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import type { Me } from '@/lib/schemas/me';
 import { cn } from '@/lib/utils';
 import { CandidateCloseActions } from './candidate-close-actions';
 import {
+  awaitsResult,
+  hasInterviewBlock,
   hasInterviewButtons,
+  repeatedNoShow,
   InterviewButtons,
   InterviewChip,
   interviewMenuItems,
@@ -35,6 +39,7 @@ const createNotice = () =>
   lazy(() => import('./candidate-cancellation-notice'));
 const createScreening = () =>
   lazy(() => import('./candidate-pipeline-screening'));
+const createMessage = () => lazy(() => import('./candidate-screening-message'));
 const Menu = createMenu();
 const QuickUndo = createUndo();
 const Blocked = createBlocked();
@@ -44,6 +49,7 @@ const createInterview = () =>
 const Interview = createInterview();
 const Late = createLate();
 const Notice = createNotice();
+const Message = createMessage();
 
 function LazyPart<T>({
   initial,
@@ -95,10 +101,12 @@ function Status({
   application,
   viewerIsTeamLead,
   id,
+  children,
 }: {
   application: Application;
   viewerIsTeamLead: boolean;
   id: string;
+  children?: ReactNode;
 }) {
   const t = useTranslations('applications.pipeline.status');
   const format = useFormatter();
@@ -173,6 +181,7 @@ function Status({
           {t('recordedForYou')}
         </span>
       )}
+      {children}
     </div>
   );
 }
@@ -193,12 +202,20 @@ function PipelineActions({
   candidateId,
   application,
   grants,
+  telegram,
+  messageOpen,
+  messageChange = 'invite',
+  onMessageToggle,
   onPipeline,
   onClose,
 }: {
   candidateId: string;
   application: Application;
   grants: Me['grants'];
+  telegram?: string | null;
+  messageOpen: boolean;
+  messageChange?: CandidateMessageChange | undefined;
+  onMessageToggle: () => void;
   onPipeline: (open: PipelineOpen) => void;
   onClose: (kind: CloseKind, reasonCode?: string) => void;
 }) {
@@ -226,7 +243,8 @@ function PipelineActions({
   const moveBack = hasAction(application, 'MOVE_BACK');
   const moveBackLabel =
     moveBack && t('menu.moveBackTo', { stage: tStages(moveBack.to) });
-  const canReject = application.canReject;
+  const canReject = application.canReject && !repeatedNoShow(application);
+  const folded = awaitsResult(application);
   const canWithdraw = application.canWithdraw;
   const ownAccept = accept?.onBehalf === false;
   const ownDecline = decline?.onBehalf === false;
@@ -240,11 +258,13 @@ function PipelineActions({
     ...(accept?.onBehalf ? (['onBehalfAccept'] as const) : []),
     ...(decline?.onBehalf ? (['onBehalfDecline'] as const) : []),
     ...(moveBack ? (['moveBack'] as const) : []),
+    ...(folded && canReject ? (['reject'] as const) : []),
+    ...(folded && canWithdraw ? (['withdraw'] as const) : []),
   ];
   const phone: PipelineMenuItem[] = [
     ...desktop,
-    ...(primary && canReject ? (['reject'] as const) : []),
-    ...(primary && canWithdraw ? (['withdraw'] as const) : []),
+    ...(!folded && primary && canReject ? (['reject'] as const) : []),
+    ...(!folded && primary && canWithdraw ? (['withdraw'] as const) : []),
   ];
   const select = (item: PipelineMenuItem) => {
     if (item === 'reject' || item === 'withdraw') return onClose(item);
@@ -327,9 +347,13 @@ function PipelineActions({
     primary ||
     Boolean(undoAction) ||
     Boolean(application.blocked?.length) ||
-    canReject ||
-    canWithdraw ||
+    (!folded && (canReject || canWithdraw)) ||
     phone.length > 0;
+  const emptyOnPhone =
+    primary &&
+    !application.blocked?.length &&
+    !undoAction &&
+    phone.length === 0;
   const screening = (application.screening?.summary ||
     application.screening?.notes) && (
     <LazyPart
@@ -340,7 +364,8 @@ function PipelineActions({
       {(Part) => <Part screening={application.screening} />}
     </LazyPart>
   );
-  const interview = application.interview && (
+  const scheduled = application.interview;
+  const interview = hasInterviewBlock(application) && (
     <LazyPart
       initial={Interview}
       create={createInterview}
@@ -350,7 +375,26 @@ function PipelineActions({
         <Part
           application={application}
           onReject={() => onClose('reject', UNRESPONSIVE)}
-        />
+        >
+          {scheduled?.meetUrl && (
+            <LazyPart initial={Message} create={createMessage}>
+              {(MessagePart) => (
+                <MessagePart
+                  kind="TL_INTERVIEW"
+                  change={messageChange}
+                  startsAt={scheduled.scheduledAt}
+                  durationMinutes={scheduled.durationMinutes}
+                  meetUrl={scheduled.meetUrl}
+                  canManageInterview={application.canManageInterview}
+                  vacancyWarning={application.vacancyWarning}
+                  telegram={telegram}
+                  open={messageOpen}
+                  onToggle={onMessageToggle}
+                />
+              )}
+            </LazyPart>
+          )}
+        </Part>
       )}
     </LazyPart>
   );
@@ -438,19 +482,42 @@ function PipelineActions({
         id={statusId}
         application={application}
         viewerIsTeamLead={viewerIsTeamLead}
-      />
+      >
+        {application.screeningAt && application.screeningMeetUrl && (
+          <LazyPart initial={Message} create={createMessage}>
+            {(Part) => (
+              <Part
+                kind="SCREENING"
+                change={messageChange}
+                startsAt={application.screeningAt!}
+                meetUrl={application.screeningMeetUrl!}
+                canManageInterview={application.canManageInterview}
+                vacancyWarning={application.vacancyWarning}
+                telegram={telegram}
+                open={messageOpen}
+                onToggle={onMessageToggle}
+              />
+            )}
+          </LazyPart>
+        )}
+      </Status>
       {interview}
       {screening}
       {actionRow && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-2',
+            emptyOnPhone && 'max-md:hidden',
+          )}
+        >
           <div className={cn('contents', primary && 'max-md:hidden')}>
             {primaryButtons()}
           </div>
           {blocked}
           <div className={cn('contents', primary && 'max-md:hidden')}>
             <CandidateCloseActions
-              canReject={canReject}
-              canWithdraw={canWithdraw}
+              canReject={canReject && !folded}
+              canWithdraw={canWithdraw && !folded}
               onSelect={onClose}
             />
           </div>

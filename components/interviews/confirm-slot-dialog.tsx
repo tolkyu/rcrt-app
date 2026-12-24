@@ -10,7 +10,8 @@ import type { PipelineDialogProps } from '@/components/applications/pipeline-dia
 import { PipelineError } from '@/components/applications/pipeline-error';
 import { PipelineFormDialog } from '@/components/applications/pipeline-form-dialog';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { SLOT_AT, useInterviewAction } from './interview-action';
+import { usePipelineAction } from '@/components/applications/use-pipeline-action';
+import { SLOT_AT } from './interview-action';
 import { useInterviewTimeSet } from './interview-time-set';
 
 export default function ConfirmSlotDialog({
@@ -29,26 +30,39 @@ export default function ConfirmSlotDialog({
   const [chosen, setChosen] = useState<string | null>(null);
   const [meetUrl, setMeetUrl] = useState(storedLink);
   const [now, setNow] = useState(() => Date.now());
-  const timeSet = useInterviewTimeSet();
-  const { pending, failure, submit } = useInterviewAction(kind, props, () => {
-    onDone();
-    if (index === null) return;
-    timeSet('changed', {
-      applicationId: application.id,
-      scheduledAt: slots[index]!,
-      durationMinutes: application.interview!.durationMinutes,
-      meetUrl: meetUrl.trim(),
-    });
+  const timeSet = useInterviewTimeSet(props.onMessage);
+  const [linkLeft, setLinkLeft] = useState(false);
+  const { pending, failure, submit } = usePipelineAction({
+    kind,
+    candidateId: candidate.id,
+    applicationId: application.id,
+    vacancyId: application.vacancy.id,
+    capture: props.capture,
+    retire: props.retire,
+    onDone: (result) => {
+      onDone();
+      if (index === null) return;
+      timeSet({
+        scheduledAt: slots[index]!,
+        version: result.version,
+        change:
+          Date.parse(slots[index]!) ===
+          Date.parse(application.interview!.scheduledAt)
+            ? 'invite'
+            : 'moved',
+      });
+    },
   });
   const past = (iso: string) => Date.parse(iso) <= now;
   const index = chosen === null ? null : Number(chosen);
   const allPast = slots.length > 0 && slots.every(past);
   const linkChanged = meetUrl.trim() !== storedLink && meetUrl.trim() !== '';
+  const linkShown = linkLeft && linkChanged && !isMeetUrl(meetUrl);
   const blocker = allPast
     ? t('error.timeInPast')
     : index === null || past(slots[index]!)
-      ? t('slots.needTime')
-      : linkChanged && !isMeetUrl(meetUrl)
+      ? t('interview.needOption')
+      : linkChanged && !isMeetUrl(meetUrl) && !linkShown
         ? t('meet.invalid')
         : null;
   return (
@@ -59,8 +73,9 @@ export default function ConfirmSlotDialog({
       confirmLabel={t('interview.confirmTime')}
       pending={pending}
       error={failure ? <PipelineError failure={failure} /> : null}
-      confirmBlocked={blocker !== null}
+      confirmBlocked={blocker !== null || linkShown}
       blockedReason={blocker}
+      blockedBy={linkShown ? `${meetId}-error` : undefined}
       onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
       onConfirm={() => {
@@ -111,13 +126,15 @@ export default function ConfirmSlotDialog({
         ))}
       </RadioGroup>
       {kind === 'confirmTime' && (
-        <MeetLinkField
-          id={meetId}
-          label={t('start.meetUrl')}
-          value={meetUrl}
-          readOnly={pending}
-          onChange={setMeetUrl}
-        />
+        <div onBlur={() => setLinkLeft(true)}>
+          <MeetLinkField
+            id={meetId}
+            label={t('start.meetUrl')}
+            value={meetUrl}
+            readOnly={pending}
+            onChange={setMeetUrl}
+          />
+        </div>
       )}
     </PipelineFormDialog>
   );

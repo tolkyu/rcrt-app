@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -81,7 +82,9 @@ const grant = (permission: string, scope: string, verticalId = VERTICAL) => ({
   verticalIds: [verticalId],
 });
 
-function mount(
+const client = new QueryClient();
+
+function tree(
   value: ReturnType<typeof application>,
   viewerIsTeamLead = false,
   canSetTeamLead = false,
@@ -92,24 +95,30 @@ function mount(
     ...(canSetTeamLead ? [grant('vacancy.team_lead.set', 'VERTICAL')] : []),
   ],
 ) {
-  return render(
-    createElement(QueryClientProvider, {
-      client: new QueryClient(),
-      children: createElement(NextIntlClientProvider, {
-        locale: 'uk',
-        timeZone: 'Europe/Kyiv',
-        messages: candidatesClientMessages(messages),
-        children: createElement(CandidatePipelinePanel, {
-          candidateId: 'abcdefab-abcd-4abc-8abc-abcdefabcdef',
-          application: value,
-          grants: grants as Me['grants'],
-          onPipeline,
-          onClose,
-        }),
+  return createElement(QueryClientProvider, {
+    client,
+    children: createElement(NextIntlClientProvider, {
+      locale: 'uk',
+      timeZone: 'Europe/Kyiv',
+      messages: candidatesClientMessages(messages),
+      children: createElement(CandidatePipelinePanel, {
+        candidateId: 'abcdefab-abcd-4abc-8abc-abcdefabcdef',
+        application: value,
+        grants: grants as Me['grants'],
+        telegram: '@olena_k',
+        messageOpen,
+        onMessageToggle,
+        onPipeline,
+        onClose,
       }),
     }),
-  );
+  });
 }
+
+const onMessageToggle = vi.fn<() => void>();
+let messageOpen = false;
+
+const mount = (...args: Parameters<typeof tree>) => render(tree(...args));
 
 const names = () =>
   screen.queryAllByRole('button').map((item) => item.textContent);
@@ -119,6 +128,8 @@ afterEach(() => {
   vi.useRealTimers();
   onPipeline.mockReset();
   onClose.mockReset();
+  onMessageToggle.mockReset();
+  messageOpen = false;
 });
 
 describe('NEW', () => {
@@ -769,6 +780,8 @@ describe('focus across the stage change [UX 7]', () => {
             candidateId: 'abcdefab-abcd-4abc-8abc-abcdefabcdef',
             application: value,
             grants: [],
+            messageOpen: false,
+            onMessageToggle: () => undefined,
             onPipeline,
             onClose,
           }),
@@ -821,4 +834,177 @@ describe('cancellation text by stage [PIPE-05, UX 1.5]', () => {
       ).toBeTruthy();
     },
   );
+});
+
+describe('ready message for screening [D211]', () => {
+  const LINK = 'https://meet.google.com/abc-defg-hij';
+  const inWork = (overrides: Record<string, unknown> = {}) =>
+    application({
+      stage: 'IN_WORK',
+      canManageInterview: true,
+      screeningAt: '2099-01-12T13:00:00.000Z',
+      screeningMeetUrl: LINK,
+      ...overrides,
+    });
+  const toggle = () =>
+    screen.findByRole('button', { name: copy.message.title });
+
+  it('asks to toggle from the button beside the screening time', async () => {
+    mount(inWork());
+    const button = await toggle();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText(LINK, { exact: false })).toBeNull();
+    fireEvent.click(button);
+    expect(onMessageToggle).toHaveBeenCalledOnce();
+  });
+
+  it('shows the text and the Telegram link when open', async () => {
+    messageOpen = true;
+    mount(inWork());
+    expect((await toggle()).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText(LINK, { exact: false }).textContent).toContain(
+      'скринінг-дзвінок 12.01.2099 о 15:00',
+    );
+    expect(
+      screen
+        .getByRole('link', { name: copy.message.openTelegram })
+        .getAttribute('href'),
+    ).toBe('https://t.me/olena_k');
+  });
+
+  it('stays closed when the screening was started elsewhere', async () => {
+    const view = mount(application({ stage: 'NEW' }));
+    view.rerender(tree(inWork()));
+    expect((await toggle()).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText(LINK, { exact: false })).toBeNull();
+  });
+
+  it('goes away when the start time passes while the card is open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-24T09:00:00Z'));
+    messageOpen = true;
+    mount(inWork({ screeningAt: '2027-01-25T09:00:00.000Z' }));
+    await toggle();
+    await act(() => vi.advanceTimersByTimeAsync(25 * 24 * 3_600_000));
+    expect(screen.getByText(LINK, { exact: false })).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(7 * 24 * 3_600_000));
+    expect(screen.queryByText(LINK, { exact: false })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: copy.message.title }),
+    ).toBeNull();
+  });
+
+  it.each([
+    ['another reader', { canManageInterview: false }],
+    ['a cancelled vacancy', { vacancyWarning: 'CANCELLED' }],
+    ['a past time', { screeningAt: '2020-01-01T10:00:00.000Z' }],
+    ['no link', { screeningMeetUrl: undefined }],
+  ])('has no button for %s', async (_name, overrides) => {
+    mount(inWork(overrides));
+    await act(
+      () => import('@/components/candidates/candidate-screening-message'),
+    );
+    expect(
+      screen.queryByRole('button', { name: copy.message.title }),
+    ).toBeNull();
+  });
+});
+
+describe('interview panel after review [PIPE-08, D202]', () => {
+  const offered = (...codes: string[]) =>
+    codes.map((action) => ({
+      action,
+      to: 'TL_INTERVIEW',
+      onBehalf: false,
+      undoWindow: null,
+    }));
+  const facts = (overrides: Record<string, unknown>) => ({
+    status: 'SCHEDULED',
+    scheduledAt: '2027-01-12T13:00:00.000Z',
+    durationMinutes: 45,
+    meetUrl: 'https://meet.google.com/abc-defg-hij',
+    result: null,
+    completedAt: null,
+    recordedOnBehalf: false,
+    reschedule: null,
+    ...overrides,
+  });
+
+  it('keeps reject and withdraw in the menu once a result is awaited', async () => {
+    mount(
+      application({
+        stage: 'TL_INTERVIEW',
+        canReject: true,
+        canWithdraw: true,
+        actions: offered('TL_INTERVIEW_PASS', 'TL_INTERVIEW_REJECT'),
+      }),
+    );
+    expect(
+      screen.queryByRole('button', { name: messages.candidates.close.reject }),
+    ).toBeNull();
+    const [trigger] = await screen.findAllByRole('button', {
+      name: copy.actions.more,
+    });
+    await userEvent.click(trigger!);
+    await userEvent.click(
+      await screen.findByText(messages.candidates.close.reject),
+    );
+    expect(onClose).toHaveBeenCalledWith('reject');
+  });
+
+  it('offers one rejection after the second no-show', async () => {
+    mount(
+      application({
+        stage: 'TL_INTERVIEW',
+        canReject: true,
+        candidateNoShows: 2,
+        interview: facts({ status: 'NO_SHOW_CANDIDATE' }),
+      }),
+    );
+    await screen.findByText(copy.interview.secondNoShow);
+    expect(
+      screen.getAllByRole('button', { name: messages.candidates.close.reject }),
+    ).toHaveLength(1);
+  });
+
+  it('draws no box for a closed application after a no-show', () => {
+    mount(
+      application({
+        stage: 'WITHDRAWN',
+        reachedStage: 'TL_INTERVIEW',
+        interview: facts({ status: 'NO_SHOW_CANDIDATE' }),
+      }),
+    );
+    expect(document.querySelector('[data-card-panel]')).toBeNull();
+  });
+
+  it('hides the whole action row on a phone when the bar holds it all', () => {
+    mount(
+      application({
+        stage: 'TL_INTERVIEW',
+        interview: facts({}),
+        actions: offered('TL_INTERVIEW_PASS', 'TL_INTERVIEW_REJECT'),
+      }),
+      true,
+    );
+    const [first] = screen.getAllByRole('button', {
+      name: copy.interview.pass,
+    });
+    expect(first!.parentElement!.parentElement!.className).toContain(
+      'max-md:hidden',
+    );
+  });
+
+  it('reopens the ready message from the interview block', async () => {
+    mount(
+      application({
+        stage: 'TL_INTERVIEW',
+        canManageInterview: true,
+        interview: facts({}),
+      }),
+    );
+    expect(
+      await screen.findByRole('button', { name: copy.message.title }),
+    ).toBeTruthy();
+  });
 });

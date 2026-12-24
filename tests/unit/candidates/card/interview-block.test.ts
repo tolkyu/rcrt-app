@@ -71,6 +71,8 @@ function mount(value: ReturnType<typeof application>) {
           candidateId: 'abcdefab-abcd-4abc-8abc-abcdefabcdef',
           application: value,
           grants: [],
+          messageOpen: false,
+          onMessageToggle: () => undefined,
           onPipeline,
           onClose,
         }),

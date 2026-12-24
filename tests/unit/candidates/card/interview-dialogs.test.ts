@@ -40,12 +40,11 @@ vi.mock('next/navigation', () => ({
 const fetchMock = vi.fn<typeof fetch>();
 const onClose = vi.fn<() => void>();
 const onDone = vi.fn<() => void>();
+const onMessage = vi.fn<(change: string, version: number) => void>();
 let client: QueryClient;
 
-const ACTION: Record<
-  Exclude<InterviewKind, 'schedule'>,
-  ApplicationActionCode
-> = {
+const ACTION: Record<InterviewKind, ApplicationActionCode> = {
+  schedule: 'SCHEDULE_TL_INTERVIEW',
   pass: 'TL_INTERVIEW_PASS',
   notPass: 'TL_INTERVIEW_REJECT',
   changeScreening: 'CHANGE_SCREENING',
@@ -145,6 +144,7 @@ function mount(kind: Kind, options: Options = {}) {
             capture: () => ({ isCurrent: () => true }),
             onClose,
             onDone,
+            onMessage,
             onCloseAutoFocus: () => undefined,
           }),
         ),
@@ -215,6 +215,7 @@ beforeEach(() => {
   fetchMock.mockReset();
   onClose.mockReset();
   onDone.mockReset();
+  onMessage.mockReset();
   toast.success.mockReset();
   toast.info.mockReset();
   vi.useFakeTimers({
@@ -510,5 +511,76 @@ describe('confirm a proposed time [RESCH-02]', () => {
       }),
     });
     expect(blocked(copy.interview.confirmTime)).toBe(true);
+  });
+});
+
+describe('blocked reasons [UI-01]', () => {
+  const describedBy = (name: string) =>
+    document.getElementById(button(name).getAttribute('aria-describedby') ?? '')
+      ?.textContent;
+
+  it('explains the disabled button of a freshly opened schedule dialog', async () => {
+    await open('schedule');
+    expect(blocked(copy.schedule.title)).toBe(true);
+    expect(describedBy(copy.schedule.title)).toBe(copy.meet.invalid);
+  });
+
+  it.each([
+    ['schedule', copy.schedule.title],
+    ['changeScreening', copy.interview.changeScreening],
+  ] as const)('shows a wrong link once in %s', async (kind, name) => {
+    await open(kind, { screeningAt: '2026-12-22T09:00:00.000Z' });
+    type(copy.start.meetUrl, 'https://zoom.us/j/1');
+    fireEvent.blur(field(copy.start.meetUrl));
+    expect(screen.getAllByText(copy.meet.invalid)).toHaveLength(1);
+    expect(blocked(name)).toBe(true);
+    expect(describedBy(name)).toBe(copy.meet.invalid);
+  });
+});
+
+describe('the ready message after a change [D211]', () => {
+  it.each([
+    ['link', copy.start.meetUrl, 'https://meet.google.com/xyz-abcd-efg'],
+    ['moved', copy.schedule.scheduledAt, '2027-01-13T15:00'],
+    ['moved', copy.schedule.duration, '60'],
+  ] as const)('asks for the %s text', async (change, label, value) => {
+    serve();
+    await open('changeTime', { interview: interviewOf() });
+    type(label, value);
+    fireEvent.click(button(copy.interview.changeTime));
+    await waitFor(() => expect(onMessage).toHaveBeenCalledWith(change, 5));
+  });
+
+  it('invites again when the confirmed slot is the current time', async () => {
+    serve();
+    await open('confirmTime', {
+      interview: requested({
+        status: 'PENDING_RECRUITER',
+        slots: [interviewOf().scheduledAt],
+      }),
+    });
+    fireEvent.click(screen.getByRole('radio'));
+    fireEvent.click(button(copy.interview.confirmTime));
+    await waitFor(() => expect(onMessage).toHaveBeenCalledWith('invite', 5));
+  });
+
+  it('asks for the new link of the screening call', async () => {
+    serve();
+    await open('changeScreening', { screeningAt: '2026-12-22T09:00:00.000Z' });
+    type(copy.start.meetUrl, MEET);
+    fireEvent.click(button(copy.interview.changeScreening));
+    await waitFor(() => expect(onMessage).toHaveBeenCalledWith('link', 5));
+  });
+});
+
+describe('typed text [RESCH-01]', () => {
+  it('does not expire while the dialog is closed', async () => {
+    await open('requestTime', { interview: interviewOf() });
+    type(copy.decline.comment, 'Маю планерку');
+    expect(
+      client.getQueryCache().find({
+        queryKey: queryKeys.interviewDraft(APPLICATION, 'requestTime'),
+      })?.options.gcTime,
+    ).toBe(Infinity);
   });
 });

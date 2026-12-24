@@ -39,6 +39,7 @@ type Pipeline = Pick<
   | 'vacancyWarning'
   | 'verticalId'
   | 'meetLinkStored'
+  | 'screeningMeetUrl'
   | 'candidateNoShows'
   | 'decidedAt'
 >;
@@ -282,6 +283,9 @@ export function presentPipeline(
     ...vacancyWarningOf(app),
     verticalId: app.verticalId,
     ...(app.screeningAt === null ? {} : { screeningAt: app.screeningAt }),
+    ...(app.screeningMeetUrl === null
+      ? {}
+      : { screeningMeetUrl: app.screeningMeetUrl }),
     ...(app.candidateNoShows === null
       ? {}
       : { candidateNoShows: app.candidateNoShows }),

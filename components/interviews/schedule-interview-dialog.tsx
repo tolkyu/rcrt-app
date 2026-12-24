@@ -46,10 +46,11 @@ export default function ScheduleInterviewDialog({
   onClose,
   onCloseAutoFocus,
   onDone,
+  onMessage,
 }: PipelineDialogProps & { change?: boolean }) {
   const t = useTranslations('applications.pipeline');
   const stages = useTranslations('candidates.stages');
-  const timeSet = useInterviewTimeSet();
+  const timeSet = useInterviewTimeSet(onMessage);
   const client = useQueryClient();
   const timeId = useId();
   const durationId = useId();
@@ -114,11 +115,15 @@ export default function ScheduleInterviewDialog({
       onDone();
       if (iso === null || minutes === null) return;
       if (!change) showPlanned(result, iso);
-      timeSet(change ? 'changed' : 'scheduled', {
-        applicationId: application.id,
+      timeSet({
         scheduledAt: iso,
-        durationMinutes: minutes,
-        meetUrl: meetUrl.trim(),
+        version: result.version,
+        scheduled: !change,
+        change: !change
+          ? 'invite'
+          : timeChanged || durationChanged
+            ? 'moved'
+            : 'link',
       });
     },
   });
@@ -139,13 +144,13 @@ export default function ScheduleInterviewDialog({
       : !meetValid && !linkShown
         ? t('meet.invalid')
         : unchanged
-          ? t('error.invalid')
+          ? t('interview.unchangedTime')
           : null;
   const blockedBy = timeError
     ? `${timeId}-error`
     : minutes === null
       ? `${durationId}-error`
-      : !meetValid
+      : !meetValid && linkShown
         ? `${meetId}-error`
         : undefined;
   return (

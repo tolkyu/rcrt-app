@@ -2,10 +2,14 @@
 
 import { ChevronRight, ExternalLink } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { DATE_ONLY } from '@/lib/format';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
+import {
+  plannedInterview,
+  repeatedNoShow,
+} from './candidate-pipeline-interview';
 
 type Application = CandidateCard['applications'][number];
 type Interview = NonNullable<Application['interview']>;
@@ -127,23 +131,18 @@ function Result({
 export default function CandidatePipelineInterviewBlock({
   application,
   onReject,
+  children,
 }: {
   application: Application;
   onReject: () => void;
+  children?: ReactNode;
 }) {
   const t = useTranslations('applications.pipeline.interview');
   const tClose = useTranslations('candidates.close');
-  const { interview, stage, candidateNoShows = 0 } = application;
+  const { interview, stage } = application;
   if (!interview) return null;
-  const planned =
-    stage === 'TL_INTERVIEW' &&
-    (interview.status === 'SCHEDULED' ||
-      interview.status === 'RESCHEDULE_PENDING');
-  const repeated =
-    stage === 'TL_INTERVIEW' &&
-    interview.status === 'NO_SHOW_CANDIDATE' &&
-    candidateNoShows >= 2 &&
-    application.canReject;
+  const planned = plannedInterview(application);
+  const repeated = repeatedNoShow(application);
   return (
     <>
       {planned && (
@@ -151,6 +150,9 @@ export default function CandidatePipelineInterviewBlock({
           interview={interview}
           teamLeadName={application.teamLeadName}
         />
+      )}
+      {planned && children && (
+        <div className="flex flex-wrap items-center gap-2">{children}</div>
       )}
       {planned && interview.reschedule && (
         <Request request={interview.reschedule} />

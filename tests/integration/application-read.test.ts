@@ -628,7 +628,8 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
     expect(noLink.meetLinkStored).toBe(false);
     const linked = await application(REC1, fixtures.inWork!.application);
     expect(linked.meetLinkStored).toBe(true);
-    expect(JSON.stringify(linked)).not.toContain('meet.google.com');
+    expect(linked.screeningMeetUrl).toContain('meet.google.com');
+    expect(noLink).not.toHaveProperty('screeningMeetUrl');
     expect(
       (await application(ADMIN, fixtures.fresh!.application)).meetLinkStored,
     ).toBe(false);

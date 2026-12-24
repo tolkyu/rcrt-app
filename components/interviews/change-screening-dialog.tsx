@@ -9,10 +9,10 @@ import {
 import type { PipelineDialogProps } from '@/components/applications/pipeline-dialog-types';
 import { PipelineError } from '@/components/applications/pipeline-error';
 import { PipelineFormDialog } from '@/components/applications/pipeline-form-dialog';
+import { usePipelineAction } from '@/components/applications/use-pipeline-action';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { kyivInputToIso, toKyivInput } from '@/lib/kyiv-datetime';
-import { useInterviewAction } from './interview-action';
 
 export default function ChangeScreeningDialog(props: PipelineDialogProps) {
   const { candidate, application, onClose, onCloseAutoFocus, onDone } = props;
@@ -28,24 +28,35 @@ export default function ChangeScreeningDialog(props: PipelineDialogProps) {
   const [openedAt] = useState(() => Date.now());
   const [scheduled, setScheduled] = useState(initial);
   const [meetUrl, setMeetUrl] = useState('');
-  const { pending, failure, submit } = useInterviewAction(
-    'changeScreening',
-    props,
-    onDone,
-  );
+  const [linkLeft, setLinkLeft] = useState(false);
+  const { pending, failure, submit } = usePipelineAction({
+    kind: 'changeScreening',
+    candidateId: candidate.id,
+    applicationId: application.id,
+    vacancyId: application.vacancy.id,
+    capture: props.capture,
+    retire: props.retire,
+    onDone: (result) => {
+      onDone();
+      props.onMessage?.(timeChanged ? 'moved' : 'link', result.version);
+    },
+  });
   const iso = kyivInputToIso(scheduled);
   const skipped = iso === null && scheduled !== '';
   const meetFilled = meetUrl.trim() !== '';
   const meetInvalid = meetFilled && !isMeetUrl(meetUrl);
   const timeChanged = iso !== null && scheduled !== initial;
+  const linkShown = linkLeft && meetInvalid;
   const blocker = skipped
     ? null
     : scheduled === ''
       ? t('start.needTime')
       : meetInvalid
-        ? t('meet.invalid')
+        ? linkShown
+          ? null
+          : t('meet.invalid')
         : !timeChanged && !meetFilled
-          ? t('error.invalid')
+          ? t('interview.unchangedScreening')
           : null;
   return (
     <PipelineFormDialog
@@ -56,9 +67,11 @@ export default function ChangeScreeningDialog(props: PipelineDialogProps) {
       initialFocus={timeRef}
       pending={pending}
       error={failure ? <PipelineError failure={failure} /> : null}
-      confirmBlocked={skipped || blocker !== null}
+      confirmBlocked={skipped || linkShown || blocker !== null}
       blockedReason={blocker}
-      blockedBy={skipped ? `${timeId}-error` : undefined}
+      blockedBy={
+        skipped ? `${timeId}-error` : linkShown ? `${meetId}-error` : undefined
+      }
       onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
       onConfirm={() =>
@@ -93,13 +106,15 @@ export default function ChangeScreeningDialog(props: PipelineDialogProps) {
           />
         )}
       </FormField>
-      <MeetLinkField
-        id={meetId}
-        label={t('start.meetUrl')}
-        value={meetUrl}
-        readOnly={pending}
-        onChange={setMeetUrl}
-      />
+      <div onBlur={() => setLinkLeft(true)}>
+        <MeetLinkField
+          id={meetId}
+          label={t('start.meetUrl')}
+          value={meetUrl}
+          readOnly={pending}
+          onChange={setMeetUrl}
+        />
+      </div>
     </PipelineFormDialog>
   );
 }

@@ -2691,6 +2691,11 @@ const groups3 = [
         dir: 'phase-3',
         heading: 'Рішення за тімліда',
       },
+      {
+        file: '311-recruiter-candidate-screening-message',
+        dir: 'phase-3',
+        heading: 'Повідомлення для кандидата про скринінг',
+      },
     ],
   },
   {

@@ -9,10 +9,12 @@ export default function CandidateReadyMessage({
   title,
   text,
   telegram,
+  hideTitle,
 }: {
   title: string;
   text: string;
   telegram?: string | null;
+  hideTitle?: boolean;
 }) {
   const t = useTranslations('applications.pipeline.message');
   const titleId = useId();
@@ -33,7 +35,10 @@ export default function CandidateReadyMessage({
       aria-labelledby={titleId}
       className="bg-info-subtle text-info-text flex flex-col items-start gap-2 rounded-xl p-4"
     >
-      <h2 id={titleId} className="text-sm font-semibold">
+      <h2
+        id={titleId}
+        className={hideTitle ? 'sr-only' : 'text-sm font-semibold'}
+      >
         {title}
       </h2>
       <p className="text-foreground text-sm [overflow-wrap:anywhere] whitespace-pre-line select-text">

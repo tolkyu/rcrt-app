@@ -59,21 +59,31 @@ const serviceContext = (
   }),
 });
 
-async function scenario(args: Args, startsInMs: number) {
-  const s = await closeScenario(args, { stage: 'SUBMITTED_TO_TL' });
+async function scenario(
+  args: Args,
+  startsInMs: number,
+  kind: 'SCREENING' | 'TL_INTERVIEW' = 'TL_INTERVIEW',
+) {
+  const s = await closeScenario(args, {
+    stage: kind === 'SCREENING' ? 'NEW' : 'SUBMITTED_TO_TL',
+  });
   const id = s.application.id;
   await args.ctx.db
     .update(schema.application)
-    .set({ stage: 'TL_INTERVIEW', maxStageReached: 4 })
+    .set(
+      kind === 'SCREENING'
+        ? { stage: 'IN_WORK', maxStageReached: 2 }
+        : { stage: 'TL_INTERVIEW', maxStageReached: 4 },
+    )
     .where(eq(schema.application.id, id));
   const startsAt = new Date(args.ctx.clock.now().getTime() + startsInMs);
   await args.ctx.db.insert(schema.interview).values({
     applicationId: id,
-    kind: 'TL_INTERVIEW',
+    kind,
     status: 'SCHEDULED',
     meetUrl: MEET,
     scheduledAt: startsAt,
-    interviewerId: s.teamLead.id,
+    interviewerId: kind === 'SCREENING' ? null : s.teamLead.id,
     createdBy: args.user.id,
   });
   await recountStageCounts(args.ctx.db);
@@ -400,6 +410,47 @@ describe('card interview facts [PIPE-08, RESCH-01..03, ADR-025 §6]', () => {
       expect(await codes(started, 'sourcer')).not.toContain(
         'TL_INTERVIEW_PASS',
       );
+    });
+  });
+});
+
+describe('screening Meet link on the card [D211, PIPE-04]', () => {
+  const screening = (args: Args) => scenario(args, 48 * HOUR, 'SCREENING');
+
+  it('goes to the callers who manage the interview and to nobody else', async () => {
+    await fixture.run(async (args) => {
+      const s = await screening(args);
+      for (const name of ['admin', 'head', 'owner'] as const) {
+        const card = await cardOf(s, name);
+        expect(card.screeningMeetUrl, name).toBe(MEET);
+        expect(card.meetLinkStored, name).toBe(true);
+      }
+      const sourcer = await cardOf(s, 'sourcer');
+      expect(sourcer.meetLinkStored).toBe(true);
+      expect(sourcer).not.toHaveProperty('screeningMeetUrl');
+      expect(JSON.stringify(sourcer)).not.toContain(MEET);
+      await unreadable(s, [
+        'teamLead',
+        'otherTeamLead',
+        'hr',
+        'headHr',
+        'finance',
+        'otherVertical',
+      ]);
+    });
+  });
+
+  it('is gone after the screening stage', async () => {
+    await fixture.run(async (args) => {
+      const s = await screening(args);
+      await args.ctx.db
+        .update(schema.application)
+        .set({ stage: 'SUBMITTED_TO_TL', maxStageReached: 3 })
+        .where(eq(schema.application.id, s.id));
+      for (const name of ['admin', 'head', 'owner'] as const) {
+        const card = await cardOf(s, name);
+        expect(card, name).not.toHaveProperty('screeningMeetUrl');
+      }
     });
   });
 });

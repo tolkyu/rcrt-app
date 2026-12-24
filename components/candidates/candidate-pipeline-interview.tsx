@@ -47,6 +47,36 @@ export const interviewMenuItems = (
     : []),
 ];
 
+export const repeatedNoShow = (application: Application) =>
+  application.stage === 'TL_INTERVIEW' &&
+  application.interview?.status === 'NO_SHOW_CANDIDATE' &&
+  (application.candidateNoShows ?? 0) >= 2 &&
+  application.canReject;
+
+export const plannedInterview = ({ stage, interview }: Application) =>
+  stage === 'TL_INTERVIEW' &&
+  (interview?.status === 'SCHEDULED' ||
+    interview?.status === 'RESCHEDULE_PENDING');
+
+export const hasInterviewBlock = (application: Application) => {
+  const { interview, stage } = application;
+  if (!interview) return false;
+  return (
+    plannedInterview(application) ||
+    repeatedNoShow(application) ||
+    (interview.status === 'COMPLETED' &&
+      interview.result !== null &&
+      (stage !== 'POLYGRAPH' || Boolean(interview.feedback)))
+  );
+};
+
+export const awaitsResult = (application: Application) =>
+  has(application, 'TL_INTERVIEW_PASS') ||
+  has(application, 'TL_INTERVIEW_REJECT') ||
+  Boolean(
+    application.blocked?.some((item) => item.action === 'TL_INTERVIEW_PASS'),
+  );
+
 const missedKey = (application: Application) =>
   application.interview?.status === 'NO_SHOW_CANDIDATE'
     ? ('noShowCandidate' as const)

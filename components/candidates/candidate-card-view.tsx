@@ -6,6 +6,7 @@ import {
   useQuery,
   type QueryKey,
 } from '@tanstack/react-query';
+import type { CandidateMessageChange } from '@/lib/candidate-message';
 import { useTranslations } from 'next-intl';
 import {
   lazy,
@@ -136,6 +137,11 @@ function CandidateCardBody({
   } | null>(null);
   const [pipelining, setPipelining] = useState<PipelineOpening | null>(null);
   const justClosed = useRef(false);
+  const [message, setMessage] = useState<{
+    applicationId: string;
+    change: CandidateMessageChange;
+    version: number;
+  } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const flagOpener = useRef<'former' | 'unflag'>('former');
   const [left, setLeft] = useState(false);
@@ -229,6 +235,8 @@ function CandidateCardBody({
   }
   const requested = chosen ?? requestedApplication;
   const selected = selectApplication(visible, requested);
+  if (message && selected && selected.id !== message.applicationId)
+    setMessage(null);
   if (
     closing &&
     data &&
@@ -386,6 +394,13 @@ function CandidateCardBody({
             capture={access.capture}
             root={root}
             onClose={() => setPipelining(null)}
+            onMessage={(change, version) =>
+              setMessage({
+                applicationId: pipelining.applicationId,
+                change,
+                version,
+              })
+            }
           />
         </LazyDialog>
       )}
@@ -510,8 +525,24 @@ function CandidateCardBody({
               <CandidatePipelinePanel
                 candidateId={candidateId}
                 application={selected}
-                telegram={data.contacts?.telegram}
                 grants={grants}
+                telegram={data.contacts?.telegram}
+                messageOpen={
+                  message?.applicationId === selected.id &&
+                  selected.version >= message.version
+                }
+                messageChange={message?.change}
+                onMessageToggle={() =>
+                  setMessage((value) =>
+                    value?.applicationId === selected.id
+                      ? null
+                      : {
+                          applicationId: selected.id,
+                          change: 'invite',
+                          version: 0,
+                        },
+                  )
+                }
                 onPipeline={({ kind, onBehalf }) => {
                   if (!access.enabled()) return;
                   setClosing(null);

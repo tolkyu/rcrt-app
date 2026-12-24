@@ -67,6 +67,7 @@ export function useDraft(applicationId: string, kind: InterviewKind) {
     text,
     setText: (next: string) => {
       setText(next);
+      client.setQueryDefaults(key, { gcTime: Infinity });
       client.setQueryData(key, next);
     },
     clear: () => client.removeQueries({ queryKey: key }),
