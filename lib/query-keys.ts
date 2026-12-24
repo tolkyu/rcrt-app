@@ -93,6 +93,8 @@ export const queryKeys = {
   applicationBoard: (filters: BoardFilters) =>
     ['applications', 'board', filters] as const,
   tasksMe: () => ['tasks', 'me'] as const,
+  calendarAll: () => ['calendar'] as const,
+  calendar: (from: string, to: string) => ['calendar', from, to] as const,
   timelineApplication: (id: string) =>
     ['timeline', 'application', id.toLowerCase()] as const,
   globalSearch: (qHash: string) => ['global-search', qHash] as const,

@@ -21,6 +21,7 @@ test('keyboard opening moves focus into navigation, Escape restores its trigger,
       messages.nav.home,
       messages.nav.vacancies,
       messages.nav.candidates,
+      messages.nav.calendar,
     ]);
     const more = nav.getByRole('button', { name: t.more });
     await more.click();
@@ -78,6 +79,7 @@ test('keyboard opening moves focus into navigation, Escape restores its trigger,
     messages.nav.home,
     messages.nav.vacancies,
     messages.nav.candidates,
+    messages.nav.calendar,
     messages.nav.profile,
     messages.nav.settings,
   ]);

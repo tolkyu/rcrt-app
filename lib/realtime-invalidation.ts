@@ -37,6 +37,7 @@ function candidateFilters({ entityId, kind }: ChangeEvent) {
       queryKeys.globalSearchAll(),
       queryKeys.applicationsAll(),
       queryKeys.tasksMe(),
+      queryKeys.calendarAll(),
     ),
     vacancyCandidateLists,
   ];
@@ -50,7 +51,10 @@ function vacancyFilters({ entityId, kind }: ChangeEvent) {
     ...filters(queryKeys.dashboardKpi(), queryKeys.globalSearchAll()),
   ];
   if (kind === 'team_changed')
-    return [...counted, ...filters(queryKeys.applicationBoards())];
+    return [
+      ...counted,
+      ...filters(queryKeys.applicationBoards(), queryKeys.calendarAll()),
+    ];
   const opened = [...counted, ...filters(queryKeys.positionsAll())];
   if (kind === 'created') return opened;
   return [
@@ -60,6 +64,7 @@ function vacancyFilters({ entityId, kind }: ChangeEvent) {
       queryKeys.candidateAll(),
       queryKeys.applicationsAll(),
       queryKeys.tasksMe(),
+      queryKeys.calendarAll(),
     ),
   ];
 }
@@ -77,6 +82,7 @@ function filtersFor(event: ChangeEvent): readonly InvalidateQueryFilters[] {
         queryKeys.candidateAll(),
         queryKeys.candidatesAll(),
         queryKeys.dashboardKpi(),
+        queryKeys.calendarAll(),
       );
     case 'vacancy':
       return vacancyFilters(event);
