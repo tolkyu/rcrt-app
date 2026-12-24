@@ -384,6 +384,39 @@ describe('letters queued by interview writes [PIPE-05, ADR-025 §7]', () => {
     expect(stored).not.toContain('@fixture.test');
   });
 
+  it.each([
+    ['under a day', 23 * HOUR, ['TL_INVITE', 'TL_REMINDER_1H']],
+    ['under an hour', HOUR / 2, ['TL_INVITE']],
+  ])(
+    'plans only the reminders still ahead for an interview %s away',
+    async (_name, startsIn, types) => {
+      const id = await application(await candidate(), 'SUBMITTED_TO_TL');
+      await schedule(id, startsIn);
+      expect((await unfinished(id)).map((row) => row.type).sort()).toEqual(
+        types,
+      );
+    },
+  );
+
+  it('records the change letter as skipped on a vacancy on hold', async () => {
+    const { id } = await invited();
+    await markSent(id);
+    const setVacancy = (status: 'OPEN' | 'ON_HOLD') =>
+      temporary.admin`update app.vacancy set status = ${status}
+        where id = ${vacancyId}`;
+    await setVacancy('ON_HOLD');
+    due = [];
+    try {
+      await update(id, { scheduledAt: later(72 * HOUR).toISOString() });
+    } finally {
+      await setVacancy('OPEN');
+    }
+    expect(
+      (await lettersOf(id)).find((row) => row.type === 'TL_CHANGED'),
+    ).toMatchObject({ status: 'SKIPPED', reasonCode: 'VACANCY_ON_HOLD' });
+    expect(due).toEqual([]);
+  });
+
   it('invites to the screening once there is a link and a future time', async () => {
     const id = await application(await candidate());
     await start(id, later(24 * HOUR));
@@ -544,6 +577,16 @@ describe('letters queued by interview writes [PIPE-05, ADR-025 §7]', () => {
     expect(due).toEqual([]);
   });
 
+  it('plans no reminder on an undo after the interview time', async () => {
+    const { id } = await invited();
+    await reject(id);
+    now = later(49 * HOUR);
+    due = [];
+    await undo(id);
+    expect(await unfinished(id)).toEqual([]);
+    expect(due).toEqual([]);
+  });
+
   it('plans the reminders again after a move back from the polygraph', async () => {
     const { id } = await invited();
     await reject(id);
@@ -571,13 +614,16 @@ const interviewTime = async (applicationId: string) =>
     await temporary.admin`select scheduled_at from app.interview
       where application_id = ${applicationId}`
   )[0]!.scheduled_at as Date;
-const dispatchNow = () =>
-  dispatchDueDeliveries({
-    db: database.db,
-    clock,
-    requestId: randomUUID(),
-    send: async () => ({ ok: true, providerMessageId: randomUUID() }),
-  });
+const dispatchNow = (limit?: number) =>
+  dispatchDueDeliveries(
+    {
+      db: database.db,
+      clock,
+      requestId: randomUUID(),
+      send: async () => ({ ok: true, providerMessageId: randomUUID() }),
+    },
+    { limit },
+  );
 const request = async (id: string, startsAt: Date) =>
   requestReschedule(
     as(LEAD),
@@ -695,7 +741,7 @@ describe('letter skipped while a new time was being agreed [ADR-025 §15 W1]', (
       await tx`select id from app.application where id = ${id} for update`;
       await tx`update app.interview set status = 'SCHEDULED'
         where application_id = ${id}`;
-      dispatched = dispatchNow();
+      dispatched = dispatchNow(1);
       await vi.waitFor(async () => {
         const rows = await database.db.execute(sql`select count(*)::int as total
           from pg_stat_activity
@@ -704,7 +750,15 @@ describe('letter skipped while a new time was being agreed [ADR-025 §15 W1]', (
       });
     });
     await dispatched;
-    expect(await summary(id)).toContain('TL_INVITE:1:SENT');
+    const invite = async () =>
+      (await lettersOf(id)).find((row) => row.type === 'TL_INVITE');
+    expect(await invite()).toMatchObject({
+      status: 'PENDING',
+      attempts: 0,
+      lastErrorCode: null,
+    });
+    await dispatchNow();
+    expect(await invite()).toMatchObject({ status: 'SENT' });
   });
 });
 

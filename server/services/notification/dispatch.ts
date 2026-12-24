@@ -124,7 +124,12 @@ async function record(
         await updateDelivery(
           tx,
           claim.id,
-          { nextAttemptAt: now, attempts: claim.attempts - 1, updatedAt: now },
+          {
+            nextAttemptAt: now,
+            attempts: claim.attempts - 1,
+            lastErrorCode: claim.priorCode,
+            updatedAt: now,
+          },
           { lease: claim.lease },
         );
         return false;
