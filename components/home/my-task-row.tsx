@@ -163,7 +163,7 @@ export function MyTaskRow({
     <li>
       <Link
         href={`/candidates/${item.candidateId}?app=${item.applicationId}`}
-        className="hover:bg-surface-muted focus-visible:outline-ring flex min-h-14 items-center gap-3 px-4 py-3 transition-colors duration-120 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
+        className="hover:bg-surface-muted focus-visible:outline-ring flex min-h-14 flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-3 transition-colors duration-120 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
       >
         <span
           className={cn(
@@ -206,6 +206,7 @@ export function MyTaskRow({
           className={cn(
             'flex shrink-0 items-center gap-1 text-xs',
             overdue ? 'text-error font-medium' : 'text-muted-foreground',
+            late && 'max-md:basis-full max-md:pl-12',
           )}
         >
           {overdue && <Clock className="size-3.5" aria-hidden="true" />}
