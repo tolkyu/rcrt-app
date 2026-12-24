@@ -13,27 +13,22 @@ Run after every hosted deploy and migration. Secrets stay outside the repo.
 
 The script names `change_feed` only to read the trigger from the catalog; it never selects rows, so it sits on the event-table allowlist in `tests/unit/authz/vacancy-author.test.ts`.
 
-## Candidate email variables (ADR-025 §7.2)
+## Candidate email (replaced by D209)
 
-| Variable               | Value                                     | If blank or invalid    |
-| ---------------------- | ----------------------------------------- | ---------------------- |
-| `COMPANY_NAME`         | 1-100 characters; sender name and subject | Candidate email is off |
-| `CANDIDATE_EMAIL_FROM` | Bare address on the verified domain       | Candidate email is off |
-
-Neither blocks the boot. Reply-to is set per letter. Login mail uses `EMAIL_FROM` and does not depend on these two.
+The app sends no letters to candidates. Delete `COMPANY_NAME` and `CANDIDATE_EMAIL_FROM` from each environment. Where `pnpm cron:schedule` ran before D209, run `select cron.unschedule('recruit-notifications-dispatch');`.
 
 ## 5-minute jobs (ADR-025 §7.5)
 
-**Required release step before candidate email is switched on.** Run once per hosted environment, and again after a change of `APP_URL` or `CRON_SECRET`. Without it, handover finalization, email retries and reminders run once a day.
+**Required release step.** Run once per hosted environment, and again after a change of `APP_URL` or `CRON_SECRET`. Without it, handover finalization runs once a day.
 
-| Step | Action                                                                                                                                                                                                                                                                                        |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | Set `CRON_SECRET` (32 characters or more, different per environment) in the Vercel project and redeploy                                                                                                                                                                                       |
-| 2    | In a private shell set `APP_URL` (public https origin, no deployment protection on `/api/cron/*`), the same `CRON_SECRET` and `DATABASE_MIGRATION_URL`                                                                                                                                        |
-| 3    | `pnpm cron:schedule`. It enables `pg_cron`, `pg_net`, stores both values in Vault and schedules `recruit-notifications-dispatch` and `recruit-handover-finalize`. It can run again safely. Check that the URL in the success line is this environment's app: that address receives the secret |
-| 3a   | Supabase dashboard, API settings: the schema `net` is not in the exposed schemas                                                                                                                                                                                                              |
-| 4    | After 5 minutes: `select jobname, status from cron.job_run_details join cron.job using (jobid) order by start_time desc limit 4;`                                                                                                                                                             |
-| 5    | `select status_code, count(*) from net._http_response group by 1;` shows 200. 404 means the secrets differ                                                                                                                                                                                    |
-| 6    | `select job_name, status, started_at from app.job_run order by started_at desc limit 4;` shows both jobs                                                                                                                                                                                      |
+| Step | Action                                                                                                                                                                                                                                                   |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Set `CRON_SECRET` (32 characters or more, different per environment) in the Vercel project and redeploy                                                                                                                                                  |
+| 2    | In a private shell set `APP_URL` (public https origin, no deployment protection on `/api/cron/*`), the same `CRON_SECRET` and `DATABASE_MIGRATION_URL`                                                                                                   |
+| 3    | `pnpm cron:schedule`. It enables `pg_cron`, `pg_net`, stores both values in Vault and schedules `recruit-handover-finalize`. It can run again safely. Check that the URL in the success line is this environment's app: that address receives the secret |
+| 3a   | Supabase dashboard, API settings: the schema `net` is not in the exposed schemas                                                                                                                                                                         |
+| 4    | After 5 minutes: `select jobname, status from cron.job_run_details join cron.job using (jobid) order by start_time desc limit 4;`                                                                                                                        |
+| 5    | `select status_code, count(*) from net._http_response group by 1;` shows 200. 404 means the secrets differ                                                                                                                                               |
+| 6    | `select job_name, status, started_at from app.job_run order by started_at desc limit 4;` shows the job                                                                                                                                                   |
 
-If the extensions are not available on the plan, use the external scheduler of ADR-004 with the same two routes. To stop: `select cron.unschedule('recruit-notifications-dispatch');` and the same for `recruit-handover-finalize`.
+If the extensions are not available on the plan, use the external scheduler of ADR-004 with the same route. To stop: `select cron.unschedule('recruit-handover-finalize');`.

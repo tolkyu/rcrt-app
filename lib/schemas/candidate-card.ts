@@ -10,7 +10,6 @@ import {
   VACANCY_WARNINGS,
 } from '../application-actions';
 import {
-  CANDIDATE_EMAIL_TYPES,
   INTERVIEW_KINDS,
   INTERVIEW_RESULTS,
   INTERVIEW_STATUSES,
@@ -182,7 +181,7 @@ export const candidateCardApplicationSchema = z
     }),
     vacancyWarning: z.enum(VACANCY_WARNINGS).optional().meta({
       description:
-        'The vacancy of an active application is on hold or cancelled; omitted otherwise. No letters go to the candidate then.',
+        'The vacancy of an active application is on hold or cancelled; omitted otherwise.',
     }),
     screeningAt: z.iso.datetime().nullable().optional().meta({
       description:
@@ -402,11 +401,6 @@ export const candidateHistoryEventSchema = z
       ...eventBase,
       type: z.literal('interview.no_show'),
       data: z.object({ who: z.enum(['CANDIDATE', 'TL']) }).optional(),
-    }),
-    z.object({
-      ...eventBase,
-      type: z.literal('candidate_email.sent'),
-      data: z.object({ type: z.enum(CANDIDATE_EMAIL_TYPES) }).optional(),
     }),
     z.object({
       ...eventBase,

@@ -2054,7 +2054,7 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "refused before the Team Lead accepts",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-schedule-tl-0011"
@@ -2065,7 +2065,7 @@
       "meetUrl": "https://meet.google.com/abc-defg-hij"
     },
     "status": 409,
-    "code": "INVALID_TRANSITION"
+    "code": "TL_NOT_ACCEPTED"
   },
   {
     "operation": "changeScreening",
@@ -2528,195 +2528,6 @@
     },
     "status": 409,
     "code": "INVALID_TRANSITION"
-  },
-  {
-    "operation": "listCandidateEmails",
-    "params": {
-      "applicationId": "00000000-0000-4000-8000-00000000a001"
-    },
-    "name": "no token",
-    "as": null,
-    "status": 401,
-    "code": "UNAUTHENTICATED"
-  },
-  {
-    "operation": "listCandidateEmails",
-    "params": {
-      "applicationId": "00000000-0000-4000-8000-00000000a001"
-    },
-    "name": "Finance has no application access",
-    "as": "finance",
-    "status": 404,
-    "code": "NOT_FOUND"
-  },
-  {
-    "operation": "listCandidateEmails",
-    "params": {
-      "applicationId": "00000000-0000-4000-8000-00000000a001"
-    },
-    "name": "HR does not handle candidate letters",
-    "as": "hr",
-    "status": 403,
-    "code": "FORBIDDEN"
-  },
-  {
-    "operation": "listCandidateEmails",
-    "params": {
-      "applicationId": "00000000-0000-4000-8000-00000000a001"
-    },
-    "name": "an unknown application is 404 for the Head Recruiter",
-    "as": "head_recruiter_gambling",
-    "status": 404,
-    "code": "NOT_FOUND"
-  },
-  {
-    "operation": "getCandidateEmailText",
-    "params": {
-      "applicationId": "00000000-0000-4000-8000-00000000a001",
-      "deliveryId": "00000000-0000-4000-8000-00000000d001"
-    },
-    "name": "no token",
-    "as": null,
-    "status": 401,
-    "code": "UNAUTHENTICATED"
-  },
-  {
-    "operation": "getCandidateEmailText",
-    "params": {
-      "applicationId": "00000000-0000-4000-8000-00000000a001",
-      "deliveryId": "00000000-0000-4000-8000-00000000d001"
-    },
-    "name": "Finance has no application access",
-    "as": "finance",
-    "status": 404,
-    "code": "NOT_FOUND"
-  },
-  {
-    "operation": "getCandidateEmailText",
-    "params": {
-      "applicationId": "00000000-0000-4000-8000-00000000a001",
-      "deliveryId": "00000000-0000-4000-8000-00000000d001"
-    },
-    "name": "HR does not handle candidate letters",
-    "as": "hr",
-    "status": 403,
-    "code": "FORBIDDEN"
-  },
-  {
-    "operation": "getCandidateEmailText",
-    "params": {
-      "applicationId": "00000000-0000-4000-8000-00000000a001",
-      "deliveryId": "00000000-0000-4000-8000-00000000d001"
-    },
-    "name": "an unknown application is 404 for the Head Recruiter",
-    "as": "head_recruiter_gambling",
-    "status": 404,
-    "code": "NOT_FOUND"
-  },
-  {
-    "operation": "markCandidateEmailSent",
-    "params": {
-      "applicationId": "00000000-0000-4000-8000-00000000a001",
-      "deliveryId": "00000000-0000-4000-8000-00000000d001"
-    },
-    "name": "no token",
-    "as": null,
-    "headers": {
-      "Idempotency-Key": "newman-candidate-email-0001"
-    },
-    "body": {
-      "expectedVersion": 1,
-      "sentOn": "2026-11-17"
-    },
-    "status": 401,
-    "code": "UNAUTHENTICATED"
-  },
-  {
-    "operation": "markCandidateEmailSent",
-    "params": {
-      "applicationId": "00000000-0000-4000-8000-00000000a001",
-      "deliveryId": "00000000-0000-4000-8000-00000000d001"
-    },
-    "name": "Finance has no application access",
-    "as": "finance",
-    "headers": {
-      "Idempotency-Key": "newman-candidate-email-0002"
-    },
-    "body": {
-      "expectedVersion": 1,
-      "sentOn": "2026-11-17"
-    },
-    "status": 404,
-    "code": "NOT_FOUND"
-  },
-  {
-    "operation": "markCandidateEmailSent",
-    "params": {
-      "applicationId": "00000000-0000-4000-8000-00000000a001",
-      "deliveryId": "00000000-0000-4000-8000-00000000d001"
-    },
-    "name": "HR does not handle candidate letters",
-    "as": "hr",
-    "headers": {
-      "Idempotency-Key": "newman-candidate-email-0003"
-    },
-    "body": {
-      "expectedVersion": 1,
-      "sentOn": "2026-11-17"
-    },
-    "status": 403,
-    "code": "FORBIDDEN"
-  },
-  {
-    "operation": "resendCandidateEmail",
-    "params": {
-      "applicationId": "00000000-0000-4000-8000-00000000a001",
-      "deliveryId": "00000000-0000-4000-8000-00000000d001"
-    },
-    "name": "no token",
-    "as": null,
-    "headers": {
-      "Idempotency-Key": "newman-candidate-email-0004"
-    },
-    "body": {
-      "expectedVersion": 1
-    },
-    "status": 401,
-    "code": "UNAUTHENTICATED"
-  },
-  {
-    "operation": "resendCandidateEmail",
-    "params": {
-      "applicationId": "00000000-0000-4000-8000-00000000a001",
-      "deliveryId": "00000000-0000-4000-8000-00000000d001"
-    },
-    "name": "Finance has no application access",
-    "as": "finance",
-    "headers": {
-      "Idempotency-Key": "newman-candidate-email-0005"
-    },
-    "body": {
-      "expectedVersion": 1
-    },
-    "status": 404,
-    "code": "NOT_FOUND"
-  },
-  {
-    "operation": "resendCandidateEmail",
-    "params": {
-      "applicationId": "00000000-0000-4000-8000-00000000a001",
-      "deliveryId": "00000000-0000-4000-8000-00000000d001"
-    },
-    "name": "HR does not handle candidate letters",
-    "as": "hr",
-    "headers": {
-      "Idempotency-Key": "newman-candidate-email-0006"
-    },
-    "body": {
-      "expectedVersion": 1
-    },
-    "status": 403,
-    "code": "FORBIDDEN"
   },
   {
     "operation": "getCancellationText",

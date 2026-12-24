@@ -1,8 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { register } from '@/instrumentation';
-import { parseEnv, parseRuntimeEnv } from '@/lib/env';
 import {
-  candidateEmailConfig,
   createEmailSender,
   EmailConfigurationError,
   type EmailMessage,
@@ -289,90 +286,5 @@ describe('createEmailSender', () => {
     expect(() => createEmailSender(env)).toThrow(
       new EmailConfigurationError(code),
     );
-  });
-});
-
-describe('candidate email switch', () => {
-  const on = {
-    ...mailpit,
-    COMPANY_NAME: '  Фікстура  ',
-    CANDIDATE_EMAIL_FROM: 'jobs@fixture.test',
-  };
-
-  it('is on with a company name and a sender', () => {
-    expect(candidateEmailConfig(on)).toEqual({
-      companyName: 'Фікстура',
-      from: 'jobs@fixture.test',
-    });
-  });
-
-  it.each([
-    { COMPANY_NAME: undefined },
-    { COMPANY_NAME: '   ' },
-    { COMPANY_NAME: 'a'.repeat(101) },
-    { COMPANY_NAME: 'A\r\nBcc: x' },
-    { COMPANY_NAME: 'A\u202Eb' },
-    { COMPANY_NAME: 'A\u200Bb' },
-    { COMPANY_NAME: '\u3164' },
-    { COMPANY_NAME: '\uFE0F' },
-    { CANDIDATE_EMAIL_FROM: 'jobs@localhost' },
-    { CANDIDATE_EMAIL_FROM: 'jobs..x@fixture.test' },
-    { CANDIDATE_EMAIL_FROM: undefined },
-    { CANDIDATE_EMAIL_FROM: '' },
-    { CANDIDATE_EMAIL_FROM: 'Name <jobs@fixture.test>' },
-  ])('is off for %j', (override) => {
-    expect(candidateEmailConfig({ ...on, ...override })).toBeNull();
-  });
-
-  it.each([
-    { MAILPIT_URL: undefined },
-    { MAILPIT_URL: 'http://mail.example.com' },
-  ])('stays switched on when only the transport is missing: %j', (override) => {
-    expect(candidateEmailConfig({ ...on, ...override })).not.toBeNull();
-  });
-
-  const base = {
-    APP_ENV: 'local',
-    APP_URL: 'http://localhost:3000',
-    SUPABASE_URL: 'http://127.0.0.1:55321',
-    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture_value_0001',
-    SUPABASE_SECRET_KEY: 'sb_secret_fixture_value_000000001',
-    AUTH_RATE_LIMIT_SECRET: 'fixture-rate-limit-secret-of-32-chars!',
-    EMAIL_FROM: 'auth@fixture.test',
-    DATABASE_URL: 'postgresql://app_rw:password@127.0.0.1:55322/postgres',
-  };
-  it('never stops the boot on a missing or invalid value', () => {
-    expect(parseRuntimeEnv(base).COMPANY_NAME).toBeUndefined();
-    const invalid = parseEnv({
-      ...base,
-      COMPANY_NAME: 'a'.repeat(101),
-      CANDIDATE_EMAIL_FROM: 'not-an-address',
-    });
-    expect(invalid.COMPANY_NAME).toBeUndefined();
-    expect(invalid.CANDIDATE_EMAIL_FROM).toBeUndefined();
-  });
-
-  it('warns at boot with the variable name only', async () => {
-    const shared = (await import('@/server/observability/logger')).logger;
-    const warn = vi.spyOn(shared, 'warn').mockImplementation(() => {});
-    for (const [name, value] of Object.entries({
-      ...base,
-      NEXT_RUNTIME: 'nodejs',
-      COMPANY_NAME: 'Secret\u202EName',
-      CANDIDATE_EMAIL_FROM: 'secret-not-an-address',
-    }))
-      vi.stubEnv(name, value);
-    await register();
-    expect(warn.mock.calls).toEqual([
-      [{ setting: 'COMPANY_NAME' }, 'candidate email setting rejected'],
-      [{ setting: 'CANDIDATE_EMAIL_FROM' }, 'candidate email setting rejected'],
-    ]);
-
-    warn.mockClear();
-    vi.stubEnv('COMPANY_NAME', '  ');
-    vi.stubEnv('CANDIDATE_EMAIL_FROM', 'jobs@fixture.test');
-    await register();
-    expect(warn).not.toHaveBeenCalled();
-    warn.mockRestore();
   });
 });

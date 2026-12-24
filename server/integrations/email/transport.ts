@@ -1,10 +1,5 @@
 import 'server-only';
-import {
-  candidateEmailFromSchema,
-  companyNameSchema,
-  headerAddressPattern,
-  headerBreakPattern,
-} from '@/lib/env';
+import { headerAddressPattern, headerBreakPattern } from '@/lib/env';
 
 export interface EmailMessage {
   readonly to: string;
@@ -240,11 +235,3 @@ export const sendEmail: SendEmail = async (message) => {
   sender ??= createEmailSender();
   return (await sender(message)).ok;
 };
-
-export function candidateEmailConfig(
-  env: Env,
-): { readonly companyName: string; readonly from: string } | null {
-  const companyName = companyNameSchema.parse(env.COMPANY_NAME);
-  const from = candidateEmailFromSchema.parse(env.CANDIDATE_EMAIL_FROM);
-  return companyName && from ? { companyName, from } : null;
-}

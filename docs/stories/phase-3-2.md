@@ -1,6 +1,7 @@
 # Phase 3.2 — Team Lead interview, reschedule, result, candidate emails · User stories
 
 > **Approved by the owner on 2026-12-23** (all recommendations for Q-222…Q-240 and the start of the build): PRD **D200**. `D200-n` below is item n of that decision. Follow-ups Q-241…Q-247 and the texts N1–N26 (`docs/ux/phase-3-2-interview.md` §9) were approved the same day: **D202** (`D202-n`). One text is still open: Q-248.
+> **D209 (2026-12-24):** the app sends no letters to candidates. Every line here about a candidate letter or reminder is replaced; the recruiter copies a ready message and writes in Telegram.
 > Sources: PRD PIPE-01/02/04..10, RESCH-01..05, HIST-01..03, VIS-01..03, UI-01/04/05/07, D7, D64, D177–D200; `docs/pipeline-state-machine.md` (T08–T10, T23–T25, T29); `docs/authz-matrix.md` §2.3; ADR-024; ADR-025 (design and slice ids). Labels: `docs/ux/glossary.md`.
 > Not from the owner: the company name. The build reads it from configuration; it is never hard-coded or invented.
 
@@ -197,6 +198,8 @@ As a **Head Recruiter in Гемблінг**, I want to correct a mistaken «Пр
 
 ### STORY-PIPE-05-1: Candidate letters: invitation and changed time
 
+> Replaced by D209.
+
 As a **candidate** I receive date, time and link; as the **Recruiter** I see that it was sent.
 
 - Given email and consent, When the interview is scheduled, Then one letter with subject «Запрошення на співбесіду · {компанія}» and the D200-3 text is sent from «{Компанія} · рекрутинг», reply-to the responsible recruiter's email; history «Запрошення надіслано».
@@ -214,6 +217,8 @@ As a **candidate** I receive date, time and link; as the **Recruiter** I see tha
 
 ### STORY-PIPE-05-2: Reminders 24 h and 1 h (D200-1)
 
+> Replaced by D209.
+
 As a **candidate**, I am reminded before the Team Lead interview.
 
 - Given a scheduled interview, email and consent, When 24 h and 1 h remain, Then one letter each, «Нагадуємо: співбесіда {дата} о {час} (за Києвом). Посилання: {Meet}» with subject «Нагадування про співбесіду · {компанія}» (D202-2); history «Нагадування надіслано».
@@ -224,6 +229,8 @@ As a **candidate**, I am reminded before the Team Lead interview.
 **Hosted scheduler:** Supabase `pg_cron` (D200-1). **Edges:** summer-time change, §2.3.
 
 ### STORY-PIPE-05-3: «Позначити як надіслане вручну» (D200-6)
+
+> Replaced by D209.
 
 As a **Recruiter** (owner) without the candidate's email or consent, I want a ready text and a mark with a date.
 
