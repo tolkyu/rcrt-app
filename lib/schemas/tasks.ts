@@ -66,6 +66,13 @@ export const taskItemSchema = z
       kind: z.literal('REAPPOINT'),
       noShowBy: z.enum(['CANDIDATE', 'TL']),
     }),
+    z.strictObject({
+      ...base,
+      ...at,
+      kind: z.literal('RESULT_RECORDED'),
+      outcome: z.enum(['PASS', 'REJECT']),
+      actorName: z.string().nullable(),
+    }),
   ])
   .meta({ id: 'TaskItem' });
 export type TaskItem = z.output<typeof taskItemSchema>;

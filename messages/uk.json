@@ -166,11 +166,14 @@
         "ENTER_RESULT": "Внесіть результат співбесіди",
         "CONFIRM_TIME": "Підтвердьте новий час",
         "REVIEW_TIME": "Перегляньте час співбесіди",
-        "REPEAT_RESCHEDULE": "Тімлід повторно переносить співбесіду"
+        "REPEAT_RESCHEDULE": "Тімлід повторно переносить співбесіду",
+        "RESULT_RECORDED": "Зафіксовано за вас"
       },
       "silentNamed": "Тімлід {name} не відповів",
       "recorded": "{outcome, select, ACCEPTED {Прийнято} other {Відхилено}} · {actor}",
       "recordedAnonymous": "{outcome, select, ACCEPTED {Прийнято} other {Відхилено}}",
+      "resultRecorded": "{outcome, select, PASS {Пройдено} other {Не пройдено}} · {actor}",
+      "resultRecordedAnonymous": "{outcome, select, PASS {Пройдено} other {Не пройдено}}",
       "date": {
         "TL_DECISION": "Передано {date}",
         "TL_RECORDED": "{date}",

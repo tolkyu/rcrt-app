@@ -9,7 +9,12 @@ import type { MyTasks, TaskKind } from '../../lib/schemas/tasks';
 import { buildAuthContext } from '../../server/authz/context';
 import type { RoleCode, UserId } from '../../server/authz/types';
 import * as schema from '../../server/db/schema';
+import { recountStageCounts } from '../../server/repositories/vacancy-stage-count';
 import { updateTlInterview } from '../../server/services/application-interview-change';
+import {
+  passTlInterview,
+  rejectTlInterview,
+} from '../../server/services/application-interview-result';
 import { scheduleTlInterview } from '../../server/services/application-interview-schedule';
 import {
   acceptRescheduleCounter,
@@ -37,6 +42,8 @@ const RELEASED = [
   'REQUEST_RESCHEDULE',
   'COUNTER_PROPOSE',
   'TL_CONFIRM_COUNTER',
+  'TL_INTERVIEW_PASS',
+  'TL_INTERVIEW_REJECT',
 ];
 const LISTS = [APPLICATION_ACTIONS, BOARD_ACTIONS] as unknown as string[][];
 beforeAll(() => {
@@ -49,10 +56,10 @@ afterAll(() => {
 
 const MEET = 'https://meet.google.com/abc-defg-hij';
 const OTHER_MEET = 'https://meet.google.com/xyz-abcd-efg';
-const NOW = '2027-01-12T15:30:00.000Z';
-const YESTERDAY = '2027-01-11T09:00:00.000Z';
-const STARTED = '2027-01-12T13:00:00.000Z';
-const AHEAD = '2027-01-20T09:00:00.000Z';
+const NOW = '2026-11-17T15:30:00.000Z';
+const YESTERDAY = '2026-11-16T09:00:00.000Z';
+const STARTED = '2026-11-17T13:00:00.000Z';
+const AHEAD = '2026-11-20T09:00:00.000Z';
 
 type World = Awaited<ReturnType<typeof tasksWorld>>;
 type Placed = Awaited<ReturnType<World['place']>>;
@@ -111,7 +118,7 @@ async function requestFor(
   interview: { id: string; applicationId: string },
   status: 'PENDING_RECRUITER' | 'PENDING_TL' | 'CANCELLED',
 ) {
-  const slots = [{ startsAt: '2027-01-25T09:00:00.000Z' }];
+  const slots = [{ startsAt: '2026-11-25T09:00:00.000Z' }];
   const [row] = await args.ctx.db
     .insert(schema.rescheduleRequest)
     .values({
@@ -213,7 +220,16 @@ const expected = (...tasks: [TaskKind, Placed][]) =>
   tasks.map(([kind, application]) => `${kind}:${application.id}`).sort();
 const owner = (args: Args) => ({ identity: args.identity });
 
-async function everyState(args: Args, w: World) {
+async function everyState(
+  args: Args,
+  w: World,
+  extra: Partial<typeof schema.application.$inferInsert> = {},
+) {
+  const tl = (options: PlaceOptions = {}) =>
+    tlStage(w, {
+      ...options,
+      application: { ...extra, ...options.application },
+    });
   const accepted = await w.place('SUBMITTED_TO_TL', {
     teamLeadId: w.teamLead.id,
     application: {
@@ -222,30 +238,35 @@ async function everyState(args: Args, w: World) {
       tlDecidedAt: new Date(YESTERDAY),
       tlDecidedBy: w.teamLead.id,
       submittedAt: new Date(YESTERDAY),
+      ...extra,
     },
   });
-  const asked = await pendingInterview(args, w, 'PENDING_RECRUITER');
+  const asked = await pendingInterview(args, w, 'PENDING_RECRUITER', {
+    application: await tl(),
+  });
   const repeated = await pendingInterview(args, w, 'PENDING_RECRUITER', {
     earlier: 1,
+    application: await tl(),
   });
   const countered = await pendingInterview(args, w, 'PENDING_TL', {
     earlier: 1,
+    application: await tl(),
   });
-  const held = await tlStage(w);
+  const held = await tl();
   await interviewOf(args, w, held, { scheduledAt: new Date(STARTED) });
-  const missed = await tlStage(w);
+  const missed = await tl();
   await interviewOf(args, w, missed, {
     status: 'NO_SHOW_CANDIDATE',
     scheduledAt: new Date(STARTED),
   });
-  const unsent = await tlStage(w);
+  const unsent = await tl();
   await letter(
     args,
     unsent,
     await interviewOf(args, w, unsent),
     'MANUAL_REQUIRED',
   );
-  const moved = await tlStage(w);
+  const moved = await tl();
   await timing(
     args,
     moved,
@@ -348,16 +369,11 @@ describe('GET /api/v1/me/tasks: interview tasks by role [UI-01-2, D200-18, D202-
   it('never lists an interview task of a deleted application', async () => {
     await fixture.run(async (args) => {
       const w = await tasksWorld(args);
-      const s = await everyState(args, w);
-      for (const application of Object.values(s))
-        await args.ctx.db
-          .update(schema.application)
-          .set({
-            deletedAt: new Date(YESTERDAY),
-            deletedBy: w.head.id,
-            deleteReason: 'Дублікат',
-          })
-          .where(eq(schema.application.id, application.id));
+      await everyState(args, w, {
+        deletedAt: new Date(YESTERDAY),
+        deletedBy: w.head.id,
+        deleteReason: 'Дублікат',
+      });
       await at(args, NOW);
       for (const person of [owner(args), w.teamLead, w.head])
         expect((await read(args, person)).items).toEqual([]);
@@ -378,7 +394,7 @@ describe('interview tasks disappear [UI-01-2, D202-7]', () => {
         .update(schema.rescheduleRequest)
         .set({
           status: 'PENDING_TL',
-          counterSlots: [{ startsAt: '2027-01-26T09:00:00.000Z' }],
+          counterSlots: [{ startsAt: '2026-11-26T09:00:00.000Z' }],
         })
         .where(eq(schema.rescheduleRequest.id, repeated.request.id));
       expect((await read(args, w.head)).items).toEqual([]);
@@ -437,11 +453,11 @@ describe('interview tasks disappear [UI-01-2, D202-7]', () => {
         createdAt: NOW,
       });
       expect(await kinds()).toEqual(['SEND_INVITE']);
-      await at(args, '2027-01-19T09:00:00.000Z');
+      await at(args, '2026-11-19T09:00:00.000Z');
       expect((await read(args, owner(args))).items[0]).toMatchObject({
         overdue: false,
       });
-      await at(args, '2027-01-19T09:00:00.001Z');
+      await at(args, '2026-11-19T09:00:00.001Z');
       expect((await read(args, owner(args))).items[0]).toMatchObject({
         overdue: true,
       });
@@ -452,12 +468,12 @@ describe('interview tasks disappear [UI-01-2, D202-7]', () => {
       expect(await kinds()).toEqual([]);
       await letter(args, application, interview, 'MANUAL_REQUIRED', {
         revision: 2,
-        createdAt: '2027-01-12T10:00:00.000Z',
+        createdAt: '2026-11-17T10:00:00.000Z',
       });
       expect(await kinds()).toEqual(['SEND_INVITE']);
       await letter(args, application, interview, 'PENDING', {
         revision: 2,
-        createdAt: '2027-01-12T11:00:00.000Z',
+        createdAt: '2026-11-17T11:00:00.000Z',
       });
       expect(await kinds()).toEqual([]);
     });
@@ -486,7 +502,7 @@ describe('interview tasks disappear [UI-01-2, D202-7]', () => {
 
 describe('«Перегляньте час співбесіди» [D202-8, ADR-025 §10]', () => {
   const change = {
-    previousAt: '2027-01-19T09:00:00.000Z',
+    previousAt: '2026-11-19T09:00:00.000Z',
     scheduledAt: AHEAD,
   };
   const same = { previousAt: AHEAD, scheduledAt: AHEAD };
@@ -572,27 +588,22 @@ describe('«Перегляньте час співбесіди» [D202-8, ADR-02
       await setInterview(args, linkAfter.interview.id, {
         scheduledAt: new Date(NOW),
       });
-      expect((await read(args, w.teamLead)).items).toEqual([
-        expect.objectContaining({
-          applicationId: linkAfter.application.id,
-          kind: 'TL_DECISION',
-        }),
-      ]);
+      expect((await read(args, w.teamLead)).items).toEqual([]);
     });
   });
 
   it.each([
     [
       'a plain week',
-      '2027-01-04T09:00:00.000Z',
-      '2027-01-07T21:59:59.000Z',
-      '2027-01-07T22:00:00.000Z',
+      '2026-11-16T09:00:00.000Z',
+      '2026-11-19T21:59:59.000Z',
+      '2026-11-19T22:00:00.000Z',
     ],
     [
-      'the week of the spring clock change',
-      '2027-03-27T10:00:00.000Z',
-      '2027-03-30T20:59:59.000Z',
-      '2027-03-30T21:00:00.000Z',
+      'the week of the autumn clock change',
+      '2026-10-24T10:00:00.000Z',
+      '2026-10-27T21:59:59.000Z',
+      '2026-10-27T22:00:00.000Z',
     ],
   ])(
     'stays until the end of Kyiv day 3 in %s',
@@ -601,7 +612,7 @@ describe('«Перегляньте час співбесіди» [D202-8, ADR-02
         const w = await tasksWorld(args);
         const application = await tlStage(w);
         const interview = await interviewOf(args, w, application, {
-          scheduledAt: new Date('2027-04-12T09:00:00.000Z'),
+          scheduledAt: new Date('2026-11-20T09:00:00.000Z'),
         });
         await timing(args, application, interview, args.user.id, changed);
         await at(args, last);
@@ -623,30 +634,34 @@ describe('interview task time limits [UI-01-2]', () => {
       await interviewOf(args, w, application, {
         scheduledAt: new Date(STARTED),
       });
-      await at(args, '2027-01-12T14:59:59.000Z');
+      await at(args, '2026-11-17T14:59:59.000Z');
       expect((await read(args, owner(args))).items).toEqual([]);
-      await at(args, '2027-01-12T15:00:00.000Z');
+      await at(args, '2026-11-17T15:00:00.000Z');
       expect(pairs(await read(args, owner(args)))).toEqual(
         expected(['MARK_ATTENDANCE', application]),
       );
     });
   });
 
-  it('asks for the result after the end and marks it overdue from the next Kyiv day, also before a clock change', async () => {
+  it('asks for the result after the end and marks it overdue from the next Kyiv day, also on the day of a clock change', async () => {
     await fixture.run(async (args) => {
       const w = await tasksWorld(args);
       const application = await tlStage(w);
       await interviewOf(args, w, application, {
-        scheduledAt: new Date('2027-03-27T21:00:00.000Z'),
+        scheduledAt: new Date('2026-10-25T20:00:00.000Z'),
       });
-      await at(args, '2027-03-27T21:44:59.000Z');
+      await at(args, '2026-10-25T20:44:59.000Z');
       expect((await read(args, w.teamLead)).items).toEqual([]);
-      await at(args, '2027-03-27T21:45:00.000Z');
+      await at(args, '2026-10-25T20:45:00.000Z');
       expect((await read(args, w.teamLead)).items[0]).toMatchObject({
         kind: 'ENTER_RESULT',
         overdue: false,
       });
-      await at(args, '2027-03-27T22:00:00.000Z');
+      await at(args, '2026-10-25T21:59:59.000Z');
+      expect((await read(args, w.teamLead)).items[0]).toMatchObject({
+        overdue: false,
+      });
+      await at(args, '2026-10-25T22:00:00.000Z');
       expect((await read(args, w.teamLead)).items[0]).toMatchObject({
         kind: 'ENTER_RESULT',
         overdue: true,
@@ -704,6 +719,7 @@ describe('interview tasks from the real writes [UI-01-2, ADR-025 §9]', () => {
           submittedAt: new Date(YESTERDAY),
         },
       });
+      await recountStageCounts(args.ctx.db);
       await at(args, NOW);
       const recruiter = () =>
         contextOf(args, args.user.id, 'RECRUITER', w.verticalId);
@@ -732,7 +748,7 @@ describe('interview tasks from the real writes [UI-01-2, ADR-025 §9]', () => {
       );
       expect(await leadKinds()).toEqual(['REVIEW_TIME']);
       const proposal = {
-        slots: [{ startsAt: '2027-01-25T09:00:00.000Z' }],
+        slots: [{ startsAt: '2026-11-25T09:00:00.000Z' }],
         comment: 'Не встигаю',
       };
       await requestReschedule(
@@ -759,6 +775,125 @@ describe('interview tasks from the real writes [UI-01-2, ADR-025 §9]', () => {
         randomUUID(),
       );
       expect(await leadKinds()).toEqual([]);
+    });
+  });
+});
+
+describe('a recorded result [UI-01-2, PIPE-08, D202-7]', () => {
+  const contextOf = (
+    args: Args,
+    userId: string,
+    role: RoleCode,
+    verticalId: string,
+  ) => ({
+    ...args.ctx,
+    identity: {
+      authUserId: randomUUID(),
+      sessionId: randomUUID(),
+      aal: 'aal2' as const,
+    },
+    auth: buildAuthContext({
+      userId: userId as UserId,
+      roles: [{ role, verticalId }],
+      aal: 'aal2',
+      timezone: 'Europe/Kyiv',
+    }),
+  });
+
+  async function started(args: Args, w: World) {
+    const application = await tlStage(w);
+    await pendingInterview(args, w, 'PENDING_RECRUITER', {
+      earlier: 1,
+      scheduledAt: STARTED,
+      application,
+    });
+    return application;
+  }
+
+  it.each(['PASS', 'REJECT'] as const)(
+    'on behalf, %s removes the open tasks and tells the Team Lead until the end of Kyiv day 3',
+    async (result) => {
+      await fixture.run(async (args) => {
+        const w = await tasksWorld(args);
+        const application = await started(args, w);
+        await recountStageCounts(args.ctx.db);
+        await at(args, NOW);
+        expect(pairs(await read(args, w.teamLead))).toEqual(
+          expected(['ENTER_RESULT', application]),
+        );
+        const recruiter = contextOf(
+          args,
+          args.user.id,
+          'RECRUITER',
+          w.verticalId,
+        );
+        const feedback = 'Відгук за результатом співбесіди';
+        if (result === 'PASS')
+          await passTlInterview(
+            recruiter,
+            application.id,
+            { expectedVersion: 1, feedback },
+            randomUUID(),
+          );
+        else
+          await rejectTlInterview(
+            recruiter,
+            application.id,
+            {
+              expectedVersion: 1,
+              feedback,
+              reasonCode: 'TL_INTERVIEW_FAILED',
+            },
+            randomUUID(),
+          );
+        const lead = await tasksRoute(args, w.teamLead.identity)();
+        expect(lead.body!.items).toEqual([
+          expect.objectContaining({
+            kind: 'RESULT_RECORDED',
+            applicationId: application.id,
+            outcome: result,
+            actorName: 'Тестовий користувач',
+          }),
+        ]);
+        expect(lead.text).not.toContain(feedback);
+        for (const person of [owner(args), w.head, w.otherTeamLead, w.admin])
+          expect((await read(args, person)).items).toEqual([]);
+        await at(args, '2026-11-20T21:59:59.000Z');
+        expect((await read(args, w.teamLead)).items).toHaveLength(1);
+        await at(args, '2026-11-20T22:00:00.000Z');
+        expect((await read(args, w.teamLead)).items).toEqual([]);
+      });
+    },
+  );
+
+  it('says nothing when the Team Lead records it, and nothing to a new Team Lead of an old result', async () => {
+    await fixture.run(async (args) => {
+      const w = await tasksWorld(args);
+      const own = await started(args, w);
+      const handed = await started(args, w);
+      await recountStageCounts(args.ctx.db);
+      await at(args, NOW);
+      await passTlInterview(
+        contextOf(args, w.teamLead.id, 'TEAM_LEAD', w.verticalId),
+        own.id,
+        { expectedVersion: 1, feedback: 'Відгук тімліда про кандидата' },
+        randomUUID(),
+      );
+      await passTlInterview(
+        contextOf(args, args.user.id, 'RECRUITER', w.verticalId),
+        handed.id,
+        { expectedVersion: 1, feedback: 'Відгук рекрутера про кандидата' },
+        randomUUID(),
+      );
+      expect(pairs(await read(args, w.teamLead))).toEqual(
+        expected(['RESULT_RECORDED', handed]),
+      );
+      await args.ctx.db
+        .update(schema.application)
+        .set({ teamLeadId: w.otherTeamLead.id, tlDecidedFor: w.teamLead.id })
+        .where(eq(schema.application.id, handed.id));
+      expect((await read(args, w.teamLead)).items).toEqual([]);
+      expect((await read(args, w.otherTeamLead)).items).toEqual([]);
     });
   });
 });

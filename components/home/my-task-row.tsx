@@ -63,6 +63,11 @@ function look(item: TaskItem): { icon: LucideIcon; tint: string } {
         icon: item.outcome === 'ACCEPTED' ? CircleCheck : CircleX,
         tint: TINT.submitted,
       };
+    case 'RESULT_RECORDED':
+      return {
+        icon: item.outcome === 'PASS' ? CircleCheck : CircleX,
+        tint: TINT.interview,
+      };
     case 'START_SCREENING':
       return { icon: Phone, tint: TINT.new };
     case 'HAND_OVER':
@@ -111,6 +116,13 @@ export function MyTaskRow({
         return item.actorName
           ? t('recorded', { outcome: item.outcome, actor: item.actorName })
           : t('recordedAnonymous', { outcome: item.outcome });
+      case 'RESULT_RECORDED':
+        return item.actorName
+          ? t('resultRecorded', {
+              outcome: item.outcome,
+              actor: item.actorName,
+            })
+          : t('resultRecordedAnonymous', { outcome: item.outcome });
       case 'TL_DECISION':
         return item.recruiterName
           ? t('recruiter', { name: item.recruiterName })

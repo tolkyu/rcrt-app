@@ -95,6 +95,14 @@ export function toTaskItem(row: TaskRow): TaskItem {
         kind: row.kind,
         noShowBy: row.outcome === 'TL' ? 'TL' : 'CANDIDATE',
       };
+    case 'RESULT_RECORDED':
+      return {
+        ...base,
+        at: requiredAt(row),
+        kind: row.kind,
+        outcome: row.outcome === 'PASS' ? 'PASS' : 'REJECT',
+        actorName: row.person_name,
+      };
   }
 }
 

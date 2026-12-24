@@ -465,7 +465,7 @@ PII: no address, name, body, link or provider response in logs, rows or events; 
 | Card (TL interview, pending request, deliveries) | `interview_application_idx`, `reschedule_pending_uq`, delivery application index | lateral index scans inside the card statement; no new round-trip                                      |
 | Calendar                                         | `interview_calendar_idx`                                                         | range scan → application PK; narrow scopes start from owner or TL index → `interview_application_idx` |
 | Dispatch claim                                   | delivery due index                                                               | index scan, LIMIT 50                                                                                  |
-| Tasks arms                                       | calendar index, `reschedule_pending_idx`                                         | no sequential scan on the perf seed                                                                   |
+| Tasks arms                                       | calendar index, `reschedule_pending_idx`, `interview_result_recorded_for_idx`    | no sequential scan on the perf seed                                                                   |
 
 Writes stay within PERF-02; no network call inside a transaction. EXPLAIN tests on the perf seed before merge.
 

@@ -1460,6 +1460,9 @@ export const interview = app
       uniqueIndex('interview_open_uq')
         .on(t.applicationId)
         .where(sql`${t.status} IN ('SCHEDULED','RESCHEDULE_PENDING')`),
+      index('interview_result_recorded_for_idx')
+        .on(t.resultRecordedFor, t.completedAt)
+        .where(sql`${t.resultRecordedBy} <> ${t.resultRecordedFor}`),
       index('interview_application_idx').on(
         t.applicationId,
         t.scheduledAt.desc().nullsFirst(),

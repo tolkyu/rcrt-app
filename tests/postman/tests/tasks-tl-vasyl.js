@@ -8,6 +8,7 @@ pm.test('only Team Lead kinds, capped, with no contact fields', () => {
       'ENTER_RESULT',
       'CONFIRM_TIME',
       'REVIEW_TIME',
+      'RESULT_RECORDED',
     ]).to.include(item.kind);
     pm.expect(item.source).to.equal('SYSTEM');
     pm.expect(item).to.not.have.any.keys('email', 'phone', 'telegram');

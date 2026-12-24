@@ -1,5 +1,4 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { CANDIDATE_EMAIL_TYPES } from '../../lib/interview-options';
 import { TASK_ARM_LIMIT, TASK_LIST_CAP } from '../../lib/task-options';
@@ -45,6 +44,7 @@ const taskRowSchema = z.object({
     'CONFIRM_TIME',
     'REVIEW_TIME',
     'REPEAT_RESCHEDULE',
+    'RESULT_RECORDED',
   ]),
   application_id: z.uuid(),
   candidate_id: z.uuid(),
@@ -53,7 +53,9 @@ const taskRowSchema = z.object({
   vacancy_title: z.string(),
   at: z.iso.datetime().nullable(),
   overdue: z.boolean(),
-  outcome: z.enum(['ACCEPTED', 'DECLINED', 'CANDIDATE', 'TL']).nullable(),
+  outcome: z
+    .enum(['ACCEPTED', 'DECLINED', 'CANDIDATE', 'TL', 'PASS', 'REJECT'])
+    .nullable(),
   person_name: z.string().nullable(),
   meet_missing: z.boolean().nullable(),
   summary: z.string().nullable(),
@@ -108,15 +110,14 @@ const tlInterviewJoin = (condition: SQL) =>
   sql`join ${interview} on ${interview.applicationId} = ${application.id}
     and ${interview.kind} = 'TL_INTERVIEW' and ${condition}`;
 const requestJoin = (status: 'PENDING_RECRUITER' | 'PENDING_TL') =>
-  sql`join ${rescheduleRequest} on ${rescheduleRequest.applicationId} = ${application.id}
-    and ${rescheduleRequest.status} = ${sql.raw(`'${status}'`)}
-    join ${interview} on ${interview.id} = ${rescheduleRequest.interviewId}
-    and ${interview.kind} = 'TL_INTERVIEW' and ${interview.status} = 'RESCHEDULE_PENDING'`;
+  sql`${tlInterviewJoin(sql`${interview.status} = 'RESCHEDULE_PENDING'`)}
+    join lateral (select 1 from ${rescheduleRequest}
+      where ${rescheduleRequest.interviewId} = ${interview.id}
+      and ${rescheduleRequest.status} = ${sql.raw(`'${status}'`)} limit 1) pending_request on true`;
 
-const laterInterview = alias(interview, 'later_interview');
-const isLatestTlInterview = sql`not exists (select 1 from ${laterInterview}
-  where ${laterInterview.applicationId} = ${application.id} and ${laterInterview.kind} = 'TL_INTERVIEW'
-  and (${laterInterview.createdAt}, ${laterInterview.id}) > (${interview.createdAt}, ${interview.id}))`;
+const isLatestTlInterview = sql`not exists (select 1 from ${interview} later
+  where later.application_id = ${application.id} and later.kind = 'TL_INTERVIEW'
+  and (later.created_at, later.id) > (${interview.createdAt}, ${interview.id}))`;
 
 const letterTypes = sql.join(
   CANDIDATE_EMAIL_TYPES.filter((type) => !type.startsWith('TL_REMINDER')).map(
@@ -198,19 +199,32 @@ function ownerArms(
   ];
 }
 
-function resultArm(
+function resultArms(
   scopes: ApplicationTaskScopes,
   result: SQL,
+  me: string,
   dates: TaskDates,
-): SQL {
+): SQL[] {
   const endsAt = sql`${interview.scheduledAt} + make_interval(mins => ${interview.durationMinutes}::int)`;
-  return armSql(scopes, result, {
-    kind: 'ENTER_RESULT',
-    at: sql`${interview.scheduledAt}`,
-    overdue: sql`${endsAt} < ${kyivStart(dates.today)}`,
-    joins: tlInterviewJoin(openInterview),
-    where: sql`${stageIs('TL_INTERVIEW')} and ${endsAt} <= ${instant(dates.now)}`,
-  });
+  return [
+    armSql(scopes, result, {
+      kind: 'ENTER_RESULT',
+      at: sql`${interview.scheduledAt}`,
+      overdue: sql`${endsAt} < ${kyivStart(dates.today)}`,
+      joins: tlInterviewJoin(openInterview),
+      where: sql`${stageIs('TL_INTERVIEW')} and ${endsAt} <= ${instant(dates.now)}`,
+    }),
+    armSql(scopes, result, {
+      kind: 'RESULT_RECORDED',
+      at: sql`${interview.completedAt}`,
+      outcome: sql`${interview.result}`,
+      person: nameOf(sql`${interview.resultRecordedBy}`),
+      joins: tlInterviewJoin(sql`${interview.resultRecordedFor} = ${me}
+        and ${interview.resultRecordedBy} <> ${interview.resultRecordedFor}
+        and ${interview.completedAt} >= ${kyivStart(dates.recordedFrom)}`),
+      where: sql`${application.teamLeadId} = ${me}`,
+    }),
+  ];
 }
 
 function requestArms(
@@ -308,7 +322,7 @@ export function taskArms(
     );
   }
   if (scopes.manage) arms.push(...ownerArms(scopes, scopes.manage, me, dates));
-  if (scopes.result) arms.push(resultArm(scopes, scopes.result, dates));
+  if (scopes.result) arms.push(...resultArms(scopes, scopes.result, me, dates));
   if (scopes.request) arms.push(...requestArms(scopes, scopes.request, dates));
   if (scopes.oversee) {
     arms.push(

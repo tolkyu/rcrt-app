@@ -57,6 +57,27 @@ describe('toTaskItem [UI-01]', () => {
       { kind: 'TL_SILENT', person_name: 'Василь' },
       { kind: 'TL_SILENT', teamLeadName: 'Василь' },
     ],
+    [
+      { kind: 'REAPPOINT', outcome: 'TL' },
+      { kind: 'REAPPOINT', noShowBy: 'TL' },
+    ],
+    [
+      { kind: 'REAPPOINT', outcome: 'CANDIDATE' },
+      { kind: 'REAPPOINT', noShowBy: 'CANDIDATE' },
+    ],
+    [
+      { kind: 'ENTER_RESULT', overdue: true },
+      { kind: 'ENTER_RESULT', overdue: true },
+    ],
+    [{ kind: 'REVIEW_TIME' }, { kind: 'REVIEW_TIME' }],
+    [
+      { kind: 'RESULT_RECORDED', outcome: 'PASS', person_name: 'Ірина' },
+      { kind: 'RESULT_RECORDED', outcome: 'PASS', actorName: 'Ірина' },
+    ],
+    [
+      { kind: 'RESULT_RECORDED', outcome: 'REJECT' },
+      { kind: 'RESULT_RECORDED', outcome: 'REJECT', actorName: null },
+    ],
   ] satisfies [Partial<TaskRow>, Record<string, unknown>][])(
     'maps %o to the strict public item',
     (input, expected) => {

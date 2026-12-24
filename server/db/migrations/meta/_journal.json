@@ -281,6 +281,13 @@
       "when": 1798097310766,
       "tag": "0041_interview_result_recorded_for",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798109329709,
+      "tag": "0043_interview_result_recorded_for_idx",
+      "breakpoints": true
     }
   ]
 }
