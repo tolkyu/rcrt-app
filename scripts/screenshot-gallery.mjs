@@ -2694,6 +2694,50 @@ const groups3 = [
     ],
   },
   {
+    screen: 'Картка кандидата: співбесіда й поліграф',
+    role: 'Керівник рекрутингу',
+    roles: ['Керівник рекрутингу'],
+    states: [
+      {
+        file: '314-head-recruiter-candidate-pipeline-interview',
+        dir: 'phase-3',
+        heading: 'Дії на етапі «Співбесіда»',
+      },
+      {
+        file: '314-head-recruiter-candidate-move-back-interview-dialog',
+        dir: 'phase-3',
+        heading: 'Повернення зі співбесіди',
+      },
+      {
+        file: '314-head-recruiter-candidate-cancellation-notice',
+        dir: 'phase-3',
+        heading: 'Текст про скасування співбесіди',
+      },
+      {
+        file: '314-head-recruiter-candidate-move-back-polygraph-dialog',
+        dir: 'phase-3',
+        heading: 'Повернення з поліграфа',
+      },
+    ],
+  },
+  {
+    screen: 'Картка кандидата: поліграф для HR',
+    role: 'HR-менеджер',
+    roles: ['HR-менеджер'],
+    states: [
+      {
+        file: '314-hr-candidate-pipeline-polygraph',
+        dir: 'phase-3',
+        heading: 'Співбесіду пройдено',
+      },
+      {
+        file: '314-hr-candidate-reject-polygraph-dialog',
+        dir: 'phase-3',
+        heading: 'Відмова на етапі «Поліграф»',
+      },
+    ],
+  },
+  {
     screen: 'Картка кандидата: рішення тімліда',
     role: 'Тімлід',
     roles: ['Тімлід'],

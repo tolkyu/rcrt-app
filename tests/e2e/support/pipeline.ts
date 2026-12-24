@@ -271,6 +271,7 @@ export async function capture(
   seeded: Seeded,
   prepare?: () => Promise<Locator | void>,
   options?: Parameters<typeof captureScreen>[4],
+  series = '311',
 ) {
   await forEachTheme(page, async (theme) => {
     await openHydrated(page, `/candidates/${seeded.candidateId}`);
@@ -280,7 +281,7 @@ export async function capture(
     await captureScreen(
       page,
       info,
-      `311-${role}-candidate-${state}-${viewportOf(info)}-${theme}.png`,
+      `${series}-${role}-candidate-${state}-${viewportOf(info)}-${theme}.png`,
       'phase-3',
       options,
     );
