@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  daysInStage,
   dropVerdict,
   findBoardCard,
   movableCard,
@@ -150,7 +151,10 @@ export function useBoardDnd({
         const value = findBoardCard(board, id);
         return value ? (
           <div className="border-border bg-surface w-72 cursor-grabbing rounded-xl border p-3 shadow-lg">
-            <BoardCardBody card={value} now={now} />
+            <BoardCardBody
+              card={value}
+              days={daysInStage(value.stageEnteredAt, now)}
+            />
           </div>
         ) : null;
       }}

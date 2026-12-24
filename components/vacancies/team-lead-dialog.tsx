@@ -27,6 +27,7 @@ export default function TeamLeadDialog({
   onCloseAutoFocus,
 }: TeamDialogProps & { vacancy: VacancyDetail }) {
   const t = useTranslations('vacancies.team.teamLeadDialog');
+  const tTeam = useTranslations('vacancies.team');
   const failureText = useFailureText();
   const verticalId = vacancy.vertical.id;
   const query = useQuery({
@@ -40,9 +41,11 @@ export default function TeamLeadDialog({
   const items = query.data?.items ?? [];
   const loaded = query.data !== undefined;
   const chosen = items.find((item) => item.id === choice);
-  const removing = choice === 'none' && vacancy.teamLead !== null;
-  const changed =
-    removing || (chosen !== undefined && chosen.id !== vacancy.teamLead?.id);
+  const changed = chosen !== undefined && chosen.id !== vacancy.teamLead?.id;
+  const movable = vacancy.teamLeadApplications?.movable ?? 0;
+  const passed = vacancy.teamLeadApplications?.passed ?? 0;
+  const retired = failure === 'teamLeadChangeBlocked';
+  const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!loaded) return;
@@ -51,24 +54,25 @@ export default function TeamLeadDialog({
       body.querySelector<HTMLElement>('[role="radio"]')?.focus();
   }, [loaded]);
 
+  useEffect(() => {
+    if (retired) closeRef.current?.focus();
+  }, [retired]);
+
   const submit = () => {
-    if (changed)
-      closeWhenDone(
-        set(removing ? null : (chosen ?? null)),
-        mountedRef,
-        onClose,
-      );
+    if (changed) closeWhenDone(set(chosen), mountedRef, onClose);
   };
   const closed = failure === 'closed';
-  const empty = loaded && items.length === 0 && !vacancy.teamLead;
+  const empty = loaded && items.length === 0;
   const inline = failureText(
     failure,
     {
       closed: t('errors.closed'),
       stale: t('errors.stale'),
       invalid: t('errors.invalid'),
-      teamLeadChangeBlocked: t('changeBlocked'),
-      teamLeadRemoveBlocked: t('removeBlocked'),
+      teamLeadChangeBlocked:
+        passed > 0
+          ? tTeam('changeBlocked', { count: passed })
+          : t('errors.stale'),
     },
     ['teamLeadSet'],
   );
@@ -83,27 +87,30 @@ export default function TeamLeadDialog({
       footer={
         <>
           <Button
+            ref={closeRef}
             variant="outline"
             onClick={() => onClose(null)}
             disabled={pending}
           >
-            {closed || empty ? t('close') : t('cancel')}
+            {closed || empty || retired ? t('close') : t('cancel')}
           </Button>
-          {!closed && !empty && (
+          {!closed && !empty && !retired && (
             <TeamSubmit
               blocked={!changed || query.isFetching}
               pending={pending}
               describedBy={conditionId}
               onClick={submit}
             >
-              {t(vacancy.teamLead ? 'save' : 'submit')}
+              {t(vacancy.teamLead ? 'changeConfirm' : 'submit')}
             </TeamSubmit>
           )}
         </>
       }
     >
       <div ref={bodyRef} className="flex min-h-0 flex-col gap-4">
-        <p className="text-muted-foreground text-sm">{t('changeNote')}</p>
+        {!vacancy.teamLead && (
+          <p className="text-muted-foreground text-sm">{t('noteChange')}</p>
+        )}
         {inline && (
           <TeamAlert
             onRetry={
@@ -113,13 +120,13 @@ export default function TeamLeadDialog({
             {inline}
           </TeamAlert>
         )}
-        {query.isError && (
+        {query.isError && !retired && (
           <TeamAlert onRetry={() => void query.refetch()}>
             {t('loadFailed')}
           </TeamAlert>
         )}
-        {query.isPending && <PickerLoading label={t('loading')} />}
-        {empty && (
+        {query.isPending && !retired && <PickerLoading label={t('loading')} />}
+        {empty && !retired && (
           <div className="flex flex-col gap-1">
             <p className="text-foreground text-sm font-semibold">
               {t('emptyTitle')}
@@ -129,7 +136,7 @@ export default function TeamLeadDialog({
             </p>
           </div>
         )}
-        {loaded && !empty && !closed && (
+        {loaded && !empty && !closed && !retired && (
           <>
             <RadioGroup
               aria-label={t('list', { vertical: vacancy.vertical.name })}
@@ -151,18 +158,21 @@ export default function TeamLeadDialog({
                           {t('priority', { priority: item.priority })}
                         </span>
                       )}
+                      {item.id === vacancy.teamLead?.id && (
+                        <span className="text-muted-foreground text-xs">
+                          {t('current')}
+                        </span>
+                      )}
                     </span>
                   }
                 />
               ))}
-              {vacancy.teamLead && (
-                <RadioGroupItem
-                  id="team-lead-none"
-                  value="none"
-                  label={t('removeOption')}
-                />
-              )}
             </RadioGroup>
+            {vacancy.teamLead && movable > 0 && (
+              <p className="text-sm">
+                {t('changeConsequence', { count: movable })}
+              </p>
+            )}
             {!changed && (
               <p
                 id={conditionId}

@@ -1,10 +1,12 @@
 'use client';
 
 import { UserPlus, X } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { lazy, useRef, useState } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { DisabledReason } from '@/components/ui/disabled-reason';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
 import { LazyClaimDialog, LazyDialog } from './lazy-dialog';
 import { StepUpAction } from './step-up-action';
@@ -13,10 +15,11 @@ import type { TeamNext } from './use-team-write';
 const AssignRecruitersDialog = lazy(() => import('./assign-recruiters-dialog'));
 const RemoveRecruiterDialog = lazy(() => import('./remove-recruiter-dialog'));
 const TeamLeadDialog = lazy(() => import('./team-lead-dialog'));
+const RemoveTeamLeadDialog = lazy(() => import('./remove-team-lead-dialog'));
 
 type Person = VacancyDetail['recruiters'][number];
 type Dialog =
-  | { kind: 'claim' | 'assign' | 'teamLead' }
+  | { kind: 'claim' | 'assign' | 'teamLead' | 'removeTeamLead' }
   | { kind: 'remove'; recruiter: Person };
 type FocusTarget = 'recruiters' | 'teamLead';
 
@@ -78,6 +81,7 @@ export function TeamPanel({
   const t = useTranslations('vacancies.team');
   const teamLeadHeadingRef = useRef<HTMLHeadingElement>(null);
   const recruitersHeadingRef = useRef<HTMLHeadingElement>(null);
+  const teamLeadButtonRef = useRef<HTMLButtonElement>(null);
   const focusAfter = useRef<FocusTarget | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -88,6 +92,9 @@ export function TeamPanel({
     vacancy.needsMfa && (status === 'OPEN' || status === 'ON_HOLD');
   const stepUpAssign = stepUp && !vacancy.canAssignRecruiters;
   const stepUpTeamLead = stepUp && !vacancy.canSetTeamLead;
+  const counts = vacancy.teamLeadApplications;
+  const passed = counts?.passed ?? 0;
+  const active = passed + (counts?.movable ?? 0);
   const shown = expanded ? recruiters : recruiters.slice(0, VISIBLE);
 
   const close = (next: TeamNext | null) => {
@@ -95,7 +102,10 @@ export function TeamPanel({
     setDialog(null);
     if (next === 'lost') onLost?.();
     else if (next)
-      focusAfter.current = kind === 'teamLead' ? 'teamLead' : 'recruiters';
+      focusAfter.current =
+        kind === 'teamLead' || kind === 'removeTeamLead'
+          ? 'teamLead'
+          : 'recruiters';
   };
   const closeAutoFocus = (event: Event) => {
     const target = focusAfter.current;
@@ -103,9 +113,9 @@ export function TeamPanel({
     if (!target) return;
     event.preventDefault();
     (target === 'teamLead'
-      ? teamLeadHeadingRef
-      : recruitersHeadingRef
-    ).current?.focus();
+      ? (teamLeadButtonRef.current ?? teamLeadHeadingRef.current)
+      : recruitersHeadingRef.current
+    )?.focus();
   };
   const dismiss = () => setDialog(null);
   const dialogProps = { onClose: close, onCloseAutoFocus: closeAutoFocus };
@@ -139,14 +149,60 @@ export function TeamPanel({
         )}
         {(vacancy.canSetTeamLead || stepUpTeamLead) && (
           <div className="mt-2 flex flex-wrap gap-2">
-            {vacancy.canSetTeamLead && (
+            {vacancy.canSetTeamLead && !teamLead && (
               <Button
+                ref={teamLeadButtonRef}
                 variant="outline"
                 className="h-11"
                 onClick={() => setDialog({ kind: 'teamLead' })}
               >
-                {t(teamLead ? 'changeTeamLead' : 'setTeamLead')}
+                {t('setTeamLead')}
               </Button>
+            )}
+            {vacancy.canSetTeamLead && teamLead && (
+              <>
+                <span className="flex flex-col items-start">
+                  <DisabledReason
+                    disabled={passed > 0}
+                    reason={t('changeBlocked', { count: passed })}
+                  >
+                    <Button
+                      ref={teamLeadButtonRef}
+                      variant="outline"
+                      className="h-11"
+                      aria-label={t('changeTeamLeadLabel', {
+                        number: vacancy.number,
+                      })}
+                      onClick={() => setDialog({ kind: 'teamLead' })}
+                    >
+                      {t('changeTeamLead')}
+                    </Button>
+                  </DisabledReason>
+                  {passed > 0 && (
+                    <Link
+                      href={`/candidates/board?vertical=${vacancy.vertical.id}&vacancy=${vacancy.id}`}
+                      className="text-primary inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+                    >
+                      {t('showApplications')}
+                    </Link>
+                  )}
+                </span>
+                <DisabledReason
+                  disabled={active > 0}
+                  reason={t('removeBlocked', { count: active })}
+                >
+                  <Button
+                    variant="outline"
+                    className="h-11"
+                    aria-label={t('removeTeamLeadLabel', {
+                      number: vacancy.number,
+                    })}
+                    onClick={() => setDialog({ kind: 'removeTeamLead' })}
+                  >
+                    {t('remove')}
+                  </Button>
+                </DisabledReason>
+              </>
             )}
             {stepUpTeamLead && (
               <StepUpAction>
@@ -247,6 +303,9 @@ export function TeamPanel({
       </LazyDialog>
       <LazyDialog open={dialog?.kind === 'teamLead'} onFailed={dismiss}>
         <TeamLeadDialog vacancy={vacancy} {...dialogProps} />
+      </LazyDialog>
+      <LazyDialog open={dialog?.kind === 'removeTeamLead'} onFailed={dismiss}>
+        <RemoveTeamLeadDialog vacancy={vacancy} {...dialogProps} />
       </LazyDialog>
       <LazyDialog open={dialog?.kind === 'remove'} onFailed={dismiss}>
         {dialog?.kind === 'remove' && (

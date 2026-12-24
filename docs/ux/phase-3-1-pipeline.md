@@ -66,14 +66,14 @@ State blocks (button stays, `aria-disabled`; reject, withdraw, move back, undo s
 
 ### 1.3 Status line (sub-state), one line, `text-sm`, never repeats the stage chip
 
-| State                            | Text (`applications.pipeline.status.*`) ★                                                                               |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| NEW                              | «Новий · ще не в роботі»                                                                                                |
-| IN_WORK                          | «В роботі · скринінг {at, date, ::dd.MM, HH:mm}» + chip «Немає посилання Meet» (warning-subtle, icon `link-2-off`)      |
-| SUBMITTED, pending               | Rec: «Очікує рішення тімліда {name}» · TL: «Очікує вашого рішення» (+ red-soft «Прострочено» when reminder date passed) |
-| SUBMITTED, accepted              | «Прийнято тімлідом · {date}» / on behalf: «Прийнято від імені тімліда · {date}»                                         |
-| REJECTED within 5 s (decider)    | «Відмову зафіксовано» + inline button «Скасувати» (Open O7)                                                             |
-| REJECTED within 7 d (HREC/Admin) | «Відмова · можна скасувати до {date}»                                                                                   |
+| State                            | Text (`applications.pipeline.status.*`) ★                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| NEW                              | «Новий · ще не в роботі»                                                                                                 |
+| IN_WORK                          | «В роботі · скринінг {at, date, ::dd.MM, HH:mm}» + chip «Немає посилання Meet» (warning-subtle, icon `link-2-off`)       |
+| SUBMITTED, pending               | Rec: «Очікує рішення тімліда: {name}» · TL: «Очікує вашого рішення» (+ red-soft «Прострочено» when reminder date passed) |
+| SUBMITTED, accepted              | «Прийнято тімлідом · {date}» / on behalf: «Прийнято від імені тімліда · {date}»                                          |
+| REJECTED within 5 s (decider)    | «Відмову зафіксовано» + inline button «Скасувати» (Open O7)                                                              |
+| REJECTED within 7 d (HREC/Admin) | «Відмова · можна скасувати до {date}»                                                                                    |
 
 ### 1.4 Timeline (Історія) rows — `candidates.history.events.*` ★
 
@@ -152,7 +152,7 @@ Focus on open: first empty required field (Meet link if empty, else notes). Bloc
 | `decline.reason`                           | «Причина відмови» — options (glossary): «Профіль не підійшов тімліду» (default), «Невідповідність зарплатних очікувань», «Інше (коментар обовʼязковий)» |
 | `decline.comment`                          | «Коментар» (500; required only for «Інше»; error «Додайте коментар»)                                                                                    |
 | `decline.consequence`                      | «Кандидатуру буде закрито зі статусом «Відмова».» · «Рішення можна скасувати протягом 5 секунд після підтвердження.»                                    |
-| `onBehalf.banner` (Alert info)             | «Ви фіксуєте рішення за тімліда {name}. В історії буде позначка «від імені тімліда».»                                                                   |
+| `onBehalf.banner` (Alert info)             | «Ви фіксуєте рішення за тімліда ({name}). В історії буде позначка «від імені тімліда».»                                                                 |
 | `onBehalf.accept.title` / `.confirm`       | «Зафіксувати: тімлід прийняв?» / «Зафіксувати рішення»                                                                                                  |
 | `onBehalf.decline.title` / `.confirm`      | «Зафіксувати: тімлід відхилив?» / «Зафіксувати відмову»                                                                                                 |
 | `onBehalf.accepted` / `.declined` (toasts) | «Прийняття зафіксовано» / «Відмову тімліда зафіксовано» (decline keeps the 5 s «Скасувати»)                                                             |

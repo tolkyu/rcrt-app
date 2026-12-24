@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { DbExecutor } from '../db';
 import { appUser, userRole, vacancyRecruiter } from '../db/schema';
@@ -14,6 +14,22 @@ export async function listRecruiterIds(
     .from(vacancyRecruiter)
     .where(eq(vacancyRecruiter.vacancyId, vacancyId));
   return rows.map((row) => row.userId);
+}
+
+export function recruiterIdsExcept(
+  db: DbExecutor,
+  vacancyId: string,
+  userId: string,
+) {
+  return db
+    .select({ userId: vacancyRecruiter.userId })
+    .from(vacancyRecruiter)
+    .where(
+      and(
+        eq(vacancyRecruiter.vacancyId, vacancyId),
+        ne(vacancyRecruiter.userId, userId),
+      ),
+    );
 }
 
 export async function insertRecruiters(

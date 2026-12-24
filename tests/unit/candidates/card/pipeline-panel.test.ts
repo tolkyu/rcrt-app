@@ -508,3 +508,44 @@ describe('overdue decision [PIPE-07, UX 1.3]', () => {
     expect(screen.queryByText(copy.status.overdue) !== null).toBe(shown);
   });
 });
+
+describe('expired rejection undo [PIPE-05, D188]', () => {
+  const rejected = {
+    stage: 'REJECTED',
+    closedAt: '2026-11-11T09:00:00.000Z',
+    screening: { notes: 'Нотатки', summary: 'Короткий підсумок' },
+  };
+  const reason =
+    'Скасувати відмову можна протягом 7 днів. Цей строк минув 18.11.2026.';
+
+  it('shows the disabled button with the closing day inside the panel', async () => {
+    mount(
+      application({
+        ...rejected,
+        blocked: [{ action: 'UNDO_REJECT', reason: 'UNDO_WINDOW_EXPIRED' }],
+      }),
+    );
+    const undo = await screen.findByRole('button', { name: copy.undo.action });
+    expect(undo.getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByText(reason)).toBeTruthy();
+    fireEvent.click(undo);
+    expect(onPipeline).not.toHaveBeenCalled();
+    const summary = await screen.findByText('Короткий підсумок');
+    expect(summary.closest('[data-card-panel]')?.contains(undo)).toBe(true);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('keeps the summary inside a panel without an undo control', async () => {
+    mount(application(rejected));
+    const summary = await screen.findByText('Короткий підсумок');
+    expect(summary.closest('[data-card-panel]')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: copy.undo.action })).toBeNull();
+  });
+
+  it('draws no empty panel', () => {
+    const { container } = mount(
+      application({ stage: 'REJECTED', closedAt: rejected.closedAt }),
+    );
+    expect(container.querySelector('[data-card-panel]')).toBeNull();
+  });
+});

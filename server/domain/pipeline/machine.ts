@@ -440,6 +440,11 @@ export function blockedActions(
     if (action === 'TL_ACCEPT' && state.tlDecision !== 'PENDING') return [];
     const result = plan(state, action, context);
     if (result.ok) return [];
+    if (action === 'UNDO_REJECT')
+      return result.code === 'UNDO_WINDOW_EXPIRED' &&
+        context.permissions.has('application.reject.undo')
+        ? [{ action, reason: result.code }]
+        : [];
     switch (result.code) {
       case 'VACANCY_ON_HOLD':
         return [{ action, reason: 'VACANCY_ON_HOLD' }];

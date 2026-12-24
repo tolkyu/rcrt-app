@@ -2652,19 +2652,19 @@ const groups3 = [
     })),
   },
   {
-    screen: 'Картка кандидата: дії з заявкою',
+    screen: 'Картка кандидата: дії з кандидатурою',
     role: 'Рекрутер',
     roles: ['Рекрутер'],
     states: [
       {
         file: '311-recruiter-candidate-pipeline-new',
         dir: 'phase-3',
-        heading: 'Нова заявка',
+        heading: 'Нова кандидатура',
       },
       {
         file: '311-recruiter-candidate-pipeline-in-work',
         dir: 'phase-3',
-        heading: 'Заявка в роботі',
+        heading: 'Кандидатура в роботі',
       },
       {
         file: '311-recruiter-candidate-pipeline-pending',
@@ -2701,7 +2701,7 @@ const groups3 = [
       {
         file: '311-team-lead-candidate-pipeline-pending',
         dir: 'phase-3',
-        heading: 'Заявка чекає на рішення',
+        heading: 'Кандидатура чекає на рішення',
       },
       {
         file: '311-team-lead-candidate-pipeline-decided',
@@ -2940,6 +2940,201 @@ const groups3 = [
       },
     ],
   },
+  {
+    screen: 'Картка кандидата: помилки й блокування',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '311-recruiter-candidate-pipeline-in-work-meet',
+        dir: 'phase-3',
+        heading: 'В роботі, посилання Meet збережено',
+      },
+      {
+        file: '311-recruiter-candidate-start-dialog-errors',
+        dir: 'phase-3',
+        heading: 'Помилки полів у вікні «Взяти в роботу»',
+      },
+      {
+        file: '311-recruiter-candidate-start-dialog-stale',
+        dir: 'phase-3',
+        heading: 'Кандидатуру вже змінили',
+      },
+      {
+        file: '311-recruiter-candidate-start-dialog-rate-limited',
+        dir: 'phase-3',
+        heading: 'Забагато дій',
+      },
+      {
+        file: '311-recruiter-candidate-start-dialog-mfa',
+        dir: 'phase-3',
+        heading: 'Потрібен код підтвердження',
+      },
+      {
+        file: '311-recruiter-candidate-start-dialog-offline',
+        dir: 'phase-3',
+        heading: 'Немає зʼєднання',
+      },
+      {
+        file: '311-recruiter-candidate-window-failed',
+        dir: 'phase-3',
+        heading: 'Вікно не відкрилося',
+      },
+      {
+        file: '311-recruiter-candidate-submit-dialog-empty',
+        dir: 'phase-3',
+        heading: 'Передача тімліду: незаповнена форма',
+      },
+      {
+        file: '311-recruiter-candidate-submit-dialog-meet-error',
+        dir: 'phase-3',
+        heading: 'Передача тімліду: хибне посилання Meet',
+      },
+      {
+        file: '311-recruiter-candidate-on-behalf-decline-dialog',
+        dir: 'phase-3',
+        heading: 'Відмова від імені тімліда',
+      },
+      {
+        file: '311-recruiter-candidate-reject-at-tl-dialog',
+        dir: 'phase-3',
+        heading: 'Відмова на етапі «У тімліда»',
+      },
+      {
+        file: '311-recruiter-candidate-blocked-on-hold',
+        dir: 'phase-3',
+        heading: 'Вакансію призупинено',
+      },
+      {
+        file: '311-recruiter-candidate-blocked-closed',
+        dir: 'phase-3',
+        heading: 'Вакансію закрито',
+      },
+    ],
+  },
+  {
+    screen: 'Картка кандидата: відмова та історія',
+    role: 'Керівник рекрутингу',
+    roles: ['Керівник рекрутингу'],
+    states: [
+      {
+        file: '311-head-recruiter-candidate-blocked-no-team-lead',
+        dir: 'phase-3',
+        heading: 'У вакансії немає тімліда',
+      },
+      {
+        file: '311-head-recruiter-candidate-rejected',
+        dir: 'phase-3',
+        heading: 'Відмова, ще можна скасувати',
+      },
+      {
+        file: '311-head-recruiter-candidate-rejected-expired',
+        dir: 'phase-3',
+        heading: 'Відмова, строк скасування минув',
+      },
+      {
+        file: '311-head-recruiter-candidate-history',
+        dir: 'phase-3',
+        heading: 'Історія етапів і «Тімліда змінено»',
+      },
+    ],
+  },
+  {
+    screen: 'Картка кандидата: чужа кандидатура',
+    role: 'Рекрутер-сорсер',
+    roles: ['Рекрутер-сорсер'],
+    states: [
+      {
+        file: '311-sourcer-candidate-other-owner',
+        dir: 'phase-3',
+        heading: 'Кандидатуру веде інший рекрутер',
+      },
+      {
+        file: '311-sourcer-candidate-pipeline-pending',
+        dir: 'phase-3',
+        heading: 'Лише перегляд: очікує рішення тімліда',
+      },
+    ],
+  },
+  {
+    screen: 'Картка кандидата: тімлід',
+    role: 'Тімлід',
+    roles: ['Тімлід'],
+    states: [
+      {
+        file: '311-team-lead-candidate-overdue',
+        dir: 'phase-3',
+        heading: 'Позначка «Прострочено»',
+      },
+      {
+        file: '311-team-lead-candidate-screening-open',
+        dir: 'phase-3',
+        heading: 'Розгорнутий підсумок і нотатки скринінгу',
+      },
+      {
+        file: '311-team-lead-candidate-accept-dialog',
+        dir: 'phase-3',
+        heading: 'Підтвердження «Прийняти»',
+      },
+      {
+        file: '311-team-lead-candidate-decline-other',
+        dir: 'phase-3',
+        heading: 'Причина «Інше» без коментаря',
+      },
+    ],
+  },
+  {
+    screen: 'Головна: мої задачі, межі',
+    role: 'Тімлід',
+    roles: ['Тімлід'],
+    states: [
+      {
+        file: '301-team-lead-home-tasks-capped',
+        dir: 'phase-3',
+        heading: 'Понад 99 задач',
+      },
+      {
+        file: '301-team-lead-home-tasks-error',
+        dir: 'phase-3',
+        heading: 'Не вдалося завантажити задачі',
+      },
+    ],
+  },
+  {
+    screen: 'Дошка кандидатів: фільтри',
+    role: 'Рекрутер-сорсер',
+    roles: ['Рекрутер-сорсер'],
+    states: [
+      {
+        file: '312-sourcer-board-filtered',
+        dir: 'phase-3',
+        heading: 'Лише мої; чужа кандидатура без дій',
+      },
+      {
+        file: '312-sourcer-board-filters-sheet',
+        dir: 'phase-3',
+        heading: 'Вікно фільтрів на телефоні',
+        variants: ['mobile-light', 'mobile-dark'],
+      },
+    ],
+  },
+  {
+    screen: 'Команда вакансії: заборони',
+    role: 'Керівник рекрутингу',
+    roles: ['Керівник рекрутингу'],
+    states: [
+      {
+        file: '119-head-recruiter-vacancy-team-change-blocked',
+        dir: 'phase-3',
+        heading: 'Тімліда не можна змінити',
+      },
+      {
+        file: '119-head-recruiter-vacancy-team-remove-blocked',
+        dir: 'phase-3',
+        heading: 'Тімліда не можна прибрати',
+      },
+    ],
+  },
 ];
 
 const listed = {
@@ -3012,7 +3207,7 @@ const gallery = html('Hiring — фаза 1', [intro, ...sections].join('\n'));
 const gallery2 = html('Hiring — фаза 2', [intro2, ...sections2].join('\n'));
 const gallery3 = html(
   'Hiring — фаза 3',
-  `<p>Дошка кандидатів і дії з заявкою на картці кандидата: взяти в роботу, передати тімліду, рішення тімліда, скасування відмови; задачі на «Головній». Теми: світла й темна. Екрани: компʼютер 1440×900 і телефон 390×844.</p><p>Керівник рекрутингу може змінити тімліда до передачі активної заявки на його розгляд. Прибрати тімліда можна, коли активних заявок немає. Ширина екрана: 1440 px і 390 px; темна тема показана для діалогу.</p><p><a href="../phase-2/index.html">Галерея фази 2</a></p>${sections3.join('\n')}`,
+  `<p>Дошка кандидатів і дії з кандидатурою на картці кандидата: взяти в роботу, передати тімліду, рішення тімліда, скасування відмови; задачі на «Головній». Теми: світла й темна. Екрани: компʼютер 1440×900 і телефон 390×844.</p><p>Керівник рекрутингу може змінити тімліда до передачі активної заявки на його розгляд. Прибрати тімліда можна, коли активних заявок немає. Ширина екрана: 1440 px і 390 px; темна тема показана для діалогу.</p><p><a href="../phase-2/index.html">Галерея фази 2</a></p>${sections3.join('\n')}`,
 );
 writeFileSync('screenshots/phase-1/index.html', gallery);
 mkdirSync('screenshots/phase-2', { recursive: true });

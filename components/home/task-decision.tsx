@@ -72,7 +72,11 @@ export default function TaskDecision({
             ? t('blocked.otherOwner', {
                 owner: application?.owner.fullName ?? '',
               })
-            : t(blocked ? BLOCK_TEXT[blocked] : 'error.stale');
+            : t(
+                blocked && blocked !== 'UNDO_WINDOW_EXPIRED'
+                  ? BLOCK_TEXT[blocked]
+                  : 'error.stale',
+              );
 
   useEffect(() => {
     if (!failure) return;
