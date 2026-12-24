@@ -12,6 +12,7 @@ import {
   counterReschedule,
   requestReschedule,
 } from '../../server/services/application-reschedule';
+import { listApplicationBoard } from '../../server/services/application-board';
 import { getCandidateCard } from '../../server/services/candidate-card';
 import {
   addUser,
@@ -283,6 +284,79 @@ describe('card interview facts [PIPE-08, RESCH-01..03, ADR-025 §6]', () => {
       );
       expect((await cardOf(s, 'owner')).interview).toMatchObject({
         recordedOnBehalf: false,
+      });
+    });
+  });
+
+  it('warns about a vacancy on hold or cancelled while the application is active', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args, 48 * HOUR);
+      expect(await cardOf(s, 'owner')).not.toHaveProperty('vacancyWarning');
+      const closedAt = args.ctx.clock.now();
+      const move = (status: 'ON_HOLD' | 'CANCELLED' | 'FILLED') =>
+        args.ctx.db.update(schema.vacancy).set({
+          status,
+          closedAt: status === 'ON_HOLD' ? null : closedAt,
+          cancelledAt: status === 'CANCELLED' ? closedAt : null,
+        });
+      for (const status of ['ON_HOLD', 'FILLED', 'CANCELLED'] as const) {
+        await move(status);
+        for (const name of ['owner', 'teamLead'] as const)
+          expect((await cardOf(s, name)).vacancyWarning, status).toBe(
+            status === 'FILLED' ? undefined : status,
+          );
+      }
+      await args.ctx.db
+        .update(schema.application)
+        .set({ stage: 'WITHDRAWN', closedAt: args.ctx.clock.now() })
+        .where(eq(schema.application.id, s.id));
+      expect(await cardOf(s, 'owner')).not.toHaveProperty('vacancyWarning');
+    });
+  });
+
+  it('gives the board card the interview state and the pass from move.polygraph', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args, -HOUR);
+      const boardCard = async (person: Person) => {
+        const board = await listApplicationBoard(s.people[person], {
+          verticalId: s.verticalId,
+          mine: false,
+        });
+        return board.columns
+          .flatMap((column) => column.items)
+          .find((item) => item.id === s.id)!;
+      };
+      for (const name of ['head', 'owner', 'teamLead'] as const) {
+        const card = await boardCard(name);
+        expect(card.interview, name).toEqual({
+          status: 'SCHEDULED',
+          scheduledAt: s.startsAt.toISOString(),
+          reschedule: null,
+        });
+        expect(
+          card.actions.map((item) => item.action),
+          name,
+        ).toContain('TL_INTERVIEW_PASS');
+      }
+      const sourcer = await boardCard('sourcer');
+      expect(sourcer.actions.map((item) => item.action)).not.toContain(
+        'TL_INTERVIEW_PASS',
+      );
+    });
+  });
+
+  it('marks an open reschedule request on the board card', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args, 48 * HOUR);
+      await request(s);
+      const board = await listApplicationBoard(s.people.owner, {
+        verticalId: s.verticalId,
+        mine: false,
+      });
+      const card = board.columns.flatMap((column) => column.items)[0]!;
+      expect(card.interview).toMatchObject({
+        status: 'RESCHEDULE_PENDING',
+        reschedule: 'PENDING_RECRUITER',
       });
     });
   });

@@ -353,6 +353,16 @@ describe('interview history sentences [PIPE-08, RESCH-04, D200]', () => {
       { result: 'REJECT', onBehalf: true },
       'Співбесіду не пройдено від імені тімліда',
     ],
+    [
+      'interview.reschedule_answered',
+      { outcome: 'COUNTERED' },
+      'Запропоновано інший час',
+    ],
+    [
+      'interview.reschedule_answered',
+      { outcome: 'CLOSED_BY_NO_SHOW' },
+      'Запит на перенесення закрито без відповіді',
+    ],
     ['interview.no_show', { who: 'CANDIDATE' }, 'Кандидат не зʼявився'],
     ['interview.no_show', { who: 'TL' }, 'Тімлід не зʼявився'],
   ] as const)('%s %j', (type, data, text) => {

@@ -15,6 +15,7 @@ import {
 import type { Stage, VacancyStatus } from '../../../server/authz/types';
 import {
   availableActions,
+  blockedActions,
   plan,
   type ApplicationState,
   type InterviewFacts,
@@ -484,6 +485,67 @@ describe('vacancy status [PIPE-10, D200]', () => {
   });
 });
 
+describe('vacancy blocks of the interview stage [PIPE-08, UX §1.4]', () => {
+  const held = [
+    'TL_INTERVIEW_PASS',
+    'INTERVIEW_UPDATE',
+    'REQUEST_RESCHEDULE',
+    'CONFIRM_RESCHEDULE',
+    'COUNTER_PROPOSE',
+    'TL_CONFIRM_COUNTER',
+  ];
+  const blocked = (
+    vacancyStatus: VacancyStatus,
+    facts: InterviewFacts,
+    now = before,
+  ) =>
+    blockedActions(
+      {
+        interview: facts,
+        stage: 'TL_INTERVIEW',
+        version: 1,
+        vacancyStatus,
+        teamLeadId: 'tl',
+        vacancyTeamLeadId: 'tl',
+        tlDecision: 'ACCEPTED',
+        meetUrl: null,
+        undo: null,
+        systemRejection: false,
+        activeInGroup: false,
+        vacancyDeleted: false,
+      },
+      context(now),
+    ).filter(({ action }) => held.includes(action));
+  const actionsOf = (...args: Parameters<typeof blocked>) =>
+    blocked(...args).map(({ action }) => action);
+
+  it('blocks nothing on an open or filled vacancy before the start', () => {
+    expect(blocked('OPEN', interview())).toEqual([]);
+    expect(blocked('FILLED', interview())).toEqual([]);
+  });
+
+  it('blocks the pass, only once the interview has started, on hold and filled', () => {
+    expect(blocked('ON_HOLD', interview(), after)).toEqual([
+      { action: 'TL_INTERVIEW_PASS', reason: 'VACANCY_ON_HOLD' },
+    ]);
+    expect(blocked('FILLED', interview(), after)).toEqual([
+      { action: 'TL_INTERVIEW_PASS', reason: 'VACANCY_CLOSED' },
+    ]);
+  });
+
+  it('blocks the time change and reschedule steps that the state allows on a cancelled vacancy', () => {
+    expect(actionsOf('CANCELLED', interview())).toEqual([
+      'INTERVIEW_UPDATE',
+      'REQUEST_RESCHEDULE',
+    ]);
+    expect(actionsOf('CANCELLED', pendingRecruiter)).toEqual([
+      'INTERVIEW_UPDATE',
+      'CONFIRM_RESCHEDULE',
+      'COUNTER_PROPOSE',
+    ]);
+  });
+});
+
 describe('blocked move back on a cancelled vacancy [D202-1]', () => {
   const cancelled = (stage: Stage) =>
     state(stage, { vacancyStatus: 'CANCELLED' });
@@ -511,12 +573,10 @@ describe('blocked move back on a cancelled vacancy [D202-1]', () => {
   });
 
   it('shows the time request as held back on a cancelled vacancy', () => {
-    expect(releasedBlocked(cancelled('TL_INTERVIEW'), context())).toEqual(
-      [
-        { action: 'INTERVIEW_UPDATE', reason: 'VACANCY_CLOSED' },
-        { action: 'REQUEST_RESCHEDULE', reason: 'VACANCY_CLOSED' },
-      ].sort((a, b) => b.action.localeCompare(a.action)),
-    );
+    expect(releasedBlocked(cancelled('TL_INTERVIEW'), context())).toEqual([
+      { action: 'INTERVIEW_UPDATE', reason: 'VACANCY_CLOSED' },
+      { action: 'REQUEST_RESCHEDULE', reason: 'VACANCY_CLOSED' },
+    ]);
     expect(releasedBlocked(cancelled('POLYGRAPH'), context())).toEqual([]);
   });
 });

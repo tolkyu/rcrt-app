@@ -2,7 +2,9 @@ import { z } from 'zod';
 import {
   APPLICATION_ACTIONS,
   type ApplicationActionCode,
+  VACANCY_WARNINGS,
 } from '../../lib/application-actions';
+import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import { kyivDate } from '../../lib/kyiv-date';
 import type { CandidateCardApplication } from '../../lib/schemas/candidate-card';
 import { readsScreening } from '../authz/application-screening';
@@ -38,6 +40,7 @@ type Pipeline = Pick<
   | 'interview'
   | 'teamLeadName'
   | 'canManageInterview'
+  | 'vacancyWarning'
   | 'verticalId'
   | 'meetLinkStored'
   | 'candidateNoShows'
@@ -45,6 +48,9 @@ type Pipeline = Pick<
 >;
 
 const LISTING_MEET_URL = 'listing';
+
+const isActive = (stage: Stage) =>
+  (ACTIVE_APPLICATION_STAGES as readonly Stage[]).includes(stage);
 
 const screeningData = z.object({
   screeningNotes: z.string(),
@@ -129,6 +135,13 @@ function stateOf(app: CardApplicationRow): ApplicationState {
     activeInGroup: app.activeInGroup,
     vacancyDeleted: app.vacancyDeleted,
   };
+}
+
+function vacancyWarningOf(
+  app: CardApplicationRow,
+): Pick<Pipeline, 'vacancyWarning'> {
+  const warning = VACANCY_WARNINGS.find((item) => item === app.vacancyStatus);
+  return warning && isActive(app.stage) ? { vacancyWarning: warning } : {};
 }
 
 function machineOf(
@@ -271,6 +284,7 @@ export function presentPipeline(
     blocked: releasedBlocked(state, machine),
     teamLeadName: app.teamLeadName,
     canManageInterview: app.can.interviewManage,
+    ...vacancyWarningOf(app),
     verticalId: app.verticalId,
     ...(app.screeningAt === null ? {} : { screeningAt: app.screeningAt }),
     ...(app.candidateNoShows === null
