@@ -23,7 +23,6 @@ type Dialog =
   | { kind: 'remove'; recruiter: Person };
 type FocusTarget = 'recruiters' | 'teamLead';
 
-/** Beyond this many recruiters the list folds behind «Ще N» (wireframe §2). */
 const VISIBLE = 5;
 
 function PersonRow({
@@ -63,11 +62,6 @@ function PersonRow({
   );
 }
 
-/**
- * «Команда» of the card and the preview (STORY-VAC-03-1, VAC-03-2, D130): every control renders from the server's flags
- * (`canSelfAssign`, `canAssignRecruiters`, `canSetTeamLead`); the services re-check. The dialogs live here, not under their
- * buttons, so a button that disappears after a save cannot take its own dialog (and the focus move) with it.
- */
 export function TeamPanel({
   vacancy,
   preview,
@@ -75,7 +69,6 @@ export function TeamPanel({
 }: {
   vacancy: VacancyDetail;
   preview: boolean;
-  /** The claim went to another recruiter, so the vacancy left the viewer's scope: the host leaves it (card → list, preview → no selection). */
   onLost?: () => void;
 }) {
   const t = useTranslations('vacancies.team');
@@ -161,7 +154,7 @@ export function TeamPanel({
             )}
             {vacancy.canSetTeamLead && teamLead && (
               <>
-                <span className="flex flex-col items-start">
+                <span className="flex flex-col items-start [@media(hover:hover)]:contents">
                   <DisabledReason
                     disabled={passed > 0}
                     reason={t('changeBlocked', { count: passed })}
@@ -181,7 +174,7 @@ export function TeamPanel({
                   {passed > 0 && (
                     <Link
                       href={`/candidates/board?vertical=${vacancy.vertical.id}&vacancy=${vacancy.id}`}
-                      className="text-primary inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+                      className="text-primary inline-flex min-h-11 items-center text-sm underline underline-offset-4 [@media(hover:hover)]:order-last [@media(hover:hover)]:basis-full"
                     >
                       {t('showApplications')}
                     </Link>

@@ -7,6 +7,9 @@ import {
 } from '../../lib/application-actions';
 import { initialDraft, toDeleteBody } from '../../lib/vacancy-delete-plan';
 import * as schema from '../../server/db/schema';
+import { buildAuthContext } from '../../server/authz/context';
+import type { UserId } from '../../server/authz/types';
+import { requestReschedule } from '../../server/services/application-reschedule';
 import { recountStageCounts } from '../../server/repositories/vacancy-stage-count';
 import { rejectApplication } from '../../server/services/application-close';
 import {
@@ -41,6 +44,7 @@ const RELEASED = [
   'SCHEDULE_TL_INTERVIEW',
   'TL_INTERVIEW_PASS',
   'TL_INTERVIEW_REJECT',
+  'REQUEST_RESCHEDULE',
 ];
 const lists = [APPLICATION_ACTIONS, BOARD_ACTIONS] as unknown as string[][];
 
@@ -194,7 +198,7 @@ const requestOf = async (id: string) =>
       .select()
       .from(schema.rescheduleRequest)
       .where(eq(schema.rescheduleRequest.applicationId, id))
-  )[0]!;
+  )[0];
 
 const eventTypes = async (id: string) =>
   (
@@ -309,24 +313,46 @@ describe('interview result on separate connections [PIPE-07, ADR-025 §8]', () =
     },
   );
 
-  it('refuses a result that waits behind a reschedule request as stale, and closes that request on the retry', async () => {
+  const request = (
+    world: World,
+    vacancy: Vacancy,
+    id: string,
+    db = runtimeDb,
+  ) =>
+    requestReschedule(
+      {
+        ...contextFor(vacancy.teamLeadId, world.verticalId, db),
+        auth: buildAuthContext({
+          userId: vacancy.teamLeadId as UserId,
+          roles: [{ role: 'TEAM_LEAD', verticalId: world.verticalId }],
+          aal: 'aal1',
+          timezone: 'Europe/Kyiv',
+        }),
+        clock: { now: () => new Date(now.getTime() - 7_200_000) },
+      },
+      id,
+      {
+        expectedVersion: 1,
+        slots: [{ startsAt: '2026-11-25T10:00:00.000Z' }],
+        comment: 'Зустріч о цій годині не виходить',
+      },
+      randomUUID(),
+    );
+
+  it('refuses a result that waits behind a new reschedule request, and closes that request on the retry', async () => {
     const world = await committedWorld();
     const vacancy = await teamLeadVacancy(world);
     const app = await placeAt(world, vacancy, 'TL_INTERVIEW');
-    const interview = await interviewOf(app.id);
-    const outcome = await raceWithLock(
-      (tx) =>
-        tx`select id from app.application where id = ${app.id} for update`,
-      async (tx) => {
-        await tx`insert into app.reschedule_request (interview_id, application_id, requested_by, slots) values (${interview!.id}, ${app.id}, ${vacancy.teamLeadId}, '[{"startsAt":"2026-11-25T10:00:00.000Z"}]'::jsonb)`;
-        await tx`update app.interview set status = 'RESCHEDULE_PENDING' where id = ${interview!.id}`;
-        await tx`update app.application set version = version + 1 where id = ${app.id}`;
-      },
-      () => outcomeOf(pass(head(world), app.id)),
-      'select "id"',
+    const { first, second } = await whileHeld(
+      (db) => request(world, vacancy, app.id, db as typeof runtimeDb),
+      () => pass(head(world), app.id),
     );
-    expect(outcome).toMatchObject({ status: 409, code: 'STALE_STATE' });
-    expect((await requestOf(app.id)).status).toBe('PENDING_RECRUITER');
+    expect(first.status).toBe('fulfilled');
+    expect(second).toMatchObject({
+      status: 'rejected',
+      reason: { status: 409, code: 'STALE_STATE' },
+    });
+    expect((await requestOf(app.id))!.status).toBe('PENDING_RECRUITER');
 
     await pass(head(world), app.id, 2);
     expect(await requestOf(app.id)).toMatchObject({
@@ -334,6 +360,43 @@ describe('interview result on separate connections [PIPE-07, ADR-025 §8]', () =
       closedReason: 'CLOSED',
     });
     expect(await eventTypes(app.id)).toContain('interview.reschedule_answered');
+  });
+
+  it('refuses a new reschedule request that waits behind a recorded result', async () => {
+    const world = await committedWorld();
+    const vacancy = await teamLeadVacancy(world);
+    const app = await placeAt(world, vacancy, 'TL_INTERVIEW');
+    const { first, second } = await whileHeld(
+      (db) => pass(head(world, db as typeof runtimeDb), app.id),
+      () => request(world, vacancy, app.id),
+    );
+    expect(first.status).toBe('fulfilled');
+    expect(second).toMatchObject({
+      status: 'rejected',
+      reason: { status: 409, code: 'STALE_STATE' },
+    });
+    expect(await requestOf(app.id)).toBeUndefined();
+  });
+
+  it('lets one of a result and a new reschedule request win in either start order, never leaving a pending request on a recorded result', async () => {
+    const world = await committedWorld();
+    const vacancy = await teamLeadVacancy(world);
+    for (let round = 0; round < ROUNDS; round++) {
+      const app = await placeAt(world, vacancy, 'TL_INTERVIEW');
+      await oneWinner(
+        () => notPass(head(world), app.id),
+        () => request(world, vacancy, app.id),
+        round % 2 === 1,
+      );
+      const recorded = (await rowOf(app.id)).stage === 'REJECTED';
+      expect((await interviewOf(app.id))!.status).toBe(
+        recorded ? 'COMPLETED' : 'RESCHEDULE_PENDING',
+      );
+      expect((await requestOf(app.id))?.status).toBe(
+        recorded ? undefined : 'PENDING_RECRUITER',
+      );
+    }
+    await recounted(vacancy.vacancyId);
   });
 
   it('reads a hold that commits while «Pass» waits and refuses it', async () => {

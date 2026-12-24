@@ -161,6 +161,7 @@ describe('visibleNavItems: sections follow permission codes, never role names [U
       'home',
       'vacancies',
       'candidates',
+      'calendar',
       'profile',
       'settings',
     ]);
@@ -176,6 +177,7 @@ describe('visibleNavItems: sections follow permission codes, never role names [U
         'home',
         'vacancies',
         'candidates',
+        'calendar',
         'profile',
       ]);
     expect(ids(roleContext('FINANCE', 'aal2'))).toEqual(['profile']);
@@ -258,11 +260,18 @@ describe('mobileNav: up to 4 bar slots + «Ще» (screens.md §1, A-46)', () =>
     expect(mobileNav([NAV_ITEMS[0]!])).toBeNull();
   });
 
-  it('gives the aal2 Admin three bar slots and «Ще» for Профіль and Налаштування once «Головна» is built', () => {
-    const [main, vacanciesItem, candidatesItem, profileItem, settingsItem] =
-      NAV_ITEMS;
+  it('gives the aal2 Admin four bar slots ending with «Календар» and «Ще» for Профіль and Налаштування', () => {
+    const [
+      main,
+      vacanciesItem,
+      candidatesItem,
+      calendarItem,
+      profileItem,
+      settingsItem,
+    ] = NAV_ITEMS;
+    expect(calendarItem?.id).toBe('calendar');
     expect(mobileNav(NAV_ITEMS)).toEqual({
-      bar: [main, vacanciesItem, candidatesItem],
+      bar: [main, vacanciesItem, candidatesItem, calendarItem],
       more: [profileItem, settingsItem],
     });
   });

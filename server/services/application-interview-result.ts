@@ -11,34 +11,13 @@ import { appendEvent } from '../events';
 import { ValidationError } from '../http/errors';
 import { listOfferedRejectionReasons } from '../repositories/application';
 import type { LockedApplication } from '../repositories/application-transition';
-import {
-  closeRescheduleRequest,
-  completeTlInterview,
-  findOpenTlInterview,
-} from '../repositories/interview';
+import { completeTlInterview } from '../repositories/interview';
+import { closeRescheduleRequest } from '../repositories/interview-change';
+import { loadInterview } from './application-interview-change';
 import { applyTransition } from './application-transition';
 import { HANDOVER_WINDOW_MS } from './application-tl-decision';
 
-async function prepareResult(tx: DbExecutor, locked: LockedApplication) {
-  const open = await findOpenTlInterview(tx, locked.id);
-  return {
-    state: {
-      interview: open && {
-        kind: 'TL_INTERVIEW' as const,
-        status: open.status,
-        scheduledAt: open.scheduledAt,
-        pending:
-          open.requestStatus === 'PENDING_RECRUITER' ||
-          open.requestStatus === 'PENDING_TL'
-            ? open.requestStatus
-            : null,
-      },
-    },
-    open,
-  };
-}
-
-type Prepared = Awaited<ReturnType<typeof prepareResult>>;
+type Prepared = Awaited<ReturnType<ReturnType<typeof loadInterview>>>;
 
 async function recordResult(
   tx: DbExecutor,
@@ -52,7 +31,7 @@ async function recordResult(
   feedback: string,
 ) {
   const { locked, now } = step;
-  const open = step.prepared.open!;
+  const open = step.prepared.current!;
   const event = {
     subjectType: 'application',
     subjectId: locked.id,
@@ -68,14 +47,18 @@ async function recordResult(
     recordedFor: locked.teamLeadId,
     now,
   });
-  if (open.requestId) {
-    await closeRescheduleRequest(tx, { id: open.requestId, now });
+  if (open.request) {
+    await closeRescheduleRequest(tx, {
+      id: open.request.id,
+      reason: 'CLOSED',
+      now,
+    });
     await appendEvent(tx, ctx, {
       ...event,
       type: 'interview.reschedule_answered',
       payload: {
         interviewId: open.id,
-        requestId: open.requestId,
+        requestId: open.request.id,
         outcome: 'CLOSED_BY_RESULT',
       },
     });
@@ -104,7 +87,7 @@ export const passTlInterview = (
     permissions: ['application.move.polygraph'],
     via: 'TL_INTERVIEW_PASS',
     body,
-    prepare: prepareResult,
+    prepare: loadInterview('TL_INTERVIEW'),
     columns: () => ({}),
     details: ({ locked }) => ({
       onBehalf: isOnBehalf(locked, ctx.auth.userId),
@@ -131,7 +114,7 @@ export const rejectTlInterview = (
         throw new ValidationError([
           { path: 'body.reasonCode', code: 'unknown_reason' },
         ]);
-      return prepareResult(tx, locked);
+      return loadInterview('TL_INTERVIEW')(tx, locked);
     },
     columns: ({ now }) => ({
       closedFromStage: 'TL_INTERVIEW',

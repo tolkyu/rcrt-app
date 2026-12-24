@@ -113,8 +113,10 @@ const stored = z.object({ recipientUserIds: z.array(z.uuid()).optional() });
 export async function handedOverAddressees(
   tx: DbExecutor,
   applicationId: string,
+  actorId: string,
 ): Promise<Addressed> {
   const payload = await findHandedOverPayload(tx, applicationId);
   const { recipientUserIds } = stored.parse(payload ?? {});
-  return recipientUserIds ? { recipientUserIds } : {};
+  const others = recipientUserIds?.filter((id) => id !== actorId) ?? [];
+  return others.length > 0 ? { recipientUserIds: others } : {};
 }

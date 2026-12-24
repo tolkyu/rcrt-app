@@ -24,11 +24,6 @@ function writtenApplicationActions(): string[] {
 const awaitingWriter = [
   'application.candidate_email_marked_sent',
   'application.candidate_email_resent',
-  'application.interview_details_updated',
-  'application.interview_updated',
-  'application.no_show',
-  'application.reschedule_answered',
-  'application.reschedule_requested',
 ];
 
 describe('audit viewer labels for application actions [AUD, STORY-CAND-03-1]', () => {
@@ -37,7 +32,12 @@ describe('audit viewer labels for application actions [AUD, STORY-CAND-03-1]', (
   it('the services write the actions this suite expects, so the scan cannot go blind', () => {
     expect(written).toEqual([
       'application.created',
+      'application.interview_details_updated',
+      'application.interview_updated',
+      'application.no_show',
       'application.owner_reassigned',
+      'application.reschedule_answered',
+      'application.reschedule_requested',
       'application.stage_changed',
       'application.team_lead_changed',
       'application.tl_accepted',
