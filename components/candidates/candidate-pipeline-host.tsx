@@ -2,6 +2,7 @@
 
 import { useRef, type RefObject } from 'react';
 import PipelineDialog from '@/components/applications/pipeline-dialog';
+import InterviewDialogHost from '@/components/interviews/interview-dialog-host';
 import type { PipelineKind } from '@/lib/application-pipeline';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 
@@ -47,23 +48,28 @@ export default function CandidatePipelineHost({
   onClose: () => void;
 }) {
   const completed = useRef(false);
-  return (
+  const shared = {
+    openedVersion: opening.version,
+    candidate,
+    application,
+    capture,
+    onClose,
+    onDone: () => {
+      completed.current = true;
+      onClose();
+    },
+    onCloseAutoFocus: (event: Event) => {
+      event.preventDefault();
+      focusAfterClose(root.current, opening, completed.current);
+    },
+  };
+  return opening.kind === 'schedule' ? (
+    <InterviewDialogHost {...shared} />
+  ) : (
     <PipelineDialog
+      {...shared}
       kind={opening.kind}
       onBehalf={opening.onBehalf}
-      openedVersion={opening.version}
-      candidate={candidate}
-      application={application}
-      capture={capture}
-      onClose={onClose}
-      onDone={() => {
-        completed.current = true;
-        onClose();
-      }}
-      onCloseAutoFocus={(event) => {
-        event.preventDefault();
-        focusAfterClose(root.current, opening, completed.current);
-      }}
     />
   );
 }

@@ -102,7 +102,11 @@ export function describeHistoryEvent(
           : 'history.events.interviewDetailsUpdated',
       );
     case 'interview.reschedule_answered':
-      return t('history.events.rescheduleClosed');
+      return t(
+        event.data?.outcome === 'COUNTERED'
+          ? 'history.events.rescheduleCountered'
+          : 'history.events.rescheduleClosed',
+      );
     case 'interview.result_recorded': {
       if (!event.data) return t('history.events.interviewCompletedBare');
       const { result, onBehalf } = event.data;
@@ -122,18 +126,6 @@ export function describeHistoryEvent(
           ? 'history.events.noShowCandidate'
           : 'history.events.noShowLead',
       );
-    case 'candidate_email.sent':
-      if (event.data?.type.startsWith('TL_REMINDER'))
-        return t('history.events.emailReminderSent');
-      return t(
-        event.data?.type.endsWith('_CHANGED')
-          ? 'history.events.emailChangeSent'
-          : 'history.events.emailSent',
-      );
-    case 'candidate_email.failed':
-      return t('history.events.emailFailed');
-    case 'candidate_email.sent_manually':
-      return t('history.events.emailSentManually');
     case 'application.tl_accepted':
       return t(
         event.data?.onBehalf

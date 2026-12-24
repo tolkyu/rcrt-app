@@ -425,6 +425,15 @@ export interface BlockedAction {
   readonly reason: BlockReasonCode;
 }
 
+const VACANCY_GATED: readonly BlockedActionCode[] = [
+  'TL_INTERVIEW_PASS',
+  'INTERVIEW_UPDATE',
+  'REQUEST_RESCHEDULE',
+  'CONFIRM_RESCHEDULE',
+  'COUNTER_PROPOSE',
+  'TL_CONFIRM_COUNTER',
+];
+
 const OWNER_ACTIONS: readonly BlockedActionCode[] = [
   'START_SCREENING',
   'SUBMIT_TO_TL',
@@ -438,7 +447,22 @@ export function blockedActions(
     if (state.stage === null || transitionFor(action, state.stage) === null)
       return [];
     if (action === 'TL_ACCEPT' && state.tlDecision !== 'PENDING') return [];
-    const result = plan(state, action, context);
+    if (action === 'SCHEDULE_TL_INTERVIEW' && state.tlDecision !== 'ACCEPTED')
+      return [];
+    if (
+      VACANCY_GATED.includes(action) &&
+      !evaluate(
+        { ...state, vacancyStatus: 'OPEN', vacancyDeleted: false },
+        action,
+        context,
+        state.version,
+        null,
+      ).ok
+    )
+      return [];
+    const result = evaluate(state, action, context, state.version, {
+      input: undefined,
+    });
     if (result.ok) return [];
     if (action === 'UNDO_REJECT')
       return result.code === 'UNDO_WINDOW_EXPIRED' &&

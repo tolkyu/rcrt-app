@@ -1,6 +1,6 @@
 import type { Sql } from 'postgres';
 import { z } from 'zod';
-import { hasOnlyVisibleChars, LINE_BREAKING_CHARS } from './visible-text';
+import { LINE_BREAKING_CHARS } from './visible-text';
 
 const connectionOptions = new Set([
   'sslmode',
@@ -56,37 +56,6 @@ export const appEnvSchema = z.enum(['local', 'test', 'preview', 'production']);
 export const headerBreakPattern = new RegExp(`[${LINE_BREAKING_CHARS}]`, 'u');
 export const headerAddressPattern = /^[^\s\p{Cc}@<>,;"]+@[^\s\p{Cc}@<>,;"]+$/u;
 
-export const companyNameSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(100)
-  .refine(hasOnlyVisibleChars)
-  .optional()
-  .catch(undefined);
-export const candidateEmailFromSchema = z
-  .string()
-  .trim()
-  .pipe(z.email())
-  .optional()
-  .catch(undefined);
-
-const candidateEmailSettings = {
-  COMPANY_NAME: companyNameSchema,
-  CANDIDATE_EMAIL_FROM: candidateEmailFromSchema,
-};
-
-export function rejectedCandidateEmailSettings(
-  source: Record<string, string | undefined>,
-): string[] {
-  return Object.entries(candidateEmailSettings)
-    .filter(
-      ([name, setting]) =>
-        source[name]?.trim() && setting.parse(source[name]) === undefined,
-    )
-    .map(([name]) => name);
-}
-
 const schema = z.object({
   APP_ENV: appEnvSchema,
   APP_URL: originSchema,
@@ -101,8 +70,6 @@ const schema = z.object({
     .optional(),
   RESEND_API_KEY: z.string().min(10).optional(),
   MAILPIT_URL: originSchema.optional(),
-  COMPANY_NAME: companyNameSchema,
-  CANDIDATE_EMAIL_FROM: candidateEmailFromSchema,
   VERCEL_ENV: z.string().optional(),
   DATABASE_URL: databaseUrlSchema,
   LOG_LEVEL: z

@@ -39,9 +39,6 @@ const payloads = {
     recipientUserIds: [id],
   },
   'interview.no_show': { interviewId: id, who: 'TL' },
-  'candidate_email.sent': { interviewId: id, type: 'TL_INVITE' },
-  'candidate_email.failed': { interviewId: id, type: 'TL_CHANGED' },
-  'candidate_email.sent_manually': { interviewId: id, type: 'TL_INVITE' },
 } as const;
 
 describe('interview event payloads carry no free text or contacts [HIST-01, D200-14]', () => {

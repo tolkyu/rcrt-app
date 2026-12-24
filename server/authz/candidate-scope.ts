@@ -17,7 +17,7 @@ import type { VacancyApplicationState } from '../../lib/schemas/vacancy-applicat
 import type { ParsedCandidateSearch } from '../../lib/candidate-search';
 import { containsPattern } from '../../lib/candidate-search';
 import {
-  CLOSED_RESCHEDULE_OUTCOMES,
+  SHOWN_RESCHEDULE_OUTCOMES,
   historyTypes,
 } from '../../lib/candidate-history';
 import type { DbExecutor } from '../db';
@@ -372,6 +372,8 @@ export interface ApplicationPipelineScopes {
   readonly moveBack: SQL;
   readonly interviewReject: SQL;
   readonly moveTlInterview: SQL;
+  readonly movePolygraph: SQL;
+  readonly rescheduleRequest: SQL;
   readonly interviewManage: SQL;
   readonly undoReject: SQL;
 }
@@ -408,6 +410,11 @@ export function applicationPipelineScopes(
       'application.move.tl_interview',
     ),
     undoReject: applicationWriteWhere(ctx, 'application.reject.undo'),
+    movePolygraph: applicationWriteWhere(ctx, 'application.move.polygraph'),
+    rescheduleRequest: applicationWriteWhere(
+      ctx,
+      'application.interview.reschedule_request',
+    ),
     interviewManage: applicationWriteWhere(ctx, 'application.interview.manage'),
   };
 }
@@ -426,6 +433,7 @@ export interface CandidateCardScopes {
   readonly withdraw: SQL;
   readonly pipeline: ApplicationPipelineScopes;
   readonly screening: boolean;
+  readonly feedback: SQL;
 }
 
 export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
@@ -443,12 +451,13 @@ export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
     withdraw: applicationWriteWhere(ctx, 'application.withdraw'),
     pipeline: applicationPipelineScopes(ctx),
     screening: readsScreening(ctx),
+    feedback: interviewFeedbackReadWhere(ctx),
   };
 }
 
 export type CardApplicationScopes = Pick<
   CandidateCardScopes,
-  'application' | 'reject' | 'withdraw' | 'pipeline' | 'screening'
+  'application' | 'reject' | 'withdraw' | 'pipeline' | 'screening' | 'feedback'
 >;
 
 export function applicationDetailScopes(
@@ -460,6 +469,7 @@ export function applicationDetailScopes(
     withdraw: applicationWriteWhere(ctx, 'application.withdraw'),
     pipeline: applicationPipelineScopes(ctx),
     screening: readsScreening(ctx),
+    feedback: interviewFeedbackReadWhere(ctx),
   };
 }
 
@@ -534,6 +544,13 @@ const beyondSubmittedScope = {
   SUBMITTED_TO_ME: () => sql`false`,
 } satisfies ScopeAdapter<'application'>;
 
+export function interviewFeedbackReadWhere(ctx: AuthContext): SQL {
+  return sql`coalesce(${or(
+    sql`i.result_recorded_for = ${ctx.userId}`,
+    scopeWhere(ctx, 'application.read', beyondSubmittedScope),
+  )}, false)`;
+}
+
 export function declineReasonReadWhere(ctx: AuthContext): SQL {
   return sql`coalesce(${or(
     eq(entityEvent.actorId, ctx.userId),
@@ -559,7 +576,7 @@ export function candidateEventReadWhere(
     or(
       ne(entityEvent.type, 'interview.reschedule_answered'),
       inArray(sql`${entityEvent.payload}->>'outcome'`, [
-        ...CLOSED_RESCHEDULE_OUTCOMES,
+        ...SHOWN_RESCHEDULE_OUTCOMES,
       ]),
     ),
     or(
@@ -571,7 +588,6 @@ export function candidateEventReadWhere(
         isNull(entityEvent.applicationId),
         notLike(entityEvent.type, 'application.%'),
         notLike(entityEvent.type, 'interview.%'),
-        notLike(entityEvent.type, 'candidate_email.%'),
         seesAllVerticals(ctx)
           ? undefined
           : eq(entityEvent.verticalId, visible.verticalId),
