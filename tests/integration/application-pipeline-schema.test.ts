@@ -365,6 +365,7 @@ describe('interview table [PIPE-04, PIPE-07]', () => {
       ['interview_created_by_app_user_id_fk', 'r'],
       ['interview_interviewer_id_app_user_id_fk', 'r'],
       ['interview_result_recorded_by_app_user_id_fk', 'r'],
+      ['interview_result_recorded_for_app_user_id_fk', 'r'],
     ]);
   });
 });

@@ -1403,6 +1403,7 @@ export const interview = app
       interviewerId: userRef('interviewer_id'),
       result: text('result', { enum: INTERVIEW_RESULTS }),
       resultRecordedBy: userRef('result_recorded_by'),
+      resultRecordedFor: userRef('result_recorded_for'),
       completedAt: instant('completed_at'),
       cancelledAt: instant('cancelled_at'),
       createdBy: userRef('created_by'),
@@ -1437,6 +1438,10 @@ export const interview = app
       check(
         'interview_result_chk',
         sql`(${t.result} IS NULL OR (${t.result} IN ('PASS','REJECT') AND ${t.kind} = 'TL_INTERVIEW' AND ${t.status} = 'COMPLETED')) AND (${t.resultRecordedBy} IS NULL OR ${t.result} IS NOT NULL)`,
+      ),
+      check(
+        'interview_result_for_chk',
+        sql`${t.resultRecordedFor} IS NULL OR ${t.result} IS NOT NULL`,
       ),
       check(
         'interview_completed_chk',

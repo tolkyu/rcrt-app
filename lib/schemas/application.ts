@@ -123,13 +123,14 @@ export const REJECTION_REASON_AUDIENCES = [
   'RECRUITER',
   'TEAM_LEAD',
   'HR',
+  'TL_INTERVIEW',
 ] as const;
 
 export const rejectionReasonQuerySchema = z
   .object({
     audience: z.enum(REJECTION_REASON_AUDIENCES).optional().meta({
       description:
-        'Who picks the reason. `RECRUITER` (default) needs the right to reject; `HR` (same list) needs the right to reject at polygraph; `TEAM_LEAD` needs the Team Lead decision right, also on behalf of the Team Lead.',
+        'Who picks the reason. `RECRUITER` (default) needs the right to reject; `HR` (same list) needs the right to reject at polygraph; `TEAM_LEAD` needs the Team Lead decision right, also on behalf of the Team Lead; `TL_INTERVIEW` needs the right to record «Not pass» at the interview.',
     }),
   })
   .strict()
