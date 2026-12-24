@@ -128,6 +128,7 @@ const application = (n: number, stage: string, number: string) => ({
   version: 1,
   canReject: false,
   canWithdraw: false,
+  canManageInterview: false,
   subState: null,
   meetLinkStored: false,
   onBehalf: false,
@@ -970,6 +971,7 @@ const closeableCard = (active = true) =>
     [1, 2].map((n) => ({
       ...application(n, 'NEW', `V-000${n}`),
       canWithdraw: active,
+      canManageInterview: false,
     })),
   );
 const closedReply = () =>

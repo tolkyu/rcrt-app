@@ -37,9 +37,15 @@ export const interviewPassSchema = z.strictObject({
 });
 export type InterviewPassInput = z.output<typeof interviewPassSchema>;
 
+export const TL_INTERVIEW_REASON_CODES = [
+  'TL_INTERVIEW_FAILED',
+  'SALARY_MISMATCH',
+  'OTHER',
+] as const;
+
 export const interviewRejectSchema = z.strictObject({
   expectedVersion,
-  reasonCode: z.enum(['TL_INTERVIEW_FAILED', 'SALARY_MISMATCH', 'OTHER']),
+  reasonCode: z.enum(TL_INTERVIEW_REASON_CODES),
   feedback,
 });
 export type InterviewRejectInput = z.output<typeof interviewRejectSchema>;

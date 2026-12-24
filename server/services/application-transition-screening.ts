@@ -18,6 +18,7 @@ import {
   insertInterview,
 } from '../repositories/interview';
 import { applyTransition } from './application-transition';
+import { recordInterviewWrite } from './shared/interview-events';
 
 export const startScreening = (
   ctx: RequestContext,
@@ -44,15 +45,11 @@ export const startScreening = (
         completedAt: null,
         now,
       });
-      await appendEvent(tx, actor, {
-        type: 'interview.scheduled',
-        subjectType: 'application',
-        subjectId: locked.id,
-        verticalId: locked.verticalId,
-        vacancyId: locked.vacancyId,
-        candidateId: locked.candidateId,
-        applicationId: locked.id,
-        payload: { kind: 'SCREENING', interviewId },
+      await recordInterviewWrite(tx, actor, locked, {
+        type: 'scheduled',
+        kind: 'SCREENING',
+        interviewId,
+        scheduledAt: new Date(body.scheduledAt),
       });
     },
   });

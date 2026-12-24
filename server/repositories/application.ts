@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
+import { TL_INTERVIEW_REASON_CODES } from '../../lib/schemas/interview';
 import type { DbExecutor } from '../db';
 import { pgErrorInfo } from '../db/errors';
 import { application, candidate, rejectionReason, vacancy } from '../db/schema';
@@ -263,15 +264,16 @@ export async function findOfferedRejectionReason(db: DbExecutor, code: string) {
   return row ?? null;
 }
 
-const OFFERED_COLUMN = {
-  RECRUITER: rejectionReason.offeredInForm,
-  HR: rejectionReason.offeredInForm,
-  TEAM_LEAD: rejectionReason.offeredToTeamLead,
+const OFFERED = {
+  RECRUITER: eq(rejectionReason.offeredInForm, true),
+  HR: eq(rejectionReason.offeredInForm, true),
+  TEAM_LEAD: eq(rejectionReason.offeredToTeamLead, true),
+  TL_INTERVIEW: inArray(rejectionReason.code, [...TL_INTERVIEW_REASON_CODES]),
 } as const;
 
 export function listOfferedRejectionReasons(
   db: DbExecutor,
-  audience: keyof typeof OFFERED_COLUMN = 'RECRUITER',
+  audience: keyof typeof OFFERED = 'RECRUITER',
 ) {
   return db
     .select({
@@ -280,12 +282,7 @@ export function listOfferedRejectionReasons(
       requiresComment: rejectionReason.requiresComment,
     })
     .from(rejectionReason)
-    .where(
-      and(
-        eq(OFFERED_COLUMN[audience], true),
-        eq(rejectionReason.isActive, true),
-      ),
-    )
+    .where(and(OFFERED[audience], eq(rejectionReason.isActive, true)))
     .orderBy(asc(rejectionReason.sortOrder), asc(rejectionReason.code));
 }
 

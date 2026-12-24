@@ -1,10 +1,9 @@
 import type { ApplicationDto } from '../../lib/schemas/application';
 import type { ScheduleTlInterviewInput } from '../../lib/schemas/interview';
 import type { RequestContext } from '../context/request-context';
-import { appendEvent } from '../events';
-import { ConflictError } from '../http/errors';
 import { insertInterview } from '../repositories/interview';
 import { applyTransition } from './application-transition';
+import { recordInterviewWrite } from './shared/interview-events';
 
 export const scheduleTlInterview = (
   ctx: RequestContext,
@@ -25,7 +24,6 @@ export const scheduleTlInterview = (
     prepare: async () => ({ state: {} }),
     columns: () => ({}),
     afterWrite: async (tx, actor, { locked, now }) => {
-      if (!body.meetUrl) throw new ConflictError('MEET_LINK_REQUIRED');
       const interviewId = await insertInterview(tx, {
         applicationId: locked.id,
         kind: 'TL_INTERVIEW',
@@ -37,19 +35,11 @@ export const scheduleTlInterview = (
         completedAt: null,
         now,
       });
-      await appendEvent(tx, actor, {
-        type: 'interview.scheduled',
-        subjectType: 'application',
-        subjectId: locked.id,
-        verticalId: locked.verticalId,
-        vacancyId: locked.vacancyId,
-        candidateId: locked.candidateId,
-        applicationId: locked.id,
-        payload: {
-          kind: 'TL_INTERVIEW',
-          interviewId,
-          scheduledAt: scheduledAt.toISOString(),
-        },
+      await recordInterviewWrite(tx, actor, locked, {
+        type: 'scheduled',
+        kind: 'TL_INTERVIEW',
+        interviewId,
+        scheduledAt,
       });
     },
   });

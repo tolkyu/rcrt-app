@@ -12,6 +12,8 @@ import {
   CANDIDATE_EMAIL_TYPES,
   INTERVIEW_KINDS,
   INTERVIEW_RESULTS,
+  INTERVIEW_STATUSES,
+  PENDING_RESCHEDULE_STATUSES,
 } from '../interview-options';
 import {
   BARE_HISTORY_TYPES,
@@ -69,6 +71,10 @@ export const applicationActionSchema = z
       description:
         'Only for `UNDO_REJECT`: `5S` right after the decline, `7D` for the Head Recruiter.',
     }),
+    losesAccess: z.boolean().optional().meta({
+      description:
+        'Only for `MOVE_BACK` on the card: the caller can no longer read this application after the move.',
+    }),
   })
   .meta({ id: 'ApplicationAction' });
 
@@ -82,6 +88,51 @@ export const blockedActionSchema = z
 export const applicationScreeningSchema = z
   .object({ notes: z.string(), summary: z.string() })
   .meta({ id: 'ApplicationScreening' });
+
+const rescheduleSlots = z.array(z.iso.datetime());
+
+export const cardInterviewSchema = z
+  .object({
+    status: z.enum(INTERVIEW_STATUSES).exclude(['CANCELLED']),
+    scheduledAt: z.iso.datetime(),
+    durationMinutes: z.number().int().positive(),
+    meetUrl: z.string().nullable(),
+    result: z.enum(INTERVIEW_RESULTS).nullable(),
+    completedAt: z.iso.datetime().nullable().meta({
+      description:
+        'When the result was recorded; `null` without a result. Unlike `stageEnteredAt` it survives an undo.',
+    }),
+    recordedOnBehalf: z.boolean().meta({
+      description:
+        'The result was recorded by someone other than the Team Lead of that moment; `false` without a result.',
+    }),
+    reschedule: z
+      .object({
+        status: z.enum(PENDING_RESCHEDULE_STATUSES).meta({
+          description:
+            '`PENDING_RECRUITER`: the recruiting side must answer the Team Lead. `PENDING_TL`: the Team Lead must answer the counter-proposal.',
+        }),
+        slots: rescheduleSlots.optional().meta({
+          description:
+            'Times the Team Lead offered. Only for a caller who may manage the interview or request another time.',
+        }),
+        counterSlots: rescheduleSlots.nullable().optional().meta({
+          description:
+            'Times of the counter-proposal; same readers as `slots`.',
+        }),
+        comment: z.string().nullable().optional().meta({
+          description:
+            'Comment of the side that waits for the answer; only for a caller who must answer. `null` when purged.',
+        }),
+      })
+      .nullable()
+      .meta({ description: 'The open reschedule request, if any.' }),
+    feedback: z.string().nullable().optional().meta({
+      description:
+        'Team Lead feedback of the recorded result. Readers of the screening notes only, never a later Team Lead; `null` when purged.',
+    }),
+  })
+  .meta({ id: 'CandidateCardInterview' });
 
 export const candidateCardApplicationSchema = z
   .object({
@@ -97,6 +148,10 @@ export const candidateCardApplicationSchema = z
     canWithdraw: z.boolean().meta({
       description:
         'The caller may record a withdrawal now: NEW stage and a right to write it (D142, D158).',
+    }),
+    canManageInterview: z.boolean().meta({
+      description:
+        'The caller manages the interviews of this application: Admin, Head Recruiter of the vertical or the owning Recruiter. Never a sourcer only, Team Lead or HR.',
     }),
     stage,
     subState: z.enum(APPLICATION_SUB_STATES).nullable().meta({
@@ -127,9 +182,17 @@ export const candidateCardApplicationSchema = z
       description:
         'Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data.',
     }),
+    candidateNoShows: z.number().int().min(0).optional().meta({
+      description:
+        'How many Team Lead interviews the candidate did not come to, over all applications in the vertical of this application. Present only at `TL_INTERVIEW` for a caller who may manage the interview.',
+    }),
     interviewAt: z.iso.datetime().nullable().optional().meta({
       description:
         'Start of the planned Team Lead interview while the application is `TL_INTERVIEW`; omitted when none is planned.',
+    }),
+    interview: cardInterviewSchema.optional().meta({
+      description:
+        'The latest Team Lead interview that was not cancelled; omitted when there is none.',
     }),
     overdue: z.boolean().optional().meta({
       description:
@@ -140,7 +203,7 @@ export const candidateCardApplicationSchema = z
     }),
     teamLeadName: z.string().nullable().optional().meta({
       description:
-        'Team Lead who will decide or interviews: the vacancy Team Lead at `IN_WORK`, the assigned one at `SUBMITTED_TO_TL`; `null` otherwise.',
+        'Team Lead who will decide or interviews: the vacancy Team Lead at `IN_WORK`, the assigned one at `SUBMITTED_TO_TL` and `TL_INTERVIEW`; `null` otherwise.',
     }),
     screening: applicationScreeningSchema.nullable().optional().meta({
       description:

@@ -13,6 +13,7 @@ import {
   rejectionReason,
   vacancy,
 } from '../db/schema';
+import { cardInterviewColumn } from './candidate-card-interview';
 
 export const CARD_APPLICATIONS_MAX = 100;
 
@@ -33,6 +34,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       candidateId: application.candidateId,
       version: application.version,
       verticalId: application.verticalId,
+      sourcerId: application.sourcerId,
       canReject: can(scopes.reject),
       canWithdraw: can(scopes.withdraw),
       stage: application.stage,
@@ -69,15 +71,13 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       vacancyDeleted: sql<boolean>`${vacancy.deletedAt} is not null`,
       teamLeadName: sql<
         string | null
-      >`case when (${application.stage} = 'IN_WORK') or (${application.stage} = 'SUBMITTED_TO_TL') then ${teamLead.fullName} end`,
+      >`case when ${application.stage} in ('IN_WORK', 'SUBMITTED_TO_TL', 'TL_INTERVIEW') then ${teamLead.fullName} end`,
       screeningAt: scopes.screening
         ? sql<
             string | null
           >`(select to_char(i.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') from ${interview} i where i.application_id = ${application.id} and i.kind = 'SCREENING' and ${application.stage} = 'IN_WORK' order by (i.status = 'SCHEDULED') desc, i.scheduled_at desc, i.id desc limit 1)`
         : sql<string | null>`null::text`,
-      interviewAt: sql<
-        string | null
-      >`case when ${application.stage} = 'TL_INTERVIEW' then (select to_char(i.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') from ${interview} i where i.application_id = ${application.id} and i.kind = 'TL_INTERVIEW' and i.status in ('SCHEDULED', 'RESCHEDULE_PENDING') order by i.scheduled_at desc, i.id desc limit 1) end`,
+      interview: cardInterviewColumn(scopes),
       meetLinkStored: scopes.screening
         ? sql<boolean>`coalesce((select i.meet_url is not null from ${interview} i where i.application_id = ${application.id} and i.kind = 'SCREENING' order by (i.status = 'SCHEDULED') desc, i.scheduled_at desc, i.id desc limit 1), false)`
         : sql<boolean>`false`,
@@ -90,8 +90,14 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
         moveBack: can(pipeline.moveBack),
         interviewReject: can(pipeline.interviewReject),
         moveTlInterview: can(pipeline.moveTlInterview),
+        movePolygraph: can(pipeline.movePolygraph),
+        rescheduleRequest: can(pipeline.rescheduleRequest),
+        interviewManage: can(pipeline.interviewManage),
         undoReject: can(pipeline.undoReject),
       },
+      candidateNoShows: sql<
+        number | null
+      >`case when ${application.stage} = 'TL_INTERVIEW' and coalesce(${pipeline.interviewManage}, false) then (select count(*)::int from ${application} na join ${interview} i on i.application_id = na.id where na.candidate_id = ${application.candidateId} and na.vertical_id = ${application.verticalId} and na.deleted_at is null and i.status = 'NO_SHOW_CANDIDATE') end`,
       screening: scopes.screening
         ? sql<
             string | null
