@@ -360,7 +360,7 @@ function PipelineActions({
     <LazyPart
       initial={Screening}
       create={createScreening}
-      fallback={<span aria-hidden="true" className="block h-15" />}
+      fallback={<span aria-hidden="true" className="block h-11 md:h-15" />}
     >
       {(Part) => <Part screening={application.screening} />}
     </LazyPart>
@@ -479,6 +479,20 @@ function PipelineActions({
     );
   return (
     <div {...panelProps} aria-labelledby={statusId}>
+      {application.stage === 'TL_INTERVIEW' && application.vacancyWarning && (
+        <p
+          role="note"
+          className="bg-warning-subtle text-warning-text flex items-start gap-2 rounded-lg p-3 text-sm"
+        >
+          <TriangleAlert
+            aria-hidden="true"
+            className="mt-0.5 size-4 shrink-0"
+          />
+          {tError(
+            application.vacancyWarning === 'ON_HOLD' ? 'onHold' : 'notOpen',
+          )}
+        </p>
+      )}
       <Status
         id={statusId}
         application={application}
@@ -502,20 +516,6 @@ function PipelineActions({
           </LazyPart>
         )}
       </Status>
-      {application.stage === 'TL_INTERVIEW' && application.vacancyWarning && (
-        <p
-          role="note"
-          className="bg-warning-subtle text-warning-text flex items-start gap-2 rounded-lg p-3 text-sm"
-        >
-          <TriangleAlert
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0"
-          />
-          {tError(
-            application.vacancyWarning === 'ON_HOLD' ? 'onHold' : 'notOpen',
-          )}
-        </p>
-      )}
       {interview}
       {screening}
       {actionRow && (

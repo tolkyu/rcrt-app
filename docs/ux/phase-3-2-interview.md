@@ -115,11 +115,11 @@ Head HR move back removes their access to the card. The dialog must say so [N3];
 
 ### 1.4 Vacancy warnings and blocks
 
-| Vacancy   | Warning strip                   | Blocked (visible, `aria-disabled`)                                             | Works                                                                        |
-| --------- | ------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| On hold   | existing `error.onHold` + [N4]  | «Призначити співбесіду», «Пройдено»: existing on-hold text                     | change time, reschedule, no-show, «Не пройдено», reject, withdraw, move back |
-| Cancelled | existing `error.notOpen` + [N4] | schedule, «Пройдено», change time, reschedule, move back: existing closed text | no-show, «Не пройдено», reject, withdraw                                     |
-| Filled    | none                            | schedule, «Пройдено»                                                           | everything else (Q-241 default)                                              |
+| Vacancy   | Warning strip            | Blocked (visible, `aria-disabled`)                                             | Works                                                                        |
+| --------- | ------------------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| On hold   | existing `error.onHold`  | «Призначити співбесіду», «Пройдено»: existing on-hold text                     | change time, reschedule, no-show, «Не пройдено», reject, withdraw, move back |
+| Cancelled | existing `error.notOpen` | schedule, «Пройдено», change time, reschedule, move back: existing closed text | no-show, «Не пройдено», reject, withdraw                                     |
+| Filled    | none                     | schedule, «Пройдено»                                                           | everything else (Q-241 default)                                              |
 
 Strip = text + icon, never colour only. It sits above the status line so the reason is read first.
 
@@ -345,7 +345,6 @@ Desktop 1440×900 and phone 390×844, light and dark. Team Lead phone shots firs
 | N1  | line after 2nd candidate no-show                                  | «Кандидат не зʼявився вдруге. Можна оформити відмову.»                                                                                                                                |
 | N2  | move back: menu item; title adds «?»                              | «Повернути на етап «{stage}»»                                                                                                                                                         |
 | N3  | Head HR move back dialog                                          | «Після повернення кандидатура стане вам недоступна.»                                                                                                                                  |
-| N4  | added to existing on-hold and closed warnings                     | «Листи кандидату не надсилаються.»                                                                                                                                                    |
 | N5  | cancellation ready text (Q-246)                                   | «Добрий день, {імʼя}! Співбесіду {дата} о {час} (за Києвом) скасовано.»                                                                                                               |
 | N6  | copy button (named in the approved stories, not in D200)          | «Скопіювати»                                                                                                                                                                          |
 | N7  | copy result                                                       | «Текст скопійовано» · «Не вдалося скопіювати. Виділіть текст і скопіюйте його вручну.»                                                                                                |

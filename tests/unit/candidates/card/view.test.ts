@@ -1796,6 +1796,63 @@ describe('ready screening message [D211]', () => {
     expect((await toggle()).getAttribute('aria-expanded')).toBe('false');
   });
 
+  const show = (card: ReturnType<typeof inWork>) =>
+    act(async () => {
+      cards.set(ID, ok(card));
+      client.setQueryData(queryKeys.candidate(ID), card);
+    });
+  const scheduledAt = (
+    version: number,
+    startsAt = '2099-01-20T13:00:00.000Z',
+  ) =>
+    buildCard(ID, NAME, [
+      {
+        ...application(1, 'TL_INTERVIEW', 'V-0001'),
+        version,
+        canManageInterview: true,
+        interview: {
+          status: 'SCHEDULED',
+          scheduledAt: startsAt,
+          durationMinutes: 45,
+          meetUrl: LINK,
+          result: null,
+          completedAt: null,
+          recordedOnBehalf: false,
+          reschedule: null,
+        },
+      },
+      application(2, 'OFFER', 'V-0002'),
+    ]);
+
+  it('closes the interview message once a colleague moves the time', async () => {
+    cards.set(ID, ok(scheduledAt(3)));
+    mount({ requested: appId(1) });
+    await ready(NAME);
+    fireEvent.click(await toggle());
+    expect((await toggle()).getAttribute('aria-expanded')).toBe('true');
+    await show(scheduledAt(3));
+    expect((await toggle()).getAttribute('aria-expanded')).toBe('true');
+    await show(scheduledAt(4, '2099-01-21T13:00:00.000Z'));
+    expect((await toggle()).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('closes the screening message once a colleague schedules the interview', async () => {
+    await open({ requested: appId(1) });
+    lazyOpening.held = true;
+    const [start] = await screen.findAllByRole('button', {
+      name: messages.applications.pipeline.actions.start,
+    });
+    fireEvent.click(start!);
+    await waitFor(() => expect(lazyOpening.started).toBeTypeOf('function'));
+    act(() => lazyOpening.started!());
+    await refreshed();
+    expect((await toggle()).getAttribute('aria-expanded')).toBe('true');
+    await show(scheduledAt(3));
+    await waitFor(async () =>
+      expect((await toggle()).getAttribute('aria-expanded')).toBe('false'),
+    );
+  });
+
   it('stays closed when a refetch brings a screening started elsewhere', async () => {
     await open({ requested: appId(1) });
     await refreshed();

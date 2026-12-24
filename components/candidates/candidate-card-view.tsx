@@ -140,7 +140,8 @@ function CandidateCardBody({
   const [message, setMessage] = useState<{
     applicationId: string;
     change: CandidateMessageChange;
-    version: number;
+    version: number | null;
+    screening: string | null;
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const flagOpener = useRef<'former' | 'unflag'>('former');
@@ -235,8 +236,23 @@ function CandidateCardBody({
   }
   const requested = chosen ?? requestedApplication;
   const selected = selectApplication(visible, requested);
-  if (message && selected && selected.id !== message.applicationId)
-    setMessage(null);
+  if (message && selected) {
+    const screening =
+      selected.stage === 'IN_WORK' && selected.screeningAt
+        ? `${selected.screeningAt} ${selected.screeningMeetUrl}`
+        : null;
+    if (selected.id !== message.applicationId) setMessage(null);
+    else if (message.version !== null) {
+      if (selected.version > message.version) setMessage(null);
+    } else if (message.screening === null) {
+      if (screening) setMessage({ ...message, screening });
+      else if (selected.stage !== 'NEW') setMessage(null);
+    } else if (screening !== message.screening) setMessage(null);
+  }
+  const messageOpen =
+    message !== null &&
+    message.applicationId === selected?.id &&
+    (message.version === null || message.version === selected.version);
   if (
     closing &&
     data &&
@@ -398,7 +414,8 @@ function CandidateCardBody({
               setMessage({
                 applicationId: pipelining.applicationId,
                 change,
-                version,
+                version: version || null,
+                screening: null,
               })
             }
           />
@@ -527,19 +544,17 @@ function CandidateCardBody({
                 application={selected}
                 grants={grants}
                 telegram={data.contacts?.telegram}
-                messageOpen={
-                  message?.applicationId === selected.id &&
-                  selected.version >= message.version
-                }
+                messageOpen={messageOpen}
                 messageChange={message?.change}
                 onMessageToggle={() =>
-                  setMessage((value) =>
-                    value?.applicationId === selected.id
+                  setMessage(
+                    messageOpen
                       ? null
                       : {
                           applicationId: selected.id,
                           change: 'invite',
-                          version: 0,
+                          version: selected.version,
+                          screening: null,
                         },
                   )
                 }
