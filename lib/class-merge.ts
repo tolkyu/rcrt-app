@@ -341,6 +341,7 @@ const classGroups: Table['classGroups'] = {
     'cpu',
   ]),
   scale: prefixed('scale', ['none', is.isNumber, ...variableOrValue]),
+  rotate: prefixed('rotate', ['none', is.isNumber, ...variableOrValue]),
   ...scale(['translate-x', 'translate-y'], translate),
   accent: prefixed('accent', color),
   appearance: prefixed('appearance', ['none', 'auto']),

@@ -363,6 +363,32 @@ describe('Team Lead replacement and removal [D189]', () => {
       ]);
     });
   });
+  it('counts movable and passed applications for a caller who may set the Team Lead only', async () => {
+    await scenario(async (s) => {
+      const head = await s.as(roles().head);
+      for (const stage of [
+        'NEW',
+        'IN_WORK',
+        'SUBMITTED_TO_TL',
+        'OFFER',
+        'REJECTED',
+      ] as const)
+        await addApplication(s, stage);
+      await addApplication(s, 'IN_WORK', { deleted: true });
+      expect(
+        (await getVacancyDetail(head, world.v.assignedOpen))
+          .teamLeadApplications,
+      ).toEqual({ movable: 2, passed: 2 });
+      expect(
+        await getVacancyDetail(head, world.v.recruiterInitiated),
+      ).not.toHaveProperty('teamLeadApplications');
+      const recruiter = await s.as(roles().recruiter);
+      expect(
+        await getVacancyDetail(recruiter, world.v.assignedOpen),
+      ).not.toHaveProperty('teamLeadApplications');
+    });
+  });
+
   it('removes with only terminal/deleted history and preserves stale same-target no-op precedence', async () => {
     await scenario(async (s) => {
       const ctx = await s.as(roles().head);

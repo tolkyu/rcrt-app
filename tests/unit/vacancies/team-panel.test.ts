@@ -49,9 +49,27 @@ const TEAM_LEAD = `PUT /vacancies/${ID}/team-lead`;
 const deleteRecruiter = (version: number) =>
   `DELETE /vacancies/${ID}/recruiters/${OKSANA.id}?expectedVersion=${version}`;
 
-describe('Team Lead replacement and removal [D189]', () => {
-  const setup = async (response: () => Response) => {
-    const card = vacancy({ teamLead: OKSANA, canSetTeamLead: true });
+const changeName = t.changeTeamLeadLabel.replace('{number}', 'V-0005');
+const removeName = t.removeTeamLeadLabel.replace('{number}', 'V-0005');
+const changeBlockedThree =
+  'Не можна змінити тімліда: 3 кандидатури передано тімліду або далі. Спершу завершіть їх чи відмовте.';
+const removeBlockedFive =
+  'Не можна прибрати тімліда: у вакансії є 5 активних кандидатур. Спершу завершіть їх чи відмовте.';
+
+const withLead = (movable: number, passed: number) =>
+  vacancy({
+    teamLead: OKSANA,
+    canSetTeamLead: true,
+    teamLeadApplications: { movable, passed },
+  });
+
+const button = (name: string) => screen.getByRole('button', { name });
+
+describe('Team Lead replacement and removal [D189, VAC-08]', () => {
+  const setup = async (
+    routes: Parameters<typeof stubApi>[0] = {},
+    card = withLead(2, 0),
+  ) => {
     const api = stubApi({
       [`GET /verticals/${card.vertical.id}/team-leads`]: () =>
         json({
@@ -60,103 +78,227 @@ describe('Team Lead replacement and removal [D189]', () => {
             priority: null,
           })),
         }),
-      [TEAM_LEAD]: response,
+      ...routes,
     });
-    const view = mount(card);
-    await press(t.changeTeamLead);
+    return { api, ...mount(card) };
+  };
+  const openChange = async () => {
+    await press(changeName);
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByRole('radio', { name: DMYTRO.fullName });
-    return { api, dialog, ...view };
+    return dialog;
+  };
+  const confirmChange = (dialog: HTMLElement) =>
+    within(dialog).getByRole('button', {
+      name: t.teamLeadDialog.changeConfirm,
+    });
+  const saved = (teamLead: typeof DMYTRO | null) =>
+    json(
+      vacancy({
+        teamLead,
+        canSetTeamLead: true,
+        version: 2,
+        ...(teamLead && {
+          teamLeadApplications: { movable: 2, passed: 0 },
+        }),
+      }),
+    );
+  const scopeCaches = (
+    queryClient: ReturnType<typeof mount>['queryClient'],
+  ) => {
+    queryClient.setQueryData(queryKeys.candidatesAll(), { items: [] });
+    queryClient.setQueryData(queryKeys.candidate(OKSANA.id), {
+      id: OKSANA.id,
+    });
+    return () => [
+      queryClient.getQueryState(queryKeys.candidatesAll())?.isInvalidated,
+      queryClient.getQueryState(queryKeys.candidate(OKSANA.id))?.isInvalidated,
+    ];
   };
 
-  it.each([false, true])(
-    'saves replacement/removal once and invalidates candidate scope (%s)',
-    async (remove) => {
-      const { api, dialog, queryClient } = await setup(() =>
-        json(
-          vacancy({
-            teamLead: remove ? null : DMYTRO,
-            canSetTeamLead: true,
-            version: 2,
-          }),
-        ),
+  it('marks the current Team Lead, says how many move, saves once and returns to «Змінити»', async () => {
+    const { api, queryClient } = await setup({
+      [TEAM_LEAD]: () => saved(DMYTRO),
+    });
+    const invalidated = scopeCaches(queryClient);
+    const dialog = await openChange();
+    const current = within(dialog).getByRole('radio', {
+      name: new RegExp(OKSANA.fullName),
+    });
+    expect(current.getAttribute('aria-checked')).toBe('true');
+    expect(within(dialog).getByText(t.teamLeadDialog.current)).toBeTruthy();
+    expect(dialog.textContent).toContain(
+      '2 кандидатури на етапах «Новий» і «В роботі» буде передано новому тімліду.',
+    );
+    expect(within(dialog).queryByText(t.teamLeadDialog.noteChange)).toBeNull();
+    expect(within(dialog).getAllByRole('radio')).toHaveLength(2);
+    expect(confirmChange(dialog).getAttribute('aria-disabled')).toBe('true');
+    await userEvent.click(
+      within(dialog).getByRole('radio', { name: DMYTRO.fullName }),
+    );
+    await userEvent.dblClick(confirmChange(dialog));
+    await gone();
+    const puts = api.calls.filter((call) => call.method === 'PUT');
+    expect(puts).toHaveLength(1);
+    expect(puts[0]?.body).toEqual({
+      teamLeadId: DMYTRO.id,
+      expectedVersion: 1,
+    });
+    expect(invalidated()).toEqual([true, true]);
+    expect(toast.success).toHaveBeenCalledWith(
+      t.teamLeadDialog.saved,
+      expect.objectContaining({ description: `V-0005 · ${DMYTRO.fullName}` }),
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(button(changeName)),
+    );
+  });
+
+  it('hides the consequence when no application moves and returns focus on dismiss', async () => {
+    await setup({}, withLead(0, 0));
+    const dialog = await openChange();
+    expect(dialog.textContent).not.toContain('буде передано новому тімліду');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: t.teamLeadDialog.cancel }),
+    );
+    await gone();
+    expect(document.activeElement).toBe(button(changeName));
+  });
+
+  it('removes in its own dialog, sends null once and focuses «Призначити тімліда»', async () => {
+    const { api, queryClient } = await setup(
+      { [TEAM_LEAD]: () => saved(null) },
+      withLead(0, 0),
+    );
+    const invalidated = scopeCaches(queryClient);
+    await press(removeName);
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog.textContent).toContain(t.teamLeadDialog.removeTitle);
+    expect(dialog.textContent).toContain(t.teamLeadDialog.removeConsequence);
+    await userEvent.dblClick(
+      within(dialog).getByRole('button', { name: t.remove }),
+    );
+    await gone();
+    const puts = api.calls.filter((call) => call.method === 'PUT');
+    expect(puts).toHaveLength(1);
+    expect(puts[0]?.body).toEqual({ teamLeadId: null, expectedVersion: 1 });
+    expect(invalidated()).toEqual([true, true]);
+    expect(toast.success).toHaveBeenCalledWith(t.teamLeadDialog.removed, {
+      id: `team:${ID}`,
+    });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(button(t.setTeamLead)),
+    );
+  });
+
+  it('returns focus to «Прибрати» when the removal is dismissed', async () => {
+    await setup({}, withLead(0, 0));
+    await press(removeName);
+    const dialog = await screen.findByRole('alertdialog');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: t.teamLeadDialog.cancel }),
+    );
+    await gone();
+    expect(document.activeElement).toBe(button(removeName));
+  });
+
+  it.each([
+    ['nothing is active', 0, 0, false, false],
+    ['only early applications exist', 5, 0, false, true],
+    ['some were passed to a Team Lead', 2, 3, true, true],
+  ])(
+    'blocks by the counts when %s',
+    async (_, movable, passed, changeBlocked, removeBlocked) => {
+      const card = withLead(movable, passed);
+      await setup({}, card);
+      for (const [name, blocked] of [
+        [changeName, changeBlocked],
+        [removeName, removeBlocked],
+      ] as const)
+        expect(button(name).getAttribute('aria-disabled') === 'true').toBe(
+          blocked,
+        );
+      expect(screen.queryByText(changeBlockedThree) !== null).toBe(
+        changeBlocked,
       );
-      queryClient.setQueryData(queryKeys.candidatesAll(), { items: [] });
-      queryClient.setQueryData(queryKeys.candidate(OKSANA.id), {
-        id: OKSANA.id,
-      });
-      expect(
-        within(dialog)
-          .getByRole('radio', { name: OKSANA.fullName })
-          .getAttribute('aria-checked'),
-      ).toBe('true');
-      expect(
-        within(dialog)
-          .getByRole('button', { name: t.teamLeadDialog.save })
-          .getAttribute('aria-disabled'),
-      ).toBe('true');
-      await userEvent.click(
-        within(dialog).getByRole('radio', {
-          name: remove ? t.teamLeadDialog.removeOption : DMYTRO.fullName,
-        }),
+      expect(screen.queryByText(removeBlockedFive) !== null).toBe(
+        removeBlocked,
       );
-      await userEvent.dblClick(
-        within(dialog).getByRole('button', { name: t.teamLeadDialog.save }),
+      const link = screen.queryByRole('link', { name: t.showApplications });
+      expect(link?.getAttribute('href') ?? null).toBe(
+        changeBlocked
+          ? `/candidates/board?vertical=${card.vertical.id}&vacancy=${card.id}`
+          : null,
       );
-      await gone();
-      const puts = api.calls.filter((call) => call.method === 'PUT');
-      expect(puts).toHaveLength(1);
-      expect(puts[0]?.body).toEqual({
-        teamLeadId: remove ? null : DMYTRO.id,
-        expectedVersion: 1,
-      });
-      expect(
-        queryClient.getQueryState(queryKeys.candidatesAll())?.isInvalidated,
-      ).toBe(true);
-      expect(
-        queryClient.getQueryState(queryKeys.candidate(OKSANA.id))
-          ?.isInvalidated,
-      ).toBe(true);
-      expect(toast.success).toHaveBeenCalledWith(
-        remove ? t.teamLeadDialog.removed : t.teamLeadDialog.saved,
-        expect.anything(),
-      );
-      await waitFor(() =>
-        expect(document.activeElement).toBe(heading(t.teamLead)),
-      );
+      if (changeBlocked) {
+        await userEvent.click(button(changeName));
+        expect(screen.queryByRole('dialog')).toBeNull();
+      }
     },
   );
 
-  it.each([
-    ['TEAM_LEAD_CHANGE_BLOCKED', t.teamLeadDialog.changeBlocked, false],
-    ['TEAM_LEAD_REMOVE_BLOCKED', t.teamLeadDialog.removeBlocked, true],
-  ] as const)('keeps selection and explains %s', async (code, text, remove) => {
-    const { dialog } = await setup(() => problem(409, code));
+  it('retires the change dialog on 409 with the count of the refreshed card', async () => {
+    await setup({
+      [TEAM_LEAD]: () => problem(409, 'TEAM_LEAD_CHANGE_BLOCKED'),
+      [GET_CARD]: () => json(withLead(2, 3)),
+    });
+    const dialog = await openChange();
     await userEvent.click(
-      within(dialog).getByRole('radio', {
-        name: remove ? t.teamLeadDialog.removeOption : DMYTRO.fullName,
-      }),
+      within(dialog).getByRole('radio', { name: DMYTRO.fullName }),
     );
+    await userEvent.click(confirmChange(dialog));
+    expect((await within(dialog).findByRole('alert')).textContent).toContain(
+      changeBlockedThree,
+    );
+    expect(within(dialog).queryByRole('radio')).toBeNull();
+    expect(
+      within(dialog).queryByRole('button', {
+        name: t.teamLeadDialog.changeConfirm,
+      }),
+    ).toBeNull();
+    expect(
+      within(dialog).queryByRole('button', { name: t.teamLeadDialog.cancel }),
+    ).toBeNull();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(
+      screen
+        .getByRole('button', { name: changeName, hidden: true })
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
+  });
+
+  it('retires the removal on 409 and leaves only «Закрити»', async () => {
+    await setup(
+      {
+        [TEAM_LEAD]: () => problem(409, 'TEAM_LEAD_REMOVE_BLOCKED'),
+        [GET_CARD]: () => json(withLead(2, 3)),
+      },
+      withLead(0, 0),
+    );
+    await press(removeName);
+    const dialog = await screen.findByRole('alertdialog');
     await userEvent.click(
-      within(dialog).getByRole('button', { name: t.teamLeadDialog.save }),
+      within(dialog).getByRole('button', { name: t.remove }),
     );
     expect((await within(dialog).findByRole('alert')).textContent).toContain(
-      text,
+      removeBlockedFive,
     );
     expect(
       within(dialog)
-        .getByRole('radio', {
-          name: remove ? t.teamLeadDialog.removeOption : DMYTRO.fullName,
-        })
-        .getAttribute('aria-checked'),
-    ).toBe('true');
-    expect(toast.success).not.toHaveBeenCalled();
+        .getAllByRole('button')
+        .map((item) => item.textContent),
+    ).toEqual([messages.common.close]);
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: messages.common.close }),
+    );
+    await gone();
   });
 
   it('offers step-up for an existing Team Lead without granting the control', () => {
     stubApi({});
     mount(vacancy({ teamLead: OKSANA, needsMfa: true }));
     expect(screen.getByRole('button', { name: t.changeTeamLead })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: removeName })).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
@@ -781,7 +923,7 @@ describe('first Team Lead [STORY-VAC-03-2, D130-3]', () => {
 
   it('explains early application propagation, preselects nobody for first assignment and blocks until a choice', async () => {
     const { dialog } = await setup();
-    expect(within(dialog).getByText(t.teamLeadDialog.changeNote)).toBeTruthy();
+    expect(within(dialog).getByText(t.teamLeadDialog.noteChange)).toBeTruthy();
     for (const radio of within(dialog).getAllByRole('radio'))
       expect(radio.getAttribute('aria-checked')).toBe('false');
     expect(
