@@ -6,7 +6,7 @@
 
 - Claude coordinates and runs all lanes; Codex is stopped. Only Claude edits this file.
 - Merged: PR 90 to 111. PR 112 (calendar page) is in CI. Last migration on `main`: 0039, applied to the shared local stack.
-- Owner decisions: D200 to D204. Open question to the owner: two texts with the name of the Team Lead («Очікує рішення тімліда: {name}», «Ви фіксуєте рішення за тімліда ({name}). …»).
+- Owner decisions: D200 to D205. No open question to the owner except the company name for letters.
 
 **Part 3.1, closing.** One PR joins the three branches, then the owner gets one report with gallery and demo script.
 
