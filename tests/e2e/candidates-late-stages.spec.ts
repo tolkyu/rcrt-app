@@ -168,18 +168,30 @@ test.describe('Head Recruiter at the Team Lead interview [PIPE-05, PIPE-06]', ()
       copy.message.copied,
     );
     await checkAccessibility(page, info);
+    const handle = `@kandydat_${viewportOf(info)}`;
+    await withOwner(
+      (sql) => sql`
+        update app.candidate
+        set telegram = ${handle}, telegram_normalized = ${handle.slice(1)}
+        where id = ${seeded!.candidateId}`,
+    );
+    const telegramShown = () =>
+      expect(
+        notice(page).getByRole('link', { name: copy.message.openTelegram }),
+      ).toBeVisible();
     await capture(
       page,
       info,
       'head-recruiter',
       'cancellation-notice',
       seeded!,
-      undefined,
+      telegramShown,
       undefined,
       '314',
     );
 
     const clickCopy = (outcome: 'copied' | 'copyFailed') => async () => {
+      await telegramShown();
       if (outcome === 'copyFailed')
         await page.evaluate(() =>
           Object.defineProperty(navigator.clipboard, 'writeText', {
@@ -278,6 +290,15 @@ test.describe('Head Recruiter at the Team Lead interview [PIPE-05, PIPE-06]', ()
       seeded!,
       async () => {
         await expect(back).toBeVisible();
+        if (viewportOf(info) === 'mobile') {
+          await back.evaluate((element) =>
+            element.scrollIntoView({ block: 'center' }),
+          );
+          await expect(back).toBeInViewport();
+          await expect(
+            page.getByText(copy.error.moveBackClosed).first(),
+          ).toBeInViewport();
+        }
         if (viewportOf(info) === 'desktop') {
           await back.hover();
           await expect(
