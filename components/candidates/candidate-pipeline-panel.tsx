@@ -23,12 +23,17 @@ import type { PipelineMenuItem } from './candidate-pipeline-menu';
 const createMenu = () => lazy(() => import('./candidate-pipeline-menu'));
 const createUndo = () => lazy(() => import('./candidate-pipeline-undo'));
 const createBlocked = () => lazy(() => import('./candidate-pipeline-blocked'));
+const createLate = () => lazy(() => import('./candidate-pipeline-late'));
+const createNotice = () =>
+  lazy(() => import('./candidate-cancellation-notice'));
 const createScreening = () =>
   lazy(() => import('./candidate-pipeline-screening'));
 const Menu = createMenu();
 const QuickUndo = createUndo();
 const Blocked = createBlocked();
 const Screening = createScreening();
+const Late = createLate();
+const Notice = createNotice();
 
 function LazyPart<T>({
   initial,
@@ -167,7 +172,7 @@ const PIPELINE_STAGES: readonly Application['stage'][] = [
 const PANEL =
   'border-border bg-surface flex flex-col gap-3 rounded-xl border p-4';
 
-export function CandidatePipelinePanel({
+function PipelineActions({
   candidateId,
   application,
   grants,
@@ -181,6 +186,7 @@ export function CandidatePipelinePanel({
   onClose: (kind: CloseKind) => void;
 }) {
   const t = useTranslations('applications.pipeline');
+  const tStages = useTranslations('candidates.stages');
   const statusId = useId();
   const granted = (permission: string, scope?: string) =>
     grants.some(
@@ -200,6 +206,8 @@ export function CandidatePipelinePanel({
   const accept = hasAction(application, 'TL_ACCEPT');
   const decline = hasAction(application, 'TL_DECLINE');
   const moveBack = hasAction(application, 'MOVE_BACK');
+  const moveBackLabel =
+    moveBack && t('menu.moveBackTo', { stage: tStages(moveBack.to) });
   const canReject = application.canReject;
   const canWithdraw = application.canWithdraw;
   const ownAccept = accept?.onBehalf === false;
@@ -295,6 +303,35 @@ export function CandidatePipelinePanel({
       )}
     </LazyPart>
   );
+  if (application.stage === 'TL_INTERVIEW' || application.stage === 'POLYGRAPH')
+    return (
+      <LazyPart initial={Late} create={createLate}>
+        {(Part) => (
+          <Part
+            application={application}
+            screening={screening}
+            blocked={blocked}
+            menu={
+              moveBackLabel && (
+                <LazyPart initial={Menu} create={createMenu}>
+                  {(MenuPart) => (
+                    <MenuPart
+                      desktop={['moveBack']}
+                      phone={['moveBack']}
+                      label={t('actions.more')}
+                      title={t('actions.moreTitle')}
+                      moveBackLabel={moveBackLabel}
+                      onSelect={select}
+                    />
+                  )}
+                </LazyPart>
+              )
+            }
+            onClose={onClose}
+          />
+        )}
+      </LazyPart>
+    );
   if (!PIPELINE_STAGES.includes(application.stage) && !undoPanel)
     return (
       <>
@@ -377,6 +414,7 @@ export function CandidatePipelinePanel({
                 phone={phone}
                 label={t('actions.more')}
                 title={t('actions.moreTitle')}
+                moveBackLabel={moveBackLabel || undefined}
                 onSelect={select}
               />
             )}
@@ -389,5 +427,35 @@ export function CandidatePipelinePanel({
         </StickyActionBar>
       )}
     </div>
+  );
+}
+
+const CANCELLABLE: readonly Application['stage'][] = [
+  'SUBMITTED_TO_TL',
+  'REJECTED',
+  'WITHDRAWN',
+];
+
+export function CandidatePipelinePanel(
+  props: Parameters<typeof PipelineActions>[0],
+) {
+  const { candidateId, application, grants } = props;
+  const writer = grants.some(
+    (grant) =>
+      grant.permission === 'application.interview.manage' &&
+      (grant.verticalIds === null ||
+        grant.verticalIds.includes(application.verticalId ?? '')),
+  );
+  return (
+    <>
+      <PipelineActions {...props} />
+      {writer && CANCELLABLE.includes(application.stage) && (
+        <LazyPart initial={Notice} create={createNotice}>
+          {(Part) => (
+            <Part candidateId={candidateId} applicationId={application.id} />
+          )}
+        </LazyPart>
+      )}
+    </>
   );
 }

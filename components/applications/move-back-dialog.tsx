@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { reasonLength } from '@/lib/reason-length';
@@ -19,6 +20,19 @@ export default function MoveBackDialog({
   onDone,
 }: PipelineDialogProps) {
   const t = useTranslations('applications.pipeline.moveBack');
+  const tMenu = useTranslations('applications.pipeline.menu');
+  const tStages = useTranslations('candidates.stages');
+  const tHistory = useTranslations('candidates.history.events');
+  const router = useRouter();
+  const { stage } = application;
+  const target =
+    stage === 'TL_INTERVIEW'
+      ? 'SUBMITTED_TO_TL'
+      : stage === 'POLYGRAPH'
+        ? 'TL_INTERVIEW'
+        : null;
+  const label = target && tMenu('moveBackTo', { stage: tStages(target) });
+  const losesAccess = stage === 'POLYGRAPH' && !application.canWithdraw;
   const { pending, failure, submit } = usePipelineAction({
     kind: 'moveBack',
     candidateId: candidate.id,
@@ -28,17 +42,36 @@ export default function MoveBackDialog({
     retire,
     onDone: () => {
       onDone();
-      toast.success(t('done'));
+      toast.success(
+        target
+          ? tHistory('stageChanged', {
+              from: tStages(stage),
+              to: tStages(target),
+            })
+          : t('done'),
+      );
+      if (losesAccess) router.push('/candidates');
     },
   });
   return (
     <ConfirmDialog
       open
-      title={t('title')}
+      title={label ? t('titleTo', { action: label }) : t('title')}
       description={candidate.fullName}
       clampDescription
-      consequence={[t('consequenceStage'), t('consequenceDecision')]}
-      confirmLabel={t('confirm')}
+      consequence={
+        target
+          ? [
+              t(
+                stage === 'POLYGRAPH'
+                  ? 'consequenceResult'
+                  : 'consequenceInterview',
+              ),
+              ...(losesAccess ? [t('consequenceAccess')] : []),
+            ]
+          : [t('consequenceStage'), t('consequenceDecision')]
+      }
+      confirmLabel={label || t('confirm')}
       pending={pending}
       error={failure ? <PipelineError failure={failure} moveBack /> : null}
       reason={{

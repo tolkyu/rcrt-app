@@ -9,8 +9,10 @@ export const queryKeys = {
   mySessions: () => ['me', 'sessions'] as const,
   myMfa: () => ['me', 'mfa'] as const,
   myLoginHistory: () => ['me', 'login-history'] as const,
+  cancellationText: (candidateId: string, applicationId: string) =>
+    ['candidate', candidateId, 'cancellation-text', applicationId] as const,
   verticals: () => ['verticals'] as const,
-  rejectionReasons: (audience?: 'TEAM_LEAD') =>
+  rejectionReasons: (audience?: 'TEAM_LEAD' | 'HR') =>
     audience
       ? (['rejection-reasons', audience] as const)
       : (['rejection-reasons'] as const),

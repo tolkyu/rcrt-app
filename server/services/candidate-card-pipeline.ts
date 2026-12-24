@@ -15,11 +15,7 @@ import type { PipelinePermission } from '../domain/pipeline/transitions';
 import { logger } from '../observability/logger';
 import type { CardApplicationRow } from '../repositories/candidate-card-application';
 import { UNDO_POLICY } from './application-transition';
-import {
-  offersReject,
-  releasedActions,
-  releasedBlocked,
-} from './shared/pipeline-release';
+import { releasedActions, releasedBlocked } from './shared/pipeline-release';
 
 type Pipeline = Pick<
   CandidateCardApplication,
@@ -157,8 +153,7 @@ export function presentPipeline(
   const machine = machineOf(ctx, app);
   const actions = releasedActions(state, machine).flatMap(
     ({ action, to, onBehalf, undo }) =>
-      isCardAction(action) &&
-      (action !== 'REJECT' || offersReject(ctx.auth, app.stage))
+      isCardAction(action)
         ? [{ action, to, onBehalf, undoWindow: undo?.window ?? null }]
         : [],
   );

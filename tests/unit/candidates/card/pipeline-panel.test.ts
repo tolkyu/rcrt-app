@@ -5,6 +5,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
@@ -287,8 +288,10 @@ describe('SUBMITTED_TO_TL', () => {
   });
 });
 
-describe('other stages', () => {
-  it('keeps the plain close actions and no status block', () => {
+describe('interview and polygraph [PIPE-05, PIPE-06]', () => {
+  const close = messages.candidates.close;
+
+  it('offers reject and withdraw at the interview', async () => {
     mount(
       application({
         stage: 'TL_INTERVIEW',
@@ -296,11 +299,63 @@ describe('other stages', () => {
         canWithdraw: true,
       }),
     );
+    fireEvent.click(
+      await screen.findByRole('button', { name: close.withdraw }),
+    );
+    expect(onClose).toHaveBeenCalledWith('withdraw');
     expect(screen.queryByRole('status')).toBeNull();
-    expect(names()).toEqual([
-      messages.candidates.close.reject,
-      messages.candidates.close.withdraw,
-    ]);
+    expect(names()).toEqual([close.reject, close.withdraw]);
+  });
+
+  it('shows HR the passed interview and only the rejection', async () => {
+    mount(application({ stage: 'POLYGRAPH', canReject: true }));
+    expect((await screen.findByRole('status')).textContent).toBe(
+      `${copy.status.interviewPassed} · 01.11.2026`,
+    );
+    expect(names()).toEqual([close.reject]);
+  });
+
+  it('names the target stage in the move back menu', async () => {
+    mount(
+      application({
+        stage: 'POLYGRAPH',
+        actions: [action('MOVE_BACK', false, 'TL_INTERVIEW')],
+      }),
+    );
+    const [trigger] = await screen.findAllByRole('button', {
+      name: copy.actions.more,
+    });
+    await userEvent.click(trigger!);
+    await userEvent.click(
+      await screen.findByText(
+        copy.menu.moveBackTo.replace(
+          '{stage}',
+          messages.candidates.stages.TL_INTERVIEW,
+        ),
+      ),
+    );
+    expect(onPipeline).toHaveBeenCalledWith({
+      kind: 'moveBack',
+      onBehalf: false,
+    });
+  });
+
+  it('explains a move back which a closed vacancy refuses', async () => {
+    mount(
+      application({
+        stage: 'TL_INTERVIEW',
+        blocked: [{ action: 'MOVE_BACK', reason: 'VACANCY_CLOSED' }],
+      }),
+    );
+    expect(
+      (await screen.findByRole('button')).getAttribute('aria-disabled'),
+    ).toBe('true');
+    expect(screen.getByText(copy.error.moveBackClosed)).toBeTruthy();
+  });
+
+  it('renders nothing for a viewer without actions at the interview', () => {
+    mount(application({ stage: 'TL_INTERVIEW' }));
+    expect(screen.queryByRole('group')).toBeNull();
   });
 });
 
