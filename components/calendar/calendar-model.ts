@@ -83,13 +83,16 @@ export function calendarUrlSearch(url: CalendarUrl): string {
   return search.toString();
 }
 
-export function navigateCalendar(patch: CalendarUrl): void {
+export function navigateCalendar(
+  patch: CalendarUrl,
+  history: 'replaceState' | 'pushState' = 'replaceState',
+): void {
   const current = new URLSearchParams(window.location.search);
   const next = calendarUrlSearch({
     ...parseCalendarUrl((name) => current.get(name)),
     ...patch,
   });
-  window.history.replaceState(
+  window.history[history](
     null,
     '',
     next ? `?${next}` : window.location.pathname,

@@ -76,7 +76,6 @@ function clusterBlocks(
   return blocks;
 }
 
-/** Overlaps share the day width; in the week a fourth column collapses into `+n` so blocks stay readable. */
 export function layoutDay(
   day: string,
   events: readonly CalendarEventItem[],

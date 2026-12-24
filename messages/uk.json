@@ -2047,6 +2047,8 @@
     "day": "День",
     "list": "Список",
     "weekends": "Показати вихідні",
+    "views": "Календар",
+    "moreName": "+{count}, {day}",
     "filtersButton": "Фільтри",
     "filtersButtonCount": "Фільтри ({count})",
     "apply": "Застосувати",

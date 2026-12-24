@@ -5,7 +5,14 @@ import { ArrowLeftRight } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { PageHeader } from '@/components/shell/page-header';
 import { SectionError } from '@/components/states/section-error';
 import { Button } from '@/components/ui/button';
@@ -38,6 +45,7 @@ import {
   stripDays,
   verticalOptions,
   weekOf,
+  type CalendarFilters,
   type Option,
 } from './calendar-model';
 import {
@@ -83,6 +91,18 @@ const CalendarList = dynamic(
   { loading: () => <CalendarListSkeleton /> },
 );
 
+function useFilteredDays(
+  items: readonly CalendarEventItem[],
+  type: CalendarFilters['type'],
+  vertical: string | undefined,
+  participant: string | undefined,
+) {
+  return useMemo(
+    () => eventsByDay(filterEvents(items, { type, vertical, participant })),
+    [items, type, vertical, participant],
+  );
+}
+
 export function CalendarView({
   today,
   stamp,
@@ -119,13 +139,15 @@ export function CalendarView({
   }, [denied?.code, queryClient, router]);
 
   const items = useMemo(() => data?.items ?? [], [data]);
-  const participants = participantOptions(items);
+  const inPeriod = participantOptions(items);
   const verticalChoices = verticalOptions(verticals, items);
   const [remembered, setRemembered] = useState<Option | null>(null);
-  const present = participants.find((person) => person.id === url.participant);
+  const present = inPeriod.find((person) => person.id === url.participant);
   if (present && present.name !== remembered?.name) setRemembered(present);
-  if (!present && remembered && remembered.id === url.participant)
-    participants.push(remembered);
+  const participants =
+    !present && remembered && remembered.id === url.participant
+      ? [...inPeriod, remembered]
+      : inPeriod;
   const known = (options: readonly Option[], id: string | undefined) =>
     options.some((option) => option.id === id) ? id : undefined;
   const filters = {
@@ -133,7 +155,12 @@ export function CalendarView({
     vertical: known(verticalChoices, url.vertical),
     participant: known(participants, url.participant),
   };
-  const byDay = eventsByDay(filterEvents(items, filters));
+  const byDay = useFilteredDays(
+    items,
+    filters.type,
+    filters.vertical,
+    filters.participant,
+  );
 
   const { hydrated, mobile, wide } = useCalendarScreen();
   const auto = !url.view;
@@ -155,10 +182,14 @@ export function CalendarView({
   useEffect(() => clearDownload(), [url.event, week.from, clearDownload]);
   const active = items.find((item) => item.interviewId === url.event);
   usePanelFocus(active?.interviewId, url.event);
-  const open = (event: string) => navigateCalendar({ event });
+  const open = useCallback((event: string) => navigateCalendar({ event }), []);
+  const showDay = useCallback(
+    (date: string) => navigateCalendar({ view: 'day', date }, 'pushState'),
+    [],
+  );
   const goTo = (date: string | undefined) =>
     navigateCalendar({ date, event: undefined });
-  const close = () => navigateCalendar({ event: undefined });
+  const close = useCallback(() => navigateCalendar({ event: undefined }), []);
 
   const actionsOf = (event: CalendarEventItem): RowAction[] => [
     ...(event.meetUrl && canJoin(event, now)
@@ -231,7 +262,7 @@ export function CalendarView({
                 emptyText={filtered ? t('emptyFiltered') : emptyGrid}
                 onOpen={open}
                 onClose={close}
-                onShowDay={(date) => navigateCalendar({ view: 'day', date })}
+                onShowDay={showDay}
               />
             </LoadBoundary>
           </div>
@@ -271,7 +302,7 @@ export function CalendarView({
           <Button
             variant="outline"
             size="icon"
-            className="size-11 md:hidden"
+            className="-my-2 size-11 md:hidden"
             aria-label={t(other)}
             onClick={() => navigateCalendar({ view: other })}
           >
@@ -283,12 +314,11 @@ export function CalendarView({
         title={range.text}
         year={range.year}
         view={url.view ?? 'week'}
-        onView={(next) => navigateCalendar({ view: next })}
+        onView={(next) => navigateCalendar({ view: next, event: undefined })}
         weekends={
-          view === 'week'
+          view === 'week' && !forcedWeekends
             ? {
                 checked: weekends,
-                forced: forcedWeekends,
                 className: only('max-md:hidden'),
                 onChange: (on) =>
                   navigateCalendar({ weekends: on ? '1' : undefined }),

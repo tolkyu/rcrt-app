@@ -614,9 +614,8 @@ describe('week, day and docked panel [D64]', () => {
   it('never hides a weekend which has events', async () => {
     show({ data: events(saturday), search: '?view=week' });
     await screen.findByRole('button', { name: /Ірина Мельник/ });
-    const box = screen.getByRole('checkbox', { name: t.weekends });
-    expect(box.getAttribute('aria-checked')).toBe('true');
-    expect((box as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('checkbox', { name: t.weekends })).toBeNull();
+    expect(screen.getAllByRole('list')).toHaveLength(7);
   });
 
   it('steps by one day in the day view and switches the view', async () => {
@@ -643,5 +642,31 @@ describe('week, day and docked panel [D64]', () => {
     expect(params().get('event')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(open));
     expect(screen.getByText(t.panel.empty)).toBeTruthy();
+  });
+
+  it('drops the open event on a view change so no sheet covers the list', async () => {
+    wide();
+    show({
+      data: events(calendarEvent()),
+      search: `?view=week&event=${IDS.interview}`,
+    });
+    await screen.findByRole('region', { name: t.panel.title });
+    await userEvent.click(screen.getByRole('radio', { name: t.list }));
+    expect(params().get('event')).toBeNull();
+    await loaded();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('adds a history entry for the jump to a crowded day', async () => {
+    const push = vi.spyOn(window.history, 'pushState');
+    const crowd = ['1', '2', '3', '4'].map((id) =>
+      calendarEvent({ interviewId: id, candidateName: `Кандидат ${id}` }),
+    );
+    show({ data: events(...crowd), search: '?view=week' });
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^\+2, Середа/ }),
+    );
+    expect(push).toHaveBeenCalledOnce();
+    expect(String(push.mock.calls[0]![2])).toContain('view=day');
   });
 });

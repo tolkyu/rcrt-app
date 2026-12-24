@@ -33,7 +33,7 @@ function show(props: Partial<ComponentProps<typeof CalendarGrid>> = {}) {
     onClose: vi.fn(),
     onShowDay: vi.fn(),
   };
-  render(
+  const tree = (next: Partial<ComponentProps<typeof CalendarGrid>>) =>
     createElement(NextIntlClientProvider, {
       locale: 'uk',
       timeZone: 'Europe/Kyiv',
@@ -50,10 +50,15 @@ function show(props: Partial<ComponentProps<typeof CalendarGrid>> = {}) {
         emptyText: t.emptyWeek,
         ...handlers,
         ...props,
+        ...next,
       }),
-    }),
-  );
-  return handlers;
+    });
+  const { rerender } = render(tree({}));
+  return {
+    ...handlers,
+    update: (next: Partial<ComponentProps<typeof CalendarGrid>>) =>
+      rerender(tree(next)),
+  };
 }
 const block = (name: RegExp) => screen.getByRole('button', { name });
 
@@ -120,5 +125,44 @@ describe('hour grid [D64]', () => {
     show({ byDay: new Map() });
     expect(screen.getByText(t.emptyWeek)).toBeTruthy();
     expect(screen.getAllByRole('list')).toHaveLength(2);
+  });
+
+  it('keeps the visible hour when the grid grows and resets it for another day', () => {
+    const grid = show();
+    const scroller = screen.getAllByRole('list')[0]!.closest('.overflow-auto')!;
+    Object.defineProperty(scroller, 'scrollTop', {
+      value: 120,
+      writable: true,
+    });
+    const early = calendarEvent({
+      interviewId: IDS.head,
+      startsAt: '2026-11-18T04:00:00.000Z',
+    });
+    grid.update({ byDay: eventsByDay([...EVENTS, early]) });
+    expect(scroller.scrollTop).toBe(240);
+    grid.update({
+      byDay: eventsByDay([...EVENTS, early]),
+      focusDay: DAYS[1]!,
+    });
+    expect(scroller.scrollTop).toBe(120);
+  });
+
+  it('writes the state of a one hour block, so completed differs from no-show', () => {
+    show({
+      byDay: eventsByDay([
+        calendarEvent({ status: 'COMPLETED' }),
+        calendarEvent({
+          interviewId: IDS.second,
+          candidateName: 'Ірина Мельник',
+          status: 'NO_SHOW_CANDIDATE',
+          startsAt: '2026-11-18T12:00:00.000Z',
+        }),
+      ]),
+    });
+    const visible = (name: RegExp) =>
+      block(name).querySelector('span[aria-hidden]:not([class*="absolute"])')!
+        .textContent;
+    expect(visible(/Дмитро/)).toContain(t.state.completed);
+    expect(visible(/Ірина/)).toContain(t.state.noShowCandidate);
   });
 });

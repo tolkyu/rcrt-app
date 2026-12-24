@@ -169,7 +169,7 @@ for (const [role, email] of [
         await openList(page, GRID);
         await expect(
           page.getByRole('checkbox', { name: t.weekends }),
-        ).toBeDisabled();
+        ).toHaveCount(0);
       });
     });
 

@@ -1,7 +1,15 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  memo,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import { kyivDate } from '@/lib/kyiv-date';
 import type { CalendarEventItem } from '@/lib/schemas/calendar';
 import { cn } from '@/lib/utils';
@@ -59,6 +67,7 @@ function BlockText({
           {clockTime(event.startsAt)}
         </span>
         {height >= 45 && <span className={line}>{event.candidateName}</span>}
+        {height >= 60 && stateText && <span className={line}>{stateText}</span>}
       </>
     );
   if (height < 45)
@@ -105,11 +114,128 @@ function BlockText({
         </span>
       )}
       <span className={line}>{event.candidateName}</span>
-      {height >= 72 && <span className={line}>{event.vacancy.title}</span>}
-      {height >= 96 && stateText && <span className={line}>{stateText}</span>}
+      {height >= 72 && (height >= 96 || !stateText) && (
+        <span className={line}>{event.vacancy.title}</span>
+      )}
+      {height >= 60 && stateText && <span className={line}>{stateText}</span>}
     </>
   );
 }
+
+const GridItem = memo(function GridItem({
+  block,
+  day,
+  first,
+  single,
+  dialog,
+  tabStop,
+  open,
+  onFocus,
+  onKeyDown,
+  onOpen,
+  onShowDay,
+}: {
+  block: GridBlock;
+  day: string;
+  first: number;
+  single: boolean;
+  dialog: boolean;
+  tabStop: boolean;
+  open: boolean;
+  onFocus: (id: string) => void;
+  onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
+  onOpen: (interviewId: string) => void;
+  onShowDay: (day: string) => void;
+}) {
+  const t = useTranslations('calendar');
+  const { event } = block;
+  const common = {
+    type: 'button' as const,
+    'data-block': block.id,
+    tabIndex: tabStop ? 0 : -1,
+    onFocus: () => onFocus(block.id),
+    onKeyDown,
+  };
+  const box =
+    'flex size-full min-h-6 [scroll-margin:3rem_0_0_4rem] flex-col items-start justify-start overflow-hidden rounded-md text-left text-xs leading-4 pointer-coarse:min-h-11';
+  const more = `+${block.hidden}`;
+  if (!event)
+    return (
+      <li className="absolute p-px" style={position(block, first)}>
+        <button
+          {...common}
+          aria-label={t('moreName', {
+            count: block.hidden!,
+            day: dayTitle(day),
+          })}
+          className={cn(
+            box,
+            'border-border bg-surface-muted text-link items-center border pt-1 text-sm font-semibold',
+          )}
+          onClick={() => onShowDay(day)}
+        >
+          {more}
+        </button>
+      </li>
+    );
+  const style = KIND_STYLE[event.kind];
+  const state = eventState(event);
+  const muted = isMuted(state);
+  const narrow = !single && block.columns > 2;
+  const name = [
+    dayTitle(day),
+    timeRange(event.startsAt, endsAt(event)),
+    t(`kindFull.${event.kind}`),
+    event.candidateName,
+    state && t(`state.${state}`),
+  ]
+    .filter(Boolean)
+    .join(', ');
+  return (
+    <li className="absolute p-px" style={position(block, first)}>
+      <button
+        {...common}
+        data-calendar-event={event.interviewId}
+        data-muted={muted || undefined}
+        aria-current={open || undefined}
+        aria-haspopup={dialog ? 'dialog' : undefined}
+        title={event.candidateName}
+        className={cn(
+          box,
+          'relative py-0.5',
+          narrow ? 'pl-2' : 'pr-1 pl-2.5',
+          state === 'pending' && 'pr-4',
+          muted ? 'bg-surface-subtle text-muted-foreground' : style.tile,
+          open && 'ring-brand ring-2',
+        )}
+        onClick={() => onOpen(event.interviewId)}
+      >
+        <span className="sr-only">{name}</span>
+        <span
+          aria-hidden="true"
+          className={cn(
+            'absolute inset-y-1 left-1 w-[3px] rounded-full',
+            style.accent,
+          )}
+        />
+        <span aria-hidden="true" className="w-full min-w-0">
+          <BlockText
+            event={event}
+            height={block.end - block.top}
+            wide={single}
+            narrow={narrow}
+          />
+        </span>
+        {state === 'pending' && (
+          <span
+            aria-hidden="true"
+            className="bg-error absolute top-1 right-1 size-2 rounded-full"
+          />
+        )}
+      </button>
+    </li>
+  );
+});
 
 export function CalendarGrid({
   days,
@@ -138,11 +264,15 @@ export function CalendarGrid({
   onClose: () => void;
   onShowDay: (day: string) => void;
 }) {
-  const t = useTranslations('calendar');
   const scroller = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState<string>();
-  const columns = days.map((day) =>
-    layoutDay(day, byDay.get(day) ?? [], !single),
+  const period = days.join();
+  const columns = useMemo(
+    () =>
+      period
+        .split(',')
+        .map((day) => layoutDay(day, byDay.get(day) ?? [], !single)),
+    [period, byDay, single],
   );
   const { first, last } = gridHours(columns);
   const hours = Array.from({ length: last - first }, (_, i) => first + i);
@@ -166,10 +296,17 @@ export function CalendarGrid({
     clock >= 0 &&
     clock <= height &&
     days.includes(kyivDate(new Date(now!)));
-  const period = days.join();
+  const view = `${period}|${focusDay}`;
+  const shown = useRef<{ view: string; first: number }>(null);
   useLayoutEffect(() => {
     const node = scroller.current;
     if (!node) return;
+    const last = shown.current;
+    shown.current = { view, first };
+    if (last?.view === view) {
+      node.scrollTop += (last.first - first) * 60;
+      return;
+    }
     node.scrollTop = (FIRST_HOUR - first) * 60;
     const header = node.querySelector<HTMLElement>(`[data-day="${focusDay}"]`);
     node.scrollLeft = 0;
@@ -177,24 +314,27 @@ export function CalendarGrid({
       node.scrollLeft =
         header.offsetLeft -
         header.parentElement!.firstElementChild!.clientWidth;
-  }, [period, first, focusDay]);
+  }, [view, first, focusDay]);
   const covered = (hour: number) =>
     nowShown &&
     clock! > (hour - first) * 60 - 10 &&
     clock! < (hour - first) * 60 + 26;
 
-  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === 'Escape' && openId) return onClose();
-    const id = event.currentTarget.dataset.block;
-    if (!id || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (!/^(Arrow(Up|Down|Left|Right)|Home|End)$/.test(event.key)) return;
-    event.preventDefault();
-    const next = nextBlockId(columns, id, event.key);
-    if (next)
-      scroller.current
-        ?.querySelector<HTMLElement>(`[data-block="${next}"]`)
-        ?.focus();
-  };
+  const onKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLButtonElement>) => {
+      if (event.key === 'Escape' && openId) return onClose();
+      const id = event.currentTarget.dataset.block;
+      if (!id || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (!/^(Arrow(Up|Down|Left|Right)|Home|End)$/.test(event.key)) return;
+      event.preventDefault();
+      const next = nextBlockId(columns, id, event.key);
+      if (next)
+        scroller.current
+          ?.querySelector<HTMLElement>(`[data-block="${next}"]`)
+          ?.focus();
+    },
+    [columns, openId, onClose],
+  );
 
   return (
     <div className="relative mb-4">
@@ -278,101 +418,22 @@ export function CalendarGrid({
                 />
               )}
               <ul aria-label={dayTitle(day)}>
-                {columns[index]!.map((block) => {
-                  const { event } = block;
-                  const common = {
-                    type: 'button' as const,
-                    'data-block': block.id,
-                    tabIndex: block.id === tabStop ? 0 : -1,
-                    onFocus: () => setFocused(block.id),
-                    onKeyDown,
-                  };
-                  const box =
-                    'flex size-full min-h-6 [scroll-margin:3rem_0_0_4rem] flex-col items-start justify-start overflow-hidden rounded-md text-left text-xs leading-4 pointer-coarse:min-h-11';
-                  const more = `+${block.hidden}`;
-                  if (!event)
-                    return (
-                      <li
-                        key={block.id}
-                        className="absolute p-px"
-                        style={position(block, first)}
-                      >
-                        <button
-                          {...common}
-                          aria-label={`${more}, ${dayTitle(day)}`}
-                          className={cn(
-                            box,
-                            'border-border bg-surface-muted text-link items-center border pt-1 text-sm font-semibold',
-                          )}
-                          onClick={() => onShowDay(day)}
-                        >
-                          {more}
-                        </button>
-                      </li>
-                    );
-                  const style = KIND_STYLE[event.kind];
-                  const state = eventState(event);
-                  const muted = isMuted(state);
-                  const open = event.interviewId === openId;
-                  const name = [
-                    dayTitle(day),
-                    timeRange(event.startsAt, endsAt(event)),
-                    t(`kindFull.${event.kind}`),
-                    event.candidateName,
-                    state && t(`state.${state}`),
-                  ]
-                    .filter(Boolean)
-                    .join(', ');
-                  return (
-                    <li
-                      key={block.id}
-                      className="absolute p-px"
-                      style={position(block, first)}
-                    >
-                      <button
-                        {...common}
-                        data-calendar-event={event.interviewId}
-                        data-muted={muted || undefined}
-                        aria-current={open || undefined}
-                        aria-haspopup={dialog ? 'dialog' : undefined}
-                        title={event.candidateName}
-                        className={cn(
-                          box,
-                          'relative py-0.5',
-                          !single && block.columns > 2 ? 'pl-2' : 'pr-1 pl-2.5',
-                          muted
-                            ? 'bg-surface-subtle text-muted-foreground'
-                            : style.tile,
-                          open && 'ring-brand ring-2',
-                        )}
-                        onClick={() => onOpen(event.interviewId)}
-                      >
-                        <span className="sr-only">{name}</span>
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            'absolute inset-y-1 left-1 w-[3px] rounded-full',
-                            style.accent,
-                          )}
-                        />
-                        <span aria-hidden="true" className="w-full min-w-0">
-                          <BlockText
-                            event={event}
-                            height={block.end - block.top}
-                            wide={single}
-                            narrow={!single && block.columns > 2}
-                          />
-                        </span>
-                        {state === 'pending' && (
-                          <span
-                            aria-hidden="true"
-                            className="bg-error absolute top-1 right-1 size-2 rounded-full"
-                          />
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
+                {columns[index]!.map((block) => (
+                  <GridItem
+                    key={block.id}
+                    block={block}
+                    day={day}
+                    first={first}
+                    single={single}
+                    dialog={dialog}
+                    tabStop={block.id === tabStop}
+                    open={block.event?.interviewId === openId}
+                    onFocus={setFocused}
+                    onKeyDown={onKeyDown}
+                    onOpen={onOpen}
+                    onShowDay={onShowDay}
+                  />
+                ))}
               </ul>
             </div>
           ))}

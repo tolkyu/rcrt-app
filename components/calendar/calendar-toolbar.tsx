@@ -24,7 +24,6 @@ export function CalendarToolbar({
   weekends:
     | {
         checked: boolean;
-        forced: boolean;
         className: string | undefined;
         onChange: (checked: boolean) => void;
       }
@@ -64,7 +63,7 @@ export function CalendarToolbar({
         <span className="max-md:sr-only"> {year}</span>
       </p>
       <SegmentedControl
-        aria-label={t('title')}
+        aria-label={t('views')}
         className="ml-auto w-72 max-md:hidden"
         value={view}
         options={CALENDAR_VIEWS.map((value) => ({ value, label: t(value) }))}
@@ -79,7 +78,6 @@ export function CalendarToolbar({
         >
           <Checkbox
             checked={weekends.checked}
-            disabled={weekends.forced}
             onCheckedChange={weekends.onChange}
           />
           {t('weekends')}

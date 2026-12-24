@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import type { CalendarEventItem } from '@/lib/schemas/calendar';
 import { useMobile } from '@/lib/use-mobile';
+import { cn } from '@/lib/utils';
 import { dayTitle, timeRange } from './calendar-format';
 import { candidateHref, canJoin, endsAt, eventState } from './calendar-model';
 import { CalendarStateBadge } from './calendar-state-badge';
@@ -38,12 +39,14 @@ function CalendarEventDetails({
   busy,
   failed,
   onDownload,
-}: DetailsProps) {
+  docked,
+}: DetailsProps & { docked?: boolean }) {
   const t = useTranslations('calendar');
   const tCommon = useTranslations('common');
   const tFormat = useTranslations('vacancies.workFormat');
   const { meetUrl, vacancy } = event;
   const actionClass = 'h-12 w-full md:h-11';
+  const paired = cn(actionClass, docked && 'px-2');
   return (
     <>
       <div>
@@ -115,11 +118,15 @@ function CalendarEventDetails({
         </Section>
       )}
       <div
-        data-panel-actions=""
-        className="bg-surface sticky bottom-0 mt-auto flex shrink-0 flex-col gap-2 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+        className={cn(
+          'bg-surface sticky bottom-0 mt-auto shrink-0 gap-2 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]',
+          docked
+            ? 'grid grid-cols-2 before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4 before:[background:linear-gradient(to_top,var(--color-surface),transparent)]'
+            : 'flex flex-col',
+        )}
       >
         {meetUrl && canJoin(event, now) && (
-          <Button asChild className={actionClass}>
+          <Button asChild className={cn(actionClass, docked && 'col-span-2')}>
             <a href={meetUrl} target="_blank" rel="noopener noreferrer">
               {t('panel.join')}
               <ExternalLink aria-hidden="true" />
@@ -128,18 +135,18 @@ function CalendarEventDetails({
         )}
         <Button
           variant="outline"
-          className={actionClass}
+          className={paired}
           aria-busy={busy || undefined}
           onClick={onDownload}
         >
           {t('panel.addToCalendar')}
         </Button>
         {failed && (
-          <p role="alert" className="text-error-text text-sm">
+          <p role="alert" className="text-error-text col-span-full text-sm">
             {t('downloadFailed')}
           </p>
         )}
-        <Button asChild variant="outline" className={actionClass}>
+        <Button asChild variant="outline" className={paired}>
           <Link href={candidateHref(event)} prefetch={false}>
             {t('panel.openCard')}
           </Link>
@@ -205,7 +212,7 @@ export function CalendarDockedPanel({
     <section
       ref={region}
       aria-labelledby="calendar-panel-title"
-      className="[&_[data-panel-actions]]:border-border flex min-h-full flex-col gap-3 px-5 pt-3 [&_[data-panel-actions]]:border-t"
+      className="flex min-h-full flex-col gap-3 px-5 pt-3"
     >
       <div className="flex items-center justify-between gap-2">
         <h2
@@ -226,7 +233,7 @@ export function CalendarDockedPanel({
           <X aria-hidden="true" />
         </Button>
       </div>
-      <CalendarEventDetails {...details} />
+      <CalendarEventDetails {...details} docked />
     </section>
   );
 }
