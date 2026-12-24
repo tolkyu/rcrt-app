@@ -702,7 +702,7 @@ describe('interview changes once released [PIPE-04, RESCH-04, RESCH-05]', () => 
     });
   });
 
-  it('addresses the scheduled interview to the Team Lead, not to an actor who is that Team Lead', async () => {
+  it('addresses a scheduled interview to the Team Lead on the stage change only [D93, ADR-025 §9]', async () => {
     await fixture.run(async (args) => {
       const s = await closeScenario(args, { stage: 'SUBMITTED_TO_TL' });
       await scheduleTlInterview(
@@ -716,12 +716,16 @@ describe('interview changes once released [PIPE-04, RESCH-04, RESCH-05]', () => 
         },
         randomUUID(),
       );
-      const scheduled = (await eventsOf(args, s.application.id)).find(
-        (event) => event.type === 'interview.scheduled',
-      );
-      expect(scheduled!.payload).toMatchObject({
-        recipientUserIds: [s.teamLead.id],
-      });
+      const events = await eventsOf(args, s.application.id);
+      expect(
+        events.map((event) => [
+          event.type,
+          (event.payload as { recipientUserIds?: string[] }).recipientUserIds,
+        ]),
+      ).toEqual([
+        ['application.stage_changed', [s.teamLead.id]],
+        ['interview.scheduled', undefined],
+      ]);
     });
   });
 });

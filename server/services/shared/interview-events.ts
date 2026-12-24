@@ -11,6 +11,7 @@ export type InterviewWrite =
       readonly kind: (typeof INTERVIEW_KINDS)[number];
       readonly interviewId: string;
       readonly scheduledAt: Date;
+      readonly afterNoShow?: true;
     }
   | {
       readonly type: 'updated';
@@ -68,7 +69,7 @@ export async function recordInterviewWrite(
               kind,
               interviewId,
               scheduledAt: write.scheduledAt.toISOString(),
-              ...(await teamLead()),
+              ...(write.afterNoShow ? await teamLead() : {}),
             },
     });
     return;

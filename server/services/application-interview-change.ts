@@ -190,6 +190,7 @@ export const updateTlInterview = (
         kind: 'TL_INTERVIEW',
         interviewId,
         scheduledAt,
+        afterNoShow: true,
       });
     },
   });
