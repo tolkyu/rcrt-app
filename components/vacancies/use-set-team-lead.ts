@@ -46,12 +46,12 @@ export function useSetTeamLead(
         toast.success(
           t(teamLead ? (vacancy.teamLead ? 'saved' : 'done') : 'removed'),
           {
-            description: teamLead
-              ? t('doneDescription', {
-                  number: vacancy.number,
-                  name: teamLead.fullName,
-                })
-              : t('removedDescription', { number: vacancy.number }),
+            ...(teamLead && {
+              description: t('doneDescription', {
+                number: vacancy.number,
+                name: teamLead.fullName,
+              }),
+            }),
             id,
           },
         );
@@ -62,7 +62,6 @@ export function useSetTeamLead(
       return 'closed';
     }
     if (outcome.failure === 'stale') catchUp();
-    // An ineligible pick means the Team Lead list is out of date; the dialog shows the fresh one without the pick.
     if (outcome.failure === 'invalid')
       void queryClient.invalidateQueries({
         queryKey: teamLeadKeys.assignable(vacancy.vertical.id),

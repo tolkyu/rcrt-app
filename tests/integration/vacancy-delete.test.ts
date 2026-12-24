@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { asc, eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   vacancyDeletedSchema,
   vacancyDetailSchema,
@@ -12,6 +12,7 @@ import {
   vacancyDeletePreviewSchema,
 } from '../../lib/schemas/vacancy-delete';
 import * as schema from '../../server/db/schema';
+import * as addresseeRepository from '../../server/repositories/event-addressees';
 import { createRouteFactory } from '../../server/http/define-route';
 import { createApiRegistry } from '../../server/http/openapi';
 import { recountStageCounts } from '../../server/repositories/vacancy-stage-count';
@@ -333,6 +334,41 @@ describe('POST /api/v1/vacancies/{id}/delete over HTTP [STORY-ARCH-03-1, ARCH-03
         to: 'REJECTED',
         reasonCode: 'VACANCY_DELETED',
       });
+    });
+  });
+
+  it('resolves the owners of all rejected applications with one addressee query', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args);
+      const [first, second] = [s.apps[0]!, s.apps[1]!];
+      await args.ctx.db
+        .update(schema.application)
+        .set({ ownerId: s.colleague.id })
+        .where(eq(schema.application.id, second.id));
+      await args.ctx.db
+        .update(schema.appUser)
+        .set({ activatedAt: args.ctx.clock.now() });
+      const api = routes(args, s.head.identity);
+      const lookup = vi.spyOn(addresseeRepository, 'listActiveInVertical');
+      const response = await api.remove(s.vacancyId, {
+        expectedVersion: 1,
+        applications: [first, second].map((app) =>
+          entry(app, { action: 'REJECT', reasonCode: 'SALARY_MISMATCH' }),
+        ),
+      });
+      expect(response.status).toBe(200);
+      expect(lookup).toHaveBeenCalledTimes(1);
+      lookup.mockRestore();
+      for (const [app, ownerId] of [
+        [first, args.user.id],
+        [second, s.colleague.id],
+      ] as const) {
+        const [event] = await args.ctx.db
+          .select()
+          .from(schema.entityEvent)
+          .where(eq(schema.entityEvent.applicationId, app.id));
+        expect(event!.payload).toMatchObject({ recipientUserIds: [ownerId] });
+      }
     });
   });
 

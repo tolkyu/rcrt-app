@@ -137,6 +137,7 @@ export default function CandidateCloseShell({ onRetired, ...props }: Props) {
         title={t(props.kind === 'reject' ? 'rejectTitle' : 'withdrawTitle')}
         error={t(`error.${failure}`)}
         confirmLabel={common('close')}
+        retired
         onConfirm={props.onClose}
         onOpenChange={(open) => {
           if (!open) props.onClose();

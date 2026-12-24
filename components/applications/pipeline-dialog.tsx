@@ -75,6 +75,7 @@ export default function PipelineDialog({
           />
         }
         confirmLabel={common('close')}
+        retired
         onConfirm={rest.onClose}
         onOpenChange={(open) => {
           if (!open) rest.onClose();

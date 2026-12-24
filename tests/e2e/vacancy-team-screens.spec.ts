@@ -37,6 +37,7 @@ import {
   openCard,
   statusOf,
   subheading,
+  teamLeadLabel,
   teamSection,
   ts,
   tt,
@@ -60,6 +61,8 @@ const reasonBox = (page: Page) =>
   page.getByRole('textbox', {
     name: new RegExp(`^${ts.cancelDialog.reasonLabel}`),
   });
+
+const SHOWN = { number: 'V-0012' };
 
 const setTheme = (page: Page, theme: 'light' | 'dark') =>
   page.context().addCookies([{ name: 'theme', value: theme, url: E2E_ORIGIN }]);
@@ -253,7 +256,9 @@ test.describe('Team Lead changes of the Head Recruiter [D189, SHOT-01..03, D125]
     );
     await setTheme(page, 'light');
     await openCard(page, assigned);
-    await expect(button(teamSection(page), tt.changeTeamLead)).toBeVisible();
+    await expect(
+      button(teamSection(page), teamLeadLabel(tt.changeTeamLeadLabel, SHOWN)),
+    ).toBeVisible();
     await snap(
       page,
       info,
@@ -266,17 +271,15 @@ test.describe('Team Lead changes of the Head Recruiter [D189, SHOT-01..03, D125]
       : (['light', 'dark'] as const)) {
       await setTheme(page, theme);
       await openCard(page, assigned);
-      await button(teamSection(page), tt.changeTeamLead).click();
+      await button(
+        teamSection(page),
+        teamLeadLabel(tt.changeTeamLeadLabel, SHOWN),
+      ).click();
       const picker = dialogNamed(page, tt.teamLeadDialog.changeTitle);
       await expect(
         picker.getByRole('radio', { name: /Василь Мороз/ }),
       ).toBeChecked();
-      await expect(
-        picker.getByRole('radio', {
-          name: tt.teamLeadDialog.removeOption,
-          exact: true,
-        }),
-      ).toBeVisible();
+      await expect(picker.getByText(tt.teamLeadDialog.current)).toBeVisible();
       await snap(
         page,
         info,
@@ -285,12 +288,26 @@ test.describe('Team Lead changes of the Head Recruiter [D189, SHOT-01..03, D125]
         'phase-3',
       );
     }
-    const picker = dialogNamed(page, tt.teamLeadDialog.changeTitle);
-    await picker
-      .getByRole('radio', { name: tt.teamLeadDialog.removeOption, exact: true })
-      .check();
-    await button(picker, tt.teamLeadDialog.save).click();
-    await expect(picker).toHaveCount(0);
+    for (const theme of ['light', 'dark'] as const) {
+      await setTheme(page, theme);
+      await openCard(page, assigned);
+      await button(
+        teamSection(page),
+        teamLeadLabel(tt.removeTeamLeadLabel, SHOWN),
+      ).click();
+      await expect(page.getByRole('alertdialog')).toBeVisible();
+      await snap(
+        page,
+        info,
+        '119-head-recruiter-vacancy-team-remove-dialog',
+        theme,
+        'phase-3',
+      );
+      if (theme === 'light') await page.keyboard.press('Escape');
+    }
+    const removal = page.getByRole('alertdialog');
+    await button(removal, tt.remove).click();
+    await expect(removal).toHaveCount(0);
     await setTheme(page, 'light');
     await openCard(page, assigned);
     await expect(
@@ -394,7 +411,7 @@ test.describe('team dialogs of the Head Recruiter [STORY-VAC-03-1, STORY-VAC-03-
     await openCard(page, free);
     await button(teamSection(page), tt.setTeamLead).click();
     const picker = dialogNamed(page, tt.teamLeadDialog.title);
-    await expect(picker).toContainText(tt.teamLeadDialog.changeNote);
+    await expect(picker).toContainText(tt.teamLeadDialog.noteChange);
     await picker.getByRole('radio', { name: /Василь Мороз/ }).check();
     await snap(
       page,

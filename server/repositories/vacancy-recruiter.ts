@@ -1,10 +1,9 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { DbExecutor } from '../db';
 import { appUser, userRole, vacancyRecruiter } from '../db/schema';
 import { eligibleRecruiterSql } from './recruiter-eligibility';
 
-/** Read under the vacancy lock: the lock serialises every writer of the set, so this is the whole truth. */
 export async function listRecruiterIds(
   db: DbExecutor,
   vacancyId: string,
@@ -14,6 +13,22 @@ export async function listRecruiterIds(
     .from(vacancyRecruiter)
     .where(eq(vacancyRecruiter.vacancyId, vacancyId));
   return rows.map((row) => row.userId);
+}
+
+export function recruiterIdsExcept(
+  db: DbExecutor,
+  vacancyId: string,
+  userId: string,
+) {
+  return db
+    .select({ userId: vacancyRecruiter.userId })
+    .from(vacancyRecruiter)
+    .where(
+      and(
+        eq(vacancyRecruiter.vacancyId, vacancyId),
+        ne(vacancyRecruiter.userId, userId),
+      ),
+    );
 }
 
 export async function insertRecruiters(
@@ -54,7 +69,6 @@ const assignableRowSchema = z.object({
   active: z.boolean(),
 });
 
-/** D79/D130(1): eligible recruiters of the vertical plus everyone already assigned (so a deactivated assignee can still be removed); one statement, both arms index-driven. */
 export async function findAssignableRecruiters(
   db: DbExecutor,
   vacancyId: string,

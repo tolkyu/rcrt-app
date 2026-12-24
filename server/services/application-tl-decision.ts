@@ -25,6 +25,7 @@ import {
   type TransitionPreparation,
   applicationRefOf,
 } from './application-transition';
+import { addressees } from './shared/addressees';
 
 export const HANDOVER_WINDOW_MS = 5000;
 
@@ -84,6 +85,12 @@ export const acceptByTeamLead = (
       onBehalf: onBehalfOf(locked, ctx.auth.userId),
     }),
     afterWrite: async (tx, actor, { locked }) => {
+      const onBehalf = onBehalfOf(locked, actor.auth.userId);
+      const recipients = await addressees(tx, {
+        verticalId: locked.verticalId,
+        actorId: actor.auth.userId,
+        userIds: [locked.ownerId, onBehalf ? locked.teamLeadId : null],
+      });
       await appendEvent(tx, actor, {
         type: 'application.tl_accepted',
         subjectType: 'application',
@@ -92,7 +99,7 @@ export const acceptByTeamLead = (
         vacancyId: locked.vacancyId,
         candidateId: locked.candidateId,
         applicationId: locked.id,
-        payload: { onBehalf: onBehalfOf(locked, actor.auth.userId) },
+        payload: { onBehalf, ...recipients },
       });
     },
   });
