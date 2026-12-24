@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 import { parseCalendarUrl, weekOf } from '@/components/calendar/calendar-model';
-import { CalendarListSkeleton } from '@/components/calendar/calendar-skeleton';
+import { CalendarBodySkeleton } from '@/components/calendar/calendar-skeleton';
 import { CalendarView } from '@/components/calendar/calendar-view';
 import { PageHeader } from '@/components/shell/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -25,7 +25,13 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('metaTitle') };
 }
 
-async function CalendarFallback() {
+const readUrl = (params: SearchParams) =>
+  parseCalendarUrl((name) => {
+    const value = params[name];
+    return (Array.isArray(value) ? value[0] : value) ?? null;
+  });
+
+async function CalendarFallback({ view }: { view: string | undefined }) {
   const [t, tStates] = await Promise.all([
     getTranslations('calendar'),
     getTranslations('states'),
@@ -36,8 +42,8 @@ async function CalendarFallback() {
       <PageHeader title={t('title')} />
       <Skeleton className="mb-3 h-11 w-full max-w-md md:h-10" />
       <Skeleton className="mb-3 h-11 w-32 md:mb-4 md:h-15 md:w-full md:max-w-2xl" />
-      <Skeleton className="mb-4 h-14 w-full md:hidden" />
-      <CalendarListSkeleton />
+      {view !== 'week' && <Skeleton className="mb-4 h-14 w-full md:hidden" />}
+      <CalendarBodySkeleton view={view} />
     </div>
   );
 }
@@ -45,10 +51,7 @@ async function CalendarFallback() {
 async function CalendarContent({ params }: { params: SearchParams }) {
   const ctx = await requireSession();
   const today = kyivDate(ctx.clock.now());
-  const { date } = parseCalendarUrl((name) => {
-    const value = params[name];
-    return (Array.isArray(value) ? value[0] : value) ?? null;
-  });
+  const { date } = readUrl(params);
   const { from, to } = weekOf(date ?? today);
   const queryClient = getQueryClient();
   const [{ items: verticals }] = await Promise.all([
@@ -85,9 +88,10 @@ export default async function CalendarPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const params = await searchParams;
   return (
-    <Suspense fallback={<CalendarFallback />}>
-      <CalendarContent params={await searchParams} />
+    <Suspense fallback={<CalendarFallback view={readUrl(params).view} />}>
+      <CalendarContent params={params} />
     </Suspense>
   );
 }

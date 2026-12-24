@@ -1,13 +1,23 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeftRight } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { PageHeader } from '@/components/shell/page-header';
 import { SectionError } from '@/components/states/section-error';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import type { RowAction } from '@/components/ui/row-actions-menu';
 import { denialOf } from '@/lib/access-denial';
@@ -18,7 +28,7 @@ import { queryKeys } from '@/lib/query-keys';
 import type { CalendarEventItem } from '@/lib/schemas/calendar';
 import { CalendarChunkFailed } from './calendar-chunk-failed';
 import { CalendarFilterControls } from './calendar-filters';
-import { CalendarList } from './calendar-list';
+import { dayTitle, rangeTitle } from './calendar-format';
 import {
   addDays,
   candidateHref,
@@ -27,18 +37,27 @@ import {
   eventsByDay,
   filterEvents,
   hasFilters,
+  hasWeekendEvents,
+  isWeekend,
   navigateCalendar,
   parseCalendarUrl,
   participantOptions,
   stripDays,
   verticalOptions,
   weekOf,
+  type CalendarFilters,
   type Option,
 } from './calendar-model';
-import { CalendarListSkeleton } from './calendar-skeleton';
+import {
+  CalendarBodySkeleton,
+  CalendarGridSkeleton,
+  CalendarListSkeleton,
+  GRID_HEIGHT,
+} from './calendar-skeleton';
 import { CalendarToolbar } from './calendar-toolbar';
 import { CalendarWeekStrip } from './calendar-week-strip';
 import { useCalendarGrants } from './use-calendar-grants';
+import { useCalendarScreen } from './use-calendar-screen';
 import { useDayChange } from './use-day-change';
 import { useIcsDownload } from './use-ics-download';
 import { useNow } from './use-now';
@@ -50,6 +69,39 @@ const CalendarEventPanel = lazy(() =>
     default: module.CalendarEventPanel,
   })),
 );
+
+const CalendarDockedPanel = lazy(() =>
+  loadOrReload(loadPanel).then((module) => ({
+    default: module.CalendarDockedPanel,
+  })),
+);
+const CalendarGrid = dynamic(
+  () =>
+    loadOrReload(() => import('./calendar-grid')).then(
+      (module) => module.CalendarGrid,
+    ),
+  { loading: () => <CalendarGridSkeleton /> },
+);
+
+const CalendarList = dynamic(
+  () =>
+    loadOrReload(() => import('./calendar-list')).then(
+      (module) => module.CalendarList,
+    ),
+  { loading: () => <CalendarListSkeleton /> },
+);
+
+function useFilteredDays(
+  items: readonly CalendarEventItem[],
+  type: CalendarFilters['type'],
+  vertical: string | undefined,
+  participant: string | undefined,
+) {
+  return useMemo(
+    () => eventsByDay(filterEvents(items, { type, vertical, participant })),
+    [items, type, vertical, participant],
+  );
+}
 
 export function CalendarView({
   today,
@@ -87,13 +139,15 @@ export function CalendarView({
   }, [denied?.code, queryClient, router]);
 
   const items = useMemo(() => data?.items ?? [], [data]);
-  const participants = participantOptions(items);
+  const inPeriod = participantOptions(items);
   const verticalChoices = verticalOptions(verticals, items);
   const [remembered, setRemembered] = useState<Option | null>(null);
-  const present = participants.find((person) => person.id === url.participant);
+  const present = inPeriod.find((person) => person.id === url.participant);
   if (present && present.name !== remembered?.name) setRemembered(present);
-  if (!present && remembered && remembered.id === url.participant)
-    participants.push(remembered);
+  const participants =
+    !present && remembered && remembered.id === url.participant
+      ? [...inPeriod, remembered]
+      : inPeriod;
   const known = (options: readonly Option[], id: string | undefined) =>
     options.some((option) => option.id === id) ? id : undefined;
   const filters = {
@@ -101,7 +155,25 @@ export function CalendarView({
     vertical: known(verticalChoices, url.vertical),
     participant: known(participants, url.participant),
   };
-  const byDay = eventsByDay(filterEvents(items, filters));
+  const byDay = useFilteredDays(
+    items,
+    filters.type,
+    filters.vertical,
+    filters.participant,
+  );
+
+  const { hydrated, mobile, wide } = useCalendarScreen();
+  const auto = !url.view;
+  const view = url.view ?? (hydrated && mobile ? 'list' : 'week');
+  const showList = auto ? !hydrated || mobile : view === 'list';
+  const showGrid = auto ? !hydrated || !mobile : view !== 'list';
+  const single = view === 'day';
+  const forcedWeekends = hasWeekendEvents(week.days, byDay);
+  const weekends = forcedWeekends || Boolean(url.weekends);
+  const gridDays = single
+    ? [selected]
+    : week.days.filter((day) => weekends || !isWeekend(day));
+  const docked = hydrated && wide && showGrid;
 
   const now = useNow();
   useDayChange(now);
@@ -110,9 +182,14 @@ export function CalendarView({
   useEffect(() => clearDownload(), [url.event, week.from, clearDownload]);
   const active = items.find((item) => item.interviewId === url.event);
   usePanelFocus(active?.interviewId, url.event);
-  const open = (event: string) => navigateCalendar({ event });
+  const open = useCallback((event: string) => navigateCalendar({ event }), []);
+  const showDay = useCallback(
+    (date: string) => navigateCalendar({ view: 'day', date }, 'pushState'),
+    [],
+  );
   const goTo = (date: string | undefined) =>
     navigateCalendar({ date, event: undefined });
+  const close = useCallback(() => navigateCalendar({ event: undefined }), []);
 
   const actionsOf = (event: CalendarEventItem): RowAction[] => [
     ...(event.meetUrl && canJoin(event, now)
@@ -138,18 +215,59 @@ export function CalendarView({
     },
   ];
 
+  const filtered = hasFilters(filters) && items.length > 0;
+  const emptyGrid = single ? t('emptyDay') : t('emptyWeek');
+  const panelProps = active && {
+    event: active,
+    day: kyivDate(new Date(active.startsAt)),
+    now,
+    busy: ics.busyId === active.interviewId,
+    failed: ics.failedId === active.interviewId,
+    onDownload: () => void ics.download(active.interviewId),
+    onClose: close,
+  };
+  const only = (className: string) => (auto ? className : undefined);
+
   let body;
   if (data)
     body = (
-      <CalendarList
-        days={week.days}
-        byDay={byDay}
-        selected={selected}
-        openId={active?.interviewId}
-        filtered={hasFilters(filters) && items.length > 0}
-        actionsOf={actionsOf}
-        onOpen={open}
-      />
+      <>
+        {showList && (
+          <div className={only('md:hidden')}>
+            <LoadBoundary fallback={<CalendarChunkFailed />}>
+              <CalendarList
+                days={week.days}
+                byDay={byDay}
+                selected={selected}
+                openId={active?.interviewId}
+                filtered={filtered}
+                actionsOf={actionsOf}
+                onOpen={open}
+              />
+            </LoadBoundary>
+          </div>
+        )}
+        {showGrid && (
+          <div className={only('max-md:hidden')}>
+            <LoadBoundary fallback={<CalendarChunkFailed />}>
+              <CalendarGrid
+                days={gridDays}
+                byDay={byDay}
+                single={single}
+                today={today}
+                focusDay={selected}
+                now={hydrated ? now : undefined}
+                openId={active?.interviewId}
+                dialog={!docked}
+                emptyText={filtered ? t('emptyFiltered') : emptyGrid}
+                onOpen={open}
+                onClose={close}
+                onShowDay={showDay}
+              />
+            </LoadBoundary>
+          </div>
+        )}
+      </>
     );
   else if (query.isError)
     body = (
@@ -163,18 +281,54 @@ export function CalendarView({
     body = (
       <div role="status">
         <span className="sr-only">{tStates('loading')}</span>
-        <CalendarListSkeleton />
+        <CalendarBodySkeleton view={url.view} />
       </div>
     );
 
+  const range = single
+    ? {
+        text: dayTitle(selected).slice(0, -5),
+        year: selected.slice(0, 4),
+      }
+    : rangeTitle(week.days[0]!, week.days[6]!);
+  const step = single ? 1 : 7;
+  const other = view === 'week' ? 'list' : 'week';
+
   return (
     <>
-      <PageHeader title={t('title')} />
+      <PageHeader
+        title={t('title')}
+        actions={
+          <Button
+            variant="outline"
+            size="icon"
+            className="-my-2 size-11 md:hidden"
+            aria-label={t(other)}
+            onClick={() => navigateCalendar({ view: other })}
+          >
+            <ArrowLeftRight aria-hidden="true" />
+          </Button>
+        }
+      />
       <CalendarToolbar
-        from={week.days[0]!}
-        to={week.days[6]!}
+        title={range.text}
+        year={range.year}
+        view={url.view ?? 'week'}
+        onView={(next) => navigateCalendar({ view: next, event: undefined })}
+        weekends={
+          view === 'week' && !forcedWeekends
+            ? {
+                checked: weekends,
+                className: only('max-md:hidden'),
+                onChange: (on) =>
+                  navigateCalendar({ weekends: on ? '1' : undefined }),
+              }
+            : undefined
+        }
         onToday={() => goTo(undefined)}
-        onStep={(direction) => goTo(clampDay(addDays(selected, direction * 7)))}
+        onStep={(direction) =>
+          goTo(clampDay(addDays(selected, direction * step)))
+        }
       />
       <CalendarFilterControls
         filters={filters}
@@ -182,15 +336,19 @@ export function CalendarView({
         participants={participants}
         onChange={(patch) => navigateCalendar({ ...patch, event: undefined })}
       />
-      {data || query.isError ? (
-        <CalendarWeekStrip
-          days={stripDays(week.days, eventsByDay(items), selected, today)}
-          selected={selected}
-          today={today}
-          onSelect={goTo}
-        />
-      ) : (
-        <Skeleton className="mb-4 h-14 w-full md:hidden" />
+      {(auto || view !== 'week') && (
+        <>
+          {data || query.isError ? (
+            <CalendarWeekStrip
+              days={stripDays(week.days, eventsByDay(items), selected, today)}
+              selected={selected}
+              today={today}
+              onSelect={goTo}
+            />
+          ) : (
+            <Skeleton className="mb-4 h-14 w-full md:hidden" />
+          )}
+        </>
       )}
       {data && query.isError && (
         <div
@@ -221,25 +379,51 @@ export function CalendarView({
           {t('downloadFailed')}
         </p>
       )}
-      {active && (
+      {hydrated && !docked && panelProps && (
         <LoadBoundary
-          key={active.interviewId}
+          key={panelProps.event.interviewId}
           fallback={<CalendarChunkFailed />}
         >
           <Suspense fallback={null}>
-            <CalendarEventPanel
-              event={active}
-              day={kyivDate(new Date(active.startsAt))}
-              now={now}
-              busy={ics.busyId === active.interviewId}
-              failed={ics.failedId === active.interviewId}
-              onDownload={() => void ics.download(active.interviewId)}
-              onClose={() => navigateCalendar({ event: undefined })}
-            />
+            <CalendarEventPanel {...panelProps} />
           </Suspense>
         </LoadBoundary>
       )}
-      <div aria-busy={query.isFetching}>{body}</div>
+      <div
+        className={cn(
+          showGrid &&
+            'xl:grid xl:grid-cols-[minmax(0,1fr)_22.5rem] xl:items-start xl:gap-4',
+        )}
+      >
+        <div className="min-w-0" aria-busy={query.isFetching}>
+          {body}
+        </div>
+        {showGrid && (
+          <aside
+            className={cn(
+              'border-border bg-surface mb-4 overflow-y-auto rounded-lg border max-xl:hidden',
+              GRID_HEIGHT,
+            )}
+          >
+            {docked && panelProps ? (
+              <LoadBoundary
+                key={panelProps.event.interviewId}
+                fallback={<CalendarChunkFailed />}
+              >
+                <Suspense fallback={<Skeleton className="size-full" />}>
+                  <CalendarDockedPanel {...panelProps} />
+                </Suspense>
+              </LoadBoundary>
+            ) : !hydrated && url.event ? (
+              <Skeleton className="size-full" />
+            ) : (
+              <p className="text-muted-foreground flex h-full items-center justify-center p-5 text-center text-sm">
+                {t('panel.empty')}
+              </p>
+            )}
+          </aside>
+        )}
+      </div>
     </>
   );
 }
