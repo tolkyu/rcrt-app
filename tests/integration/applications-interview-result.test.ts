@@ -342,6 +342,7 @@ describe('record the interview result once released [PIPE-07, PIPE-09]', () => {
         expect(held).toMatchObject({
           status: 'COMPLETED',
           result: 'PASS',
+          resultRecordedFor: s.teamLead.id,
           completedAt: row.stageEnteredAt,
         });
         expect(held.resultRecordedBy === s.teamLead.id).toBe(!onBehalf);
@@ -408,6 +409,7 @@ describe('record the interview result once released [PIPE-07, PIPE-09]', () => {
         expect(await tlInterview(args, s.id)).toMatchObject({
           status: 'COMPLETED',
           result: 'REJECT',
+          resultRecordedFor: s.teamLead.id,
           completedAt: row.closedAt,
         });
         const events = await eventsOf(args, s.id);
@@ -420,6 +422,7 @@ describe('record the interview result once released [PIPE-07, PIPE-09]', () => {
               to: 'REJECTED',
               via: 'TL_INTERVIEW_REJECT',
               reasonCode: 'SALARY_MISMATCH',
+              teamLeadId: s.teamLead.id,
               onBehalf,
             },
           ],
@@ -595,6 +598,7 @@ describe('record the interview result once released [PIPE-07, PIPE-09]', () => {
           status: 'SCHEDULED',
           result: null,
           resultRecordedBy: null,
+          resultRecordedFor: null,
           completedAt: null,
           scheduleRevision: 2,
         });
@@ -638,6 +642,65 @@ describe('record the interview result once released [PIPE-07, PIPE-09]', () => {
         ]);
       await expect(list(s.head.id, 'HR')).rejects.toMatchObject({
         status: 403,
+      });
+    });
+  });
+
+  it('shows the Team Lead the reason of a «Not pass» recorded on his behalf and nothing to the next one [STORY-HIST-01-1, D188]', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args);
+      const next = await addUser(args, 'TEAM_LEAD', s.verticalId);
+      const historyOf = async (userId: string) =>
+        serialized(
+          await getCandidateHistory(
+            serviceContext(args, userId, 'TEAM_LEAD', s.verticalId),
+            s.candidateId,
+            { filter: 'all' },
+          ),
+        );
+      expect(
+        (await resultRoutes(args, s.head.identity).reject(s.id, rejectBody))
+          .status,
+      ).toBe(200);
+      const own = await historyOf(s.teamLead.id);
+      expect(own).toContain('SALARY_MISMATCH');
+      expect(own).not.toContain('teamLeadId');
+      expect(own).not.toContain(FEEDBACK);
+      await args.ctx.db
+        .update(schema.application)
+        .set({ teamLeadId: next.id })
+        .where(eq(schema.application.id, s.id));
+      const theirs = await historyOf(next.id);
+      expect(theirs).toContain('TL_INTERVIEW_REJECT');
+      expect(theirs).not.toContain('SALARY_MISMATCH');
+    });
+  });
+
+  it('gives the interview undone after a Team Lead change to the current Team Lead [D189]', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args);
+      const next = await addUser(args, 'TEAM_LEAD', s.verticalId);
+      expect(
+        (await resultRoutes(args, s.head.identity).reject(s.id, rejectBody))
+          .status,
+      ).toBe(200);
+      await args.ctx.db
+        .update(schema.vacancy)
+        .set({ teamLeadId: next.id })
+        .where(eq(schema.vacancy.id, s.vacancyId));
+      expect(
+        (
+          await decisionRoutes(args, s.head.identity).undo(s.id, {
+            expectedVersion: 2,
+            comment: 'Помилка',
+          })
+        ).status,
+      ).toBe(200);
+      expect((await stored(args, s.id)).teamLeadId).toBe(next.id);
+      expect(await tlInterview(args, s.id)).toMatchObject({
+        status: 'SCHEDULED',
+        interviewerId: next.id,
+        resultRecordedFor: null,
       });
     });
   });

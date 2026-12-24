@@ -142,6 +142,7 @@ export async function reopenCompletedInterview(
       completedAt: null,
       result: null,
       resultRecordedBy: null,
+      resultRecordedFor: null,
       ...(change.interviewerId && change.kind === 'TL_INTERVIEW'
         ? { interviewerId: change.interviewerId }
         : {}),
@@ -219,6 +220,7 @@ export async function completeTlInterview(
     readonly id: string;
     readonly result: (typeof INTERVIEW_RESULTS)[number];
     readonly recordedBy: string;
+    readonly recordedFor: string | null;
     readonly now: Date;
   },
 ) {
@@ -228,6 +230,7 @@ export async function completeTlInterview(
       status: 'COMPLETED',
       result: change.result,
       resultRecordedBy: change.recordedBy,
+      resultRecordedFor: change.recordedFor,
       completedAt: change.now,
       updatedAt: change.now,
     })

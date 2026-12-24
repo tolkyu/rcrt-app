@@ -108,7 +108,7 @@ The card shows a warning on ON_HOLD and CANCELLED. The whole table is one functi
 | Reject or withdraw                       | Open interview → CANCELLED (`cancelled_at = closed_at`), request closes `CLOSED`, unsent emails → CANCELLED. No cancellation letter; the recruiter sees a ready text |
 | Move back TL_INTERVIEW → SUBMITTED_TO_TL | Same cancellation; `tl_decision = ACCEPTED` stays                                                                                                                    |
 | Move back SUBMITTED_TO_TL → IN_WORK      | 3.1: screening reopened                                                                                                                                              |
-| Move back POLYGRAPH → TL_INTERVIEW       | Latest completed TL interview → SCHEDULED; `result`, `result_recorded_by`, `completed_at` cleared                                                                    |
+| Move back POLYGRAPH → TL_INTERVIEW       | Latest completed TL interview → SCHEDULED; `result`, `result_recorded_by`, `result_recorded_for`, `completed_at` cleared                                             |
 | Undo of T10                              | Same reopening                                                                                                                                                       |
 | Undo of reject or withdraw               | Restore the row cancelled at `closed_at`; request stays closed                                                                                                       |
 
@@ -230,7 +230,7 @@ Calendar fields (C1a). Rows come only from `applicationReadWhere` (candidate not
 - As built (C1a): a row also needs the candidate row read scope and a vacancy that is not deleted; `from` and `to` are inclusive Europe/Kyiv days (years 2000-2100).
 - As built (C1a): `role` of a participant is null when the organiser is neither the owner nor the interviewer. The staff `.ics` of an interview without a link has no `LOCATION` and no `URL`.
 
-- «On behalf» = actor ≠ `application.team_lead_id`; stored in `result_recorded_by` and the event.
+- «On behalf» = actor ≠ `application.team_lead_id`; stored at record time: `result_recorded_by`, `result_recorded_for` (the Team Lead of that moment) and the event. The T10 `stage_changed` payload also holds `teamLeadId`, never returned by a DTO, so that Team Lead reads the reason.
 - Out of scope → 404; sourcer reads and gets 403 on writes; TL floor `max_stage_reached ≥ 3`.
 - Feedback: readers of the screening notes (HR from POLYGRAPH), a card field, never in the timeline, never to a next Team Lead (D188).
 - Email DTOs never return an address. TL gets neither contacts nor ready text (D20).
@@ -425,7 +425,7 @@ PII: no address, name, body, link or provider response in logs, rows or events; 
 | «Підтвердьте новий час»                 | TL             | PENDING_TL                                                                                                                                               | answered                                                                               |
 | «Перегляньте час співбесіди»            | TL             | a recruiter (actor ≠ TL) schedules or changes the time; not when the TL confirms a counter slot; link-only, duration-only and screening changes excluded | the start, at most the end of Kyiv day 3 after the change; also no-show, result, close |
 | «Тімлід повторно переносить співбесіду» | Head Recruiter | second or later request pending                                                                                                                          | answered                                                                               |
-| «Зафіксовано за вас» (result)           | TL             | `result_recorded_by ≠ team_lead_id`                                                                                                                      | end of Kyiv day 3                                                                      |
+| «Зафіксовано за вас» (result)           | TL             | `result_recorded_for = team_lead_id` and `result_recorded_by ≠ result_recorded_for`                                                                      | end of Kyiv day 3                                                                      |
 
 - Arms use partial indexes; one `UNION ALL` statement and existing caps.
 - «Перегляньте час співбесіди»: SCHEDULED TL interview with a future start; the latest time-setting event of that interview (§9) has `actor ≠ team_lead_id` and is not older than `recordedFrom` (`domain/tasks/task-dates.ts`). No new column. Third line: the new time. A recruiter confirming a slot the TL proposed counts as a change.

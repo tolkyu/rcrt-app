@@ -65,6 +65,7 @@ async function recordResult(
     id: open.id,
     result,
     recordedBy: ctx.auth.userId,
+    recordedFor: locked.teamLeadId,
     now,
   });
   if (open.requestId) {
@@ -142,6 +143,7 @@ export const rejectTlInterview = (
     }),
     details: ({ locked }) => ({
       reasonCode: body.reasonCode,
+      teamLeadId: locked.teamLeadId,
       onBehalf: isOnBehalf(locked, ctx.auth.userId),
       comment: body.feedback,
     }),
