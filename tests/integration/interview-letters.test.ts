@@ -644,6 +644,21 @@ describe('letter skipped while a new time was being agreed [ADR-025 §15 W1]', (
     expect(await summary(id)).toContain('TL_INVITE:2:PENDING');
   });
 
+  it('sends the link changed during the request once the old time is confirmed', async () => {
+    const { id } = await invited();
+    const startsAt = await interviewTime(id);
+    await markSent(id);
+    await request(id, startsAt);
+    await update(id, { meetUrl: OTHER_MEET });
+    expect(await summary(id)).toContain('TL_LINK_CHANGED:2:PENDING');
+    await dispatchNow();
+    expect(await summary(id)).toContain('TL_LINK_CHANGED:2:SKIPPED');
+    await confirm(id);
+    expect(
+      (await resent(id)).map((row) => `${row.type}:${row.status}`),
+    ).toEqual(['TL_LINK_CHANGED:PENDING']);
+  });
+
   it('sends nothing more when the invitation was already received', async () => {
     const { id } = await invited();
     await markSent(id);

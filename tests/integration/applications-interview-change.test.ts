@@ -469,6 +469,59 @@ describe('interview changes once released [PIPE-04, RESCH-04, RESCH-05]', () => 
     });
   });
 
+  it.each([
+    ['the link only', { meetUrl: OTHER_MEET }],
+    ['the duration only', { durationMinutes: 30 }],
+  ])(
+    'keeps a pending request and its state when %s changes [RESCH-05, D200-10]',
+    async (_, change) => {
+      await fixture.run(async (args) => {
+        const s = await scenario(args, 'TL_INTERVIEW');
+        await openRequest(args, s);
+        await succeed(args, s, 'interview-update', change);
+        const [row] = await current(args, s);
+        expect(row).toMatchObject({ status: 'RESCHEDULE_PENDING', ...change });
+        expect(row!.scheduledAt).toEqual(s.startsAt);
+        expect(await requestsOf(args, s.application.id)).toMatchObject([
+          { status: 'PENDING_RECRUITER', closedReason: null },
+        ]);
+        expect(
+          (await auditsOf(args, s.application.id)).map((a) => a.action),
+        ).toEqual(['application.interview_details_updated']);
+      });
+    },
+  );
+
+  it.each([
+    ['link', () => ({ meetUrl: MEET })],
+    ['duration', () => ({ durationMinutes: 45 })],
+    ['time', (s: Scenario) => ({ scheduledAt: s.startsAt.toISOString() })],
+  ])(
+    'refuses the same %s as unchanged while a request is pending and keeps the request',
+    async (_, same) => {
+      await fixture.run(async (args) => {
+        const s = await scenario(args, 'TL_INTERVIEW');
+        await openRequest(args, s);
+        const failure = await refused(
+          args,
+          s,
+          'interview-update',
+          same(s),
+          400,
+          'VALIDATION_FAILED',
+        );
+        expect(failure.errors).toEqual([
+          { path: 'body.scheduledAt', code: 'unchanged' },
+        ]);
+        expect((await current(args, s))[0]!.status).toBe('RESCHEDULE_PENDING');
+        expect(await requestsOf(args, s.application.id)).toMatchObject([
+          { status: 'PENDING_RECRUITER' },
+        ]);
+        await untouched(args, s);
+      });
+    },
+  );
+
   it('refuses a past time, an unchanged body, a started interview and a stale version', async () => {
     await fixture.run(async (args) => {
       const s = await scenario(args, 'TL_INTERVIEW');

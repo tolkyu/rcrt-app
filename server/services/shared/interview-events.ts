@@ -2,6 +2,7 @@ import type { INTERVIEW_KINDS } from '../../../lib/interview-options';
 import type { RequestContext } from '../../context/request-context';
 import type { DbExecutor } from '../../db';
 import { appendEvent } from '../../events';
+import { closeRescheduleRequest } from '../../repositories/interview-change';
 import type { LockedApplication } from '../../repositories/application-transition';
 import {
   closeInterviewLetters,
@@ -33,20 +34,50 @@ export type InterviewWrite =
       readonly who: 'CANDIDATE' | 'TL';
     };
 
-export async function recordInterviewWrite(
-  tx: DbExecutor,
-  ctx: RequestContext,
-  application: LockedApplication,
-  write: InterviewWrite,
-): Promise<void> {
-  const subject = {
+export const subjectOf = (application: LockedApplication) =>
+  ({
     subjectType: 'application',
     subjectId: application.id,
     verticalId: application.verticalId,
     vacancyId: application.vacancyId,
     candidateId: application.candidateId,
     applicationId: application.id,
-  } as const;
+  }) as const;
+
+export async function closeRequestByOutcome(
+  tx: DbExecutor,
+  ctx: RequestContext,
+  application: LockedApplication,
+  close: {
+    readonly interviewId: string;
+    readonly requestId: string;
+    readonly by: 'RESULT' | 'NO_SHOW';
+    readonly now: Date;
+  },
+): Promise<void> {
+  await closeRescheduleRequest(tx, {
+    id: close.requestId,
+    reason: close.by === 'RESULT' ? 'CLOSED' : 'NO_SHOW',
+    now: close.now,
+  });
+  await appendEvent(tx, ctx, {
+    ...subjectOf(application),
+    type: 'interview.reschedule_answered',
+    payload: {
+      interviewId: close.interviewId,
+      requestId: close.requestId,
+      outcome: `CLOSED_BY_${close.by}`,
+    },
+  });
+}
+
+export async function recordInterviewWrite(
+  tx: DbExecutor,
+  ctx: RequestContext,
+  application: LockedApplication,
+  write: InterviewWrite,
+): Promise<void> {
+  const subject = subjectOf(application);
   const teamLead = () =>
     addressees(tx, {
       verticalId: application.verticalId,

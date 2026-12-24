@@ -2050,6 +2050,24 @@
     ]
   },
   {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0011"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
     "operation": "changeScreening",
     "params": {
       "applicationId": "00000000-0000-4000-8000-00000000a001"
@@ -2185,6 +2203,23 @@
         "code": "unrecognized_keys"
       }
     ]
+  },
+  {
+    "operation": "changeScreening",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-change-screening-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
   },
   {
     "operation": "updateTlInterview",
@@ -2324,6 +2359,23 @@
     ]
   },
   {
+    "operation": "updateTlInterview",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-interview-update-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00"
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
     "operation": "markInterviewNoShow",
     "params": {
       "applicationId": "00000000-0000-4000-8000-00000000a001"
@@ -2459,6 +2511,23 @@
         "code": "unrecognized_keys"
       }
     ]
+  },
+  {
+    "operation": "markInterviewNoShow",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-no-show-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "who": "CANDIDATE"
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
   },
   {
     "operation": "listCandidateEmails",
@@ -2865,6 +2934,28 @@
     ]
   },
   {
+    "operation": "requestTlReschedule",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-request-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
     "operation": "counterTlReschedule",
     "params": {
       "applicationId": "00000000-0000-4000-8000-00000000a001"
@@ -3032,6 +3123,28 @@
     ]
   },
   {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
     "operation": "confirmTlReschedule",
     "params": {
       "applicationId": "00000000-0000-4000-8000-00000000a001"
@@ -3167,6 +3280,23 @@
         "code": "unrecognized_keys"
       }
     ]
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
   },
   {
     "operation": "acceptTlRescheduleCounter",
@@ -3307,6 +3437,23 @@
         "code": "unrecognized_keys"
       }
     ]
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
   },
   {
     "operation": "passTlInterview",
@@ -3470,6 +3617,23 @@
         "code": "unrecognized_keys"
       }
     ]
+  },
+  {
+    "operation": "passTlInterview",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-interview-pass-0010"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "feedback": "Кандидат добре знає воронку та метрики"
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
   },
   {
     "operation": "rejectTlInterview",
@@ -3665,6 +3829,24 @@
         "code": "invalid_value"
       }
     ]
+  },
+  {
+    "operation": "rejectTlInterview",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-interview-reject-0011"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "TL_INTERVIEW_FAILED",
+      "feedback": "Кандидат добре знає воронку та метрики"
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
   },
   {
     "operation": "listRejectionReasons",
