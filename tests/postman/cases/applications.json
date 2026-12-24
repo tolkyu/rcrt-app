@@ -224,7 +224,7 @@
     "params": {
       "applicationId": "00000000-0000-4000-8000-00000000a001"
     },
-    "name": "HR cannot close an application",
+    "name": "HR gets 404 for an application HR cannot read",
     "as": "hr",
     "headers": {
       "Idempotency-Key": "newman-reject-application-0004"
@@ -233,8 +233,8 @@
       "expectedVersion": 1,
       "reasonCode": "DUPLICATE"
     },
-    "status": 403,
-    "code": "FORBIDDEN"
+    "status": 404,
+    "code": "NOT_FOUND"
   },
   {
     "operation": "rejectApplication",
@@ -1229,7 +1229,7 @@
     "name": "an unknown audience is a field error",
     "as": "head_recruiter_gambling",
     "query": {
-      "audience": "HR"
+      "audience": "CANDIDATE"
     },
     "status": 400,
     "code": "VALIDATION_FAILED"
