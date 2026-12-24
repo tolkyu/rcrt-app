@@ -237,6 +237,7 @@ describe('undo on the card', () => {
       version: 6,
       canReject: false,
       canWithdraw: false,
+      canManageInterview: false,
       subState: null,
       meetLinkStored: true,
       onBehalf: false,
