@@ -114,7 +114,6 @@ describe('projected history sentences with real Ukrainian translations', () => {
       { via: 'TL_DECLINE', onBehalf: true },
       'Відмову тімліда зафіксовано за нього',
     ],
-    [{ via: 'MOVE_BACK' }, 'Повернуто в роботу рекрутера'],
     [{ via: 'UNDO_REJECT', window: '7D' }, 'Відмову скасовано, етап: Поліграф'],
   ])('words the pipeline step %j', (extra, expected) => {
     const text = describeHistoryEvent(
@@ -128,6 +127,18 @@ describe('projected history sentences with real Ukrainian translations', () => {
     );
     expect(text).toBe(expected);
     expect(text).not.toContain('SALARY_MISMATCH');
+  });
+  it.each([
+    ['SUBMITTED_TO_TL', 'IN_WORK', 'Повернуто в роботу рекрутера'],
+    ['TL_INTERVIEW', 'SUBMITTED_TO_TL', 'Змінено етап: Співбесіда → У тімліда'],
+    ['POLYGRAPH', 'TL_INTERVIEW', 'Змінено етап: Поліграф → Співбесіда'],
+  ])('words a move back from %s to %s', (from, to, expected) => {
+    expect(
+      describeHistoryEvent(
+        event('application.stage_changed', { from, to, via: 'MOVE_BACK' }),
+        t,
+      ),
+    ).toBe(expected);
   });
   it.each([
     ['interview.scheduled', 'Заплановано скринінг'],

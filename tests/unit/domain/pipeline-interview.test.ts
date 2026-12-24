@@ -565,9 +565,11 @@ describe('blocked move back on a cancelled vacancy [D202-1]', () => {
   });
 
   it.each(['TL_INTERVIEW', 'POLYGRAPH'] as const)(
-    'stays silent at %s until it is released',
+    'gives the closed-vacancy reason at %s',
     (stage) => {
-      expect(releasedBlocked(cancelled(stage), context())).toEqual([]);
+      expect(releasedBlocked(cancelled(stage), context())).toEqual([
+        { action: 'MOVE_BACK', reason: 'VACANCY_CLOSED' },
+      ]);
     },
   );
 });
@@ -618,7 +620,7 @@ describe('release boundary', () => {
     }
   });
 
-  it('offers only reject and withdraw at the later stages until their screens exist', () => {
+  it('offers reject, withdraw and move back at the later stages', () => {
     for (const stage of later)
       for (const facts of [interview(), pendingRecruiter, pendingLead])
         for (const now of [before, after])
@@ -627,7 +629,7 @@ describe('release boundary', () => {
               state(stage, { interview: facts }),
               context(now),
             ).map((item) => item.action),
-          ).toEqual(['REJECT', 'WITHDRAW']);
+          ).toEqual(['REJECT', 'WITHDRAW', 'MOVE_BACK']);
     expect(
       releasedActions(state('SUBMITTED_TO_TL'), context()).map(
         (item) => item.action,

@@ -13,7 +13,7 @@ import {
   onBehalfNoticeActive,
   UNDO_DAYS,
 } from '@/lib/pipeline-dates';
-import { DATE_ONLY } from '@/lib/format';
+import { DATE_ONLY, DAY_MONTH_TIME } from '@/lib/format';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import type { Me } from '@/lib/schemas/me';
 import { cn } from '@/lib/utils';
@@ -23,12 +23,17 @@ import type { PipelineMenuItem } from './candidate-pipeline-menu';
 const createMenu = () => lazy(() => import('./candidate-pipeline-menu'));
 const createUndo = () => lazy(() => import('./candidate-pipeline-undo'));
 const createBlocked = () => lazy(() => import('./candidate-pipeline-blocked'));
+const createLate = () => lazy(() => import('./candidate-pipeline-late'));
+const createNotice = () =>
+  lazy(() => import('./candidate-cancellation-notice'));
 const createScreening = () =>
   lazy(() => import('./candidate-pipeline-screening'));
 const Menu = createMenu();
 const QuickUndo = createUndo();
 const Blocked = createBlocked();
 const Screening = createScreening();
+const Late = createLate();
+const Notice = createNotice();
 
 function LazyPart<T>({
   initial,
@@ -73,13 +78,6 @@ export interface PipelineOpen {
   onBehalf: boolean;
 }
 
-const SCREENING_AT = {
-  day: '2-digit',
-  month: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-} as const;
-
 const hasAction = (application: Application, code: string) =>
   application.actions.find((item) => item.action === code);
 
@@ -95,7 +93,7 @@ function Status({
   const t = useTranslations('applications.pipeline.status');
   const format = useFormatter();
   const screeningAt = application.screeningAt
-    ? format.dateTime(new Date(application.screeningAt), SCREENING_AT)
+    ? format.dateTime(new Date(application.screeningAt), DAY_MONTH_TIME)
     : null;
   const at = application.decidedAt
     ? format.dateTime(new Date(application.decidedAt), DATE_ONLY)
@@ -112,11 +110,8 @@ function Status({
     application.onBehalf &&
     application.decidedAt != null &&
     onBehalfNoticeActive(application.decidedAt, new Date());
-  const line = application.interviewAt
-    ? t('interviewAt', {
-        at: format.dateTime(new Date(application.interviewAt), SCREENING_AT),
-      })
-    : application.stage === 'NEW'
+  const line =
+    application.stage === 'NEW'
       ? t('new')
       : application.stage === 'IN_WORK'
         ? screeningAt
@@ -170,7 +165,7 @@ const PIPELINE_STAGES: readonly Application['stage'][] = [
 const PANEL =
   'border-border bg-surface flex flex-col gap-3 rounded-xl border p-4';
 
-export function CandidatePipelinePanel({
+function PipelineActions({
   candidateId,
   application,
   grants,
@@ -184,6 +179,7 @@ export function CandidatePipelinePanel({
   onClose: (kind: CloseKind) => void;
 }) {
   const t = useTranslations('applications.pipeline');
+  const tStages = useTranslations('candidates.stages');
   const statusId = useId();
   const granted = (permission: string, scope?: string) =>
     grants.some(
@@ -204,6 +200,8 @@ export function CandidatePipelinePanel({
   const decline = hasAction(application, 'TL_DECLINE');
   const schedule = hasAction(application, 'SCHEDULE_TL_INTERVIEW');
   const moveBack = hasAction(application, 'MOVE_BACK');
+  const moveBackLabel =
+    moveBack && t('menu.moveBackTo', { stage: tStages(moveBack.to) });
   const canReject = application.canReject;
   const canWithdraw = application.canWithdraw;
   const ownAccept = accept?.onBehalf === false;
@@ -310,11 +308,67 @@ export function CandidatePipelinePanel({
       )}
     </LazyPart>
   );
+  const panelProps = {
+    role: 'group',
+    'data-pipeline-status': '',
+    tabIndex: -1,
+    className: cn(
+      PANEL,
+      'focus-visible:ring-ring outline-none focus-visible:ring-2',
+    ),
+  } as const;
   if (
-    !PIPELINE_STAGES.includes(application.stage) &&
-    !undoPanel &&
-    !application.interviewAt
-  )
+    application.stage === 'TL_INTERVIEW' ||
+    application.stage === 'POLYGRAPH'
+  ) {
+    const lined =
+      application.stage === 'POLYGRAPH' || Boolean(application.interviewAt);
+    if (
+      !lined &&
+      !screening &&
+      !blocked &&
+      !moveBackLabel &&
+      !canReject &&
+      !canWithdraw
+    )
+      return null;
+    return (
+      <div {...panelProps} aria-labelledby={lined ? statusId : undefined}>
+        <LazyPart
+          initial={Late}
+          create={createLate}
+          fallback={<span aria-hidden="true" className="block h-24" />}
+        >
+          {(Part) => (
+            <Part
+              application={application}
+              statusId={statusId}
+              screening={screening}
+              blocked={blocked}
+              menu={
+                moveBackLabel && (
+                  <LazyPart initial={Menu} create={createMenu}>
+                    {(MenuPart) => (
+                      <MenuPart
+                        desktop={['moveBack']}
+                        phone={['moveBack']}
+                        label={t('actions.more')}
+                        title={t('actions.moreTitle')}
+                        moveBackLabel={moveBackLabel}
+                        onSelect={select}
+                      />
+                    )}
+                  </LazyPart>
+                )
+              }
+              onClose={onClose}
+            />
+          )}
+        </LazyPart>
+      </div>
+    );
+  }
+  if (!PIPELINE_STAGES.includes(application.stage) && !undoPanel)
     return (
       <>
         {(screening || blocked) && (
@@ -331,16 +385,7 @@ export function CandidatePipelinePanel({
       </>
     );
   return (
-    <div
-      role="group"
-      data-pipeline-status=""
-      tabIndex={-1}
-      aria-labelledby={statusId}
-      className={cn(
-        PANEL,
-        'focus-visible:ring-ring outline-none focus-visible:ring-2',
-      )}
-    >
+    <div {...panelProps} aria-labelledby={statusId}>
       <Status
         id={statusId}
         application={application}
@@ -396,6 +441,7 @@ export function CandidatePipelinePanel({
                 phone={phone}
                 label={t('actions.more')}
                 title={t('actions.moreTitle')}
+                moveBackLabel={moveBackLabel || undefined}
                 onSelect={select}
               />
             )}
@@ -408,5 +454,35 @@ export function CandidatePipelinePanel({
         </StickyActionBar>
       )}
     </div>
+  );
+}
+
+const CANCELLABLE: readonly Application['stage'][] = [
+  'NEW',
+  'IN_WORK',
+  'SUBMITTED_TO_TL',
+  'REJECTED',
+  'WITHDRAWN',
+];
+
+export function CandidatePipelinePanel({
+  telegram,
+  ...props
+}: Parameters<typeof PipelineActions>[0] & {
+  telegram?: string | null | undefined;
+}) {
+  const { application } = props;
+  return (
+    <>
+      <PipelineActions {...props} />
+      {application.canManageInterview &&
+        CANCELLABLE.includes(application.stage) && (
+          <LazyPart initial={Notice} create={createNotice}>
+            {(Part) => (
+              <Part applicationId={application.id} telegram={telegram} />
+            )}
+          </LazyPart>
+        )}
+    </>
   );
 }

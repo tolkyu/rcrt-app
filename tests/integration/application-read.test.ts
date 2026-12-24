@@ -486,14 +486,14 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
   });
 
   it.each([
-    [HEAD_HR, 'POLYGRAPH'],
-    [HR, 'POLYGRAPH'],
+    [HEAD_HR, ['REJECT', 'MOVE_BACK']],
+    [HR, ['REJECT']],
   ])(
-    '%s reads screening only once the application reached POLYGRAPH, and has no action',
-    async (email) => {
+    '%s reads screening only once the application reached POLYGRAPH and may do %j',
+    async (email, actions) => {
       const detail = await application(email, fixtures.polygraph!.application);
       expect(detail.screening).toEqual(SCREENING);
-      expect(detail.actions).toEqual([]);
+      expect(detail.actions.map((entry) => entry.action)).toEqual(actions);
       await refused(() =>
         application(email, fixtures.tlInterview!.application),
       );

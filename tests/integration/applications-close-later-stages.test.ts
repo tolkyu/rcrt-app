@@ -459,7 +459,7 @@ const serviceContext = (
 });
 
 describe('card and board flags at the later stages [ADR-025 §14.1]', () => {
-  it('offers close per stage, never move back, and no reject an HR dialog could not finish', async () => {
+  it('offers close and move back per stage on the card and keeps the board without them', async () => {
     await fixture.run(async (args) => {
       const s = await closeScenario(args);
       const hr = await addUser(args, 'HR', s.verticalId);
@@ -492,7 +492,7 @@ describe('card and board flags at the later stages [ADR-025 §14.1]', () => {
       ).toEqual({
         reject: true,
         withdraw: true,
-        card: ['REJECT', 'WITHDRAW'],
+        card: ['REJECT', 'WITHDRAW', 'MOVE_BACK'],
         board: ['REJECT', 'WITHDRAW'],
       });
       expect(
@@ -504,9 +504,9 @@ describe('card and board flags at the later stages [ADR-025 §14.1]', () => {
         board: ['WITHDRAW'],
       });
       expect(await flags(polygraph, hr.id, 'HR', 'POLYGRAPH')).toEqual({
-        reject: false,
+        reject: true,
         withdraw: false,
-        card: [],
+        card: ['REJECT'],
         board: [],
       });
       const reasons = await listRejectionReasons(
