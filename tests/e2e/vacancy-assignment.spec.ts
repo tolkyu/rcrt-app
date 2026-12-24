@@ -530,7 +530,9 @@ test.describe('a Head Recruiter shapes the team [STORY-VAC-03-1, STORY-VAC-03-2,
       team.getByText(fill(tt.teamLeadCaption, { vertical: VERTICAL })),
     ).toBeVisible();
     await expect(button(team, tt.setTeamLead)).toHaveCount(0);
-    await expect(subheading(page, tt.teamLead)).toBeFocused();
+    await expect(
+      button(team, teamLeadLabel(tt.changeTeamLeadLabel, fixture)),
+    ).toBeFocused();
     const stored = await detailOf(page.request, fixture.id);
     expect(stored.teamLead?.fullName).toBe(SEEDED.vasyl);
     expect(stored.recruiterInitiated).toBe(true);

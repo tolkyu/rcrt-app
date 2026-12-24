@@ -62,6 +62,8 @@ const reasonBox = (page: Page) =>
     name: new RegExp(`^${ts.cancelDialog.reasonLabel}`),
   });
 
+const SHOWN = { number: 'V-0012' };
+
 const setTheme = (page: Page, theme: 'light' | 'dark') =>
   page.context().addCookies([{ name: 'theme', value: theme, url: E2E_ORIGIN }]);
 
@@ -255,10 +257,7 @@ test.describe('Team Lead changes of the Head Recruiter [D189, SHOT-01..03, D125]
     await setTheme(page, 'light');
     await openCard(page, assigned);
     await expect(
-      button(
-        teamSection(page),
-        teamLeadLabel(tt.changeTeamLeadLabel, assigned),
-      ),
+      button(teamSection(page), teamLeadLabel(tt.changeTeamLeadLabel, SHOWN)),
     ).toBeVisible();
     await snap(
       page,
@@ -274,7 +273,7 @@ test.describe('Team Lead changes of the Head Recruiter [D189, SHOT-01..03, D125]
       await openCard(page, assigned);
       await button(
         teamSection(page),
-        teamLeadLabel(tt.changeTeamLeadLabel, assigned),
+        teamLeadLabel(tt.changeTeamLeadLabel, SHOWN),
       ).click();
       const picker = dialogNamed(page, tt.teamLeadDialog.changeTitle);
       await expect(
@@ -294,7 +293,7 @@ test.describe('Team Lead changes of the Head Recruiter [D189, SHOT-01..03, D125]
       await openCard(page, assigned);
       await button(
         teamSection(page),
-        teamLeadLabel(tt.removeTeamLeadLabel, assigned),
+        teamLeadLabel(tt.removeTeamLeadLabel, SHOWN),
       ).click();
       await expect(page.getByRole('alertdialog')).toBeVisible();
       await snap(
