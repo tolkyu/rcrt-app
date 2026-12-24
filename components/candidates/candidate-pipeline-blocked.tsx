@@ -20,6 +20,9 @@ const BUTTON = {
   SCHEDULE_TL_INTERVIEW: { card: 'schedule', label: 'actions.schedule' },
 } as const;
 
+const hasButton = (action: string): action is keyof typeof BUTTON =>
+  action in BUTTON;
+
 export default function CandidatePipelineBlocked({
   application,
   canSetTeamLead,
@@ -51,7 +54,10 @@ export default function CandidatePipelineBlocked({
           )
         : '',
     });
-  return (application.blocked ?? []).map(({ action, reason }) =>
+  const blocked = (application.blocked ?? []).flatMap(({ action, reason }) =>
+    hasButton(action) ? [{ action, reason }] : [],
+  );
+  return blocked.map(({ action, reason }) =>
     reason === 'OTHER_OWNER' ? (
       <p
         key={action}

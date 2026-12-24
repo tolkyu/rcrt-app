@@ -17,11 +17,13 @@ import { stageOrdinal } from '../authz/types';
 
 const INTERVIEW_RANK = sql.raw(String(stageOrdinal('TL_INTERVIEW') + 1));
 
-const utc = (instant: SQL) =>
+export const utc = (instant: SQL) =>
   sql`to_char(${instant} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
 const slotTimes = (column: SQL) =>
   sql`(select jsonb_agg(slot.value->>'startsAt' order by slot.ordinality) from jsonb_array_elements(${column}) with ordinality as slot)`;
+
+export const currentTlInterview = sql`from ${interview} i where i.application_id = ${application.id} and i.kind = 'TL_INTERVIEW' and i.status <> 'CANCELLED' order by (i.status in ('SCHEDULED', 'RESCHEDULE_PENDING')) desc, i.created_at desc, i.id desc limit 1`;
 
 export function cardInterviewColumn(scopes: CardApplicationScopes) {
   const manage = sql`coalesce(${scopes.pipeline.interviewManage}, false)`;
@@ -46,7 +48,7 @@ export function cardInterviewColumn(scopes: CardApplicationScopes) {
     : sql`'{}'::jsonb`;
   return sql<
     string | null
-  >`case when ${application.maxStageReached} >= ${INTERVIEW_RANK} then (select (jsonb_build_object('status', i.status, 'scheduledAt', ${utc(sql`i.scheduled_at`)}, 'durationMinutes', i.duration_minutes, 'meetUrl', i.meet_url, 'result', i.result, 'completedAt', case when i.result is not null then ${utc(sql`i.completed_at`)} end, 'recordedOnBehalf', coalesce(i.result_recorded_for <> i.result_recorded_by, false), 'reschedule', ${reschedule}) || ${disclosed})::text from ${interview} i where i.application_id = ${application.id} and i.kind = 'TL_INTERVIEW' and i.status <> 'CANCELLED' order by (i.status in ('SCHEDULED', 'RESCHEDULE_PENDING')) desc, i.created_at desc, i.id desc limit 1) end`;
+  >`case when ${application.maxStageReached} >= ${INTERVIEW_RANK} then (select (jsonb_build_object('status', i.status, 'scheduledAt', ${utc(sql`i.scheduled_at`)}, 'durationMinutes', i.duration_minutes, 'meetUrl', i.meet_url, 'result', i.result, 'completedAt', case when i.result is not null then ${utc(sql`i.completed_at`)} end, 'recordedOnBehalf', coalesce(i.result_recorded_for <> i.result_recorded_by, false), 'reschedule', ${reschedule}) || ${disclosed})::text ${currentTlInterview}) end`;
 }
 
 const slots = z.array(z.string());

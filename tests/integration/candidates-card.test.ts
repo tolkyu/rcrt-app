@@ -1262,12 +1262,17 @@ describe('candidate history: part 3.2 rows [VIS-01, VIS-02, ADR-025]', () => {
     expect(
       items.map((item) => [
         item.type,
-        item.type === 'interview.updated' ? item.data?.timeChanged : null,
+        item.type === 'interview.updated'
+          ? item.data?.timeChanged
+          : item.type === 'interview.reschedule_answered'
+            ? item.data?.outcome
+            : null,
       ]),
     ).toEqual([
       ['interview.updated', false],
       ['interview.updated', true],
-      ['interview.reschedule_answered', null],
+      ['interview.reschedule_answered', 'CLOSED_BY_RESULT'],
+      ['interview.reschedule_answered', 'COUNTERED'],
     ]);
   });
 
