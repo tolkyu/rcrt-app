@@ -74,7 +74,9 @@ function show({
   verticals?: { id: string; name: string }[];
   today?: string;
 } = {}) {
-  nativeReplace(null, '', `/calendar${search}`);
+  const query = new URLSearchParams(search);
+  if (!query.has('view')) query.set('view', 'list');
+  nativeReplace(null, '', `/calendar?${query.toString()}`);
   const client = new QueryClient({
     defaultOptions: { queries: { retryDelay: 0, staleTime: 30_000 } },
   });
@@ -186,7 +188,7 @@ describe('calendar list [PIPE-04, POLY-02]', () => {
     show({ data: events(calendarEvent()), search: '?type=SCREENING' });
     expect(screen.getByText(t.emptyFiltered)).toBeTruthy();
     await userEvent.click(screen.getAllByRole('button', { name: t.reset })[0]!);
-    expect(window.location.search).toBe('');
+    expect(window.location.search).toBe('?view=list');
     expect(rows()).toHaveLength(1);
   });
 
@@ -216,16 +218,16 @@ describe('period and day navigation', () => {
     await screen.findByRole('dialog');
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: t.next }));
-    expect(window.location.search).toBe('?date=2026-11-25');
+    expect(window.location.search).toBe('?view=list&date=2026-11-25');
     await waitFor(() =>
       expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
         '/api/v1/calendar?from=2026-11-23&to=2026-11-29',
       ),
     );
     await userEvent.click(screen.getByRole('button', { name: t.previous }));
-    expect(window.location.search).toBe('?date=2026-11-18');
+    expect(window.location.search).toBe('?view=list&date=2026-11-18');
     await userEvent.click(screen.getByRole('button', { name: t.today }));
-    expect(window.location.search).toBe('');
+    expect(window.location.search).toBe('?view=list');
   });
 
   it('marks today and the selected day in the phone strip', async () => {
@@ -274,7 +276,7 @@ describe('event panel [D64]', () => {
     ).toBe(`/candidates/${IDS.candidate}?app=${IDS.application}`);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(window.location.search).toBe('');
+    expect(window.location.search).toBe('?view=list');
     await waitFor(() => expect(document.activeElement).toBe(button));
   });
 
@@ -492,7 +494,7 @@ describe('grants, clock and focus', () => {
     });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(toolbarButton()));
-    expect(window.location.search).toBe('');
+    expect(window.location.search).toBe('?view=list');
   });
 
   it('forgets a download failure on close and on a week change', async () => {
@@ -573,5 +575,65 @@ describe('grants, clock and focus', () => {
     );
     const strip = await screen.findByRole('group', { name: t.week });
     expect(within(strip).getAllByRole('button')).toHaveLength(7);
+  });
+});
+
+const wide = () =>
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 1280px)',
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+
+describe('week, day and docked panel [D64]', () => {
+  const saturday = calendarEvent({
+    interviewId: IDS.second,
+    candidateName: 'Ірина Мельник',
+    startsAt: '2026-11-21T09:00:00.000Z',
+  });
+
+  it('opens the week grid on a desktop and hides the weekend', async () => {
+    show({ data: events(calendarEvent()), search: '?view=week' });
+    expect(
+      await screen.findByRole('list', { name: 'Середа, 18 листопада 2026' }),
+    ).toBeTruthy();
+    expect(screen.getAllByRole('list')).toHaveLength(5);
+    await userEvent.click(screen.getByRole('checkbox', { name: t.weekends }));
+    expect(params().get('weekends')).toBe('1');
+    expect(screen.getAllByRole('list')).toHaveLength(7);
+  });
+
+  it('never hides a weekend which has events', async () => {
+    show({ data: events(saturday), search: '?view=week' });
+    await screen.findByRole('button', { name: /Ірина Мельник/ });
+    const box = screen.getByRole('checkbox', { name: t.weekends });
+    expect(box.getAttribute('aria-checked')).toBe('true');
+    expect((box as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('steps by one day in the day view and switches the view', async () => {
+    show({ data: events(calendarEvent()), search: '?view=day' });
+    await userEvent.click(screen.getByRole('button', { name: t.next }));
+    expect(params().get('date')).toBe('2026-11-19');
+    expect(screen.queryByRole('checkbox', { name: t.weekends })).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: t.list }));
+    expect(params().get('view')).toBe('list');
+  });
+
+  it('docks the panel from 1280, focuses it and returns to the block', async () => {
+    wide();
+    show({ data: events(calendarEvent()), search: '?view=week' });
+    expect(screen.getByText(t.panel.empty)).toBeTruthy();
+    const open = await screen.findByRole('button', { name: /Дмитро Литвин/ });
+    await userEvent.click(open);
+    const panel = await screen.findByRole('region', { name: t.panel.title });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(
+      within(panel).getByRole('heading', { name: t.panel.title }),
+    );
+    await userEvent.keyboard('{Escape}');
+    expect(params().get('event')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(open));
+    expect(screen.getByText(t.panel.empty)).toBeTruthy();
   });
 });

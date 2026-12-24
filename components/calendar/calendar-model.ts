@@ -11,7 +11,12 @@ export interface CalendarFilters {
   readonly participant?: string | undefined;
 }
 
+export const CALENDAR_VIEWS = ['week', 'day', 'list'] as const;
+export type CalendarViewName = (typeof CALENDAR_VIEWS)[number];
+
 export interface CalendarUrl extends CalendarFilters {
+  readonly view?: CalendarViewName | undefined;
+  readonly weekends?: '1' | undefined;
   readonly date?: string | undefined;
   readonly event?: string | undefined;
 }
@@ -49,7 +54,10 @@ const validId = (value: string | null) =>
 
 export function parseCalendarUrl(get: (name: string) => string | null) {
   const type = get('type');
+  const view = get('view');
   return {
+    view: CALENDAR_VIEWS.find((name) => name === view),
+    weekends: get('weekends') === '1' ? '1' : undefined,
     date: validDay(get('date')),
     type: INTERVIEW_KINDS.find((kind) => kind === type),
     vertical: validId(get('vertical')),
@@ -61,6 +69,8 @@ export function parseCalendarUrl(get: (name: string) => string | null) {
 export function calendarUrlSearch(url: CalendarUrl): string {
   const search = new URLSearchParams();
   for (const name of [
+    'view',
+    'weekends',
     'date',
     'type',
     'vertical',
@@ -100,7 +110,8 @@ export function weekOf(day: string) {
   };
 }
 
-const isWeekend = (day: string) => [0, 6].includes(new Date(day).getUTCDay());
+export const isWeekend = (day: string) =>
+  [0, 6].includes(new Date(day).getUTCDay());
 
 export function stripDays(
   days: readonly string[],
@@ -114,6 +125,11 @@ export function stripDays(
   );
   return weekend ? days : days.filter((day) => !isWeekend(day));
 }
+
+export const hasWeekendEvents = (
+  days: readonly string[],
+  byDay: ReadonlyMap<string, unknown>,
+) => days.some((day) => isWeekend(day) && byDay.has(day));
 
 export function eventsByDay(items: readonly CalendarEventItem[]) {
   const byDay = new Map<string, CalendarEventItem[]>();

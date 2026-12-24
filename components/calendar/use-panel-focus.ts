@@ -8,7 +8,9 @@ const focusIfLost = (interviewId: string) => {
     !document.activeElement || document.activeElement === document.body;
   if (!lost()) return;
   document
-    .querySelector<HTMLElement>(`[data-calendar-event="${interviewId}"] button`)
+    .querySelector<HTMLElement>(
+      `button[data-calendar-event="${interviewId}"], [data-calendar-event="${interviewId}"] button`,
+    )
     ?.focus();
   if (lost())
     document

@@ -20,7 +20,8 @@ import {
 const t = messages.calendar;
 const RECRUITER = 'recruiter1.gambling@demo';
 const DAY = '2026-11-16';
-const WEEK = `/calendar?date=${DAY}`;
+const WEEK = `/calendar?view=list&date=${DAY}`;
+const DEFAULT_VIEW = `/calendar?date=${DAY}`;
 
 const seeded: Seeded[] = [];
 test.beforeEach(() => {
@@ -79,7 +80,7 @@ async function expectWeekMatchesApi(
   monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
   const sunday = new Date(monday);
   sunday.setUTCDate(sunday.getUTCDate() + 6);
-  await openHydrated(page, `/calendar?date=${day}`);
+  await openHydrated(page, `/calendar?view=list&date=${day}`);
   const response = await page.request.get(
     `/api/v1/calendar?from=${monday.toISOString().slice(0, 10)}&to=${sunday.toISOString().slice(0, 10)}`,
   );
@@ -181,7 +182,7 @@ test.describe('recruiter', () => {
             );
       }).observe({ type: 'layout-shift', buffered: true });
     });
-    await openHydrated(page, WEEK);
+    await openHydrated(page, DEFAULT_VIEW);
     await page.waitForLoadState('networkidle');
     expect(
       Number(
@@ -234,6 +235,137 @@ test.describe('recruiter', () => {
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
+  });
+});
+
+test.describe('hour grid', () => {
+  test.use({ storageState: sessionFile(RECRUITER) });
+
+  const blockOf = (page: Page, name: string) =>
+    page
+      .locator('button[data-calendar-event]')
+      .filter({ hasText: name })
+      .filter({ visible: true });
+
+  test('is in the server HTML with its chunk and needs no second read [PERF-04]', async ({
+    page,
+  }, info) => {
+    test.skip(viewportOf(info) === 'mobile', 'desktop layout');
+    const item = await seed(info, 'календар сервер');
+    const html = await (await page.request.get(DEFAULT_VIEW)).text();
+    expect(html).toContain('data-block=');
+    expect(html).toContain(item.name);
+    const chunks = await Promise.all(
+      [...new Set(html.match(/\/_next\/static\/chunks\/[^"\\ ]+\.js/g))].map(
+        async (path) => (await page.request.get(path)).text(),
+      ),
+    );
+    expect(chunks.some((chunk) => chunk.includes('data-now-line'))).toBe(true);
+    const reads: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/v1/calendar?'))
+        reads.push(request.url());
+    });
+    await openHydrated(page, DEFAULT_VIEW);
+    await expect(blockOf(page, item.name)).toBeVisible();
+    expect(reads).toEqual([]);
+  });
+
+  test('docks the panel, drives the grid by keyboard and switches the view [D64]', async ({
+    page,
+  }, info) => {
+    test.skip(viewportOf(info) === 'mobile', 'desktop layout');
+    const item = await seed(info, 'календар сітка');
+    await openHydrated(page, DEFAULT_VIEW);
+    await expect(page.getByText(t.panel.empty)).toBeVisible();
+    await checkAccessibility(page, info);
+    const block = blockOf(page, item.name);
+    await block.focus();
+    await page.keyboard.press('Enter');
+    const region = page.getByRole('region', { name: t.panel.title });
+    await expect(region).toContainText(item.name);
+    await expect(
+      region.getByRole('heading', { name: t.panel.title }),
+    ).toBeFocused();
+    await expect(panelOf(page)).toHaveCount(0);
+    await checkAccessibility(page, info);
+    await page.keyboard.press('Escape');
+    await expect(region).toHaveCount(0);
+    await expect(block).toBeFocused();
+    await page.getByRole('radio', { name: t.day }).click();
+    await expect(page).toHaveURL(/view=day/);
+    await expect(blockOf(page, item.name)).toBeVisible();
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await blockOf(page, item.name).click();
+    await expect(panelOf(page)).toContainText(item.name);
+    await page.keyboard.press('Escape');
+    await expect(blockOf(page, item.name)).toBeFocused();
+  });
+
+  test('is one tap away on a phone and scrolls inside itself [A-46]', async ({
+    page,
+  }, info) => {
+    test.skip(viewportOf(info) !== 'mobile', 'mobile layout');
+    const item = await seed(info, 'календар тиждень');
+    await openHydrated(page, DEFAULT_VIEW);
+    await page.getByRole('button', { name: t.week, exact: true }).click();
+    await expect(page).toHaveURL(/view=week/);
+    await expect(blockOf(page, item.name)).toBeVisible();
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+    }
+    expect(
+      (await blockOf(page, item.name).boundingBox())!.height,
+    ).toBeGreaterThanOrEqual(44);
+    await checkAccessibility(page, info);
+    await blockOf(page, item.name).click();
+    await expect(panelOf(page)).toContainText(item.name);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: t.list, exact: true }).click();
+    await expect(page).toHaveURL(/view=list/);
+  });
+
+  test('offers a retry when the grid chunk fails [PERF-04]', async ({
+    page,
+  }, info) => {
+    test.skip(viewportOf(info) === 'mobile', 'desktop layout');
+    const item = await seed(info, 'календар сітка чанк');
+    const blocked = await blockChunksContaining(page, 'data-now-line');
+    await openHydrated(page, DEFAULT_VIEW);
+    const alert = page
+      .getByRole('alert')
+      .filter({ hasText: messages.states.errorTitle });
+    await expect(alert).toBeVisible({ timeout: 20_000 });
+    expect(blocked.length).toBeGreaterThan(0);
+    await expect(page.getByRole('button', { name: t.next })).toBeEnabled();
+    await page.unroute('**/_next/static/chunks/**');
+    await alert.getByRole('button', { name: messages.common.retry }).click();
+    await expect(blockOf(page, item.name)).toBeVisible();
+  });
+
+  test('shows the Team Lead the same events in the week as the API [ADR-025 §6]', async ({
+    browser,
+  }, info) => {
+    const context = await browser.newContext({
+      storageState: sessionFile('vasyl.tl@demo'),
+      viewport: info.project.use.viewport ?? null,
+    });
+    const page = await context.newPage();
+    const event =
+      (await demoEvent(page, 'TL_INTERVIEW')) ??
+      (await demoEvent(page, 'SCREENING'));
+    expect(event, 'no demo event visible to the Team Lead').not.toBeNull();
+    const day = kyivDate(new Date(event!.startsAt));
+    await openHydrated(page, `/calendar?view=day&date=${day}`);
+    await expect(
+      page.locator(`button[data-calendar-event="${event!.interviewId}"]`),
+    ).toBeVisible();
+    await context.close();
   });
 });
 

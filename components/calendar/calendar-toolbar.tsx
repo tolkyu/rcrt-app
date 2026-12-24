@@ -3,21 +3,36 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
-import { rangeTitle } from './calendar-format';
+import { Checkbox } from '@/components/ui/checkbox';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { cn } from '@/lib/utils';
+import { CALENDAR_VIEWS, type CalendarViewName } from './calendar-model';
 
 export function CalendarToolbar({
-  from,
-  to,
+  title,
+  year,
+  view,
+  onView,
+  weekends,
   onToday,
   onStep,
 }: {
-  from: string;
-  to: string;
+  title: string;
+  year: string;
+  view: CalendarViewName;
+  onView: (view: CalendarViewName) => void;
+  weekends:
+    | {
+        checked: boolean;
+        forced: boolean;
+        className: string | undefined;
+        onChange: (checked: boolean) => void;
+      }
+    | undefined;
   onToday: () => void;
   onStep: (direction: -1 | 1) => void;
 }) {
   const t = useTranslations('calendar');
-  const range = rangeTitle(from, to);
   return (
     <div
       data-calendar-toolbar=""
@@ -45,9 +60,31 @@ export function CalendarToolbar({
         <ChevronRight aria-hidden="true" />
       </Button>
       <p role="status" className="text-foreground text-base font-semibold">
-        {range.text}
-        <span className="max-md:sr-only"> {range.year}</span>
+        {title}
+        <span className="max-md:sr-only"> {year}</span>
       </p>
+      <SegmentedControl
+        aria-label={t('title')}
+        className="ml-auto w-72 max-md:hidden"
+        value={view}
+        options={CALENDAR_VIEWS.map((value) => ({ value, label: t(value) }))}
+        onValueChange={(value) => onView(value as CalendarViewName)}
+      />
+      {weekends && (
+        <label
+          className={cn(
+            'text-foreground flex min-h-11 items-center gap-2 text-sm md:min-h-10',
+            weekends.className,
+          )}
+        >
+          <Checkbox
+            checked={weekends.checked}
+            disabled={weekends.forced}
+            onCheckedChange={weekends.onChange}
+          />
+          {t('weekends')}
+        </label>
+      )}
     </div>
   );
 }
