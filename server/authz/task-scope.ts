@@ -16,6 +16,10 @@ export interface ApplicationTaskScopes {
   readonly screen: SQL | null;
   readonly handOver: SQL | null;
   readonly escalate: SQL | null;
+  readonly manage: SQL | null;
+  readonly result: SQL | null;
+  readonly request: SQL | null;
+  readonly oversee: SQL | null;
 }
 
 function onlyScopes(
@@ -53,5 +57,11 @@ export function applicationTaskScopes(ctx: AuthContext): ApplicationTaskScopes {
       'VERTICAL',
       'GLOBAL',
     ]),
+    manage: armWhere(ctx, 'application.interview.manage', ['OWN', 'VERTICAL']),
+    result: armWhere(ctx, 'application.interview.reject', ['SUBMITTED_TO_ME']),
+    request: armWhere(ctx, 'application.interview.reschedule_request', [
+      'SUBMITTED_TO_ME',
+    ]),
+    oversee: armWhere(ctx, 'application.interview.manage', ['VERTICAL']),
   };
 }

@@ -1,7 +1,7 @@
 # Delegated invitations · User stories (D210)
 
-> **Status: PROPOSED.** The owner asked for the feature on 2026-12-24; the rules below are not yet confirmed. Do not build.
-> Criteria marked **(G1)…(G5)** show the recommended default of a gap in §5.
+> **Status: confirmed by the owner on 2026-12-24 (D210),** with the recommended answers G1–G5. The texts of §4 are shown to the owner for approval before merge.
+> Criteria marked **(G1)…(G5)** follow the decided answers in §5.
 > Replaces, once approved: the "non-Admin → 404" criteria of STORY-ROLE-05-1 and -05-3 (`docs/stories/phase-1.md`), only for the cases below.
 
 ## 1. Who may invite whom
@@ -113,7 +113,7 @@ As a **new Recruiter or HR**, I want the same acceptance as today (email link or
 
 No change: email link and Google both stay.
 
-## 4. Ukrainian texts (PROPOSED)
+## 4. Ukrainian texts
 
 | Place                          | Text                                                                                                                                  |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -135,7 +135,7 @@ No change: email link and Google both stay.
 
 Reused: resend, revoke, «Запросити знову», their dialogs and toasts, «Сторінку не знайдено або доступ обмежено.».
 
-## 5. Gaps for the owner
+## 5. Decided answers (owner, 2026-12-24: the recommendation in every row)
 
 | #   | Question                                                      | Options                                                                  | Recommendation                                                                        |
 | --- | ------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
@@ -154,5 +154,5 @@ Reused: resend, revoke, «Запросити знову», their dialogs and toa
 
 ## 7. Status
 
-- **Ready for design:** nothing until the owner confirms D210.
-- **Blocked by questions:** ROLE-05-9..13 (D210 itself, G1–G5).
+- **Ready for build:** ROLE-05-9..13.
+- **Blocked by questions:** none.

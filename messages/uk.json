@@ -157,11 +157,22 @@
         "TL_RECORDED": "Зафіксовано за вас",
         "START_SCREENING": "Почніть скринінг",
         "HAND_OVER": "Передайте тімліду",
-        "TL_SILENT": "Тімлід не відповів"
+        "TL_SILENT": "Тімлід не відповів",
+        "SCHEDULE_INTERVIEW": "Призначте співбесіду",
+        "ANSWER_RESCHEDULE": "Відповідайте на запит про перенесення",
+        "MARK_ATTENDANCE": "Позначте явку",
+        "REAPPOINT": "Перепризначте співбесіду",
+        "ENTER_RESULT": "Внесіть результат співбесіди",
+        "CONFIRM_TIME": "Підтвердьте новий час",
+        "REVIEW_TIME": "Перегляньте час співбесіди",
+        "REPEAT_RESCHEDULE": "Тімлід повторно переносить співбесіду",
+        "RESULT_RECORDED": "Зафіксовано за вас"
       },
       "silentNamed": "Тімлід {name} не відповів",
       "recorded": "{outcome, select, ACCEPTED {Прийнято} other {Відхилено}} · {actor}",
       "recordedAnonymous": "{outcome, select, ACCEPTED {Прийнято} other {Відхилено}}",
+      "resultRecorded": "{outcome, select, PASS {Пройдено} other {Не пройдено}} · {actor}",
+      "resultRecordedAnonymous": "{outcome, select, PASS {Пройдено} other {Не пройдено}}",
       "date": {
         "TL_DECISION": "Передано {date}",
         "TL_RECORDED": "{date}",
