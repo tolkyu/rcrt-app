@@ -56892,6 +56892,7 @@
                   "          'teamLeadName',",
                   "          'screeningAt',",
                   "          'blocked',",
+                  "          'interview',",
                   "        ].sort(),",
                   "      );",
                   "      pm.expect(Object.keys(card.candidate).sort()).to.eql(",
@@ -57094,6 +57095,7 @@
                   "          'teamLeadName',",
                   "          'screeningAt',",
                   "          'blocked',",
+                  "          'interview',",
                   "        ].sort(),",
                   "      );",
                   "      pm.expect(Object.keys(card.candidate).sort()).to.eql(",
@@ -58694,12 +58696,14 @@
                   "      [",
                   "        'actions',",
                   "        'blocked',",
+                  "        'canManageInterview',",
                   "        'candidateId',",
                   "        'canReject',",
                   "        'canWithdraw',",
                   "        'closedAt',",
                   "        'decidedAt',",
                   "        'id',",
+                  "        'interview',",
                   "        'meetLinkStored',",
                   "        'onBehalf',",
                   "        'overdue',",
@@ -60874,9 +60878,9 @@
           ]
         },
         {
-          "name": "scheduleTlInterview — the action is refused until its dialog ships",
+          "name": "scheduleTlInterview — refused before the Team Lead accepts",
           "request": {
-            "name": "scheduleTlInterview — the action is refused until its dialog ships",
+            "name": "scheduleTlInterview — refused before the Team Lead accepts",
             "description": {},
             "url": {
               "path": [
@@ -60933,7 +60937,7 @@
                   "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
                   "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
                   "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
-                  "pm.test(\"problem INVALID_TRANSITION\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:invalid-transition\",\"status\":409,\"code\":\"INVALID_TRANSITION\"}));",
+                  "pm.test(\"problem TL_NOT_ACCEPTED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:tl-not-accepted\",\"status\":409,\"code\":\"TL_NOT_ACCEPTED\"}));",
                   "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
                 ]
               }
@@ -68926,7 +68930,18 @@
                   "      'version',",
                   "      'verticalId',",
                   "    ]);",
-                  "    pm.expect(pm.response.text()).to.not.match(",
+                  "    const withoutInterviewStatus = {",
+                  "      ...card,",
+                  "      applications: card.applications.map(({ interview, ...rest }) => ({",
+                  "        ...rest,",
+                  "        ...(interview && {",
+                  "          interview: Object.fromEntries(",
+                  "            Object.entries(interview).filter(([key]) => key !== 'status'),",
+                  "          ),",
+                  "        }),",
+                  "      })),",
+                  "    };",
+                  "    pm.expect(JSON.stringify(withoutInterviewStatus)).to.not.match(",
                   "      /example\\.com|\\+38000|demo_cand_|\"contacts\"|\"email\"|\"phone\"|\"telegram\"|\"status\"|\"formerEmployee\"|\"formerEmployeeLeftOn\"|\"createdAt\"/,",
                   "    );",
                   "  },",

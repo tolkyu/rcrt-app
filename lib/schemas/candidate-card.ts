@@ -181,7 +181,7 @@ export const candidateCardApplicationSchema = z
     }),
     vacancyWarning: z.enum(VACANCY_WARNINGS).optional().meta({
       description:
-        'The vacancy of an active application is on hold or cancelled; omitted otherwise. No letters go to the candidate then.',
+        'The vacancy of an active application is on hold or cancelled; omitted otherwise.',
     }),
     screeningAt: z.iso.datetime().nullable().optional().meta({
       description:

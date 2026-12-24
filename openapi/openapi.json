@@ -166,7 +166,7 @@
           "vacancyWarning": {
             "type": "string",
             "enum": ["ON_HOLD", "CANCELLED"],
-            "description": "The vacancy of an active application is on hold or cancelled; omitted otherwise. No letters go to the candidate then."
+            "description": "The vacancy of an active application is on hold or cancelled; omitted otherwise."
           },
           "screeningAt": {
             "type": ["string", "null"],
@@ -1325,7 +1325,7 @@
           "vacancyWarning": {
             "type": "string",
             "enum": ["ON_HOLD", "CANCELLED"],
-            "description": "The vacancy of an active application is on hold or cancelled; omitted otherwise. No letters go to the candidate then."
+            "description": "The vacancy of an active application is on hold or cancelled; omitted otherwise."
           },
           "screeningAt": {
             "type": ["string", "null"],
