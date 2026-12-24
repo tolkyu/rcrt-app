@@ -3993,6 +3993,34 @@
         },
         "required": ["items"]
       },
+      "SettingsVertical": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "usersCount": { "type": "integer", "minimum": 0 },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "version": { "type": "integer", "exclusiveMinimum": 0 },
+          "autoRoutingEnabled": { "type": "boolean" }
+        },
+        "required": [
+          "id",
+          "name",
+          "usersCount",
+          "createdAt",
+          "version",
+          "autoRoutingEnabled"
+        ]
+      },
+      "SetVerticalAutoRouting": {
+        "type": "object",
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "expectedVersion": { "type": "integer", "exclusiveMinimum": 0 }
+        },
+        "required": ["enabled", "expectedVersion"],
+        "additionalProperties": false
+      },
       "SettingsVerticalList": {
         "type": "object",
         "properties": {
@@ -4002,17 +4030,6 @@
           }
         },
         "required": ["items"]
-      },
-      "SettingsVertical": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "name": { "type": "string" },
-          "usersCount": { "type": "integer", "minimum": 0 },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "version": { "type": "integer", "exclusiveMinimum": 0 }
-        },
-        "required": ["id", "name", "usersCount", "createdAt", "version"]
       },
       "UserActivationUpdated": {
         "type": "object",
@@ -10931,10 +10948,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated known action codes (maximum 47 before deduplication), ORed together. Cannot be combined with `action`."
+              "description": "Comma-separated known action codes (maximum 48 before deduplication), ORed together. Cannot be combined with `action`."
             },
             "required": false,
-            "description": "Comma-separated known action codes (maximum 47 before deduplication), ORed together. Cannot be combined with `action`.",
+            "description": "Comma-separated known action codes (maximum 48 before deduplication), ORed together. Cannot be combined with `action`.",
             "name": "actions",
             "in": "query"
           },
@@ -15164,6 +15181,103 @@
           },
           "404": {
             "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/verticals/{verticalId}/auto-routing": {
+      "put": {
+        "operationId": "setVerticalAutoRouting",
+        "summary": "Switch automatic routing of a vertical on or off (Admin with aal2, audited, `vertical.auto_routing_changed`); the value already stored writes nothing",
+        "tags": ["Verticals"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "verticalId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetVerticalAutoRouting"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SettingsVertical" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

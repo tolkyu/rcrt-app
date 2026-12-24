@@ -28,6 +28,7 @@ export const AUDIT_ACTION_GROUPS = {
     'vertical.created',
     'vertical.renamed',
     'vertical.tl_priority_changed',
+    'vertical.auto_routing_changed',
   ],
   positions: [
     'position.created',
