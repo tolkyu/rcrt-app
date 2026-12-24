@@ -180,6 +180,8 @@ export function CandidatePipelinePanel({
   application,
   grants,
   telegram,
+  messageOpen,
+  onMessageToggle,
   onPipeline,
   onClose,
 }: {
@@ -187,26 +189,13 @@ export function CandidatePipelinePanel({
   application: Application;
   grants: Me['grants'];
   telegram?: string | null;
+  messageOpen: boolean;
+  onMessageToggle: () => void;
   onPipeline: (open: PipelineOpen) => void;
   onClose: (kind: CloseKind) => void;
 }) {
   const t = useTranslations('applications.pipeline');
   const statusId = useId();
-  const [message, setMessage] = useState({
-    id: application.id,
-    stage: application.stage,
-    open: false,
-  });
-  if (message.id !== application.id || message.stage !== application.stage) {
-    setMessage({
-      id: application.id,
-      stage: application.stage,
-      open:
-        message.id === application.id &&
-        message.stage === 'NEW' &&
-        application.stage === 'IN_WORK',
-    });
-  }
   const granted = (permission: string, scope?: string) =>
     grants.some(
       (grant) =>
@@ -379,10 +368,8 @@ export function CandidatePipelinePanel({
                 canManageInterview={application.canManageInterview}
                 vacancyWarning={application.vacancyWarning}
                 telegram={telegram}
-                open={message.open}
-                onToggle={() =>
-                  setMessage((value) => ({ ...value, open: !value.open }))
-                }
+                open={messageOpen}
+                onToggle={onMessageToggle}
               />
             )}
           </LazyPart>

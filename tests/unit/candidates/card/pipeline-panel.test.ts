@@ -105,12 +105,17 @@ function tree(
         application: value,
         grants: grants as Me['grants'],
         telegram: '@olena_k',
+        messageOpen,
+        onMessageToggle,
         onPipeline,
         onClose,
       }),
     }),
   });
 }
+
+const onMessageToggle = vi.fn<() => void>();
+let messageOpen = false;
 
 const mount = (...args: Parameters<typeof tree>) => render(tree(...args));
 
@@ -122,6 +127,8 @@ afterEach(() => {
   vi.useRealTimers();
   onPipeline.mockReset();
   onClose.mockReset();
+  onMessageToggle.mockReset();
+  messageOpen = false;
 });
 
 describe('NEW', () => {
@@ -627,12 +634,19 @@ describe('ready message for screening [D211]', () => {
   const toggle = () =>
     screen.findByRole('button', { name: copy.message.title });
 
-  it('opens and closes from the button beside the screening time', async () => {
+  it('asks to toggle from the button beside the screening time', async () => {
     mount(inWork());
     const button = await toggle();
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByText(LINK, { exact: false })).toBeNull();
     fireEvent.click(button);
+    expect(onMessageToggle).toHaveBeenCalledOnce();
+  });
+
+  it('shows the text and the Telegram link when open', async () => {
+    messageOpen = true;
+    mount(inWork());
+    expect((await toggle()).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText(LINK, { exact: false }).textContent).toContain(
       'скринінг-дзвінок 12.01.2099 о 15:00',
     );
@@ -641,15 +655,28 @@ describe('ready message for screening [D211]', () => {
         .getByRole('link', { name: copy.message.openTelegram })
         .getAttribute('href'),
     ).toBe('https://t.me/olena_k');
-    fireEvent.click(button);
+  });
+
+  it('stays closed when the screening was started elsewhere', async () => {
+    const view = mount(application({ stage: 'NEW' }));
+    view.rerender(tree(inWork()));
+    expect((await toggle()).getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByText(LINK, { exact: false })).toBeNull();
   });
 
-  it('is open right after the screening starts', async () => {
-    const view = mount(application({ stage: 'NEW' }));
-    view.rerender(tree(inWork()));
-    expect((await toggle()).getAttribute('aria-expanded')).toBe('true');
+  it('goes away when the start time passes while the card is open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-24T09:00:00Z'));
+    messageOpen = true;
+    mount(inWork({ screeningAt: '2027-01-25T09:00:00.000Z' }));
+    await toggle();
+    await act(() => vi.advanceTimersByTimeAsync(25 * 24 * 3_600_000));
     expect(screen.getByText(LINK, { exact: false })).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(7 * 24 * 3_600_000));
+    expect(screen.queryByText(LINK, { exact: false })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: copy.message.title }),
+    ).toBeNull();
   });
 
   it.each([

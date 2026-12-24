@@ -38,7 +38,10 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function mount() {
+const onStarted = vi.fn<() => void>();
+
+function mount(kind: 'start' | 'submit' = 'start') {
+  onStarted.mockReset();
   const card = document.createElement('div');
   card.innerHTML =
     '<div data-pipeline-status="" tabindex="-1"><button data-card-action="start">start</button></div>';
@@ -48,7 +51,7 @@ function mount() {
   render(
     createElement(CandidatePipelineHost, {
       opening: {
-        kind: 'start',
+        kind,
         onBehalf: false,
         applicationId: '00000000-0000-4000-8000-000000000011',
         version: 1,
@@ -83,6 +86,7 @@ function mount() {
       capture: () => ({ isCurrent: () => true }),
       root,
       onClose: () => undefined,
+      onStarted,
     }),
   );
   return card;
@@ -102,4 +106,14 @@ it('moves the focus to the status block after success', () => {
   expect(document.activeElement).toBe(
     card.querySelector('[data-pipeline-status]'),
   );
+});
+
+it.each([
+  ['start', 'success', 1],
+  ['start', 'cancel', 0],
+  ['submit', 'success', 0],
+] as const)('reports a started screening: %s %s', (kind, button, calls) => {
+  mount(kind);
+  fireEvent.click(screen.getByRole('button', { name: button }));
+  expect(onStarted).toHaveBeenCalledTimes(calls);
 });

@@ -39,6 +39,7 @@ export default function CandidatePipelineHost({
   capture,
   root,
   onClose,
+  onStarted,
 }: {
   opening: PipelineOpening;
   candidate: { id: string; fullName: string };
@@ -46,6 +47,7 @@ export default function CandidatePipelineHost({
   capture: () => { isCurrent: () => boolean };
   root: RefObject<HTMLDivElement | null>;
   onClose: () => void;
+  onStarted: () => void;
 }) {
   const completed = useRef(false);
   const shared = {
@@ -56,6 +58,7 @@ export default function CandidatePipelineHost({
     onClose,
     onDone: () => {
       completed.current = true;
+      if (opening.kind === 'start') onStarted();
       onClose();
     },
     onCloseAutoFocus: (event: Event) => {

@@ -75,6 +75,7 @@ const lazyOpening = vi.hoisted(
     history?: ObservedHistory;
     close?: () => void;
     failed?: () => void;
+    started?: () => void;
   } => ({
     held: false,
     opening: undefined as unknown,
@@ -96,6 +97,7 @@ vi.mock('@/components/vacancies/lazy-dialog', async (load) => {
           opening?: CandidateActionOpening;
           history?: CandidateActionHistory;
           onClose?: () => void;
+          onStarted?: () => void;
         }>(props.children) &&
         (props.children.props.dialog ?? props.children.props).opening
       ) {
@@ -105,6 +107,7 @@ vi.mock('@/components/vacancies/lazy-dialog', async (load) => {
         lazyOpening.history = history;
         lazyOpening.close = dialog.onClose;
         lazyOpening.failed = props.onFailed;
+        lazyOpening.started = props.children.props.onStarted;
         if (!lazyOpening.held && lazyOpening.probe && opening && history)
           return createElement(OpeningProbe, { opening, history });
       }
@@ -1676,4 +1679,72 @@ it('opens the pipeline dialog from the panel and closes it on cancel', async () 
   );
   fireEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+describe('ready screening message [D211]', () => {
+  const LINK = 'https://meet.google.com/abc-defg-hij';
+  const title = messages.applications.pipeline.message.title;
+  const fresh = () =>
+    buildCard(ID, NAME, [
+      {
+        ...application(1, 'NEW', 'V-0001'),
+        canManageInterview: true,
+        actions: [
+          {
+            action: 'START_SCREENING',
+            to: 'IN_WORK',
+            onBehalf: false,
+            undoWindow: null,
+          },
+        ],
+      },
+      application(2, 'OFFER', 'V-0002'),
+    ]);
+  const inWork = () =>
+    buildCard(ID, NAME, [
+      {
+        ...application(1, 'IN_WORK', 'V-0001'),
+        version: 2,
+        canManageInterview: true,
+        meetLinkStored: true,
+        screeningAt: '2099-01-12T13:00:00.000Z',
+        screeningMeetUrl: LINK,
+      },
+      application(2, 'OFFER', 'V-0002'),
+    ]);
+  const open = async (props: Props) => {
+    cards.set(ID, ok(fresh()));
+    const view = mount(props);
+    await ready(NAME);
+    return view;
+  };
+  const refreshed = () =>
+    act(async () => {
+      cards.set(ID, ok(inWork()));
+      client.setQueryData(queryKeys.candidate(ID), inWork());
+    });
+  const toggle = () => screen.findByRole('button', { name: title });
+
+  it('opens after this screen starts the screening and closes with another application', async () => {
+    const view = await open({ requested: appId(1) });
+    lazyOpening.held = true;
+    const [start] = await screen.findAllByRole('button', {
+      name: messages.applications.pipeline.actions.start,
+    });
+    fireEvent.click(start!);
+    await waitFor(() => expect(lazyOpening.started).toBeTypeOf('function'));
+    act(() => lazyOpening.started!());
+    await refreshed();
+    expect((await toggle()).getAttribute('aria-expanded')).toBe('true');
+    view.update({ requested: appId(2) });
+    view.update({ requested: appId(1) });
+    expect((await toggle()).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('stays closed when a refetch brings a screening started elsewhere', async () => {
+    await open({ requested: appId(1) });
+    await refreshed();
+    expect((await toggle()).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText(LINK, { exact: false })).toBeNull();
+  });
 });

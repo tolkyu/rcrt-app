@@ -135,6 +135,7 @@ function CandidateCardBody({
   } | null>(null);
   const [pipelining, setPipelining] = useState<PipelineOpening | null>(null);
   const justClosed = useRef(false);
+  const [messageFor, setMessageFor] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const flagOpener = useRef<'former' | 'unflag'>('former');
   const [left, setLeft] = useState(false);
@@ -228,6 +229,7 @@ function CandidateCardBody({
   }
   const requested = chosen ?? requestedApplication;
   const selected = selectApplication(visible, requested);
+  if (messageFor && selected && selected.id !== messageFor) setMessageFor(null);
   if (
     closing &&
     data &&
@@ -384,6 +386,7 @@ function CandidateCardBody({
             capture={access.capture}
             root={root}
             onClose={() => setPipelining(null)}
+            onStarted={() => setMessageFor(pipelining.applicationId)}
           />
         </LazyDialog>
       )}
@@ -510,6 +513,12 @@ function CandidateCardBody({
                 application={selected}
                 grants={grants}
                 telegram={data.contacts?.telegram}
+                messageOpen={messageFor === selected.id}
+                onMessageToggle={() =>
+                  setMessageFor((value) =>
+                    value === selected.id ? null : selected.id,
+                  )
+                }
                 onPipeline={({ kind, onBehalf }) => {
                   if (!access.enabled()) return;
                   setClosing(null);
