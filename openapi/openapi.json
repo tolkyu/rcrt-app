@@ -149,7 +149,7 @@
           },
           "meetLinkStored": {
             "type": "boolean",
-            "description": "The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is never returned here."
+            "description": "The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is returned only as screeningMeetUrl."
           },
           "actions": {
             "type": "array",
@@ -172,6 +172,10 @@
             "type": ["string", "null"],
             "format": "date-time",
             "description": "Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data."
+          },
+          "screeningMeetUrl": {
+            "type": "string",
+            "description": "Google Meet link of the planned screening call while the application is `IN_WORK`. Present only for a caller who may manage the interview."
           },
           "candidateNoShows": {
             "type": "integer",
@@ -1308,7 +1312,7 @@
           },
           "meetLinkStored": {
             "type": "boolean",
-            "description": "The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is never returned here."
+            "description": "The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is returned only as screeningMeetUrl."
           },
           "actions": {
             "type": "array",
@@ -1331,6 +1335,10 @@
             "type": ["string", "null"],
             "format": "date-time",
             "description": "Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data."
+          },
+          "screeningMeetUrl": {
+            "type": "string",
+            "description": "Google Meet link of the planned screening call while the application is `IN_WORK`. Present only for a caller who may manage the interview."
           },
           "candidateNoShows": {
             "type": "integer",
