@@ -452,10 +452,10 @@ export function CandidatePipelinePanel(
       <PipelineActions {...props} />
       {application.canManageInterview &&
         CANCELLABLE.includes(application.stage) && (
-        <LazyPart initial={Notice} create={createNotice}>
-          {(Part) => <Part applicationId={application.id} />}
-        </LazyPart>
-      )}
+          <LazyPart initial={Notice} create={createNotice}>
+            {(Part) => <Part applicationId={application.id} />}
+          </LazyPart>
+        )}
     </>
   );
 }
