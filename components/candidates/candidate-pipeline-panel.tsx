@@ -164,6 +164,9 @@ const PIPELINE_STAGES: readonly Application['stage'][] = [
   'SUBMITTED_TO_TL',
 ];
 
+const PANEL =
+  'border-border bg-surface flex flex-col gap-3 rounded-xl border p-4';
+
 export function CandidatePipelinePanel({
   candidateId,
   application,
@@ -278,10 +281,29 @@ export function CandidatePipelinePanel({
     </LazyPart>
   );
   const undoPanel = application.stage === 'REJECTED' && undoAction;
+  const blocked = application.blocked && application.blocked.length > 0 && (
+    <LazyPart
+      initial={Blocked}
+      create={createBlocked}
+      fallback={<span aria-hidden="true" className="inline-block h-11 w-40" />}
+    >
+      {(Part) => (
+        <Part
+          application={application}
+          canSetTeamLead={granted('vacancy.team_lead.set')}
+        />
+      )}
+    </LazyPart>
+  );
   if (!PIPELINE_STAGES.includes(application.stage) && !undoPanel)
     return (
       <>
-        {screening}
+        {(screening || blocked) && (
+          <div data-card-panel="" className={PANEL}>
+            {screening}
+            {blocked && <div className="flex">{blocked}</div>}
+          </div>
+        )}
         <CandidateCloseActions
           canReject={canReject}
           canWithdraw={canWithdraw}
@@ -295,7 +317,10 @@ export function CandidatePipelinePanel({
       data-pipeline-status=""
       tabIndex={-1}
       aria-labelledby={statusId}
-      className="border-border bg-surface focus-visible:ring-ring flex flex-col gap-3 rounded-xl border p-4 outline-none focus-visible:ring-2"
+      className={cn(
+        PANEL,
+        'focus-visible:ring-ring outline-none focus-visible:ring-2',
+      )}
     >
       <Status
         id={statusId}
@@ -307,22 +332,7 @@ export function CandidatePipelinePanel({
         <div className={cn('contents', primary && 'max-md:hidden')}>
           {primaryButtons()}
         </div>
-        {application.blocked && application.blocked.length > 0 && (
-          <LazyPart
-            initial={Blocked}
-            create={createBlocked}
-            fallback={
-              <span aria-hidden="true" className="inline-block h-11 w-40" />
-            }
-          >
-            {(Part) => (
-              <Part
-                application={application}
-                canSetTeamLead={granted('vacancy.team_lead.set')}
-              />
-            )}
-          </LazyPart>
-        )}
+        {blocked}
         <div className={cn('contents', primary && 'max-md:hidden')}>
           <CandidateCloseActions
             canReject={canReject}

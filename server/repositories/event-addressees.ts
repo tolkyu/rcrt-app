@@ -1,4 +1,13 @@
-import { and, desc, eq, exists, inArray, isNotNull, or } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  exists,
+  inArray,
+  isNotNull,
+  or,
+  type SQLWrapper,
+} from 'drizzle-orm';
 import type { DbExecutor } from '../db';
 import { appUser, entityEvent, userRole } from '../db/schema';
 
@@ -6,13 +15,17 @@ export async function listActiveInVertical(
   db: DbExecutor,
   verticalId: string,
   userIds: readonly string[],
+  among?: SQLWrapper,
 ): Promise<string[]> {
   const rows = await db
     .select({ id: appUser.id })
     .from(appUser)
     .where(
       and(
-        inArray(appUser.id, [...userIds]),
+        or(
+          inArray(appUser.id, [...userIds]),
+          among && inArray(appUser.id, among),
+        ),
         eq(appUser.isActive, true),
         isNotNull(appUser.activatedAt),
         exists(

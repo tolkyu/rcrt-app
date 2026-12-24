@@ -37,8 +37,7 @@ export function useBoardData(
     enabled: !closed,
     subscribed: !closed,
   });
-  const key = queryKeys.applicationBoard(filters);
-  const scope = JSON.stringify(key);
+  const scope = JSON.stringify(queryKeys.applicationBoard(filters));
   const [state, setState] = useState<{ scope: string; pages: Pages }>({
     scope,
     pages: {},
@@ -50,6 +49,7 @@ export function useBoardData(
     (stage: BoardStage) => {
       const flight = `${scope}:${stage}`;
       if (inflight.current.has(flight)) return;
+      const key = queryKeys.applicationBoard(filters);
       const column = client
         .getQueryData<ApplicationBoard>(key)
         ?.columns.find((item) => item.stage === stage);
@@ -101,7 +101,7 @@ export function useBoardData(
           inflight.current.delete(flight);
         });
     },
-    [client, filters, key, onDenied, onLoaded, scope],
+    [client, filters, onDenied, onLoaded, scope],
   );
 
   return { query, pages, loadMore };

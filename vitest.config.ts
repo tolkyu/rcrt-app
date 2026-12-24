@@ -44,6 +44,11 @@ const boardDomTests = [
   'tests/unit/board/board-dnd.test.ts',
 ];
 
+const calendarDomTests = [
+  'tests/unit/calendar/calendar-view.test.ts',
+  'tests/unit/calendar/calendar-access.test.ts',
+];
+
 const vacancyDomTests = [
   'tests/unit/vacancies/applications-list.test.ts',
   'tests/unit/vacancies/candidates-presentation.test.ts',
@@ -82,6 +87,7 @@ export default defineConfig({
             ...searchDomTests,
             ...dashboardDomTests,
             ...boardDomTests,
+            ...calendarDomTests,
           ],
         },
       },
@@ -105,6 +111,7 @@ export default defineConfig({
             ...searchDomTests,
             ...dashboardDomTests,
             ...boardDomTests,
+            ...calendarDomTests,
           ],
           setupFiles: ['tests/unit/dom-setup.ts'],
         },
