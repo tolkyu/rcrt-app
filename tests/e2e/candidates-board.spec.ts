@@ -611,6 +611,7 @@ const mockCard = (
   isOwner: false,
   teamLeadName: 'Василь Прохоренко',
   screeningAt: null,
+  interview: null,
   blocked: [],
   actions: [],
   ...extra,
