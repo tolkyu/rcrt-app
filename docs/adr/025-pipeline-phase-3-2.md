@@ -70,6 +70,7 @@ Order G0–G6 of ADR-021, `expectedVersion`, every success bumps `version`. `sta
 
 - T10 is a Team Lead rejection: `tl_rejected_at`, `handover_due_at = now + 5 s`, same finalizer (ADR-024 §6). Other rejects have no hand-over.
 - T09, T10 and `MARK_NO_SHOW` after the start close an open reschedule request in the same transaction (D202 (7)): request `CANCELLED`, `closed_reason` `CLOSED` (result) or `NO_SHOW`, history row `interview.reschedule_answered` with `outcome` `CLOSED_BY_RESULT` or `CLOSED_BY_NO_SHOW`. T10 and the no-show do this on any vacancy status, CANCELLED included; T09 stays refused there.
+- T09 and T10 cancel the unsent letters and reminders of the interview in the same transaction; a result sends no letter (§7.1).
 - T09 moves the stage only. 3.4 creates the `polygraph` table and backfills attempt 1 for applications at `POLYGRAPH`.
 
 ### 3.2 In place

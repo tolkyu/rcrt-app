@@ -15,6 +15,7 @@ import { completeTlInterview } from '../repositories/interview';
 import { closeRescheduleRequest } from '../repositories/interview-change';
 import { loadInterview } from './application-interview-change';
 import { applyTransition } from './application-transition';
+import { closeInterviewLetters } from './notification/enqueue';
 import { HANDOVER_WINDOW_MS } from './application-tl-decision';
 
 type Prepared = Awaited<ReturnType<ReturnType<typeof loadInterview>>>;
@@ -73,6 +74,7 @@ async function recordResult(
     },
     pii: { feedback },
   });
+  await closeInterviewLetters(tx, ctx, open.id);
 }
 
 export const passTlInterview = (

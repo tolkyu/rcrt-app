@@ -159,7 +159,9 @@ function as(email: string) {
 const rows = async () =>
   (
     await temporary.admin`select id, type, status, manual_sent_on::text as manual_sent_on,
-      manual_by from app.notification_delivery order by created_at, type`
+      manual_by from app.notification_delivery
+      order by created_at,
+        coalesce(substring(dedupe_key from ':r([0-9]+)$')::int, 0), type`
   ).map((row) => ({ ...row }));
 const letters = async () =>
   (await rows()).filter((row) => !String(row.type).startsWith('TL_REMINDER'));

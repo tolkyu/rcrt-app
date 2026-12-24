@@ -37,6 +37,10 @@ import {
   updateTlInterview,
 } from '../../server/services/application-interview-change';
 import { scheduleTlInterview } from '../../server/services/application-interview-schedule';
+import {
+  passTlInterview,
+  rejectTlInterview,
+} from '../../server/services/application-interview-result';
 import { moveApplicationBack } from '../../server/services/application-move-back';
 import {
   acceptRescheduleCounter,
@@ -73,6 +77,8 @@ const ACTIONS = [
   'CONFIRM_RESCHEDULE',
   'COUNTER_PROPOSE',
   'TL_CONFIRM_COUNTER',
+  'TL_INTERVIEW_PASS',
+  'TL_INTERVIEW_REJECT',
 ];
 const lists = [APPLICATION_ACTIONS, BOARD_ACTIONS] as unknown as string[][];
 
@@ -311,6 +317,28 @@ const back = async (id: string) =>
     randomUUID(),
   );
 
+const pass = async (id: string) =>
+  passTlInterview(
+    as(LEAD),
+    id,
+    {
+      expectedVersion: await version(id),
+      feedback: 'Сильний кандидат, беремо далі',
+    },
+    randomUUID(),
+  );
+const notPass = async (id: string) =>
+  rejectTlInterview(
+    as(LEAD),
+    id,
+    {
+      expectedVersion: await version(id),
+      reasonCode: 'TL_INTERVIEW_FAILED',
+      feedback: 'Замало досвіду з платним трафіком',
+    },
+    randomUUID(),
+  );
+
 const lettersOf = (applicationId: string) =>
   database.db
     .select()
@@ -465,6 +493,25 @@ describe('letters queued by interview writes [PIPE-05, ADR-025 §7]', () => {
     );
     expect(await summary(id)).toEqual(['SCREENING_INVITE:1:CANCELLED']);
   });
+
+  it.each([
+    ['«Пройдено»', pass],
+    ['«Не пройдено»', notPass],
+  ])(
+    'cancels the unsent invitation and reminders on %s',
+    async (_name, record) => {
+      const { id } = await invited();
+      now = later(49 * HOUR);
+      due = [];
+      await record(id);
+      expect(await summary(id)).toEqual([
+        'TL_INVITE:1:CANCELLED',
+        'TL_REMINDER_1H:1:CANCELLED',
+        'TL_REMINDER_24H:1:CANCELLED',
+      ]);
+      expect(due).toEqual([]);
+    },
+  );
 
   it('plans the reminders again after an undo and sends no new invitation', async () => {
     const { id } = await invited();
@@ -715,6 +762,32 @@ describe('writers against the sender [ADR-025 §8]', () => {
       { onError: () => (dispatchErrors += 1) },
     );
   afterEach(() => expect(dispatchErrors).toBe(0));
+
+  it.each([
+    ['«Пройдено»', pass],
+    ['«Не пройдено»', notPass],
+  ])('never deadlocks with %s', async (_name, record) => {
+    for (let round = 0; round < 6; round += 1) {
+      await temporary.admin`delete from app.rate_limit_bucket`;
+      const { id } = await invited();
+      await temporary.admin`update app.interview
+        set scheduled_at = ${later(-HOUR)} where application_id = ${id}`;
+      await temporary.admin`update app.notification_delivery
+        set next_attempt_at = ${now}
+        where application_id = ${id} and status = 'PENDING'`;
+      const results = await Promise.allSettled([
+        dispatch(),
+        new Promise((resolve) => setTimeout(resolve, round * 5)).then(() =>
+          record(id),
+        ),
+      ]);
+      expect(results.map((result) => result.status)).toEqual([
+        'fulfilled',
+        'fulfilled',
+      ]);
+      expect(await unfinished(id)).toEqual([]);
+    }
+  });
 
   it.each<
     [string, (written: Awaited<ReturnType<typeof invited>>) => Promise<unknown>]
