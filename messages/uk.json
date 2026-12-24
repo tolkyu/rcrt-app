@@ -3308,6 +3308,7 @@
         "overdue": "Прострочено",
         "recordedForYou": "Зафіксовано за вас",
         "interviewPassed": "Співбесіду пройдено",
+        "onBehalfOfLead": "від імені тімліда",
         "rejectedWindow": "Відмову зафіксовано",
         "rejectedUntil": "Відмова · можна скасувати до {date}",
         "interviewAt": "Співбесіду призначено на {at}"

@@ -308,12 +308,37 @@ describe('interview and polygraph [PIPE-05, PIPE-06]', () => {
     expect(names()).toEqual([close.reject, close.withdraw]);
   });
 
-  it('shows HR the passed interview and only the rejection', async () => {
-    mount(application({ stage: 'POLYGRAPH', canReject: true }));
-    expect((await screen.findByRole('status')).textContent).toBe(
-      `${copy.status.interviewPassed} · 01.11.2026`,
+  const passed = (recordedOnBehalf: boolean) => ({
+    status: 'COMPLETED',
+    scheduledAt: '2026-11-18T09:00:00.000Z',
+    durationMinutes: 45,
+    meetUrl: null,
+    result: 'PASS',
+    completedAt: '2026-11-18T10:00:00.000Z',
+    recordedOnBehalf,
+    reschedule: null,
+  });
+
+  it('shows HR the date of the result and only the rejection', async () => {
+    mount(
+      application({
+        stage: 'POLYGRAPH',
+        canReject: true,
+        interview: passed(false),
+      }),
     );
+    expect((await screen.findByRole('status')).textContent).toBe(
+      `${copy.status.interviewPassed} · 18.11.2026`,
+    );
+    expect(screen.queryByText(copy.status.onBehalfOfLead)).toBeNull();
     expect(names()).toEqual([close.reject]);
+  });
+
+  it('marks a result recorded for the Team Lead', async () => {
+    mount(application({ stage: 'POLYGRAPH', interview: passed(true) }));
+    expect((await screen.findByRole('status')).textContent).toContain(
+      copy.status.onBehalfOfLead,
+    );
   });
 
   it('names the target stage in the move back menu', async () => {
@@ -675,9 +700,13 @@ describe('cancellation text by stage [PIPE-05, UX 1.5]', () => {
         'fetch',
         vi.fn(async () => Response.json({ text: 'Співбесіду скасовано.' })),
       );
-      mount(application({ stage, reachedStage: stage }), false, false, [
-        grant('application.interview.manage', 'OWN'),
-      ]);
+      mount(
+        application({
+          stage,
+          reachedStage: stage,
+          canManageInterview: true,
+        }),
+      );
       expect(
         await screen.findByRole('heading', { name: copy.cancellation.title }),
       ).toBeTruthy();

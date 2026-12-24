@@ -633,13 +633,26 @@ describe('move back from the interview and the polygraph [PIPE-06, D202]', () =>
   });
 
   it.each([
-    ['Head Recruiter', true, 0],
-    ['Head HR', false, 1],
+    ['Head Recruiter', false, 0],
+    ['Head HR', true, 1],
   ])(
     'from the polygraph warns %s about access only when it is lost',
-    async (_role, canWithdraw, pushes) => {
+    async (_role, losesAccess, pushes) => {
       serve(applicationReply);
-      mount('moveBack', { overrides: { stage: 'POLYGRAPH', canWithdraw } });
+      mount('moveBack', {
+        overrides: {
+          stage: 'POLYGRAPH',
+          actions: [
+            {
+              action: 'MOVE_BACK',
+              to: 'TL_INTERVIEW',
+              onBehalf: false,
+              undoWindow: null,
+              losesAccess,
+            },
+          ],
+        },
+      });
       expect(screen.getByText(copy.moveBack.consequenceResult)).toBeTruthy();
       expect(
         screen.queryAllByText(copy.moveBack.consequenceAccess),

@@ -446,17 +446,12 @@ const CANCELLABLE: readonly Application['stage'][] = [
 export function CandidatePipelinePanel(
   props: Parameters<typeof PipelineActions>[0],
 ) {
-  const { application, grants } = props;
-  const writer = grants.some(
-    (grant) =>
-      grant.permission === 'application.interview.manage' &&
-      (grant.verticalIds === null ||
-        grant.verticalIds.includes(application.verticalId ?? '')),
-  );
+  const { application } = props;
   return (
     <>
       <PipelineActions {...props} />
-      {writer && CANCELLABLE.includes(application.stage) && (
+      {application.canManageInterview &&
+        CANCELLABLE.includes(application.stage) && (
         <LazyPart initial={Notice} create={createNotice}>
           {(Part) => <Part applicationId={application.id} />}
         </LazyPart>

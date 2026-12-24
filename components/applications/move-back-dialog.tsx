@@ -32,7 +32,9 @@ export default function MoveBackDialog({
         ? 'TL_INTERVIEW'
         : null;
   const label = target && tMenu('moveBackTo', { stage: tStages(target) });
-  const losesAccess = stage === 'POLYGRAPH' && !application.canWithdraw;
+  const losesAccess = application.actions.some(
+    (item) => item.action === 'MOVE_BACK' && item.losesAccess === true,
+  );
   const { pending, failure, submit } = usePipelineAction({
     kind: 'moveBack',
     candidateId: candidate.id,

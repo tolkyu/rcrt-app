@@ -373,7 +373,7 @@ test.describe('Head HR at the polygraph [PIPE-06]', () => {
 test.describe('sourcer of an application of another recruiter [PIPE-05]', () => {
   test.use({ storageState: sessionFile(SOURCER) });
 
-  test('keeps the card when the cancellation text is refused', async ({
+  test('reads the card and never asks for the cancellation text', async ({
     page,
   }, info) => {
     const name = candidateName(info, 'картка сорсера');
@@ -385,12 +385,13 @@ test.describe('sourcer of an application of another recruiter [PIPE-05]', () => 
         set sourcer_id = (select id from app.app_user where email = ${SOURCER})
         where id = ${seeded!.applicationId}`,
     );
-    const refused = page.waitForResponse((response) =>
-      response.url().endsWith('/cancellation-text'),
-    );
+    const asked: string[] = [];
+    page.on('request', (sent) => {
+      if (sent.url().endsWith('/cancellation-text')) asked.push(sent.url());
+    });
     await openCard(page, seeded, name);
-    expect((await refused).status()).toBe(403);
     await page.waitForLoadState('networkidle');
+    expect(asked).toEqual([]);
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(status(page)).toContainText(
       copy.status.pending.split(':')[0]!,

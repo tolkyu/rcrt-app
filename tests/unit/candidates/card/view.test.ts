@@ -332,17 +332,33 @@ afterEach(async () => {
 });
 
 describe('cancellation text on the full card [PIPE-05]', () => {
+  it('is not requested when the reader does not manage the application', async () => {
+    cards.set(
+      ID,
+      ok(buildCard(ID, NAME, [application(1, 'REJECTED', 'V-0001')])),
+    );
+    mount();
+    await ready(NAME);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(
+      requests.filter((path) => path.includes('cancellation-text')),
+    ).toEqual([]);
+  });
+
   it.each([
-    ['the sourcer of the application', 403, 'FORBIDDEN'],
-    ['a recruiter who does not own the application', 404, 'NOT_FOUND'],
+    ['a reader without the right to write', 403, 'FORBIDDEN'],
+    ['a reader who lost the application', 404, 'NOT_FOUND'],
   ])(
-    'keeps the card when the text is refused to %s',
+    'keeps the card when the text is refused to %s after a stale read',
     async (_reader, status, code) => {
       cards.set(
         ID,
         ok(
           buildCard(ID, NAME, [
-            { ...application(1, 'REJECTED', 'V-0001'), verticalId: ID },
+            {
+              ...application(1, 'REJECTED', 'V-0001'),
+              canManageInterview: true,
+            },
           ]),
         ),
       );
@@ -352,17 +368,7 @@ describe('cancellation text on the full card [PIPE-05]', () => {
           ? (requests.push('cancellation-text'), json({ code }, status))
           : answerCard(input, init),
       );
-      mount({
-        effective: [
-          ...grants,
-          effectiveGrantSchema.parse({
-            permission: 'application.interview.manage',
-            scope: 'OWN',
-            stage: null,
-            verticalIds: [ID],
-          }),
-        ],
-      });
+      mount();
       await ready(NAME);
       await waitFor(() => expect(requests).toContain('cancellation-text'));
       await waitFor(() => expect(client.isFetching()).toBe(0));
