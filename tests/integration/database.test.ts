@@ -793,6 +793,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       'application.team_lead_id|app_rw|UPDATE',
       'application.tl_decided_at|app_rw|UPDATE',
       'application.tl_decided_by|app_rw|UPDATE',
+      'application.tl_decided_for|app_rw|UPDATE',
       'application.tl_decision|app_rw|UPDATE',
       'application.tl_escalate_on|app_rw|UPDATE',
       'application.tl_rejected_at|app_rw|UPDATE',
