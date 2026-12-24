@@ -81,12 +81,6 @@ function calendar(summary: string, event: StaffEvent): string {
     .join('');
 }
 
-export function candidateCalendar(
-  event: CalendarEvent & { readonly companyName: string },
-): string {
-  return calendar(t('candidateSummary', { company: event.companyName }), event);
-}
-
 export function staffCalendar(
   event: StaffEvent & {
     readonly candidateName: string;

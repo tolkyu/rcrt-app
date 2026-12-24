@@ -571,7 +571,6 @@ export function candidateEventReadWhere(
         isNull(entityEvent.applicationId),
         notLike(entityEvent.type, 'application.%'),
         notLike(entityEvent.type, 'interview.%'),
-        notLike(entityEvent.type, 'candidate_email.%'),
         seesAllVerticals(ctx)
           ? undefined
           : eq(entityEvent.verticalId, visible.verticalId),

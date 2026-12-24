@@ -4,10 +4,7 @@ import { z } from 'zod';
 import { parseMigrationDatabaseUrl } from '../lib/env';
 import { toolErrorSummary } from '../server/db/tool-error';
 
-export const CRON_SCHEDULED_JOBS = [
-  'notifications-dispatch',
-  'handover-finalize',
-] as const;
+export const CRON_SCHEDULED_JOBS = ['handover-finalize'] as const;
 
 const EXTENSIONS = ['pg_cron', 'pg_net', 'supabase_vault'];
 const URL_SECRET = 'recruit_cron_app_url';

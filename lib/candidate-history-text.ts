@@ -122,18 +122,6 @@ export function describeHistoryEvent(
           ? 'history.events.noShowCandidate'
           : 'history.events.noShowLead',
       );
-    case 'candidate_email.sent':
-      if (event.data?.type.startsWith('TL_REMINDER'))
-        return t('history.events.emailReminderSent');
-      return t(
-        event.data?.type.endsWith('_CHANGED')
-          ? 'history.events.emailChangeSent'
-          : 'history.events.emailSent',
-      );
-    case 'candidate_email.failed':
-      return t('history.events.emailFailed');
-    case 'candidate_email.sent_manually':
-      return t('history.events.emailSentManually');
     case 'application.tl_accepted':
       return t(
         event.data?.onBehalf

@@ -8,11 +8,7 @@ import {
   STAGE_CHANGE_VIA,
   UNDO_WINDOWS,
 } from '../application-actions';
-import {
-  CANDIDATE_EMAIL_TYPES,
-  INTERVIEW_KINDS,
-  INTERVIEW_RESULTS,
-} from '../interview-options';
+import { INTERVIEW_KINDS, INTERVIEW_RESULTS } from '../interview-options';
 import {
   BARE_HISTORY_TYPES,
   CANDIDATE_HISTORY_PAGE_SIZE,
@@ -328,11 +324,6 @@ export const candidateHistoryEventSchema = z
       ...eventBase,
       type: z.literal('interview.no_show'),
       data: z.object({ who: z.enum(['CANDIDATE', 'TL']) }).optional(),
-    }),
-    z.object({
-      ...eventBase,
-      type: z.literal('candidate_email.sent'),
-      data: z.object({ type: z.enum(CANDIDATE_EMAIL_TYPES) }).optional(),
     }),
     z.object({
       ...eventBase,
