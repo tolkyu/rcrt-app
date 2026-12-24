@@ -2,10 +2,15 @@ import { z } from 'zod';
 import {
   APPLICATION_ACTIONS,
   type ApplicationActionCode,
+  VACANCY_WARNINGS,
 } from '../../lib/application-actions';
+import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import { kyivDate } from '../../lib/kyiv-date';
 import type { CandidateCardApplication } from '../../lib/schemas/candidate-card';
 import { readsScreening } from '../authz/application-screening';
+import { can } from '../authz/can';
+import type { AuthContext } from '../authz/context';
+import type { Stage, UserId, VerticalId } from '../authz/types';
 import type { RequestContext } from '../context/request-context';
 import {
   type ApplicationState,
@@ -14,6 +19,7 @@ import {
 import type { PipelinePermission } from '../domain/pipeline/transitions';
 import { logger } from '../observability/logger';
 import type { CardApplicationRow } from '../repositories/candidate-card-application';
+import { cardInterviewRowSchema } from '../repositories/candidate-card-interview';
 import { UNDO_POLICY } from './application-transition';
 import {
   offersReject,
@@ -30,7 +36,11 @@ type Pipeline = Pick<
   | 'blocked'
   | 'screening'
   | 'screeningAt'
+  | 'interviewAt'
+  | 'interview'
   | 'teamLeadName'
+  | 'canManageInterview'
+  | 'vacancyWarning'
   | 'verticalId'
   | 'meetLinkStored'
   | 'candidateNoShows'
@@ -38,6 +48,9 @@ type Pipeline = Pick<
 >;
 
 const LISTING_MEET_URL = 'listing';
+
+const isActive = (stage: Stage) =>
+  (ACTIVE_APPLICATION_STAGES as readonly Stage[]).includes(stage);
 
 const screeningData = z.object({
   screeningNotes: z.string(),
@@ -47,8 +60,59 @@ const screeningData = z.object({
 const isCardAction = (action: string): action is ApplicationActionCode =>
   (APPLICATION_ACTIONS as readonly string[]).includes(action);
 
+function interviewRow(app: CardApplicationRow) {
+  if (app.interview === null) return null;
+  const parsed = cardInterviewRowSchema.safeParse(parseJson(app.interview));
+  if (parsed.success) return parsed.data;
+  logger.warn({ applicationId: app.id }, 'interview payload rejected');
+  return null;
+}
+
+function interviewOf(
+  app: CardApplicationRow,
+  disclosed: boolean,
+): Pick<Pipeline, 'interview' | 'interviewAt'> {
+  const row = interviewRow(app);
+  if (!row) return {};
+  const { feedback, ...facts } = row;
+  const planned =
+    app.stage === 'TL_INTERVIEW' &&
+    (row.status === 'SCHEDULED' || row.status === 'RESCHEDULE_PENDING');
+  return {
+    ...(planned ? { interviewAt: row.scheduledAt } : {}),
+    interview: {
+      ...facts,
+      ...(disclosed && feedback !== undefined ? { feedback } : {}),
+    },
+  };
+}
+
+function interviewFacts(
+  app: CardApplicationRow,
+): ApplicationState['interview'] {
+  if (app.stage === 'IN_WORK')
+    return app.screeningAt === null
+      ? null
+      : {
+          kind: 'SCREENING',
+          status: 'SCHEDULED',
+          scheduledAt: new Date(app.screeningAt),
+          pending: null,
+        };
+  const row = interviewRow(app);
+  return (
+    row && {
+      kind: 'TL_INTERVIEW',
+      status: row.status,
+      scheduledAt: new Date(row.scheduledAt),
+      pending: row.reschedule?.status ?? null,
+    }
+  );
+}
+
 function stateOf(app: CardApplicationRow): ApplicationState {
   return {
+    interview: interviewFacts(app),
     stage: app.stage,
     version: app.version,
     vacancyStatus: app.vacancyStatus,
@@ -71,6 +135,13 @@ function stateOf(app: CardApplicationRow): ApplicationState {
     activeInGroup: app.activeInGroup,
     vacancyDeleted: app.vacancyDeleted,
   };
+}
+
+function vacancyWarningOf(
+  app: CardApplicationRow,
+): Pick<Pipeline, 'vacancyWarning'> {
+  const warning = VACANCY_WARNINGS.find((item) => item === app.vacancyStatus);
+  return warning && isActive(app.stage) ? { vacancyWarning: warning } : {};
 }
 
 function machineOf(
@@ -97,6 +168,8 @@ function machineOf(
     [app.can.interviewReject, 'application.interview.reject'],
     [app.can.moveTlInterview, 'application.move.tl_interview'],
     [app.can.interviewManage, 'application.interview.manage'],
+    [app.can.movePolygraph, 'application.move.polygraph'],
+    [app.can.rescheduleRequest, 'application.interview.reschedule_request'],
     [app.canWithdraw, 'application.withdraw'],
   ];
   const ownerMoves = [
@@ -126,6 +199,27 @@ function machineOf(
         ? app.can.interviewReject
         : app.can.tlDecision || app.can.tlOnBehalf,
   };
+}
+
+export function moveBackEndsAccess(
+  auth: AuthContext,
+  app: Pick<
+    CardApplicationRow,
+    'id' | 'verticalId' | 'stage' | 'sourcerId' | 'teamLeadId'
+  > & { readonly owner: { readonly id: string } },
+  to: Stage,
+): boolean {
+  return !can(auth, 'application.read', {
+    type: 'application',
+    id: app.id,
+    verticalId: app.verticalId as VerticalId,
+    stage: to,
+    maxStageReached: to,
+    ownerId: app.owner.id as UserId,
+    sourcerId: app.sourcerId as UserId,
+    teamLeadId: app.teamLeadId as UserId | null,
+    splitRecipientIds: [],
+  });
 }
 
 function parseJson(text: string): unknown {
@@ -162,7 +256,17 @@ export function presentPipeline(
     ({ action, to, onBehalf, undo }) =>
       isCardAction(action) &&
       (action !== 'REJECT' || offersReject(ctx.auth, app.stage))
-        ? [{ action, to, onBehalf, undoWindow: undo?.window ?? null }]
+        ? [
+            {
+              action,
+              to,
+              onBehalf,
+              undoWindow: undo?.window ?? null,
+              ...(action === 'MOVE_BACK'
+                ? { losesAccess: moveBackEndsAccess(ctx.auth, app, to) }
+                : {}),
+            },
+          ]
         : [],
   );
   return {
@@ -179,11 +283,14 @@ export function presentPipeline(
     actions,
     blocked: releasedBlocked(state, machine),
     teamLeadName: app.teamLeadName,
+    canManageInterview: app.can.interviewManage,
+    ...vacancyWarningOf(app),
     verticalId: app.verticalId,
     ...(app.screeningAt === null ? {} : { screeningAt: app.screeningAt }),
     ...(app.candidateNoShows === null
       ? {}
       : { candidateNoShows: app.candidateNoShows }),
+    ...interviewOf(app, readsScreening(ctx.auth, app.maxStageReached)),
     ...(readsScreening(ctx.auth, app.maxStageReached)
       ? { screening: screeningOf(app) }
       : {}),

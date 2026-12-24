@@ -23,6 +23,10 @@ export const CLOSED_RESCHEDULE_OUTCOMES = [
   'CLOSED_BY_RESULT',
   'CLOSED_BY_NO_SHOW',
 ] as const;
+export const SHOWN_RESCHEDULE_OUTCOMES = [
+  'COUNTERED',
+  ...CLOSED_RESCHEDULE_OUTCOMES,
+] as const;
 
 export const FLAG_EVENT_TYPES = [
   'candidate.flag_set',
@@ -46,7 +50,6 @@ export const BARE_HISTORY_TYPES = [
   'application.handed_over',
   'application.handover_revoked',
   'interview.reschedule_requested',
-  'interview.reschedule_answered',
   'interview.reschedule_escalated',
 ] as const;
 

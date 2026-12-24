@@ -25,6 +25,7 @@ const card = (index: number, stage: BoardStage): BoardCard => ({
   isOwner: true,
   teamLeadName: null,
   screeningAt: null,
+  interview: null,
   blocked: [],
   actions: [],
 });

@@ -60,6 +60,7 @@ function mount() {
         version: 1,
         canReject: false,
         canWithdraw: false,
+        canManageInterview: false,
         subState: null,
         meetLinkStored: false,
         onBehalf: false,

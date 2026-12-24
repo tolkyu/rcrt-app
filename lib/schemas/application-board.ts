@@ -6,6 +6,10 @@ import {
 import { BOARD_COUNT_CAP, BOARD_PAGE_SIZE } from '../application-board-options';
 import { blockedActionSchema } from './candidate-card';
 import { BOARD_ACTIONS } from '../application-actions';
+import {
+  INTERVIEW_STATUSES,
+  PENDING_RESCHEDULE_STATUSES,
+} from '../interview-options';
 
 export { BOARD_COUNT_CAP, BOARD_PAGE_SIZE };
 export const boardStageSchema = z.enum(ACTIVE_APPLICATION_STAGES);
@@ -48,6 +52,13 @@ export const boardCardSchema = z.strictObject({
   isOwner: z.boolean(),
   teamLeadName: z.string().nullable(),
   screeningAt: z.iso.datetime().nullable(),
+  interview: z
+    .strictObject({
+      status: z.enum(INTERVIEW_STATUSES).exclude(['CANCELLED']),
+      scheduledAt: z.iso.datetime(),
+      reschedule: z.enum(PENDING_RESCHEDULE_STATUSES).nullable(),
+    })
+    .nullable(),
   blocked: z.array(blockedActionSchema),
   actions: z.array(
     z.strictObject({

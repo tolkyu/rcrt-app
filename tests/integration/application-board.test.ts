@@ -111,6 +111,7 @@ describe('board role scope and VIS-02 counts', () => {
             'actions',
             'teamLeadName',
             'screeningAt',
+            'interview',
             'blocked',
           ].sort(),
         );

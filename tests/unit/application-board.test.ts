@@ -48,6 +48,7 @@ const card = (overrides: Partial<BoardCard> = {}): BoardCard => ({
   isOwner: true,
   teamLeadName: null,
   screeningAt: null,
+  interview: null,
   blocked: [],
   actions: [],
   ...overrides,
