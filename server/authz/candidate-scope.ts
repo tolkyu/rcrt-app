@@ -535,6 +535,7 @@ const beyondSubmittedScope = {
 export function declineReasonReadWhere(ctx: AuthContext): SQL {
   return sql`coalesce(${or(
     eq(entityEvent.actorId, ctx.userId),
+    sql`${entityEvent.payload}->>'teamLeadId' = ${ctx.userId}`,
     sql`exists (select 1 from ${application} where ${application.id} = ${entityEvent.applicationId} and ${and(
       isNull(application.deletedAt),
       scopeWhere(ctx, 'application.read', beyondSubmittedScope),

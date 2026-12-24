@@ -506,3 +506,33 @@ describe('schedule the Team Lead interview once released [PIPE-08, RESCH-01]', (
     });
   });
 });
+
+describe('the interviewer follows the Team Lead of the application [D189, D196]', () => {
+  release();
+
+  it('invites the current Team Lead and keeps the decision recorded for the earlier one', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args);
+      const next = await addUser(args, 'TEAM_LEAD', s.verticalId);
+      await args.ctx.db
+        .update(schema.application)
+        .set({ teamLeadId: next.id, tlDecidedFor: s.teamLead.id })
+        .where(eq(schema.application.id, s.application.id));
+      const response = await scheduleRoute(args, s.head.identity)(
+        s.application.id,
+        request(),
+      );
+      expect(response.status).toBe(200);
+      expect(
+        (await interviewsOf(args, s.application.id)).find(
+          (row) => row.kind === 'TL_INTERVIEW',
+        )!.interviewerId,
+      ).toBe(next.id);
+      expect(await stored(args, s.application.id)).toMatchObject({
+        teamLeadId: next.id,
+        tlDecidedBy: s.teamLead.id,
+        tlDecidedFor: s.teamLead.id,
+      });
+    });
+  });
+});

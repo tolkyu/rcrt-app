@@ -72,10 +72,11 @@ export const acceptByTeamLead = (
     inPlaceAudit: { action: 'application.tl_accepted' },
     body,
     prepare: async () => ({ state: {} }),
-    columns: ({ now }) => ({
+    columns: ({ locked, now }) => ({
       tlDecision: 'ACCEPTED',
       tlDecidedAt: now,
       tlDecidedBy: ctx.auth.userId,
+      tlDecidedFor: locked.teamLeadId,
       tlRemindOn: null,
       tlEscalateOn: null,
     }),
@@ -132,11 +133,13 @@ export const declineByTeamLead = (
       closedReasonCode: body.reasonCode,
       tlDecidedAt: now,
       tlDecidedBy: ctx.auth.userId,
+      tlDecidedFor: locked.teamLeadId,
       tlRejectedAt: now,
       handoverDueAt: new Date(now.getTime() + HANDOVER_WINDOW_MS),
     }),
     details: ({ locked }) => ({
       reasonCode: body.reasonCode,
+      teamLeadId: locked.teamLeadId,
       onBehalf: onBehalfOf(locked, ctx.auth.userId),
       ...(body.comment ? { comment: body.comment } : {}),
     }),

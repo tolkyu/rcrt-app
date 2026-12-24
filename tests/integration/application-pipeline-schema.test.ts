@@ -668,6 +668,7 @@ describe('reversibility of migration 0035', () => {
     await db.admin.begin(async (tx) => {
       await tx.unsafe('set local role app_migrator');
       await tx.unsafe('drop index app.application_tl_recorded_idx');
+      await tx.unsafe('alter table app.application drop column tl_decided_for');
       for (const statement of ROLLBACK) await tx.unsafe(statement);
       await tx.unsafe('reset role');
       await tx`delete from drizzle.__drizzle_migrations where created_at >= ${entry!.when}`;

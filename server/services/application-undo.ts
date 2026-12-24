@@ -12,6 +12,7 @@ import { applicationWriteWhere } from '../authz/candidate-scope';
 import { can } from '../authz/can';
 import type { RequestContext } from '../context/request-context';
 import { activeStageOf } from '../domain/pipeline/close-application';
+import { hasTeamLead } from '../domain/pipeline/machine';
 import type { PipelinePermission } from '../domain/pipeline/transitions';
 import { addWorkingDays } from '../domain/pipeline/working-days';
 import { appendEvent } from '../events';
@@ -94,7 +95,7 @@ export const undoApplicationClose = (
     columns: ({ locked, vacancy, to, now }) => {
       const today = kyivDate(now);
       const declined = locked.tlRejectedAt !== null;
-      const toTeamLead = to === 'SUBMITTED_TO_TL';
+      const toTeamLead = hasTeamLead(to);
       return {
         closedFromStage: null,
         closedAt: null,
@@ -104,10 +105,10 @@ export const undoApplicationClose = (
         handoverDueAt: null,
         handoverAt: null,
         ...(declined && locked.closedFromStage === 'SUBMITTED_TO_TL'
-          ? { tlDecidedAt: null, tlDecidedBy: null }
+          ? { tlDecidedAt: null, tlDecidedBy: null, tlDecidedFor: null }
           : {}),
         ...(toTeamLead ? { teamLeadId: vacancy.teamLeadId } : {}),
-        ...(toTeamLead && locked.tlDecision === 'PENDING'
+        ...(to === 'SUBMITTED_TO_TL' && locked.tlDecision === 'PENDING'
           ? {
               tlRemindOn: addWorkingDays(today, TL_REMIND_WORKING_DAYS),
               tlEscalateOn: addWorkingDays(today, TL_ESCALATE_WORKING_DAYS),
@@ -119,9 +120,13 @@ export const undoApplicationClose = (
       ...(undo ? { window: undo.window } : {}),
       ...(body.comment ? { comment: body.comment } : {}),
     }),
-    afterWrite: async (tx, actor, { locked, now }) => {
+    afterWrite: async (tx, actor, { locked, vacancy, to, now }) => {
       if (locked.closedAt) {
-        const change = { applicationId: locked.id, now };
+        const change = {
+          applicationId: locked.id,
+          interviewerId: hasTeamLead(to) ? vacancy.teamLeadId : null,
+          now,
+        };
         await restoreCancelledInterview(tx, {
           ...change,
           cancelledAt: locked.closedAt,

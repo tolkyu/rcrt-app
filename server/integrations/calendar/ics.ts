@@ -52,8 +52,12 @@ function fold(line: string): string {
   return folded;
 }
 
-function calendar(summary: string, event: CalendarEvent): string {
-  const meet = event.meetUrl.replace(controls, '');
+type StaffEvent = Omit<CalendarEvent, 'meetUrl'> & {
+  readonly meetUrl: string | null;
+};
+
+function calendar(summary: string, event: StaffEvent): string {
+  const meet = event.meetUrl?.replace(controls, '');
   const end = new Date(
     event.startsAt.getTime() + event.durationMinutes * MINUTE,
   );
@@ -69,8 +73,7 @@ function calendar(summary: string, event: CalendarEvent): string {
     `DTSTART:${utc(event.startsAt)}`,
     `DTEND:${utc(end)}`,
     `SUMMARY:${text(summary)}`,
-    `LOCATION:${text(meet)}`,
-    `URL:${meet}`,
+    ...(meet ? [`LOCATION:${text(meet)}`, `URL:${meet}`] : []),
     'END:VEVENT',
     'END:VCALENDAR',
   ]
@@ -85,7 +88,7 @@ export function candidateCalendar(
 }
 
 export function staffCalendar(
-  event: CalendarEvent & {
+  event: StaffEvent & {
     readonly candidateName: string;
     readonly vacancyTitle: string;
   },

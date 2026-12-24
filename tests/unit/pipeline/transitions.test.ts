@@ -423,6 +423,18 @@ describe('machine guards and actor identity [PIPE-01, PIPE-10, D178, D194]', () 
     expect(
       plan({ ...closed, vacancyTeamLeadId: null }, 'UNDO_REJECT', context()),
     ).toEqual({ ok: false, code: 'VACANCY_HAS_NO_TEAM_LEAD' });
+    for (const closedFromStage of ['TL_INTERVIEW', 'POLYGRAPH'] as const)
+      expect(
+        plan(
+          {
+            ...closed,
+            vacancyTeamLeadId: null,
+            undo: { ...closed.undo, closedFromStage },
+          },
+          'UNDO_REJECT',
+          context(),
+        ),
+      ).toEqual({ ok: false, code: 'VACANCY_HAS_NO_TEAM_LEAD' });
     expect(
       plan(
         {
