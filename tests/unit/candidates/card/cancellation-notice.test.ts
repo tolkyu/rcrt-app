@@ -9,7 +9,6 @@ import { candidatesClientMessages } from '@/lib/i18n/candidates-messages';
 import messages from '../../../../messages/uk.json' with { type: 'json' };
 
 const copy = messages.applications.pipeline.cancellation;
-const CANDIDATE = 'abcdefab-abcd-4abc-8abc-abcdefabcdef';
 const APPLICATION = '00000000-0000-4000-8000-000000000011';
 const TEXT =
   'Добрий день, Ігор! Співбесіду 20.11.2026 о 15:00 (за Києвом) скасовано.';
@@ -26,7 +25,6 @@ const show = () =>
         timeZone: 'Europe/Kyiv',
         messages: candidatesClientMessages(messages),
         children: createElement(CandidateCancellationNotice, {
-          candidateId: CANDIDATE,
           applicationId: APPLICATION,
         }),
       }),

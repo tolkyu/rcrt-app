@@ -8,10 +8,8 @@ import { ApiError } from '@/lib/api-client';
 import { cancellationTextQuery } from '@/lib/queries/cancellation-text';
 
 export default function CandidateCancellationNotice({
-  candidateId,
   applicationId,
 }: {
-  candidateId: string;
   applicationId: string;
 }) {
   const t = useTranslations('applications.pipeline.cancellation');
@@ -19,7 +17,7 @@ export default function CandidateCancellationNotice({
   const tCommon = useTranslations('common');
   const titleId = useId();
   const [result, setResult] = useState<'copied' | 'copyFailed' | null>(null);
-  const query = useQuery(cancellationTextQuery(candidateId, applicationId));
+  const query = useQuery(cancellationTextQuery(applicationId));
   const refused =
     query.error instanceof ApiError &&
     (query.error.status === 403 || query.error.status === 404);

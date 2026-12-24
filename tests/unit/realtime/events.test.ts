@@ -62,6 +62,7 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
         ['candidates'],
         ['dashboard', 'kpi'],
         ['calendar'],
+        ['cancellation-text', ID],
       ],
     ],
     ['candidate', 'created', candidate],

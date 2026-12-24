@@ -330,6 +330,54 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 
+describe('cancellation text on the full card [PIPE-05]', () => {
+  it.each([
+    ['the sourcer of the application', 403, 'FORBIDDEN'],
+    ['a recruiter who does not own the application', 404, 'NOT_FOUND'],
+  ])(
+    'keeps the card when the text is refused to %s',
+    async (_reader, status, code) => {
+      cards.set(
+        ID,
+        ok(
+          buildCard(ID, NAME, [
+            { ...application(1, 'REJECTED', 'V-0001'), verticalId: ID },
+          ]),
+        ),
+      );
+      const answerCard = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (input, init) =>
+        String(input).includes('/cancellation-text')
+          ? (requests.push('cancellation-text'), json({ code }, status))
+          : answerCard(input, init),
+      );
+      mount({
+        effective: [
+          ...grants,
+          effectiveGrantSchema.parse({
+            permission: 'application.interview.manage',
+            scope: 'OWN',
+            stage: null,
+            verticalIds: [ID],
+          }),
+        ],
+      });
+      await ready(NAME);
+      await waitFor(() => expect(requests).toContain('cancellation-text'));
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      expect(
+        screen.getByRole('heading', { level: 1, name: NAME }),
+      ).toBeTruthy();
+      expect(client.getQueryData(queryKeys.candidate(ID))).toBeDefined();
+      expect(
+        screen.queryByRole('heading', {
+          name: messages.applications.pipeline.cancellation.title,
+        }),
+      ).toBeNull();
+    },
+  );
+});
+
 describe('candidate card view [CAND-04-2]', () => {
   it('offers «Редагувати» only with canEdit and follows a refetch [D159]', async () => {
     const card = (canEdit: boolean) =>

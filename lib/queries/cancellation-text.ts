@@ -3,14 +3,12 @@ import { apiRequest } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import { retryServerErrors } from './vacancy-detail';
 
-export const cancellationTextQuery = (
-  candidateId: string,
-  applicationId: string,
-) =>
+export const cancellationTextQuery = (applicationId: string) =>
   queryOptions({
-    queryKey: queryKeys.cancellationText(candidateId, applicationId),
+    queryKey: queryKeys.cancellationText(applicationId),
     retry: retryServerErrors,
     staleTime: 0,
+    gcTime: 0,
     queryFn: ({ signal }) =>
       apiRequest(
         `/applications/${encodeURIComponent(applicationId)}/cancellation-text`,

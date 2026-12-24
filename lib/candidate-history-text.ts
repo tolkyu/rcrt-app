@@ -45,16 +45,17 @@ function describeStageChange(data: StageChange, t: Translate): string {
           ? 'history.events.stageTlDeclineOnBehalf'
           : 'history.events.stageTlDecline',
       );
-    case 'MOVE_BACK':
-      return t('history.events.stageMovedBack');
     case 'UNDO_REJECT':
       return t('history.events.stageUndoReject', {
         to: t(`stages.${data.to}`),
       });
+    case 'MOVE_BACK':
     case 'SCHEDULE_TL_INTERVIEW':
     case 'TL_INTERVIEW_PASS':
     case 'TL_INTERVIEW_REJECT':
     case undefined:
+      if (data.via === 'MOVE_BACK' && data.to === 'IN_WORK')
+        return t('history.events.stageMovedBack');
       return t('history.events.stageChanged', {
         from: t(`stages.${data.from}`),
         to: t(`stages.${data.to}`),

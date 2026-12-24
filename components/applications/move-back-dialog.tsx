@@ -56,6 +56,7 @@ export default function MoveBackDialog({
   return (
     <ConfirmDialog
       open
+      className="md:w-[min(32rem,calc(100vw-2rem))]"
       title={label ? t('titleTo', { action: label }) : t('title')}
       description={candidate.fullName}
       clampDescription
