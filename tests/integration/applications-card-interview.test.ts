@@ -13,6 +13,7 @@ import {
   requestReschedule,
 } from '../../server/services/application-reschedule';
 import { listApplicationBoard } from '../../server/services/application-board';
+import { interviewCalendarFile } from '../../server/services/calendar';
 import { getCandidateCard } from '../../server/services/candidate-card';
 import {
   addUser,
@@ -158,6 +159,7 @@ describe('card interview facts [PIPE-08, RESCH-01..03, ADR-025 §6]', () => {
       ] as const) {
         const card = await cardOf(s, name);
         expect(card.interview, name).toEqual({
+          id: expect.any(String),
           status: 'SCHEDULED',
           scheduledAt: s.startsAt.toISOString(),
           durationMinutes: 45,
@@ -183,6 +185,43 @@ describe('card interview facts [PIPE-08, RESCH-01..03, ADR-025 §6]', () => {
         'finance',
         'otherVertical',
       ]);
+    });
+  });
+
+  it('gives the interview id only to those who may download its calendar file', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args, 48 * HOUR);
+      for (const name of [
+        'admin',
+        'head',
+        'owner',
+        'sourcer',
+        'teamLead',
+      ] as const) {
+        const { id } = (await cardOf(s, name)).interview!;
+        await expect(
+          interviewCalendarFile(s.people[name], id!),
+          name,
+        ).resolves.toContain('BEGIN:VCALENDAR');
+      }
+      const { id } = (await cardOf(s, 'owner')).interview!;
+      for (const name of ['otherTeamLead', 'hr', 'finance'] as const)
+        await expect(
+          interviewCalendarFile(s.people[name], id!),
+          name,
+        ).rejects.toThrow();
+      await args.ctx.db
+        .update(schema.vacancy)
+        .set({
+          deletedAt: args.ctx.clock.now(),
+          deletedBy: args.user.id,
+          deleteReason: 'Дубль',
+        })
+        .where(eq(schema.vacancy.id, s.application.vacancyId));
+      expect((await cardOf(s, 'admin')).interview).not.toHaveProperty('id');
+      await expect(
+        interviewCalendarFile(s.people.admin, id!),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 

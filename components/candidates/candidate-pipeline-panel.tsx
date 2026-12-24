@@ -1,6 +1,6 @@
 'use client';
 
-import { Link2Off } from 'lucide-react';
+import { Link2Off, TriangleAlert } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { lazy, Suspense, useId, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -221,6 +221,7 @@ function PipelineActions({
 }) {
   const t = useTranslations('applications.pipeline');
   const tStages = useTranslations('candidates.stages');
+  const tError = useTranslations('applications.pipeline.error');
   const statusId = useId();
   const granted = (permission: string, scope?: string) =>
     grants.some(
@@ -501,6 +502,20 @@ function PipelineActions({
           </LazyPart>
         )}
       </Status>
+      {application.stage === 'TL_INTERVIEW' && application.vacancyWarning && (
+        <p
+          role="note"
+          className="bg-warning-subtle text-warning-text flex items-start gap-2 rounded-lg p-3 text-sm"
+        >
+          <TriangleAlert
+            aria-hidden="true"
+            className="mt-0.5 size-4 shrink-0"
+          />
+          {tError(
+            application.vacancyWarning === 'ON_HOLD' ? 'onHold' : 'notOpen',
+          )}
+        </p>
+      )}
       {interview}
       {screening}
       {actionRow && (

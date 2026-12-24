@@ -155,9 +155,10 @@ test.describe('recruiter owner after the start [PIPE-07, PIPE-09, RESCH-05]', ()
   test('marks a candidate no-show from the menu', async ({ page }, info) => {
     const item = await scheduled(info, 'неявка кандидата', 'started');
     await start(page, item, planned);
-    await shot(page, info, 'recruiter', 'no-show-dialog', item, () =>
-      pickMenuItem(page, copy.interview.noShowCandidate),
-    );
+    await shot(page, info, 'recruiter', 'no-show-dialog', item, async () => {
+      await pickMenuItem(page, copy.interview.noShowCandidate);
+      await expect(dialogOf(page)).toBeVisible();
+    });
 
     await openCard(page, item, item.name);
     await pickMenuItem(page, copy.interview.noShowCandidate);
@@ -204,7 +205,14 @@ test.describe('recruiter owner after the start [PIPE-07, PIPE-09, RESCH-05]', ()
     await expect(
       page.getByRole('link', { name: copy.interview.join }),
     ).toHaveAttribute('href', MEET);
+    const download = page.waitForEvent('download');
+    await button(page, copy.interview.addToCalendar).click();
+    expect((await download).suggestedFilename()).toBe('interview.ics');
     await shot(page, info, 'recruiter', 'interview-planned', item);
+    await shot(page, info, 'recruiter', 'ready-message', item, async () => {
+      await button(page, copy.message.title).click();
+      await expect(page.getByText(copy.message.copy)).toBeVisible();
+    });
     await shot(page, info, 'recruiter', 'change-time-past', item, async () => {
       await button(page, copy.interview.changeTime).click();
       await fieldIn(page, copy.schedule.scheduledAt).fill('2020-01-15T15:00');
@@ -222,6 +230,10 @@ test.describe('recruiter owner after the start [PIPE-07, PIPE-09, RESCH-05]', ()
     await confirm.click();
     await expect(toast(page, copy.interview.timeChanged)).toBeVisible();
     await expect(dialogOf(page)).toBeHidden();
+    await expect(button(page, copy.message.title).first()).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
   });
 
   test('changes the screening call', async ({ page }, info) => {
@@ -297,6 +309,7 @@ test.describe('recruiter owner after the start [PIPE-07, PIPE-09, RESCH-05]', ()
     await expect(pass).toHaveAttribute('aria-disabled', 'true');
     await expect(page.getByText(copy.error.onHold).first()).toBeAttached();
     await expect(button(page, copy.interview.notPass)).toBeVisible();
+    await expect(page.getByRole('note')).toContainText(copy.error.onHold);
     await checkAccessibility(page, info);
     await shot(page, info, 'recruiter', 'interview-on-hold', item);
   });
@@ -409,6 +422,7 @@ test.describe('Team Lead on the card [PIPE-07, RESCH-01, RESCH-02]', () => {
       item,
       async () => {
         await button(page, copy.interview.confirmTime).click();
+        await expect(dialogOf(page)).toBeVisible();
       },
     );
     await openCard(page, item, item.name);

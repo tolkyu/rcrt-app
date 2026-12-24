@@ -94,6 +94,10 @@ const rescheduleSlots = z.array(z.iso.datetime());
 
 export const cardInterviewSchema = z
   .object({
+    id: uuid.optional().meta({
+      description:
+        'Interview id for `GET /interviews/{interviewId}/ics`; only for a caller who may download that file.',
+    }),
     status: z.enum(INTERVIEW_STATUSES).exclude(['CANCELLED']),
     scheduledAt: z.iso.datetime(),
     durationMinutes: z.number().int().positive(),

@@ -71,7 +71,7 @@ function interviewOf(
 ): Pick<Pipeline, 'interview' | 'interviewAt'> {
   const row = interviewRow(app);
   if (!row) return {};
-  const { feedback, ...facts } = row;
+  const { feedback, id, ...facts } = row;
   const planned =
     app.stage === 'TL_INTERVIEW' &&
     (row.status === 'SCHEDULED' || row.status === 'RESCHEDULE_PENDING');
@@ -79,6 +79,7 @@ function interviewOf(
     ...(planned ? { interviewAt: row.scheduledAt } : {}),
     interview: {
       ...facts,
+      ...(id !== undefined && !app.vacancyDeleted ? { id } : {}),
       ...(disclosed && feedback !== undefined ? { feedback } : {}),
     },
   };

@@ -1,8 +1,9 @@
 'use client';
 
-import { ChevronRight, ExternalLink } from 'lucide-react';
+import { CalendarPlus, ChevronRight, ExternalLink } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
+import { useIcsDownload } from '@/components/calendar/use-ics-download';
 import { Button } from '@/components/ui/button';
 import { DATE_ONLY } from '@/lib/format';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
@@ -56,7 +57,32 @@ function Planned({
           </a>
         </Button>
       )}
+      {interview.id && <AddToCalendar interviewId={interview.id} />}
     </div>
+  );
+}
+
+function AddToCalendar({ interviewId }: { interviewId: string }) {
+  const t = useTranslations('applications.pipeline.interview');
+  const ics = useIcsDownload();
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        className="h-11"
+        aria-busy={ics.busyId !== null || undefined}
+        onClick={() => void ics.download(interviewId)}
+      >
+        <CalendarPlus aria-hidden="true" className="size-4" />
+        {t('addToCalendar')}
+      </Button>
+      {ics.failedId && (
+        <p role="alert" className="text-error-text basis-full">
+          {t('downloadFailed')}
+        </p>
+      )}
+    </>
   );
 }
 

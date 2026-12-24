@@ -190,6 +190,11 @@
           "interview": {
             "type": "object",
             "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Interview id for `GET /interviews/{interviewId}/ics`; only for a caller who may download that file."
+              },
               "status": {
                 "type": "string",
                 "enum": [
@@ -1362,6 +1367,11 @@
           "interview": {
             "type": "object",
             "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Interview id for `GET /interviews/{interviewId}/ics`; only for a caller who may download that file."
+              },
               "status": {
                 "type": "string",
                 "enum": [

@@ -8,6 +8,7 @@ import {
 import type { CardApplicationScopes } from '../authz/candidate-scope';
 import {
   application,
+  candidate,
   entityEvent,
   entityEventPii,
   interview,
@@ -46,14 +47,17 @@ export function cardInterviewColumn(scopes: CardApplicationScopes) {
   const disclosed = scopes.screening
     ? sql`case when i.result is not null and ${scopes.feedback} then jsonb_build_object('feedback', ${feedback}) else '{}'::jsonb end`
     : sql`'{}'::jsonb`;
+  const downloadable = sql`exists (select 1 from ${candidate} where ${candidate.id} = ${application.candidateId} and ${scopes.calendar})`;
+  const calendarId = sql`case when ${downloadable} then jsonb_build_object('id', i.id) else '{}'::jsonb end`;
   return sql<
     string | null
-  >`case when ${application.maxStageReached} >= ${INTERVIEW_RANK} then (select (jsonb_build_object('status', i.status, 'scheduledAt', ${utc(sql`i.scheduled_at`)}, 'durationMinutes', i.duration_minutes, 'meetUrl', i.meet_url, 'result', i.result, 'completedAt', case when i.result is not null then ${utc(sql`i.completed_at`)} end, 'recordedOnBehalf', coalesce(i.result_recorded_for <> i.result_recorded_by, false), 'reschedule', ${reschedule}) || ${disclosed})::text ${currentTlInterview}) end`;
+  >`case when ${application.maxStageReached} >= ${INTERVIEW_RANK} then (select (jsonb_build_object('status', i.status, 'scheduledAt', ${utc(sql`i.scheduled_at`)}, 'durationMinutes', i.duration_minutes, 'meetUrl', i.meet_url, 'result', i.result, 'completedAt', case when i.result is not null then ${utc(sql`i.completed_at`)} end, 'recordedOnBehalf', coalesce(i.result_recorded_for <> i.result_recorded_by, false), 'reschedule', ${reschedule}) || ${disclosed} || ${calendarId})::text ${currentTlInterview}) end`;
 }
 
 const slots = z.array(z.string());
 
 export const cardInterviewRowSchema = z.object({
+  id: z.string().optional(),
   status: z.enum(INTERVIEW_STATUSES).exclude(['CANCELLED']),
   scheduledAt: z.string(),
   durationMinutes: z.number(),

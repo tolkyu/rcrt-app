@@ -3235,6 +3235,11 @@ const groups3 = [
         heading: 'Блок співбесіди: час і посилання',
       },
       {
+        file: '322-recruiter-candidate-ready-message',
+        dir: 'phase-3',
+        heading: 'Повідомлення кандидату про співбесіду',
+      },
+      {
         file: '322-recruiter-candidate-change-time-past',
         dir: 'phase-3',
         heading: 'Зміна часу: минулий час',
