@@ -1832,3 +1832,22 @@ The owner made Claude the main coordinator again on 2026-12-06 («ти голо�
 
 - Worktrees: `D:/orca/recruiting-app/c1-list-bootstrap` (harness and runs in ignored `.cache`, GO files in `.cache/c1-go`), `D:/orca/recruiting-app/c1-return-path-plan`, `D:/orca/recruiting-app/ba-p2-readiness` (merged). No lease is held after this checkpoint; the shared lock is absent.
 - Persistent Supabase 55322 unchanged; no reset, reseed or rate-limit deletion. Original candidate WIP, M7 dirty captures and the larvacean D137 document are preserved.
+
+## Checkpoint - 2026-12-22 evening (Phase 3.1 in progress)
+
+- Claude coordinates, merges and now also runs the slices that Codex had (owner request 2026-12-22). Codex is stopped. Only Claude edits this file.
+- Merged: PR 90 (S3), 91 (D195 copy), 92 (S1, S2, S4), 93 (S5a, S6, S7), 94 (S5b undo, D197 copy), 95 (S9 board read API), 96 (S13 vacancy Team Lead), 97 (S11 live updates). `main` is `fac8ab1e`. Last migration on `main`: 0036; S12 uses 0037.
+- Owner decisions: D196 (items 1-20) and D197 (items 21-23).
+
+| Slice            | Branch                   | Checkout           | State                                                                                         |
+| ---------------- | ------------------------ | ------------------ | --------------------------------------------------------------------------------------------- |
+| S8 card UI       | `tolkyu/p3-s8-card-ui`   | `c2a-create`       | Review fixes in progress. S10 and S12 wait for its final SHA                                  |
+| S10 board UI     | `tolkyu/p3-s10-board-ui` | `p3-s10-board`     | In progress. Merge S8, then measure, test, security, performance and code review              |
+| S12 «Мої задачі» | `tolkyu/p3-s12-my-tasks` | `pr55-finish-1213` | Review fixes done. Merge S8, add Team Lead mobile buttons, run E2E, capture Team Lead screens |
+| S14              | -                        | -                  | Not started: move to another vacancy in the delete dialog; the ADR needs the event            |
+| S15              | -                        | -                  | Not started: full E2E, Newman, gallery, `perf:check`, live Realtime server check              |
+
+- Merge order: S8, then S12 and S10, then S14, S15.
+- The owner accepted the screenshots: recapture only screens whose look changes.
+- Deploy steps: run `pnpm storage:ensure`; set the Supabase Realtime option "private channels only"; run `pnpm realtime:drift`.
+- `mutation-dialogs-host.test.ts` timed out twice in CI and never locally. PR 96 settles the held import at teardown, but the cause is not proven. The inner wait is now 3 s, so a new failure names the step.

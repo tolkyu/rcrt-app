@@ -457,7 +457,8 @@
               "START_SCREENING",
               "SUBMIT_TO_TL",
               "TL_ACCEPT",
-              "MOVE_BACK"
+              "MOVE_BACK",
+              "UNDO_REJECT"
             ]
           },
           "reason": {
@@ -466,7 +467,8 @@
               "VACANCY_ON_HOLD",
               "VACANCY_CLOSED",
               "NO_TEAM_LEAD",
-              "OTHER_OWNER"
+              "OTHER_OWNER",
+              "UNDO_WINDOW_EXPIRED"
             ]
           }
         },
@@ -4294,6 +4296,16 @@
           "canSelfAssign": { "type": "boolean" },
           "canAssignRecruiters": { "type": "boolean" },
           "canSetTeamLead": { "type": "boolean" },
+          "teamLeadApplications": {
+            "type": "object",
+            "properties": {
+              "movable": { "type": "integer", "minimum": 0 },
+              "passed": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["movable", "passed"],
+            "additionalProperties": false,
+            "description": "Active applications of the vacancy: `movable` at NEW or IN_WORK, `passed` at SUBMITTED_TO_TL or later (D189). Present only when the caller may set the Team Lead and the vacancy has one."
+          },
           "statusActions": {
             "type": "array",
             "items": {

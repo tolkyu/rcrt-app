@@ -202,6 +202,13 @@ const withdraw = async (email: string) =>
     { expectedVersion: await version() },
     randomUUID(),
   );
+const moveBack = async (email: string) =>
+  moveApplicationBack(
+    as(email),
+    applicationId,
+    { expectedVersion: await version(), comment: 'Повторний скринінг' },
+    randomUUID(),
+  );
 const deactivate = (email: string) =>
   temporary.admin`update app.app_user set is_active = false, deactivated_at = ${now},
     deactivated_by = ${idOf(ADMIN)} where id = ${idOf(email)}`;
@@ -322,15 +329,31 @@ describe('addressees of part 3.1 events [D93, D177]', () => {
     expect(await addressedBy('application.stage_changed')).toEqual(ids(OWNER));
   });
 
-  it('a move back has no addressees', async () => {
-    await moveApplicationBack(
-      as(HEAD),
-      applicationId,
-      { expectedVersion: await version(), comment: 'Повторний скринінг' },
-      randomUUID(),
-    );
+  it('a move back before the polygraph has no addressees', async () => {
+    await moveBack(HEAD);
     expect(await addressedBy('application.stage_changed')).toBeUndefined();
   });
+
+  it.each([
+    ['a rejection by HR', () => reject('hr@demo'), ids(OWNER, LEAD)],
+    [
+      'a move back by the Head Recruiter',
+      () => moveBack(HEAD),
+      ids(OWNER, LEAD),
+    ],
+    ['a withdrawal by the owner', () => withdraw(OWNER), ids(LEAD)],
+  ])(
+    '%s at the polygraph is for the owner and the Team Lead',
+    async (_name, act, expected) => {
+      await temporary.admin`update app.application set stage = 'POLYGRAPH',
+        max_stage_reached = 5, tl_decision = 'ACCEPTED', tl_decided_at = ${now},
+        tl_decided_by = ${idOf(LEAD)}, tl_decided_for = ${idOf(LEAD)}
+        where id = ${applicationId}`;
+      await recount();
+      await act();
+      expect(await addressedBy('application.stage_changed')).toEqual(expected);
+    },
+  );
 
   it('a new Team Lead is told once, on the vacancy event', async () => {
     await place('IN_WORK');
@@ -344,14 +367,89 @@ describe('addressees of part 3.1 events [D93, D177]', () => {
     ).toHaveLength(1);
   });
 
-  it('a first assignment is addressed to the assigned Team Lead', async () => {
+  it('a first assignment also reaches the recruiters of the vacancy, but not the actor', async () => {
     await place('IN_WORK');
     await moveOthersToWork();
     await temporary.admin`update app.vacancy set team_lead_id = null where id = ${vacancyId}`;
+    await temporary.admin`delete from app.vacancy_recruiter where vacancy_id = ${vacancyId}`;
+    for (const email of [OWNER, HEAD])
+      await temporary.admin`insert into app.vacancy_recruiter (vacancy_id, user_id, assigned_by)
+        values (${vacancyId}, ${idOf(email)}, ${idOf(HEAD)})`;
     await changeLead(NEXT_LEAD);
     expect(await addressedBy('vacancy.team_lead_assigned')).toEqual(
-      ids(NEXT_LEAD),
+      ids(OWNER, NEXT_LEAD),
     );
+  });
+
+  it('a Team Lead who appoints themselves is not told', async () => {
+    await place('IN_WORK');
+    await moveOthersToWork();
+    await temporary.admin`insert into app.user_role (user_id, role, vertical_id)
+      values (${idOf(HEAD)}, 'TEAM_LEAD', ${DEMO_VERTICALS.gambling})`;
+    try {
+      await changeLead(HEAD);
+      const changed = (await written()).find(
+        (event) => event.type === 'vacancy.team_lead_changed',
+      );
+      expect(changed!.payload.to).toBe(idOf(HEAD));
+      expect(changed!.payload.recipientUserIds).toBeUndefined();
+    } finally {
+      await temporary.admin`delete from app.user_role
+        where user_id = ${idOf(HEAD)} and role = 'TEAM_LEAD'`;
+    }
+  });
+
+  it('a revocation reads the hand-over of its own application', async () => {
+    await decline(LEAD);
+    await handOver();
+    const [other] =
+      await temporary.admin`select id, candidate_id from app.application
+        where vacancy_id = ${vacancyId} and id <> ${applicationId} limit 1`;
+    await database.db.transaction((tx) =>
+      appendEvent(tx, as(HEAD), {
+        type: 'application.handed_over',
+        subjectType: 'application',
+        subjectId: other!.id as string,
+        applicationId: other!.id as string,
+        candidateId: other!.candidate_id as string,
+        vacancyId,
+        verticalId: DEMO_VERTICALS.gambling,
+        payload: { recipientUserIds: [idOf(SOURCER)] },
+      }),
+    );
+    await undo(HEAD);
+    expect(await addressedBy('application.handover_revoked')).toEqual(
+      ids(OWNER),
+    );
+  });
+
+  it('keeps an Admin, who has no vertical, among the addressees', async () => {
+    await place('IN_WORK');
+    await temporary.admin`update app.application set owner_id = ${idOf(ADMIN)}
+      where id = ${applicationId}`;
+    await reject(HEAD);
+    expect(await addressedBy('application.stage_changed')).toEqual(ids(ADMIN));
+  });
+
+  it('a withdrawal before the Team Lead stages is not for a Team Lead on record', async () => {
+    await place('IN_WORK');
+    await temporary.admin`update app.application set team_lead_id = ${idOf(LEAD)}
+      where id = ${applicationId}`;
+    await withdraw(OWNER);
+    expect(await addressedBy('application.stage_changed')).toBeUndefined();
+  });
+
+  it('leaves out an owner who has not accepted the invite', async () => {
+    await place('IN_WORK');
+    await temporary.admin`update app.app_user set activated_at = null
+      where id = ${idOf(OWNER)}`;
+    try {
+      await reject(HEAD);
+      expect(await addressedBy('application.stage_changed')).toBeUndefined();
+    } finally {
+      await temporary.admin`update app.app_user set activated_at = created_at
+        where id = ${idOf(OWNER)}`;
+    }
   });
 
   it.each([
@@ -440,6 +538,17 @@ describe('addressees stay on the server [D93]', () => {
         type: 'application.tl_accepted',
         payload: { onBehalf: true, recipientUserIds },
       });
+      await appendEvent(tx, ctx, {
+        ...onApplication,
+        type: 'application.stage_changed',
+        payload: {
+          from: 'SUBMITTED_TO_TL',
+          to: 'REJECTED',
+          via: 'TL_DECLINE',
+          teamLeadId: hidden,
+          recipientUserIds,
+        },
+      });
       for (const type of [
         'application.handed_over',
         'application.handover_revoked',
@@ -493,5 +602,6 @@ describe('addressees stay on the server [D93]', () => {
     );
     expect(text).not.toContain(hidden);
     expect(text).not.toContain('recipientUserIds');
+    expect(text).not.toContain('teamLeadId":"' + hidden);
   });
 });

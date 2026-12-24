@@ -46,12 +46,12 @@ export function useSetTeamLead(
         toast.success(
           t(teamLead ? (vacancy.teamLead ? 'saved' : 'done') : 'removed'),
           {
-            description: teamLead
-              ? t('doneDescription', {
-                  number: vacancy.number,
-                  name: teamLead.fullName,
-                })
-              : t('removedDescription', { number: vacancy.number }),
+            ...(teamLead && {
+              description: t('doneDescription', {
+                number: vacancy.number,
+                name: teamLead.fullName,
+              }),
+            }),
             id,
           },
         );

@@ -165,6 +165,11 @@ export async function attemptTeamWrite(
       classified === 'gone' && (await readableAfterWrite404(error, id))
         ? 'forbidden'
         : classified;
+    if (
+      failure === 'teamLeadChangeBlocked' ||
+      failure === 'teamLeadRemoveBlocked'
+    )
+      await readCurrentVacancy(queryClient, id);
     if (failure === 'stale') {
       const current = await readCurrentVacancy(queryClient, id);
       if (current && adopted?.(current)) return { ok: true, detail: current };

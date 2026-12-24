@@ -47,7 +47,10 @@ const vacancyData = (detail: Record<string, unknown>) =>
   Object.fromEntries(
     Object.entries(detail).filter(
       ([key]) =>
-        !/^can[A-Z]/.test(key) && key !== 'statusActions' && key !== 'needsMfa',
+        !/^can[A-Z]/.test(key) &&
+        key !== 'statusActions' &&
+        key !== 'needsMfa' &&
+        key !== 'teamLeadApplications',
     ),
   );
 

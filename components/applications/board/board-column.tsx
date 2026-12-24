@@ -1,12 +1,14 @@
 'use client';
 
 import { useFormatter, useTranslations } from 'next-intl';
+import { memo } from 'react';
 import { Button } from '@/components/ui/button';
 import { STAGE_ICONS } from '@/components/ui/stage-chip';
 import {
   BOARD_COUNT_CAP,
   BOARD_SOFT_LIMIT,
 } from '@/lib/application-board-options';
+import { daysInStage } from '@/lib/application-board';
 import type {
   BoardCard,
   BoardColumn,
@@ -36,7 +38,7 @@ export function useColumnCount() {
 
 const isOverCap = (column: BoardColumn) => column.countCapped;
 
-export function BoardColumnView({
+export const BoardColumnView = memo(function BoardColumnView({
   column,
   hidden,
   now,
@@ -143,7 +145,7 @@ export function BoardColumnView({
               key={card.id}
               card={card}
               stageLabel={label}
-              now={now}
+              days={daysInStage(card.stageEnteredAt, now)}
               dragging={draggingId === card.id}
               busy={pending?.card.id === card.id ? pending.kind : null}
               onOpen={onOpen}
@@ -179,4 +181,4 @@ export function BoardColumnView({
       )}
     </section>
   );
-}
+});
