@@ -30,11 +30,9 @@ export async function findLatestCancelledInterview(
     .select({
       status: interview.status,
       startsAt: interview.scheduledAt,
-      candidateName: candidate.fullName,
     })
     .from(interview)
     .innerJoin(application, eq(application.id, interview.applicationId))
-    .innerJoin(candidate, eq(candidate.id, application.candidateId))
     .where(
       and(
         eq(interview.applicationId, applicationId),
