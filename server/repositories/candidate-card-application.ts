@@ -69,12 +69,15 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       vacancyDeleted: sql<boolean>`${vacancy.deletedAt} is not null`,
       teamLeadName: sql<
         string | null
-      >`case when (${application.stage} = 'IN_WORK') or (${application.stage} = 'SUBMITTED_TO_TL' and ${application.tlDecision} = 'PENDING') then ${teamLead.fullName} end`,
+      >`case when (${application.stage} = 'IN_WORK') or (${application.stage} = 'SUBMITTED_TO_TL') then ${teamLead.fullName} end`,
       screeningAt: scopes.screening
         ? sql<
             string | null
           >`(select to_char(i.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') from ${interview} i where i.application_id = ${application.id} and i.kind = 'SCREENING' and ${application.stage} = 'IN_WORK' order by (i.status = 'SCHEDULED') desc, i.scheduled_at desc, i.id desc limit 1)`
         : sql<string | null>`null::text`,
+      interviewAt: sql<
+        string | null
+      >`case when ${application.stage} = 'TL_INTERVIEW' then (select to_char(i.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') from ${interview} i where i.application_id = ${application.id} and i.kind = 'TL_INTERVIEW' and i.status in ('SCHEDULED', 'RESCHEDULE_PENDING') order by i.scheduled_at desc, i.id desc limit 1) end`,
       meetLinkStored: scopes.screening
         ? sql<boolean>`coalesce((select i.meet_url is not null from ${interview} i where i.application_id = ${application.id} and i.kind = 'SCREENING' order by (i.status = 'SCHEDULED') desc, i.scheduled_at desc, i.id desc limit 1), false)`
         : sql<boolean>`false`,
@@ -86,6 +89,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
         tlOnBehalf: can(pipeline.tlOnBehalf),
         moveBack: can(pipeline.moveBack),
         interviewReject: can(pipeline.interviewReject),
+        moveTlInterview: can(pipeline.moveTlInterview),
         undoReject: can(pipeline.undoReject),
       },
       screening: scopes.screening

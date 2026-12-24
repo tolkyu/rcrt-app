@@ -127,6 +127,10 @@ export const candidateCardApplicationSchema = z
       description:
         'Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data.',
     }),
+    interviewAt: z.iso.datetime().nullable().optional().meta({
+      description:
+        'Start of the planned Team Lead interview while the application is `TL_INTERVIEW`; omitted when none is planned.',
+    }),
     overdue: z.boolean().optional().meta({
       description:
         'The Team Lead decision is still pending and its reminder day (Europe/Kyiv) has come.',
@@ -136,7 +140,7 @@ export const candidateCardApplicationSchema = z
     }),
     teamLeadName: z.string().nullable().optional().meta({
       description:
-        'Team Lead who will decide (or decides now): the vacancy Team Lead at `IN_WORK`, the assigned one while the decision is pending; `null` otherwise.',
+        'Team Lead who will decide or interviews: the vacancy Team Lead at `IN_WORK`, the assigned one at `SUBMITTED_TO_TL`; `null` otherwise.',
     }),
     screening: applicationScreeningSchema.nullable().optional().meta({
       description:

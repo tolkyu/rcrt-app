@@ -604,3 +604,62 @@ describe('expired rejection undo [PIPE-05, D188]', () => {
     expect(container.querySelector('[data-card-panel]')).toBeNull();
   });
 });
+
+describe('Team Lead interview [PIPE-08]', () => {
+  const action = {
+    action: 'SCHEDULE_TL_INTERVIEW',
+    to: 'TL_INTERVIEW',
+    onBehalf: false,
+    undoWindow: null,
+  };
+
+  it('offers scheduling as the primary action, also in the phone bar', () => {
+    mount(
+      application({
+        stage: 'SUBMITTED_TO_TL',
+        subState: 'TL_ACCEPTED',
+        actions: [action],
+        canReject: true,
+        canWithdraw: true,
+      }),
+    );
+    const buttons = screen.getAllByRole('button', {
+      name: copy.actions.schedule,
+    });
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[0]!);
+    expect(onPipeline).toHaveBeenCalledWith({
+      kind: 'schedule',
+      onBehalf: false,
+    });
+  });
+
+  it('shows the planned Kyiv time at the interview stage', () => {
+    mount(
+      application({
+        stage: 'TL_INTERVIEW',
+        interviewAt: '2027-01-12T13:00:00.000Z',
+        canReject: true,
+      }),
+    );
+    expect(screen.getByRole('status').textContent).toBe(
+      'Співбесіду призначено на 12.01, 15:00',
+    );
+  });
+
+  it('keeps the button visible and blocked while the vacancy is on hold', async () => {
+    mount(
+      application({
+        stage: 'SUBMITTED_TO_TL',
+        subState: 'TL_ACCEPTED',
+        blocked: [
+          { action: 'SCHEDULE_TL_INTERVIEW', reason: 'VACANCY_ON_HOLD' },
+        ],
+      }),
+    );
+    const button = await screen.findByRole('button', {
+      name: copy.actions.schedule,
+    });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+  });
+});

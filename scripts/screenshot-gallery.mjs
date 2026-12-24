@@ -3129,6 +3129,40 @@ const groups3 = [
     ],
   },
   {
+    screen: 'Картка кандидата: співбесіда з тімлідом',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '321-recruiter-candidate-interview-accepted',
+        dir: 'phase-3',
+        heading: 'Прийнято тімлідом: можна призначити співбесіду',
+      },
+      {
+        file: '321-recruiter-candidate-schedule-dialog',
+        dir: 'phase-3',
+        heading: 'Вікно «Призначити співбесіду»',
+      },
+      {
+        file: '321-recruiter-candidate-interview-scheduled',
+        dir: 'phase-3',
+        heading: 'Співбесіду призначено',
+      },
+    ],
+  },
+  {
+    screen: 'Картка кандидата: призначена співбесіда',
+    role: 'Тімлід',
+    roles: ['Тімлід'],
+    states: [
+      {
+        file: '321-team-lead-candidate-interview-scheduled',
+        dir: 'phase-3',
+        heading: 'Час співбесіди без дій',
+      },
+    ],
+  },
+  {
     screen: 'Головна: мої задачі, межі',
     role: 'Тімлід',
     roles: ['Тімлід'],

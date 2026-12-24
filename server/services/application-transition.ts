@@ -33,6 +33,7 @@ import {
   ForbiddenError,
   InvalidTransitionError,
   NotFoundError,
+  ValidationError,
 } from '../http/errors';
 import {
   findReadableApplication,
@@ -126,6 +127,10 @@ export interface TransitionDefinition<
 function refuse(code: Extract<TransitionPlan, { ok: false }>['code']): never {
   if (code === 'FORBIDDEN') throw new ForbiddenError();
   if (code === 'INVALID_TRANSITION') throw new InvalidTransitionError(code);
+  if (code === 'TIME_IN_PAST')
+    throw new ValidationError([
+      { path: 'body.scheduledAt', code: 'time_in_past' },
+    ]);
   throw new ConflictError(code);
 }
 

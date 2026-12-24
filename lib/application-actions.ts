@@ -7,6 +7,7 @@ export const APPLICATION_ACTIONS = [
   'TL_DECLINE',
   'MOVE_BACK',
   'UNDO_REJECT',
+  'SCHEDULE_TL_INTERVIEW',
 ] as const;
 export type ApplicationActionCode = (typeof APPLICATION_ACTIONS)[number];
 
@@ -26,6 +27,7 @@ export const BLOCKED_ACTIONS = [
   'TL_ACCEPT',
   'MOVE_BACK',
   'UNDO_REJECT',
+  'SCHEDULE_TL_INTERVIEW',
 ] as const;
 export const BLOCK_REASONS = [
   'VACANCY_ON_HOLD',

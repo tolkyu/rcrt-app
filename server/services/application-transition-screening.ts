@@ -15,7 +15,7 @@ import { ConflictError } from '../http/errors';
 import {
   completeScreening,
   findScheduledScreening,
-  insertScreening,
+  insertInterview,
 } from '../repositories/interview';
 import { applyTransition } from './application-transition';
 
@@ -34,7 +34,8 @@ export const startScreening = (
     prepare: async () => ({ state: {} }),
     columns: () => ({}),
     afterWrite: async (tx, actor, { locked, now }) => {
-      const interviewId = await insertScreening(tx, {
+      const interviewId = await insertInterview(tx, {
+        kind: 'SCREENING',
         applicationId: locked.id,
         scheduledAt: new Date(body.scheduledAt),
         meetUrl: body.meetUrl ?? null,
@@ -95,7 +96,8 @@ export const submitToTeamLead = (
             meetUrl,
             now,
           })
-        : await insertScreening(tx, {
+        : await insertInterview(tx, {
+            kind: 'SCREENING',
             applicationId: locked.id,
             scheduledAt: now,
             meetUrl,

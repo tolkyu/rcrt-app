@@ -645,7 +645,7 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
     expect(pending.teamLeadName).toBe('Василь Мороз');
     expect(pending.screeningAt).toBeUndefined();
     const accepted = await application(REC1, fixtures.accepted!.application);
-    expect(accepted.teamLeadName).toBeNull();
+    expect(accepted.teamLeadName).toEqual(expect.any(String));
     expect(
       (await application(REC1, fixtures.fresh!.application)).teamLeadName,
     ).toBeNull();

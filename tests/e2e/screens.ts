@@ -91,6 +91,7 @@ export function freezeWallClockValues(body: string) {
     .replace(
       /(?<!"expiresAt":")\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})/g,
       (value) =>
+        !value.startsWith('2030-') &&
         Date.parse(value) > Date.parse(FIXED_CLOCK_ISO)
           ? FIXED_CLOCK_ISO
           : value,

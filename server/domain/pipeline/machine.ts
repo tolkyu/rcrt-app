@@ -438,7 +438,11 @@ export function blockedActions(
     if (state.stage === null || transitionFor(action, state.stage) === null)
       return [];
     if (action === 'TL_ACCEPT' && state.tlDecision !== 'PENDING') return [];
-    const result = plan(state, action, context);
+    if (action === 'SCHEDULE_TL_INTERVIEW' && state.tlDecision !== 'ACCEPTED')
+      return [];
+    const result = evaluate(state, action, context, state.version, {
+      input: undefined,
+    });
     if (result.ok) return [];
     if (action === 'UNDO_REJECT')
       return result.code === 'UNDO_WINDOW_EXPIRED' &&

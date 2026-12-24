@@ -26,6 +26,7 @@ type Pipeline = Pick<
   | 'blocked'
   | 'screening'
   | 'screeningAt'
+  | 'interviewAt'
   | 'teamLeadName'
   | 'verticalId'
   | 'meetLinkStored'
@@ -90,6 +91,7 @@ function machineOf(
       atPolygraph ? 'application.reject.hr' : 'application.reject.recruiting',
     ],
     [app.can.interviewReject, 'application.interview.reject'],
+    [app.can.moveTlInterview, 'application.move.tl_interview'],
     [app.canWithdraw, 'application.withdraw'],
   ];
   const ownerMoves = [
@@ -173,6 +175,7 @@ export function presentPipeline(
     teamLeadName: app.teamLeadName,
     verticalId: app.verticalId,
     ...(app.screeningAt === null ? {} : { screeningAt: app.screeningAt }),
+    ...(app.interviewAt === null ? {} : { interviewAt: app.interviewAt }),
     ...(readsScreening(ctx.auth, app.maxStageReached)
       ? { screening: screeningOf(app) }
       : {}),

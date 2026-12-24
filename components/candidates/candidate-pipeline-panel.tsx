@@ -13,7 +13,7 @@ import {
   onBehalfNoticeActive,
   UNDO_DAYS,
 } from '@/lib/pipeline-dates';
-import { DATE_ONLY } from '@/lib/format';
+import { DATE_ONLY, DAY_MONTH_TIME } from '@/lib/format';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import type { Me } from '@/lib/schemas/me';
 import { cn } from '@/lib/utils';
@@ -78,13 +78,6 @@ export interface PipelineOpen {
   onBehalf: boolean;
 }
 
-const SCREENING_AT = {
-  day: '2-digit',
-  month: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-} as const;
-
 const hasAction = (application: Application, code: string) =>
   application.actions.find((item) => item.action === code);
 
@@ -100,7 +93,7 @@ function Status({
   const t = useTranslations('applications.pipeline.status');
   const format = useFormatter();
   const screeningAt = application.screeningAt
-    ? format.dateTime(new Date(application.screeningAt), SCREENING_AT)
+    ? format.dateTime(new Date(application.screeningAt), DAY_MONTH_TIME)
     : null;
   const at = application.decidedAt
     ? format.dateTime(new Date(application.decidedAt), DATE_ONLY)
@@ -205,6 +198,7 @@ function PipelineActions({
   const submit = hasAction(application, 'SUBMIT_TO_TL');
   const accept = hasAction(application, 'TL_ACCEPT');
   const decline = hasAction(application, 'TL_DECLINE');
+  const schedule = hasAction(application, 'SCHEDULE_TL_INTERVIEW');
   const moveBack = hasAction(application, 'MOVE_BACK');
   const moveBackLabel =
     moveBack && t('menu.moveBackTo', { stage: tStages(moveBack.to) });
@@ -212,7 +206,8 @@ function PipelineActions({
   const canWithdraw = application.canWithdraw;
   const ownAccept = accept?.onBehalf === false;
   const ownDecline = decline?.onBehalf === false;
-  const primary = Boolean(start ?? submit) || ownAccept || ownDecline;
+  const primary =
+    Boolean(start ?? submit ?? schedule) || ownAccept || ownDecline;
   const desktop: PipelineMenuItem[] = [
     ...(accept?.onBehalf ? (['onBehalfAccept'] as const) : []),
     ...(decline?.onBehalf ? (['onBehalfDecline'] as const) : []),
@@ -253,6 +248,16 @@ function PipelineActions({
           onClick={open('submit')}
         >
           {t('actions.submit')}
+        </Button>
+      )}
+      {schedule && (
+        <Button
+          data-card-action="schedule"
+          type="button"
+          className={cn('h-11', className)}
+          onClick={open('schedule')}
+        >
+          {t('actions.schedule')}
         </Button>
       )}
       {ownDecline && (
