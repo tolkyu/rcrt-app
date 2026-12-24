@@ -492,7 +492,7 @@ describe('card and board flags at the later stages [ADR-025 §14.1]', () => {
       ).toEqual({
         reject: true,
         withdraw: true,
-        card: ['REJECT', 'WITHDRAW', 'MOVE_BACK'],
+        card: ['REJECT', 'WITHDRAW', 'MOVE_BACK', 'INTERVIEW_UPDATE'],
         board: ['REJECT', 'WITHDRAW', 'MOVE_BACK'],
       });
       expect(
