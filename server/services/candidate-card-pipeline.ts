@@ -15,7 +15,11 @@ import type { PipelinePermission } from '../domain/pipeline/transitions';
 import { logger } from '../observability/logger';
 import type { CardApplicationRow } from '../repositories/candidate-card-application';
 import { UNDO_POLICY } from './application-transition';
-import { releasedActions, releasedBlocked } from './shared/pipeline-release';
+import {
+  offersReject,
+  releasedActions,
+  releasedBlocked,
+} from './shared/pipeline-release';
 
 type Pipeline = Pick<
   CandidateCardApplication,
@@ -72,14 +76,24 @@ function machineOf(
   ctx: RequestContext,
   app: CardApplicationRow,
 ): MachineContext {
+  const atPolygraph = app.stage === 'POLYGRAPH';
   const held: readonly [boolean, PipelinePermission][] = [
     [app.can.moveInWork, 'application.move.in_work'],
     [app.can.moveSubmitted, 'application.move.submitted_to_tl'],
     [app.can.tlDecision, 'application.tl_decision'],
     [app.can.tlOnBehalf, 'application.tl_decision.on_behalf'],
-    [app.can.moveBack, 'application.move_back.recruiting'],
+    [
+      app.can.moveBack,
+      atPolygraph
+        ? 'application.move_back.hr'
+        : 'application.move_back.recruiting',
+    ],
     [app.can.undoReject, 'application.reject.undo'],
-    [app.canReject, 'application.reject.recruiting'],
+    [
+      app.canReject,
+      atPolygraph ? 'application.reject.hr' : 'application.reject.recruiting',
+    ],
+    [app.can.interviewReject, 'application.interview.reject'],
     [app.canWithdraw, 'application.withdraw'],
   ];
   const ownerMoves = [
@@ -104,7 +118,10 @@ function machineOf(
     ),
     clock: ctx.clock,
     undoPolicy: UNDO_POLICY,
-    canUndoClose: app.can.tlDecision || app.can.tlOnBehalf,
+    canUndoClose:
+      app.closedFromStage === 'TL_INTERVIEW'
+        ? app.can.interviewReject
+        : app.can.tlDecision || app.can.tlOnBehalf,
   };
 }
 
@@ -140,7 +157,8 @@ export function presentPipeline(
   const machine = machineOf(ctx, app);
   const actions = releasedActions(state, machine).flatMap(
     ({ action, to, onBehalf, undo }) =>
-      isCardAction(action)
+      isCardAction(action) &&
+      (action !== 'REJECT' || offersReject(ctx.auth, app.stage))
         ? [{ action, to, onBehalf, undoWindow: undo?.window ?? null }]
         : [],
   );
@@ -148,7 +166,9 @@ export function presentPipeline(
     subState,
     meetLinkStored: app.meetLinkStored,
     decidedAt: app.tlDecidedAt?.toISOString() ?? null,
-    onBehalf: app.tlDecidedBy !== null && app.tlDecidedBy !== app.teamLeadId,
+    onBehalf:
+      app.tlDecidedBy !== null &&
+      app.tlDecidedBy !== (app.tlDecidedFor ?? app.teamLeadId),
     overdue:
       subState === 'TL_PENDING' &&
       app.tlRemindOn !== null &&

@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildAuthContext } from '../../server/authz/context';
+import type { UserId } from '../../server/authz/types';
 import * as schema from '../../server/db/schema';
+import { getCandidateHistory } from '../../server/services/candidate-card';
 import {
   addApplication,
   addCandidate,
@@ -9,6 +12,7 @@ import {
   addVertical,
   problem,
   type Args,
+  type Role,
 } from '../support/application-world';
 import { createAuthFixture } from '../support/auth-fixture';
 import {
@@ -321,6 +325,65 @@ describe('undo-close: vacancy, Team Lead and group rules [D196]', () => {
         version: 2,
       });
       expect(await eventsOf(args, s.application.id)).toHaveLength(1);
+    });
+  });
+
+  it('never shows a later Team Lead the decline reason of an earlier one [D188]', async () => {
+    await fixture.run(async (args) => {
+      const s = await declined(args);
+      const next = await addUser(args, 'TEAM_LEAD', s.verticalId);
+      const head = await addUser(args, 'HEAD_RECRUITER', s.verticalId);
+      const reasonSeenBy = async (userId: string, role: Role) => {
+        const page = await getCandidateHistory(
+          {
+            ...args.ctx,
+            identity: {
+              authUserId: randomUUID(),
+              sessionId: randomUUID(),
+              aal: 'aal2',
+            },
+            auth: buildAuthContext({
+              userId: userId as UserId,
+              roles: [{ role, verticalId: s.verticalId }],
+              aal: 'aal2',
+              timezone: 'Europe/Kyiv',
+            }),
+          },
+          s.candidateId,
+          { filter: 'all' },
+        );
+        const rejected = page.items.find(
+          (item) =>
+            item.type === 'application.stage_changed' &&
+            item.data?.to === 'REJECTED',
+        );
+        expect(rejected).toBeDefined();
+        return rejected!.type === 'application.stage_changed'
+          ? rejected!.data?.reasonCode
+          : undefined;
+      };
+
+      expect(await reasonSeenBy(s.teamLead.id, 'TEAM_LEAD')).toBe(
+        'TL_DECLINED_PROFILE',
+      );
+      await args.ctx.db
+        .update(schema.vacancy)
+        .set({ teamLeadId: next.id })
+        .where(eq(schema.vacancy.id, s.vacancyId));
+      args.at(at(60_000));
+      const response = await undoBy(args, head.identity)(
+        s.application.id,
+        undo,
+      );
+      expect(response.status).toBe(200);
+      expect(await stored(args, s.application.id)).toMatchObject({
+        teamLeadId: next.id,
+      });
+
+      expect(await reasonSeenBy(next.id, 'TEAM_LEAD')).toBeUndefined();
+      expect(await reasonSeenBy(head.id, 'HEAD_RECRUITER')).toBe(
+        'TL_DECLINED_PROFILE',
+      );
     });
   });
 

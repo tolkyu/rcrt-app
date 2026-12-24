@@ -10,7 +10,7 @@ import {
 } from '../domain/pipeline/close-application';
 import { ValidationError } from '../http/errors';
 import { findOfferedRejectionReason } from '../repositories/application';
-import { cancelOpenScreening } from '../repositories/interview';
+import { cancelOpenInterview } from '../repositories/interview';
 import {
   applyTransition,
   type TransitionDefinition,
@@ -35,11 +35,10 @@ function closeDefinition<I extends CloseInput>(
     action,
     operation:
       action === 'REJECT' ? 'application.reject' : 'application.withdraw',
-    permissions: [
+    permissions:
       action === 'REJECT'
-        ? 'application.reject.recruiting'
-        : 'application.withdraw',
-    ],
+        ? ['application.reject.recruiting', 'application.reject.hr']
+        : ['application.withdraw'],
     via: null,
     body: { action, ...input },
     prepare,
@@ -54,7 +53,7 @@ function closeDefinition<I extends CloseInput>(
       ...(input.comment ? { comment: input.comment } : {}),
     }),
     afterWrite: async (tx, _actor, { locked, now }) => {
-      await cancelOpenScreening(tx, { applicationId: locked.id, now });
+      await cancelOpenInterview(tx, { applicationId: locked.id, now });
     },
   };
 }

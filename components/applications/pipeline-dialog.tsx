@@ -68,7 +68,11 @@ export default function PipelineDialog({
         open
         title={t(TITLE[kind])}
         error={
-          <PipelineError failure={lifetime.failure} undo={kind === 'undo'} />
+          <PipelineError
+            failure={lifetime.failure}
+            undo={kind === 'undo'}
+            moveBack={kind === 'moveBack'}
+          />
         }
         confirmLabel={common('close')}
         onConfirm={rest.onClose}

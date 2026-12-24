@@ -1861,9 +1861,12 @@
           "team_lead_changed": "Змінено тімліда кандидатури",
           "tl_accepted": "Рішення тімліда: прийнято",
           "interview_updated": "Час співбесіди змінено",
+          "interview_details_updated": "Дані зустрічі змінено",
           "reschedule_requested": "Запит на перенесення",
+          "reschedule_answered": "Відповідь на запит про перенесення",
+          "no_show": "Неявку зафіксовано",
           "candidate_email_marked_sent": "Надіслано вручну",
-          "candidate_email_resent": "Надіслати повторно",
+          "candidate_email_resent": "Надіслано повторно",
           "vacancy_changed": "Кандидатуру переведено на іншу вакансію"
         },
         "candidate": {
@@ -2236,11 +2239,13 @@
         "interviewCompletedBare": "Співбесіду проведено",
         "interviewTlScheduled": "Співбесіду призначено на {time}",
         "interviewUpdated": "Час співбесіди змінено",
+        "interviewDetailsUpdated": "Дані зустрічі змінено",
         "interviewPassed": "Співбесіду пройдено",
         "interviewPassedOnBehalf": "Співбесіду пройдено від імені тімліда",
         "interviewFailed": "Співбесіду не пройдено",
         "interviewFailedOnBehalf": "Співбесіду не пройдено від імені тімліда",
         "rescheduleRequested": "Запит на перенесення",
+        "rescheduleClosed": "Запит на перенесення закрито без відповіді",
         "rescheduleEscalated": "Тімлід повторно переносить співбесіду",
         "noShowCandidate": "Кандидат не зʼявився",
         "noShowLead": "Тімлід не зʼявився",
@@ -3354,7 +3359,9 @@
         "onHold": "Вакансію призупинено. Просувати кандидатів можна після її відновлення.",
         "notOpen": "Вакансію закрито. Просувати кандидатів не можна.",
         "noTeamLead": "У вакансії немає тімліда. Призначте тімліда у вакансії.",
-        "meetRequired": "Додайте посилання Google Meet, щоб передати тімліду."
+        "meetRequired": "Додайте посилання Google Meet, щоб передати тімліду.",
+        "moveBackClosed": "Вакансію закрито. Повернути кандидата не можна.",
+        "notHeld": "Результат можна внести після початку співбесіди."
       },
       "undoErrors": {
         "inGroup": "Кандидат уже має активну кандидатуру на цю посаду. Скасувати відмову не можна.",

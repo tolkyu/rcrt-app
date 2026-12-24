@@ -55,6 +55,16 @@ describe('interview event payloads carry no free text or contacts [HIST-01, D200
       ).toBe(false);
   });
 
+  it.each(['CONFIRMED', 'CLOSED_BY_RESULT', 'CLOSED_BY_NO_SHOW'])(
+    'accepts the %s answer of a reschedule request [ADR-025 §9]',
+    (outcome) => {
+      const payload = { interviewId: id, requestId: id, outcome };
+      expect(
+        EVENT_PAYLOADS['interview.reschedule_answered'].parse(payload),
+      ).toEqual(payload);
+    },
+  );
+
   it('keeps the screening payload and needs a time for a Team Lead interview', () => {
     const schema = EVENT_PAYLOADS['interview.scheduled'];
     expect(

@@ -6,14 +6,19 @@ import {
 } from '../../lib/idempotency';
 import type { ApplicationDto } from '../../lib/schemas/application';
 import { writeAudit } from '../audit';
-import { hasAnyGrant, requirePermission } from '../authz/can';
+import { can, hasAnyGrant, requirePermission } from '../authz/can';
 import type { AuthContext } from '../authz/context';
 import {
   applicationReadWhere,
   applicationWriteWhere,
   type ApplicationWritePermission,
 } from '../authz/candidate-scope';
-import type { Stage } from '../authz/types';
+import {
+  STAGES,
+  type Stage,
+  type UserId,
+  type VerticalId,
+} from '../authz/types';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
 import {
@@ -77,6 +82,7 @@ export interface TransitionPreparation {
 
 export interface TransitionDetails {
   readonly reasonCode?: string;
+  readonly teamLeadId?: string | null;
   readonly onBehalf?: boolean;
   readonly window?: '5S' | '7D';
   readonly comment?: string;
@@ -122,6 +128,19 @@ function refuse(code: Extract<TransitionPlan, { ok: false }>['code']): never {
   if (code === 'INVALID_TRANSITION') throw new InvalidTransitionError(code);
   throw new ConflictError(code);
 }
+
+export const applicationRefOf = (locked: LockedApplication) =>
+  ({
+    type: 'application' as const,
+    id: locked.id,
+    verticalId: locked.verticalId as VerticalId,
+    stage: locked.stage,
+    maxStageReached: STAGES[locked.maxStageReached - 1]!,
+    ownerId: locked.ownerId as UserId,
+    sourcerId: locked.sourcerId as UserId,
+    teamLeadId: locked.teamLeadId as UserId | null,
+    splitRecipientIds: [],
+  }) as const;
 
 const PROGRESS_STAGES = 8;
 
@@ -192,7 +211,11 @@ export async function applyTransition<
     if (!locked.canWrite) throw new ForbiddenError();
     const grants =
       definition.grants?.(auth, locked) ??
-      new Set(definition.permissions.filter((code) => hasAnyGrant(auth, code)));
+      new Set(
+        definition.permissions.filter((code) =>
+          can(auth, code, applicationRefOf(locked)),
+        ),
+      );
 
     const prepared = await definition.prepare(tx, locked, now);
     const planned = releasedPlan(
@@ -247,7 +270,7 @@ export async function applyTransition<
     if (!applied) throw new ConflictError('STALE_STATE');
     await moveStageCount(tx, locked.vacancyId, locked.stage, to);
     await touchCandidateActivity(tx, locked.candidateId, now);
-    const { comment, reasonCode, onBehalf, window } =
+    const { comment, reasonCode, onBehalf, window, teamLeadId } =
       definition.details?.(step) ?? {};
     const facts = {
       ...(definition.via ? { via: definition.via } : {}),
@@ -276,7 +299,13 @@ export async function applyTransition<
         vacancyId: locked.vacancyId,
         candidateId: locked.candidateId,
         applicationId: locked.id,
-        payload: { from: locked.stage, to, ...facts, ...recipients },
+        payload: {
+          from: locked.stage,
+          to,
+          ...facts,
+          ...(teamLeadId ? { teamLeadId } : {}),
+          ...recipients,
+        },
         pii: comment ? { comment } : null,
       });
     }

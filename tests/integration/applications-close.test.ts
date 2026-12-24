@@ -627,13 +627,11 @@ describe('POST /api/v1/applications/{id}/reject and /withdraw over HTTP [STORY-C
     });
   });
 
-  it('answers 409 INVALID_TRANSITION at every stage after SUBMITTED_TO_TL and for a closed application, 409 STALE_STATE for another version [PIPE-01]', async () => {
+  it('answers 409 INVALID_TRANSITION at every stage after POLYGRAPH and for a closed application, 409 STALE_STATE for another version [PIPE-01]', async () => {
     await fixture.run(async (args) => {
       const s = await scenario(args);
       const api = routes(args, args.identity);
       const stages: StageValue[] = [
-        'TL_INTERVIEW',
-        'POLYGRAPH',
         'OFFER',
         'PROBATION',
         'REJECTED',

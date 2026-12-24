@@ -10,6 +10,7 @@ import { listOfferedRejectionReasons } from '../repositories/application';
 
 const AUDIENCE_GRANTS = {
   RECRUITER: ['application.reject.recruiting'],
+  HR: ['application.reject.hr'],
   TEAM_LEAD: ['application.tl_decision', 'application.tl_decision.on_behalf'],
 } as const satisfies Record<
   NonNullable<RejectionReasonQuery['audience']>,

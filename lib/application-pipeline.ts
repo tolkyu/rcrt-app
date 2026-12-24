@@ -33,6 +33,7 @@ export interface PipelineBodies {
 export type PipelineFailure =
   | CloseFailure
   | 'meetRequired'
+  | 'notHeld'
   | 'onHold'
   | 'notOpen'
   | 'noTeamLead'
@@ -43,6 +44,7 @@ export type PipelineFailure =
 
 const VACANCY_CONFLICTS: Readonly<Record<string, PipelineFailure>> = {
   MEET_LINK_REQUIRED: 'meetRequired',
+  INTERVIEW_NOT_HELD: 'notHeld',
   VACANCY_ON_HOLD: 'onHold',
   VACANCY_NOT_OPEN: 'notOpen',
   VACANCY_HAS_NO_TEAM_LEAD: 'noTeamLead',
@@ -104,11 +106,14 @@ const UNDO_TEXT: Readonly<Partial<Record<PipelineFailure, UndoTextKey>>> = {
 export function pipelineFailureKey(
   failure: PipelineFailure,
   undo: boolean,
+  moveBack = false,
 ):
+  | 'error.moveBackClosed'
   | `error.${Exclude<PipelineFailure, UndoOnlyFailure>}`
   | `undoErrors.${UndoTextKey}` {
   const own = undo ? UNDO_TEXT[failure] : undefined;
   if (own) return `undoErrors.${own}`;
+  if (moveBack && failure === 'notOpen') return 'error.moveBackClosed';
   return failure === 'expired' ||
     failure === 'passedOn' ||
     failure === 'inGroup' ||

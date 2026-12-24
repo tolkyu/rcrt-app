@@ -16,7 +16,10 @@ import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import type { VacancyApplicationState } from '../../lib/schemas/vacancy-application';
 import type { ParsedCandidateSearch } from '../../lib/candidate-search';
 import { containsPattern } from '../../lib/candidate-search';
-import { historyTypes } from '../../lib/candidate-history';
+import {
+  CLOSED_RESCHEDULE_OUTCOMES,
+  historyTypes,
+} from '../../lib/candidate-history';
 import type { DbExecutor } from '../db';
 import { application, candidate, entityEvent, vertical } from '../db/schema';
 import { NotFoundError } from '../http/errors';
@@ -367,8 +370,19 @@ export interface ApplicationPipelineScopes {
   readonly tlDecision: SQL;
   readonly tlOnBehalf: SQL;
   readonly moveBack: SQL;
+  readonly interviewReject: SQL;
   readonly undoReject: SQL;
 }
+
+const bySourceStage = (
+  ctx: AuthContext,
+  before: ApplicationWritePermission,
+  atPolygraph: ApplicationWritePermission,
+): SQL =>
+  sql`case when ${application.stage} = 'POLYGRAPH' then coalesce(${applicationWriteWhere(ctx, atPolygraph)}, false) else coalesce(${applicationWriteWhere(ctx, before)}, false) end`;
+
+const rejectScope = (ctx: AuthContext) =>
+  bySourceStage(ctx, 'application.reject.recruiting', 'application.reject.hr');
 
 export function applicationPipelineScopes(
   ctx: AuthContext,
@@ -381,7 +395,12 @@ export function applicationPipelineScopes(
     ),
     tlDecision: applicationWriteWhere(ctx, 'application.tl_decision'),
     tlOnBehalf: applicationWriteWhere(ctx, 'application.tl_decision.on_behalf'),
-    moveBack: applicationWriteWhere(ctx, 'application.move_back.recruiting'),
+    moveBack: bySourceStage(
+      ctx,
+      'application.move_back.recruiting',
+      'application.move_back.hr',
+    ),
+    interviewReject: applicationWriteWhere(ctx, 'application.interview.reject'),
     undoReject: applicationWriteWhere(ctx, 'application.reject.undo'),
   };
 }
@@ -413,7 +432,7 @@ export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
     transfer: candidateTransferScopes(ctx).transfer,
     flagSet: candidateFlagSetWhere(ctx),
     merge: candidateMergeWhere(ctx),
-    reject: applicationWriteWhere(ctx, 'application.reject.recruiting'),
+    reject: rejectScope(ctx),
     withdraw: applicationWriteWhere(ctx, 'application.withdraw'),
     pipeline: applicationPipelineScopes(ctx),
     screening: readsScreening(ctx),
@@ -430,7 +449,7 @@ export function applicationDetailScopes(
 ): CardApplicationScopes {
   return {
     application: applicationReadWhere(ctx),
-    reject: applicationWriteWhere(ctx, 'application.reject.recruiting'),
+    reject: rejectScope(ctx),
     withdraw: applicationWriteWhere(ctx, 'application.withdraw'),
     pipeline: applicationPipelineScopes(ctx),
     screening: readsScreening(ctx),
@@ -503,6 +522,22 @@ const seesAllVerticals = (ctx: AuthContext) =>
     ({ scope }) => scope.kind === 'GLOBAL',
   );
 
+const beyondSubmittedScope = {
+  ...applicationScope,
+  SUBMITTED_TO_ME: () => sql`false`,
+} satisfies ScopeAdapter<'application'>;
+
+export function declineReasonReadWhere(ctx: AuthContext): SQL {
+  return sql`coalesce(${or(
+    eq(entityEvent.actorId, ctx.userId),
+    sql`${entityEvent.payload}->>'teamLeadId' = ${ctx.userId}`,
+    sql`exists (select 1 from ${application} where ${application.id} = ${entityEvent.applicationId} and ${and(
+      isNull(application.deletedAt),
+      scopeWhere(ctx, 'application.read', beyondSubmittedScope),
+    )})`,
+  )}, false)`;
+}
+
 export function candidateEventReadWhere(
   ctx: AuthContext,
   visible: VisibleCandidate,
@@ -514,6 +549,12 @@ export function candidateEventReadWhere(
       historyTypes('all', seesCandidatePool(ctx, visible)),
     ),
     eq(entityEvent.sensitivity, 'GENERAL'),
+    or(
+      ne(entityEvent.type, 'interview.reschedule_answered'),
+      inArray(sql`${entityEvent.payload}->>'outcome'`, [
+        ...CLOSED_RESCHEDULE_OUTCOMES,
+      ]),
+    ),
     or(
       ne(entityEvent.type, 'candidate.merged'),
       eq(entityEvent.candidateId, visible.id),

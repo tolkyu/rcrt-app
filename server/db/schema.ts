@@ -1204,6 +1204,7 @@ export const application = app
       tlDecision: text('tl_decision', { enum: ['PENDING', 'ACCEPTED'] }),
       tlDecidedAt: instant('tl_decided_at'),
       tlDecidedBy: userRef('tl_decided_by'),
+      tlDecidedFor: userRef('tl_decided_for'),
       tlRejectedAt: instant('tl_rejected_at'),
       tlRemindOn: date('tl_remind_on'),
       tlEscalateOn: date('tl_escalate_on'),
