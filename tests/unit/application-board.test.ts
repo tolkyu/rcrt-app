@@ -349,6 +349,12 @@ describe('dropVerdict', () => {
       'allowed',
     ],
     [
+      'POLYGRAPH back for a recruiter names both heads',
+      card({ stage: 'POLYGRAPH' }),
+      'TL_INTERVIEW',
+      'backPolygraph',
+    ],
+    [
       'the offer belongs to a later part',
       card({ stage: 'POLYGRAPH' }),
       'OFFER',

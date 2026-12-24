@@ -65,6 +65,12 @@ const ACTION_CODE = {
   acceptCounter: 'TL_CONFIRM_COUNTER',
 } as const satisfies Record<BoardActionKind, ApplicationActionCode>;
 
+const losesAccess = ({ opening, detail }: Active) =>
+  opening.kind === 'moveBack' &&
+  detail.actions.some(
+    (item) => item.action === 'MOVE_BACK' && item.losesAccess === true,
+  );
+
 const isInterviewKind = (
   kind: BoardActionKind,
 ): kind is 'schedule' | BoardInterviewButton =>
@@ -202,6 +208,7 @@ export function useBoardActions(
       if (current.opening.kind === 'accept')
         return acceptCardInBoard(board, id);
       if (current.opening.kind === 'acceptCounter') return board;
+      if (losesAccess(current)) return removeCardFromBoard(board, id);
       return target
         ? moveCardInBoard(board, id, {
             stage: target,
@@ -215,11 +222,13 @@ export function useBoardActions(
   };
   const autoFocus = (current: Active) => (event: Event) => {
     event.preventDefault();
-    const target = completed.current
-      ? (targetOf(current.opening) ?? current.opening.card.stage)
-      : current.opening.card.stage;
+    const gone = completed.current && losesAccess(current);
+    const target =
+      completed.current && !gone
+        ? (targetOf(current.opening) ?? current.opening.card.stage)
+        : current.opening.card.stage;
     reveal(target);
-    focusBoardCard(current.opening.card.id, target);
+    focusBoardCard(gone ? '' : current.opening.card.id, target);
   };
 
   const retired = () => {

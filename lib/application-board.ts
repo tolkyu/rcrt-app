@@ -173,6 +173,7 @@ export const cardInterviewButtons = (
 export type DropReason =
   | 'notAdjacent'
   | 'back'
+  | 'backPolygraph'
   | 'moveBackClosed'
   | 'builtLater'
   | 'teamLead'
@@ -227,7 +228,9 @@ export function dropVerdict(
   if (Math.abs(from - to) !== 1)
     return { allowed: false, reason: 'notAdjacent' };
   if (to < from) {
-    const reason = blockedReason(card, 'MOVE_BACK') ?? 'back';
+    const reason =
+      blockedReason(card, 'MOVE_BACK') ??
+      (card.stage === 'POLYGRAPH' ? 'backPolygraph' : 'back');
     return {
       allowed: false,
       reason: reason === 'VACANCY_CLOSED' ? 'moveBackClosed' : reason,

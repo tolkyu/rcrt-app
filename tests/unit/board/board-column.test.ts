@@ -1,7 +1,14 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BoardClockProvider } from '@/components/applications/board/board-card';
 import { BoardColumnView } from '@/components/applications/board/board-column';
 import { BoardStageTabs } from '@/components/applications/board/board-stage-tabs';
 import type { BoardCard, BoardColumn } from '@/lib/schemas/application-board';
@@ -222,6 +229,39 @@ describe('interview on the board [PIPE-08, RESCH-01..05]', () => {
     });
     at({ interview });
     expect(line()).toBe(text);
+    vi.useRealTimers();
+  });
+
+  it('marks the interview overdue on a board left open', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-20T14:59:30Z') });
+    render(
+      createElement(NextIntlClientProvider, {
+        locale: 'uk',
+        timeZone: 'Europe/Kyiv',
+        messages,
+        children: createElement(BoardClockProvider, {
+          children: createElement(BoardColumnView, {
+            column: column({
+              stage: 'TL_INTERVIEW',
+              items: [card({ stage: 'TL_INTERVIEW', interview: planned })],
+            }),
+            hidden: false,
+            now: new Date(),
+            drop: 'idle',
+            reason: null,
+            ghost: null,
+            draggingId: null,
+            pending: null,
+            page: 'idle',
+            onOpen: () => Promise.resolve(true),
+            onLoadMore: () => undefined,
+          }),
+        }),
+      }),
+    );
+    expect(line()).toBe('20.11, 15:00');
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(line()).toBe(`20.11, 15:00 · ${pipeline.status.overdue}`);
     vi.useRealTimers();
   });
 

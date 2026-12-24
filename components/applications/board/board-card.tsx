@@ -3,7 +3,13 @@
 import { Calendar, CalendarX, Clock, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
-import { memo, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  createContext,
+  memo,
+  useContext,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -43,10 +49,18 @@ const INTERVIEW_TONE = {
     'bg-warning-subtle text-warning-text rounded-full px-2 py-0.5 font-medium',
 } as const;
 
+const BoardClock = createContext<Date | null>(null);
+
+export function BoardClockProvider({ children }: { children: ReactNode }) {
+  const now = useNow({ updateInterval: 60_000 });
+  return <BoardClock value={now}>{children}</BoardClock>;
+}
+
 function useInterviewState(card: BoardCard) {
   const t = useTranslations('applications.pipeline');
   const format = useFormatter();
-  const now = useNow();
+  const loadedAt = useNow();
+  const now = useContext(BoardClock) ?? loadedAt;
   const interview = card.stage === 'TL_INTERVIEW' ? card.interview : null;
   if (!interview) return null;
   if (interview.status.startsWith('NO_SHOW'))
