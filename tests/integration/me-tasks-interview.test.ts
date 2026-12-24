@@ -433,6 +433,14 @@ describe('interview tasks disappear [UI-01-2, D202-7]', () => {
           noShowBy: 'TL',
         }),
       ]);
+      await interviewOf(args, w, absent, {
+        status: 'CANCELLED',
+        cancelledAt: new Date(NOW),
+        createdAt: new Date(NOW),
+      });
+      expect(pairs(await read(args, owner(args)))).toEqual(
+        expected(['REAPPOINT', absent]),
+      );
       await interviewOf(args, w, absent, { createdAt: new Date(NOW) });
       expect((await read(args, owner(args))).items).toEqual([]);
     });
@@ -728,6 +736,10 @@ describe('interview tasks from the real writes [UI-01-2, ADR-025 §9]', () => {
       const leadKinds = async () =>
         (await read(args, w.teamLead)).items.map((item) => item.kind);
 
+      expect(pairs(await read(args, owner(args)))).toEqual(
+        expected(['SCHEDULE_INTERVIEW', application]),
+      );
+
       await scheduleTlInterview(
         recruiter(),
         application.id,
@@ -740,6 +752,7 @@ describe('interview tasks from the real writes [UI-01-2, ADR-025 §9]', () => {
         randomUUID(),
       );
       expect(await leadKinds()).toEqual(['REVIEW_TIME']);
+      expect((await read(args, owner(args))).items).toEqual([]);
       await updateTlInterview(
         recruiter(),
         application.id,

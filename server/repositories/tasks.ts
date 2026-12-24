@@ -116,7 +116,7 @@ const requestJoin = (status: 'PENDING_RECRUITER' | 'PENDING_TL') =>
       and ${rescheduleRequest.status} = ${sql.raw(`'${status}'`)} limit 1) pending_request on true`;
 
 const isLatestTlInterview = sql`not exists (select 1 from ${interview} later
-  where later.application_id = ${application.id} and later.kind = 'TL_INTERVIEW'
+  where later.application_id = ${application.id} and later.kind = 'TL_INTERVIEW' and later.status <> 'CANCELLED'
   and (later.created_at, later.id) > (${interview.createdAt}, ${interview.id}))`;
 
 const letterTypes = sql.join(
