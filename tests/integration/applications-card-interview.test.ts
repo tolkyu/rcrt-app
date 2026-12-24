@@ -294,11 +294,14 @@ describe('card interview facts [PIPE-08, RESCH-01..03, ADR-025 §6]', () => {
       expect(await cardOf(s, 'owner')).not.toHaveProperty('vacancyWarning');
       const closedAt = args.ctx.clock.now();
       const move = (status: 'ON_HOLD' | 'CANCELLED' | 'FILLED') =>
-        args.ctx.db.update(schema.vacancy).set({
-          status,
-          closedAt: status === 'ON_HOLD' ? null : closedAt,
-          cancelledAt: status === 'CANCELLED' ? closedAt : null,
-        });
+        args.ctx.db
+          .update(schema.vacancy)
+          .set({
+            status,
+            closedAt: status === 'ON_HOLD' ? null : closedAt,
+            cancelledAt: status === 'CANCELLED' ? closedAt : null,
+          })
+          .where(eq(schema.vacancy.id, s.application.vacancyId));
       for (const status of ['ON_HOLD', 'FILLED', 'CANCELLED'] as const) {
         await move(status);
         for (const name of ['owner', 'teamLead'] as const)
