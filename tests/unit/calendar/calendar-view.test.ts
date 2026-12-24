@@ -110,6 +110,10 @@ const rows = () =>
     (node) => node as HTMLElement,
   );
 const rowButton = (row: HTMLElement) => row.querySelector('button')!;
+const loaded = () =>
+  waitFor(() =>
+    expect(document.querySelector('[data-calendar-skeleton]')).toBeNull(),
+  );
 const params = () => new URLSearchParams(window.location.search);
 
 beforeEach(() => {
@@ -136,7 +140,7 @@ afterEach(() => {
 });
 
 describe('calendar list [PIPE-04, POLY-02]', () => {
-  it('groups events under the Kyiv day with time, type, candidate, vacancy and state', () => {
+  it('groups events under the Kyiv day with time, type, candidate, vacancy and state', async () => {
     show({
       data: events(
         calendarEvent(),
@@ -149,6 +153,7 @@ describe('calendar list [PIPE-04, POLY-02]', () => {
         }),
       ),
     });
+    await loaded();
     const day = screen.getByRole('region', {
       name: 'Середа, 18 листопада 2026',
     });
@@ -165,7 +170,7 @@ describe('calendar list [PIPE-04, POLY-02]', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('marks a pending reschedule', () => {
+  it('marks a pending reschedule', async () => {
     show({
       data: events(
         calendarEvent({
@@ -174,18 +179,21 @@ describe('calendar list [PIPE-04, POLY-02]', () => {
         }),
       ),
     });
+    await loaded();
     expect(rows()[0]!.textContent).toContain(t.state.pending);
     expect(rows()[0]!.dataset.muted).toBeUndefined();
   });
 
-  it('says the week is empty', () => {
+  it('says the week is empty', async () => {
     show({ data: events() });
+    await loaded();
     expect(screen.getByText(t.emptyWeek)).toBeTruthy();
     expect(screen.getByText(t.emptyDay)).toBeTruthy();
   });
 
   it('separates a filtered empty result and resets the filters', async () => {
     show({ data: events(calendarEvent()), search: '?type=SCREENING' });
+    await loaded();
     expect(screen.getByText(t.emptyFiltered)).toBeTruthy();
     await userEvent.click(screen.getAllByRole('button', { name: t.reset })[0]!);
     expect(window.location.search).toBe('?view=list');
