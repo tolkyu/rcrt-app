@@ -19,6 +19,8 @@ export const dayTitle = (value: string) => {
   return `${capitalize(weekdayLong.format(date))}, ${dayMonth.format(date)} ${value.slice(0, 4)}`;
 };
 
+export const dayAndMonth = (value: string) => dayMonth.format(new Date(value));
+
 export const shortWeekday = (value: string) =>
   capitalize(weekdayShort.format(new Date(value)));
 

@@ -46,6 +46,7 @@ const boardDomTests = [
 
 const calendarDomTests = [
   'tests/unit/calendar/calendar-view.test.ts',
+  'tests/unit/calendar/calendar-grid.test.ts',
   'tests/unit/calendar/calendar-access.test.ts',
 ];
 

@@ -14,7 +14,8 @@ import {
 } from './screens';
 
 const t = messages.calendar;
-const WEEK = '/calendar?date=2026-11-18';
+const WEEK = '/calendar?view=list&date=2026-11-18';
+const GRID = '/calendar?view=week&date=2026-11-18';
 const NAME = 'Дмитро Литвин';
 
 const ITEMS: Calendar['items'] = [
@@ -59,6 +60,32 @@ async function events(page: Page) {
     vertical: { id: vertical.id, name: vertical.name },
   }));
 }
+
+const crowd = (items: Calendar['items']) => [
+  ...items,
+  ...['Анна Коваль', 'Богдан Лисенко', 'Віра Ткаченко', 'Глеб Мороз'].map(
+    (candidateName, index) => ({
+      ...items[1]!,
+      interviewId: `bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb${index}`,
+      candidateName,
+      startsAt: '2026-11-19T12:00:00.000Z',
+    }),
+  ),
+  {
+    ...items[1]!,
+    interviewId: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+    candidateName: 'Ранній Кандидат',
+    startsAt: '2026-11-17T05:00:00.000Z',
+    durationMinutes: 15,
+  },
+  {
+    ...items[1]!,
+    interviewId: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc2',
+    candidateName: 'Суботній Кандидат',
+    startsAt: '2026-11-21T09:00:00.000Z',
+    durationMinutes: 180,
+  },
+];
 
 async function shot(
   page: Page,
@@ -116,6 +143,33 @@ for (const [role, email] of [
         await expect(
           page.getByRole('dialog', { name: t.panel.title }),
         ).toContainText(NAME);
+      });
+    });
+
+    test(`captures the hour grid for ${role} [SHOT-01..03]`, async ({
+      page,
+    }, info) => {
+      const items = await events(page);
+      await mock(page, 200, { items, truncated: false });
+      await shot(page, info, role, 'week', () => openList(page, GRID));
+      await shot(page, info, role, 'day', () =>
+        openList(page, GRID.replace('week', 'day')),
+      );
+      await shot(page, info, role, 'week-panel', async () => {
+        await openList(page, `${GRID}&event=${IDS.interview}`);
+        await expect(
+          viewportOf(info) === 'mobile'
+            ? page.getByRole('dialog', { name: t.panel.title })
+            : page.getByRole('region', { name: t.panel.title }),
+        ).toContainText(NAME);
+      });
+      await page.unroute('**/api/v1/calendar?**');
+      await mock(page, 200, { items: crowd(items), truncated: false });
+      await shot(page, info, role, 'week-overlap', async () => {
+        await openList(page, GRID);
+        await expect(
+          page.getByRole('checkbox', { name: t.weekends }),
+        ).toHaveCount(0);
       });
     });
 
