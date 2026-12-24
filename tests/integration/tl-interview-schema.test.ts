@@ -551,6 +551,10 @@ describe('reversibility of migration 0039', () => {
       for (const statement of ROLLBACK) await tx.unsafe(statement);
       await tx.unsafe('alter table app.application drop column tl_decided_for');
       await tx.unsafe(
+        'alter table app.app_user drop column invite_right_granted_at, drop column invite_right_granted_by',
+      );
+      await tx.unsafe('alter table app.user_invite drop column delegated');
+      await tx.unsafe(
         'alter table app.interview drop column result_recorded_for',
       );
       await tx.unsafe('reset role');
