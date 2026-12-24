@@ -5,6 +5,7 @@ import {
   exists,
   inArray,
   isNotNull,
+  ne,
   or,
   type SQLWrapper,
 } from 'drizzle-orm';
@@ -47,6 +48,22 @@ export async function listActiveInVertical(
     .orderBy(appUser.id);
   return rows.map((row) => row.id);
 }
+
+export const hrOfVertical = (
+  db: DbExecutor,
+  verticalId: string,
+  exceptUserId: string,
+) =>
+  db
+    .select({ userId: userRole.userId })
+    .from(userRole)
+    .where(
+      and(
+        eq(userRole.verticalId, verticalId),
+        inArray(userRole.role, ['HEAD_HR', 'HR']),
+        ne(userRole.userId, exceptUserId),
+      ),
+    );
 
 export async function findHandedOverPayload(
   db: DbExecutor,

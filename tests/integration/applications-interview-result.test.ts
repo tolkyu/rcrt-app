@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   APPLICATION_ACTIONS,
@@ -225,6 +225,31 @@ const REFUSED = {
   otherVertical: 404,
 } as const;
 
+const resultRecipients = (
+  args: Args,
+  s: Scenario,
+  actor: (typeof WRITERS)[number],
+) => {
+  const ids = [
+    ...(actor === 'owner' ? [] : [s.ownerId]),
+    ...(actor === 'teamLead' ? [] : [s.teamLead.id]),
+  ].sort();
+  return ids.length > 0 ? ids : undefined;
+};
+
+const hrOf = async (args: Args, s: Scenario) =>
+  (
+    await args.ctx.db
+      .select({ userId: schema.userRole.userId })
+      .from(schema.userRole)
+      .where(
+        and(
+          eq(schema.userRole.verticalId, s.verticalId),
+          inArray(schema.userRole.role, ['HR', 'HEAD_HR']),
+        ),
+      )
+  ).map((row) => row.userId);
+
 const tlInterview = async (args: Args, id: string) =>
   (await interviewsOf(args, id)).find((row) => row.kind === 'TL_INTERVIEW')!;
 
@@ -356,6 +381,10 @@ describe('record the interview result once released [PIPE-07, PIPE-09]', () => {
               to: 'POLYGRAPH',
               via: 'TL_INTERVIEW_PASS',
               onBehalf,
+              recipientUserIds: [
+                ...(resultRecipients(args, s, name) ?? []),
+                ...(await hrOf(args, s)),
+              ].sort(),
             },
           ],
           [
@@ -424,6 +453,9 @@ describe('record the interview result once released [PIPE-07, PIPE-09]', () => {
               reasonCode: 'SALARY_MISMATCH',
               teamLeadId: s.teamLead.id,
               onBehalf,
+              ...(resultRecipients(args, s, name)
+                ? { recipientUserIds: resultRecipients(args, s, name) }
+                : {}),
             },
           ],
           [
@@ -776,4 +808,81 @@ describe('record the interview result once released [PIPE-07, PIPE-09]', () => {
       await hidden();
     });
   });
+});
+
+describe('addressees of an interview result [STORY-PIPE-08-1, D93]', () => {
+  release();
+
+  const recipientsAfter = async (
+    args: Args,
+    s: Scenario,
+    identity: Identity,
+    action: (typeof BOTH)[number],
+  ) => {
+    expect(
+      (await resultRoutes(args, identity)[action](s.id, BODIES[action])).status,
+    ).toBe(200);
+    const [changed, recorded] = await eventsOf(args, s.id);
+    expect(recorded!.payload).not.toHaveProperty('recipientUserIds');
+    return (changed!.payload as { recipientUserIds?: string[] })
+      .recipientUserIds;
+  };
+
+  const hrPeople = async (args: Args, s: Scenario) => {
+    const user = (role: 'HR' | 'HEAD_HR', verticalId: string) =>
+      addUser(args, role, verticalId, { aal: 'aal2' });
+    const hr = await user('HR', s.verticalId);
+    const headHr = await user('HEAD_HR', s.verticalId);
+    const elsewhere = await user('HR', await addVertical(args));
+    const gone = await user('HR', s.verticalId);
+    await args.ctx.db
+      .update(schema.appUser)
+      .set({ isActive: false, deactivatedAt: args.ctx.clock.now() })
+      .where(eq(schema.appUser.id, gone.id));
+    return { hr, headHr, elsewhere, gone };
+  };
+
+  it('names the owner, the Team Lead on behalf and the active HR of the vertical on a pass, never the actor', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args);
+      const { hr, headHr } = await hrPeople(args, s);
+      expect(await recipientsAfter(args, s, s.head.identity, 'pass')).toEqual(
+        [s.ownerId, s.teamLead.id, hr.id, headHr.id].sort(),
+      );
+    });
+  });
+
+  it('leaves out a recording user who is also HR of the vertical', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args);
+      await args.ctx.db
+        .insert(schema.userRole)
+        .values({ userId: s.head.id, role: 'HR', verticalId: s.verticalId });
+      expect(await recipientsAfter(args, s, s.head.identity, 'pass')).toEqual(
+        [s.ownerId, s.teamLead.id].sort(),
+      );
+    });
+  });
+
+  it('does not name HR on a «Not pass», which they cannot read', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args);
+      await hrPeople(args, s);
+      expect(await recipientsAfter(args, s, s.head.identity, 'reject')).toEqual(
+        [s.ownerId, s.teamLead.id].sort(),
+      );
+    });
+  });
+
+  it.each(BOTH)(
+    'does not name the Team Lead who records «%s» themselves',
+    async (action) => {
+      await fixture.run(async (args) => {
+        const s = await scenario(args);
+        expect(
+          await recipientsAfter(args, s, s.teamLead.identity, action),
+        ).toEqual([s.ownerId]);
+      });
+    },
+  );
 });
