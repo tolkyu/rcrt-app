@@ -7,6 +7,7 @@ import {
   canFilterMine,
   cardCloseKinds,
   cardDecisions,
+  cardInterviewButtons,
   cardMoves,
   daysInStage,
   dropVerdict,
@@ -298,9 +299,65 @@ describe('dropVerdict', () => {
       'moveBackClosed',
     ],
     [
-      'SUBMITTED to the next stage is not built',
-      card({ stage: 'SUBMITTED_TO_TL', actions: [back] }),
+      'SUBMITTED, not accepted, to the interview',
+      card({
+        stage: 'SUBMITTED_TO_TL',
+        tlDecision: 'PENDING',
+        actions: [back],
+      }),
       'TL_INTERVIEW',
+      'tlNotAccepted',
+    ],
+    [
+      'SUBMITTED, accepted, on hold to the interview',
+      card({
+        stage: 'SUBMITTED_TO_TL',
+        tlDecision: 'ACCEPTED',
+        blocked: [
+          { action: 'SCHEDULE_TL_INTERVIEW', reason: 'VACANCY_ON_HOLD' },
+        ],
+      }),
+      'TL_INTERVIEW',
+      'VACANCY_ON_HOLD',
+    ],
+    [
+      'INTERVIEW to the polygraph before the start',
+      card({
+        stage: 'TL_INTERVIEW',
+        interview: {
+          status: 'SCHEDULED',
+          scheduledAt: '2099-01-12T13:00:00.000Z',
+          reschedule: null,
+        },
+      }),
+      'POLYGRAPH',
+      'notHeld',
+    ],
+    [
+      'INTERVIEW back for a recruiter',
+      card({ stage: 'TL_INTERVIEW' }),
+      'SUBMITTED_TO_TL',
+      'back',
+    ],
+    [
+      'POLYGRAPH back to the interview',
+      card({
+        stage: 'POLYGRAPH',
+        actions: [action('MOVE_BACK', 'TL_INTERVIEW')],
+      }),
+      'TL_INTERVIEW',
+      'allowed',
+    ],
+    [
+      'POLYGRAPH back for a recruiter names both heads',
+      card({ stage: 'POLYGRAPH' }),
+      'TL_INTERVIEW',
+      'backPolygraph',
+    ],
+    [
+      'the offer belongs to a later part',
+      card({ stage: 'POLYGRAPH' }),
+      'OFFER',
       'builtLater',
     ],
     [
@@ -421,5 +478,63 @@ describe('small helpers', () => {
     expect(resolveBoardVertical(verticals, [null, ID])).toBe(ID);
     expect(resolveBoardVertical(verticals, ['gone', 'all'])).toBe(ID);
     expect(resolveBoardVertical([], [ID])).toBeNull();
+  });
+});
+
+describe('interview moves [PIPE-08, RESCH-01]', () => {
+  const pass = (onBehalf: boolean) => ({
+    ...action('TL_INTERVIEW_PASS', 'POLYGRAPH'),
+    onBehalf,
+  });
+
+  it('drags to the polygraph only for a recruiting reader', () => {
+    const own = card({ stage: 'TL_INTERVIEW', actions: [pass(false)] });
+    const behalf = card({ stage: 'TL_INTERVIEW', actions: [pass(true)] });
+    expect(cardMoves(own)).toEqual([]);
+    expect(cardMoves(behalf)).toEqual([{ kind: 'pass', to: 'POLYGRAPH' }]);
+  });
+
+  it('opens the schedule dialog from an accepted card', () => {
+    const value = card({
+      stage: 'SUBMITTED_TO_TL',
+      tlDecision: 'ACCEPTED',
+      actions: [action('SCHEDULE_TL_INTERVIEW', 'TL_INTERVIEW')],
+    });
+    expect(dropVerdict(value, 'TL_INTERVIEW')).toEqual({
+      allowed: true,
+      move: { kind: 'schedule', to: 'TL_INTERVIEW' },
+    });
+  });
+
+  it('gives the Team Lead buttons only for own actions', () => {
+    expect(
+      cardInterviewButtons(
+        card({
+          stage: 'TL_INTERVIEW',
+          actions: [pass(false), action('TL_CONFIRM_COUNTER', 'TL_INTERVIEW')],
+        }),
+      ),
+    ).toEqual(['pass', 'acceptCounter']);
+    expect(
+      cardInterviewButtons(
+        card({ stage: 'TL_INTERVIEW', actions: [pass(true)] }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('keeps the Team Lead decision after a move back to the Team Lead', () => {
+    const moved = moveCardInBoard(
+      board([card({ stage: 'TL_INTERVIEW' })]),
+      card({}).id,
+      {
+        stage: 'SUBMITTED_TO_TL',
+        version: 2,
+        stageEnteredAt: '2026-11-02T09:00:00.000Z',
+      },
+    );
+    expect(findBoardCard(moved, card({}).id)).toMatchObject({
+      tlDecision: 'ACCEPTED',
+      interview: null,
+    });
   });
 });

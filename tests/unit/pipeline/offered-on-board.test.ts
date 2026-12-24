@@ -9,11 +9,11 @@ const auth = (...permissions: string[]) =>
     ),
   }) as unknown as AuthContext;
 
-describe('actions the board still holds back', () => {
+describe('actions the board offers', () => {
   it.each([
     ['MOVE_BACK', 'SUBMITTED_TO_TL', [], true],
-    ['MOVE_BACK', 'TL_INTERVIEW', [], false],
-    ['MOVE_BACK', 'POLYGRAPH', [], false],
+    ['MOVE_BACK', 'TL_INTERVIEW', [], true],
+    ['MOVE_BACK', 'POLYGRAPH', [], true],
     ['REJECT', 'POLYGRAPH', ['application.reject.hr'], false],
     ['REJECT', 'POLYGRAPH', ['application.reject.recruiting'], true],
     ['REJECT', 'TL_INTERVIEW', [], true],

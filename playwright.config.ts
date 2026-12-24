@@ -38,6 +38,7 @@ const OPEN_LIST_SPECS = [
   'e2e/pipeline-states-screens.spec.ts',
   'e2e/live-updates.spec.ts',
   'e2e/candidates-board.spec.ts',
+  'e2e/candidates-board-interview.spec.ts',
   'e2e/calendar.spec.ts',
 ];
 

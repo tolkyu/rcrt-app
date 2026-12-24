@@ -38,6 +38,7 @@ const dashboardDomTests = [
   'tests/unit/dashboard/my-tasks.test.ts',
 ];
 const boardDomTests = [
+  'tests/unit/board/board-actions-lost-access.test.ts',
   'tests/unit/board/board-column.test.ts',
   'tests/unit/board/board-view-access.test.ts',
   'tests/unit/board/board-data.test.ts',

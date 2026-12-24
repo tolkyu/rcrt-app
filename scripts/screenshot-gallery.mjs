@@ -3033,6 +3033,69 @@ const groups3 = [
     ],
   },
   {
+    screen: 'Дошка кандидатів: співбесіда',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '340-recruiter-board-schedule-dialog',
+        dir: 'phase-3',
+        heading: 'Призначення співбесіди з дошки',
+      },
+      {
+        file: '341-recruiter-board-interview-card',
+        dir: 'phase-3',
+        heading: 'Картка з часом співбесіди',
+      },
+      {
+        file: '342-recruiter-board-result-refused',
+        dir: 'phase-3',
+        heading: 'Результат до початку співбесіди недоступний',
+      },
+      {
+        file: '343-recruiter-board-pass-dialog',
+        dir: 'phase-3',
+        heading: '«Пройдено» з дошки',
+      },
+    ],
+  },
+  {
+    screen: 'Дошка кандидатів: співбесіда',
+    role: 'Тімлід',
+    roles: ['Тімлід'],
+    states: [
+      {
+        file: '344-team-lead-board-interview',
+        dir: 'phase-3',
+        heading: 'Тімлід: результат на картці',
+      },
+    ],
+  },
+  {
+    screen: 'Головна: задачі співбесіди',
+    role: 'Тімлід',
+    roles: ['Тімлід'],
+    states: [
+      {
+        file: '345-team-lead-home-tasks-interview-tasks',
+        dir: 'phase-3',
+        heading: 'Результат і новий час; на телефоні — кнопки',
+      },
+    ],
+  },
+  {
+    screen: 'Головна: задачі співбесіди',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '346-recruiter-home-tasks-interview-tasks',
+        dir: 'phase-3',
+        heading: 'Явка, перенесення і нове призначення',
+      },
+    ],
+  },
+  {
     screen: 'Дошка кандидатів: стани',
     role: 'Адміністратор',
     roles: ['Адміністратор'],

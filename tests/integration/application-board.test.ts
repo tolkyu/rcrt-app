@@ -118,12 +118,22 @@ describe('board role scope and VIS-02 counts', () => {
         expect(Object.keys(card.candidate).sort()).toEqual(
           ['id', 'fullName', 'initials'].sort(),
         );
-        if (kind === 'hr' || ['OFFER', 'PROBATION'].includes(card.stage))
+        const movesBack =
+          email === 'head.hr@demo' && card.stage === 'POLYGRAPH';
+        if (
+          (kind === 'hr' && !movesBack) ||
+          ['OFFER', 'PROBATION'].includes(card.stage)
+        )
           expect(card.actions).toEqual([]);
-        if (['TL_INTERVIEW', 'POLYGRAPH'].includes(card.stage))
-          expect(card.actions.map((entry) => entry.action)).not.toContain(
+        if (movesBack)
+          expect(card.actions.map((entry) => entry.action)).toEqual([
             'MOVE_BACK',
-          );
+          ]);
+        if (kind === 'recruiter' || kind === 'tl')
+          if (['TL_INTERVIEW', 'POLYGRAPH'].includes(card.stage))
+            expect(card.actions.map((entry) => entry.action)).not.toContain(
+              'MOVE_BACK',
+            );
         if (kind === 'tl' || kind === 'hr')
           expect(card.teamLeadName).toBeNull();
         if (card.stage !== 'IN_WORK') expect(card.screeningAt).toBeNull();

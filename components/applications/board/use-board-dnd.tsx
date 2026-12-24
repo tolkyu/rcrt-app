@@ -48,6 +48,7 @@ export function useBoardDnd({
   const tStages = useTranslations('candidates.stages');
   const tActions = useTranslations('applications.pipeline.actions');
   const tMenu = useTranslations('applications.pipeline.menu');
+  const tInterview = useTranslations('applications.pipeline.interview');
   const dropReason = useDropReason();
   const [Dnd, setDnd] = useState<ComponentType<BoardDndProps> | null>(null);
   const [drag, setDrag] = useState<BoardDragState | null>(null);
@@ -77,12 +78,18 @@ export function useBoardDnd({
     const card = (id: string) => findBoardCard(board, id);
     const nameOf = (value: BoardCard) =>
       value.candidate.fullName ?? t('card.unnamed');
-    const action = (move: BoardMove) =>
-      move.kind === 'start'
-        ? tActions('start')
-        : move.kind === 'submit'
-          ? tActions('submit')
-          : tMenu('moveBack');
+    const action = (move: BoardMove) => {
+      switch (move.kind) {
+        case 'start':
+        case 'submit':
+        case 'schedule':
+          return tActions(move.kind);
+        case 'pass':
+          return tInterview('pass');
+        case 'moveBack':
+          return tMenu('moveBackTo', { stage: tStages(move.to) });
+      }
+    };
     const cancel = (id: string) => {
       const value = card(id);
       return value
@@ -124,7 +131,7 @@ export function useBoardDnd({
       },
       cancel,
     };
-  }, [board, dropReason, t, tStages, tActions, tMenu]);
+  }, [board, dropReason, t, tStages, tActions, tMenu, tInterview]);
 
   const dragged = drag ? findBoardCard(board, drag.cardId) : undefined;
   const dropFor = (stage: BoardStage): ColumnDrop => {
