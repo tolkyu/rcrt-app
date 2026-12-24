@@ -11,9 +11,11 @@ import {
 export function PipelineError({
   failure,
   undo = false,
+  moveBack = false,
 }: {
   failure: PipelineFailure;
   undo?: boolean;
+  moveBack?: boolean;
 }) {
   const t = useTranslations('applications.pipeline');
   const pathname = usePathname();
@@ -21,7 +23,7 @@ export function PipelineError({
   const next = search ? `${pathname}?${search}` : pathname;
   return (
     <span className="flex flex-col items-start gap-1">
-      <span>{t(pipelineFailureKey(failure, undo))}</span>
+      <span>{t(pipelineFailureKey(failure, undo, moveBack))}</span>
       {failure === 'mfaRequired' && (
         <Link
           href={`/mfa/verify?next=${encodeURIComponent(next)}`}

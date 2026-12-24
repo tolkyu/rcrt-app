@@ -12,18 +12,18 @@ import { applicationWriteWhere } from '../authz/candidate-scope';
 import { can } from '../authz/can';
 import type { RequestContext } from '../context/request-context';
 import { activeStageOf } from '../domain/pipeline/close-application';
+import { hasTeamLead } from '../domain/pipeline/machine';
 import type { PipelinePermission } from '../domain/pipeline/transitions';
 import { addWorkingDays } from '../domain/pipeline/working-days';
 import { appendEvent } from '../events';
 import { findActiveInGroup } from '../repositories/application';
 import { isSystemRejectionReason } from '../repositories/application-undo';
-import { restoreCancelledScreening } from '../repositories/interview';
 import {
-  applicationRefOf,
-  tlDecisionGrants,
-  tlDecisionWhere,
-} from './application-tl-decision';
-import { applyTransition } from './application-transition';
+  reopenCompletedInterview,
+  restoreCancelledInterview,
+} from '../repositories/interview';
+import { tlDecisionGrants, tlDecisionWhere } from './application-tl-decision';
+import { applicationRefOf, applyTransition } from './application-transition';
 
 export const undoApplicationClose = (
   ctx: RequestContext,
@@ -37,23 +37,30 @@ export const undoApplicationClose = (
     permissions: [
       'application.tl_decision',
       'application.tl_decision.on_behalf',
+      'application.interview.reject',
       'application.reject.undo',
     ],
     via: 'UNDO_REJECT',
     writeWhere: (auth) =>
       or(
         tlDecisionWhere(auth),
+        applicationWriteWhere(auth, 'application.interview.reject'),
         applicationWriteWhere(auth, 'application.reject.undo'),
       )!,
     grants: (auth, locked) => {
-      const held = new Set<PipelinePermission>(tlDecisionGrants(auth, locked));
-      if (can(auth, 'application.reject.undo', applicationRefOf(locked)))
+      const resource = applicationRefOf(locked);
+      const atInterview = locked.closedFromStage === 'TL_INTERVIEW';
+      const held = new Set<PipelinePermission>(
+        atInterview ? [] : tlDecisionGrants(auth, locked),
+      );
+      if (atInterview && can(auth, 'application.interview.reject', resource))
+        held.add('application.interview.reject');
+      if (can(auth, 'application.reject.undo', resource))
         held.add('application.reject.undo');
       return held;
     },
     canUndoClose: (grants) =>
-      grants.has('application.tl_decision') ||
-      grants.has('application.tl_decision.on_behalf'),
+      [...grants].some((code) => code !== 'application.reject.undo'),
     body,
     prepare: async (tx, locked) => {
       if (
@@ -88,7 +95,7 @@ export const undoApplicationClose = (
     columns: ({ locked, vacancy, to, now }) => {
       const today = kyivDate(now);
       const declined = locked.tlRejectedAt !== null;
-      const toTeamLead = to === 'SUBMITTED_TO_TL';
+      const toTeamLead = hasTeamLead(to);
       return {
         closedFromStage: null,
         closedAt: null,
@@ -97,9 +104,11 @@ export const undoApplicationClose = (
         tlRejectedAt: null,
         handoverDueAt: null,
         handoverAt: null,
-        ...(declined ? { tlDecidedAt: null, tlDecidedBy: null } : {}),
+        ...(declined && locked.closedFromStage === 'SUBMITTED_TO_TL'
+          ? { tlDecidedAt: null, tlDecidedBy: null, tlDecidedFor: null }
+          : {}),
         ...(toTeamLead ? { teamLeadId: vacancy.teamLeadId } : {}),
-        ...(toTeamLead && locked.tlDecision === 'PENDING'
+        ...(to === 'SUBMITTED_TO_TL' && locked.tlDecision === 'PENDING'
           ? {
               tlRemindOn: addWorkingDays(today, TL_REMIND_WORKING_DAYS),
               tlEscalateOn: addWorkingDays(today, TL_ESCALATE_WORKING_DAYS),
@@ -111,13 +120,24 @@ export const undoApplicationClose = (
       ...(undo ? { window: undo.window } : {}),
       ...(body.comment ? { comment: body.comment } : {}),
     }),
-    afterWrite: async (tx, actor, { locked, now }) => {
-      if (locked.closedAt)
-        await restoreCancelledScreening(tx, {
+    afterWrite: async (tx, actor, { locked, vacancy, to, now }) => {
+      if (locked.closedAt) {
+        const change = {
           applicationId: locked.id,
-          cancelledAt: locked.closedAt,
+          interviewerId: hasTeamLead(to) ? vacancy.teamLeadId : null,
           now,
+        };
+        await restoreCancelledInterview(tx, {
+          ...change,
+          cancelledAt: locked.closedAt,
         });
+        if (locked.closedFromStage === 'TL_INTERVIEW' && locked.tlRejectedAt)
+          await reopenCompletedInterview(tx, {
+            ...change,
+            kind: 'TL_INTERVIEW',
+            completedAt: locked.closedAt,
+          });
+      }
       if (locked.handoverAt)
         await appendEvent(tx, actor, {
           type: 'application.handover_revoked',

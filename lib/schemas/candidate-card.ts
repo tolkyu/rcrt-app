@@ -310,6 +310,11 @@ export const candidateHistoryEventSchema = z
     }),
     z.object({
       ...eventBase,
+      type: z.literal('interview.updated'),
+      data: z.object({ timeChanged: z.boolean() }).optional(),
+    }),
+    z.object({
+      ...eventBase,
       type: z.literal('interview.result_recorded'),
       data: z
         .object({ result: z.enum(INTERVIEW_RESULTS), onBehalf: z.boolean() })

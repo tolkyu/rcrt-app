@@ -268,7 +268,7 @@ describe('POST /api/v1/applications/{id}/move-back [PIPE-06, T25, D181]', () => 
         ['stranger recruiter', stranger.identity, 403],
         ['team lead', s.teamLead.identity, 403],
         ['hr', hr.identity, 403],
-        ['head hr', headHr.identity, 403],
+        ['head hr', headHr.identity, 404],
         ['finance', finance.identity, 404],
         ['other vertical', outsider.identity, 404],
       ];
@@ -331,8 +331,6 @@ describe('POST /api/v1/applications/{id}/move-back [PIPE-06, T25, D181]', () => 
   it.each([
     'NEW',
     'IN_WORK',
-    'TL_INTERVIEW',
-    'POLYGRAPH',
     'OFFER',
     'PROBATION',
     'REJECTED',
@@ -354,6 +352,26 @@ describe('POST /api/v1/applications/{id}/move-back [PIPE-06, T25, D181]', () => 
       });
     },
   );
+
+  it('refuses a cancelled vacancy with VACANCY_NOT_OPEN and writes nothing [D202]', async () => {
+    await fixture.run(async (args) => {
+      const s = await closeScenario(args, {
+        stage: 'SUBMITTED_TO_TL',
+        vacancy: { status: 'CANCELLED' },
+      });
+      const response = await closeRoutes(args, s.head.identity).moveBack(
+        s.application.id,
+        body(),
+      );
+      expect(response.status).toBe(409);
+      expect((await problem(response)).code).toBe('VACANCY_NOT_OPEN');
+      expect(await stored(args, s.application.id)).toMatchObject({
+        stage: 'SUBMITTED_TO_TL',
+        version: 1,
+      });
+      expect(await eventsOf(args, s.application.id)).toHaveLength(0);
+    });
+  });
 
   it('answers 409 STALE_STATE for another version and writes nothing', async () => {
     await fixture.run(async (args) => {

@@ -265,12 +265,13 @@ export async function findOfferedRejectionReason(db: DbExecutor, code: string) {
 
 const OFFERED_COLUMN = {
   RECRUITER: rejectionReason.offeredInForm,
+  HR: rejectionReason.offeredInForm,
   TEAM_LEAD: rejectionReason.offeredToTeamLead,
 } as const;
 
 export function listOfferedRejectionReasons(
   db: DbExecutor,
-  audience: 'RECRUITER' | 'TEAM_LEAD' = 'RECRUITER',
+  audience: keyof typeof OFFERED_COLUMN = 'RECRUITER',
 ) {
   return db
     .select({

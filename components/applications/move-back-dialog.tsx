@@ -40,7 +40,7 @@ export default function MoveBackDialog({
       consequence={[t('consequenceStage'), t('consequenceDecision')]}
       confirmLabel={t('confirm')}
       pending={pending}
-      error={failure ? <PipelineError failure={failure} /> : null}
+      error={failure ? <PipelineError failure={failure} moveBack /> : null}
       reason={{
         label: t('comment'),
         maxLength: APPLICATION_CLOSE_COMMENT_MAX,

@@ -13,10 +13,13 @@ export const POST = defineRoute(
     path: '/applications/{applicationId}/move-back',
     operationId: 'moveApplicationBack',
     permission: 'application.read',
-    requireGrant: 'application.move_back.recruiting',
+    requireGrant: [
+      'application.move_back.recruiting',
+      'application.move_back.hr',
+    ],
     idempotent: true,
     summary:
-      'Take an application back from the Team Lead (PIPE-06, transition T25 `SUBMITTED_TO_TL → IN_WORK`): Admin and Head Recruiter of the vertical; the vacancy may be `ON_HOLD`, `FILLED` or `CANCELLED`. Clears `tl_decision`, who and when it was taken and both reminder dates, keeps `submitted_at`, re-opens the completed screening as `SCHEDULED` so its Meet link is kept, recomputes `max_stage_reached` (the Team Lead stops seeing the application), moves the stage counters and writes `application.stage_changed {via: MOVE_BACK}` (the comment only in the purgeable side row) and an audit row. 400 for an empty comment or unknown fields; 403 without the grant (Team Lead, Recruiter, HR); 404 for an application the caller cannot read; 409 `STALE_STATE` when `expectedVersion` differs (also for the loser of two simultaneous writes), `INVALID_TRANSITION` at any stage other than `SUBMITTED_TO_TL`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application',
+      'Take an application back one step (PIPE-06, transition T25). `SUBMITTED_TO_TL → IN_WORK` and `TL_INTERVIEW → SUBMITTED_TO_TL`: Admin and Head Recruiter of the vertical; `POLYGRAPH → TL_INTERVIEW`: Admin, Head Recruiter and Head HR of the vertical. The vacancy may be `ON_HOLD` or `FILLED`, not `CANCELLED` for the later two. From `SUBMITTED_TO_TL` clears `tl_decision`, who and when it was taken and both reminder dates and re-opens the completed screening; from `TL_INTERVIEW` cancels the open interview, closes its reschedule request and keeps the accept; from `POLYGRAPH` re-opens the completed Team Lead interview and clears its result. Recomputes `max_stage_reached`, moves the stage counters and writes `application.stage_changed {via: MOVE_BACK}` (the comment only in the purgeable side row) and an audit row. 400 for an empty comment or unknown fields; 403 without the grant of the source stage; 404 for an application the caller cannot read; 409 `STALE_STATE` when `expectedVersion` differs (also for the loser of two simultaneous writes), `INVALID_TRANSITION` at any other stage, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application',
     tags: ['Applications'],
     params: applicationIdParamsSchema,
     body: moveApplicationBackSchema,

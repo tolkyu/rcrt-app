@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { DisabledReason } from '@/components/ui/disabled-reason';
-import { BLOCK_TEXT } from '@/lib/application-actions';
+import { blockTextKey } from '@/lib/application-actions';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 
 type Application = CandidateCard['applications'][number];
@@ -34,7 +34,7 @@ export default function CandidatePipelineBlocked({
       </p>
     ) : (
       <div key={action} className="flex flex-col gap-1.5">
-        <DisabledReason reason={t(BLOCK_TEXT[reason])}>
+        <DisabledReason reason={t(blockTextKey(action, reason))}>
           <Button
             data-card-action={BUTTON[action].card}
             type="button"

@@ -117,11 +117,12 @@ describe('board role scope and VIS-02 counts', () => {
         expect(Object.keys(card.candidate).sort()).toEqual(
           ['id', 'fullName', 'initials'].sort(),
         );
-        if (
-          kind === 'hr' ||
-          !['NEW', 'IN_WORK', 'SUBMITTED_TO_TL'].includes(card.stage)
-        )
+        if (kind === 'hr' || ['OFFER', 'PROBATION'].includes(card.stage))
           expect(card.actions).toEqual([]);
+        if (['TL_INTERVIEW', 'POLYGRAPH'].includes(card.stage))
+          expect(card.actions.map((entry) => entry.action)).not.toContain(
+            'MOVE_BACK',
+          );
         if (kind === 'tl' || kind === 'hr')
           expect(card.teamLeadName).toBeNull();
         if (card.stage !== 'IN_WORK') expect(card.screeningAt).toBeNull();

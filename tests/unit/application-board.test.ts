@@ -294,7 +294,7 @@ describe('dropVerdict', () => {
         blocked: [{ action: 'MOVE_BACK', reason: 'VACANCY_CLOSED' }],
       }),
       'IN_WORK',
-      'VACANCY_CLOSED',
+      'moveBackClosed',
     ],
     [
       'SUBMITTED to the next stage is not built',

@@ -392,6 +392,7 @@ PII: no address, name, body, link or provider response in logs, rows or events; 
 | Moved back to IN_WORK, then vacancy moved | Cancelled TL rows travel with the application; unsent letters are already cancelled                                                                                                                                                                                    |
 | Team Lead change (D189)                   | Blocked from SUBMITTED_TO_TL on                                                                                                                                                                                                                                        |
 | Undo vs finalizer                         | ADR-024 §6                                                                                                                                                                                                                                                             |
+| Retry after move back from POLYGRAPH      | The replay of the same key answers 404 to Head HR, whose read access ended with the move; accepted                                                                                                                                                                     |
 
 ## 9. Events, audit, change feed (registry in slice B0)
 
@@ -407,8 +408,8 @@ PII: no address, name, body, link or provider response in logs, rows or events; 
 | `candidate_email.sent`, `.failed`, `.sent_manually`      | `type, interviewId`                                                                                      | —                   |
 
 - Every write that sets or moves a TL interview time writes `interview.scheduled` or `interview.updated` with `previousAt ≠ scheduledAt`, confirmations included: the Team Lead task of §10 reads the actor of the latest such event.
-- All join `lib/candidate-history.ts` and the card union, except `interview.reschedule_answered`, which has no approved history text yet (B2b). One stage change = one stage row.
-- Audit: stage changes as today; in-place actions get own actions with viewer labels: `application.{interview_updated,reschedule_requested,candidate_email_marked_sent,candidate_email_resent}`. The no-show and the reschedule answer have no approved label yet (B2a, B2b).
+- All join `lib/candidate-history.ts` and the card union; `interview.reschedule_answered` shows only with a closed outcome (D203). One stage change = one stage row.
+- Audit: stage changes as today; in-place actions get own actions with viewer labels: `application.{interview_updated,interview_details_updated,reschedule_requested,reschedule_answered,no_show,candidate_email_marked_sent,candidate_email_resent}`. A writer uses `interview_updated` only when the time changed, else `interview_details_updated` (D203).
 - `emitChange` on every write and delivery status change (`interview_changed`, vertical topic); client invalidates application, board, candidate, timeline, `tasks/me`, `calendar`.
 
 ## 10. «Мої задачі», board, calendar

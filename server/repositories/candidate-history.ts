@@ -11,11 +11,13 @@ export function candidateEventsQuery(
     readonly scope: SQL;
     readonly types: readonly HistoryEventType[];
     readonly vacancyReadable: SQL;
+    readonly declineReasonReadable: SQL;
     readonly cursor: HistoryCursor | null;
     readonly limit: number;
   },
 ) {
   const { scope, types, vacancyReadable, cursor, limit } = input;
+  const { declineReasonReadable } = input;
   return db
     .select({
       id: entityEvent.id,
@@ -23,6 +25,7 @@ export function candidateEventsQuery(
       occurredAt: entityEvent.occurredAt,
       applicationId: entityEvent.applicationId,
       payload: entityEvent.payload,
+      declineReasonReadable: sql<boolean>`${declineReasonReadable}`,
       teamLeadFrom: sql<
         string | null
       >`case when ${entityEvent.type} = 'application.team_lead_changed' then (select u.full_name from ${appUser} u where u.id::text = ${entityEvent.payload}->>'from') end`,

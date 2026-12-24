@@ -50,3 +50,11 @@ export const BLOCK_TEXT = {
   VACANCY_CLOSED: 'error.notOpen',
   NO_TEAM_LEAD: 'error.noTeamLead',
 } as const satisfies Partial<Record<BlockReasonCode, string>>;
+
+export const blockTextKey = (
+  action: (typeof BLOCKED_ACTIONS)[number],
+  reason: keyof typeof BLOCK_TEXT,
+) =>
+  action === 'MOVE_BACK' && reason === 'VACANCY_CLOSED'
+    ? ('error.moveBackClosed' as const)
+    : BLOCK_TEXT[reason];
