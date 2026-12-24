@@ -129,7 +129,7 @@ export const candidateCardApplicationSchema = z
     }),
     candidateNoShows: z.number().int().min(0).optional().meta({
       description:
-        'How many Team Lead interviews the candidate did not come to, over all applications. Present only at `TL_INTERVIEW` for a caller who may manage the interview.',
+        'How many Team Lead interviews the candidate did not come to, over all applications in the vertical of this application. Present only at `TL_INTERVIEW` for a caller who may manage the interview.',
     }),
     overdue: z.boolean().optional().meta({
       description:

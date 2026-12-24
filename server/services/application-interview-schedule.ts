@@ -1,7 +1,6 @@
 import type { ApplicationDto } from '../../lib/schemas/application';
 import type { ScheduleTlInterviewInput } from '../../lib/schemas/interview';
 import type { RequestContext } from '../context/request-context';
-import { ConflictError } from '../http/errors';
 import { insertInterview } from '../repositories/interview';
 import { applyTransition } from './application-transition';
 import { recordInterviewWrite } from './shared/interview-events';
@@ -25,7 +24,6 @@ export const scheduleTlInterview = (
     prepare: async () => ({ state: {} }),
     columns: () => ({}),
     afterWrite: async (tx, actor, { locked, now }) => {
-      if (!body.meetUrl) throw new ConflictError('MEET_LINK_REQUIRED');
       const interviewId = await insertInterview(tx, {
         applicationId: locked.id,
         kind: 'TL_INTERVIEW',

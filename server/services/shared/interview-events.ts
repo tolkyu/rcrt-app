@@ -28,20 +28,23 @@ export type InterviewWrite =
       readonly who: 'CANDIDATE' | 'TL';
     };
 
-export async function recordInterviewWrite(
-  tx: DbExecutor,
-  ctx: RequestContext,
-  application: LockedApplication,
-  write: InterviewWrite,
-): Promise<void> {
-  const subject = {
+export const subjectOf = (application: LockedApplication) =>
+  ({
     subjectType: 'application',
     subjectId: application.id,
     verticalId: application.verticalId,
     vacancyId: application.vacancyId,
     candidateId: application.candidateId,
     applicationId: application.id,
-  } as const;
+  }) as const;
+
+export async function recordInterviewWrite(
+  tx: DbExecutor,
+  ctx: RequestContext,
+  application: LockedApplication,
+  write: InterviewWrite,
+): Promise<void> {
+  const subject = subjectOf(application);
   const teamLead = () =>
     addressees(tx, {
       verticalId: application.verticalId,
