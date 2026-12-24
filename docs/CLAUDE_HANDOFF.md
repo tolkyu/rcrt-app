@@ -2,35 +2,29 @@
 
 > Earlier checkpoints: [archive](archive/handoff-log.md). Verify GitHub before continuing.
 
-## Checkpoint - 2026-12-24 morning (closing 3.1, building 3.2)
+## Checkpoint - 2026-12-24 midday (3.1 closed, building 3.2)
 
 - Claude coordinates and runs all lanes; Codex is stopped. Only Claude edits this file.
-- Merged: PR 90 to 111. PR 112 (calendar page) is in CI. Last migration on `main`: 0039, applied to the shared local stack.
-- Owner decisions: D200 to D205. No open question to the owner except the company name for letters.
+- Merged: PR 90 to 114. **Part 3.1 is closed** (PR 114, `a476baf2`, `main` run green). Last migration on `main`: 0040. The shared local stack has 0039.
+- Owner decisions: D200 to D206. Open with the owner: company name for letters.
+- Owner gallery: `D:/orca/recruiting-app/phase-3-gallery/index.html` (copy of `screenshots/phase-3` on `main`).
 
-**Part 3.1, closing.** One PR joins the three branches, then the owner gets one report with gallery and demo script.
+**Part 3.2** (slices of ADR-025 §15). On `main`: B0, M1c, D1a, D1b, E1a, E1b, E2a, E2b, E2c, C1a, C1b-1, B1a.
 
-| Branch                   | Checkout           | State                                                                                       |
-| ------------------------ | ------------------ | ------------------------------------------------------------------------------------------- |
-| `tolkyu/p3-1-closing`    | `pr55-finish-1213` | QA check done; vacancy Team Lead dialogs (UX §5) and expired undo (UX §2.8) in browser runs |
-| `tolkyu/p3-1-perf`       | `c2b-edit`         | Done, `6b9a119c`                                                                            |
-| `tolkyu/p3-1-addressees` | -                  | Done, `c3ca29a9`; needs a short security look (`entity_event` allowlist)                    |
+| Slice         | Branch                           | Checkout            | State                                                                                        |
+| ------------- | -------------------------------- | ------------------- | -------------------------------------------------------------------------------------------- |
+| C1b-2         | `tolkyu/p32-c1b2-calendar-grid`  | `c2a-create`        | PR 115, both reviews done                                                                    |
+| B1b, B2a, B2b | `tolkyu/p32-b2b-reschedule`      | `pr55-finish-1213`  | Security and code review passed, findings fixed; held by the released list                   |
+| B1c           | `tolkyu/p32-b1c-result`          | `c1-list-bootstrap` | Both reviews passed, small fixes in work; then one PR with B1b, B2a and B2b (migration 0041) |
+| R1            | `tolkyu/p32-r1-card-read`        | `c1-list-bootstrap` | Started                                                                                      |
+| W1            | `tolkyu/p32-w1-letters`          | `ba-p2-readiness`   | In progress (migration 0042 reserved)                                                        |
+| T1            | `tolkyu/p32-t1-tasks`            | `pr55-finish-1213`  | In progress (migration 0043 reserved)                                                        |
+| U1a, schedule | `tolkyu/p32-u1a-schedule-dialog` | `p3-s11-pr`         | Browser specs and images in progress; the result dialog waits for B1c and R1                 |
 
-**Part 3.2** (slices of ADR-025 §15). On `main`: B0, M1c, D1a, D1b, E1a, E1b, E2a, E2b, E2c, C1a.
-
-| Slice | Branch                          | Checkout            | State                                                                                     |
-| ----- | ------------------------------- | ------------------- | ----------------------------------------------------------------------------------------- |
-| C1b-1 | `tolkyu/p32-calendar-page`      | `c3a-cv-upload`     | PR 112                                                                                    |
-| C1b-2 | `tolkyu/p32-c1b2-calendar-grid` | `c2a-create`        | In progress; only 1.2 kB of first-load budget is left                                     |
-| B1a   | `tolkyu/p32-b1a-close`          | `c1-list-bootstrap` | Two review blockers in work: undo to the current Team Lead, reason of a decline on behalf |
-| B1b   | `tolkyu/p32-b1b-schedule`       | `c1-list-bootstrap` | Done, `e6d343f4`, not reviewed; held until the dialog of U1a exists                       |
-| B1c   | `tolkyu/p32-b1c-result`         | `c1-list-bootstrap` | After B1a                                                                                 |
-| B2a   | `tolkyu/p32-b2a-change`         | `ba-p2-readiness`   | In progress                                                                               |
-
-Next: B2b, W1 (letters from the actions), R1, T1, U1a to U3, Q1.
+Next: U1a result dialog, U1b, U1c, U2, U3, Q1.
 
 - Release steps are in `docs/ops/deploy-checklist.md`; `pnpm cron:schedule` is required before candidate email is switched on.
-- The D188 leak (reason of an earlier Team Lead visible after undo) is on `main` until B1a merges.
+- The limit «200 ms» of the audit screen in `tests/perf/foundation.spec.ts` failed once with exactly 200 ms on `main` (run 51542370936); the next run was green.
 
 ## Working rules between the two lanes
 
