@@ -62,7 +62,6 @@ export function useSetTeamLead(
       return 'closed';
     }
     if (outcome.failure === 'stale') catchUp();
-    // An ineligible pick means the Team Lead list is out of date; the dialog shows the fresh one without the pick.
     if (outcome.failure === 'invalid')
       void queryClient.invalidateQueries({
         queryKey: teamLeadKeys.assignable(vacancy.vertical.id),

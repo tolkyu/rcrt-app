@@ -278,6 +278,19 @@ describe('addressees of part 3.1 events [D93, D177]', () => {
     );
   });
 
+  it('a revocation does not address the person who undoes', async () => {
+    await temporary.admin`update app.application set owner_id = ${idOf(HEAD)}
+      where id = ${applicationId}`;
+    await decline(LEAD);
+    await handOver();
+    expect(await addressedBy('application.handed_over')).toEqual(ids(HEAD));
+    await undo(HEAD);
+    const revoked = (await written()).find(
+      (event) => event.type === 'application.handover_revoked',
+    );
+    expect(revoked!.payload).toEqual({ v: 1 });
+  });
+
   it('a revocation of a hand-over without addressees has none', async () => {
     await decline(OWNER);
     await handOver();
