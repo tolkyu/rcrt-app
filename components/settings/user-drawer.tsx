@@ -53,6 +53,7 @@ import { useAuditLabels } from './audit-labels';
 import { useAuditFieldLabel } from './audit-field-label';
 import { UserInviteActions } from './user-invite-actions';
 import { UserActivationActions } from './user-activation-actions';
+import { UserInviteRight } from './user-invite-right';
 import { RoleChips } from './role-chips';
 import { MfaStatus, StatusChip } from './user-status';
 
@@ -73,7 +74,6 @@ const preloadEditRolesDialog = () => {
 const ResetMfaDialog = dynamic(() =>
   import('./reset-mfa-dialog').then((module) => module.ResetMfaDialog),
 );
-/** Email can change only before activation (D69); activated users get it in Phase 5. */
 const EMAIL_EDITABLE = new Set<UserStatus>([
   'INVITED',
   'INVITE_EXPIRED',
@@ -123,7 +123,6 @@ function RolesSection({ head, action }: { head: Head; action?: ReactNode }) {
         )}
       </div>
       {action && (
-        // Mobile: below the chips; desktop: beside the heading (wireframe §1.3, §1.9).
         <div className="col-span-2 md:col-span-1 md:col-start-2 md:row-start-1">
           {action}
         </div>
@@ -132,7 +131,6 @@ function RolesSection({ head, action }: { head: Head; action?: ReactNode }) {
   );
 }
 
-/** «Змінити ролі» (wireframe §1.3): deactivated users keep their roles frozen until «Активувати знову» (ROLE-05-5). */
 function EditRoles({
   detail,
   isSelf,
@@ -181,6 +179,12 @@ function DetailSections({ detail }: { detail: UserDetail }) {
   const t = useTranslations('settings.users.drawer');
   const tUsers = useTranslations('settings.users');
   const invitation = detail.invitation;
+  const inviter = detail.invitedBy;
+  const inviterName = inviter
+    ? inviter.isActive
+      ? inviter.fullName
+      : `${inviter.fullName} ${tUsers('deactivatedSuffix')}`
+    : null;
   const revokedBy = invitation?.revokedBy;
   const revokedByName = revokedBy
     ? revokedBy.isActive
@@ -218,38 +222,45 @@ function DetailSections({ detail }: { detail: UserDetail }) {
           </ul>
         </Section>
       )}
-      {invitation && (
+      {(invitation || inviterName) && (
         <Section title={t('inviteTitle')}>
-          <ul className="text-foreground flex flex-col gap-1 text-sm tabular-nums">
-            <li>{t('inviteSent', { at: new Date(invitation.sentAt) })}</li>
-            {detail.status === 'INVITED' && (
-              <li>
-                {t('inviteExpires', { at: new Date(invitation.expiresAt) })}
-              </li>
-            )}
-            {detail.status === 'INVITE_EXPIRED' && (
-              <li className="text-warning-text">
-                {t('inviteExpired', { at: new Date(invitation.expiresAt) })}
-              </li>
-            )}
-            {detail.status === 'REVOKED' && invitation.revokedAt && (
-              <li>
-                {revokedByName
-                  ? t('inviteRevoked', {
-                      at: new Date(invitation.revokedAt),
-                      name: revokedByName,
-                    })
-                  : t('inviteRevokedAt', {
-                      at: new Date(invitation.revokedAt),
-                    })}
-              </li>
-            )}
-            {detail.status !== 'REVOKED' && invitation.resendCount > 0 && (
-              <li className="text-muted-foreground">
-                {t('inviteResentCount', { count: invitation.resendCount })}
-              </li>
-            )}
-          </ul>
+          {inviterName && (
+            <p className="text-foreground text-sm [overflow-wrap:anywhere]">
+              {t('invitedBy', { name: inviterName })}
+            </p>
+          )}
+          {invitation && (
+            <ul className="text-foreground flex flex-col gap-1 text-sm tabular-nums">
+              <li>{t('inviteSent', { at: new Date(invitation.sentAt) })}</li>
+              {detail.status === 'INVITED' && (
+                <li>
+                  {t('inviteExpires', { at: new Date(invitation.expiresAt) })}
+                </li>
+              )}
+              {detail.status === 'INVITE_EXPIRED' && (
+                <li className="text-warning-text">
+                  {t('inviteExpired', { at: new Date(invitation.expiresAt) })}
+                </li>
+              )}
+              {detail.status === 'REVOKED' && invitation.revokedAt && (
+                <li>
+                  {revokedByName
+                    ? t('inviteRevoked', {
+                        at: new Date(invitation.revokedAt),
+                        name: revokedByName,
+                      })
+                    : t('inviteRevokedAt', {
+                        at: new Date(invitation.revokedAt),
+                      })}
+                </li>
+              )}
+              {detail.status !== 'REVOKED' && invitation.resendCount > 0 && (
+                <li className="text-muted-foreground">
+                  {t('inviteResentCount', { count: invitation.resendCount })}
+                </li>
+              )}
+            </ul>
+          )}
         </Section>
       )}
       {detail.status === 'ACTIVE' && (
@@ -359,7 +370,6 @@ function useEventDetails() {
   };
 }
 
-/** «Історія»: the user timeline from entity_event (HIST-03); no IP/UA — those live in «Журнал дій». */
 function History({ userId }: { userId: string }) {
   const t = useTranslations('settings.users.drawer');
   const tUsers = useTranslations('settings.users');
@@ -444,7 +454,6 @@ function History({ userId }: { userId: string }) {
   );
 }
 
-/** Header «⋯» (wireframe §1.3): only «Змінити email» in Phase 1, so the trigger renders only when that item applies. */
 function MoreActions({
   detail,
   anchorRef,
@@ -504,7 +513,6 @@ function MoreActions({
           sideOffset={offset}
           className="max-w-72"
           onCloseAutoFocus={() => {
-            // The dialog opens only once the menu has returned focus to its trigger (Radix menu→dialog focus fight).
             if (!opening.current) return;
             opening.current = false;
             setChanging(true);
@@ -516,7 +524,6 @@ function MoreActions({
             aria-describedby={noRoles ? reasonId : undefined}
             className="aria-disabled:text-muted-foreground py-2"
             onSelect={(event) => {
-              // aria-disabled instead of Radix `disabled`: disabled items are skipped by arrow keys, hiding the reason.
               if (noRoles) return event.preventDefault();
               opening.current = true;
             }}
@@ -548,7 +555,6 @@ function MoreActions({
   );
 }
 
-/** «Картка користувача» (STORY-ROLE-05-4 AC2, wireframe §1.3): header from the list cache, details stream in; invite actions in the footer (ROLE-05-3). */
 export function UserDrawer({
   userId,
   cached,
@@ -565,9 +571,7 @@ export function UserDrawer({
   canReadAudit: boolean;
   canListVerticals: boolean;
   onClose: () => void;
-  /** «Показати в списку» for an address that belongs to someone else: closes the card and searches the list. */
   onShowUser: (email: string) => void;
-  /** Radix returns focus only to a Dialog.Trigger; the list knows which row opened the drawer. */
   onRestoreFocus: () => void;
 }) {
   const t = useTranslations('settings.users.drawer');
@@ -585,10 +589,8 @@ export function UserDrawer({
     if (!loaded) return;
     const active = document.activeElement;
     const inside = Boolean(active && content.current?.contains(active));
-    // Never pull focus out of a dialog opened over the card.
     if (!inside && active?.closest('[role="dialog"],[role="alertdialog"]'))
       return;
-    // A card opened before the user was cached focused the loading heading, which is now replaced.
     if (!inside || active === content.current) heading.current?.focus();
   }, [loaded]);
 
@@ -685,6 +687,14 @@ export function UserDrawer({
             />
             {detail.data ? (
               <>
+                {detail.data.inviteRight && (
+                  <UserInviteRight
+                    detail={{
+                      ...detail.data,
+                      inviteRight: detail.data.inviteRight,
+                    }}
+                  />
+                )}
                 <DetailSections detail={detail.data} />
                 <ResetMfa
                   detail={detail.data}

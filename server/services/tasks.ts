@@ -9,9 +9,16 @@ import { listTaskRows, type TaskRow } from '../repositories/tasks';
 
 export function hasTaskScopes(auth: AuthContext): boolean {
   const scopes = applicationTaskScopes(auth);
-  return [scopes.decide, scopes.screen, scopes.handOver, scopes.escalate].some(
-    (scope) => scope !== null,
-  );
+  return [
+    scopes.decide,
+    scopes.screen,
+    scopes.handOver,
+    scopes.escalate,
+    scopes.manage,
+    scopes.result,
+    scopes.request,
+    scopes.oversee,
+  ].some((scope) => scope !== null);
 }
 
 export function canDecideTasks(auth: AuthContext): boolean {
@@ -47,7 +54,7 @@ export function toTaskItem(row: TaskRow): TaskItem {
         ...base,
         at: requiredAt(row),
         kind: row.kind,
-        outcome: row.outcome ?? 'DECLINED',
+        outcome: row.outcome === 'ACCEPTED' ? 'ACCEPTED' : 'DECLINED',
         actorName: row.person_name,
       };
     case 'START_SCREENING':
@@ -65,6 +72,35 @@ export function toTaskItem(row: TaskRow): TaskItem {
         at: requiredAt(row),
         kind: row.kind,
         teamLeadName: row.person_name,
+      };
+    case 'SCHEDULE_INTERVIEW':
+    case 'CONFIRM_TIME':
+    case 'REVIEW_TIME':
+      return { ...base, at: requiredAt(row), kind: row.kind };
+    case 'ANSWER_RESCHEDULE':
+    case 'MARK_ATTENDANCE':
+    case 'ENTER_RESULT':
+    case 'REPEAT_RESCHEDULE':
+      return {
+        ...base,
+        at: requiredAt(row),
+        kind: row.kind,
+        overdue: row.overdue,
+      };
+    case 'REAPPOINT':
+      return {
+        ...base,
+        at: requiredAt(row),
+        kind: row.kind,
+        noShowBy: row.outcome === 'TL' ? 'TL' : 'CANDIDATE',
+      };
+    case 'RESULT_RECORDED':
+      return {
+        ...base,
+        at: requiredAt(row),
+        kind: row.kind,
+        outcome: row.outcome === 'PASS' ? 'PASS' : 'REJECT',
+        actorName: row.person_name,
       };
   }
 }

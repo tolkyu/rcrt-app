@@ -1,6 +1,7 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { inArray, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { TASK_ARM_LIMIT, TASK_LIST_CAP } from '../../lib/task-options';
+import { VACANCY_STATUSES } from '../../lib/vacancy-filters';
 import type { ApplicationTaskScopes } from '../authz/task-scope';
 import type { DbExecutor } from '../db';
 import {
@@ -10,9 +11,14 @@ import {
   entityEvent,
   entityEventPii,
   interview,
+  rescheduleRequest,
   vacancy,
 } from '../db/schema';
-import type { TaskDates } from '../domain/tasks/task-dates';
+import { vacancyPolicy } from '../domain/pipeline/vacancy-policy';
+import {
+  ATTENDANCE_DUE_HOURS,
+  type TaskDates,
+} from '../domain/tasks/task-dates';
 
 const KYIV = sql`'Europe/Kyiv'`;
 const instantText = (column: SQL) =>
@@ -27,6 +33,15 @@ const taskRowSchema = z.object({
     'START_SCREENING',
     'HAND_OVER',
     'TL_SILENT',
+    'SCHEDULE_INTERVIEW',
+    'ANSWER_RESCHEDULE',
+    'MARK_ATTENDANCE',
+    'REAPPOINT',
+    'ENTER_RESULT',
+    'CONFIRM_TIME',
+    'REVIEW_TIME',
+    'REPEAT_RESCHEDULE',
+    'RESULT_RECORDED',
   ]),
   application_id: z.uuid(),
   candidate_id: z.uuid(),
@@ -35,7 +50,9 @@ const taskRowSchema = z.object({
   vacancy_title: z.string(),
   at: z.iso.datetime().nullable(),
   overdue: z.boolean(),
-  outcome: z.enum(['ACCEPTED', 'DECLINED']).nullable(),
+  outcome: z
+    .enum(['ACCEPTED', 'DECLINED', 'CANDIDATE', 'TL', 'PASS', 'REJECT'])
+    .nullable(),
   person_name: z.string().nullable(),
   meet_missing: z.boolean().nullable(),
   summary: z.string().nullable(),
@@ -46,15 +63,15 @@ export type TaskRow = z.output<typeof taskRowSchema>;
 interface Arm {
   readonly kind: TaskRow['kind'];
   readonly at: SQL;
-  readonly sortAt: SQL;
-  readonly overdue: SQL;
-  readonly outcome: SQL;
-  readonly person: SQL;
-  readonly meetMissing: SQL;
-  readonly summary: SQL;
-  readonly joins: SQL;
   readonly where: SQL;
-  readonly order: SQL;
+  readonly sortAt?: SQL;
+  readonly overdue?: SQL;
+  readonly outcome?: SQL;
+  readonly person?: SQL;
+  readonly meetMissing?: SQL;
+  readonly summary?: SQL;
+  readonly joins?: SQL;
+  readonly order?: SQL;
 }
 
 const nullText = sql`null::text`;
@@ -62,18 +79,162 @@ const SUMMARY_LIMIT = 500;
 export const latestSummary = sql`(select left(${entityEventPii.data}->>'tlSummary', ${SUMMARY_LIMIT}) from ${entityEvent} join ${entityEventPii} on ${entityEventPii.eventId} = ${entityEvent.id} where ${entityEvent.applicationId} = ${application.id} and ${entityEvent.type} = 'interview.completed' order by ${entityEvent.occurredAt} desc, ${entityEvent.id} desc limit 1)`;
 
 function armSql(scopes: ApplicationTaskScopes, scope: SQL, arm: Arm): SQL {
+  const sortAt = arm.sortAt ?? arm.at;
+  const overdue = arm.overdue ?? sql`false`;
+  const oldest = sql`${sortAt}, ${application.id}`;
   return sql`(select ${arm.kind}::text as kind, ${application.id} as application_id,
       ${application.candidateId} as candidate_id, ${candidate.fullName} as candidate_name,
       ${application.vacancyId} as vacancy_id,
       (select ${vacancy.title} from ${vacancy} where ${vacancy.id} = ${application.vacancyId}) as vacancy_title,
-      ${instantText(arm.at)} as at, ${arm.sortAt} as sort_at, ${arm.overdue} as overdue,
-      ${arm.outcome} as outcome, ${arm.person} as person_name, ${arm.meetMissing} as meet_missing, ${arm.summary} as summary
+      ${instantText(arm.at)} as at, ${sortAt} as sort_at, ${overdue} as overdue,
+      ${arm.outcome ?? nullText} as outcome, ${arm.person ?? nullText} as person_name,
+      ${arm.meetMissing ?? sql`null::boolean`} as meet_missing, ${arm.summary ?? nullText} as summary
     from ${application}
     join ${candidate} on ${candidate.id} = ${application.candidateId}
-    ${arm.joins}
+    ${arm.joins ?? sql``}
     where ${scopes.read} and ${scopes.candidate} and ${scope} and ${arm.where}
-    order by ${arm.order}
+    order by ${arm.order ?? (arm.overdue ? sql`${overdue} desc, ${oldest}` : oldest)}
     limit ${TASK_ARM_LIMIT})`;
+}
+
+const stageIs = (stage: string) => sql`${application.stage} = ${stage}`;
+const instant = (value: Date) => sql`${value.toISOString()}::timestamptz`;
+const kyivStart = (day: string) =>
+  sql`(${day}::date::timestamp at time zone ${KYIV})`;
+
+const ADVANCEABLE_VACANCY = VACANCY_STATUSES.filter(
+  (status) => vacancyPolicy(status).advance,
+);
+const vacancyAdvances = sql`exists (select 1 from ${vacancy}
+  where ${vacancy.id} = ${application.vacancyId}
+  and ${inArray(vacancy.status, ADVANCEABLE_VACANCY)})`;
+
+const openInterview = sql`${interview.status} in ('SCHEDULED', 'RESCHEDULE_PENDING')`;
+const tlInterviewJoin = (condition: SQL) =>
+  sql`join ${interview} on ${interview.applicationId} = ${application.id}
+    and ${interview.kind} = 'TL_INTERVIEW' and ${condition}`;
+const requestJoin = (status: 'PENDING_RECRUITER' | 'PENDING_TL') =>
+  sql`${tlInterviewJoin(sql`${interview.status} = 'RESCHEDULE_PENDING'`)}
+    join lateral (select 1 from ${rescheduleRequest}
+      where ${rescheduleRequest.interviewId} = ${interview.id}
+      and ${rescheduleRequest.status} = ${sql.raw(`'${status}'`)} limit 1) pending_request on true`;
+
+const isLatestTlInterview = sql`not exists (select 1 from ${interview} later
+  where later.application_id = ${application.id} and later.kind = 'TL_INTERVIEW' and later.status <> 'CANCELLED'
+  and (later.created_at, later.id) > (${interview.createdAt}, ${interview.id}))`;
+
+const latestTimingJoin = sql`join lateral (select ${entityEvent.actorId} as actor_id,
+    ${entityEvent.occurredAt} as occurred_at from ${entityEvent}
+  where ${entityEvent.applicationId} = ${application.id}
+    and ${entityEvent.payload}->>'interviewId' = ${interview.id}::text
+    and (${entityEvent.type} = 'interview.scheduled'
+      or (${entityEvent.type} = 'interview.updated'
+        and ${entityEvent.payload}->>'previousAt' is distinct from ${entityEvent.payload}->>'scheduledAt')
+      or (${entityEvent.type} = 'interview.reschedule_answered'
+        and ${entityEvent.payload}->>'outcome' = 'CONFIRMED'
+        and ${entityEvent.actorId} = ${application.teamLeadId}))
+  order by ${entityEvent.occurredAt} desc, ${entityEvent.id} desc limit 1) timing on true`;
+
+function ownerArms(
+  scopes: ApplicationTaskScopes,
+  manage: SQL,
+  me: string,
+  dates: TaskDates,
+): SQL[] {
+  const own = sql`${manage} and ${application.ownerId} = ${me}`;
+  const now = instant(dates.now);
+  const time = sql`${interview.scheduledAt}`;
+  const passed = sql`${interview.scheduledAt} <= ${now}`;
+  const decidedAt = sql`coalesce(${application.tlDecidedAt}, ${application.stageEnteredAt})`;
+  return [
+    armSql(scopes, own, {
+      kind: 'SCHEDULE_INTERVIEW',
+      at: decidedAt,
+      where: sql`${stageIs('SUBMITTED_TO_TL')} and ${application.tlDecision} = 'ACCEPTED'
+        and ${vacancyAdvances}`,
+    }),
+    armSql(scopes, own, {
+      kind: 'ANSWER_RESCHEDULE',
+      at: time,
+      overdue: passed,
+      joins: requestJoin('PENDING_RECRUITER'),
+      where: stageIs('TL_INTERVIEW'),
+    }),
+    armSql(scopes, own, {
+      kind: 'MARK_ATTENDANCE',
+      at: time,
+      overdue: sql`true`,
+      order: sql`${time}, ${application.id}`,
+      joins: tlInterviewJoin(openInterview),
+      where: sql`${stageIs('TL_INTERVIEW')}
+        and ${interview.scheduledAt} <= ${now} - make_interval(hours => ${ATTENDANCE_DUE_HOURS})
+        and not exists (select 1 from ${rescheduleRequest}
+          where ${rescheduleRequest.interviewId} = ${interview.id}
+          and ${rescheduleRequest.status} = 'PENDING_RECRUITER')`,
+    }),
+    armSql(scopes, own, {
+      kind: 'REAPPOINT',
+      at: time,
+      outcome: sql`case when ${interview.status} = 'NO_SHOW_TL' then 'TL' else 'CANDIDATE' end`,
+      joins: tlInterviewJoin(
+        sql`${interview.status} in ('NO_SHOW_CANDIDATE', 'NO_SHOW_TL')`,
+      ),
+      where: sql`${stageIs('TL_INTERVIEW')} and ${isLatestTlInterview}`,
+    }),
+  ];
+}
+
+function resultArms(
+  scopes: ApplicationTaskScopes,
+  result: SQL,
+  me: string,
+  dates: TaskDates,
+): SQL[] {
+  const endsAt = sql`${interview.scheduledAt} + make_interval(mins => ${interview.durationMinutes}::int)`;
+  return [
+    armSql(scopes, result, {
+      kind: 'ENTER_RESULT',
+      at: sql`${interview.scheduledAt}`,
+      overdue: sql`${endsAt} < ${kyivStart(dates.today)}`,
+      joins: tlInterviewJoin(openInterview),
+      where: sql`${stageIs('TL_INTERVIEW')} and ${endsAt} <= ${instant(dates.now)}`,
+    }),
+    armSql(scopes, result, {
+      kind: 'RESULT_RECORDED',
+      at: sql`${interview.completedAt}`,
+      outcome: sql`${interview.result}`,
+      person: nameOf(sql`${interview.resultRecordedBy}`),
+      joins: tlInterviewJoin(sql`${interview.resultRecordedFor} = ${me}
+        and ${interview.resultRecordedBy} <> ${interview.resultRecordedFor}
+        and ${interview.completedAt} >= ${kyivStart(dates.recordedFrom)}`),
+      where: sql`${application.teamLeadId} = ${me}`,
+    }),
+  ];
+}
+
+function requestArms(
+  scopes: ApplicationTaskScopes,
+  request: SQL,
+  dates: TaskDates,
+): SQL[] {
+  const time = sql`${interview.scheduledAt}`;
+  return [
+    armSql(scopes, request, {
+      kind: 'CONFIRM_TIME',
+      at: time,
+      joins: requestJoin('PENDING_TL'),
+      where: stageIs('TL_INTERVIEW'),
+    }),
+    armSql(scopes, request, {
+      kind: 'REVIEW_TIME',
+      at: time,
+      joins: sql`${tlInterviewJoin(sql`${interview.status} = 'SCHEDULED'`)} ${latestTimingJoin}`,
+      where: sql`${stageIs('TL_INTERVIEW')}
+        and ${interview.scheduledAt} > ${instant(dates.now)}
+        and timing.actor_id <> ${application.teamLeadId}
+        and timing.occurred_at >= ${kyivStart(dates.recordedFrom)}`,
+    }),
+  ];
 }
 
 export function taskArms(
@@ -81,9 +242,6 @@ export function taskArms(
   me: string,
   dates: TaskDates,
 ): SQL[] {
-  const noJoin = sql``;
-  const notOverdue = sql`false`;
-  const open = (stage: string) => sql`${application.stage} = ${stage}`;
   const pending = sql`${application.tlDecision} = 'PENDING'`;
   const submittedAt = sql`coalesce(${application.submittedAt}, ${application.stageEnteredAt})`;
   const arms: SQL[] = [];
@@ -92,30 +250,19 @@ export function taskArms(
       armSql(scopes, scopes.decide, {
         kind: 'TL_DECISION',
         at: submittedAt,
-        sortAt: submittedAt,
         overdue: sql`coalesce(${application.tlRemindOn} <= ${dates.today}::date, false)`,
-        outcome: nullText,
         person: nameOf(sql`${application.ownerId}`),
-        meetMissing: sql`null::boolean`,
         summary: latestSummary,
-        joins: noJoin,
-        where: sql`${open('SUBMITTED_TO_TL')} and ${pending}`,
-        order: sql`coalesce(${application.tlRemindOn} <= ${dates.today}::date, false) desc, ${submittedAt}, ${application.id}`,
+        where: sql`${stageIs('SUBMITTED_TO_TL')} and ${pending}`,
       }),
       armSql(scopes, scopes.decide, {
         kind: 'TL_RECORDED',
         at: sql`${application.tlDecidedAt}`,
-        sortAt: sql`${application.tlDecidedAt}`,
-        overdue: notOverdue,
         outcome: sql`case when ${application.tlDecision} = 'ACCEPTED' then 'ACCEPTED' else 'DECLINED' end`,
         person: nameOf(sql`${application.tlDecidedBy}`),
-        meetMissing: sql`null::boolean`,
-        summary: nullText,
-        joins: noJoin,
         where: sql`${application.tlDecidedBy} <> ${application.teamLeadId}
           and coalesce(${application.tlDecidedFor}, ${application.teamLeadId}) = ${application.teamLeadId}
-          and ${application.tlDecidedAt} >= (${dates.recordedFrom}::date::timestamp at time zone ${KYIV})`,
-        order: sql`${application.tlDecidedAt}, ${application.id}`,
+          and ${application.tlDecidedAt} >= ${kyivStart(dates.recordedFrom)}`,
       }),
     );
   }
@@ -124,15 +271,7 @@ export function taskArms(
       armSql(scopes, sql`${scopes.screen} and ${application.ownerId} = ${me}`, {
         kind: 'START_SCREENING',
         at: sql`${application.stageEnteredAt}`,
-        sortAt: sql`${application.stageEnteredAt}`,
-        overdue: notOverdue,
-        outcome: nullText,
-        person: nullText,
-        meetMissing: sql`null::boolean`,
-        summary: nullText,
-        joins: noJoin,
-        where: open('NEW'),
-        order: sql`${application.stageEnteredAt}, ${application.id}`,
+        where: stageIs('NEW'),
       }),
     );
   }
@@ -145,15 +284,10 @@ export function taskArms(
           kind: 'HAND_OVER',
           at: sql`${interview.scheduledAt}`,
           sortAt: sql`${application.stageEnteredAt}`,
-          overdue: notOverdue,
-          outcome: nullText,
-          person: nullText,
           meetMissing: sql`(${interview.meetUrl} is null)`,
-          summary: nullText,
           joins: sql`left join ${interview} on ${interview.applicationId} = ${application.id}
             and ${interview.kind} = 'SCREENING' and ${interview.status} = 'SCHEDULED'`,
-          where: open('IN_WORK'),
-          order: sql`${application.stageEnteredAt}, ${application.id}`,
+          where: stageIs('IN_WORK'),
         },
       ),
     );
@@ -163,17 +297,29 @@ export function taskArms(
       armSql(scopes, scopes.escalate, {
         kind: 'TL_SILENT',
         at: submittedAt,
-        sortAt: submittedAt,
         overdue: sql`true`,
-        outcome: nullText,
         person: nameOf(sql`${application.teamLeadId}`),
-        meetMissing: sql`null::boolean`,
-        summary: nullText,
-        joins: noJoin,
-        where: sql`${open('SUBMITTED_TO_TL')} and ${pending}
+        where: sql`${stageIs('SUBMITTED_TO_TL')} and ${pending}
           and ${application.teamLeadId} is distinct from ${me}
           and ${application.tlEscalateOn} <= ${dates.today}::date`,
         order: sql`${application.tlEscalateOn}, ${application.id}`,
+      }),
+    );
+  }
+  if (scopes.manage) arms.push(...ownerArms(scopes, scopes.manage, me, dates));
+  if (scopes.result) arms.push(...resultArms(scopes, scopes.result, me, dates));
+  if (scopes.request) arms.push(...requestArms(scopes, scopes.request, dates));
+  if (scopes.oversee) {
+    arms.push(
+      armSql(scopes, scopes.oversee, {
+        kind: 'REPEAT_RESCHEDULE',
+        at: sql`${interview.scheduledAt}`,
+        overdue: sql`${interview.scheduledAt} <= ${instant(dates.now)}`,
+        joins: requestJoin('PENDING_RECRUITER'),
+        where: sql`${stageIs('TL_INTERVIEW')}
+          and ${application.teamLeadId} is distinct from ${me}
+          and ${application.ownerId} is distinct from ${me}
+          and (select count(*) from ${rescheduleRequest} where ${rescheduleRequest.applicationId} = ${application.id}) >= 2`,
       }),
     );
   }

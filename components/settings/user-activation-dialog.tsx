@@ -39,6 +39,10 @@ import { roleAssignmentKey } from '@/lib/role-diff';
 import type { UserDetail } from '@/lib/schemas/user';
 import { toast } from '@/lib/toast';
 import { useNestedDialog } from './invite-dialog-behaviour';
+import {
+  InviteRevocationLine,
+  useInviteRightCheck,
+} from './invite-right-check';
 import { OpenApplicationsSection } from './open-applications-section';
 
 export function UserActivationDialog({
@@ -101,6 +105,9 @@ export function UserActivationDialog({
   const blocked =
     !reactivate &&
     (openApplications.isLoading || (openApplications.data?.total ?? 0) > 0);
+  const gated = !reactivate && Boolean(detail.inviteRight?.enabled);
+  const fresh = useInviteRightCheck(detail.id, gated);
+  const unchecked = gated && fresh.state !== 'ready';
   const mutation = useMutation({
     mutationKey,
     mutationFn: () =>
@@ -188,7 +195,7 @@ export function UserActivationDialog({
     error === 'incomplete' && !reactivate ? tClose('close') : tCommon('cancel');
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!pending && !blocked) {
+    if (!pending && !blocked && !unchecked) {
       setError(null);
       mutation.mutate();
     }
@@ -215,7 +222,7 @@ export function UserActivationDialog({
         ref={submitRef}
         type="submit"
         variant={reactivate ? 'default' : 'destructive'}
-        disabled={pending || blocked}
+        disabled={pending || blocked || unchecked}
         aria-busy={pending}
       >
         {pending
@@ -303,6 +310,14 @@ export function UserActivationDialog({
           <ul className="text-muted-foreground list-disc pl-5 text-sm">
             <li>{t('sessions')}</li>
             <li>{t('roles')}</li>
+            {gated && detail.inviteRight && (
+              <li className="empty:hidden">
+                <InviteRevocationLine
+                  check={fresh}
+                  count={detail.inviteRight.pendingCount}
+                />
+              </li>
+            )}
           </ul>
           <OpenApplicationsSection
             userId={detail.id}

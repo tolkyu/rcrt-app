@@ -102,6 +102,11 @@ export const appUser = app.table(
     timezone: text('timezone').notNull().default('Europe/Kyiv'),
     lastLoginAt: instant('last_login_at'),
     mfaLockedUntil: instant('mfa_locked_until'),
+    inviteRightGrantedAt: instant('invite_right_granted_at'),
+    inviteRightGrantedBy: uuid('invite_right_granted_by').references(
+      (): AnyPgColumn => appUser.id,
+      { onDelete: 'restrict' },
+    ),
     createdBy: uuid('created_by').references((): AnyPgColumn => appUser.id, {
       onDelete: 'restrict',
     }),
@@ -123,6 +128,10 @@ export const appUser = app.table(
     ),
     check('app_user_name_chk', sql`length(trim(${t.fullName})) > 0`),
     check('app_user_version_chk', sql`${t.version} > 0`),
+    check(
+      'app_user_invite_right_chk',
+      sql`(${t.inviteRightGrantedAt} IS NULL) = (${t.inviteRightGrantedBy} IS NULL)`,
+    ),
     index('app_user_list_idx').on(
       sql`(NOT ${t.isActive})`,
       sql`${t.fullName} COLLATE "uk-UA-x-icu"`,
@@ -183,6 +192,7 @@ export const userInvite = app.table(
     invitedBy: uuid('invited_by')
       .notNull()
       .references(() => appUser.id, { onDelete: 'restrict' }),
+    delegated: boolean('delegated').notNull().default(false),
     acceptedAt: instant('accepted_at'),
     revokedAt: instant('revoked_at'),
     revokedBy: uuid('revoked_by').references(() => appUser.id, {
@@ -1460,6 +1470,9 @@ export const interview = app
       uniqueIndex('interview_open_uq')
         .on(t.applicationId)
         .where(sql`${t.status} IN ('SCHEDULED','RESCHEDULE_PENDING')`),
+      index('interview_result_recorded_for_idx')
+        .on(t.resultRecordedFor, t.completedAt)
+        .where(sql`${t.resultRecordedBy} <> ${t.resultRecordedFor}`),
       index('interview_application_idx').on(
         t.applicationId,
         t.scheduledAt.desc().nullsFirst(),

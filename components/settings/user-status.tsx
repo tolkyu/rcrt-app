@@ -5,13 +5,14 @@ import { useTranslations } from 'next-intl';
 import type { UserListItem } from '@/lib/schemas/user';
 import { cn } from '@/lib/utils';
 
-const STATUS_DOT = {
+export const STATUS_DOT = {
   ACTIVE: 'bg-success',
+  ACCEPTED: 'bg-success',
   INVITED: 'bg-primary',
   INVITE_EXPIRED: 'bg-warning',
   REVOKED: 'bg-muted-foreground',
   DEACTIVATED: 'border-muted-foreground border border-dashed',
-} as const satisfies Record<UserListItem['status'], string>;
+} as const satisfies Record<UserListItem['status'] | 'ACCEPTED', string>;
 
 export function StatusChip({
   user,

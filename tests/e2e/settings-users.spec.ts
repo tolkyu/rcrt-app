@@ -746,7 +746,12 @@ test('Team Lead card: roles with «Змінити ролі», TL priority, sign-
   ).toBeVisible();
   await expect(
     card.getByRole('heading', { name: drawerT.inviteTitle }),
-  ).toHaveCount(0);
+  ).toBeVisible();
+  await expect(
+    card.getByText(drawerT.invitedBy.replace('{name}', 'Іван Коваленко'), {
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect(
     card.getByRole('link', { name: drawerT.auditLink }),
   ).toHaveAttribute(
@@ -851,7 +856,12 @@ test('deactivated and self cards: «(деактивовано)» with inactive r
   ).toHaveCount(0);
   await expect(
     card.getByRole('heading', { name: drawerT.inviteTitle }),
-  ).toHaveCount(0);
+  ).toBeVisible();
+  await expect(
+    card.getByText(drawerT.invitedBy.replace('{name}', 'Іван Коваленко'), {
+      exact: true,
+    }),
+  ).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
 
