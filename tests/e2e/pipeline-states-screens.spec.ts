@@ -258,6 +258,13 @@ test.describe('recruiter card states [PIPE-02, PIPE-07, PIPE-10]', () => {
 
   test('shows the ready screening message [D211]', async ({ page }, info) => {
     const item = await seed(info, 'повідомлення');
+    const handle = `candidate_${viewportOf(info)}`;
+    await withOwner(
+      (sql) => sql`
+        update app.candidate
+        set telegram = ${`@${handle}`}, telegram_normalized = ${handle}
+        where id = ${item.candidateId}`,
+    );
     const api = await as(RECRUITER);
     const started = await api.post(
       `/api/v1/applications/${item.applicationId}/start-screening`,
@@ -265,7 +272,7 @@ test.describe('recruiter card states [PIPE-02, PIPE-07, PIPE-10]', () => {
         headers: write(),
         data: {
           expectedVersion: 1,
-          scheduledAt: '2027-01-12T13:00:00.000Z',
+          scheduledAt: '2030-01-15T13:00:00.000Z',
           meetUrl: MEET,
         },
       },
@@ -277,6 +284,9 @@ test.describe('recruiter card states [PIPE-02, PIPE-07, PIPE-10]', () => {
       await button(page, copy.message.title).click();
       await expect(
         page.getByRole('button', { name: copy.message.copy }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('link', { name: copy.message.openTelegram }),
       ).toBeVisible();
     });
   });
