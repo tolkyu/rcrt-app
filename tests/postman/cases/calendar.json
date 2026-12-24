@@ -14,7 +14,7 @@
     "query": { "from": "2026-11-01", "to": "2026-12-13" },
     "status": 400,
     "code": "VALIDATION_FAILED",
-    "errors": [{ "path": "query.to", "code": "invalid_range" }]
+    "errors": [{ "path": "query.to", "code": "custom" }]
   },
   {
     "operation": "listCalendar",

@@ -66,3 +66,13 @@ export type CandidateEmailType = (typeof CANDIDATE_EMAIL_TYPES)[number];
 export interface DeliveryParams {
   readonly startsAt?: string;
 }
+export const DELIVERY_UNCERTAIN_CODES = [
+  'IN_FLIGHT',
+  'TIMEOUT',
+  'UNAVAILABLE',
+  'KEY_REUSED',
+] as const;
+export const isUncertainDelivery = (lastErrorCode: string | null): boolean =>
+  (DELIVERY_UNCERTAIN_CODES as readonly (string | null)[]).includes(
+    lastErrorCode,
+  );

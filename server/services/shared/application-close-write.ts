@@ -24,6 +24,7 @@ export async function writeApplicationClose(
   ctx: RequestContext,
   tx: DbExecutor,
   close: ApplicationClose,
+  publish: typeof emitChange = emitChange,
 ) {
   const closed = await closeApplicationRow(tx, {
     id: close.id,
@@ -56,7 +57,7 @@ export async function writeApplicationClose(
     },
     pii: close.comment ? { comment: close.comment } : null,
   });
-  await emitChange(tx, ctx, {
+  await publish(tx, ctx, {
     entityType: 'application',
     entityId: closed.id,
     kind: 'stage_changed',

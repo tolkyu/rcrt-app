@@ -39,7 +39,7 @@ import {
   stageDeltas,
   type PlannedMove,
 } from '../domain/vacancy-delete/plan';
-import { appendEvent, emitChange } from '../events';
+import { appendEvent, emitChanges, type ChangeDraft } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -252,6 +252,7 @@ async function writeMoves(
       { readonly teamLeadId: string | null; readonly version: number }
     >;
     readonly now: Date;
+    readonly changes: ChangeDraft[];
   },
 ) {
   const byTarget = new Map<string, PlannedMove[]>();
@@ -306,7 +307,7 @@ async function writeMoves(
             by: ctx.auth.userId,
           },
         });
-      await emitChange(tx, ctx, {
+      input.changes.push({
         entityType: 'application',
         entityId: row.id,
         kind: 'vacancy_changed',
@@ -464,17 +465,32 @@ export async function deleteVacancy(
     )
       throw new Error('APPLICATION_POSITION_DRIFT');
 
+    const changes: ChangeDraft[] = [
+      {
+        entityType: 'vacancy',
+        entityId: id,
+        kind: 'updated',
+        topic: { verticalId: row.verticalId },
+      },
+    ];
     for (const close of plan.closes)
-      await writeApplicationClose(writeContext, tx, {
-        id: close.applicationId,
-        storedVersion: close.storedVersion,
-        expectedVersion: close.storedVersion,
-        fromStage: close.fromStage,
-        stage: 'REJECTED',
-        reasonCode: close.reasonCode,
-        comment: close.comment,
-        now,
-      });
+      await writeApplicationClose(
+        writeContext,
+        tx,
+        {
+          id: close.applicationId,
+          storedVersion: close.storedVersion,
+          expectedVersion: close.storedVersion,
+          fromStage: close.fromStage,
+          stage: 'REJECTED',
+          reasonCode: close.reasonCode,
+          comment: close.comment,
+          now,
+        },
+        async (_tx, _ctx, draft) => {
+          changes.push(draft);
+        },
+      );
 
     await writeMoves(writeContext, tx, {
       sourceId: id,
@@ -482,6 +498,7 @@ export async function deleteVacancy(
       targets,
       previous: new Map(active.map((item) => [item.id, item])),
       now,
+      changes,
     });
     for (const { vacancyId, deltas } of stageDeltas(id, plan))
       await applyStageDeltas(tx, vacancyId, deltas);
@@ -513,6 +530,7 @@ export async function deleteVacancy(
       before: { status: row.status },
       after: { deleted: true },
     });
+    await emitChanges(tx, writeContext, changes);
     return { id };
   };
 

@@ -1,13 +1,15 @@
-import type { QueryKey } from '@tanstack/react-query';
+import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FEED_BUFFER_MS,
+  FEED_JITTER_MS,
   FEED_RETRY_MS,
   startChangeFeed,
   type FeedConnection,
   type FeedDependencies,
   type FeedHandlers,
 } from '@/lib/realtime-bridge';
+import type { ChangeEvent } from '@/lib/realtime-events';
 import type { RealtimeSession } from '@/lib/schemas/realtime';
 
 const APP = '3f1c5c0e-7f55-4a54-9d0a-0d6f9c8b1a11';
@@ -42,14 +44,15 @@ function harness(overrides: Partial<FeedDependencies> = {}) {
     setAccessToken: vi.fn<FeedConnection['setAccessToken']>(),
     close: vi.fn<FeedConnection['close']>(),
   };
-  const invalidated: QueryKey[][] = [];
+  const invalidated: ChangeEvent[][] = [];
   const deps: FeedDependencies = {
     loadSession: vi.fn(async () => session()),
     connect: vi.fn(async (_session, given) => {
       handlers.current = given;
       return connection;
     }),
-    invalidate: (keys) => invalidated.push([...keys]),
+    invalidate: (events) => invalidated.push([...events]),
+    random: vi.fn(() => 0),
     invalidateAll: vi.fn(),
     ownMutationId: OWN,
     ...overrides,
@@ -80,8 +83,66 @@ describe('change feed bridge [ADR-007, PERF-03]', () => {
     expect(h.invalidated).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(FEED_BUFFER_MS);
     expect(h.invalidated).toHaveLength(1);
-    expect(h.invalidated[0]).toContainEqual(['applications']);
-    expect(h.invalidated[0]).toContainEqual(['application', APP]);
+    expect(h.invalidated[0]).toHaveLength(2);
+    stop();
+  });
+
+  it.each(['candidate', 'vacancy'])(
+    'delays a %s burst by one random jitter',
+    async (entityType) => {
+      const random = vi.fn(() => 0.5);
+      const h = harness({ random });
+      const stop = startChangeFeed(h.deps);
+      await settle();
+      h.handlers.current!.onEvent(payload({ entityType }));
+      h.handlers.current!.onEvent(payload({ entityType }));
+      await vi.advanceTimersByTimeAsync(
+        FEED_BUFFER_MS + FEED_JITTER_MS / 2 - 1,
+      );
+      expect(h.invalidated).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(h.invalidated).toHaveLength(1);
+      expect(random).toHaveBeenCalledTimes(1);
+      stop();
+    },
+  );
+
+  it('passes the burst of a vacancy delete to one invalidation', async () => {
+    const h = harness();
+    const stop = startChangeFeed(h.deps);
+    await settle();
+    h.handlers.current!.onEvent(
+      payload({ entityType: 'vacancy', kind: 'updated' }),
+    );
+    for (let index = 0; index < 500; index += 1)
+      h.handlers.current!.onEvent(
+        payload({ entityId: randomUUID(), kind: 'vacancy_changed' }),
+      );
+    await vi.advanceTimersByTimeAsync(FEED_BUFFER_MS);
+    expect(h.invalidated).toHaveLength(1);
+    expect(h.invalidated[0]).toHaveLength(501);
+    await vi.advanceTimersByTimeAsync(FEED_BUFFER_MS + FEED_JITTER_MS);
+    expect(h.invalidated).toHaveLength(1);
+    stop();
+  });
+
+  it('keeps the application speed, also after a delayed event', async () => {
+    const random = vi.fn(() => 0.999);
+    const h = harness({ random });
+    const stop = startChangeFeed(h.deps);
+    await settle();
+    h.handlers.current!.onEvent(payload());
+    await vi.advanceTimersByTimeAsync(FEED_BUFFER_MS);
+    expect(h.invalidated).toHaveLength(1);
+    expect(random).not.toHaveBeenCalled();
+    h.handlers.current!.onEvent(payload({ entityType: 'vacancy' }));
+    await vi.advanceTimersByTimeAsync(10);
+    h.handlers.current!.onEvent(payload());
+    await vi.advanceTimersByTimeAsync(FEED_BUFFER_MS);
+    expect(h.invalidated).toHaveLength(2);
+    expect(h.invalidated[1]).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(FEED_BUFFER_MS + FEED_JITTER_MS);
+    expect(h.invalidated).toHaveLength(2);
     stop();
   });
 

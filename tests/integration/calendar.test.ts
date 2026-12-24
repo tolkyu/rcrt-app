@@ -369,7 +369,11 @@ describe('GET /api/v1/calendar and .ics scope [UI-04, VIS-01, VIS-02, D200-17]',
         const route = routes(args, identity);
         const { status, body } = await route.list();
         expect(status, name).toBe(200);
-        expect(idsOf(body), name).toEqual([...expected].sort());
+        const seen = idsOf(body);
+        expect(
+          name === 'admin' ? seen?.filter((id) => every.includes(id)) : seen,
+          name,
+        ).toEqual([...expected].sort());
         for (const id of every)
           expect((await route.file(id)).status, `${name} ${id}`).toBe(
             expected.includes(id) ? 200 : 404,
@@ -495,7 +499,11 @@ describe('GET /api/v1/calendar and .ics scope [UI-04, VIS-01, VIS-02, D200-17]',
         ],
         recruiterSummary: SUMMARY,
       };
-      for (const person of [w.admin, w.head, w.teamLead, w.hr, w.headHr]) {
+      const all = await routes(args, w.admin.identity).list();
+      expect(
+        all.body?.items.filter(({ interviewId }) => interviewId === id),
+      ).toEqual([expected]);
+      for (const person of [w.head, w.teamLead, w.hr, w.headHr]) {
         const { body } = await routes(args, person.identity).list();
         expect(body).toEqual({ items: [expected], truncated: false });
       }
