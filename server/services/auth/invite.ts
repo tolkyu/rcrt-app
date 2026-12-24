@@ -42,6 +42,7 @@ import {
 } from '@/server/repositories/auth';
 import { AUTH_LIMITS, consumeRateLimit } from '@/server/security/rate-limit';
 import type { AuthDependencies } from './deps';
+import { inviterStillCovers } from './inviter-right';
 import {
   auditLoginFailure,
   establishSession,
@@ -53,7 +54,6 @@ export const INVITE_COOKIE = 'hris-invite';
 const INVITE_COOKIE_PATH = '/auth/callback';
 const INVITE_COOKIE_MAX_AGE = 600;
 
-/** Every unusable invite (unknown, used, revoked, expired, no roles left) answers the same way (T4-E06). */
 const inviteInvalid = () => new ConflictError('INVITE_INVALID');
 
 interface RoleInput {
@@ -64,7 +64,6 @@ interface RoleInput {
 const isBuiltin = (role: string): role is BuiltinRole =>
   (BUILTIN_ROLE_CODES as readonly string[]).includes(role);
 
-/** Global roles carry no vertical, vertical roles need an existing one, no duplicates (D40, T4-E07); empty is a valid set. */
 export async function roleSetIsValid(
   db: DbExecutor,
   roles: readonly RoleInput[],
@@ -81,7 +80,6 @@ export async function roleSetIsValid(
   return (await findVerticalIds(db, verticalIds)).length === verticalIds.length;
 }
 
-/** An invite needs at least one valid role to be sent or accepted (ROLE-05-2). */
 export async function rolesAreValid(
   db: DbExecutor,
   roles: readonly RoleInput[],
@@ -93,12 +91,12 @@ export function inviteUrl(appUrl: string, token: string) {
   return `${new URL('/invite', appUrl).href}#t=${token}`;
 }
 
-/** Runs after the invite committed, so a failure must not fail the request: it reports `delivered: false` (SEC-INV-02). */
 export async function sendInviteEmail(
   deps: AuthDependencies,
   invitee: { email: string; fullName: string },
   token: string,
   expiresAt: Date,
+  inviterName?: string,
 ): Promise<boolean> {
   try {
     return await deps.sendEmail(
@@ -106,6 +104,7 @@ export async function sendInviteEmail(
         fullName: invitee.fullName,
         url: inviteUrl(deps.appUrl(), token),
         expiresAt,
+        inviterName,
       }),
     );
   } catch (error) {
@@ -125,7 +124,6 @@ export async function sendInviteEmail(
   }
 }
 
-/** Why an email cannot be given to a new or renamed invitee: the holder's state picks the invite-dialog answer (D42, D44). */
 export async function emailTakenBy(
   db: DbExecutor,
   email: string,
@@ -136,17 +134,12 @@ export async function emailTakenBy(
   if (!existing.isActive) return { code: 'USER_DEACTIVATED', userId };
   if (existing.activatedAt) return { code: 'USER_EXISTS', userId };
   const latest = await findLatestInviteStatus(db, existing.id);
-  // D70: a revoked invitee is re-invited from the user card, not by a second invite.
   return {
     code: latest === 'REVOKED' ? 'INVITE_REVOKED' : 'INVITE_PENDING',
     userId,
   };
 }
 
-/**
- * Admin-only (aal2 via `settings.users.manage`, T4-E01). Creates the pending user, the roles and a
- * hashed 72 h token; the token travels only in the email fragment and is never returned (T4-E02/E03).
- */
 export async function createInvite(
   deps: AuthDependencies,
   ctx: RequestContext,
@@ -163,7 +156,6 @@ export async function createInvite(
   if (!(await rolesAreValid(ctx.db, input.roles)))
     throw new ValidationError([{ path: 'body.roles', code: 'invalid_roles' }]);
   const taken = await emailTakenBy(ctx.db, email);
-  // «Активувати знову» in the invite dialog opens that user's card (D42, wireframe §1.2).
   if (taken)
     throw new ConflictError(
       taken.code,
@@ -240,13 +232,13 @@ async function limitInvite(
   );
 }
 
-/** A usable invite with its current roles; roles removed by an Admin since sending are respected (ROLE-05-2). */
 async function usableInvite(db: DbExecutor, token: string, now: Date) {
   const invite = await findInviteByHash(db, hashInviteToken(token));
   if (!invite || !invite.isActive || inviteState(invite, now) !== 'VALID')
     return null;
   const roles = await listCurrentRoles(db, invite.userId);
   if (!(await rolesAreValid(db, roles))) return null;
+  if (invite.delegated && !(await inviterStillCovers(db, invite))) return null;
   return { ...invite, roles };
 }
 
@@ -270,7 +262,6 @@ export async function inspectInvite(
   };
 }
 
-/** Consume + link + activate in one short transaction; no external call runs while it holds row locks. */
 async function acceptInTransaction(
   ctx: SystemContext,
   token: string,
@@ -280,6 +271,9 @@ async function acceptInTransaction(
   try {
     return await ctx.db.transaction(async (tx) => {
       const hash = hashInviteToken(token);
+      const seen = await findInviteByHash(tx, hash);
+      if (seen?.delegated && !(await inviterStillCovers(tx, seen, true)))
+        throw inviteInvalid();
       const invite = await findInviteByHash(tx, hash, true);
       if (
         !invite ||
@@ -328,10 +322,6 @@ async function acceptInTransaction(
   }
 }
 
-/**
- * Magic-link path (T4-E07/E08): the confirmed auth user is created for exactly the invite email, the
- * invite consumed atomically, then a session is issued server-side for that email.
- */
 export async function acceptInvite(
   deps: AuthDependencies,
   ctx: SystemContext,
@@ -366,7 +356,6 @@ export async function acceptInvite(
   return { redirectTo: postSignInPath(auth) };
 }
 
-/** Google path: the invite is only checked here and consumed in the callback once the Google email matches (T4-E08). */
 export async function startInviteGoogle(
   deps: AuthDependencies,
   ctx: SystemContext,
@@ -377,7 +366,6 @@ export async function startInviteGoogle(
   await limitInvite(deps, ctx, input.token);
   const invite = await usableInvite(ctx.db, input.token, ctx.clock.now());
   if (!invite) throw inviteInvalid();
-  // Supabase links the Google identity to this pre-created user only when the emails match.
   if (!(await deps.admin().ensureUser(invite.email)))
     throw new Error('Auth user provisioning failed');
   const url = await deps
@@ -398,7 +386,6 @@ export function clearInviteCookie(cookies: AuthCookieStore) {
   cookies.setTransient(INVITE_COOKIE, '', 0, INVITE_COOKIE_PATH);
 }
 
-/** Called from the OAuth callback; true only when the verified Google email equals the invite email. */
 export async function completeInviteGoogle(
   ctx: SystemContext,
   token: string,

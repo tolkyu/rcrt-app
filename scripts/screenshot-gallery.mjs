@@ -2637,6 +2637,60 @@ groups2.push(
 
 const groups3 = [
   {
+    screen: 'Делеговані запрошення: картка користувача',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      {
+        file: '330-admin-user-invite-right',
+        dir: 'phase-3',
+        heading: 'Право запрошувати увімкнено',
+      },
+      {
+        file: '331-admin-user-invite-right-off',
+        dir: 'phase-3',
+        heading: 'Підтвердження вимкнення права',
+      },
+    ],
+  },
+  {
+    screen: 'Мої запрошення',
+    role: 'Головний рекрутер',
+    roles: ['Головний рекрутер'],
+    states: [
+      {
+        file: '332-head-recruiter-invitations-list',
+        dir: 'phase-3',
+        heading: 'Список запрошень з усіма статусами',
+      },
+      {
+        file: '333-head-recruiter-invitations-dialog',
+        dir: 'phase-3',
+        heading: 'Запросити до команди',
+      },
+      {
+        file: '334-head-recruiter-invitations-empty',
+        dir: 'phase-3',
+        heading: 'Порожній список',
+      },
+      {
+        file: '335-head-recruiter-invitations-taken',
+        dir: 'phase-3',
+        heading: 'Адреса вже зайнята',
+      },
+      {
+        file: '336-head-recruiter-invitations-own',
+        dir: 'phase-3',
+        heading: 'Власна адреса з переходом до рядка',
+      },
+      {
+        file: '337-head-recruiter-invitations-limit',
+        dir: 'phase-3',
+        heading: 'Ліміт запрошень вичерпано',
+      },
+    ],
+  },
+  {
     screen: 'Видалення вакансії: перевести на іншу вакансію',
     role: 'Головний рекрутер',
     roles: ['Головний рекрутер'],

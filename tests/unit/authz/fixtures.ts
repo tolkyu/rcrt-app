@@ -33,7 +33,13 @@ export function contextFor(
   roles: readonly RoleAssignment[],
   aal: AuthAssurance = 'aal2',
 ) {
-  return buildAuthContext({ userId: ME, roles, aal, timezone: 'Europe/Kyiv' });
+  return buildAuthContext({
+    userId: ME,
+    roles,
+    aal,
+    timezone: 'Europe/Kyiv',
+    canInvite: true,
+  });
 }
 
 export const roleContext = (role: BuiltinRole, aal: AuthAssurance = 'aal2') =>
@@ -104,7 +110,6 @@ type Variant =
   | 'not_submitted'
   | 'max_visible';
 
-/** One resource of the given type shaped for a scope case (docs/test-plan.md §3.1 fixture rules). */
 export function fixture(type: ResourceType, variant: Variant): ResourceRef {
   const vertical = variant === 'other_vertical' ? ECOMMERCE : GAMBLING;
   switch (type) {
@@ -209,7 +214,6 @@ export function fixture(type: ResourceType, variant: Variant): ResourceRef {
   }
 }
 
-/** Allowed and denied fixtures for one granted matrix cell. */
 export function scopeCases(
   type: ResourceType,
   token: string,

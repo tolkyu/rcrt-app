@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-query';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { excludesInviting, revokedByRemovingRoles } from '@/lib/invite-rules';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import {
   AlertDialog,
@@ -50,6 +51,10 @@ import {
 import type { UserDetail, UserPage, UserStatus } from '@/lib/schemas/user';
 import { toast } from '@/lib/toast';
 import { useNestedDialog } from './invite-dialog-behaviour';
+import {
+  InviteRevocationLine,
+  useInviteRightCheck,
+} from './invite-right-check';
 import { OpenApplicationsSection } from './open-applications-section';
 import { RoleChips } from './role-chips';
 import { RoleMatrix, parseRoleKey, roleKey } from './role-matrix';
@@ -161,6 +166,14 @@ export function EditRolesDialog({
   );
   const { added, removed } = diffRoleAssignments(initial, next);
   const changed = added.length > 0 || removed.length > 0;
+  const gated = Boolean(detail.inviteRight?.enabled);
+  const fresh = useInviteRightCheck(detail.id, gated);
+  const revokedInvitations =
+    gated && detail.inviteRight
+      ? revokedByRemovingRoles(detail.inviteRight, next)
+      : 0;
+  const addsExclusion = gated && removed.length === 0 && excludesInviting(next);
+  const unchecked = addsExclusion && fresh.state !== 'ready';
   const losesSourcing = removed.some(isSourcerAssignment);
   const openApplications = useQuery({
     ...openApplicationsQuery(
@@ -290,8 +303,11 @@ export function EditRolesDialog({
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (pending || !changed || blocked) return;
-    if (removed.length > 0) return setConfirming(true);
+    if (pending || !changed || blocked || unchecked) return;
+    if (removed.length > 0) {
+      if (gated) fresh.check();
+      return setConfirming(true);
+    }
     save.mutate(next);
   };
 
@@ -366,6 +382,14 @@ export function EditRolesDialog({
                   />
                 </div>
               )}
+              {addsExclusion && (
+                <p className="text-foreground">
+                  <InviteRevocationLine
+                    check={fresh}
+                    count={revokedInvitations}
+                  />
+                </p>
+              )}
               {changed && selected.size === 0 && (
                 <p className="text-warning-text flex items-start gap-2">
                   <TriangleAlert
@@ -396,7 +420,7 @@ export function EditRolesDialog({
                 ref={submitRef}
                 type="submit"
                 className="h-12 sm:h-10"
-                disabled={pending || !changed || blocked}
+                disabled={pending || !changed || blocked || unchecked}
                 aria-busy={pending}
               >
                 {pending ? tCommon('saving') : t('submit')}
@@ -429,6 +453,11 @@ export function EditRolesDialog({
             {t('confirmBody', { name: detail.fullName, count: removed.length })}
           </AlertDialogDescription>
           <RoleChips roles={removed} tone="removed" namedGlobal />
+          {gated && (
+            <p className="text-foreground text-sm empty:hidden">
+              <InviteRevocationLine check={fresh} count={revokedInvitations} />
+            </p>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel asChild>
               <Button variant="outline" disabled={busy}>
@@ -437,7 +466,7 @@ export function EditRolesDialog({
             </AlertDialogCancel>
             <Button
               variant="destructive"
-              disabled={busy}
+              disabled={busy || (gated && fresh.state !== 'ready')}
               aria-busy={pending}
               onClick={() => save.mutate(next)}
             >

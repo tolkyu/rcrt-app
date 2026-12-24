@@ -23,6 +23,7 @@ const principalSchema = z.object({
   isActive: z.boolean(),
   timezone: z.string(),
   mfaLocked: z.boolean(),
+  canInvite: z.boolean(),
   authSession: jsonColumn(
     z.object({ createdAt: z.coerce.date().nullable() }).nullable(),
   ),
@@ -42,14 +43,6 @@ const principalSchema = z.object({
 });
 export type PrincipalRow = z.infer<typeof principalSchema>;
 
-/**
- * The per-request context query (ADR-002 §4, DG-05, T4-B01..B03): user, active flag, MFA lock,
- * roles × verticals, the Supabase session and the app session (with its app-recorded TOTP
- * verification) in one round-trip. A user-initiated request also refreshes `last_seen_at` in the
- * same statement, at most once a minute and never after the idle limit has passed. Explicit
- * aliases: correlated subqueries in a single-table Drizzle select would render unqualified column
- * names.
- */
 export async function findPrincipal(
   db: DbExecutor,
   identity: { readonly authUserId: string; readonly sessionId: string },
@@ -72,6 +65,7 @@ export async function findPrincipal(
     )
     select u.id as "userId", u.is_active as "isActive", u.timezone,
       coalesce(u.mfa_locked_until > ${at}::timestamptz, false) as "mfaLocked",
+      u.invite_right_granted_at is not null as "canInvite",
       (
         select json_build_object('createdAt', s.created_at) from ${authSessionStatus} s
         where s.id = ${identity.sessionId} and s.user_id = u.auth_user_id

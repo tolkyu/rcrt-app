@@ -1,28 +1,12 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  Check,
-  Mail,
-  Send,
-  ShieldCheck,
-  UserPlus,
-  UserRound,
-  XCircle,
-} from 'lucide-react';
+import { Check, ShieldCheck, UserRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Avatar } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
 import { EmailText } from '@/components/ui/email-text';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { ApiError, apiRequest, type ApiFieldError } from '@/lib/api-client';
 import { FULL_NAME_MAX } from '@/lib/profile-name';
 import { settingsUsersKey } from '@/lib/queries/user-detail';
@@ -31,13 +15,15 @@ import {
   createInviteResponseSchema,
   createInviteSchema,
 } from '@/lib/schemas/auth';
-import { EMAIL_MAX_LENGTH } from '@/lib/schemas/email';
 import { toast } from '@/lib/toast';
+import {
+  InviteDialogFooter,
+  InviteDialogHeader,
+  InvitePersonFields,
+} from './invite-person-fields';
 import { RoleChips } from './role-chips';
 import { RoleMatrix, isGlobalRole, parseRoleKey } from './role-matrix';
 
-/** Pasted names often carry stray spaces; the schema collapses them, so allow some slack before the cap. */
-const NAME_INPUT_MAX = FULL_NAME_MAX + 20;
 const CONFLICTS = {
   USER_EXISTS: 'userExists',
   INVITE_PENDING: 'invitePending',
@@ -106,7 +92,6 @@ function serverFieldErrors(fields: readonly ApiFieldError[]): Errors {
   return errors;
 }
 
-/** «Запросити користувача» (STORY-ROLE-05-1, wireframe §1.2, designer mockup Q-155): roles × verticals, summary, 409s in place. */
 export function InviteUserDialog({
   verticals,
   verticalsState,
@@ -117,13 +102,11 @@ export function InviteUserDialog({
   onOpenUser,
 }: {
   verticals: readonly { id: string; name: string }[];
-  /** «No verticals» is shown only for a loaded empty list, never while loading or after a failed fetch. */
   verticalsState: 'pending' | 'error' | 'success';
   onRetryVerticals: () => void;
   canManageVerticals: boolean;
   onClose: () => void;
   onShowUser: (email: string) => void;
-  /** The deactivated holder of the address: its card offers «Активувати знову» (D42, wireframe §1.2). */
   onOpenUser: (email: string, userId: string) => void;
 }) {
   const t = useTranslations('settings.users.inviteDialog');
@@ -140,7 +123,6 @@ export function InviteUserDialog({
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const rolesRef = useRef<HTMLDivElement>(null);
-  /** Inputs are disabled while sending, so focus moves only after the request settles. */
   const refocus = useRef<HTMLElement | null>(null);
   const verticalName = new Map(verticals.map((v) => [v.id, v.name]));
 
@@ -254,127 +236,51 @@ export function InviteUserDialog({
         closeLabel={tClose('close')}
         className="md:w-[min(60rem,calc(100vw-2rem))]"
       >
-        <div className="flex items-start gap-4 pr-10">
-          <span
-            aria-hidden="true"
-            className="bg-primary-subtle text-link hidden size-12 shrink-0 items-center justify-center rounded-xl sm:flex"
-          >
-            <UserPlus className="size-6" />
-          </span>
-          <div className="min-w-0">
-            <DialogTitle className="pr-0">{t('title')}</DialogTitle>
-            <DialogDescription>{t('description')}</DialogDescription>
-          </div>
-        </div>
+        <InviteDialogHeader title={t('title')} description={t('description')} />
         <form onSubmit={submit} noValidate className="flex flex-col gap-6">
           <fieldset disabled={invite.isPending} className="contents">
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
               <div className="flex min-w-0 flex-col gap-5">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="flex flex-col gap-2">
-                    <Label htmlFor="invite-name">
-                      {t('nameLabel')}{' '}
-                      <span aria-hidden="true">{t('requiredIndicator')}</span>
-                    </Label>
-                    <Input
-                      ref={nameRef}
-                      id="invite-name"
-                      aria-required="true"
-                      autoComplete="off"
-                      value={fullName}
-                      maxLength={NAME_INPUT_MAX}
-                      placeholder={t('namePlaceholder')}
-                      aria-invalid={errors.fullName ? true : undefined}
-                      aria-describedby={
-                        errors.fullName ? 'invite-name-error' : undefined
-                      }
-                      onChange={(event) => {
-                        setFullName(event.target.value);
-                        if (errors.fullName)
-                          setErrors((current) => without(current, 'fullName'));
-                      }}
-                    />
-                    {errors.fullName && (
-                      <p
-                        id="invite-name-error"
-                        className="text-error-text text-sm"
-                      >
-                        {errorText('fullName')}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <Label htmlFor="invite-email">
-                      {t('emailLabel')}{' '}
-                      <span aria-hidden="true">{t('requiredIndicator')}</span>
-                    </Label>
-                    <div className="relative">
-                      <Mail
-                        aria-hidden="true"
-                        className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-                      />
-                      <Input
-                        ref={emailRef}
-                        id="invite-email"
-                        aria-required="true"
-                        type="email"
-                        inputMode="email"
-                        autoComplete="off"
-                        value={email}
-                        maxLength={EMAIL_MAX_LENGTH}
-                        placeholder={t('emailPlaceholder')}
-                        className="pl-9"
-                        aria-invalid={errors.email ? true : undefined}
-                        aria-describedby={
-                          errors.email
-                            ? 'invite-email-error invite-email-hint'
-                            : 'invite-email-hint'
+                <InvitePersonFields
+                  nameRef={nameRef}
+                  emailRef={emailRef}
+                  fullName={fullName}
+                  email={email}
+                  nameError={errorText('fullName')}
+                  emailError={errorText('email')}
+                  onName={(value) => {
+                    setFullName(value);
+                    if (errors.fullName)
+                      setErrors((current) => without(current, 'fullName'));
+                  }}
+                  onEmail={(value) => {
+                    setEmail(value);
+                    if (errors.email)
+                      setErrors((current) => without(current, 'email'));
+                  }}
+                  emailAction={
+                    emailConflict && (
+                      <button
+                        type="button"
+                        className="text-link self-start text-sm font-medium hover:underline"
+                        onClick={() =>
+                          reactivateId
+                            ? onOpenUser(
+                                email.trim().toLowerCase(),
+                                reactivateId,
+                              )
+                            : onShowUser(email.trim().toLowerCase())
                         }
-                        onChange={(event) => {
-                          setEmail(event.target.value);
-                          if (errors.email)
-                            setErrors((current) => without(current, 'email'));
-                        }}
-                      />
-                    </div>
-                    {errors.email && (
-                      <div
-                        id="invite-email-error"
-                        className="flex flex-col gap-1"
                       >
-                        <p className="text-error-text text-sm">
-                          {errorText('email')}
-                        </p>
-                        {emailConflict && (
-                          <button
-                            type="button"
-                            className="text-link self-start text-sm font-medium hover:underline"
-                            onClick={() =>
-                              reactivateId
-                                ? onOpenUser(
-                                    email.trim().toLowerCase(),
-                                    reactivateId,
-                                  )
-                                : onShowUser(email.trim().toLowerCase())
-                            }
-                          >
-                            {t(
-                              reactivateId
-                                ? 'errors.reactivateInstead'
-                                : 'errors.showInList',
-                            )}
-                          </button>
+                        {t(
+                          reactivateId
+                            ? 'errors.reactivateInstead'
+                            : 'errors.showInList',
                         )}
-                      </div>
-                    )}
-                    <p
-                      id="invite-email-hint"
-                      className="text-muted-foreground text-xs"
-                    >
-                      {t('emailHint')}
-                    </p>
-                  </div>
-                </div>
+                      </button>
+                    )
+                  }
+                />
 
                 <fieldset
                   className="flex min-w-0 flex-col gap-3"
@@ -490,21 +396,7 @@ export function InviteUserDialog({
             </div>
           </fieldset>
 
-          <div className="border-border flex flex-col gap-2 border-t pt-4 sm:flex-row sm:justify-between [&>button]:h-12 sm:[&>button]:h-10">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              disabled={invite.isPending}
-            >
-              <XCircle aria-hidden="true" />
-              {tCommon('cancel')}
-            </Button>
-            <Button type="submit" disabled={invite.isPending}>
-              <Send aria-hidden="true" />
-              {invite.isPending ? t('submitting') : t('submit')}
-            </Button>
-          </div>
+          <InviteDialogFooter pending={invite.isPending} onCancel={onClose} />
         </form>
       </DialogContent>
     </Dialog>

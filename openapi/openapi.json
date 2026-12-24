@@ -3319,6 +3319,70 @@
         "additionalProperties": false,
         "description": "Declared name, size and type of the candidate photo. JPEG, PNG or WebP up to 2 MiB; the declared type must match the extension. The name is only checked, never stored. `expectedVersion` is the candidate card version the photo is linked against when the upload completes."
       },
+      "OwnInvitePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/OwnInvite" }
+          },
+          "nextCursor": { "type": ["string", "null"] }
+        },
+        "required": ["items", "nextCursor"]
+      },
+      "OwnInvite": {
+        "type": "object",
+        "properties": {
+          "userId": { "type": "string", "format": "uuid" },
+          "fullName": { "type": "string" },
+          "email": { "type": "string" },
+          "status": {
+            "type": "string",
+            "enum": ["INVITED", "INVITE_EXPIRED", "ACCEPTED", "REVOKED"]
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": { "type": "string" },
+                "vertical": {
+                  "type": ["object", "null"],
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "name": { "type": "string" }
+                  },
+                  "required": ["id", "name"]
+                }
+              },
+              "required": ["role", "vertical"]
+            }
+          },
+          "sentAt": { "type": "string", "format": "date-time" },
+          "expiresAt": { "type": "string", "format": "date-time" },
+          "actions": {
+            "type": "object",
+            "properties": {
+              "resend": { "type": "boolean" },
+              "revoke": { "type": "boolean" },
+              "reinvite": { "type": "boolean" }
+            },
+            "required": ["resend", "revoke", "reinvite"]
+          },
+          "managedByAdmin": { "type": "boolean" }
+        },
+        "required": [
+          "userId",
+          "fullName",
+          "email",
+          "status",
+          "roles",
+          "sentAt",
+          "expiresAt",
+          "actions",
+          "managedByAdmin"
+        ]
+      },
       "InviteCreated": {
         "type": "object",
         "properties": {
@@ -4104,6 +4168,16 @@
           "priorityChange"
         ]
       },
+      "InviteRightUpdated": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "integer", "exclusiveMinimum": 0 },
+          "enabled": { "type": "boolean" },
+          "revokedInvitations": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["version", "enabled", "revokedInvitations"],
+        "additionalProperties": false
+      },
       "UserInviteSent": {
         "type": "object",
         "properties": {
@@ -4304,6 +4378,61 @@
             },
             "required": ["state", "factors", "lockedUntil"]
           },
+          "invitedBy": {
+            "type": ["object", "null"],
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "fullName": { "type": "string" },
+              "isActive": { "type": "boolean" }
+            },
+            "required": ["id", "fullName", "isActive"],
+            "description": "Sender of the latest invitation."
+          },
+          "inviteRight": {
+            "type": ["object", "null"],
+            "properties": {
+              "enabled": { "type": "boolean" },
+              "pendingCount": { "type": "integer", "minimum": 0 },
+              "pendingRoles": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "role": { "type": "string" },
+                      "verticalId": {
+                        "type": ["string", "null"],
+                        "format": "uuid"
+                      }
+                    },
+                    "required": ["role", "verticalId"]
+                  }
+                }
+              },
+              "pairs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "role": { "type": "string" },
+                    "vertical": {
+                      "type": "object",
+                      "properties": {
+                        "id": { "type": "string", "format": "uuid" },
+                        "name": { "type": "string" }
+                      },
+                      "required": ["id", "name"]
+                    },
+                    "pendingCount": { "type": "integer", "minimum": 0 }
+                  },
+                  "required": ["role", "vertical", "pendingCount"]
+                }
+              }
+            },
+            "required": ["enabled", "pendingCount", "pendingRoles", "pairs"],
+            "description": "Invite right of an active Head; null when the user cannot hold it."
+          },
           "mfaRequired": { "type": "boolean" },
           "lastActiveAdmin": {
             "type": "boolean",
@@ -4328,6 +4457,8 @@
           "teamLeadPriorities",
           "invitation",
           "mfa",
+          "invitedBy",
+          "inviteRight",
           "mfaRequired",
           "lastActiveAdmin",
           "version"
@@ -10845,10 +10976,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated known action codes (maximum 44 before deduplication), ORed together. Cannot be combined with `action`."
+              "description": "Comma-separated known action codes (maximum 47 before deduplication), ORed together. Cannot be combined with `action`."
             },
             "required": false,
-            "description": "Comma-separated known action codes (maximum 44 before deduplication), ORed together. Cannot be combined with `action`.",
+            "description": "Comma-separated known action codes (maximum 47 before deduplication), ORed together. Cannot be combined with `action`.",
             "name": "actions",
             "in": "query"
           },
@@ -14277,9 +14408,80 @@
       }
     },
     "/invites": {
+      "get": {
+        "operationId": "listOwnInvites",
+        "summary": "Invitations the caller sent with the delegated invite right",
+        "tags": ["Users"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Opaque `nextCursor` from the previous page."
+            },
+            "required": false,
+            "description": "Opaque `nextCursor` from the previous page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 25
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OwnInvitePage" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "createInvite",
-        "summary": "Invite a person with roles (Admin with aal2 only)",
+        "summary": "Invite a person with roles: Admin with aal2, or a Head with the invite right for the allowed role@vertical pairs",
         "tags": ["Users"],
         "parameters": [
           {
@@ -14377,6 +14579,14 @@
           },
           "413": {
             "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -15355,10 +15565,121 @@
         }
       }
     },
+    "/users/{userId}/invite-right": {
+      "put": {
+        "operationId": "setUserInviteRight",
+        "summary": "Switch the invite right of a Head on or off; switching off revokes their pending invitations (Admin with aal2)",
+        "tags": ["Users"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "User id (uuid)."
+            },
+            "required": true,
+            "description": "User id (uuid).",
+            "name": "userId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": { "type": "boolean" },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": ["enabled", "expectedVersion"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InviteRightUpdated" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/users/{userId}/invite/resend": {
       "post": {
         "operationId": "resendUserInvite",
-        "summary": "Resend the pending or expired invite: new 72 h link, the previous one stops working (Admin with aal2)",
+        "summary": "Resend the pending or expired invite: new 72 h link, the previous one stops working (Admin with aal2, or the inviter)",
         "tags": ["Users"],
         "parameters": [
           {
@@ -15448,6 +15769,14 @@
               }
             }
           },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected error",
             "content": {
@@ -15462,7 +15791,7 @@
     "/users/{userId}/invite/revoke": {
       "post": {
         "operationId": "revokeUserInvite",
-        "summary": "Revoke the pending or expired invite; its link stops working (Admin with aal2)",
+        "summary": "Revoke the pending or expired invite; its link stops working (Admin with aal2, or the inviter)",
         "tags": ["Users"],
         "parameters": [
           {
@@ -15566,7 +15895,7 @@
     "/users/{userId}/invite": {
       "post": {
         "operationId": "reinviteUser",
-        "summary": "Invite again after a revoked invite: new 72 h link with the current roles (Admin with aal2, D70)",
+        "summary": "Invite again after a revoked invite: new 72 h link with the current roles (Admin with aal2, or the inviter after own revocation, D70)",
         "tags": ["Users"],
         "parameters": [
           {
@@ -15650,6 +15979,14 @@
           },
           "413": {
             "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

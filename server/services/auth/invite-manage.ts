@@ -46,7 +46,6 @@ function targetUserId(ctx: RequestContext, rawUserId: string): string {
   return userId;
 }
 
-/** Current assignments decide what the invite grants; an invite without valid roles could never be accepted (ROLE-05-2). */
 async function currentInviteRoles(db: DbExecutor, userId: string) {
   const roles = (await listCurrentRoles(db, userId)).map(
     ({ role, verticalId }) => ({ role, verticalId }),
@@ -56,10 +55,6 @@ async function currentInviteRoles(db: DbExecutor, userId: string) {
   return roles;
 }
 
-/**
- * «Надіслати повторно» (STORY-ROLE-05-3): a new 72 h token replaces the old hash, so the previous link
- * stops working at commit. A concurrent acceptance of the old token loses if this rotation commits first.
- */
 export async function resendInvite(
   deps: AuthDependencies,
   ctx: RequestContext,
@@ -93,9 +88,18 @@ export async function resendInvite(
       entityId: userId,
       details: { inviteId: rotated.id, resendCount: rotated.resendCount },
     });
-    return { inviteId: rotated.id, user };
+    const inviter = rotated.delegated
+      ? await findUserById(tx, rotated.invitedBy)
+      : null;
+    return { inviteId: rotated.id, user, inviterName: inviter?.fullName };
   });
-  const delivered = await sendInviteEmail(deps, result.user, token, expiresAt);
+  const delivered = await sendInviteEmail(
+    deps,
+    result.user,
+    token,
+    expiresAt,
+    result.inviterName,
+  );
   return {
     inviteId: result.inviteId,
     expiresAt: expiresAt.toISOString(),
@@ -103,7 +107,6 @@ export async function resendInvite(
   };
 }
 
-/** «Відкликати» (STORY-ROLE-05-3): the pending invite (fresh or expired) becomes REVOKED; accepted ones are never touched. */
 export async function revokeInvite(
   ctx: RequestContext,
   rawUserId: string,
@@ -140,10 +143,6 @@ export async function revokeInvite(
   return { inviteId, revokedAt: now.toISOString() };
 }
 
-/**
- * «Запросити знову» (D70): only for an active, never-activated user whose latest invite was revoked.
- * A new pending invite with the user's current roles; older rows stay REVOKED, so their links stay dead.
- */
 export async function reinviteUser(
   deps: AuthDependencies,
   ctx: RequestContext,
@@ -194,15 +193,9 @@ export async function reinviteUser(
   };
 }
 
-/** Marks the conflict as «address taken» so the UI tells it apart from a change in the user's own state. */
 const emailTaken = (code: string) =>
   new ConflictError(code, [{ path: 'body.email', code: 'taken' }]);
 
-/**
- * «Змінити email» (STORY-ROLE-05-7, D69) for an active, never-activated user: in one transaction the
- * pending invite (fresh or expired) is revoked, the address replaced and a new 72 h invite with the
- * current roles created; the letter goes to the new address after commit, nothing to the old one.
- */
 export async function changeInviteeEmail(
   deps: AuthDependencies,
   ctx: RequestContext,
@@ -221,7 +214,6 @@ export async function changeInviteeEmail(
       if (!user) throw new NotFoundError();
       if (user.activatedAt) throw new ConflictError('USER_ACTIVATED');
       if (!user.isActive) throw new ConflictError('USER_DEACTIVATED');
-      // A second Admin working from the same card loses instead of overwriting the first change (ADR-006).
       if (user.version !== expectedVersion)
         throw new ConflictError('STALE_STATE');
       if (user.email === email)
@@ -270,7 +262,6 @@ export async function changeInviteeEmail(
   try {
     result = await run();
   } catch (error) {
-    // Someone took the address between our check and the write (e.g. a parallel invite): same answer as a sequential retry.
     const pg = pgErrorInfo(error);
     if (pg?.sqlState === '23505' && pg.constraint === 'app_user_email_uq')
       throw emailTaken('INVITE_PENDING');
