@@ -6,6 +6,7 @@ import type { LockedApplication } from '../../repositories/application-transitio
 import {
   closeInterviewLetters,
   queueInterviewLetter,
+  requeueSkippedLetter,
 } from '../notification/enqueue';
 import { addressees } from './addressees';
 
@@ -15,6 +16,7 @@ export type InterviewWrite =
       readonly kind: (typeof INTERVIEW_KINDS)[number];
       readonly interviewId: string;
       readonly scheduledAt: Date;
+      readonly afterNoShow?: true;
     }
   | {
       readonly type: 'updated';
@@ -73,7 +75,7 @@ export async function recordInterviewWrite(
               kind,
               interviewId,
               scheduledAt: write.scheduledAt.toISOString(),
-              ...(await teamLead()),
+              ...(write.afterNoShow ? await teamLead() : {}),
             },
     });
     ctx.lettersDue?.(await queueInterviewLetter(tx, ctx, interviewId));
@@ -95,6 +97,6 @@ export async function recordInterviewWrite(
       ...(kind === 'TL_INTERVIEW' && meetingMoved ? await teamLead() : {}),
     },
   });
-  if (meetingMoved)
-    ctx.lettersDue?.(await queueInterviewLetter(tx, ctx, interviewId));
+  const queue = meetingMoved ? queueInterviewLetter : requeueSkippedLetter;
+  ctx.lettersDue?.(await queue(tx, ctx, interviewId));
 }

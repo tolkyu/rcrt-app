@@ -150,7 +150,7 @@ export const undoApplicationClose = (
           vacancyId: locked.vacancyId,
           candidateId: locked.candidateId,
           applicationId: locked.id,
-          payload: await handedOverAddressees(tx, locked.id),
+          payload: await handedOverAddressees(tx, locked.id, actor.auth.userId),
         });
     },
   });

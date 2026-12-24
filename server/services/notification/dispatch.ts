@@ -114,6 +114,22 @@ async function record(
 ): Promise<boolean> {
   return deps.db.transaction(async (tx) => {
     const current = await lockLetterParents(tx, facts);
+    if (values.reasonCode === 'STALE') {
+      const fresh = await readDeliveryFacts(tx, claim.id);
+      if (
+        fresh?.status === 'SCHEDULED' &&
+        fresh.revision === fresh.deliveryRevision
+      ) {
+        const now = deps.clock.now();
+        await updateDelivery(
+          tx,
+          claim.id,
+          { nextAttemptAt: now, attempts: claim.attempts - 1, updatedAt: now },
+          { lease: claim.lease },
+        );
+        return false;
+      }
+    }
     const applied = await updateDelivery(
       tx,
       claim.id,

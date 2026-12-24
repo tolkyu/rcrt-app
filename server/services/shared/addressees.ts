@@ -75,19 +75,21 @@ export function stageAddressees(
   const userIds =
     change.via === 'SUBMIT_TO_TL'
       ? [change.submittedToId]
-      : change.via === 'TL_DECLINE'
-        ? [change.onBehalf ? change.teamLeadId : null]
-        : change.from === 'POLYGRAPH' &&
-            (change.via === null || change.via === 'MOVE_BACK')
-          ? [change.ownerId, change.teamLeadId]
-          : change.via !== null
-            ? []
-            : change.to === 'REJECTED'
-              ? [change.ownerId]
-              : change.to === 'WITHDRAWN' &&
-                  TEAM_LEAD_STAGES.includes(change.from)
-                ? [change.teamLeadId]
-                : [];
+      : change.via === 'SCHEDULE_TL_INTERVIEW'
+        ? [change.teamLeadId]
+        : change.via === 'TL_DECLINE'
+          ? [change.onBehalf ? change.teamLeadId : null]
+          : change.from === 'POLYGRAPH' &&
+              (change.via === null || change.via === 'MOVE_BACK')
+            ? [change.ownerId, change.teamLeadId]
+            : change.via !== null
+              ? []
+              : change.to === 'REJECTED'
+                ? [change.ownerId]
+                : change.to === 'WITHDRAWN' &&
+                    TEAM_LEAD_STAGES.includes(change.from)
+                  ? [change.teamLeadId]
+                  : [];
   return addressees(
     tx,
     { verticalId: change.verticalId, actorId: change.actorId, userIds },
@@ -100,8 +102,10 @@ const stored = z.object({ recipientUserIds: z.array(z.uuid()).optional() });
 export async function handedOverAddressees(
   tx: DbExecutor,
   applicationId: string,
+  actorId: string,
 ): Promise<Addressed> {
   const payload = await findHandedOverPayload(tx, applicationId);
   const { recipientUserIds } = stored.parse(payload ?? {});
-  return recipientUserIds ? { recipientUserIds } : {};
+  const others = recipientUserIds?.filter((id) => id !== actorId) ?? [];
+  return others.length > 0 ? { recipientUserIds: others } : {};
 }

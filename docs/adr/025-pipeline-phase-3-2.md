@@ -345,6 +345,8 @@ For W1: a transaction that has cancelled delivery rows must not afterwards take 
 
 Interview `SCHEDULED` (a reminder also goes while `RESCHEDULE_PENDING`: the old time stays valid until a slot is confirmed, D200 (11)); `revision` current; start in the future; 24 h reminder not inside the last hour; application active; vacancy not deleted and `vacancyPolicy(status).sendLetters` (§3.3: OPEN and FILLED); candidate not deleted or purged, with email and consent. Address, name, link and reply-to are read here. A cancel between claim and send can still deliver one letter; accepted.
 
+A `STALE` skip is not recorded when the interview is `SCHEDULED` at the letter's revision again by the time the sender holds the parent locks (a confirmation of the old time won the race): the row stays due.
+
 ### 7.5 Scheduler (cron)
 
 | Topic                                             | Rule                                                                                                                                            |
@@ -409,7 +411,7 @@ PII: no address, name, body, link or provider response in logs, rows or events; 
 | `candidate_email.sent`, `.failed`, `.sent_manually`      | `type, interviewId`                                                                                      | —                   |
 
 - Every write that sets or moves a TL interview time writes `interview.scheduled` or `interview.updated` with `previousAt ≠ scheduledAt`, confirmations included: the Team Lead task of §10 reads the actor of the latest such event.
-- Addressees of `stage_changed`: a rejection, withdrawal or move back from `POLYGRAPH` names the owner and the Team Lead (STORY-PIPE-02-2); at `TL_INTERVIEW` the 3.1 rules apply (rejection: owner; withdrawal: Team Lead; move back and undo: nobody). The actor is never named.
+- Addressees of `stage_changed`: a rejection, withdrawal or move back from `POLYGRAPH` names the owner and the Team Lead (STORY-PIPE-02-2); at `TL_INTERVIEW` the 3.1 rules apply (rejection: owner; withdrawal: Team Lead; move back and undo: nobody). The actor is never named. Scheduling the interview (`SCHEDULE_TL_INTERVIEW`) names the Team Lead (STORY-PIPE-04-1); `interview.scheduled` of that transition carries no addressees; it names the Team Lead only for the new appointment after a no-show, where there is no stage change.
 - All join `lib/candidate-history.ts` and the card union; `interview.reschedule_answered` shows only with a closed outcome (D203). One stage change = one stage row.
 - Audit: stage changes as today; in-place actions get own actions with viewer labels: `application.{interview_updated,interview_details_updated,reschedule_requested,reschedule_answered,no_show,candidate_email_marked_sent,candidate_email_resent}`. A writer uses `interview_updated` only when the time changed, else `interview_details_updated` (D203).
 - `emitChange` on every write and delivery status change (`interview_changed`, vertical topic); client invalidates application, board, candidate, timeline, `tasks/me`, `calendar`.

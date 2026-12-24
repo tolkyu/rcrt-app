@@ -32,6 +32,7 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
     ['global-search'],
     ['applications'],
     ['tasks', 'me'],
+    ['calendar'],
     ['vacancy', 'candidate-lists'],
   ];
   const own = [['vacancy', ID], ['vacancies']];
@@ -43,6 +44,7 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
     ['candidate'],
     ['applications'],
     ['tasks', 'me'],
+    ['calendar'],
   ];
 
   it.each([
@@ -59,13 +61,18 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
         ['candidate'],
         ['candidates'],
         ['dashboard', 'kpi'],
+        ['calendar'],
       ],
     ],
     ['candidate', 'created', candidate],
     ['candidate', 'updated', candidate],
     ['candidate', 'files_changed', card],
     ['vacancy', 'created', opened],
-    ['vacancy', 'team_changed', [...counted, ['applications', 'board']]],
+    [
+      'vacancy',
+      'team_changed',
+      [...counted, ['applications', 'board'], ['calendar']],
+    ],
     ['vacancy', 'updated', vacancy],
     ['vacancy', 'content_changed', own],
     ['vacancy', 'urgency_changed', own],

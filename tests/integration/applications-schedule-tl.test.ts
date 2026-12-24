@@ -273,6 +273,7 @@ describe('schedule the Team Lead interview once released [PIPE-08, RESCH-01]', (
               from: 'SUBMITTED_TO_TL',
               to: 'TL_INTERVIEW',
               via: 'SCHEDULE_TL_INTERVIEW',
+              recipientUserIds: [s.teamLead.id],
             },
           ],
           [
@@ -282,7 +283,6 @@ describe('schedule the Team Lead interview once released [PIPE-08, RESCH-01]', (
               kind: 'TL_INTERVIEW',
               interviewId: row!.id,
               scheduledAt: '2027-03-01T10:00:00.000Z',
-              recipientUserIds: [s.teamLead.id],
             },
           ],
         ]);
@@ -510,6 +510,74 @@ describe('schedule the Team Lead interview once released [PIPE-08, RESCH-01]', (
         .set({ tlDecision: 'PENDING', tlDecidedAt: null, tlDecidedBy: null })
         .where(eq(schema.application.id, s.application.id));
       expect(await offered(args, s, s.head.id, 'HEAD_RECRUITER')).toEqual(no);
+    });
+  });
+});
+
+describe('the interviewer follows the Team Lead of the application [D189, D196]', () => {
+  release();
+
+  it('invites the current Team Lead and keeps the decision recorded for the earlier one', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args);
+      const next = await addUser(args, 'TEAM_LEAD', s.verticalId);
+      await args.ctx.db
+        .update(schema.application)
+        .set({ teamLeadId: next.id, tlDecidedFor: s.teamLead.id })
+        .where(eq(schema.application.id, s.application.id));
+      const response = await scheduleRoute(args, s.head.identity)(
+        s.application.id,
+        request(),
+      );
+      expect(response.status).toBe(200);
+      expect(
+        (await interviewsOf(args, s.application.id)).find(
+          (row) => row.kind === 'TL_INTERVIEW',
+        )!.interviewerId,
+      ).toBe(next.id);
+      expect(await stored(args, s.application.id)).toMatchObject({
+        teamLeadId: next.id,
+        tlDecidedBy: s.teamLead.id,
+        tlDecidedFor: s.teamLead.id,
+      });
+    });
+  });
+});
+
+describe('addressees of a scheduled interview [STORY-PIPE-04-1, D93]', () => {
+  release();
+
+  const recipientsAfter = async (args: Args, s: Scenario) => {
+    const response = await scheduleRoute(args, s.head.identity)(
+      s.application.id,
+      request(),
+    );
+    expect(response.status).toBe(200);
+    const events = await eventsOf(args, s.application.id);
+    return events.map(
+      (event) =>
+        (event.payload as { recipientUserIds?: string[] }).recipientUserIds,
+    );
+  };
+
+  it('names the Team Lead of the application on the stage change only', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args);
+      expect(await recipientsAfter(args, s)).toEqual([
+        [s.teamLead.id],
+        undefined,
+      ]);
+    });
+  });
+
+  it('never names the actor', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args);
+      await args.ctx.db
+        .update(schema.application)
+        .set({ teamLeadId: s.head.id })
+        .where(eq(schema.application.id, s.application.id));
+      expect(await recipientsAfter(args, s)).toEqual([undefined, undefined]);
     });
   });
 });

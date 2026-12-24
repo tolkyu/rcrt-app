@@ -21,7 +21,7 @@ import type { LockedApplication } from '../repositories/application-transition';
 import { applyTransition } from './application-transition';
 import { recordInterviewWrite } from './shared/interview-events';
 
-const loadInterview =
+export const loadInterview =
   (kind: (typeof INTERVIEW_KINDS)[number]) =>
   async (tx: DbExecutor, locked: LockedApplication) => {
     const current = await findCurrentInterview(tx, locked.id, kind);
@@ -190,6 +190,7 @@ export const updateTlInterview = (
         kind: 'TL_INTERVIEW',
         interviewId,
         scheduledAt,
+        afterNoShow: true,
       });
     },
   });

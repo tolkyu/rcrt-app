@@ -15,6 +15,10 @@ import {
   insertDeliveries,
   readLetterContext,
 } from '../../repositories/notification-delivery';
+import {
+  countInterviewLetters,
+  findLatestImmediateLetter,
+} from '../../repositories/candidate-email';
 import { findCurrentInterview } from '../../repositories/interview-change';
 
 type Env = Record<string, string | undefined>;
@@ -153,6 +157,34 @@ export async function queueInterviewLetter(
     now,
   );
   return [];
+}
+
+export async function requeueSkippedLetter(
+  tx: DbExecutor,
+  ctx: { readonly clock: Clock },
+  interviewId: string,
+  env: Env = process.env,
+): Promise<readonly string[]> {
+  const context = await readLetterContext(tx, interviewId);
+  if (context?.status !== 'SCHEDULED') return [];
+  const letter = {
+    applicationId: context.applicationId,
+    interviewId,
+    revision: context.revision,
+  };
+  const latest = await findLatestImmediateLetter(tx, letter);
+  if (latest?.status !== 'SKIPPED' || latest.reasonCode !== 'STALE') return [];
+  const now = ctx.clock.now();
+  const type = inviteType({
+    kind: context.kind,
+    ...sinceLastLetter(await findLastReceivedLetter(tx, interviewId), context),
+    startsAt: context.startsAt,
+    meetUrl: context.meetUrl,
+    now,
+  });
+  if (!type) return [];
+  const resend = await countInterviewLetters(tx, letter);
+  return enqueueCandidateLetter(tx, ctx, { interviewId, type, resend }, env);
 }
 
 export async function queueRestoredReminders(

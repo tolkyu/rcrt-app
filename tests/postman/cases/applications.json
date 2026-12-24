@@ -2688,5 +2688,624 @@
     "as": "head_recruiter_gambling",
     "status": 404,
     "code": "NOT_FOUND"
+  },
+  {
+    "operation": "requestTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-request-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "requestTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-request-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "requestTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-request-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "requestTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR has no grant",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-request-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "requestTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a Recruiter cannot act for the Team Lead",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-request-0005"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "requestTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Team Lead",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-request-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "requestTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-request-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "requestTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-request-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка",
+      "stage": "TL_INTERVIEW"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR has no grant",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Team Lead cannot answer a request, whatever the body",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0005"
+    },
+    "body": {},
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка",
+      "stage": "TL_INTERVIEW"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR has no grant",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Team Lead cannot answer a request, whatever the body",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0005"
+    },
+    "body": {},
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0,
+      "stage": "TL_INTERVIEW"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR has no grant",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a Recruiter cannot act for the Team Lead",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0005"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Team Lead",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0,
+      "stage": "TL_INTERVIEW"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
   }
 ]

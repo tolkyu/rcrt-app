@@ -24,8 +24,6 @@ function writtenApplicationActions(): string[] {
 const awaitingWriter = [
   'application.candidate_email_marked_sent',
   'application.candidate_email_resent',
-  'application.reschedule_answered',
-  'application.reschedule_requested',
 ];
 
 describe('audit viewer labels for application actions [AUD, STORY-CAND-03-1]', () => {
@@ -38,6 +36,8 @@ describe('audit viewer labels for application actions [AUD, STORY-CAND-03-1]', (
       'application.interview_updated',
       'application.no_show',
       'application.owner_reassigned',
+      'application.reschedule_answered',
+      'application.reschedule_requested',
       'application.stage_changed',
       'application.team_lead_changed',
       'application.tl_accepted',

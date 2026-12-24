@@ -1,4 +1,13 @@
-import { and, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  inArray,
+  sql,
+  type SQL,
+  notInArray,
+} from 'drizzle-orm';
 import {
   CANDIDATE_EMAIL_TYPES,
   CLOSED_APPLICATION_STAGES,
@@ -13,6 +22,8 @@ import {
 } from '../db/schema';
 
 const LIST_LIMIT = 50;
+
+const resendNumber = sql`coalesce(substring(${notificationDelivery.dedupeKey} from ':r([0-9]+)$')::int, 0)`;
 
 export const liveApplicationWhere = (read: SQL, candidateReadable: SQL): SQL =>
   and(
@@ -81,13 +92,43 @@ export async function listApplicationLetters(
     .orderBy(
       desc(notificationDelivery.createdAt),
       desc(notificationDelivery.revision),
-      sql`coalesce(substring(${notificationDelivery.dedupeKey} from ':r([0-9]+)$')::int, 0) desc`,
+      desc(resendNumber),
     )
     .limit(LIST_LIMIT);
 }
 export type LetterRow = Awaited<
   ReturnType<typeof listApplicationLetters>
 >[number];
+
+export async function findLatestImmediateLetter(
+  db: DbExecutor,
+  letter: {
+    readonly applicationId: string;
+    readonly interviewId: string;
+    readonly revision: number;
+  },
+) {
+  const [row] = await db
+    .select({
+      status: notificationDelivery.status,
+      reasonCode: notificationDelivery.reasonCode,
+    })
+    .from(notificationDelivery)
+    .where(
+      and(
+        isLetterOf(letter.applicationId),
+        eq(notificationDelivery.entityId, letter.interviewId),
+        eq(notificationDelivery.revision, letter.revision),
+        notInArray(notificationDelivery.type, [
+          'TL_REMINDER_24H',
+          'TL_REMINDER_1H',
+        ]),
+      ),
+    )
+    .orderBy(desc(notificationDelivery.createdAt), desc(resendNumber))
+    .limit(1);
+  return row ?? null;
+}
 
 export async function countInterviewLetters(
   db: DbExecutor,

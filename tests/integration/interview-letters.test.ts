@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import {
   afterAll,
   afterEach,
@@ -39,6 +39,12 @@ import {
 import { scheduleTlInterview } from '../../server/services/application-interview-schedule';
 import { moveApplicationBack } from '../../server/services/application-move-back';
 import {
+  acceptRescheduleCounter,
+  confirmReschedule,
+  counterReschedule,
+  requestReschedule,
+} from '../../server/services/application-reschedule';
+import {
   startScreening,
   submitToTeamLead,
 } from '../../server/services/application-transition-screening';
@@ -63,6 +69,10 @@ const ACTIONS = [
   'INTERVIEW_UPDATE',
   'MARK_NO_SHOW',
   'SCHEDULE_TL_INTERVIEW',
+  'REQUEST_RESCHEDULE',
+  'CONFIRM_RESCHEDULE',
+  'COUNTER_PROPOSE',
+  'TL_CONFIRM_COUNTER',
 ];
 const lists = [APPLICATION_ACTIONS, BOARD_ACTIONS] as unknown as string[][];
 
@@ -487,6 +497,135 @@ describe('letters queued by interview writes [PIPE-05, ADR-025 §7]', () => {
       'TL_REMINDER_1H',
       'TL_REMINDER_24H',
     ]);
+  });
+});
+
+const interviewTime = async (applicationId: string) =>
+  (
+    await temporary.admin`select scheduled_at from app.interview
+      where application_id = ${applicationId}`
+  )[0]!.scheduled_at as Date;
+const dispatchNow = () =>
+  dispatchDueDeliveries({
+    db: database.db,
+    clock,
+    requestId: randomUUID(),
+    send: async () => ({ ok: true, providerMessageId: randomUUID() }),
+  });
+const request = async (id: string, startsAt: Date) =>
+  requestReschedule(
+    as(LEAD),
+    id,
+    {
+      expectedVersion: await version(id),
+      slots: [{ startsAt: startsAt.toISOString() }],
+      comment: 'Не можу в цей час',
+    },
+    randomUUID(),
+  );
+const confirm = async (id: string, meetUrl?: string) =>
+  confirmReschedule(
+    as(OWNER),
+    id,
+    {
+      expectedVersion: await version(id),
+      slotIndex: 0,
+      ...(meetUrl ? { meetUrl } : {}),
+    },
+    randomUUID(),
+  );
+
+describe('letter skipped while a new time was being agreed [ADR-025 §15 W1]', () => {
+  async function skipped() {
+    const written = await invited();
+    const startsAt = await interviewTime(written.id);
+    await request(written.id, startsAt);
+    await dispatchNow();
+    expect(await summary(written.id)).toContain('TL_INVITE:1:SKIPPED');
+    due = [];
+    return { ...written, startsAt };
+  }
+  const resent = async (id: string) =>
+    (await lettersOf(id)).filter((row) => row.dedupeKey.includes(':r'));
+
+  it('sends the invitation when the old time is confirmed', async () => {
+    const { id } = await skipped();
+    await confirm(id);
+    const [letter, ...rest] = await resent(id);
+    expect(rest).toEqual([]);
+    expect(letter).toMatchObject({
+      type: 'TL_INVITE',
+      revision: 1,
+      status: 'PENDING',
+    });
+    expect(letter!.dedupeKey).toMatch(/:1:r\d+$/);
+    expect(due).toEqual([letter!.id]);
+    expect(await summary(id)).toHaveLength(4);
+  });
+
+  it('sends it when the Team Lead accepts the old time offered back', async () => {
+    const { id, startsAt } = await skipped();
+    await counterReschedule(
+      as(OWNER),
+      id,
+      {
+        expectedVersion: await version(id),
+        slots: [{ startsAt: startsAt.toISOString() }],
+        comment: 'Лише цей час',
+      },
+      randomUUID(),
+    );
+    await acceptRescheduleCounter(
+      as(LEAD),
+      id,
+      { expectedVersion: await version(id), slotIndex: 0 },
+      randomUUID(),
+    );
+    expect((await resent(id)).map((row) => row.status)).toEqual(['PENDING']);
+  });
+
+  it('adds no second copy on a later write at the same time', async () => {
+    const { id } = await skipped();
+    await confirm(id);
+    await update(id, { durationMinutes: 60 });
+    expect(await resent(id)).toHaveLength(1);
+  });
+
+  it('invites to the new link when the time stays and the link changes', async () => {
+    const { id } = await skipped();
+    await confirm(id, OTHER_MEET);
+    expect(await summary(id)).toContain('TL_INVITE:2:PENDING');
+  });
+
+  it('sends nothing more when the invitation was already received', async () => {
+    const { id } = await invited();
+    await markSent(id);
+    await request(id, await interviewTime(id));
+    due = [];
+    await confirm(id);
+    expect(await summary(id)).toHaveLength(3);
+    expect(due).toEqual([]);
+  });
+
+  it('keeps the letter due when the time is confirmed while the sender skips it', async () => {
+    const { id } = await invited();
+    await temporary.admin`update app.interview set status = 'RESCHEDULE_PENDING'
+      where application_id = ${id}`;
+    let dispatched: ReturnType<typeof dispatchNow> | undefined;
+    await temporary.admin.begin(async (tx) => {
+      await tx`select id from app.application where id = ${id} for update`;
+      await tx`update app.interview set status = 'SCHEDULED'
+        where application_id = ${id}`;
+      dispatched = dispatchNow();
+      await vi.waitFor(async () => {
+        const rows = await database.db.execute(sql`select count(*)::int as total
+          from pg_stat_activity
+          where datname = current_database() and wait_event_type = 'Lock'`);
+        expect(rows[0]!.total).toBeGreaterThan(0);
+      });
+    });
+    await dispatched;
+    expect(await summary(id)).toContain('TL_INVITE:1:SENT');
   });
 });
 
