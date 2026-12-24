@@ -26,7 +26,7 @@ import {
 } from '../repositories/reschedule';
 import { loadInterview } from './application-interview-change';
 import { applyTransition } from './application-transition';
-import { recordInterviewWrite } from './shared/interview-events';
+import { recordInterviewWrite, subjectOf } from './shared/interview-events';
 
 const ESCALATE_FROM_REQUEST = 2;
 const NOT_OFFERED = new Date(8.64e15);
@@ -39,16 +39,6 @@ const ANSWERED = {
   action: 'application.reschedule_answered',
   changeKind: 'interview_changed',
 } as const;
-
-const subjectOf = (locked: LockedApplication) =>
-  ({
-    subjectType: 'application',
-    subjectId: locked.id,
-    verticalId: locked.verticalId,
-    vacancyId: locked.vacancyId,
-    candidateId: locked.candidateId,
-    applicationId: locked.id,
-  }) as const;
 
 const instantsOf = (slots: readonly OfferedSlot[]) =>
   slots.map(({ startsAt }) => new Date(startsAt));

@@ -19,7 +19,7 @@ import {
 } from '../repositories/interview-change';
 import type { LockedApplication } from '../repositories/application-transition';
 import { applyTransition } from './application-transition';
-import { recordInterviewWrite } from './shared/interview-events';
+import { recordInterviewWrite, subjectOf } from './shared/interview-events';
 
 export const loadInterview =
   (kind: (typeof INTERVIEW_KINDS)[number]) =>
@@ -92,7 +92,7 @@ async function writeChange(
 ) {
   const change = changeOf(current, body);
   const { timeChanged, linkChanged, durationChanged } = change;
-  if (!timeChanged && !linkChanged && !durationChanged && !current.request)
+  if (!timeChanged && !linkChanged && !durationChanged)
     throw new ValidationError([
       { path: 'body.scheduledAt', code: 'unchanged' },
     ]);
@@ -102,9 +102,10 @@ async function writeChange(
     meetUrl: change.meetUrl,
     durationMinutes: change.durationMinutes,
     newRevision: timeChanged || linkChanged,
+    keepStatus: !timeChanged && current.request !== null,
     now,
   });
-  if (current.request)
+  if (current.request && timeChanged)
     await closeRescheduleRequest(tx, {
       id: current.request.id,
       reason: 'TIME_CHANGED',
@@ -224,13 +225,8 @@ export const markInterviewNoShow = (
           now,
         });
         await appendEvent(tx, actor, {
+          ...subjectOf(locked),
           type: 'interview.reschedule_answered',
-          subjectType: 'application',
-          subjectId: locked.id,
-          verticalId: locked.verticalId,
-          vacancyId: locked.vacancyId,
-          candidateId: locked.candidateId,
-          applicationId: locked.id,
           payload: {
             interviewId: current.id,
             requestId: current.request.id,

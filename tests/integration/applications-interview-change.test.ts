@@ -29,6 +29,7 @@ import { getCandidateCard } from '../../server/services/candidate-card';
 import { recountStageCounts } from '../../server/repositories/vacancy-stage-count';
 import {
   addApplication,
+  addCandidate,
   addUser,
   addVacancy,
   addVertical,
@@ -158,7 +159,7 @@ const serviceContext = (
   args: Args,
   userId: string,
   role: RoleCode,
-  verticalId: string,
+  verticalId: string | null,
 ) => ({
   ...args.ctx,
   identity: {
@@ -468,6 +469,59 @@ describe('interview changes once released [PIPE-04, RESCH-04, RESCH-05]', () => 
     });
   });
 
+  it.each([
+    ['the link only', { meetUrl: OTHER_MEET }],
+    ['the duration only', { durationMinutes: 30 }],
+  ])(
+    'keeps a pending request and its state when %s changes [RESCH-05, D200-10]',
+    async (_, change) => {
+      await fixture.run(async (args) => {
+        const s = await scenario(args, 'TL_INTERVIEW');
+        await openRequest(args, s);
+        await succeed(args, s, 'interview-update', change);
+        const [row] = await current(args, s);
+        expect(row).toMatchObject({ status: 'RESCHEDULE_PENDING', ...change });
+        expect(row!.scheduledAt).toEqual(s.startsAt);
+        expect(await requestsOf(args, s.application.id)).toMatchObject([
+          { status: 'PENDING_RECRUITER', closedReason: null },
+        ]);
+        expect(
+          (await auditsOf(args, s.application.id)).map((a) => a.action),
+        ).toEqual(['application.interview_details_updated']);
+      });
+    },
+  );
+
+  it.each([
+    ['link', () => ({ meetUrl: MEET })],
+    ['duration', () => ({ durationMinutes: 45 })],
+    ['time', (s: Scenario) => ({ scheduledAt: s.startsAt.toISOString() })],
+  ])(
+    'refuses the same %s as unchanged while a request is pending and keeps the request',
+    async (_, same) => {
+      await fixture.run(async (args) => {
+        const s = await scenario(args, 'TL_INTERVIEW');
+        await openRequest(args, s);
+        const failure = await refused(
+          args,
+          s,
+          'interview-update',
+          same(s),
+          400,
+          'VALIDATION_FAILED',
+        );
+        expect(failure.errors).toEqual([
+          { path: 'body.scheduledAt', code: 'unchanged' },
+        ]);
+        expect((await current(args, s))[0]!.status).toBe('RESCHEDULE_PENDING');
+        expect(await requestsOf(args, s.application.id)).toMatchObject([
+          { status: 'PENDING_RECRUITER' },
+        ]);
+        await untouched(args, s);
+      });
+    },
+  );
+
   it('refuses a past time, an unchanged body, a started interview and a stale version', async () => {
     await fixture.run(async (args) => {
       const s = await scenario(args, 'TL_INTERVIEW');
@@ -701,6 +755,69 @@ describe('interview changes once released [PIPE-04, RESCH-04, RESCH-05]', () => 
       );
     });
   });
+
+  it.each(['RECRUITER', 'ADMIN'] as const)(
+    'leaves a no-show from before a transfer out of the count for %s',
+    async (role) => {
+      await fixture.run(async (args) => {
+        const s = await scenario(args, 'TL_INTERVIEW', { startsIn: -HOUR });
+        const former = await addVertical(args);
+        const head = await addUser(args, 'HEAD_RECRUITER', former);
+        const moved = await addCandidate(args, {
+          verticalId: former,
+          sourcerId: s.colleague.id,
+        });
+        const old = await addApplication(args, {
+          candidateId: moved,
+          vacancyId: await addVacancy(args, {
+            verticalId: former,
+            positionId: null,
+            createdBy: head.id,
+            status: 'CANCELLED',
+          }),
+          verticalId: former,
+          positionId: null,
+          ownerId: args.user.id,
+          sourcerId: s.colleague.id,
+          stage: 'WITHDRAWN',
+        });
+        await args.ctx.db.insert(schema.interview).values({
+          applicationId: old.id,
+          kind: 'TL_INTERVIEW',
+          status: 'NO_SHOW_CANDIDATE',
+          meetUrl: MEET,
+          scheduledAt: s.startsAt,
+          interviewerId: s.teamLead.id,
+          createdBy: args.user.id,
+        });
+        await args.ctx.db
+          .update(schema.candidate)
+          .set({ verticalId: s.verticalId })
+          .where(eq(schema.candidate.id, moved));
+        await args.ctx.db
+          .update(schema.application)
+          .set({ candidateId: moved })
+          .where(eq(schema.application.id, s.application.id));
+        const viewer =
+          role === 'ADMIN'
+            ? (await addUser(args, 'ADMIN', null, { aal: 'aal2' })).id
+            : args.user.id;
+        const card = await getCandidateCard(
+          serviceContext(
+            args,
+            viewer,
+            role,
+            role === 'ADMIN' ? null : s.verticalId,
+          ),
+          moved,
+        );
+        expect(
+          card.applications.find((item) => item.id === s.application.id)!
+            .candidateNoShows,
+        ).toBe(0);
+      });
+    },
+  );
 
   it('addresses a scheduled interview to the Team Lead on the stage change only [D93, ADR-025 §9]', async () => {
     await fixture.run(async (args) => {
