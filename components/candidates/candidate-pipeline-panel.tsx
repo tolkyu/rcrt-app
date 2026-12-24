@@ -465,9 +465,12 @@ const CANCELLABLE: readonly Application['stage'][] = [
   'WITHDRAWN',
 ];
 
-export function CandidatePipelinePanel(
-  props: Parameters<typeof PipelineActions>[0],
-) {
+export function CandidatePipelinePanel({
+  telegram,
+  ...props
+}: Parameters<typeof PipelineActions>[0] & {
+  telegram?: string | null | undefined;
+}) {
   const { application } = props;
   return (
     <>
@@ -475,7 +478,9 @@ export function CandidatePipelinePanel(
       {application.canManageInterview &&
         CANCELLABLE.includes(application.stage) && (
           <LazyPart initial={Notice} create={createNotice}>
-            {(Part) => <Part applicationId={application.id} />}
+            {(Part) => (
+              <Part applicationId={application.id} telegram={telegram} />
+            )}
           </LazyPart>
         )}
     </>

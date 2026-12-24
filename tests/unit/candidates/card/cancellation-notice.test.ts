@@ -8,13 +8,16 @@ import CandidateCancellationNotice from '@/components/candidates/candidate-cance
 import { candidatesClientMessages } from '@/lib/i18n/candidates-messages';
 import messages from '../../../../messages/uk.json' with { type: 'json' };
 
-const copy = messages.applications.pipeline.cancellation;
+const copy = {
+  ...messages.applications.pipeline.message,
+  title: messages.applications.pipeline.cancellation.title,
+};
 const APPLICATION = '00000000-0000-4000-8000-000000000011';
 const TEXT =
-  'Добрий день, Ігор! Співбесіду 20.11.2026 о 15:00 (за Києвом) скасовано.';
+  'Добрий день! Співбесіду 20.11.2026 о 15:00 (за Києвом) скасовано.';
 const fetchMock = vi.fn<typeof fetch>();
 
-const show = () =>
+const show = (telegram?: string) =>
   render(
     createElement(QueryClientProvider, {
       client: new QueryClient({
@@ -26,6 +29,7 @@ const show = () =>
         messages: candidatesClientMessages(messages),
         children: createElement(CandidateCancellationNotice, {
           applicationId: APPLICATION,
+          telegram,
         }),
       }),
     }),
@@ -57,6 +61,17 @@ describe('ready text after a cancellation [PIPE-05, D202]', () => {
     expect(String(fetchMock.mock.calls[0]![0])).toBe(
       `/api/v1/applications/${APPLICATION}/cancellation-text`,
     );
+  });
+
+  it('offers Telegram only when the card has the handle', async () => {
+    answer(TEXT);
+    show('@ihor_b');
+    const link = await screen.findByRole('link', { name: copy.openTelegram });
+    expect(link.getAttribute('href')).toBe('https://t.me/ihor_b');
+    cleanup();
+    show();
+    await screen.findByText(TEXT);
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('keeps the text when the clipboard refuses', async () => {

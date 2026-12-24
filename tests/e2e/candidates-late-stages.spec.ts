@@ -162,12 +162,10 @@ test.describe('Head Recruiter at the Team Lead interview [PIPE-05, PIPE-06]', ()
       ),
     ).toBeVisible();
     await expect(status(page).first()).toContainText(copy.status.pending);
-    await expect(notice(page)).toContainText(name.split(' ')[0]!);
-    await notice(page)
-      .getByRole('button', { name: copy.cancellation.copy })
-      .click();
+    await expect(notice(page)).toContainText('Добрий день! Співбесіду');
+    await notice(page).getByRole('button', { name: copy.message.copy }).click();
     await expect(notice(page).getByRole('status')).toHaveText(
-      copy.cancellation.copied,
+      copy.message.copied,
     );
     await checkAccessibility(page, info);
     await capture(
@@ -190,10 +188,10 @@ test.describe('Head Recruiter at the Team Lead interview [PIPE-05, PIPE-06]', ()
           }),
         );
       await notice(page)
-        .getByRole('button', { name: copy.cancellation.copy })
+        .getByRole('button', { name: copy.message.copy })
         .click();
       await expect(notice(page).getByRole('status')).toHaveText(
-        copy.cancellation[outcome],
+        copy.message[outcome],
       );
     };
     for (const [state, outcome] of [
