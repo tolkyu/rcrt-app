@@ -308,7 +308,7 @@
           "candidateNoShows": {
             "type": "integer",
             "minimum": 0,
-            "description": "How many Team Lead interviews the candidate did not come to, over all applications. Present only at `TL_INTERVIEW` for a caller who may manage the interview."
+            "description": "How many Team Lead interviews the candidate did not come to, over all applications in the vertical of this application. Present only at `TL_INTERVIEW` for a caller who may manage the interview."
           },
           "overdue": {
             "type": "boolean",
@@ -1368,7 +1368,7 @@
           "candidateNoShows": {
             "type": "integer",
             "minimum": 0,
-            "description": "How many Team Lead interviews the candidate did not come to, over all applications. Present only at `TL_INTERVIEW` for a caller who may manage the interview."
+            "description": "How many Team Lead interviews the candidate did not come to, over all applications in the vertical of this application. Present only at `TL_INTERVIEW` for a caller who may manage the interview."
           },
           "overdue": {
             "type": "boolean",
