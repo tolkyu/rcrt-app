@@ -86,6 +86,7 @@ Order G0–G6 of ADR-021, `expectedVersion`, every success bumps `version`. `sta
 
 - A request cannot be withdrawn. While pending, the old time stays valid; an unanswered request survives that time.
 - «Потрібно перепризначити» = latest non-cancelled TL interview is `NO_SHOW_*`. Second candidate no-show proposes rejection with `CANDIDATE_UNRESPONSIVE`; nothing closes by itself.
+- The candidate no-show count is per candidate within the vertical of the application, for every caller, Admin included (a transferred candidate keeps the old no-shows out, D146). It can include a colleague's application in the same vertical.
 - RESCH-03: TL requests are counted per application; from the second (per application), write `interview.reschedule_escalated` with Head Recruiter addressees.
 
 ### 3.3 Vacancy status
