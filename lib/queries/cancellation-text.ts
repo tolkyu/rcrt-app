@@ -14,7 +14,7 @@ export const cancellationTextQuery = (applicationId: string) =>
         `/applications/${encodeURIComponent(applicationId)}/cancellation-text`,
         {
           schema: async () =>
-            (await import('@/lib/schemas/candidate-email'))
+            (await import('@/lib/schemas/cancellation-text'))
               .cancellationTextSchema,
           signal,
           background: true,
