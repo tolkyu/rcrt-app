@@ -26,8 +26,7 @@ import {
 import type { ApplicationDto } from '@/lib/schemas/application';
 import { queryKeys } from '@/lib/query-keys';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
-import { toast } from '@/lib/toast';
-import { useInterviewWhen } from './interview-action';
+import { useInterviewTimeSet } from './interview-time-set';
 
 const durationOf = (value: string) => {
   const minutes = Number(value);
@@ -50,7 +49,7 @@ export default function ScheduleInterviewDialog({
 }: PipelineDialogProps & { change?: boolean }) {
   const t = useTranslations('applications.pipeline');
   const stages = useTranslations('candidates.stages');
-  const when = useInterviewWhen();
+  const timeSet = useInterviewTimeSet();
   const client = useQueryClient();
   const timeId = useId();
   const durationId = useId();
@@ -103,7 +102,6 @@ export default function ScheduleInterviewDialog({
           ),
         },
     );
-    toast.success(t('status.interviewAt', { at: when(at) }));
   };
   const { pending, failure, submit } = usePipelineAction({
     kind: change ? 'changeTime' : 'schedule',
@@ -114,8 +112,14 @@ export default function ScheduleInterviewDialog({
     retire,
     onDone: (result) => {
       onDone();
-      if (change) toast.success(t('interview.timeChanged'));
-      else if (iso !== null) showPlanned(result, iso);
+      if (iso === null || minutes === null) return;
+      if (!change) showPlanned(result, iso);
+      timeSet(change ? 'changed' : 'scheduled', {
+        applicationId: application.id,
+        scheduledAt: iso,
+        durationMinutes: minutes,
+        meetUrl: meetUrl.trim(),
+      });
     },
   });
   const past =

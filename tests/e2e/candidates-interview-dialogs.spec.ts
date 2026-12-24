@@ -245,7 +245,9 @@ test.describe('recruiter owner after the start [PIPE-07, PIPE-09, RESCH-05]', ()
     await pickMenuItem(page, copy.interview.changeScreening);
     const confirm = confirmIn(page, copy.interview.changeScreening);
     await expect(confirm).toHaveAttribute('aria-disabled', 'true');
-    await fieldIn(page, copy.start.meetUrl).fill(MEET);
+    await fieldIn(page, copy.start.meetUrl).fill(
+      'https://meet.google.com/xyz-abcd-efg',
+    );
     await checkAccessibility(page, info);
     await confirm.click();
     await expect(dialogOf(page)).toBeHidden();

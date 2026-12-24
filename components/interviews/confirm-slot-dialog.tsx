@@ -10,8 +10,8 @@ import type { PipelineDialogProps } from '@/components/applications/pipeline-dia
 import { PipelineError } from '@/components/applications/pipeline-error';
 import { PipelineFormDialog } from '@/components/applications/pipeline-form-dialog';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { toast } from '@/lib/toast';
 import { SLOT_AT, useInterviewAction } from './interview-action';
+import { useInterviewTimeSet } from './interview-time-set';
 
 export default function ConfirmSlotDialog({
   kind,
@@ -29,9 +29,16 @@ export default function ConfirmSlotDialog({
   const [chosen, setChosen] = useState<string | null>(null);
   const [meetUrl, setMeetUrl] = useState(storedLink);
   const [now, setNow] = useState(() => Date.now());
+  const timeSet = useInterviewTimeSet();
   const { pending, failure, submit } = useInterviewAction(kind, props, () => {
     onDone();
-    toast.success(t('interview.timeChanged'));
+    if (index === null) return;
+    timeSet('changed', {
+      applicationId: application.id,
+      scheduledAt: slots[index]!,
+      durationMinutes: application.interview!.durationMinutes,
+      meetUrl: meetUrl.trim(),
+    });
   });
   const past = (iso: string) => Date.parse(iso) <= now;
   const index = chosen === null ? null : Number(chosen);
