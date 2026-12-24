@@ -29,6 +29,7 @@ import {
 import { vacancyPolicy } from '../../../server/domain/pipeline/vacancy-policy';
 import {
   releasedActions,
+  releasedBlocked,
   releasedPlan,
   releasedTransitionFor,
 } from '../../../server/services/shared/pipeline-release';
@@ -180,14 +181,8 @@ describe('required interview state', () => {
     ['COMPLETED', 'CANCELLED', 'NO_SHOW_CANDIDATE', 'NO_SHOW_TL'] as const
   ).map((status) => interview({ status }));
 
-  it('records a result only for a held interview without an open request', () => {
-    for (const facts of [
-      none,
-      screening,
-      pendingRecruiter,
-      pendingLead,
-      ...closed,
-    ])
+  it('records a result only for a held interview', () => {
+    for (const facts of [none, screening, ...closed])
       for (const action of [
         'TL_INTERVIEW_PASS',
         'TL_INTERVIEW_REJECT',
@@ -196,6 +191,41 @@ describe('required interview state', () => {
           'INTERVIEW_NOT_HELD',
         );
   });
+
+  it.each([
+    ['TL_INTERVIEW_PASS', 'CLOSED', ['OPEN']],
+    [
+      'TL_INTERVIEW_REJECT',
+      'CLOSED',
+      ['OPEN', 'ON_HOLD', 'FILLED', 'CANCELLED'],
+    ],
+    ['MARK_NO_SHOW', 'NO_SHOW', ['OPEN', 'ON_HOLD', 'FILLED', 'CANCELLED']],
+  ] as const)(
+    '%s closes an open request as %s, only after the start [D202-7]',
+    (action, closesRequest, allowed) => {
+      for (const facts of [pendingRecruiter, pendingLead])
+        for (const vacancyStatus of [
+          'OPEN',
+          'ON_HOLD',
+          'FILLED',
+          'CANCELLED',
+        ] as const) {
+          const current = state('TL_INTERVIEW', {
+            vacancyStatus,
+            interview: facts,
+          });
+          const result = plan(current, action, context(after));
+          expect(result.ok).toBe(
+            (allowed as readonly string[]).includes(vacancyStatus),
+          );
+          if (result.ok) expect(result.closesRequest).toBe(closesRequest);
+          expect(plan(current, action, context(before)).ok).toBe(false);
+        }
+      expect(
+        plan(state('TL_INTERVIEW'), action, context(after)),
+      ).not.toHaveProperty('closesRequest');
+    },
+  );
 
   it('changes the screening call only while it is scheduled, past time allowed', () => {
     const patch = { interview: screening };
@@ -436,7 +466,7 @@ describe('vacancy status [PIPE-10, D200]', () => {
 
   it.each([
     ['POLYGRAPH', 'VACANCY_NOT_OPEN'],
-    ['SUBMITTED_TO_TL', 'OK'],
+    ['SUBMITTED_TO_TL', 'VACANCY_NOT_OPEN'],
   ] as const)('move back from %s on a cancelled vacancy: %s', (stage, code) => {
     expect(
       outcome(
@@ -454,6 +484,30 @@ describe('vacancy status [PIPE-10, D200]', () => {
       'VACANCY_NOT_OPEN',
     );
   });
+});
+
+describe('blocked move back on a cancelled vacancy [D202-1]', () => {
+  const cancelled = (stage: Stage) =>
+    state(stage, { vacancyStatus: 'CANCELLED' });
+
+  it('gives the closed-vacancy reason only to a holder of the permission', () => {
+    expect(
+      releasedBlocked(cancelled('SUBMITTED_TO_TL'), context()),
+    ).toContainEqual({ action: 'MOVE_BACK', reason: 'VACANCY_CLOSED' });
+    expect(
+      releasedBlocked(cancelled('SUBMITTED_TO_TL'), {
+        ...context(),
+        permissions: new Set(),
+      }).map(({ action }) => action),
+    ).not.toContain('MOVE_BACK');
+  });
+
+  it.each(['TL_INTERVIEW', 'POLYGRAPH'] as const)(
+    'stays silent at %s until it is released',
+    (stage) => {
+      expect(releasedBlocked(cancelled(stage), context())).toEqual([]);
+    },
+  );
 });
 
 describe('undo per closed stage [PIPE-07]', () => {

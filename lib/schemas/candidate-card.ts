@@ -9,6 +9,11 @@ import {
   UNDO_WINDOWS,
 } from '../application-actions';
 import {
+  CANDIDATE_EMAIL_TYPES,
+  INTERVIEW_KINDS,
+  INTERVIEW_RESULTS,
+} from '../interview-options';
+import {
   BARE_HISTORY_TYPES,
   CANDIDATE_HISTORY_PAGE_SIZE,
   HISTORY_FILTERS,
@@ -290,8 +295,35 @@ export const candidateHistoryEventSchema = z
     }),
     z.object({
       ...eventBase,
-      type: z.enum(['interview.scheduled', 'interview.completed']),
+      type: z.literal('interview.scheduled'),
+      data: z
+        .object({
+          kind: z.enum(INTERVIEW_KINDS),
+          scheduledAt: z.iso.datetime().optional(),
+        })
+        .optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.literal('interview.completed'),
       data: z.object({ kind: z.literal('SCREENING') }).optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.literal('interview.result_recorded'),
+      data: z
+        .object({ result: z.enum(INTERVIEW_RESULTS), onBehalf: z.boolean() })
+        .optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.literal('interview.no_show'),
+      data: z.object({ who: z.enum(['CANDIDATE', 'TL']) }).optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.literal('candidate_email.sent'),
+      data: z.object({ type: z.enum(CANDIDATE_EMAIL_TYPES) }).optional(),
     }),
     z.object({
       ...eventBase,

@@ -137,6 +137,7 @@ function responseSchema(
   status: number,
 ): unknown {
   const content = operation.responses[String(status)]?.content;
+  if (content?.['text/calendar']) return null;
   const media =
     content?.['application/json'] ?? content?.['application/problem+json'];
   if (!media)
@@ -153,7 +154,9 @@ function assertions(c: ApiCase, schema: unknown): string[] {
   const lines = [
     `pm.test('status ${c.status}', () => pm.response.to.have.status(${c.status}));`,
     `pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));`,
-    `pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema(${JSON.stringify(schema)}));`,
+    schema === null
+      ? `pm.test('calendar file', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('text/calendar'));`
+      : `pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema(${JSON.stringify(schema)}));`,
   ];
   if (c.code === undefined) return lines;
   const problem = { type: problemType(c.code), status: c.status, code: c.code };

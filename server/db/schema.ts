@@ -30,6 +30,7 @@ import {
   DELIVERY_ATTEMPTS_MAX,
   DELIVERY_RECIPIENT_KINDS,
   DELIVERY_STATUSES,
+  type DeliveryParams,
   INTERVIEW_DURATION_DEFAULT,
   INTERVIEW_DURATION_MAX,
   INTERVIEW_DURATION_MIN,
@@ -1549,10 +1550,7 @@ export const notificationDelivery = app
         .notNull()
         .references(() => application.id, { onDelete: 'restrict' }),
       revision: integer('revision').notNull(),
-      params: jsonb('params')
-        .$type<Readonly<Record<string, string>>>()
-        .notNull()
-        .default({}),
+      params: jsonb('params').$type<DeliveryParams>().notNull().default({}),
       status: text('status', { enum: DELIVERY_STATUSES })
         .notNull()
         .default('PENDING'),

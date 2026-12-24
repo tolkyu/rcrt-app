@@ -1,6 +1,7 @@
 import {
   DELIVERY_ATTEMPTS_MAX,
   type CandidateEmailType,
+  type DeliveryParams,
   type INTERVIEW_KINDS,
   type INTERVIEW_STATUSES,
 } from '../../../lib/interview-options';
@@ -24,26 +25,58 @@ export function reminderTimes(startsAt: Date, now: Date) {
   })).filter(({ dueAt }) => dueAt.getTime() > now.getTime());
 }
 
+export function firstDueAt(
+  type: CandidateEmailType,
+  createdAt: Date,
+  startsAt: Date,
+): Date {
+  const reminder = REMINDERS.find((item) => item.type === type);
+  return reminder ? new Date(startsAt.getTime() - reminder.leadMs) : createdAt;
+}
+
+export type ImmediateEmailType = Exclude<
+  CandidateEmailType,
+  'TL_REMINDER_24H' | 'TL_REMINDER_1H'
+>;
+
 export function inviteType(input: {
   readonly kind: (typeof INTERVIEW_KINDS)[number];
   readonly invitedBefore: boolean;
-  readonly timeOrLinkChanged: boolean;
+  readonly timeChanged: boolean;
+  readonly linkChanged: boolean;
   readonly startsAt: Date;
   readonly meetUrl: string | null;
   readonly now: Date;
-}): CandidateEmailType | null {
+}): ImmediateEmailType | null {
   if (!input.meetUrl || input.startsAt.getTime() <= input.now.getTime())
     return null;
   const screening = input.kind === 'SCREENING';
   if (!input.invitedBefore) return screening ? 'SCREENING_INVITE' : 'TL_INVITE';
-  if (!input.timeOrLinkChanged) return null;
-  return screening ? 'SCREENING_CHANGED' : 'TL_CHANGED';
+  if (input.timeChanged) return screening ? 'SCREENING_CHANGED' : 'TL_CHANGED';
+  if (!input.linkChanged) return null;
+  return screening ? 'SCREENING_LINK_CHANGED' : 'TL_LINK_CHANGED';
+}
+
+export function sinceLastLetter(
+  last: (DeliveryParams & { readonly revision: number }) | null,
+  current: { readonly startsAt: Date; readonly revision: number },
+) {
+  const sentFor = last?.startsAt;
+  if (!last || sentFor === undefined)
+    return { invitedBefore: false, timeChanged: false, linkChanged: false };
+  const timeChanged = Date.parse(sentFor) !== current.startsAt.getTime();
+  return {
+    invitedBefore: true,
+    timeChanged,
+    linkChanged: !timeChanged && last.revision !== current.revision,
+  };
 }
 
 export type NotSendable =
   | 'NOT_CONFIGURED'
   | 'NO_EMAIL'
   | 'NO_CONSENT'
+  | 'RECRUITER_INACTIVE'
   | 'VACANCY_ON_HOLD'
   | 'VACANCY_NOT_OPEN'
   | 'STALE'
@@ -60,6 +93,7 @@ export interface SendFacts {
     readonly startsAt: Date;
   };
   readonly applicationActive: boolean;
+  readonly recruiterActive: boolean;
   readonly vacancy: {
     readonly status: VacancyStatus;
     readonly deleted: boolean;
@@ -88,7 +122,8 @@ function refusalOf(facts: SendFacts, now: Date): NotSendable | null {
       : 'VACANCY_NOT_OPEN';
   if (!facts.configured) return 'NOT_CONFIGURED';
   if (!candidate.hasEmail) return 'NO_EMAIL';
-  return candidate.hasConsent ? null : 'NO_CONSENT';
+  if (!candidate.hasConsent) return 'NO_CONSENT';
+  return facts.recruiterActive ? null : 'RECRUITER_INACTIVE';
 }
 
 export function sendDecision(

@@ -8,7 +8,6 @@ import type { CandidateCardApplication } from '../../lib/schemas/candidate-card'
 import { readsScreening } from '../authz/application-screening';
 import type { RequestContext } from '../context/request-context';
 import {
-  blockedActions,
   type ApplicationState,
   type MachineContext,
 } from '../domain/pipeline/machine';
@@ -16,7 +15,7 @@ import type { PipelinePermission } from '../domain/pipeline/transitions';
 import { logger } from '../observability/logger';
 import type { CardApplicationRow } from '../repositories/candidate-card-application';
 import { UNDO_POLICY } from './application-transition';
-import { releasedActions } from './shared/pipeline-release';
+import { releasedActions, releasedBlocked } from './shared/pipeline-release';
 
 type Pipeline = Pick<
   CandidateCardApplication,
@@ -155,7 +154,7 @@ export function presentPipeline(
       app.tlRemindOn !== null &&
       app.tlRemindOn <= kyivDate(ctx.clock.now()),
     actions,
-    blocked: [...blockedActions(state, machine)],
+    blocked: releasedBlocked(state, machine),
     teamLeadName: app.teamLeadName,
     verticalId: app.verticalId,
     ...(app.screeningAt === null ? {} : { screeningAt: app.screeningAt }),

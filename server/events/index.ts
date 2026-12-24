@@ -4,6 +4,11 @@ import {
   CANDIDATE_EDIT_FIELDS,
   CANDIDATE_SOURCE_CHANNELS,
 } from '../../lib/candidate-options';
+import {
+  CANDIDATE_EMAIL_TYPES,
+  INTERVIEW_KINDS,
+  INTERVIEW_RESULTS,
+} from '../../lib/interview-options';
 import { USER_PROFILE_FIELDS } from '../../lib/user-constants';
 import {
   VACANCY_PRIORITIES,
@@ -61,14 +66,60 @@ export const STAGE_CHANGE_VIA = [
   'TL_DECLINE',
   'MOVE_BACK',
   'UNDO_REJECT',
+  'SCHEDULE_TL_INTERVIEW',
+  'TL_INTERVIEW_PASS',
+  'TL_INTERVIEW_REJECT',
 ] as const;
 
 const screeningInterview = z
   .object({ kind: z.literal('SCREENING'), interviewId: id })
   .strict();
 
+const instant = z.iso.datetime();
+const interviewRef = z.object({ interviewId: id });
+const rescheduleRef = interviewRef.extend({ requestId: id });
+const candidateEmail = interviewRef
+  .extend({ type: z.enum(CANDIDATE_EMAIL_TYPES) })
+  .strict();
+
 const PIPELINE_EVENT_PAYLOADS = {
-  'interview.scheduled': screeningInterview,
+  'interview.scheduled': z.union([
+    screeningInterview,
+    z
+      .object({
+        kind: z.literal('TL_INTERVIEW'),
+        interviewId: id,
+        scheduledAt: instant,
+      })
+      .strict(),
+  ]),
+  'interview.updated': interviewRef
+    .extend({
+      kind: z.enum(INTERVIEW_KINDS),
+      previousAt: instant,
+      scheduledAt: instant,
+      linkChanged: z.boolean(),
+      durationMinutes: z.number().int().positive().nullable(),
+    })
+    .strict(),
+  'interview.result_recorded': interviewRef
+    .extend({ result: z.enum(INTERVIEW_RESULTS), onBehalf: z.boolean() })
+    .strict(),
+  'interview.reschedule_requested': rescheduleRef
+    .extend({ slots: z.array(instant).min(1).max(3) })
+    .strict(),
+  'interview.reschedule_answered': rescheduleRef
+    .extend({ outcome: z.enum(['CONFIRMED', 'COUNTERED']) })
+    .strict(),
+  'interview.reschedule_escalated': rescheduleRef
+    .extend({ recipientUserIds: z.array(id).max(500) })
+    .strict(),
+  'interview.no_show': interviewRef
+    .extend({ who: z.enum(['CANDIDATE', 'TL']) })
+    .strict(),
+  'candidate_email.sent': candidateEmail,
+  'candidate_email.failed': candidateEmail,
+  'candidate_email.sent_manually': candidateEmail,
   'interview.completed': screeningInterview,
   'application.tl_accepted': z
     .object({ onBehalf: z.boolean(), ...addressed })

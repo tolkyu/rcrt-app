@@ -26,6 +26,7 @@
     "test:e2e": "playwright test --project=e2e-desktop --project=e2e-mobile --project=e2e-admin-desktop --project=e2e-admin-mobile --project=e2e-request-desktop --project=e2e-request-mobile",
     "test:e2e:dev-ui": "playwright test -c playwright.dev-ui.config.ts",
     "test:screens": "playwright test --project=screens-* && node scripts/screenshot-gallery.mjs",
+    "cron:schedule": "tsx scripts/cron-schedule.ts",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:status": "supabase status",

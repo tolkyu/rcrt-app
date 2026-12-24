@@ -288,6 +288,15 @@ describe('dropVerdict', () => {
       'back',
     ],
     [
+      'SUBMITTED to IN_WORK, vacancy cancelled',
+      card({
+        stage: 'SUBMITTED_TO_TL',
+        blocked: [{ action: 'MOVE_BACK', reason: 'VACANCY_CLOSED' }],
+      }),
+      'IN_WORK',
+      'VACANCY_CLOSED',
+    ],
+    [
       'SUBMITTED to the next stage is not built',
       card({ stage: 'SUBMITTED_TO_TL', actions: [back] }),
       'TL_INTERVIEW',

@@ -27,12 +27,12 @@ describe('GET /api/cron/handover-finalize [PIPE-07, ADR-004]', () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  it('is never cached, has a time limit and runs every 5 minutes', () => {
+  it('is never cached, has a time limit and a daily backstop', () => {
     expect(dynamic).toBe('force-dynamic');
     expect(maxDuration).toBe(60);
     expect(crons.crons).toContainEqual({
       path: '/api/cron/handover-finalize',
-      schedule: '*/5 * * * *',
+      schedule: '20 3 * * *',
     });
   });
 

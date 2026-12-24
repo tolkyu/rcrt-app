@@ -1,5 +1,6 @@
 import { createTranslator } from 'use-intl/core';
 import type { CandidateEmailType } from '@/lib/interview-options';
+import { LINE_BREAKING_CHARS } from '@/lib/visible-text';
 import messages from '@/messages/uk.json';
 import { candidateCalendar, type CalendarEvent } from '../calendar/ics';
 import { escapeHtml } from './templates';
@@ -34,10 +35,20 @@ const LETTERS = {
     body: 'body.changed',
     calendar: false,
   },
+  SCREENING_LINK_CHANGED: {
+    subject: 'subject.screeningLinkChanged',
+    body: 'body.screeningLinkChanged',
+    calendar: false,
+  },
   TL_INVITE: interviewInvite,
   TL_CHANGED: {
     subject: 'subject.interviewChanged',
     body: 'body.changed',
+    calendar: true,
+  },
+  TL_LINK_CHANGED: {
+    subject: 'subject.interviewLinkChanged',
+    body: 'body.interviewLinkChanged',
     calendar: true,
   },
   TL_REMINDER_24H: reminder,
@@ -51,8 +62,8 @@ export interface LetterFacts {
   readonly meetUrl: string;
 }
 
-const oneLine = (value: string) =>
-  value.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim();
+const lineBreaks = new RegExp(`[${LINE_BREAKING_CHARS}]+`, 'gu');
+const oneLine = (value: string) => value.replace(lineBreaks, ' ').trim();
 
 export function candidateLetterText(
   type: CandidateEmailType,
@@ -66,6 +77,13 @@ export function candidateLetterText(
   });
 }
 
+export function candidateLetterSubject(
+  type: CandidateEmailType,
+  company: string,
+): string {
+  return t(LETTERS[type].subject, { company });
+}
+
 export function cancellationText(
   facts: Pick<LetterFacts, 'candidateName' | 'startsAt'>,
 ): string {
@@ -77,10 +95,10 @@ export function cancellationText(
 
 function html(body: string, meetUrl: string): string {
   const url = escapeHtml(meetUrl);
-  const linked = escapeHtml(body).replaceAll(
-    url,
-    `<a href="${url}">${url}</a>`,
-  );
+  const escaped = escapeHtml(body);
+  const linked = url
+    ? escaped.replaceAll(url, `<a href="${url}">${url}</a>`)
+    : escaped;
   return `<!doctype html><html lang="uk"><body style="font-family:Inter,Arial,sans-serif;color:#0F172A;line-height:1.5"><p>${linked}</p></body></html>`;
 }
 
@@ -103,14 +121,14 @@ export function candidateLetter(
     to: input.to,
     replyTo: input.replyTo,
     from: { email: input.sender.from, name: t('senderName', { company }) },
-    subject: t(letter.subject, { company }),
+    subject: candidateLetterSubject(input.type, company),
     html: html(body, input.meetUrl),
     text: body,
     attachments: letter.calendar
       ? [
           {
             filename: 'interview.ics',
-            contentType: 'text/calendar; charset=utf-8; method=PUBLISH',
+            contentType: 'text/calendar; charset=utf-8',
             content: Buffer.from(
               candidateCalendar({ ...input, companyName: company }),
             ).toString('base64'),

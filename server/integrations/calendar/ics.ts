@@ -1,4 +1,5 @@
 import { createTranslator } from 'use-intl/core';
+import { LINE_BREAKING_CHARS } from '@/lib/visible-text';
 import messages from '@/messages/uk.json';
 
 const t = createTranslator({
@@ -27,7 +28,7 @@ const utc = (at: Date) =>
     .replace(/\.\d{3}Z$/, 'Z')
     .replace(/[-:]/g, '');
 
-const controls = /[\p{Cc}\p{Zl}\p{Zp}]/gu;
+const controls = new RegExp(`[${LINE_BREAKING_CHARS}]`, 'gu');
 
 const text = (value: string) =>
   value
@@ -51,8 +52,12 @@ function fold(line: string): string {
   return folded;
 }
 
-function calendar(summary: string, event: CalendarEvent): string {
-  const meet = event.meetUrl.replace(controls, '');
+type StaffEvent = Omit<CalendarEvent, 'meetUrl'> & {
+  readonly meetUrl: string | null;
+};
+
+function calendar(summary: string, event: StaffEvent): string {
+  const meet = event.meetUrl?.replace(controls, '');
   const end = new Date(
     event.startsAt.getTime() + event.durationMinutes * MINUTE,
   );
@@ -61,7 +66,6 @@ function calendar(summary: string, event: CalendarEvent): string {
     'VERSION:2.0',
     'PRODID:-//Hiring//Interview//UK',
     'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
     'BEGIN:VEVENT',
     `UID:${text(event.interviewId)}`,
     `SEQUENCE:${event.revision}`,
@@ -69,8 +73,7 @@ function calendar(summary: string, event: CalendarEvent): string {
     `DTSTART:${utc(event.startsAt)}`,
     `DTEND:${utc(end)}`,
     `SUMMARY:${text(summary)}`,
-    `LOCATION:${text(meet)}`,
-    `URL:${meet}`,
+    ...(meet ? [`LOCATION:${text(meet)}`, `URL:${meet}`] : []),
     'END:VEVENT',
     'END:VCALENDAR',
   ]
@@ -85,7 +88,7 @@ export function candidateCalendar(
 }
 
 export function staffCalendar(
-  event: CalendarEvent & {
+  event: StaffEvent & {
     readonly candidateName: string;
     readonly vacancyTitle: string;
   },

@@ -23,6 +23,7 @@ import type {
   INTERVIEW_KINDS,
   INTERVIEW_STATUSES,
   PENDING_RESCHEDULE_STATUSES,
+  RESCHEDULE_CLOSED_REASONS,
 } from '../../../lib/interview-options';
 
 export interface InterviewFacts {
@@ -135,8 +136,22 @@ export interface AvailableAction {
   readonly undo: Extract<UndoDecision, { ok: true }> | null;
 }
 
+type ClosingReason = Extract<
+  (typeof RESCHEDULE_CLOSED_REASONS)[number],
+  'CLOSED' | 'NO_SHOW'
+>;
+
+const CLOSES_REQUEST: Partial<Record<PipelineAction, ClosingReason>> = {
+  TL_INTERVIEW_PASS: 'CLOSED',
+  TL_INTERVIEW_REJECT: 'CLOSED',
+  MARK_NO_SHOW: 'NO_SHOW',
+};
+
 export type TransitionPlan =
-  | ({ readonly ok: true } & AvailableAction)
+  | ({
+      readonly ok: true;
+      readonly closesRequest?: ClosingReason;
+    } & AvailableAction)
   | { readonly ok: false; readonly code: TransitionRefusal };
 
 export function isOnBehalf(
@@ -210,12 +225,7 @@ function vacancyRefusal(
     (!policy.changeInterview || state.vacancyDeleted)
   )
     return 'VACANCY_NOT_OPEN';
-  if (
-    action === 'MOVE_BACK' &&
-    state.stage !== 'SUBMITTED_TO_TL' &&
-    !policy.moveBack
-  )
-    return 'VACANCY_NOT_OPEN';
+  if (action === 'MOVE_BACK' && !policy.moveBack) return 'VACANCY_NOT_OPEN';
   return null;
 }
 
@@ -284,8 +294,8 @@ function stageRefusal(
   if (action === 'TL_INTERVIEW_PASS' || action === 'TL_INTERVIEW_REJECT') {
     const held =
       state.interview?.kind === 'TL_INTERVIEW' &&
-      state.interview.status === 'SCHEDULED' &&
-      state.interview.pending === null &&
+      (state.interview.status === 'SCHEDULED' ||
+        state.interview.status === 'RESCHEDULE_PENDING') &&
       state.interview.scheduledAt.getTime() <= now.getTime();
     if (!held) return 'INTERVIEW_NOT_HELD';
   }
@@ -357,8 +367,12 @@ function evaluate(
   }
   if (row.to === 'CLOSED_FROM_STAGE')
     return { ok: false, code: 'INVALID_TRANSITION' };
+  const closesRequest = state.interview?.pending
+    ? CLOSES_REQUEST[action]
+    : undefined;
   return {
     ok: true,
+    ...(closesRequest && { closesRequest }),
     action,
     to: (state.stage && row.toFrom?.[state.stage]) || row.to,
     onBehalf:
