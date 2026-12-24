@@ -308,35 +308,66 @@ function PipelineActions({
       )}
     </LazyPart>
   );
-  if (application.stage === 'TL_INTERVIEW' || application.stage === 'POLYGRAPH')
+  const panelProps = {
+    role: 'group',
+    'data-pipeline-status': '',
+    tabIndex: -1,
+    className: cn(
+      PANEL,
+      'focus-visible:ring-ring outline-none focus-visible:ring-2',
+    ),
+  } as const;
+  if (
+    application.stage === 'TL_INTERVIEW' ||
+    application.stage === 'POLYGRAPH'
+  ) {
+    const lined =
+      application.stage === 'POLYGRAPH' || Boolean(application.interviewAt);
+    if (
+      !lined &&
+      !screening &&
+      !blocked &&
+      !moveBackLabel &&
+      !canReject &&
+      !canWithdraw
+    )
+      return null;
     return (
-      <LazyPart initial={Late} create={createLate}>
-        {(Part) => (
-          <Part
-            application={application}
-            screening={screening}
-            blocked={blocked}
-            menu={
-              moveBackLabel && (
-                <LazyPart initial={Menu} create={createMenu}>
-                  {(MenuPart) => (
-                    <MenuPart
-                      desktop={['moveBack']}
-                      phone={['moveBack']}
-                      label={t('actions.more')}
-                      title={t('actions.moreTitle')}
-                      moveBackLabel={moveBackLabel}
-                      onSelect={select}
-                    />
-                  )}
-                </LazyPart>
-              )
-            }
-            onClose={onClose}
-          />
-        )}
-      </LazyPart>
+      <div {...panelProps} aria-labelledby={lined ? statusId : undefined}>
+        <LazyPart
+          initial={Late}
+          create={createLate}
+          fallback={<span aria-hidden="true" className="block h-24" />}
+        >
+          {(Part) => (
+            <Part
+              application={application}
+              statusId={statusId}
+              screening={screening}
+              blocked={blocked}
+              menu={
+                moveBackLabel && (
+                  <LazyPart initial={Menu} create={createMenu}>
+                    {(MenuPart) => (
+                      <MenuPart
+                        desktop={['moveBack']}
+                        phone={['moveBack']}
+                        label={t('actions.more')}
+                        title={t('actions.moreTitle')}
+                        moveBackLabel={moveBackLabel}
+                        onSelect={select}
+                      />
+                    )}
+                  </LazyPart>
+                )
+              }
+              onClose={onClose}
+            />
+          )}
+        </LazyPart>
+      </div>
     );
+  }
   if (!PIPELINE_STAGES.includes(application.stage) && !undoPanel)
     return (
       <>
@@ -354,16 +385,7 @@ function PipelineActions({
       </>
     );
   return (
-    <div
-      role="group"
-      data-pipeline-status=""
-      tabIndex={-1}
-      aria-labelledby={statusId}
-      className={cn(
-        PANEL,
-        'focus-visible:ring-ring outline-none focus-visible:ring-2',
-      )}
-    >
+    <div {...panelProps} aria-labelledby={statusId}>
       <Status
         id={statusId}
         application={application}

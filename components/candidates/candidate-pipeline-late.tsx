@@ -2,7 +2,7 @@
 
 import { UserCheck } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { CloseKind } from '@/lib/candidate-close';
 import { DATE_ONLY, DAY_MONTH_TIME } from '@/lib/format';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
@@ -10,12 +10,14 @@ import { CandidateCloseActions } from './candidate-close-actions';
 
 export default function CandidatePipelineLate({
   application,
+  statusId,
   screening,
   blocked,
   menu,
   onClose,
 }: {
   application: CandidateCard['applications'][number];
+  statusId: string;
   screening: ReactNode;
   blocked: ReactNode;
   menu: ReactNode;
@@ -23,7 +25,6 @@ export default function CandidatePipelineLate({
 }) {
   const t = useTranslations('applications.pipeline.status');
   const format = useFormatter();
-  const statusId = useId();
   const passed = application.stage === 'POLYGRAPH';
   const { canReject, canWithdraw, interviewAt, interview } = application;
   const completedAt = passed ? interview?.completedAt : null;
@@ -39,16 +40,8 @@ export default function CandidatePipelineLate({
           at: format.dateTime(new Date(interviewAt), DAY_MONTH_TIME),
         })
       : null;
-  if (!line && !screening && !blocked && !menu && !canReject && !canWithdraw)
-    return null;
   return (
-    <div
-      role="group"
-      data-pipeline-status=""
-      tabIndex={-1}
-      aria-labelledby={line ? statusId : undefined}
-      className="border-border bg-surface focus-visible:ring-ring flex flex-col gap-3 rounded-xl border p-4 outline-none focus-visible:ring-2"
-    >
+    <>
       {line && (
         <p
           id={statusId}
@@ -74,6 +67,6 @@ export default function CandidatePipelineLate({
         />
         {menu}
       </div>
-    </div>
+    </>
   );
 }

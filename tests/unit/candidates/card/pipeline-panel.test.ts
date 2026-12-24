@@ -690,6 +690,50 @@ describe('Team Lead interview [PIPE-08]', () => {
   });
 });
 
+describe('focus across the stage change [UX 7]', () => {
+  it('keeps the focused panel when the interview is scheduled', async () => {
+    const client = new QueryClient();
+    const tree = (value: ReturnType<typeof application>) =>
+      createElement(QueryClientProvider, {
+        client,
+        children: createElement(NextIntlClientProvider, {
+          locale: 'uk',
+          timeZone: 'Europe/Kyiv',
+          messages: candidatesClientMessages(messages),
+          children: createElement(CandidatePipelinePanel, {
+            candidateId: 'abcdefab-abcd-4abc-8abc-abcdefabcdef',
+            application: value,
+            grants: [],
+            onPipeline,
+            onClose,
+          }),
+        }),
+      });
+    const view = render(
+      tree(
+        application({
+          stage: 'SUBMITTED_TO_TL',
+          reachedStage: 'SUBMITTED_TO_TL',
+          subState: 'TL_ACCEPTED',
+        }),
+      ),
+    );
+    const panel = screen.getByRole('group');
+    panel.focus();
+    view.rerender(
+      tree(
+        application({
+          stage: 'TL_INTERVIEW',
+          reachedStage: 'TL_INTERVIEW',
+          interviewAt: '2026-11-18T09:00:00.000Z',
+        }),
+      ),
+    );
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(document.activeElement).toBe(panel);
+  });
+});
+
 describe('cancellation text by stage [PIPE-05, UX 1.5]', () => {
   afterEach(() => vi.unstubAllGlobals());
 
