@@ -622,9 +622,14 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
     ).toContain('START_SCREENING');
     expect(
       kinds(await application(REC1, fixtures.inWork!.application)),
-    ).toEqual(['REJECT', 'WITHDRAW', 'SUBMIT_TO_TL']);
+    ).toEqual(['REJECT', 'WITHDRAW', 'SUBMIT_TO_TL', 'CHANGE_SCREENING']);
     const noLink = await application(REC1, fixtures.inWorkNoLink!.application);
-    expect(kinds(noLink)).toEqual(['REJECT', 'WITHDRAW', 'SUBMIT_TO_TL']);
+    expect(kinds(noLink)).toEqual([
+      'REJECT',
+      'WITHDRAW',
+      'SUBMIT_TO_TL',
+      'CHANGE_SCREENING',
+    ]);
     expect(noLink.meetLinkStored).toBe(false);
     const linked = await application(REC1, fixtures.inWork!.application);
     expect(linked.meetLinkStored).toBe(true);
