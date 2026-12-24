@@ -1,3 +1,33 @@
+## Archived checkpoint - 2026-12-24 morning (closing 3.1, building 3.2)
+
+- Claude coordinates and runs all lanes; Codex is stopped. Only Claude edits this file.
+- Merged: PR 90 to 111. PR 112 (calendar page) is in CI. Last migration on `main`: 0039, applied to the shared local stack.
+- Owner decisions: D200 to D205. No open question to the owner except the company name for letters.
+
+**Part 3.1, closing.** One PR joins the three branches, then the owner gets one report with gallery and demo script.
+
+| Branch                   | Checkout           | State                                                                                       |
+| ------------------------ | ------------------ | ------------------------------------------------------------------------------------------- |
+| `tolkyu/p3-1-closing`    | `pr55-finish-1213` | QA check done; vacancy Team Lead dialogs (UX §5) and expired undo (UX §2.8) in browser runs |
+| `tolkyu/p3-1-perf`       | `c2b-edit`         | Done, `6b9a119c`                                                                            |
+| `tolkyu/p3-1-addressees` | -                  | Done, `c3ca29a9`; needs a short security look (`entity_event` allowlist)                    |
+
+**Part 3.2** (slices of ADR-025 §15). On `main`: B0, M1c, D1a, D1b, E1a, E1b, E2a, E2b, E2c, C1a.
+
+| Slice | Branch                          | Checkout            | State                                                                                     |
+| ----- | ------------------------------- | ------------------- | ----------------------------------------------------------------------------------------- |
+| C1b-1 | `tolkyu/p32-calendar-page`      | `c3a-cv-upload`     | PR 112                                                                                    |
+| C1b-2 | `tolkyu/p32-c1b2-calendar-grid` | `c2a-create`        | In progress; only 1.2 kB of first-load budget is left                                     |
+| B1a   | `tolkyu/p32-b1a-close`          | `c1-list-bootstrap` | Two review blockers in work: undo to the current Team Lead, reason of a decline on behalf |
+| B1b   | `tolkyu/p32-b1b-schedule`       | `c1-list-bootstrap` | Done, `e6d343f4`, not reviewed; held until the dialog of U1a exists                       |
+| B1c   | `tolkyu/p32-b1c-result`         | `c1-list-bootstrap` | After B1a                                                                                 |
+| B2a   | `tolkyu/p32-b2a-change`         | `ba-p2-readiness`   | In progress                                                                               |
+
+Next: B2b, W1 (letters from the actions), R1, T1, U1a to U3, Q1.
+
+- Release steps are in `docs/ops/deploy-checklist.md`; `pnpm cron:schedule` is required before candidate email is switched on.
+- The D188 leak (reason of an earlier Team Lead visible after undo) is on `main` until B1a merges.
+
 ## Checkpoint - 2026-12-20 night (Phase 2 closed, waiting for «go phase 3»)
 
 - Claude coordinates and merges. Codex is stopped at its usage limit and will not auto-continue; when the owner resumes it, it reads the queued mail (PR 87 done, wait for an assignment). Only Claude edits this file.
