@@ -146,7 +146,7 @@ describe('ready cancellation text [D202, D209]', () => {
       'private, no-store',
     );
     expect(await textOf()).toBe(
-      `Добрий день, ${NAME}! Співбесіду 14.01.2027 о 11:00 (за Києвом) скасовано.`,
+      'Добрий день! Співбесіду 14.01.2027 о 11:00 (за Києвом) скасовано.',
     );
     expect(
       JSON.stringify(spies.flatMap((spy) => spy.mock.calls)),

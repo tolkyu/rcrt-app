@@ -2694,6 +2694,77 @@ const groups3 = [
     ],
   },
   {
+    screen: 'Картка кандидата: співбесіда й поліграф',
+    role: 'Керівник рекрутингу',
+    roles: ['Керівник рекрутингу'],
+    states: [
+      {
+        file: '314-head-recruiter-candidate-pipeline-interview',
+        dir: 'phase-3',
+        heading: 'Дії на етапі «Співбесіда»',
+      },
+      {
+        file: '314-head-recruiter-candidate-move-back-interview-dialog',
+        dir: 'phase-3',
+        heading: 'Повернення зі співбесіди',
+      },
+      {
+        file: '314-head-recruiter-candidate-cancellation-notice',
+        dir: 'phase-3',
+        heading: 'Текст про скасування співбесіди',
+      },
+      {
+        file: '314-head-recruiter-candidate-cancellation-copied',
+        dir: 'phase-3',
+        heading: 'Текст скопійовано',
+      },
+      {
+        file: '314-head-recruiter-candidate-cancellation-copy-failed',
+        dir: 'phase-3',
+        heading: 'Текст не вдалося скопіювати',
+      },
+      {
+        file: '314-head-recruiter-candidate-move-back-polygraph-dialog',
+        dir: 'phase-3',
+        heading: 'Повернення з поліграфа',
+      },
+      {
+        file: '314-head-recruiter-candidate-move-back-closed-vacancy',
+        dir: 'phase-3',
+        heading: 'Повернення недоступне: вакансію закрито',
+      },
+    ],
+  },
+  {
+    screen: 'Картка кандидата: повернення з поліграфа для Head HR',
+    role: 'Керівник HR',
+    roles: ['Керівник HR'],
+    states: [
+      {
+        file: '314-head-hr-candidate-move-back-polygraph-dialog',
+        dir: 'phase-3',
+        heading: 'Попередження про втрату доступу',
+      },
+    ],
+  },
+  {
+    screen: 'Картка кандидата: поліграф для HR',
+    role: 'HR-менеджер',
+    roles: ['HR-менеджер'],
+    states: [
+      {
+        file: '314-hr-candidate-pipeline-polygraph',
+        dir: 'phase-3',
+        heading: 'Співбесіду пройдено',
+      },
+      {
+        file: '314-hr-candidate-reject-polygraph-dialog',
+        dir: 'phase-3',
+        heading: 'Відмова на етапі «Поліграф»',
+      },
+    ],
+  },
+  {
     screen: 'Картка кандидата: рішення тімліда',
     role: 'Тімлід',
     roles: ['Тімлід'],

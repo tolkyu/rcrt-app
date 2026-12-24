@@ -32,7 +32,9 @@ const toast = vi.hoisted(() => ({
   success: vi.fn<(...args: unknown[]) => void>(),
 }));
 vi.mock('@/lib/toast', () => ({ toast }));
+const push = vi.hoisted(() => vi.fn<(href: string) => void>());
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push }),
   usePathname: () => `/candidates/${CANDIDATE}`,
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -110,9 +112,15 @@ function mount(
     onBehalf = false,
     stored = false,
     isCurrent = () => true,
-  }: { onBehalf?: boolean; stored?: boolean; isCurrent?: () => boolean } = {},
+    overrides = {},
+  }: {
+    onBehalf?: boolean;
+    stored?: boolean;
+    isCurrent?: () => boolean;
+    overrides?: Record<string, unknown>;
+  } = {},
 ) {
-  const value = application({ meetLinkStored: stored });
+  const value = application({ meetLinkStored: stored, ...overrides });
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, retryDelay: 0 } },
   });
@@ -214,6 +222,7 @@ beforeEach(() => {
   fetchMock.mockReset();
   onClose.mockReset();
   onDone.mockReset();
+  push.mockReset();
   toast.success.mockReset();
   onRetired = undefined;
   vi.stubGlobal('fetch', fetchMock);
@@ -591,6 +600,67 @@ describe('move back [PIPE-06]', () => {
     });
     expect(toast.success).toHaveBeenCalledWith(copy.moveBack.done);
   });
+});
+
+describe('move back from the interview and the polygraph [PIPE-06, D202]', () => {
+  const stages = messages.candidates.stages;
+  const item = (stage: string) =>
+    copy.menu.moveBackTo.replace('{stage}', stage);
+  const stageChanged = (from: string, to: string) =>
+    messages.candidates.history.events.stageChanged
+      .replace('{from}', from)
+      .replace('{to}', to);
+  const confirm = async (label: string) => {
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'Помилка' },
+    });
+    fireEvent.click(button(label));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+  };
+
+  it('says the interview will be cancelled and stays on the card', async () => {
+    serve(applicationReply);
+    mount('moveBack', { overrides: { stage: 'TL_INTERVIEW' } });
+    const label = item(stages.SUBMITTED_TO_TL);
+    expect(screen.getByRole('alertdialog').textContent).toContain(`${label}?`);
+    expect(screen.getByText(copy.moveBack.consequenceInterview)).toBeTruthy();
+    expect(screen.queryByText(copy.moveBack.consequenceAccess)).toBeNull();
+    await confirm(label);
+    expect(toast.success).toHaveBeenCalledWith(
+      stageChanged(stages.TL_INTERVIEW, stages.SUBMITTED_TO_TL),
+    );
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Head Recruiter', false, 0],
+    ['Head HR', true, 1],
+  ])(
+    'from the polygraph warns %s about access only when it is lost',
+    async (_role, losesAccess, pushes) => {
+      serve(applicationReply);
+      mount('moveBack', {
+        overrides: {
+          stage: 'POLYGRAPH',
+          actions: [
+            {
+              action: 'MOVE_BACK',
+              to: 'TL_INTERVIEW',
+              onBehalf: false,
+              undoWindow: null,
+              losesAccess,
+            },
+          ],
+        },
+      });
+      expect(screen.getByText(copy.moveBack.consequenceResult)).toBeTruthy();
+      expect(
+        screen.queryAllByText(copy.moveBack.consequenceAccess),
+      ).toHaveLength(pushes);
+      await confirm(item(stages.TL_INTERVIEW));
+      expect(push.mock.calls).toEqual(pushes ? [['/candidates']] : []);
+    },
+  );
 });
 
 describe('undo a rejection, 7 days [PIPE-05]', () => {

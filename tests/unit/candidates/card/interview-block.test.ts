@@ -199,7 +199,7 @@ describe('interview block [PIPE-08, RESCH-01..05]', () => {
   it('shows the result with its feedback', async () => {
     mount(
       application({
-        stage: 'POLYGRAPH',
+        stage: 'REJECTED',
         interviewAt: undefined,
         interview: interview({
           status: 'COMPLETED',

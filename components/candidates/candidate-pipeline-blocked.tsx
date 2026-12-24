@@ -37,6 +37,16 @@ export default function CandidatePipelineBlocked({
   canSetTeamLead: boolean;
 }) {
   const t = useTranslations('applications.pipeline');
+  const tStages = useTranslations('candidates.stages');
+  const label = (action: keyof typeof BUTTON) => {
+    if (action !== 'MOVE_BACK' || application.stage === 'SUBMITTED_TO_TL')
+      return t(BUTTON[action].label);
+    return t('menu.moveBackTo', {
+      stage: tStages(
+        application.stage === 'POLYGRAPH' ? 'TL_INTERVIEW' : 'SUBMITTED_TO_TL',
+      ),
+    });
+  };
   const format = useFormatter();
   const expiredText = () =>
     t('undo.expired', {
@@ -75,7 +85,7 @@ export default function CandidatePipelineBlocked({
             type="button"
             className="h-11"
           >
-            {t(BUTTON[action].label)}
+            {label(action)}
           </Button>
         </DisabledReason>
         {reason === 'NO_TEAM_LEAD' && canSetTeamLead && (

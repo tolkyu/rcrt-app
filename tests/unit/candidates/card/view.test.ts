@@ -331,6 +331,60 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 
+describe('cancellation text on the full card [PIPE-05]', () => {
+  it('is not requested when the reader does not manage the application', async () => {
+    cards.set(
+      ID,
+      ok(buildCard(ID, NAME, [application(1, 'REJECTED', 'V-0001')])),
+    );
+    mount();
+    await ready(NAME);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(
+      requests.filter((path) => path.includes('cancellation-text')),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['a reader without the right to write', 403, 'FORBIDDEN'],
+    ['a reader who lost the application', 404, 'NOT_FOUND'],
+  ])(
+    'keeps the card when the text is refused to %s after a stale read',
+    async (_reader, status, code) => {
+      cards.set(
+        ID,
+        ok(
+          buildCard(ID, NAME, [
+            {
+              ...application(1, 'REJECTED', 'V-0001'),
+              canManageInterview: true,
+            },
+          ]),
+        ),
+      );
+      const answerCard = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (input, init) =>
+        String(input).includes('/cancellation-text')
+          ? (requests.push('cancellation-text'), json({ code }, status))
+          : answerCard(input, init),
+      );
+      mount();
+      await ready(NAME);
+      await waitFor(() => expect(requests).toContain('cancellation-text'));
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      expect(
+        screen.getByRole('heading', { level: 1, name: NAME }),
+      ).toBeTruthy();
+      expect(client.getQueryData(queryKeys.candidate(ID))).toBeDefined();
+      expect(
+        screen.queryByRole('heading', {
+          name: messages.applications.pipeline.cancellation.title,
+        }),
+      ).toBeNull();
+    },
+  );
+});
+
 describe('candidate card view [CAND-04-2]', () => {
   it('offers «Редагувати» only with canEdit and follows a refetch [D159]', async () => {
     const card = (canEdit: boolean) =>

@@ -18,6 +18,9 @@ import CloseApplicationDialog, {
   type CloseApplicationDialogProps,
 } from './close-application-dialog';
 
+const audienceOf = (stage: string) =>
+  stage === 'POLYGRAPH' ? ('HR' as const) : undefined;
+
 class CloseLifetime {
   private failure: CloseFailure | null = null;
   private generation = 0;
@@ -28,6 +31,7 @@ class CloseLifetime {
     private candidateId: string,
     private applicationId: string,
     private openedVersion: number,
+    private audience: 'HR' | undefined,
   ) {
     this.scan();
   }
@@ -57,7 +61,7 @@ class CloseLifetime {
     }
     if (!this.rejecting) return;
     const error = this.client.getQueryState(
-      queryKeys.rejectionReasons(),
+      queryKeys.rejectionReasons(this.audience),
     )?.error;
     if (
       error instanceof ApiError &&
@@ -83,7 +87,8 @@ class CloseLifetime {
       )
         return;
       if (
-        event.query.queryHash === hashKey(queryKeys.rejectionReasons()) ||
+        event.query.queryHash ===
+          hashKey(queryKeys.rejectionReasons(this.audience)) ||
         event.query.queryHash === hashKey(queryKeys.candidate(this.candidateId))
       )
         this.scan();
@@ -117,6 +122,7 @@ export default function CandidateCloseShell({ onRetired, ...props }: Props) {
         props.candidate.id,
         props.application.id,
         props.openedVersion,
+        audienceOf(props.application.stage),
       ),
   );
   const failure = useSyncExternalStore(
@@ -125,7 +131,7 @@ export default function CandidateCloseShell({ onRetired, ...props }: Props) {
     lifetime.snapshot,
   );
   const reasons = useQuery({
-    ...rejectionReasonsQuery(),
+    ...rejectionReasonsQuery(audienceOf(props.application.stage)),
     enabled: props.kind === 'reject' && failure === null,
   });
   const t = useTranslations('candidates.close');

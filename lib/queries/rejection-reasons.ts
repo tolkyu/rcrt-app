@@ -5,7 +5,7 @@ import type { RejectionReasonOptions } from '@/lib/schemas/application';
 import { retryServerErrors } from './vacancy-detail';
 
 export const rejectionReasonsQuery = (
-  audience?: 'TEAM_LEAD' | 'TL_INTERVIEW',
+  audience?: 'TEAM_LEAD' | 'TL_INTERVIEW' | 'HR',
 ) =>
   queryOptions({
     queryKey: queryKeys.rejectionReasons(audience),

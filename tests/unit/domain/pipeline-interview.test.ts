@@ -574,10 +574,13 @@ describe('blocked move back on a cancelled vacancy [D202-1]', () => {
 
   it('shows the time request as held back on a cancelled vacancy', () => {
     expect(releasedBlocked(cancelled('TL_INTERVIEW'), context())).toEqual([
+      { action: 'MOVE_BACK', reason: 'VACANCY_CLOSED' },
       { action: 'INTERVIEW_UPDATE', reason: 'VACANCY_CLOSED' },
       { action: 'REQUEST_RESCHEDULE', reason: 'VACANCY_CLOSED' },
     ]);
-    expect(releasedBlocked(cancelled('POLYGRAPH'), context())).toEqual([]);
+    expect(releasedBlocked(cancelled('POLYGRAPH'), context())).toEqual([
+      { action: 'MOVE_BACK', reason: 'VACANCY_CLOSED' },
+    ]);
   });
 });
 

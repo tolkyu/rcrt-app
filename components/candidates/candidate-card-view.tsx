@@ -510,6 +510,7 @@ function CandidateCardBody({
               <CandidatePipelinePanel
                 candidateId={candidateId}
                 application={selected}
+                telegram={data.contacts?.telegram}
                 grants={grants}
                 onPipeline={({ kind, onBehalf }) => {
                   if (!access.enabled()) return;

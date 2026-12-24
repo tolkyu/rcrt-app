@@ -51,7 +51,7 @@ import {
 } from '../security/candidate-cursor';
 import { presentPipeline } from './candidate-card-pipeline';
 import { flagClearTarget } from './shared/flag-clear-target';
-import { offersReject, releasedTransitionFor } from './shared/pipeline-release';
+import { releasedTransitionFor } from './shared/pipeline-release';
 
 const reachedStage = (rank: number) =>
   STAGES[Math.min(Math.max(rank, 1), 8) - 1]!;
@@ -66,9 +66,7 @@ export function presentApplication(
     version: app.version,
     stage: app.stage,
     canReject:
-      app.canReject &&
-      offersReject(ctx.auth, app.stage) &&
-      releasedTransitionFor('REJECT', app.stage) !== null,
+      app.canReject && releasedTransitionFor('REJECT', app.stage) !== null,
     canWithdraw:
       app.canWithdraw && releasedTransitionFor('WITHDRAW', app.stage) !== null,
     reachedStage: reachedStage(app.maxStageReached),

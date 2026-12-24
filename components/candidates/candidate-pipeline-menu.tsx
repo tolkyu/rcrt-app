@@ -20,12 +20,14 @@ export default function CandidatePipelineMenu({
   phone,
   label,
   title,
+  moveBackLabel,
   onSelect,
 }: {
   desktop: readonly PipelineMenuItem[];
   phone: readonly PipelineMenuItem[];
   label: string;
   title: string;
+  moveBackLabel?: string | undefined;
   onSelect: (item: PipelineMenuItem) => void;
 }) {
   const t = useTranslations('applications.pipeline');
@@ -39,6 +41,7 @@ export default function CandidatePipelineMenu({
       item === 'noShowTl'
     )
       return t(`interview.${item}`);
+    if (item === 'moveBack' && moveBackLabel) return moveBackLabel;
     return t(`menu.${item}`);
   };
   const actions = (items: readonly PipelineMenuItem[]) =>

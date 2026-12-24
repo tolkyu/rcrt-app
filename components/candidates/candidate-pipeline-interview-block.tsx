@@ -83,7 +83,13 @@ function Request({
   );
 }
 
-function Result({ interview }: { interview: Interview }) {
+function Result({
+  interview,
+  lined,
+}: {
+  interview: Interview;
+  lined: boolean;
+}) {
   const t = useTranslations('candidates.history.events');
   const labels = useTranslations('applications.pipeline.interview');
   const format = useFormatter();
@@ -91,15 +97,17 @@ function Result({ interview }: { interview: Interview }) {
     interview.result === 'PASS' ? 'interviewPassed' : 'interviewFailed';
   return (
     <div className="flex flex-col gap-1 text-sm">
-      <p className="font-medium">
-        {[
-          t(interview.recordedOnBehalf ? `${key}OnBehalf` : key),
-          interview.completedAt &&
-            format.dateTime(new Date(interview.completedAt), DATE_ONLY),
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      </p>
+      {lined && (
+        <p className="font-medium">
+          {[
+            t(interview.recordedOnBehalf ? `${key}OnBehalf` : key),
+            interview.completedAt &&
+              format.dateTime(new Date(interview.completedAt), DATE_ONLY),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      )}
       {interview.feedback && (
         <details className="group break-words">
           <summary className="focus-visible:ring-ring flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
@@ -161,7 +169,7 @@ export default function CandidatePipelineInterviewBlock({
         </div>
       )}
       {interview.status === 'COMPLETED' && interview.result && (
-        <Result interview={interview} />
+        <Result interview={interview} lined={stage !== 'POLYGRAPH'} />
       )}
     </>
   );
