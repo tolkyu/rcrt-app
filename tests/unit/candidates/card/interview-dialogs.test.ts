@@ -93,6 +93,7 @@ const card = (kind: Kind, { onBehalf = false, screeningAt }: Options) =>
         canReject: true,
         canWithdraw: true,
         subState: null,
+        canManageInterview: false,
         meetLinkStored: true,
         onBehalf: false,
         actions: [
