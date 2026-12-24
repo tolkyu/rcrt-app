@@ -262,6 +262,55 @@ describe('close at the later stages [PIPE-02, ADR-025 §4]', () => {
       });
     },
   );
+
+  it.each([
+    ['a result recorded at another moment', true, -60_000],
+    ['a rejection that was not a Team Lead rejection', false, 0],
+  ] as const)(
+    'leaves the completed interview alone on undo after %s',
+    async (_name, byTeamLead, offsetMs) => {
+      await fixture.run(async (args) => {
+        const s = await closeScenario(args);
+        const a = await atStage(args, s, 'TL_INTERVIEW');
+        const now = args.ctx.clock.now();
+        await args.ctx.db
+          .update(schema.interview)
+          .set({
+            status: 'COMPLETED',
+            result: 'REJECT' as const,
+            resultRecordedBy: s.teamLead.id,
+            completedAt: new Date(now.getTime() + offsetMs),
+          })
+          .where(eq(schema.interview.id, a.interviewId));
+        await args.ctx.db
+          .update(schema.application)
+          .set({
+            stage: 'REJECTED',
+            closedAt: now,
+            closedBy: s.teamLead.id,
+            closedFromStage: 'TL_INTERVIEW',
+            closedReasonCode: 'TL_INTERVIEW_FAILED',
+            tlRejectedAt: byTeamLead ? now : null,
+            handoverDueAt: byTeamLead ? new Date(now.getTime() + 5000) : null,
+          })
+          .where(eq(schema.application.id, a.id));
+        await recountStageCounts(args.ctx.db);
+        const response = await decisionRoutes(args, s.head.identity).undo(
+          a.id,
+          {
+            expectedVersion: 1,
+            comment: COMMENT,
+          },
+        );
+        expect(response.status).toBe(200);
+        expect(await tlInterview(args, a.id)).toMatchObject({
+          status: 'COMPLETED',
+          result: 'REJECT',
+          scheduleRevision: 1,
+        });
+      });
+    },
+  );
 });
 
 const ROLES = [
@@ -470,6 +519,20 @@ describe('card and board flags at the later stages [ADR-025 §14.1]', () => {
           {},
         ),
       );
+    });
+  });
+});
+
+describe('the reason list of the polygraph reject dialog [ADR-025 §6]', () => {
+  it('needs application.reject.hr: the owning Recruiter gets 403', async () => {
+    await fixture.run(async (args) => {
+      const s = await closeScenario(args);
+      await expect(
+        listRejectionReasons(
+          serviceContext(args, args.user.id, 'RECRUITER', s.verticalId),
+          { audience: 'HR' },
+        ),
+      ).rejects.toMatchObject({ status: 403 });
     });
   });
 });

@@ -267,6 +267,13 @@
       "when": 1798014841759,
       "tag": "0039_tl_interview_and_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798065005333,
+      "tag": "0040_application_tl_decided_for",
+      "breakpoints": true
     }
   ]
 }

@@ -32,6 +32,7 @@ export const moveApplicationBack = (
             tlDecision: null,
             tlDecidedAt: null,
             tlDecidedBy: null,
+            tlDecidedFor: null,
             tlRemindOn: null,
             tlEscalateOn: null,
           }
@@ -43,7 +44,9 @@ export const moveApplicationBack = (
         return cancelOpenInterview(tx, change);
       await reopenCompletedInterview(tx, {
         ...change,
-        kind: locked.stage === 'POLYGRAPH' ? 'TL_INTERVIEW' : 'SCREENING',
+        ...(locked.stage === 'POLYGRAPH'
+          ? { kind: 'TL_INTERVIEW', interviewerId: locked.teamLeadId }
+          : { kind: 'SCREENING' }),
       });
     },
   });

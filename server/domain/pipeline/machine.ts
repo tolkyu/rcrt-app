@@ -154,6 +154,14 @@ export type TransitionPlan =
     } & AvailableAction)
   | { readonly ok: false; readonly code: TransitionRefusal };
 
+const TEAM_LEAD_STAGES: readonly Stage[] = [
+  'SUBMITTED_TO_TL',
+  'TL_INTERVIEW',
+  'POLYGRAPH',
+];
+
+export const hasTeamLead = (stage: Stage) => TEAM_LEAD_STAGES.includes(stage);
+
 export function isOnBehalf(
   state: { readonly teamLeadId: string | null },
   actorId: string,
@@ -353,7 +361,7 @@ function evaluate(
     if (state.undo.closedFromStage === null)
       return { ok: false, code: 'UNDO_NOT_AVAILABLE' };
     if (
-      state.undo.closedFromStage === 'SUBMITTED_TO_TL' &&
+      hasTeamLead(state.undo.closedFromStage) &&
       state.vacancyTeamLeadId === null
     )
       return { ok: false, code: 'VACANCY_HAS_NO_TEAM_LEAD' };

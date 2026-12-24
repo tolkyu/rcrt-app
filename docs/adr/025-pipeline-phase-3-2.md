@@ -370,6 +370,7 @@ PII: no address, name, body, link or provider response in logs, rows or events; 
 | Moved back to IN_WORK, then vacancy moved | Cancelled TL rows travel with the application; unsent letters are already cancelled                                                                                                                                                                                    |
 | Team Lead change (D189)                   | Blocked from SUBMITTED_TO_TL on                                                                                                                                                                                                                                        |
 | Undo vs finalizer                         | ADR-024 §6                                                                                                                                                                                                                                                             |
+| Retry after move back from POLYGRAPH      | The replay of the same key answers 404 to Head HR, whose read access ended with the move; accepted                                                                                                                                                                     |
 
 ## 9. Events, audit, change feed (registry in slice B0)
 

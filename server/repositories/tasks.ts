@@ -113,6 +113,7 @@ export function taskArms(
         summary: nullText,
         joins: noJoin,
         where: sql`${application.tlDecidedBy} <> ${application.teamLeadId}
+          and coalesce(${application.tlDecidedFor}, ${application.teamLeadId}) = ${application.teamLeadId}
           and ${application.tlDecidedAt} >= (${dates.recordedFrom}::date::timestamp at time zone ${KYIV})`,
         order: sql`${application.tlDecidedAt}, ${application.id}`,
       }),

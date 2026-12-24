@@ -80,6 +80,7 @@ export const submitToTeamLead = (
         tlDecision: 'PENDING',
         tlDecidedAt: null,
         tlDecidedBy: null,
+        tlDecidedFor: null,
         submittedAt: now,
         tlRemindOn: addWorkingDays(today, TL_REMIND_WORKING_DAYS),
         tlEscalateOn: addWorkingDays(today, TL_ESCALATE_WORKING_DAYS),

@@ -166,7 +166,9 @@ export function presentPipeline(
     subState,
     meetLinkStored: app.meetLinkStored,
     decidedAt: app.tlDecidedAt?.toISOString() ?? null,
-    onBehalf: app.tlDecidedBy !== null && app.tlDecidedBy !== app.teamLeadId,
+    onBehalf:
+      app.tlDecidedBy !== null &&
+      app.tlDecidedBy !== (app.tlDecidedFor ?? app.teamLeadId),
     overdue:
       subState === 'TL_PENDING' &&
       app.tlRemindOn !== null &&
