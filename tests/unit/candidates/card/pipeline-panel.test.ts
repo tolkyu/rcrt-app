@@ -865,8 +865,11 @@ describe('ready message for screening [D211]', () => {
     expect(screen.getByText(LINK, { exact: false }).textContent).toContain(
       'скринінг-дзвінок 12.01.2099 о 15:00',
     );
+    const message = screen
+      .getByText(LINK, { exact: false })
+      .closest('section')!;
     expect(
-      screen
+      within(message)
         .getByRole('link', { name: copy.message.openTelegram })
         .getAttribute('href'),
     ).toBe('https://t.me/olena_k');

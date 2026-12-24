@@ -145,8 +145,8 @@ test.describe('recruiter owner after the start [PIPE-07, PIPE-09, RESCH-05]', ()
     await confirmIn(page, copy.interview.pass).click();
     await expect(toast(page, copy.interview.passed)).toBeVisible();
     await expect(dialogOf(page)).toBeHidden();
-    const line = messages.candidates.history.events.interviewPassedOnBehalf;
-    await expect(page.getByText(line).first()).toBeVisible();
+    await expect(status(page)).toContainText(copy.status.interviewPassed);
+    await expect(status(page)).toContainText(copy.status.onBehalfOfLead);
     await shot(page, info, 'recruiter', 'interview-passed', item, async () => {
       await page.getByText(copy.interview.feedback, { exact: true }).click();
     });

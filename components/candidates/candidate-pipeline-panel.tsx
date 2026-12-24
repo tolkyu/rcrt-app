@@ -607,7 +607,7 @@ export function CandidatePipelinePanel({
   const { application } = props;
   return (
     <>
-      <PipelineActions {...props} />
+      <PipelineActions {...props} telegram={telegram} />
       {application.canManageInterview &&
         CANCELLABLE.includes(application.stage) && (
           <LazyPart initial={Notice} create={createNotice}>
