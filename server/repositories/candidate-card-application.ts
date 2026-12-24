@@ -92,7 +92,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       },
       candidateNoShows: sql<
         number | null
-      >`case when ${application.stage} = 'TL_INTERVIEW' and coalesce(${pipeline.interviewManage}, false) then (select count(*)::int from ${application} na join ${interview} i on i.application_id = na.id where na.candidate_id = ${application.candidateId} and na.deleted_at is null and i.status = 'NO_SHOW_CANDIDATE') end`,
+      >`case when ${application.stage} = 'TL_INTERVIEW' and coalesce(${pipeline.interviewManage}, false) then (select count(*)::int from ${application} na join ${interview} i on i.application_id = na.id where na.candidate_id = ${application.candidateId} and na.vertical_id = ${application.verticalId} and na.deleted_at is null and i.status = 'NO_SHOW_CANDIDATE') end`,
       screening: scopes.screening
         ? sql<
             string | null
