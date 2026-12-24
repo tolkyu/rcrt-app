@@ -68,6 +68,7 @@ export async function lockApplicationForHandover(
       ...applicationColumns,
       handoverDueAt: application.handoverDueAt,
       handoverAt: application.handoverAt,
+      closedBy: application.closedBy,
       deletedAt: application.deletedAt,
     })
     .from(application)

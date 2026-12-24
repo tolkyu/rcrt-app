@@ -484,6 +484,7 @@ describe('POST /api/v1/applications/{id}/submit-to-tl [PIPE-01, PIPE-04, T05, HI
         from: 'IN_WORK',
         to: 'SUBMITTED_TO_TL',
         via: 'SUBMIT_TO_TL',
+        recipientUserIds: [s.teamLead.id],
       });
       const [pii] = await args.ctx.db
         .select()

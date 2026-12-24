@@ -1,0 +1,54 @@
+import { and, desc, eq, exists, inArray, isNotNull, or } from 'drizzle-orm';
+import type { DbExecutor } from '../db';
+import { appUser, entityEvent, userRole } from '../db/schema';
+
+export async function listActiveInVertical(
+  db: DbExecutor,
+  verticalId: string,
+  userIds: readonly string[],
+): Promise<string[]> {
+  const rows = await db
+    .select({ id: appUser.id })
+    .from(appUser)
+    .where(
+      and(
+        inArray(appUser.id, [...userIds]),
+        eq(appUser.isActive, true),
+        isNotNull(appUser.activatedAt),
+        exists(
+          db
+            .select({ userId: userRole.userId })
+            .from(userRole)
+            .where(
+              and(
+                eq(userRole.userId, appUser.id),
+                or(
+                  eq(userRole.verticalId, verticalId),
+                  eq(userRole.role, 'ADMIN'),
+                ),
+              ),
+            ),
+        ),
+      ),
+    )
+    .orderBy(appUser.id);
+  return rows.map((row) => row.id);
+}
+
+export async function findHandedOverPayload(
+  db: DbExecutor,
+  applicationId: string,
+) {
+  const [row] = await db
+    .select({ payload: entityEvent.payload })
+    .from(entityEvent)
+    .where(
+      and(
+        eq(entityEvent.applicationId, applicationId),
+        eq(entityEvent.type, 'application.handed_over'),
+      ),
+    )
+    .orderBy(desc(entityEvent.id))
+    .limit(1);
+  return row?.payload ?? null;
+}
