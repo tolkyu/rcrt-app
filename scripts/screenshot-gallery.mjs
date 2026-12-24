@@ -2761,13 +2761,13 @@ const groups3 = [
       {
         file: '119-head-recruiter-vacancy-team-assigned',
         dir: 'phase-3',
-        heading: 'Призначений тімлід — дія «Змінити тімліда»',
+        heading: 'Призначений тімлід — дії «Змінити» і «Прибрати»',
         variants: ['desktop-light', 'mobile-light'],
       },
       {
         file: '119-head-recruiter-vacancy-team-change-dialog',
         dir: 'phase-3',
-        heading: 'Вибір іншого тімліда або прибирання',
+        heading: 'Вибір іншого тімліда, поточного позначено',
         variants: ['desktop-light', 'desktop-dark', 'mobile-light'],
       },
       {
@@ -3030,7 +3030,8 @@ const groups3 = [
       {
         file: '311-head-recruiter-candidate-rejected-expired',
         dir: 'phase-3',
-        heading: 'Відмова, строк скасування минув',
+        heading:
+          'Відмова, строк скасування минув: кнопка недоступна, причина з датою',
       },
       {
         file: '311-head-recruiter-candidate-history',
@@ -3126,12 +3127,28 @@ const groups3 = [
       {
         file: '119-head-recruiter-vacancy-team-change-blocked',
         dir: 'phase-3',
-        heading: 'Тімліда не можна змінити',
+        heading:
+          'Тімліда не можна змінити: кнопки недоступні, причина з кількістю і «Показати кандидатури»',
       },
       {
         file: '119-head-recruiter-vacancy-team-remove-blocked',
         dir: 'phase-3',
-        heading: 'Тімліда не можна прибрати',
+        heading: 'Тімліда не можна прибрати: у вакансії є активна кандидатура',
+      },
+      {
+        file: '119-head-recruiter-vacancy-team-change-dialog-moving',
+        dir: 'phase-3',
+        heading: 'Зміна тімліда: скільки кандидатур перейде',
+      },
+      {
+        file: '119-head-recruiter-vacancy-team-change-refused',
+        dir: 'phase-3',
+        heading: 'Відмова сервера: у діалозі лише причина і «Закрити»',
+      },
+      {
+        file: '119-head-recruiter-vacancy-team-remove-dialog',
+        dir: 'phase-3',
+        heading: 'Окремий діалог «Прибрати тімліда?»',
       },
     ],
   },
@@ -3207,7 +3224,7 @@ const gallery = html('Hiring — фаза 1', [intro, ...sections].join('\n'));
 const gallery2 = html('Hiring — фаза 2', [intro2, ...sections2].join('\n'));
 const gallery3 = html(
   'Hiring — фаза 3',
-  `<p>Дошка кандидатів і дії з кандидатурою на картці кандидата: взяти в роботу, передати тімліду, рішення тімліда, скасування відмови; задачі на «Головній». Теми: світла й темна. Екрани: компʼютер 1440×900 і телефон 390×844.</p><p>Керівник рекрутингу може змінити тімліда до передачі активної заявки на його розгляд. Прибрати тімліда можна, коли активних заявок немає. Ширина екрана: 1440 px і 390 px; темна тема показана для діалогу.</p><p><a href="../phase-2/index.html">Галерея фази 2</a></p>${sections3.join('\n')}`,
+  `<p>Дошка кандидатів і дії з кандидатурою на картці кандидата: взяти в роботу, передати тімліду, рішення тімліда, скасування відмови; задачі на «Головній». Теми: світла й темна. Екрани: компʼютер 1440×900 і телефон 390×844.</p><p>Керівник рекрутингу може змінити тімліда, доки жодну кандидатуру не передано тімліду. Прибрати тімліда можна, коли активних кандидатур немає.</p><p><a href="../phase-2/index.html">Галерея фази 2</a></p>${sections3.join('\n')}`,
 );
 writeFileSync('screenshots/phase-1/index.html', gallery);
 mkdirSync('screenshots/phase-2', { recursive: true });

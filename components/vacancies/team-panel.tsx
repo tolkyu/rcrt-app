@@ -154,7 +154,7 @@ export function TeamPanel({
             )}
             {vacancy.canSetTeamLead && teamLead && (
               <>
-                <span className="flex flex-col items-start">
+                <span className="flex flex-col items-start [@media(hover:hover)]:contents">
                   <DisabledReason
                     disabled={passed > 0}
                     reason={t('changeBlocked', { count: passed })}
@@ -174,7 +174,7 @@ export function TeamPanel({
                   {passed > 0 && (
                     <Link
                       href={`/candidates/board?vertical=${vacancy.vertical.id}&vacancy=${vacancy.id}`}
-                      className="text-primary inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+                      className="text-primary inline-flex min-h-11 items-center text-sm underline underline-offset-4 [@media(hover:hover)]:order-last [@media(hover:hover)]:basis-full"
                     >
                       {t('showApplications')}
                     </Link>
