@@ -168,7 +168,7 @@ As a **Team Lead in Гемблінг** I record «Пройдено» or «Не �
 - Given `ON_HOLD`: «Пройдено» refused, «Не пройдено» allowed.
 - (negative) HR, Head HR, sourcer-only recruiter → 403; another Team Lead → 404; Finance → 404. The next Team Lead never reads reason or feedback.
 
-**Data:** feedback is a card field, not a feed text, read by everyone who sees the application (HR and Head HR from «Поліграф») (D200-14). **Events:** `interview.result_recorded {onBehalf}`, stage change, later `application.handed_over`. **Notifications (events):** owner; TL if on behalf; Head HR/HR. **Statistics:** pass/reject, response time.
+**Data:** feedback is a card field, not a feed text, read by everyone who sees the application (HR and Head HR from «Поліграф») (D200-14). **Events:** `interview.result_recorded {onBehalf}`, stage change, later `application.handed_over`. **Notifications (events):** owner; TL if on behalf; Head HR and HR only on «Пройдено» (ADR-025 §9). **Statistics:** pass/reject, response time.
 **Edges:** two different results at once → one wins.
 
 ### STORY-PIPE-07-3: Reject, withdraw, move back, undo at «Співбесіда»

@@ -12,10 +12,10 @@ import { ValidationError } from '../http/errors';
 import { listOfferedRejectionReasons } from '../repositories/application';
 import type { LockedApplication } from '../repositories/application-transition';
 import { completeTlInterview } from '../repositories/interview';
-import { closeRescheduleRequest } from '../repositories/interview-change';
 import { loadInterview } from './application-interview-change';
 import { applyTransition } from './application-transition';
-import { HANDOVER_WINDOW_MS } from './application-tl-decision';
+import { teamLeadRejectionColumns } from './application-tl-decision';
+import { closeRequestByOutcome, subjectOf } from './shared/interview-events';
 
 type Prepared = Awaited<ReturnType<ReturnType<typeof loadInterview>>>;
 
@@ -32,14 +32,6 @@ async function recordResult(
 ) {
   const { locked, now } = step;
   const open = step.prepared.current!;
-  const event = {
-    subjectType: 'application',
-    subjectId: locked.id,
-    verticalId: locked.verticalId,
-    vacancyId: locked.vacancyId,
-    candidateId: locked.candidateId,
-    applicationId: locked.id,
-  } as const;
   await completeTlInterview(tx, {
     id: open.id,
     result,
@@ -47,24 +39,15 @@ async function recordResult(
     recordedFor: locked.teamLeadId,
     now,
   });
-  if (open.request) {
-    await closeRescheduleRequest(tx, {
-      id: open.request.id,
-      reason: 'CLOSED',
+  if (open.request)
+    await closeRequestByOutcome(tx, ctx, locked, {
+      interviewId: open.id,
+      requestId: open.request.id,
+      by: 'RESULT',
       now,
     });
-    await appendEvent(tx, ctx, {
-      ...event,
-      type: 'interview.reschedule_answered',
-      payload: {
-        interviewId: open.id,
-        requestId: open.request.id,
-        outcome: 'CLOSED_BY_RESULT',
-      },
-    });
-  }
   await appendEvent(tx, ctx, {
-    ...event,
+    ...subjectOf(locked),
     type: 'interview.result_recorded',
     payload: {
       interviewId: open.id,
@@ -116,14 +99,12 @@ export const rejectTlInterview = (
         ]);
       return loadInterview('TL_INTERVIEW')(tx, locked);
     },
-    columns: ({ now }) => ({
-      closedFromStage: 'TL_INTERVIEW',
-      closedAt: now,
-      closedBy: ctx.auth.userId,
-      closedReasonCode: body.reasonCode,
-      tlRejectedAt: now,
-      handoverDueAt: new Date(now.getTime() + HANDOVER_WINDOW_MS),
-    }),
+    columns: ({ locked, now }) =>
+      teamLeadRejectionColumns(locked, {
+        reasonCode: body.reasonCode,
+        actorId: ctx.auth.userId,
+        now,
+      }),
     details: ({ locked }) => ({
       reasonCode: body.reasonCode,
       teamLeadId: locked.teamLeadId,

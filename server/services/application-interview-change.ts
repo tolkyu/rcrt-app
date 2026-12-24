@@ -7,7 +7,6 @@ import type {
 } from '../../lib/schemas/interview';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
-import { appendEvent } from '../events';
 import { InvalidTransitionError, ValidationError } from '../http/errors';
 import { insertInterview } from '../repositories/interview';
 import {
@@ -19,7 +18,10 @@ import {
 } from '../repositories/interview-change';
 import type { LockedApplication } from '../repositories/application-transition';
 import { applyTransition } from './application-transition';
-import { recordInterviewWrite, subjectOf } from './shared/interview-events';
+import {
+  closeRequestByOutcome,
+  recordInterviewWrite,
+} from './shared/interview-events';
 
 export const loadInterview =
   (kind: (typeof INTERVIEW_KINDS)[number]) =>
@@ -218,22 +220,13 @@ export const markInterviewNoShow = (
       const { current } = prepared;
       if (!current) throw new InvalidTransitionError('INVALID_TRANSITION');
       await markNoShow(tx, { id: current.id, who: body.who, now });
-      if (current.request) {
-        await closeRescheduleRequest(tx, {
-          id: current.request.id,
-          reason: 'NO_SHOW',
+      if (current.request)
+        await closeRequestByOutcome(tx, actor, locked, {
+          interviewId: current.id,
+          requestId: current.request.id,
+          by: 'NO_SHOW',
           now,
         });
-        await appendEvent(tx, actor, {
-          ...subjectOf(locked),
-          type: 'interview.reschedule_answered',
-          payload: {
-            interviewId: current.id,
-            requestId: current.request.id,
-            outcome: 'CLOSED_BY_NO_SHOW',
-          },
-        });
-      }
       await recordInterviewWrite(tx, actor, locked, {
         type: 'no_show',
         interviewId: current.id,
