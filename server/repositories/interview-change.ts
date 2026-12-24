@@ -61,13 +61,14 @@ export async function updateScheduledInterview(
     readonly meetUrl: string | null;
     readonly durationMinutes: number;
     readonly newRevision: boolean;
+    readonly keepStatus?: boolean;
     readonly now: Date;
   },
 ) {
   await db
     .update(interview)
     .set({
-      status: 'SCHEDULED',
+      ...(change.keepStatus ? {} : { status: 'SCHEDULED' }),
       scheduledAt: change.scheduledAt,
       meetUrl: change.meetUrl,
       durationMinutes: change.durationMinutes,
