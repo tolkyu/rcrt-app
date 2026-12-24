@@ -49,6 +49,7 @@
     "realtime:drift": "tsx scripts/realtime-drift-check.ts --hosted",
     "perf:size": "node scripts/client-size-config.mjs && size-limit --config .cache/client-size-limit.json",
     "perf:runtime": "playwright test --config tests/perf/playwright.config.ts",
+    "perf:screens": "playwright test --config tests/perf/pipeline-screens.config.ts",
     "perf:lighthouse": "playwright test --config tests/perf/lighthouse.config.ts",
     "perf:check": "pnpm build && pnpm perf:size && pnpm perf:runtime && pnpm perf:lighthouse"
   },

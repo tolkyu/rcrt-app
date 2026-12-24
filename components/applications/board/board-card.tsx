@@ -3,12 +3,11 @@
 import { LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import type { KeyboardEvent, ReactNode } from 'react';
+import { memo, type KeyboardEvent, type ReactNode } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
   cardDecisions,
-  daysInStage,
   formatBoardVacancyNumber,
   isDecisionCard,
 } from '@/lib/application-board';
@@ -50,18 +49,17 @@ function openMenu(root: HTMLElement) {
 
 export function BoardCardBody({
   card,
-  now,
+  days,
   title,
 }: {
   card: BoardCard;
-  now: Date;
+  days: number;
   title?: ReactNode;
 }) {
   const t = useTranslations('candidates.board.card');
   const tState = useTranslations('applications.pipeline.status');
   const name = card.candidate.fullName ?? t('unnamed');
   const subState = subStateKey(card);
-  const days = daysInStage(card.stageEnteredAt, now);
   const vacancy = t('vacancy', {
     number: formatBoardVacancyNumber(card.vacancy.number),
     title: card.vacancy.title,
@@ -104,17 +102,17 @@ export function BoardCardBody({
   );
 }
 
-export function BoardCardView({
+export const BoardCardView = memo(function BoardCardView({
   card,
   stageLabel,
-  now,
+  days,
   dragging,
   busy,
   onOpen,
 }: {
   card: BoardCard;
   stageLabel: string;
-  now: Date;
+  days: number;
   dragging: boolean;
   busy: BoardActionKind | null;
   onOpen: OpenBoardAction;
@@ -154,7 +152,7 @@ export function BoardCardView({
       <span className="flex min-w-0 flex-1 flex-col gap-1.5 p-3">
         <BoardCardBody
           card={card}
-          now={now}
+          days={days}
           title={
             <Link
               prefetch={false}
@@ -213,4 +211,4 @@ export function BoardCardView({
       )}
     </li>
   );
-}
+});

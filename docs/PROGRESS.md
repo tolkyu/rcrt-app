@@ -30,6 +30,12 @@
 - Stories, UX spec and owner decisions D196 and D197 for part 3.1 are recorded.
 - `main` runs after PR 94 and PR 95 were red. PR 94: the vacancy history test changed the last two cursor characters to `AA`, which can decode to the same cursor; it now changes a middle character. PR 95: gitleaks found the fake S11 test key, now allowed by exact fingerprint. No product defect.
 
+## Phase 3.1 browser vitals - 2026-12-24
+
+- Board, `/home` and candidate card measured (`pnpm perf:screens`, 50k seed, 5 runs, desktop and phone). CI runs the two desktop board blocks only (about 50 s locally).
+- Board columns and cards are memoised: phone Team Lead decision dialog INP 232 ms to 80 ms.
+- Gap (PERF-03): the candidate card server HTML is the skeleton, because `useReadAccess` starts in `checking`. Phone LCP is 2452-2468 ms on an idle machine and 2668-3084 ms with other work, limit 2500 ms. A fix changes the read-access gate and needs a security review.
+
 ## Phase 3.1 S10 board - 2026-12-22
 
 - `/candidates/board` (D138, UI-01, UI-05, UI-07); accepted deviations are in ADR-024 «S10 as built».
