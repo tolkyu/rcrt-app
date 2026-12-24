@@ -5,6 +5,7 @@ import {
   exists,
   inArray,
   isNotNull,
+  ne,
   or,
   type SQLWrapper,
 } from 'drizzle-orm';
@@ -48,6 +49,22 @@ export async function listActiveInVertical(
   return rows.map((row) => row.id);
 }
 
+export const hrOfVertical = (
+  db: DbExecutor,
+  verticalId: string,
+  exceptUserId: string,
+) =>
+  db
+    .select({ userId: userRole.userId })
+    .from(userRole)
+    .where(
+      and(
+        eq(userRole.verticalId, verticalId),
+        inArray(userRole.role, ['HEAD_HR', 'HR']),
+        ne(userRole.userId, exceptUserId),
+      ),
+    );
+
 export async function findHandedOverPayload(
   db: DbExecutor,
   applicationId: string,
@@ -64,4 +81,24 @@ export async function findHandedOverPayload(
     .orderBy(desc(entityEvent.id))
     .limit(1);
   return row?.payload ?? null;
+}
+
+export async function listActiveHeadRecruiters(
+  db: DbExecutor,
+  verticalId: string,
+): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ id: appUser.id })
+    .from(appUser)
+    .innerJoin(userRole, eq(userRole.userId, appUser.id))
+    .where(
+      and(
+        eq(userRole.role, 'HEAD_RECRUITER'),
+        eq(userRole.verticalId, verticalId),
+        eq(appUser.isActive, true),
+        isNotNull(appUser.activatedAt),
+      ),
+    )
+    .orderBy(appUser.id);
+  return rows.map((row) => row.id);
 }

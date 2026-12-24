@@ -850,6 +850,7 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       'interview.interviewer_id|app_rw|UPDATE',
       'interview.meet_url|app_rw|UPDATE',
       'interview.result_recorded_by|app_rw|UPDATE',
+      'interview.result_recorded_for|app_rw|UPDATE',
       'interview.result|app_rw|UPDATE',
       'interview.schedule_revision|app_rw|UPDATE',
       'interview.scheduled_at|app_rw|UPDATE',

@@ -131,6 +131,10 @@ export const candidateCardApplicationSchema = z
       description:
         'Start of the planned Team Lead interview while the application is `TL_INTERVIEW`; omitted when none is planned.',
     }),
+    candidateNoShows: z.number().int().min(0).optional().meta({
+      description:
+        'How many Team Lead interviews the candidate did not come to, over all applications in the vertical of this application. Present only at `TL_INTERVIEW` for a caller who may manage the interview.',
+    }),
     overdue: z.boolean().optional().meta({
       description:
         'The Team Lead decision is still pending and its reminder day (Europe/Kyiv) has come.',

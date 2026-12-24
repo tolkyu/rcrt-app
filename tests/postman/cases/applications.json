@@ -1858,6 +1858,678 @@
     "body": {}
   },
   {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR cannot schedule an interview",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Team Lead cannot schedule an interview, whatever the body",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0005"
+    },
+    "body": {},
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a malformed Meet link is a field error",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://example.com/abc"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.meetUrl",
+        "code": "invalid_format"
+      }
+    ]
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a duration under 5 minutes is a field error",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://meet.google.com/abc-defg-hij",
+      "durationMinutes": 4
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.durationMinutes",
+        "code": "too_small"
+      }
+    ]
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0010"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://meet.google.com/abc-defg-hij",
+      "stage": "TL_INTERVIEW"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "scheduleTlInterview",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-schedule-tl-0011"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
+    "operation": "changeScreening",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-change-screening-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "changeScreening",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-change-screening-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "changeScreening",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-change-screening-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "changeScreening",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR cannot manage an interview",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-change-screening-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "changeScreening",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Team Lead cannot manage an interview, whatever the body",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-change-screening-0005"
+    },
+    "body": {},
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "changeScreening",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-change-screening-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "changeScreening",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-change-screening-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "changeScreening",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-change-screening-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "meetUrl": "https://meet.google.com/abc-defg-hij",
+      "stage": "TL_INTERVIEW"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "changeScreening",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-change-screening-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "meetUrl": "https://meet.google.com/abc-defg-hij"
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
+    "operation": "updateTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-interview-update-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "updateTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-interview-update-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "updateTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-interview-update-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "updateTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR cannot manage an interview",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-interview-update-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "updateTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Team Lead cannot manage an interview, whatever the body",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-interview-update-0005"
+    },
+    "body": {},
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "updateTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-interview-update-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "updateTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-interview-update-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "updateTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-interview-update-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00",
+      "stage": "TL_INTERVIEW"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "updateTlInterview",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-interview-update-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "scheduledAt": "2026-11-17T10:00:00+02:00"
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
+    "operation": "markInterviewNoShow",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-no-show-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "who": "CANDIDATE"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "markInterviewNoShow",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-no-show-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "markInterviewNoShow",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-no-show-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "who": "CANDIDATE"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "markInterviewNoShow",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR cannot manage an interview",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-no-show-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "who": "CANDIDATE"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "markInterviewNoShow",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Team Lead cannot manage an interview, whatever the body",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-no-show-0005"
+    },
+    "body": {},
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "markInterviewNoShow",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-no-show-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "who": "CANDIDATE"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "markInterviewNoShow",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-no-show-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "who": "CANDIDATE"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "markInterviewNoShow",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-no-show-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "who": "CANDIDATE",
+      "stage": "TL_INTERVIEW"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "markInterviewNoShow",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-no-show-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "who": "CANDIDATE"
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
     "operation": "listCandidateEmails",
     "params": {
       "applicationId": "00000000-0000-4000-8000-00000000a001"
@@ -2087,186 +2759,169 @@
     "code": "NOT_FOUND"
   },
   {
-    "operation": "scheduleTlInterview",
+    "operation": "requestTlReschedule",
     "params": {
       "applicationId": "00000000-0000-4000-8000-00000000a001"
     },
     "name": "no token",
     "as": null,
     "headers": {
-      "Idempotency-Key": "newman-schedule-tl-0001"
+      "Idempotency-Key": "newman-reschedule-request-0001"
     },
     "body": {
       "expectedVersion": 1,
-      "scheduledAt": "2026-11-17T10:00:00+02:00",
-      "meetUrl": "https://meet.google.com/abc-defg-hij"
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
     },
     "status": 401,
     "code": "UNAUTHENTICATED"
   },
   {
-    "operation": "scheduleTlInterview",
+    "operation": "requestTlReschedule",
     "params": {
       "applicationId": "00000000-0000-4000-8000-00000000a001"
     },
     "name": "Finance has no application access, even with an empty body",
     "as": "finance",
     "headers": {
-      "Idempotency-Key": "newman-schedule-tl-0002"
+      "Idempotency-Key": "newman-reschedule-request-0002"
     },
     "body": {},
     "status": 404,
     "code": "NOT_FOUND"
   },
   {
-    "operation": "scheduleTlInterview",
+    "operation": "requestTlReschedule",
     "params": {
       "applicationId": "00000000-0000-4000-8000-00000000a001"
     },
     "name": "Admin without TOTP",
     "as": "admin_aal1",
     "headers": {
-      "Idempotency-Key": "newman-schedule-tl-0003"
+      "Idempotency-Key": "newman-reschedule-request-0003"
     },
     "body": {
       "expectedVersion": 1,
-      "scheduledAt": "2026-11-17T10:00:00+02:00",
-      "meetUrl": "https://meet.google.com/abc-defg-hij"
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
     },
     "status": 401,
     "code": "MFA_REQUIRED"
   },
   {
-    "operation": "scheduleTlInterview",
+    "operation": "requestTlReschedule",
     "params": {
       "applicationId": "00000000-0000-4000-8000-00000000a001"
     },
-    "name": "HR cannot schedule an interview",
+    "name": "HR has no grant",
     "as": "hr",
     "headers": {
-      "Idempotency-Key": "newman-schedule-tl-0004"
+      "Idempotency-Key": "newman-reschedule-request-0004"
     },
     "body": {
       "expectedVersion": 1,
-      "scheduledAt": "2026-11-17T10:00:00+02:00",
-      "meetUrl": "https://meet.google.com/abc-defg-hij"
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
     },
     "status": 403,
     "code": "FORBIDDEN"
   },
   {
-    "operation": "scheduleTlInterview",
+    "operation": "requestTlReschedule",
     "params": {
       "applicationId": "00000000-0000-4000-8000-00000000a001"
     },
-    "name": "Team Lead cannot schedule an interview, whatever the body",
-    "as": "tl_vasyl",
+    "name": "a Recruiter cannot act for the Team Lead",
+    "as": "recruiter_crypto",
     "headers": {
-      "Idempotency-Key": "newman-schedule-tl-0005"
+      "Idempotency-Key": "newman-reschedule-request-0005"
     },
-    "body": {},
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
     "status": 403,
     "code": "FORBIDDEN"
   },
   {
-    "operation": "scheduleTlInterview",
+    "operation": "requestTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Team Lead",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-request-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "requestTlReschedule",
     "params": {
       "applicationId": "00000000-0000-4000-8000-00000000a001"
     },
     "name": "an unknown application is 404 for Admin",
     "as": "admin",
     "headers": {
-      "Idempotency-Key": "newman-schedule-tl-0006"
+      "Idempotency-Key": "newman-reschedule-request-0007"
     },
     "body": {
       "expectedVersion": 1,
-      "scheduledAt": "2026-11-17T10:00:00+02:00",
-      "meetUrl": "https://meet.google.com/abc-defg-hij"
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
     },
     "status": 404,
     "code": "NOT_FOUND"
   },
   {
-    "operation": "scheduleTlInterview",
-    "params": {
-      "applicationId": "00000000-0000-4000-8000-00000000a001"
-    },
-    "name": "an unknown application is 404 for a Recruiter of Крипто",
-    "as": "recruiter_crypto",
-    "headers": {
-      "Idempotency-Key": "newman-schedule-tl-0007"
-    },
-    "body": {
-      "expectedVersion": 1,
-      "scheduledAt": "2026-11-17T10:00:00+02:00",
-      "meetUrl": "https://meet.google.com/abc-defg-hij"
-    },
-    "status": 404,
-    "code": "NOT_FOUND"
-  },
-  {
-    "operation": "scheduleTlInterview",
-    "params": {
-      "applicationId": "00000000-0000-4000-8000-00000000a001"
-    },
-    "name": "a malformed Meet link is a field error",
-    "as": "admin",
-    "headers": {
-      "Idempotency-Key": "newman-schedule-tl-0008"
-    },
-    "body": {
-      "expectedVersion": 1,
-      "scheduledAt": "2026-11-17T10:00:00+02:00",
-      "meetUrl": "https://example.com/abc"
-    },
-    "status": 400,
-    "code": "VALIDATION_FAILED",
-    "errors": [
-      {
-        "path": "body.meetUrl",
-        "code": "invalid_format"
-      }
-    ]
-  },
-  {
-    "operation": "scheduleTlInterview",
-    "params": {
-      "applicationId": "00000000-0000-4000-8000-00000000a001"
-    },
-    "name": "a duration under 5 minutes is a field error",
-    "as": "admin",
-    "headers": {
-      "Idempotency-Key": "newman-schedule-tl-0009"
-    },
-    "body": {
-      "expectedVersion": 1,
-      "scheduledAt": "2026-11-17T10:00:00+02:00",
-      "meetUrl": "https://meet.google.com/abc-defg-hij",
-      "durationMinutes": 4
-    },
-    "status": 400,
-    "code": "VALIDATION_FAILED",
-    "errors": [
-      {
-        "path": "body.durationMinutes",
-        "code": "too_small"
-      }
-    ]
-  },
-  {
-    "operation": "scheduleTlInterview",
+    "operation": "requestTlReschedule",
     "params": {
       "applicationId": "00000000-0000-4000-8000-00000000a001"
     },
     "name": "a client-set stage is refused",
     "as": "admin",
     "headers": {
-      "Idempotency-Key": "newman-schedule-tl-0010"
+      "Idempotency-Key": "newman-reschedule-request-0008"
     },
     "body": {
       "expectedVersion": 1,
-      "scheduledAt": "2026-11-17T10:00:00+02:00",
-      "meetUrl": "https://meet.google.com/abc-defg-hij",
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка",
       "stage": "TL_INTERVIEW"
     },
     "status": 400,
@@ -2277,5 +2932,939 @@
         "code": "unrecognized_keys"
       }
     ]
+  },
+  {
+    "operation": "requestTlReschedule",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-request-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR has no grant",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Team Lead cannot answer a request, whatever the body",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0005"
+    },
+    "body": {},
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка",
+      "stage": "TL_INTERVIEW"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "counterTlReschedule",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-counter-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slots": [
+        {
+          "startsAt": "2026-11-18T10:00:00+02:00"
+        }
+      ],
+      "comment": "Інший час, будь ласка"
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR has no grant",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Team Lead cannot answer a request, whatever the body",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0005"
+    },
+    "body": {},
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0,
+      "stage": "TL_INTERVIEW"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "confirmTlReschedule",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-confirm-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR has no grant",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a Recruiter cannot act for the Team Lead",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0005"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Team Lead",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0,
+      "stage": "TL_INTERVIEW"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "acceptTlRescheduleCounter",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-reschedule-accept-counter-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "slotIndex": 0
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
+    "operation": "passTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-interview-pass-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "feedback": "Кандидат добре знає воронку та метрики"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "passTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-interview-pass-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "passTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-interview-pass-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "feedback": "Кандидат добре знає воронку та метрики"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "passTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR cannot record an interview result",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-interview-pass-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "feedback": "Кандидат добре знає воронку та метрики"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "passTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-interview-pass-0005"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "feedback": "Кандидат добре знає воронку та метрики"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "passTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Team Lead",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-interview-pass-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "feedback": "Кандидат добре знає воронку та метрики"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "passTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-interview-pass-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "feedback": "Кандидат добре знає воронку та метрики"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "passTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "short feedback is a field error",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-interview-pass-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "feedback": "мало"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.feedback",
+        "code": "too_small"
+      }
+    ]
+  },
+  {
+    "operation": "passTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-interview-pass-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "feedback": "Кандидат добре знає воронку та метрики",
+      "stage": "POLYGRAPH"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "passTlInterview",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-interview-pass-0010"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "feedback": "Кандидат добре знає воронку та метрики"
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
+    "operation": "rejectTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-interview-reject-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "TL_INTERVIEW_FAILED",
+      "feedback": "Кандидат добре знає воронку та метрики"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "rejectTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-interview-reject-0002"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "rejectTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-interview-reject-0003"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "TL_INTERVIEW_FAILED",
+      "feedback": "Кандидат добре знає воронку та метрики"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "rejectTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR cannot record an interview result",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-interview-reject-0004"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "TL_INTERVIEW_FAILED",
+      "feedback": "Кандидат добре знає воронку та метрики"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "rejectTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for Admin",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-interview-reject-0005"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "TL_INTERVIEW_FAILED",
+      "feedback": "Кандидат добре знає воронку та метрики"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "rejectTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Team Lead",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-interview-reject-0006"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "TL_INTERVIEW_FAILED",
+      "feedback": "Кандидат добре знає воронку та метрики"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "rejectTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "headers": {
+      "Idempotency-Key": "newman-interview-reject-0007"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "TL_INTERVIEW_FAILED",
+      "feedback": "Кандидат добре знає воронку та метрики"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "rejectTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "short feedback is a field error",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-interview-reject-0008"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "TL_INTERVIEW_FAILED",
+      "feedback": "мало"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.feedback",
+        "code": "too_small"
+      }
+    ]
+  },
+  {
+    "operation": "rejectTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-interview-reject-0009"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "TL_INTERVIEW_FAILED",
+      "feedback": "Кандидат добре знає воронку та метрики",
+      "stage": "POLYGRAPH"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
+  },
+  {
+    "operation": "rejectTlInterview",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a reason outside the interview list is a field error",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-interview-reject-0010"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "DUPLICATE",
+      "feedback": "Кандидат добре знає воронку та метрики"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.reasonCode",
+        "code": "invalid_value"
+      }
+    ]
+  },
+  {
+    "operation": "rejectTlInterview",
+    "params": {
+      "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
+    },
+    "name": "the action is refused until its dialog ships",
+    "as": "admin",
+    "headers": {
+      "Idempotency-Key": "newman-interview-reject-0011"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "reasonCode": "TL_INTERVIEW_FAILED",
+      "feedback": "Кандидат добре знає воронку та метрики"
+    },
+    "status": 409,
+    "code": "INVALID_TRANSITION"
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "a Team Lead gets the interview reasons",
+    "as": "tl_vasyl",
+    "query": {
+      "audience": "TL_INTERVIEW"
+    },
+    "status": 200
+  },
+  {
+    "operation": "listRejectionReasons",
+    "name": "HR gets no interview reasons",
+    "as": "hr",
+    "query": {
+      "audience": "TL_INTERVIEW"
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
   }
 ]
