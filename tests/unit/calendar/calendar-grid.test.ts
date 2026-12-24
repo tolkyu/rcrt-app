@@ -43,6 +43,7 @@ function show(props: Partial<ComponentProps<typeof CalendarGrid>> = {}) {
         byDay: eventsByDay(EVENTS),
         single: false,
         today: DAYS[0]!,
+        focusDay: DAYS[0]!,
         now: Date.parse('2026-11-18T08:00:00.000Z'),
         openId: undefined,
         dialog: false,

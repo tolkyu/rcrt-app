@@ -224,6 +224,7 @@ export function CalendarView({
                 byDay={byDay}
                 single={single}
                 today={today}
+                focusDay={selected}
                 now={hydrated ? now : undefined}
                 openId={active?.interviewId}
                 dialog={!docked}

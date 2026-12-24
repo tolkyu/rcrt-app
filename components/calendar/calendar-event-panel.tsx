@@ -114,7 +114,10 @@ function CalendarEventDetails({
           </p>
         </Section>
       )}
-      <div className="bg-surface sticky bottom-0 mt-auto flex shrink-0 flex-col gap-2 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <div
+        data-panel-actions=""
+        className="bg-surface sticky bottom-0 mt-auto flex shrink-0 flex-col gap-2 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+      >
         {meetUrl && canJoin(event, now) && (
           <Button asChild className={actionClass}>
             <a href={meetUrl} target="_blank" rel="noopener noreferrer">
@@ -202,7 +205,7 @@ export function CalendarDockedPanel({
     <section
       ref={region}
       aria-labelledby="calendar-panel-title"
-      className="flex min-h-full flex-col gap-3 px-5 pt-3"
+      className="[&_[data-panel-actions]]:border-border flex min-h-full flex-col gap-3 px-5 pt-3 [&_[data-panel-actions]]:border-t"
     >
       <div className="flex items-center justify-between gap-2">
         <h2

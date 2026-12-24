@@ -292,7 +292,7 @@ test.describe('hour grid', () => {
     await page.keyboard.press('Escape');
     await expect(region).toHaveCount(0);
     await expect(block).toBeFocused();
-    await page.getByRole('radio', { name: t.day }).click();
+    await page.getByRole('radio', { name: t.day, exact: true }).click();
     await expect(page).toHaveURL(/view=day/);
     await expect(blockOf(page, item.name)).toBeVisible();
     await page.setViewportSize({ width: 1024, height: 800 });
@@ -311,6 +311,11 @@ test.describe('hour grid', () => {
     await page.getByRole('button', { name: t.week, exact: true }).click();
     await expect(page).toHaveURL(/view=week/);
     await expect(blockOf(page, item.name)).toBeVisible();
+    await openHydrated(page, `/calendar?view=week&date=2026-11-18`);
+    await expect(page.locator('[data-day="2026-11-18"]')).toBeInViewport({
+      ratio: 0.9,
+    });
+    await openHydrated(page, `/calendar?view=week&date=${DAY}`);
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 700 });
       expect(

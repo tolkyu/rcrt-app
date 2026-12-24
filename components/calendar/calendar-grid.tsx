@@ -37,10 +37,12 @@ function BlockText({
   event,
   height,
   wide,
+  narrow,
 }: {
   event: CalendarEventItem;
   height: number;
   wide: boolean;
+  narrow: boolean;
 }) {
   const t = useTranslations('calendar');
   const tCommon = useTranslations('common');
@@ -50,6 +52,15 @@ function BlockText({
   const stateText = state && t(`state.${state}`);
   const line = 'block w-full truncate';
   const icon = <Icon aria-hidden="true" className="mr-1 inline size-3" />;
+  if (narrow)
+    return (
+      <>
+        <span className={cn(line, 'tabular-nums')}>
+          {clockTime(event.startsAt)}
+        </span>
+        {height >= 45 && <span className={line}>{event.candidateName}</span>}
+      </>
+    );
   if (height < 45)
     return (
       <span className={line}>
@@ -105,6 +116,7 @@ export function CalendarGrid({
   byDay,
   single,
   today,
+  focusDay,
   now,
   openId,
   dialog,
@@ -117,6 +129,7 @@ export function CalendarGrid({
   byDay: ReadonlyMap<string, readonly CalendarEventItem[]>;
   single: boolean;
   today: string;
+  focusDay: string;
   now: number | undefined;
   openId: string | undefined;
   dialog: boolean;
@@ -139,8 +152,13 @@ export function CalendarGrid({
     all.find((block) => block.id === openId) ??
     all[0]
   )?.id;
-  const widest = Math.max(1, ...all.map((block) => block.columns));
-  const minWidth = single ? `${Math.max(9, widest * 3)}rem` : '9rem';
+  const tracks = columns
+    .map((day) => {
+      const widest = Math.max(1, ...day.map((block) => block.columns));
+      if (single) return `minmax(${Math.max(9, widest * 3)}rem, 1fr)`;
+      return `minmax(${widest > 2 ? 11 : 8}rem, 1fr)`;
+    })
+    .join(' ');
   const height = (last - first) * 60;
   const clock = now === undefined ? undefined : wallMinutes(now) - first * 60;
   const nowShown =
@@ -150,9 +168,20 @@ export function CalendarGrid({
     days.includes(kyivDate(new Date(now!)));
   const period = days.join();
   useLayoutEffect(() => {
-    if (scroller.current)
-      scroller.current.scrollTop = (FIRST_HOUR - first) * 60;
-  }, [period, first]);
+    const node = scroller.current;
+    if (!node) return;
+    node.scrollTop = (FIRST_HOUR - first) * 60;
+    const header = node.querySelector<HTMLElement>(`[data-day="${focusDay}"]`);
+    node.scrollLeft = 0;
+    if (header && header.offsetLeft + header.offsetWidth > node.clientWidth)
+      node.scrollLeft =
+        header.offsetLeft -
+        header.parentElement!.firstElementChild!.clientWidth;
+  }, [period, first, focusDay]);
+  const covered = (hour: number) =>
+    nowShown &&
+    clock! > (hour - first) * 60 - 10 &&
+    clock! < (hour - first) * 60 + 26;
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === 'Escape' && openId) return onClose();
@@ -179,7 +208,7 @@ export function CalendarGrid({
         <div
           className="grid"
           style={{
-            gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(${minWidth}, 1fr))`,
+            gridTemplateColumns: `3.5rem ${tracks}`,
           }}
         >
           <div
@@ -190,6 +219,7 @@ export function CalendarGrid({
             <div
               key={day}
               aria-hidden="true"
+              data-day={day}
               className={cn(
                 'border-border sticky top-0 z-20 border-b border-l py-2 text-center text-sm font-medium',
                 day === today
@@ -212,7 +242,9 @@ export function CalendarGrid({
                 key={hour}
                 className="text-muted-foreground border-border h-[60px] border-t px-2 text-xs tabular-nums"
               >
-                {hourLabel(hour)}
+                <span className={cn(covered(hour) && 'invisible')}>
+                  {hourLabel(hour)}
+                </span>
               </div>
             ))}
             {nowShown && (
@@ -306,7 +338,8 @@ export function CalendarGrid({
                         title={event.candidateName}
                         className={cn(
                           box,
-                          'relative py-0.5 pr-1 pl-2.5',
+                          'relative py-0.5',
+                          !single && block.columns > 2 ? 'pl-2' : 'pr-1 pl-2.5',
                           muted
                             ? 'bg-surface-subtle text-muted-foreground'
                             : style.tile,
@@ -327,6 +360,7 @@ export function CalendarGrid({
                             event={event}
                             height={block.end - block.top}
                             wide={single}
+                            narrow={!single && block.columns > 2}
                           />
                         </span>
                         {state === 'pending' && (
