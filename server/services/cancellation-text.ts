@@ -1,5 +1,4 @@
 import { createTranslator } from 'use-intl/core';
-import { LINE_BREAKING_CHARS } from '../../lib/visible-text';
 import messages from '../../messages/uk.json';
 import { hasAnyGrant, requirePermission } from '../authz/can';
 import {
@@ -24,8 +23,6 @@ const t = createTranslator({
   timeZone: 'Europe/Kyiv',
 });
 
-const lineBreaks = new RegExp(`[${LINE_BREAKING_CHARS}]+`, 'gu');
-
 export async function getCancellationText(
   ctx: RequestContext,
   applicationId: string,
@@ -49,14 +46,8 @@ export async function getCancellationText(
   );
   if (
     row?.status !== 'CANCELLED' ||
-    !row.candidateName ||
     row.startsAt.getTime() <= ctx.clock.now().getTime()
   )
     return { text: null };
-  return {
-    text: t('cancelled', {
-      name: row.candidateName.replace(lineBreaks, ' ').trim(),
-      at: row.startsAt,
-    }),
-  };
+  return { text: t('cancelled', { at: row.startsAt }) };
 }
