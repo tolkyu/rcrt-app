@@ -18,32 +18,27 @@ export type InvitedRole = (typeof INVITE_RULES)[number]['role'];
 
 export function revokedByRemovingRoles(
   right: {
-    readonly pendingCount: number;
-    readonly pairs: readonly {
+    readonly pendingRoles: readonly (readonly {
       readonly role: string;
-      readonly vertical: { readonly id: string };
-      readonly pendingCount: number;
-    }[];
+      readonly verticalId: string | null;
+    }[])[];
   },
   remaining: readonly {
     readonly role: string;
     readonly verticalId: string | null;
   }[],
 ): number {
-  const kept = right.pairs.filter((pair) =>
-    INVITE_RULES.some(
-      (rule) =>
-        rule.role === pair.role &&
-        remaining.some(
-          (role) =>
-            role.role === rule.head && role.verticalId === pair.vertical.id,
+  const kept = new Set(
+    excludesInviting(remaining)
+      ? []
+      : INVITE_RULES.flatMap((rule) =>
+          remaining
+            .filter((held) => held.role === rule.head)
+            .map((held) => `${rule.role}|${held.verticalId}`),
         ),
-    ),
   );
-  if (kept.length === 0 || excludesInviting(remaining))
-    return right.pendingCount;
-  const lost = right.pairs
-    .filter((pair) => !kept.includes(pair))
-    .reduce((sum, pair) => sum + pair.pendingCount, 0);
-  return Math.min(lost, right.pendingCount);
+  return right.pendingRoles.filter(
+    (sent) =>
+      !sent.every((pair) => kept.has(`${pair.role}|${pair.verticalId}`)),
+  ).length;
 }

@@ -29,6 +29,10 @@ import type { UserDetail } from '@/lib/schemas/user';
 import { toast } from '@/lib/toast';
 import { ApiError } from '@/lib/api-client';
 import { useNestedDialog } from './invite-dialog-behaviour';
+import {
+  InviteRevocationLine,
+  useInviteRightCheck,
+} from './invite-right-check';
 
 export function UserInviteRight({
   detail,
@@ -44,6 +48,7 @@ export function UserInviteRight({
   const trigger = useRef<HTMLButtonElement>(null);
   const lock = useRef(false);
   const [confirming, setConfirming] = useState(false);
+  const fresh = useInviteRightCheck(detail.id, false);
   const refresh = useRefreshUserCard(detail.id);
   const busy =
     useIsMutating({ mutationKey: userCardMutationKey(detail.id) }) > 0;
@@ -111,7 +116,7 @@ export function UserInviteRight({
           onCheckedChange={(next) => {
             if (next) return submit(true);
             setConfirming(true);
-            void queryClient.invalidateQueries({ queryKey: key, exact: true });
+            fresh.check();
           }}
         />
       </div>
@@ -130,7 +135,7 @@ export function UserInviteRight({
             {t('offTitle', { name: detail.fullName })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {t('revokeCount', { count: pendingCount })}
+            <InviteRevocationLine check={fresh} count={pendingCount} showZero />
           </AlertDialogDescription>
           <AlertDialogFooter>
             <AlertDialogCancel asChild>
@@ -140,7 +145,7 @@ export function UserInviteRight({
             </AlertDialogCancel>
             <Button
               variant="destructive"
-              disabled={busy}
+              disabled={busy || fresh.state !== 'ready'}
               aria-busy={change.isPending}
               onClick={() => submit(false)}
             >

@@ -127,6 +127,7 @@ function inviteRightOf(row: UserDetailRow): UserDetail['inviteRight'] {
     ? {
         enabled: row.canInvite,
         pendingCount: row.delegatedPending.length,
+        pendingRoles: row.delegatedPending,
         pairs,
       }
     : null;

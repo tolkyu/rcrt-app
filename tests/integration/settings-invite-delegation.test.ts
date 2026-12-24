@@ -215,6 +215,7 @@ describe('Invite right switch [ROLE-05, D210]', () => {
     expect(detail.inviteRight).toEqual({
       enabled: true,
       pendingCount: 0,
+      pendingRoles: [],
       pairs: [
         {
           role: 'RECRUITER',

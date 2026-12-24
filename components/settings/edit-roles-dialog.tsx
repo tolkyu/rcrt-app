@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-query';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { revokedByRemovingRoles } from '@/lib/invite-rules';
+import { excludesInviting, revokedByRemovingRoles } from '@/lib/invite-rules';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import {
   AlertDialog,
@@ -51,6 +51,10 @@ import {
 import type { UserDetail, UserPage, UserStatus } from '@/lib/schemas/user';
 import { toast } from '@/lib/toast';
 import { useNestedDialog } from './invite-dialog-behaviour';
+import {
+  InviteRevocationLine,
+  useInviteRightCheck,
+} from './invite-right-check';
 import { OpenApplicationsSection } from './open-applications-section';
 import { RoleChips } from './role-chips';
 import { RoleMatrix, parseRoleKey, roleKey } from './role-matrix';
@@ -94,7 +98,6 @@ export function EditRolesDialog({
   onFocusTrigger: () => void;
 }) {
   const t = useTranslations('settings.users.drawer.rolesDialog');
-  const tRight = useTranslations('settings.users.drawer.inviteRight');
   const tDrawer = useTranslations('settings.users.drawer');
   const tMatrix = useTranslations('settings.users.roleMatrix');
   const tCommon = useTranslations('settings.common');
@@ -163,9 +166,14 @@ export function EditRolesDialog({
   );
   const { added, removed } = diffRoleAssignments(initial, next);
   const changed = added.length > 0 || removed.length > 0;
-  const revokedInvitations = detail.inviteRight
-    ? revokedByRemovingRoles(detail.inviteRight, next)
-    : 0;
+  const gated = Boolean(detail.inviteRight?.enabled);
+  const fresh = useInviteRightCheck(detail.id, gated);
+  const revokedInvitations =
+    gated && detail.inviteRight
+      ? revokedByRemovingRoles(detail.inviteRight, next)
+      : 0;
+  const addsExclusion = gated && removed.length === 0 && excludesInviting(next);
+  const unchecked = addsExclusion && fresh.state !== 'ready';
   const losesSourcing = removed.some(isSourcerAssignment);
   const openApplications = useQuery({
     ...openApplicationsQuery(
@@ -295,8 +303,11 @@ export function EditRolesDialog({
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (pending || !changed || blocked) return;
-    if (removed.length > 0) return setConfirming(true);
+    if (pending || !changed || blocked || unchecked) return;
+    if (removed.length > 0) {
+      if (gated) fresh.check();
+      return setConfirming(true);
+    }
     save.mutate(next);
   };
 
@@ -371,9 +382,12 @@ export function EditRolesDialog({
                   />
                 </div>
               )}
-              {removed.length === 0 && revokedInvitations > 0 && (
+              {addsExclusion && (
                 <p className="text-foreground">
-                  {tRight('revokeCount', { count: revokedInvitations })}
+                  <InviteRevocationLine
+                    check={fresh}
+                    count={revokedInvitations}
+                  />
                 </p>
               )}
               {changed && selected.size === 0 && (
@@ -406,7 +420,7 @@ export function EditRolesDialog({
                 ref={submitRef}
                 type="submit"
                 className="h-12 sm:h-10"
-                disabled={pending || !changed || blocked}
+                disabled={pending || !changed || blocked || unchecked}
                 aria-busy={pending}
               >
                 {pending ? tCommon('saving') : t('submit')}
@@ -439,9 +453,9 @@ export function EditRolesDialog({
             {t('confirmBody', { name: detail.fullName, count: removed.length })}
           </AlertDialogDescription>
           <RoleChips roles={removed} tone="removed" namedGlobal />
-          {revokedInvitations > 0 && (
-            <p className="text-foreground text-sm">
-              {tRight('revokeCount', { count: revokedInvitations })}
+          {gated && (
+            <p className="text-foreground text-sm empty:hidden">
+              <InviteRevocationLine check={fresh} count={revokedInvitations} />
             </p>
           )}
           <AlertDialogFooter>
@@ -452,7 +466,7 @@ export function EditRolesDialog({
             </AlertDialogCancel>
             <Button
               variant="destructive"
-              disabled={busy}
+              disabled={busy || (gated && fresh.state !== 'ready')}
               aria-busy={pending}
               onClick={() => save.mutate(next)}
             >

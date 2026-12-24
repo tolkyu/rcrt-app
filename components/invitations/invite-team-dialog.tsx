@@ -1,7 +1,6 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRoleLabel } from '@/components/auth/use-role-label';
@@ -19,6 +18,7 @@ import {
   InviteDialogHeader,
   InvitePersonFields,
 } from '../settings/invite-person-fields';
+import { isAccessLost, useLeaveInvitations } from './use-invitation-failure';
 
 export interface TeamPair {
   readonly role: InvitedRole;
@@ -45,7 +45,7 @@ export function InviteTeamDialog({
   const tCommon = useTranslations('settings.common');
   const tClose = useTranslations('common');
   const roleLabel = useRoleLabel();
-  const router = useRouter();
+  const leave = useLeaveInvitations();
   const queryClient = useQueryClient();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -91,10 +91,9 @@ export function InviteTeamDialog({
           refocus.current = emailRef.current;
           return;
         }
-        if (failure.status === 404 || failure.status === 403) {
-          toast.error(t('gone'));
+        if (isAccessLost(failure)) {
           onClose();
-          return router.refresh();
+          return leave();
         }
         if (failure.status === 400) {
           const paths = failure.fieldErrors.map((field) => field.path);
@@ -160,6 +159,7 @@ export function InviteTeamDialog({
         <form onSubmit={submit} noValidate className="flex flex-col gap-6">
           <fieldset disabled={invite.isPending} className="contents">
             <InvitePersonFields
+              stacked
               nameRef={nameRef}
               emailRef={emailRef}
               fullName={fullName}

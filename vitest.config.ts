@@ -54,6 +54,8 @@ const inviteDomTests = [
   'tests/unit/invitations/invitation-actions.test.ts',
   'tests/unit/invitations/invite-team-dialog.test.ts',
   'tests/unit/invitations/user-invite-right.test.ts',
+  'tests/unit/invitations/revocation-gate.test.ts',
+  'tests/unit/invitations/invitations-view.test.ts',
 ];
 
 const vacancyDomTests = [

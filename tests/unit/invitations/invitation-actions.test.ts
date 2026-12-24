@@ -119,13 +119,14 @@ describe('InvitationActions [D210, ROLE-05]', () => {
     expect(toast.error).toHaveBeenCalledWith(messages.settings.common.conflict);
   });
 
-  it('sends one request and leaves the page when the right is gone', async () => {
+  it('sends one request and drops the cache when the right is gone', async () => {
     requests.resend.mockRejectedValue(new ApiError(404, 'NOT_FOUND'));
-    mount();
+    const { client } = mount();
     fireEvent.click(button(drawer.resend));
     fireEvent.click(button(drawer.resend));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(requests.resend).toHaveBeenCalledTimes(1);
     expect(toast.error).toHaveBeenCalledWith(messages.invitations.gone);
+    expect(client.getQueryData(queryKeys.ownInvites())).toBeUndefined();
   });
 });

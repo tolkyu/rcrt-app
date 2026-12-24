@@ -43,6 +43,7 @@ export function InvitePersonFields({
   nameError,
   emailError,
   emailAction,
+  stacked = false,
   onName,
   onEmail,
 }: {
@@ -53,12 +54,13 @@ export function InvitePersonFields({
   nameError: string | null;
   emailError: string | null;
   emailAction?: ReactNode;
+  stacked?: boolean;
   onName: (value: string) => void;
   onEmail: (value: string) => void;
 }) {
   const t = useTranslations('settings.users.inviteDialog');
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className={stacked ? 'grid gap-4' : 'grid gap-4 sm:grid-cols-2'}>
       <div className="flex flex-col gap-2">
         <Label htmlFor="invite-name">
           {t('nameLabel')}{' '}

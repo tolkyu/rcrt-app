@@ -7,7 +7,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 import type { OwnInvitePage } from '../../lib/schemas/invite';
-import type { UserPage } from '../../lib/schemas/user';
+import type { UserDetail, UserPage } from '../../lib/schemas/user';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import { sessionFile, type E2EUser } from '../support/e2e-session';
@@ -17,6 +17,7 @@ import { withOwner } from '../support/vacancy-request-db';
 import {
   captureScreen,
   forEachTheme,
+  freezeWallClockValues,
   installFixedClock,
   viewportOf,
 } from './screens';
@@ -201,65 +202,124 @@ const ownInvites: OwnInvitePage = {
   })),
 };
 
-test('captures the card switch, the confirmation, the list and the dialog [D210, SHOT-01..03]', async ({
+const problem = (status: number, code: string, details = {}) => ({
+  status,
+  contentType: 'application/problem+json',
+  body: JSON.stringify({ code, details }),
+});
+
+const refusals = [
+  [
+    '335-head-recruiter-invitations-taken',
+    problem(409, 'INVITE_EMAIL_UNAVAILABLE'),
+    t.errors.duplicate,
+  ],
+  [
+    '336-head-recruiter-invitations-own',
+    problem(409, 'INVITE_OWN', { userId: ownInvites.items[0]!.userId }),
+    t.errors.own,
+  ],
+  [
+    '337-head-recruiter-invitations-limit',
+    problem(429, 'RATE_LIMITED'),
+    t.errors.limit,
+  ],
+] as const;
+
+test('captures the card switch, the confirmation, the list and the dialog states [D210, SHOT-01..03]', async ({
   page,
   browser,
 }, testInfo) => {
+  test.setTimeout(150_000);
   const viewport = viewportOf(testInfo);
+  const capture = (target: Page, name: string, theme: string) =>
+    captureScreen(
+      target,
+      testInfo,
+      `${name}-${viewport}-${theme}.png`,
+      'phase-3',
+    );
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await installFixedClock(page, [], { wallClock: true });
   await openHeadCard(page);
   await inviteSwitch(page).click();
   await expect(inviteSwitch(page)).toBeChecked();
+  await page.route(
+    (url) => /^\/api\/v1\/users\/[0-9a-f-]{36}$/.test(url.pathname),
+    async (route) => {
+      const response = await route.fetch();
+      const detail = JSON.parse(
+        freezeWallClockValues(await response.text()),
+      ) as UserDetail;
+      if (detail.inviteRight) detail.inviteRight.pendingCount = 2;
+      await route.fulfill({ response, json: detail });
+    },
+  );
 
   await forEachTheme(page, async (theme) => {
     await openHeadCard(page);
     await inviteSwitch(page).scrollIntoViewIfNeeded();
     await checkAccessibility(page, testInfo);
-    await captureScreen(
-      page,
-      testInfo,
-      `320-admin-user-invite-right-${viewport}-${theme}.png`,
-      'phase-3',
-    );
+    await capture(page, '330-admin-user-invite-right', theme);
     await inviteSwitch(page).click();
-    await expect(page.getByRole('alertdialog')).toBeVisible();
-    await captureScreen(
-      page,
-      testInfo,
-      `321-admin-user-invite-right-off-${viewport}-${theme}.png`,
-      'phase-3',
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm).toContainText(
+      rightT.revokeCount.replace('{count}', '2'),
     );
+    await checkAccessibility(page, testInfo);
+    await capture(page, '331-admin-user-invite-right-off', theme);
   });
 
   const head = await signedPage(browser, HEAD, testInfo);
   await head.emulateMedia({ reducedMotion: 'reduce' });
   await installFixedClock(head);
+  let list: OwnInvitePage = ownInvites;
+  let refusal = problem(429, 'RATE_LIMITED');
   await head.route(
     (url) => url.pathname === '/api/v1/invites',
-    (route) => route.fulfill({ json: ownInvites }),
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: list })
+        : route.fulfill(refusal),
   );
+  const openDialog = async () => {
+    await head.getByRole('button', { name: t.invite, exact: true }).click();
+    const dialog = head.getByRole('dialog', { name: t.dialogTitle });
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
   await forEachTheme(head, async (theme) => {
+    list = ownInvites;
     await openHydrated(head, '/invitations');
     await expect(visibleRow(head, 'Анна Савченко')).toBeVisible();
     await checkAccessibility(head, testInfo);
-    await captureScreen(
-      head,
-      testInfo,
-      `322-head-recruiter-invitations-list-${viewport}-${theme}.png`,
-      'phase-3',
-    );
-    await head.getByRole('button', { name: t.invite, exact: true }).click();
-    await expect(
-      head.getByRole('dialog', { name: t.dialogTitle }),
-    ).toBeVisible();
+    await capture(head, '332-head-recruiter-invitations-list', theme);
+    await openDialog();
     await checkAccessibility(head, testInfo);
-    await captureScreen(
-      head,
-      testInfo,
-      `323-head-recruiter-invitations-dialog-${viewport}-${theme}.png`,
-      'phase-3',
-    );
+    await capture(head, '333-head-recruiter-invitations-dialog', theme);
+
+    for (const [name, response, text] of refusals) {
+      refusal = response;
+      await openHydrated(head, '/invitations');
+      await expect(visibleRow(head, 'Анна Савченко')).toBeVisible();
+      const dialog = await openDialog();
+      await dialog.getByLabel(formT.nameLabel).fill('Анна Савченко');
+      await dialog.getByLabel(formT.emailLabel).fill('person1@demo.test');
+      await dialog.getByRole('button', { name: formT.submit }).click();
+      await expect(dialog.getByText(text)).toBeVisible();
+      if (name.endsWith('own'))
+        await expect(
+          dialog.getByRole('button', { name: formT.errors.showInList }),
+        ).toBeVisible();
+      await checkAccessibility(head, testInfo);
+      await capture(head, name, theme);
+    }
+
+    list = { items: [], nextCursor: null };
+    await openHydrated(head, '/invitations');
+    await expect(head.getByText(t.emptyTitle)).toBeVisible();
+    await checkAccessibility(head, testInfo);
+    await capture(head, '334-head-recruiter-invitations-empty', theme);
   });
   await head.unrouteAll({ behavior: 'ignoreErrors' });
   await head.context().close();

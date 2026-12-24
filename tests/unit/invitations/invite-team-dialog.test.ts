@@ -37,12 +37,12 @@ const crypto: TeamPair = {
   verticalName: 'Крипто',
 };
 
-const mount = (pairs: readonly TeamPair[]) => {
+const mount = (pairs: readonly TeamPair[], client = new QueryClient()) => {
   const onShowUser = vi.fn();
   render(
     createElement(
       QueryClientProvider,
-      { client: new QueryClient() },
+      { client },
       createElement(NextIntlClientProvider, {
         locale: 'uk',
         messages,
@@ -98,6 +98,18 @@ describe('InviteTeamDialog [D210, ROLE-05]', () => {
     fill();
     send();
     await waitFor(() => expect(screen.getByText(text)).toBeTruthy());
+  });
+
+  it('drops the cached list when the right is gone', async () => {
+    create.mockRejectedValue(new ApiError(403, 'FORBIDDEN'));
+    const client = new QueryClient();
+    client.setQueryData(['invitations'], { pages: [], pageParams: [] });
+    mount([gambling], client);
+    fill();
+    send();
+    await waitFor(() =>
+      expect(client.getQueryData(['invitations'])).toBeUndefined(),
+    );
   });
 
   it('links the own earlier invitation to its row', async () => {

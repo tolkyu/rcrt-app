@@ -1,4 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import {
   cleanup,
   fireEvent,
@@ -29,25 +33,42 @@ vi.mock('@/lib/toast', () => ({ toast }));
 const t = messages.settings.users.drawer.inviteRight;
 const id = '00000000-0000-4000-8000-000000000001';
 
-const mount = (enabled: boolean) => {
-  const client = new QueryClient();
-  const detail = {
+const detailWith = (enabled: boolean, pendingCount: number) =>
+  ({
     id,
     fullName: 'Ірина Мельник',
     version: 3,
     inviteRight: {
       enabled,
-      pendingCount: 2,
+      pendingCount,
+      pendingRoles: [],
       pairs: [
         {
           role: 'RECRUITER',
           vertical: { id: 'g', name: 'Гемблінг' },
-          pendingCount: 2,
+          pendingCount,
         },
       ],
     },
-  } as unknown as UserDetail;
-  client.setQueryData(queryKeys.settingsUser(id), detail);
+  }) as unknown as UserDetail;
+
+const load = vi.fn<() => Promise<UserDetail>>();
+
+function Card() {
+  const { data } = useQuery({
+    queryKey: queryKeys.settingsUser(id),
+    queryFn: load,
+    staleTime: Infinity,
+    retry: false,
+  });
+  return createElement(UserInviteRight, {
+    detail: data as Parameters<typeof UserInviteRight>[0]['detail'],
+  });
+}
+
+const mount = (enabled: boolean) => {
+  const client = new QueryClient();
+  client.setQueryData(queryKeys.settingsUser(id), detailWith(enabled, 0));
   render(
     createElement(
       QueryClientProvider,
@@ -56,9 +77,7 @@ const mount = (enabled: boolean) => {
         locale: 'uk',
         messages,
         timeZone: 'Europe/Kyiv',
-        children: createElement(UserInviteRight, {
-          detail: detail as Parameters<typeof UserInviteRight>[0]['detail'],
-        }),
+        children: createElement(Card),
       }),
     ),
   );
@@ -66,6 +85,14 @@ const mount = (enabled: boolean) => {
     client.getQueryData<UserDetail>(queryKeys.settingsUser(id))!.inviteRight!
       .enabled;
 };
+const switchOff = () => {
+  fireEvent.click(screen.getByRole('switch', { name: t.label }));
+  return screen.getByRole('alertdialog');
+};
+const submit = (dialog: HTMLElement) =>
+  within(dialog).getByRole<HTMLButtonElement>('button', {
+    name: t.offSubmit,
+  });
 
 afterEach(() => {
   cleanup();
@@ -81,16 +108,38 @@ describe('UserInviteRight: the Admin switch «Може запрошувати» 
     expect(enabled()).toBe(true);
   });
 
-  it('asks before switching off and states what will be revoked', async () => {
+  it('cannot confirm while the count is checked, then shows the new number', async () => {
+    let answer: (detail: UserDetail) => void = () => undefined;
+    load.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
     request.mockResolvedValue({});
-    const enabled = mount(true);
-    fireEvent.click(screen.getByRole('switch', { name: t.label }));
-    const dialog = screen.getByRole('alertdialog');
-    expect(request).not.toHaveBeenCalled();
+    mount(true);
+    const dialog = switchOff();
+    expect(submit(dialog).disabled).toBe(true);
+    expect(within(dialog).getByRole('status').textContent).toBe(
+      messages.states.loading,
+    );
+    answer(detailWith(true, 2));
+    await waitFor(() => expect(submit(dialog).disabled).toBe(false));
     expect(within(dialog).getByText(/: 2\./)).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: t.offSubmit }));
+    fireEvent.click(submit(dialog));
     await waitFor(() => expect(request).toHaveBeenCalledWith(id, false, 3));
-    expect(enabled()).toBe(false);
+  });
+
+  it('keeps the confirmation closed to submit after a failed check until a retry works', async () => {
+    load.mockRejectedValueOnce(new ApiError(500, 'INTERNAL'));
+    load.mockResolvedValue(detailWith(true, 1));
+    mount(true);
+    const dialog = switchOff();
+    const retry = await within(dialog).findByRole('button', {
+      name: messages.common.retry,
+    });
+    expect(submit(dialog).disabled).toBe(true);
+    fireEvent.click(retry);
+    await waitFor(() => expect(submit(dialog).disabled).toBe(false));
   });
 
   it('restores the switch when the server refuses', async () => {

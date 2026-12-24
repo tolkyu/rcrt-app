@@ -1,8 +1,9 @@
 'use client';
 
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, UserPlus } from 'lucide-react';
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRoleLabel } from '@/components/auth/use-role-label';
@@ -14,14 +15,18 @@ import { Card } from '@/components/ui/card';
 import { EmailText } from '@/components/ui/email-text';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ownInvitesQuery } from '@/lib/queries/invitations';
+import { queryKeys } from '@/lib/query-keys';
 import type { OwnInvitePage } from '@/lib/schemas/invite';
+import { cn } from '@/lib/utils';
 import {
   TABLE_HEAD,
   TABLE_HEAD_CELL,
   TABLE_ROW,
 } from '../settings/table-styles';
+import { STATUS_DOT } from '../settings/user-status';
 import { InvitationActions } from './invitation-actions';
 import type { TeamPair } from './invite-team-dialog';
+import { isAccessLost } from './use-invitation-failure';
 
 const InviteTeamDialog = dynamic(() =>
   import('./invite-team-dialog').then((module) => module.InviteTeamDialog),
@@ -33,7 +38,11 @@ export function InvitationsView({ pairs }: { pairs: readonly TeamPair[] }) {
   const t = useTranslations('invitations');
   const tUsers = useTranslations('settings.users');
   const roleLabel = useRoleLabel();
-  const query = useInfiniteQuery(ownInvitesQuery());
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [gone, setGone] = useState(false);
+  const query = useInfiniteQuery({ ...ownInvitesQuery(), enabled: !gone });
+  if (!gone && isAccessLost(query.error)) setGone(true);
   const [inviting, setInviting] = useState(false);
   const [sought, setSought] = useState<string | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -63,6 +72,24 @@ export function InvitationsView({ pairs }: { pairs: readonly TeamPair[] }) {
     return () => clearTimeout(id);
   }, [sought, items, hasNextPage, isError, isFetchingNextPage, fetchNextPage]);
 
+  useEffect(() => {
+    if (!gone) return;
+    queryClient.removeQueries({ queryKey: queryKeys.ownInvites() });
+    router.refresh();
+  }, [gone, queryClient, router]);
+
+  const statusOf = (invite: Invite) => (
+    <span className="text-foreground inline-flex items-center gap-2">
+      <span
+        aria-hidden="true"
+        className={cn(
+          'size-2 shrink-0 rounded-full',
+          STATUS_DOT[invite.status],
+        )}
+      />
+      {t(`status.${invite.status}`)}
+    </span>
+  );
   const rolesOf = (invite: Invite) =>
     invite.roles
       .map((r) => roleLabel(r.role, r.vertical?.name ?? null))
@@ -142,8 +169,8 @@ export function InvitationsView({ pairs }: { pairs: readonly TeamPair[] }) {
                   {person(invite)}
                 </th>
                 <td className="text-foreground px-4 py-3">{rolesOf(invite)}</td>
-                <td className="text-foreground px-4 py-3 whitespace-nowrap">
-                  {t(`status.${invite.status}`)}
+                <td className="px-4 py-3 whitespace-nowrap">
+                  {statusOf(invite)}
                 </td>
                 <td className="text-muted-foreground px-4 py-3 tabular-nums">
                   {date(invite.sentAt)}
@@ -175,9 +202,7 @@ export function InvitationsView({ pairs }: { pairs: readonly TeamPair[] }) {
                 <dt className="text-muted-foreground">{t('columns.role')}</dt>
                 <dd className="text-foreground">{rolesOf(invite)}</dd>
                 <dt className="text-muted-foreground">{t('columns.status')}</dt>
-                <dd className="text-foreground">
-                  {t(`status.${invite.status}`)}
-                </dd>
+                <dd>{statusOf(invite)}</dd>
                 <dt className="text-muted-foreground">{t('columns.sent')}</dt>
                 <dd className="text-foreground tabular-nums">
                   {date(invite.sentAt)}
@@ -196,6 +221,13 @@ export function InvitationsView({ pairs }: { pairs: readonly TeamPair[] }) {
       </>
     );
   }
+
+  if (gone)
+    return (
+      <p role="alert" className="text-muted-foreground text-sm">
+        {t('gone')}
+      </p>
+    );
 
   return (
     <>

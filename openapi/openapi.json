@@ -4326,6 +4326,23 @@
             "properties": {
               "enabled": { "type": "boolean" },
               "pendingCount": { "type": "integer", "minimum": 0 },
+              "pendingRoles": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "role": { "type": "string" },
+                      "verticalId": {
+                        "type": ["string", "null"],
+                        "format": "uuid"
+                      }
+                    },
+                    "required": ["role", "verticalId"]
+                  }
+                }
+              },
               "pairs": {
                 "type": "array",
                 "items": {
@@ -4346,7 +4363,7 @@
                 }
               }
             },
-            "required": ["enabled", "pendingCount", "pairs"],
+            "required": ["enabled", "pendingCount", "pendingRoles", "pairs"],
             "description": "Invite right of an active Head; null when the user cannot hold it."
           },
           "mfaRequired": { "type": "boolean" },

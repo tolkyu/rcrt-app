@@ -135,6 +135,11 @@ export const userDetailSchema = z
       .object({
         enabled: z.boolean(),
         pendingCount: z.number().int().nonnegative(),
+        pendingRoles: z.array(
+          z.array(
+            z.object({ role: z.string(), verticalId: z.uuid().nullable() }),
+          ),
+        ),
         pairs: z.array(
           z.object({
             role: z.string(),
