@@ -111,6 +111,7 @@ function mount() {
           Suspense,
           { fallback: null },
           createElement(InterviewDialogHost, {
+            kind: 'schedule',
             openedVersion: 4,
             candidate: { id: CANDIDATE, fullName: NAME },
             application: value.applications[0]!,

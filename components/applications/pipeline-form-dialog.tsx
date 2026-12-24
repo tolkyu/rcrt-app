@@ -84,11 +84,13 @@ export function PipelineFormDialog({
           </DialogDescription>
         </div>
         <div className="-m-1 flex min-h-0 flex-col gap-4 overflow-y-auto p-1">
-          <ul className="text-foreground list-disc space-y-1 pl-5 text-sm [overflow-wrap:anywhere]">
-            {consequence.map((item, index) => (
-              <li key={index}>{item}</li>
-            ))}
-          </ul>
+          {consequence.length > 0 && (
+            <ul className="text-foreground list-disc space-y-1 pl-5 text-sm [overflow-wrap:anywhere]">
+              {consequence.map((item, index) => (
+                <li key={index}>{item}</li>
+              ))}
+            </ul>
+          )}
           {children}
           {error && (
             <p

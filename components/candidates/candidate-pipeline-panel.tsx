@@ -18,6 +18,10 @@ import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import type { Me } from '@/lib/schemas/me';
 import { cn } from '@/lib/utils';
 import { CandidateCloseActions } from './candidate-close-actions';
+import {
+  hasInterviewButtons,
+  InterviewButtons,
+} from './candidate-pipeline-interview';
 import type { PipelineMenuItem } from './candidate-pipeline-menu';
 
 const createMenu = () => lazy(() => import('./candidate-pipeline-menu'));
@@ -112,30 +116,34 @@ function Status({
     application.onBehalf &&
     application.decidedAt != null &&
     onBehalfNoticeActive(application.decidedAt, new Date());
-  const line = application.interviewAt
+  const interviewLine = application.interviewAt
     ? t('interviewAt', {
         at: format.dateTime(new Date(application.interviewAt), SCREENING_AT),
       })
-    : application.stage === 'NEW'
-      ? t('new')
-      : application.stage === 'IN_WORK'
-        ? screeningAt
-          ? t('inWorkAt', { at: screeningAt })
-          : t('inWork')
-        : application.stage === 'REJECTED'
-          ? application.actions.find((item) => item.action === 'UNDO_REJECT')
-              ?.undoWindow === '5S'
-            ? t('rejectedWindow')
-            : t('rejectedUntil', { date: undoUntil })
-          : application.subState === 'TL_PENDING'
-            ? viewerIsTeamLead
-              ? t('pendingOwn')
-              : application.teamLeadName
-                ? t('pendingNamed', { name: application.teamLeadName })
-                : t('pending')
-            : [t(application.onBehalf ? 'acceptedOnBehalf' : 'accepted'), at]
-                .filter(Boolean)
-                .join(' · ');
+    : t('interviewNoTime');
+  const line =
+    application.stage === 'TL_INTERVIEW'
+      ? interviewLine
+      : application.stage === 'NEW'
+        ? t('new')
+        : application.stage === 'IN_WORK'
+          ? screeningAt
+            ? t('inWorkAt', { at: screeningAt })
+            : t('inWork')
+          : application.stage === 'REJECTED'
+            ? application.actions.find((item) => item.action === 'UNDO_REJECT')
+                ?.undoWindow === '5S'
+              ? t('rejectedWindow')
+              : t('rejectedUntil', { date: undoUntil })
+            : application.subState === 'TL_PENDING'
+              ? viewerIsTeamLead
+                ? t('pendingOwn')
+                : application.teamLeadName
+                  ? t('pendingNamed', { name: application.teamLeadName })
+                  : t('pending')
+              : [t(application.onBehalf ? 'acceptedOnBehalf' : 'accepted'), at]
+                  .filter(Boolean)
+                  .join(' · ');
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <p id={id} role="status" className="text-sm font-medium">
@@ -165,6 +173,7 @@ const PIPELINE_STAGES: readonly Application['stage'][] = [
   'NEW',
   'IN_WORK',
   'SUBMITTED_TO_TL',
+  'TL_INTERVIEW',
 ];
 
 const PANEL =
@@ -209,8 +218,20 @@ export function CandidatePipelinePanel({
   const ownAccept = accept?.onBehalf === false;
   const ownDecline = decline?.onBehalf === false;
   const primary =
-    Boolean(start ?? submit ?? schedule) || ownAccept || ownDecline;
+    hasInterviewButtons(application) ||
+    Boolean(start ?? submit ?? schedule) ||
+    ownAccept ||
+    ownDecline;
+  const interviewItems: PipelineMenuItem[] = [
+    ...(hasAction(application, 'CHANGE_SCREENING')
+      ? (['changeScreening'] as const)
+      : []),
+    ...(hasAction(application, 'MARK_NO_SHOW')
+      ? (['noShowCandidate', 'noShowTl'] as const)
+      : []),
+  ];
   const desktop: PipelineMenuItem[] = [
+    ...interviewItems,
     ...(accept?.onBehalf ? (['onBehalfAccept'] as const) : []),
     ...(decline?.onBehalf ? (['onBehalfDecline'] as const) : []),
     ...(moveBack ? (['moveBack'] as const) : []),
@@ -222,6 +243,12 @@ export function CandidatePipelinePanel({
   ];
   const select = (item: PipelineMenuItem) => {
     if (item === 'reject' || item === 'withdraw') return onClose(item);
+    if (
+      item === 'changeScreening' ||
+      item === 'noShowCandidate' ||
+      item === 'noShowTl'
+    )
+      return onPipeline({ kind: item, onBehalf: false });
     if (item === 'onBehalfAccept')
       return onPipeline({ kind: 'accept', onBehalf: true });
     if (item === 'onBehalfDecline')
@@ -273,6 +300,11 @@ export function CandidatePipelinePanel({
           {t('actions.decline')}
         </Button>
       )}
+      <InterviewButtons
+        application={application}
+        className={className}
+        onOpen={(kind) => onPipeline({ kind, onBehalf: false })}
+      />
       {ownAccept && (
         <Button
           data-card-action="accept"
@@ -317,11 +349,7 @@ export function CandidatePipelinePanel({
       )}
     </LazyPart>
   );
-  if (
-    !PIPELINE_STAGES.includes(application.stage) &&
-    !undoPanel &&
-    !application.interviewAt
-  )
+  if (!PIPELINE_STAGES.includes(application.stage) && !undoPanel)
     return (
       <>
         {(screening || blocked) && (

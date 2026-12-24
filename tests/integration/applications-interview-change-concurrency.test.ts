@@ -22,7 +22,7 @@ import {
 } from '../support/committed-world';
 
 const lists = [APPLICATION_ACTIONS, BOARD_ACTIONS] as unknown as string[][];
-const ACTIONS = ['INTERVIEW_UPDATE', 'MARK_NO_SHOW'];
+const ACTIONS = ['INTERVIEW_UPDATE'];
 beforeAll(() => {
   for (const list of lists) list.push(...ACTIONS);
 });

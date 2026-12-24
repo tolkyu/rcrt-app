@@ -30,10 +30,7 @@ import {
 const lists = [APPLICATION_ACTIONS, BOARD_ACTIONS] as unknown as string[][];
 const ACTIONS = [
   'INTERVIEW_UPDATE',
-  'MARK_NO_SHOW',
-  'REQUEST_RESCHEDULE',
   'CONFIRM_RESCHEDULE',
-  'COUNTER_PROPOSE',
   'TL_CONFIRM_COUNTER',
 ];
 beforeAll(() => {

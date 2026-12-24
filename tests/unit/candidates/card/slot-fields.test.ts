@@ -18,6 +18,7 @@ const onChange = vi.fn<(slots: readonly Slot[]) => void>();
 function Harness({ readOnly }: { readOnly?: boolean }) {
   const [slots, setSlots] = useState<readonly Slot[]>(() => [emptySlot()]);
   return createElement(SlotFields, {
+    id: 'slots',
     slots,
     now: NOW,
     ...(readOnly === undefined ? {} : { readOnly }),

@@ -8,6 +8,12 @@ export const APPLICATION_ACTIONS = [
   'MOVE_BACK',
   'UNDO_REJECT',
   'SCHEDULE_TL_INTERVIEW',
+  'TL_INTERVIEW_PASS',
+  'TL_INTERVIEW_REJECT',
+  'CHANGE_SCREENING',
+  'MARK_NO_SHOW',
+  'REQUEST_RESCHEDULE',
+  'COUNTER_PROPOSE',
 ] as const;
 export type ApplicationActionCode = (typeof APPLICATION_ACTIONS)[number];
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useId, useRef, useState } from 'react';
 import {
   isMeetUrl,
@@ -22,13 +22,7 @@ import { kyivInputToIso, nextFullHourInput } from '@/lib/kyiv-datetime';
 import { queryKeys } from '@/lib/query-keys';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import { toast } from '@/lib/toast';
-
-const WHEN = {
-  day: '2-digit',
-  month: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-} as const;
+import { useInterviewWhen } from './interview-action';
 
 const durationOf = (value: string) => {
   const minutes = Number(value);
@@ -50,7 +44,7 @@ export default function ScheduleInterviewDialog({
 }: PipelineDialogProps) {
   const t = useTranslations('applications.pipeline');
   const stages = useTranslations('candidates.stages');
-  const format = useFormatter();
+  const when = useInterviewWhen();
   const client = useQueryClient();
   const timeId = useId();
   const durationId = useId();
@@ -96,11 +90,7 @@ export default function ScheduleInterviewDialog({
             ),
           },
       );
-      toast.success(
-        t('status.interviewAt', {
-          at: format.dateTime(new Date(iso), WHEN),
-        }),
-      );
+      toast.success(t('status.interviewAt', { at: when(iso) }));
     },
   });
   const past =

@@ -291,7 +291,7 @@ describe('other stages', () => {
   it('keeps the plain close actions and no status block', () => {
     mount(
       application({
-        stage: 'TL_INTERVIEW',
+        stage: 'POLYGRAPH',
         canReject: true,
         canWithdraw: true,
       }),
@@ -620,5 +620,59 @@ describe('empty action row [UI-01]', () => {
     );
     const panel = screen.getByRole('status').closest('[data-pipeline-status]');
     expect(panel?.children).toHaveLength(1);
+  });
+});
+
+describe('interview actions [PIPE-08, RESCH-01]', () => {
+  const offered = (...codes: string[]) =>
+    codes.map((action) => ({
+      action,
+      to: 'TL_INTERVIEW',
+      onBehalf: false,
+      undoWindow: null,
+    }));
+
+  it('says that no time is planned instead of the Team Lead accept', () => {
+    mount(application({ stage: 'TL_INTERVIEW', subState: null }));
+    expect(screen.getByRole('status').textContent).toBe(
+      copy.status.interviewNoTime,
+    );
+  });
+
+  it('offers the result on the card and in the phone bar', () => {
+    mount(
+      application({
+        stage: 'TL_INTERVIEW',
+        actions: offered('TL_INTERVIEW_PASS', 'TL_INTERVIEW_REJECT'),
+      }),
+      true,
+    );
+    expect(
+      screen.getAllByRole('button', { name: copy.interview.pass }),
+    ).toHaveLength(2);
+    fireEvent.click(
+      screen.getAllByRole('button', { name: copy.interview.notPass })[0]!,
+    );
+    expect(onPipeline).toHaveBeenCalledWith({
+      kind: 'notPass',
+      onBehalf: false,
+    });
+  });
+
+  it('offers the request for another time to the Team Lead', () => {
+    mount(
+      application({
+        stage: 'TL_INTERVIEW',
+        actions: offered('REQUEST_RESCHEDULE'),
+      }),
+      true,
+    );
+    fireEvent.click(
+      screen.getAllByRole('button', { name: copy.interview.requestTime })[0]!,
+    );
+    expect(onPipeline).toHaveBeenCalledWith({
+      kind: 'requestTime',
+      onBehalf: false,
+    });
   });
 });

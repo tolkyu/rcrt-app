@@ -61,12 +61,7 @@ afterAll(async () => {
   await Promise.all([jwks.stop(), fixture.close()]);
 });
 
-const ACTIONS = [
-  'CHANGE_SCREENING',
-  'INTERVIEW_UPDATE',
-  'MARK_NO_SHOW',
-  'SCHEDULE_TL_INTERVIEW',
-];
+const ACTIONS = ['INTERVIEW_UPDATE'];
 
 function release() {
   const lists = [APPLICATION_ACTIONS, BOARD_ACTIONS] as unknown as string[][];
@@ -314,7 +309,7 @@ const started = (operation: Operation) =>
   operation === 'interview-no-show' ? { startsIn: -HOUR } : {};
 
 describe('interview changes before their dialogs exist [ADR-025 §14.1]', () => {
-  it.each(Object.keys(OPERATIONS) as Operation[])(
+  it.each(['interview-update'] as const)(
     '%s refuses the owner as a held action and writes nothing',
     async (operation) => {
       await fixture.run(async (args) => {
@@ -337,7 +332,7 @@ describe('interview changes before their dialogs exist [ADR-025 §14.1]', () => 
   );
 });
 
-describe('interview changes once released [PIPE-04, RESCH-04, RESCH-05]', () => {
+describe('interview changes [PIPE-04, RESCH-04, RESCH-05]', () => {
   release();
 
   it.each(

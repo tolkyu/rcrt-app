@@ -22,7 +22,6 @@ import {
   type PipelineCall,
 } from '../../../server/domain/pipeline/machine';
 import {
-  PIPELINE_ACTIONS,
   type PipelineAction,
   type PipelinePermission,
 } from '../../../server/domain/pipeline/transitions';
@@ -556,7 +555,13 @@ describe('release boundary', () => {
     }
   });
 
-  it('offers only reject and withdraw at the later stages until their screens exist', () => {
+  const held = [
+    'INTERVIEW_UPDATE',
+    'CONFIRM_RESCHEDULE',
+    'TL_CONFIRM_COUNTER',
+  ] as const;
+
+  it('keeps the actions without a dialog out of every list', () => {
     for (const stage of later)
       for (const facts of [interview(), pendingRecruiter, pendingLead])
         for (const now of [before, after])
@@ -564,13 +569,10 @@ describe('release boundary', () => {
             releasedActions(
               state(stage, { interview: facts }),
               context(now),
-            ).map((item) => item.action),
-          ).toEqual(['REJECT', 'WITHDRAW']);
-    expect(
-      releasedActions(state('SUBMITTED_TO_TL'), context()).map(
-        (item) => item.action,
-      ),
-    ).toEqual(['REJECT', 'WITHDRAW', 'MOVE_BACK', 'SCHEDULE_TL_INTERVIEW']);
+            ).filter((item) =>
+              (held as readonly string[]).includes(item.action),
+            ),
+          ).toEqual([]);
   });
 
   it('releases scheduling only after the Team Lead accepted', () => {
@@ -591,10 +593,8 @@ describe('release boundary', () => {
     expect(blockedFor('PENDING')).not.toContain('SCHEDULE_TL_INTERVIEW');
   });
 
-  it('refuses every other new action', () => {
-    for (const action of PIPELINE_ACTIONS.slice(
-      PIPELINE_ACTIONS.indexOf('SCHEDULE_TL_INTERVIEW') + 1,
-    ))
+  it('refuses the actions without a dialog', () => {
+    for (const action of held)
       for (const stage of ['IN_WORK', 'SUBMITTED_TO_TL', ...later] as const)
         expect(releasedPlan(state(stage), call(action), context(), 1)).toEqual({
           ok: false,

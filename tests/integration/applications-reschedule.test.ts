@@ -59,12 +59,7 @@ afterAll(async () => {
   await Promise.all([jwks.stop(), fixture.close()]);
 });
 
-const ACTIONS = [
-  'REQUEST_RESCHEDULE',
-  'CONFIRM_RESCHEDULE',
-  'COUNTER_PROPOSE',
-  'TL_CONFIRM_COUNTER',
-];
+const ACTIONS = ['CONFIRM_RESCHEDULE', 'TL_CONFIRM_COUNTER'];
 
 function release() {
   const lists = [APPLICATION_ACTIONS, BOARD_ACTIONS] as unknown as string[][];
@@ -356,7 +351,11 @@ const serviceContext = (
 });
 
 describe('reschedule writes before their dialogs exist [ADR-025 §15]', () => {
-  it.each(EVERY)(
+  it.each(
+    EVERY.filter((operation) =>
+      ['reschedule-confirm', 'reschedule-accept-counter'].includes(operation),
+    ),
+  )(
     '%s refuses its permitted actor as a held action and writes nothing',
     async (operation) => {
       await fixture.run(async (args) => {
@@ -376,7 +375,7 @@ describe('reschedule writes before their dialogs exist [ADR-025 §15]', () => {
   );
 });
 
-describe('reschedule writes once released [RESCH-01..03, D202]', () => {
+describe('reschedule writes [RESCH-01..03, D202]', () => {
   release();
 
   it.each(
