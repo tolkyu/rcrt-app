@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
+import { resetRateLimits } from '../support/candidate-db';
 import { sessionFile, type E2EUser } from '../support/e2e-session';
 import { withOwner } from '../support/vacancy-request-db';
 import { addTeamFixture, type TeamFixture } from '../support/vacancy-team-db';
@@ -35,8 +36,9 @@ const FEEDBACK = 'Сильний досвід у Facebook Ads, відповід�
 const seeded: Seeded[] = [];
 const vacancies: TeamFixture[] = [];
 
-test.beforeEach(() => {
+test.beforeEach(async () => {
   test.setTimeout(300_000);
+  await resetRateLimits();
 });
 test.afterEach(async () => {
   for (const item of seeded.splice(0)) await cleanup(item);
@@ -47,6 +49,7 @@ test.afterEach(async () => {
         set deleted_at = now(), deleted_by = created_by, delete_reason = 'E2E cleanup'
         where id = ${vacancy.id}`,
     );
+  await resetRateLimits();
 });
 
 async function seed(info: TestInfo, label: string, vacancyId?: string) {
