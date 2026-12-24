@@ -494,6 +494,25 @@ describe('letters queued by interview writes [PIPE-05, ADR-025 §7]', () => {
     expect(await summary(id)).toEqual(['SCREENING_INVITE:1:CANCELLED']);
   });
 
+  it('queues no letter when the move back reopens the screening', async () => {
+    const id = await application(await candidate());
+    await start(id, later(24 * HOUR), MEET);
+    await submitToTeamLead(
+      as(OWNER),
+      id,
+      {
+        expectedVersion: await version(id),
+        screeningNotes: 'Нотатки',
+        tlSummary: 'Резюме',
+      },
+      randomUUID(),
+    );
+    due = [];
+    await back(id);
+    expect(await summary(id)).toEqual(['SCREENING_INVITE:1:CANCELLED']);
+    expect(due).toEqual([]);
+  });
+
   it.each([
     ['«Пройдено»', pass],
     ['«Не пройдено»', notPass],
@@ -650,8 +669,6 @@ describe('letter skipped while a new time was being agreed [ADR-025 §15 W1]', (
     await markSent(id);
     await request(id, startsAt);
     await update(id, { meetUrl: OTHER_MEET });
-    expect(await summary(id)).toContain('TL_LINK_CHANGED:2:PENDING');
-    await dispatchNow();
     expect(await summary(id)).toContain('TL_LINK_CHANGED:2:SKIPPED');
     await confirm(id);
     expect(

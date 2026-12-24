@@ -512,10 +512,12 @@ describe('defineRoute: transport checks, context and problem+json mapping [FND-4
         init?: RequestInit & { actor?: Actor; aal?: 'aal1' | 'aal2' },
       ) => Promise<Response>,
       log: RouteLogEntry[],
+      sent: (readonly string[])[],
     ) => Promise<void>,
   ) {
     await inRollback(async (tx) => {
       const log: RouteLogEntry[] = [];
+      const sent: (readonly string[])[] = [];
       const registry = createApiRegistry();
       const defineRoute = createRouteFactory({
         db: () => tx,
@@ -523,6 +525,7 @@ describe('defineRoute: transport checks, context and problem+json mapping [FND-4
         appUrl: () => APP_URL,
         registry,
         onComplete: (entry) => log.push(entry),
+        sendDue: (ids) => sent.push(ids),
         verifyIdentity: async (headers) => {
           const actor = headers.get('x-test-actor') as Actor | null;
           return actor
@@ -545,6 +548,24 @@ describe('defineRoute: transport checks, context and problem+json mapping [FND-4
             errors: [],
           },
           getMe,
+        ),
+        letters: defineRoute(
+          {
+            method: 'GET',
+            path: '/letters',
+            operationId: 'letters',
+            summary: 'l',
+            tags: ['t'],
+            query: z.object({ fail: z.coerce.number().int() }),
+            response: z.object({ ok: z.boolean() }),
+            errors: [400, 429],
+          },
+          async (ctx, { query }) => {
+            ctx.lettersDue?.(['first']);
+            ctx.lettersDue?.(['second']);
+            if (query.fail === 1) throw new RateLimitedError(17);
+            return { ok: true };
+          },
         ),
         verticals: defineRoute(
           {
@@ -639,7 +660,13 @@ describe('defineRoute: transport checks, context and problem+json mapping [FND-4
           name === 'things'
             ? routes.create
             : routes[
-                name as 'me' | 'verticals' | 'page' | 'protected' | 'gated'
+                name as
+                  | 'me'
+                  | 'letters'
+                  | 'verticals'
+                  | 'page'
+                  | 'protected'
+                  | 'gated'
               ];
         const headers = new Headers(init.headers);
         if (init.actor) headers.set('x-test-actor', init.actor);
@@ -648,11 +675,12 @@ describe('defineRoute: transport checks, context and problem+json mapping [FND-4
           params: Promise.resolve(id ? { id } : {}),
         });
       };
-      await fn(call, log);
+      await fn(call, log, sent);
       expect(
         Object.keys(buildOpenApiDocument(registry).paths ?? {}).sort(),
       ).toEqual([
         '/gated',
+        '/letters',
         '/me',
         '/page',
         '/protected',
@@ -672,6 +700,15 @@ describe('defineRoute: transport checks, context and problem+json mapping [FND-4
     );
     return response.json();
   };
+
+  it('asks for a first send only after the handler succeeded [ADR-025 §7.3]', async () => {
+    await withRoutes(async (call, _log, sent) => {
+      await call('letters?fail=1', { actor: 'admin', aal: 'aal2' });
+      expect(sent).toEqual([]);
+      await call('letters?fail=0', { actor: 'admin', aal: 'aal2' });
+      expect(sent).toEqual([['first', 'second']]);
+    });
+  });
 
   it('checks permission before query, JSON and body validation [VIS-02, SEC-INV-01]', async () => {
     await withRoutes(async (call) => {
