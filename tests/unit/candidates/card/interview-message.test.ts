@@ -80,7 +80,13 @@ describe('ready message block [D211]', () => {
     ],
     ['no link', { meetUrl: null }],
     ['a past time', { startsAt: '2020-01-01T10:00:00.000Z' }],
+    ['a cancelled vacancy', { vacancyWarning: 'CANCELLED' as const }],
   ])('renders nothing for %s', (_name, props) => {
     expect(show(props).container.textContent).toBe('');
+  });
+
+  it('stays for a vacancy on hold', () => {
+    show({ vacancyWarning: 'ON_HOLD' });
+    expect(screen.getByRole('button', { name: copy.copy })).toBeTruthy();
   });
 });

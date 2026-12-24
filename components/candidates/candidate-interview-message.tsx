@@ -1,25 +1,34 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import type { VACANCY_WARNINGS } from '@/lib/application-actions';
 import {
   candidateMessage,
   type CandidateMessageInput,
 } from '@/lib/candidate-message';
 import CandidateReadyMessage from './candidate-ready-message';
 
-export default function CandidateInterviewMessage({
+export type InterviewMessageProps = CandidateMessageInput & {
+  canManageInterview: boolean;
+  vacancyWarning?: (typeof VACANCY_WARNINGS)[number];
+  telegram?: string | null;
+};
+
+export function useInterviewMessage({
   canManageInterview,
+  vacancyWarning,
   telegram,
   ...input
-}: CandidateMessageInput & {
-  canManageInterview: boolean;
-  telegram?: string | null;
-}) {
+}: InterviewMessageProps) {
   const t = useTranslations('applications.pipeline.message');
-  if (!canManageInterview) return null;
+  if (!canManageInterview || vacancyWarning === 'CANCELLED') return null;
   const text = candidateMessage(t, input, new Date());
-  if (!text) return null;
-  return (
-    <CandidateReadyMessage title={t('title')} text={text} telegram={telegram} />
-  );
+  return text ? { title: t('title'), text, telegram } : null;
+}
+
+export default function CandidateInterviewMessage(
+  props: InterviewMessageProps,
+) {
+  const message = useInterviewMessage(props);
+  return message && <CandidateReadyMessage {...message} />;
 }

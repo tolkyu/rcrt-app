@@ -25,10 +25,12 @@ const createUndo = () => lazy(() => import('./candidate-pipeline-undo'));
 const createBlocked = () => lazy(() => import('./candidate-pipeline-blocked'));
 const createScreening = () =>
   lazy(() => import('./candidate-pipeline-screening'));
+const createMessage = () => lazy(() => import('./candidate-screening-message'));
 const Menu = createMenu();
 const QuickUndo = createUndo();
 const Blocked = createBlocked();
 const Screening = createScreening();
+const Message = createMessage();
 
 function LazyPart<T>({
   initial,
@@ -87,10 +89,12 @@ function Status({
   application,
   viewerIsTeamLead,
   id,
+  children,
 }: {
   application: Application;
   viewerIsTeamLead: boolean;
   id: string;
+  children?: ReactNode;
 }) {
   const t = useTranslations('applications.pipeline.status');
   const format = useFormatter();
@@ -157,6 +161,7 @@ function Status({
           {t('recordedForYou')}
         </span>
       )}
+      {children}
     </div>
   );
 }
@@ -174,17 +179,34 @@ export function CandidatePipelinePanel({
   candidateId,
   application,
   grants,
+  telegram,
   onPipeline,
   onClose,
 }: {
   candidateId: string;
   application: Application;
   grants: Me['grants'];
+  telegram?: string | null;
   onPipeline: (open: PipelineOpen) => void;
   onClose: (kind: CloseKind) => void;
 }) {
   const t = useTranslations('applications.pipeline');
   const statusId = useId();
+  const [message, setMessage] = useState({
+    id: application.id,
+    stage: application.stage,
+    open: false,
+  });
+  if (message.id !== application.id || message.stage !== application.stage) {
+    setMessage({
+      id: application.id,
+      stage: application.stage,
+      open:
+        message.id === application.id &&
+        message.stage === 'NEW' &&
+        application.stage === 'IN_WORK',
+    });
+  }
   const granted = (permission: string, scope?: string) =>
     grants.some(
       (grant) =>
@@ -345,7 +367,27 @@ export function CandidatePipelinePanel({
         id={statusId}
         application={application}
         viewerIsTeamLead={viewerIsTeamLead}
-      />
+      >
+        {application.screeningAt && application.screeningMeetUrl && (
+          <LazyPart initial={Message} create={createMessage}>
+            {(Part) => (
+              <Part
+                kind="SCREENING"
+                change="invite"
+                startsAt={application.screeningAt!}
+                meetUrl={application.screeningMeetUrl!}
+                canManageInterview={application.canManageInterview}
+                vacancyWarning={application.vacancyWarning}
+                telegram={telegram}
+                open={message.open}
+                onToggle={() =>
+                  setMessage((value) => ({ ...value, open: !value.open }))
+                }
+              />
+            )}
+          </LazyPart>
+        )}
+      </Status>
       {screening}
       <div className="flex flex-wrap items-center gap-2">
         <div className={cn('contents', primary && 'max-md:hidden')}>

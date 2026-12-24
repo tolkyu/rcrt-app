@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -80,7 +81,9 @@ const grant = (permission: string, scope: string, verticalId = VERTICAL) => ({
   verticalIds: [verticalId],
 });
 
-function mount(
+const client = new QueryClient();
+
+function tree(
   value: ReturnType<typeof application>,
   viewerIsTeamLead = false,
   canSetTeamLead = false,
@@ -91,24 +94,25 @@ function mount(
     ...(canSetTeamLead ? [grant('vacancy.team_lead.set', 'VERTICAL')] : []),
   ],
 ) {
-  return render(
-    createElement(QueryClientProvider, {
-      client: new QueryClient(),
-      children: createElement(NextIntlClientProvider, {
-        locale: 'uk',
-        timeZone: 'Europe/Kyiv',
-        messages: candidatesClientMessages(messages),
-        children: createElement(CandidatePipelinePanel, {
-          candidateId: 'abcdefab-abcd-4abc-8abc-abcdefabcdef',
-          application: value,
-          grants: grants as Me['grants'],
-          onPipeline,
-          onClose,
-        }),
+  return createElement(QueryClientProvider, {
+    client,
+    children: createElement(NextIntlClientProvider, {
+      locale: 'uk',
+      timeZone: 'Europe/Kyiv',
+      messages: candidatesClientMessages(messages),
+      children: createElement(CandidatePipelinePanel, {
+        candidateId: 'abcdefab-abcd-4abc-8abc-abcdefabcdef',
+        application: value,
+        grants: grants as Me['grants'],
+        telegram: '@olena_k',
+        onPipeline,
+        onClose,
       }),
     }),
-  );
+  });
 }
+
+const mount = (...args: Parameters<typeof tree>) => render(tree(...args));
 
 const names = () =>
   screen.queryAllByRole('button').map((item) => item.textContent);
@@ -607,5 +611,59 @@ describe('Team Lead interview [PIPE-08]', () => {
       name: copy.actions.schedule,
     });
     expect(button.getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
+describe('ready message for screening [D211]', () => {
+  const LINK = 'https://meet.google.com/abc-defg-hij';
+  const inWork = (overrides: Record<string, unknown> = {}) =>
+    application({
+      stage: 'IN_WORK',
+      canManageInterview: true,
+      screeningAt: '2099-01-12T13:00:00.000Z',
+      screeningMeetUrl: LINK,
+      ...overrides,
+    });
+  const toggle = () =>
+    screen.findByRole('button', { name: copy.message.title });
+
+  it('opens and closes from the button beside the screening time', async () => {
+    mount(inWork());
+    const button = await toggle();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText(LINK, { exact: false })).toBeNull();
+    fireEvent.click(button);
+    expect(screen.getByText(LINK, { exact: false }).textContent).toContain(
+      'скринінг-дзвінок 12.01.2099 о 15:00',
+    );
+    expect(
+      screen
+        .getByRole('link', { name: copy.message.openTelegram })
+        .getAttribute('href'),
+    ).toBe('https://t.me/olena_k');
+    fireEvent.click(button);
+    expect(screen.queryByText(LINK, { exact: false })).toBeNull();
+  });
+
+  it('is open right after the screening starts', async () => {
+    const view = mount(application({ stage: 'NEW' }));
+    view.rerender(tree(inWork()));
+    expect((await toggle()).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText(LINK, { exact: false })).toBeTruthy();
+  });
+
+  it.each([
+    ['another reader', { canManageInterview: false }],
+    ['a cancelled vacancy', { vacancyWarning: 'CANCELLED' }],
+    ['a past time', { screeningAt: '2020-01-01T10:00:00.000Z' }],
+    ['no link', { screeningMeetUrl: undefined }],
+  ])('has no button for %s', async (_name, overrides) => {
+    mount(inWork(overrides));
+    await act(
+      () => import('@/components/candidates/candidate-screening-message'),
+    );
+    expect(
+      screen.queryByRole('button', { name: copy.message.title }),
+    ).toBeNull();
   });
 });
