@@ -24,7 +24,6 @@ export {
   type UserStatus,
 } from '../user-constants';
 
-/** The cursor is the last row's id only: names never travel in URLs or request logs (no PII in logs). */
 export const userCursorSchema = z.uuid();
 
 const oneOrMany = <T extends z.ZodType>(item: T) =>
@@ -61,7 +60,6 @@ export const userListItemSchema = z
     fullName: z.string(),
     email: z.string(),
     status: z.enum(USER_STATUSES),
-    /** Pending invite expiry for `INVITED` / `INVITE_EXPIRED`, else null. */
     inviteExpiresAt: z.iso.datetime().nullable(),
     roles: z.array(roleViewSchema),
     mfa: userMfaSchema,
@@ -82,7 +80,6 @@ export const userPageSchema = z
   .meta({ id: 'UserPage' });
 export type UserPage = z.infer<typeof userPageSchema>;
 
-/** Any string reaches the service, so a malformed id answers 404 exactly like an unknown one (VIS-02). */
 export const userParamsSchema = z
   .object({
     userId: z.string().max(64).meta({ description: 'User id (uuid).' }),
@@ -131,7 +128,26 @@ export const userDetailSchema = z
           'Latest invite for `INVITED`, `INVITE_EXPIRED` and `REVOKED`; null otherwise.',
       }),
     mfa: userMfaSchema,
-    /** True when one of the roles (Адміністратор, Фінансист) makes 2FA mandatory. */
+    invitedBy: personSchema.nullable().meta({
+      description: 'Sender of the latest invitation.',
+    }),
+    inviteRight: z
+      .object({
+        enabled: z.boolean(),
+        pendingCount: z.number().int().nonnegative(),
+        pairs: z.array(
+          z.object({
+            role: z.string(),
+            vertical: verticalRefSchema,
+            pendingCount: z.number().int().nonnegative(),
+          }),
+        ),
+      })
+      .nullable()
+      .meta({
+        description:
+          'Invite right of an active Head; null when the user cannot hold it.',
+      }),
     mfaRequired: z.boolean(),
     lastActiveAdmin: z.boolean().meta({
       description:
@@ -198,7 +214,24 @@ export const userEventPageSchema = z
   .meta({ id: 'UserEventPage' });
 export type UserEventPage = z.infer<typeof userEventPageSchema>;
 
-/** Invite actions in «Картка користувача» carry no input: the target is the path, the roles are the user's current ones. */
+export const updateInviteRightSchema = z
+  .object({
+    enabled: z.boolean(),
+    expectedVersion: z.number().int().positive(),
+  })
+  .strict();
+export type UpdateInviteRightInput = z.input<typeof updateInviteRightSchema>;
+
+export const inviteRightUpdatedSchema = z
+  .object({
+    version: z.number().int().positive(),
+    enabled: z.boolean(),
+    revokedInvitations: z.number().int().nonnegative(),
+  })
+  .strict()
+  .meta({ id: 'InviteRightUpdated' });
+export type InviteRightUpdated = z.infer<typeof inviteRightUpdatedSchema>;
+
 export const userInviteActionSchema = z.object({}).strict();
 
 export const userInviteSentSchema = z
@@ -227,7 +260,6 @@ export const userInviteRevokedSchema = z
   .meta({ id: 'UserInviteRevoked' });
 export type UserInviteRevoked = z.infer<typeof userInviteRevokedSchema>;
 
-/** «Змінити email» (STORY-ROLE-05-7, D69): the new address and the card version; roles and invite come from the server. */
 export const changeUserEmailSchema = z
   .object({
     email: emailAddressSchema,
@@ -237,7 +269,6 @@ export const changeUserEmailSchema = z
   .meta({ id: 'ChangeUserEmail' });
 export type ChangeUserEmailInput = z.input<typeof changeUserEmailSchema>;
 
-/** «Змінити ролі» (STORY-ROLE-01-1/01-2): the complete new set and the card version; the server stores the difference. */
 export const updateUserRolesSchema = z
   .object({
     roles: roleAssignmentsSchema,

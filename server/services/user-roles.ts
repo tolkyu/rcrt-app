@@ -29,6 +29,7 @@ import {
 } from '../repositories/user-roles';
 import { roleSetIsValid } from './auth/invite';
 import { userHasOpenWork } from '../repositories/open-work';
+import { applyInviteRightLoss } from './invite-right-loss';
 import { removeTeamLeadPriorities } from './team-lead-priority';
 
 const pick = ({ role, verticalId }: RoleAssignmentRef) => ({
@@ -97,6 +98,12 @@ export async function updateUserRoles(
         payload: role,
       });
     const after = [...current.filter((r) => !removed.includes(r)), ...added];
+    await applyInviteRightLoss(write, {
+      userId,
+      rightOn: user.inviteRightGrantedAt !== null,
+      rolesAfter: after,
+      active: true,
+    });
     await writeAudit(tx, write, {
       action: 'user.roles_changed',
       entityType: 'user',

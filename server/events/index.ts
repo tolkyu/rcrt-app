@@ -142,7 +142,14 @@ export const EVENT_PAYLOADS = {
     .object({ inviteId: id, roles: z.array(roleRef).min(1) })
     .strict(),
   'user.invite_resent': z.object({ inviteId: id }).strict(),
-  'user.invite_revoked': z.object({ inviteId: id }).strict(),
+  'user.invite_revoked': z
+    .object({
+      inviteId: id,
+      reason: z.literal('INVITE_RIGHT_ENDED').optional(),
+    })
+    .strict(),
+  'user.invite_right_granted': empty,
+  'user.invite_right_removed': empty,
   'user.reinvited': z
     .object({ inviteId: id, roles: z.array(roleRef).min(1) })
     .strict(),

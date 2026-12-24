@@ -26,7 +26,6 @@ export type SessionEndReason = NonNullable<
   (typeof userSession.$inferInsert)['endReason']
 >;
 
-/** Active, invite-accepted users with a linked auth identity are the only ones who may receive a link (SEC-AUTH-1). */
 export async function findEligibleAuthUser(db: DbExecutor, email: string) {
   const [user] = await db
     .select({ id: appUser.id, authUserId: appUser.authUserId })
@@ -132,7 +131,6 @@ export async function insertUserSession(
     .onConflictDoNothing({ target: userSession.sessionId });
 }
 
-/** Deletes Supabase sessions through the definer function, so refresh tokens die with them (T4-B04). */
 export async function endAuthSessions(
   db: DbExecutor,
   authUserId: string,
@@ -160,7 +158,6 @@ export async function endUserSession(
   return row?.userId ?? null;
 }
 
-/** Ends every open session of a user, optionally keeping the caller's own (SEC-AUTH-4). */
 export async function endUserSessions(
   db: DbExecutor,
   userId: string,
@@ -217,7 +214,6 @@ export const LOGIN_HISTORY_ACTIONS = [
   'auth.mfa_challenge_failed',
 ] as const;
 
-/** Own sign-in history, newest first, keyset-paginated on (occurred_at, id) via audit_log_entity_idx (AUD-3). */
 export async function listLoginHistory(
   db: DbExecutor,
   userId: string,
@@ -269,6 +265,9 @@ export async function findInviteByHash(
       email: appUser.email,
       fullName: appUser.fullName,
       isActive: appUser.isActive,
+      invitedBy: userInvite.invitedBy,
+      delegated: userInvite.delegated,
+      sentRoles: userInvite.roles,
     })
     .from(userInvite)
     .innerJoin(appUser, eq(appUser.id, userInvite.userId))
@@ -278,7 +277,6 @@ export async function findInviteByHash(
   return row ?? null;
 }
 
-/** Acceptance holds current assignments until activation commits, so a concurrent removal cannot go stale. */
 export async function lockCurrentRoles(db: DbExecutor, userId: string) {
   return db
     .select({ role: userRole.role, verticalId: userRole.verticalId })
@@ -300,7 +298,6 @@ export async function listCurrentRoles(db: DbExecutor, userId: string) {
     .orderBy(userRole.role, vertical.name);
 }
 
-/** Atomic single use: only one concurrent caller gets the row back (DG-07, P1-04). */
 export async function consumeInvite(
   db: DbExecutor,
   tokenHash: Buffer,
@@ -402,6 +399,7 @@ export async function insertInvite(
     tokenHash: Buffer;
     roles: { role: string; verticalId: string | null }[];
     invitedBy: string;
+    delegated?: boolean;
     sentAt: Date;
     expiresAt: Date;
   },
@@ -421,7 +419,6 @@ export async function findVerticalIds(db: DbExecutor, ids: readonly string[]) {
     .where(inArray(vertical.id, [...ids]));
 }
 
-/** Status of the invite that defines the user's state: the pending one if any, else the newest (ROLE-05-3, D70). */
 export async function findLatestInviteStatus(db: DbExecutor, userId: string) {
   const [row] = await db
     .select({ status: userInvite.status })
@@ -436,10 +433,6 @@ export async function findLatestInviteStatus(db: DbExecutor, userId: string) {
   return row?.status ?? null;
 }
 
-/**
- * The user row, locked so invite, email and role writes to the same user serialise (D70, ADR-006).
- * NO KEY UPDATE leaves FK checks free: two Admins editing each other must not deadlock on `created_by`/`actor_id`.
- */
 export async function lockUser(db: DbExecutor, userId: string) {
   const [row] = await db
     .select({
@@ -450,6 +443,7 @@ export async function lockUser(db: DbExecutor, userId: string) {
       isActive: appUser.isActive,
       activatedAt: appUser.activatedAt,
       version: appUser.version,
+      inviteRightGrantedAt: appUser.inviteRightGrantedAt,
     })
     .from(appUser)
     .where(eq(appUser.id, userId))
@@ -457,10 +451,6 @@ export async function lockUser(db: DbExecutor, userId: string) {
   return row ?? null;
 }
 
-/**
- * Locks the pending invite before the user row — the order acceptance uses (invite joined to user,
- * FOR UPDATE) — so an email change and an acceptance of the old link serialise instead of deadlocking.
- */
 export async function lockPendingInvite(
   db: DbExecutor,
   userId: string,
@@ -488,11 +478,6 @@ export async function updateUserEmail(
 
 const inviteeStillPending = sql`exists (select 1 from ${appUser} u where u.id = ${userInvite.userId} and u.is_active and u.activated_at is null)`;
 
-/**
- * Replaces the token of the one pending invite (fresh or expired) for an active, never-activated user.
- * Guarded by `status = 'PENDING'`: a concurrent accept or revoke that commits first leaves nothing to
- * update, and an accept still holding the old hash finds no row once this commits (ROLE-05-3).
- */
 export async function rotatePendingInvite(
   db: DbExecutor,
   input: { userId: string; tokenHash: Buffer; sentAt: Date; expiresAt: Date },
@@ -513,7 +498,12 @@ export async function rotatePendingInvite(
         inviteeStillPending,
       ),
     )
-    .returning({ id: userInvite.id, resendCount: userInvite.resendCount });
+    .returning({
+      id: userInvite.id,
+      resendCount: userInvite.resendCount,
+      invitedBy: userInvite.invitedBy,
+      delegated: userInvite.delegated,
+    });
   return row ?? null;
 }
 
@@ -574,7 +564,6 @@ export async function findSessionStart(
   return row?.startedAt ?? null;
 }
 
-/** Records a TOTP verification done through our lockout-guarded API on an open session (SEC-AUTH-R02). */
 export async function markSessionMfaVerified(
   db: DbExecutor,
   sessionId: string,
