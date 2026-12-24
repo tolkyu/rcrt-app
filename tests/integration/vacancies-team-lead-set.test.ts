@@ -363,6 +363,32 @@ describe('Team Lead replacement and removal [D189]', () => {
       ]);
     });
   });
+  it('counts movable and passed applications for a caller who may set the Team Lead only', async () => {
+    await scenario(async (s) => {
+      const head = await s.as(roles().head);
+      for (const stage of [
+        'NEW',
+        'IN_WORK',
+        'SUBMITTED_TO_TL',
+        'OFFER',
+        'REJECTED',
+      ] as const)
+        await addApplication(s, stage);
+      await addApplication(s, 'IN_WORK', { deleted: true });
+      expect(
+        (await getVacancyDetail(head, world.v.assignedOpen))
+          .teamLeadApplications,
+      ).toEqual({ movable: 2, passed: 2 });
+      expect(
+        await getVacancyDetail(head, world.v.recruiterInitiated),
+      ).not.toHaveProperty('teamLeadApplications');
+      const recruiter = await s.as(roles().recruiter);
+      expect(
+        await getVacancyDetail(recruiter, world.v.assignedOpen),
+      ).not.toHaveProperty('teamLeadApplications');
+    });
+  });
+
   it('removes with only terminal/deleted history and preserves stale same-target no-op precedence', async () => {
     await scenario(async (s) => {
       const ctx = await s.as(roles().head);
@@ -929,7 +955,7 @@ describe('Team Lead assignment on committed rows [ADR-017 locks, PERF-02]', () =
     expect(await stateOf(id)).toEqual(unchanged);
   });
 
-  it('sets in at most 15 statements including ordered application locks [PERF-02, D189]', async () => {
+  it('sets in at most 16 statements including ordered application locks [PERF-02, D189]', async () => {
     const head = await newUser('HEAD_RECRUITER');
     const lead = await newUser('TEAM_LEAD');
     const id = await newVacancy(head);
@@ -943,7 +969,7 @@ describe('Team Lead assignment on committed rows [ADR-017 locks, PERF-02]', () =
       id,
       { teamLeadId: lead, expectedVersion: 1 },
     );
-    expect(logged.length).toBeLessThanOrEqual(15);
+    expect(logged.length).toBeLessThanOrEqual(16);
     expect(
       logged.filter((query) => /^update "app"."vacancy"/i.test(query)),
     ).toHaveLength(1);

@@ -167,3 +167,8 @@ export async function holdWrite(page: Page, url: RegExp, method: string) {
   });
   return release;
 }
+
+export const teamLeadLabel = (
+  template: string,
+  { number }: { readonly number: string },
+) => template.replace('{number}', number);

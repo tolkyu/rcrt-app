@@ -15,6 +15,7 @@ import {
   lockCandidateRow,
   lockVacancyForTransition,
 } from '../repositories/application';
+import { addressees } from './shared/addressees';
 import { toApplicationDto } from './shared/application-dto';
 import { consumeCandidateWriteLimit } from './shared/candidate-write';
 import { lockAuthors } from './shared/lock-authors';
@@ -54,6 +55,11 @@ async function completeHandover(
   )
     return false;
   if (!(await markHandedOver(tx, row.id, now))) return false;
+  const recipients = await addressees(tx, {
+    verticalId: row.verticalId,
+    actorId: row.closedBy,
+    userIds: [row.ownerId],
+  });
   await appendEvent(tx, system, {
     type: 'application.handed_over',
     subjectType: 'application',
@@ -62,7 +68,7 @@ async function completeHandover(
     vacancyId: row.vacancyId,
     candidateId: row.candidateId,
     applicationId: row.id,
-    payload: {},
+    payload: recipients,
   });
   await emitChange(tx, system, {
     entityType: 'application',

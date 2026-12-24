@@ -649,6 +649,31 @@ describe('undo-close: who may undo [PIPE-05, D196 rule 6]', () => {
     });
   });
 
+  it('gives a withdrawn application no undo: INVALID_TRANSITION for the Head Recruiter and nothing changes', async () => {
+    await fixture.run(async (args) => {
+      const s = await closeScenario(args, { stage: 'IN_WORK' });
+      args.at(NOW);
+      expect(
+        (
+          await closeRoutes(args, args.identity).withdraw(s.application.id, {
+            expectedVersion: 1,
+          })
+        ).status,
+      ).toBe(200);
+      args.at(at(1000));
+      const response = await undoBy(args, s.head.identity)(
+        s.application.id,
+        undo,
+      );
+      expect(response.status).toBe(409);
+      expect((await problem(response)).code).toBe('INVALID_TRANSITION');
+      expect(await stored(args, s.application.id)).toMatchObject({
+        stage: 'WITHDRAWN',
+        version: 2,
+      });
+    });
+  });
+
   it('refuses a system reason and an application that is not rejected', async () => {
     await fixture.run(async (args) => {
       const s = await declined(args);

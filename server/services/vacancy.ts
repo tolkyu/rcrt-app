@@ -191,12 +191,17 @@ export async function readVacancy(
   db: DbExecutor,
   id: string,
 ): Promise<VacancyView> {
-  const detail = present(
+  const { teamLeadApplications, ...detail } = present(
     await findVisibleVacancyOrThrow(ctx.auth, (scope) =>
       findVacancy(db, scope, id),
     ),
   );
   const verticalId = detail.vertical.id as VerticalId;
+  const setsTeamLead = canSetTeamLead(ctx.auth, {
+    verticalId,
+    status: detail.status,
+    teamLead: detail.teamLead,
+  });
   return {
     ...detail,
     vertical: { ...detail.vertical, id: verticalId },
@@ -213,11 +218,8 @@ export async function readVacancy(
       verticalId,
       status: detail.status,
     }),
-    canSetTeamLead: canSetTeamLead(ctx.auth, {
-      verticalId,
-      status: detail.status,
-      teamLead: detail.teamLead,
-    }),
+    canSetTeamLead: setsTeamLead,
+    ...(setsTeamLead && detail.teamLead ? { teamLeadApplications } : {}),
     statusActions: permittedStatusActions(ctx.auth, {
       verticalId,
       status: detail.status,
