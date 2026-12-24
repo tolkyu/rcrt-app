@@ -278,7 +278,14 @@ test.describe('Head Recruiter at the Team Lead interview [PIPE-05, PIPE-06]', ()
       seeded!,
       async () => {
         await expect(back).toBeVisible();
-        if (viewportOf(info) === 'desktop') await back.hover();
+        if (viewportOf(info) === 'desktop') {
+          await back.hover();
+          await expect(
+            page
+              .locator('[data-side]')
+              .filter({ hasText: copy.error.moveBackClosed }),
+          ).toBeVisible();
+        }
       },
       { keepFocus: viewportOf(info) === 'desktop', deviceViewport: true },
       '314',
