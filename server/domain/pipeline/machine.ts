@@ -444,6 +444,11 @@ export function blockedActions(
       input: undefined,
     });
     if (result.ok) return [];
+    if (
+      (action === 'TL_INTERVIEW_PASS' || isInterviewAction(action)) &&
+      stageRefusal(action, state, context.clock.now(), undefined)
+    )
+      return [];
     if (action === 'UNDO_REJECT')
       return result.code === 'UNDO_WINDOW_EXPIRED' &&
         context.permissions.has('application.reject.undo')

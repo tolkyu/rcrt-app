@@ -423,7 +423,13 @@
               "TL_DECLINE",
               "MOVE_BACK",
               "UNDO_REJECT",
-              "SCHEDULE_TL_INTERVIEW"
+              "SCHEDULE_TL_INTERVIEW",
+              "TL_INTERVIEW_PASS",
+              "TL_INTERVIEW_REJECT",
+              "CHANGE_SCREENING",
+              "MARK_NO_SHOW",
+              "REQUEST_RESCHEDULE",
+              "COUNTER_PROPOSE"
             ]
           },
           "to": {
@@ -465,7 +471,10 @@
               "TL_ACCEPT",
               "MOVE_BACK",
               "UNDO_REJECT",
-              "SCHEDULE_TL_INTERVIEW"
+              "SCHEDULE_TL_INTERVIEW",
+              "TL_INTERVIEW_PASS",
+              "REQUEST_RESCHEDULE",
+              "COUNTER_PROPOSE"
             ]
           },
           "reason": {
@@ -10007,7 +10016,13 @@
                                     "TL_DECLINE",
                                     "MOVE_BACK",
                                     "UNDO_REJECT",
-                                    "SCHEDULE_TL_INTERVIEW"
+                                    "SCHEDULE_TL_INTERVIEW",
+                                    "TL_INTERVIEW_PASS",
+                                    "TL_INTERVIEW_REJECT",
+                                    "CHANGE_SCREENING",
+                                    "MARK_NO_SHOW",
+                                    "REQUEST_RESCHEDULE",
+                                    "COUNTER_PROPOSE"
                                   ]
                                 },
                                 "to": {
@@ -10261,7 +10276,13 @@
                                           "TL_DECLINE",
                                           "MOVE_BACK",
                                           "UNDO_REJECT",
-                                          "SCHEDULE_TL_INTERVIEW"
+                                          "SCHEDULE_TL_INTERVIEW",
+                                          "TL_INTERVIEW_PASS",
+                                          "TL_INTERVIEW_REJECT",
+                                          "CHANGE_SCREENING",
+                                          "MARK_NO_SHOW",
+                                          "REQUEST_RESCHEDULE",
+                                          "COUNTER_PROPOSE"
                                         ]
                                       },
                                       "to": {

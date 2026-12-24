@@ -18,6 +18,9 @@ const BUTTON = {
   MOVE_BACK: { card: 'moveBack', label: 'menu.moveBack' },
   UNDO_REJECT: { card: 'undo', label: 'undo.action' },
   SCHEDULE_TL_INTERVIEW: { card: 'schedule', label: 'actions.schedule' },
+  TL_INTERVIEW_PASS: { card: 'pass', label: 'interview.pass' },
+  REQUEST_RESCHEDULE: { card: 'requestTime', label: 'interview.requestTime' },
+  COUNTER_PROPOSE: { card: 'counterTime', label: 'interview.counterTime' },
 } as const;
 
 export default function CandidatePipelineBlocked({

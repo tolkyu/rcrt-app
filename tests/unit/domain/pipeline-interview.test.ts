@@ -501,12 +501,22 @@ describe('blocked move back on a cancelled vacancy [D202-1]', () => {
     ).not.toContain('MOVE_BACK');
   });
 
-  it.each(['TL_INTERVIEW', 'POLYGRAPH'] as const)(
-    'stays silent at %s until it is released',
-    (stage) => {
-      expect(releasedBlocked(cancelled(stage), context())).toEqual([]);
-    },
-  );
+  it('shows «Passed» as held back once the interview started on a paused vacancy', () => {
+    const paused = (vacancyStatus: 'ON_HOLD' | 'OPEN') =>
+      state('TL_INTERVIEW', { interview: interview(), vacancyStatus });
+    expect(releasedBlocked(paused('ON_HOLD'), context(after))).toEqual([
+      { action: 'TL_INTERVIEW_PASS', reason: 'VACANCY_ON_HOLD' },
+    ]);
+    expect(releasedBlocked(paused('ON_HOLD'), context(before))).toEqual([]);
+    expect(releasedBlocked(paused('OPEN'), context(after))).toEqual([]);
+  });
+
+  it('shows the time request as held back on a cancelled vacancy', () => {
+    expect(releasedBlocked(cancelled('TL_INTERVIEW'), context())).toEqual([
+      { action: 'REQUEST_RESCHEDULE', reason: 'VACANCY_CLOSED' },
+    ]);
+    expect(releasedBlocked(cancelled('POLYGRAPH'), context())).toEqual([]);
+  });
 });
 
 describe('undo per closed stage [PIPE-07]', () => {
