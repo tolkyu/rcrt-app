@@ -55,6 +55,7 @@ export function UserActivationDialog({
   onFocusTrigger: () => void;
 }) {
   const t = useTranslations('settings.users.drawer.activation');
+  const tRight = useTranslations('settings.users.drawer.inviteRight');
   const tCommon = useTranslations('settings.common');
   const tClose = useTranslations('common');
   const roleLabel = useRoleLabel();
@@ -303,6 +304,13 @@ export function UserActivationDialog({
           <ul className="text-muted-foreground list-disc pl-5 text-sm">
             <li>{t('sessions')}</li>
             <li>{t('roles')}</li>
+            {detail.inviteRight && detail.inviteRight.pendingCount > 0 && (
+              <li>
+                {tRight('revokeCount', {
+                  count: detail.inviteRight.pendingCount,
+                })}
+              </li>
+            )}
           </ul>
           <OpenApplicationsSection
             userId={detail.id}

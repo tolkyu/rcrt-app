@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-query';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { revokedByRemovingRoles } from '@/lib/invite-rules';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import {
   AlertDialog,
@@ -93,6 +94,7 @@ export function EditRolesDialog({
   onFocusTrigger: () => void;
 }) {
   const t = useTranslations('settings.users.drawer.rolesDialog');
+  const tRight = useTranslations('settings.users.drawer.inviteRight');
   const tDrawer = useTranslations('settings.users.drawer');
   const tMatrix = useTranslations('settings.users.roleMatrix');
   const tCommon = useTranslations('settings.common');
@@ -161,6 +163,9 @@ export function EditRolesDialog({
   );
   const { added, removed } = diffRoleAssignments(initial, next);
   const changed = added.length > 0 || removed.length > 0;
+  const revokedInvitations = detail.inviteRight
+    ? revokedByRemovingRoles(detail.inviteRight, next)
+    : 0;
   const losesSourcing = removed.some(isSourcerAssignment);
   const openApplications = useQuery({
     ...openApplicationsQuery(
@@ -366,6 +371,11 @@ export function EditRolesDialog({
                   />
                 </div>
               )}
+              {removed.length === 0 && revokedInvitations > 0 && (
+                <p className="text-foreground">
+                  {tRight('revokeCount', { count: revokedInvitations })}
+                </p>
+              )}
               {changed && selected.size === 0 && (
                 <p className="text-warning-text flex items-start gap-2">
                   <TriangleAlert
@@ -429,6 +439,11 @@ export function EditRolesDialog({
             {t('confirmBody', { name: detail.fullName, count: removed.length })}
           </AlertDialogDescription>
           <RoleChips roles={removed} tone="removed" namedGlobal />
+          {revokedInvitations > 0 && (
+            <p className="text-foreground text-sm">
+              {tRight('revokeCount', { count: revokedInvitations })}
+            </p>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel asChild>
               <Button variant="outline" disabled={busy}>

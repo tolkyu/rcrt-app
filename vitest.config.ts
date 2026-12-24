@@ -50,6 +50,12 @@ const calendarDomTests = [
   'tests/unit/calendar/calendar-access.test.ts',
 ];
 
+const inviteDomTests = [
+  'tests/unit/invitations/invitation-actions.test.ts',
+  'tests/unit/invitations/invite-team-dialog.test.ts',
+  'tests/unit/invitations/user-invite-right.test.ts',
+];
+
 const vacancyDomTests = [
   'tests/unit/vacancies/applications-list.test.ts',
   'tests/unit/vacancies/candidates-presentation.test.ts',
@@ -89,6 +95,7 @@ export default defineConfig({
             ...dashboardDomTests,
             ...boardDomTests,
             ...calendarDomTests,
+            ...inviteDomTests,
           ],
         },
       },
@@ -113,6 +120,7 @@ export default defineConfig({
             ...dashboardDomTests,
             ...boardDomTests,
             ...calendarDomTests,
+            ...inviteDomTests,
           ],
           setupFiles: ['tests/unit/dom-setup.ts'],
         },

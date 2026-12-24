@@ -166,13 +166,7 @@ describe('visibleNavItems: sections follow permission codes, never role names [U
       'settings',
     ]);
     expect(ids(roleContext('ADMIN', 'aal1'))).toEqual(['profile']);
-    for (const role of [
-      'HEAD_RECRUITER',
-      'RECRUITER',
-      'HEAD_HR',
-      'HR',
-      'TEAM_LEAD',
-    ] as const)
+    for (const role of ['RECRUITER', 'HR', 'TEAM_LEAD'] as const)
       expect(ids(roleContext(role, 'aal1')), role).toEqual([
         'home',
         'vacancies',
@@ -180,8 +174,46 @@ describe('visibleNavItems: sections follow permission codes, never role names [U
         'calendar',
         'profile',
       ]);
+    for (const role of ['HEAD_RECRUITER', 'HEAD_HR'] as const)
+      expect(ids(roleContext(role, 'aal1')), role).toEqual([
+        'home',
+        'vacancies',
+        'candidates',
+        'calendar',
+        'invitations',
+        'profile',
+      ]);
     expect(ids(roleContext('FINANCE', 'aal2'))).toEqual(['profile']);
     expect(ids(roleContext('FINANCE', 'aal1'))).toEqual(['profile']);
+  });
+});
+
+describe('«Запрошення»: only an inviter sees it [D210, ROLE-05]', () => {
+  const hasInvitations = (...codes: PermissionCode[]) =>
+    visibleNavItems(new Set(codes)).some((entry) => entry.id === 'invitations');
+
+  it('shows it with either invite permission', () => {
+    expect(hasInvitations('user.invite.recruiter')).toBe(true);
+    expect(hasInvitations('user.invite.hr')).toBe(true);
+  });
+
+  it('hides it without the right and from a user who manages all users', () => {
+    expect(hasInvitations('vacancy.read')).toBe(false);
+    expect(
+      hasInvitations('user.invite.recruiter', 'settings.users.manage'),
+    ).toBe(false);
+  });
+
+  it('is never the landing section and sits under «Ще» on a phone', () => {
+    const items = visibleNavItems(
+      new Set(['application.read', 'user.invite.hr']),
+    );
+    expect(landingPath(items)).toBe('/profile');
+    expect(
+      mobileNav(
+        visibleNavItems(permissionsOf(roleContext('HEAD_HR', 'aal1'))),
+      )?.more.map((entry) => entry.id),
+    ).toEqual(['invitations', 'profile']);
   });
 });
 
@@ -268,9 +300,11 @@ describe('mobileNav: up to 4 bar slots + «Ще» (screens.md §1, A-46)', () =>
       calendarItem,
       profileItem,
       settingsItem,
-    ] = NAV_ITEMS;
+    ] = visibleNavItems(permissionsOf(roleContext('ADMIN', 'aal2')));
     expect(calendarItem?.id).toBe('calendar');
-    expect(mobileNav(NAV_ITEMS)).toEqual({
+    expect(
+      mobileNav(visibleNavItems(permissionsOf(roleContext('ADMIN', 'aal2')))),
+    ).toEqual({
       bar: [main, vacanciesItem, candidatesItem, calendarItem],
       more: [profileItem, settingsItem],
     });
