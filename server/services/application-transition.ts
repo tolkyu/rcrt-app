@@ -83,6 +83,7 @@ export interface TransitionPreparation {
 
 export interface TransitionDetails {
   readonly reasonCode?: string;
+  readonly teamLeadId?: string | null;
   readonly onBehalf?: boolean;
   readonly window?: '5S' | '7D';
   readonly comment?: string;
@@ -283,7 +284,7 @@ export async function applyTransition<
     if (!applied) throw new ConflictError('STALE_STATE');
     await moveStageCount(tx, locked.vacancyId, locked.stage, to);
     await touchCandidateActivity(tx, locked.candidateId, now);
-    const { comment, reasonCode, onBehalf, window } =
+    const { comment, reasonCode, onBehalf, window, teamLeadId } =
       definition.details?.(step) ?? {};
     const facts = {
       ...(definition.via ? { via: definition.via } : {}),
@@ -312,7 +313,13 @@ export async function applyTransition<
         vacancyId: locked.vacancyId,
         candidateId: locked.candidateId,
         applicationId: locked.id,
-        payload: { from: locked.stage, to, ...facts, ...recipients },
+        payload: {
+          from: locked.stage,
+          to,
+          ...facts,
+          ...(teamLeadId ? { teamLeadId } : {}),
+          ...recipients,
+        },
         pii: comment ? { comment } : null,
       });
     }

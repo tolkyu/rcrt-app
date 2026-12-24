@@ -244,6 +244,7 @@ export const EVENT_PAYLOADS = {
         .max(60)
         .optional(),
       via: z.enum(STAGE_CHANGE_VIA).optional(),
+      teamLeadId: id.optional(),
       onBehalf: z.boolean().optional(),
       window: z.enum(['5S', '7D']).optional(),
       ...addressed,
