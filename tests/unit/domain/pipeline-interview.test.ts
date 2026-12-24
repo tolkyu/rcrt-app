@@ -570,12 +570,30 @@ describe('release boundary', () => {
       releasedActions(state('SUBMITTED_TO_TL'), context()).map(
         (item) => item.action,
       ),
-    ).toEqual(['REJECT', 'WITHDRAW', 'MOVE_BACK']);
+    ).toEqual(['REJECT', 'WITHDRAW', 'MOVE_BACK', 'SCHEDULE_TL_INTERVIEW']);
   });
 
-  it('refuses every new action', () => {
+  it('releases scheduling only after the Team Lead accepted', () => {
+    expect(
+      releasedPlan(
+        state('SUBMITTED_TO_TL'),
+        call('SCHEDULE_TL_INTERVIEW'),
+        context(),
+        1,
+      ),
+    ).toMatchObject({ ok: true, to: 'TL_INTERVIEW' });
+    const blockedFor = (tlDecision: 'PENDING' | 'ACCEPTED') =>
+      releasedBlocked(
+        state('SUBMITTED_TO_TL', { tlDecision, vacancyStatus: 'ON_HOLD' }),
+        context(),
+      ).map(({ action }) => action);
+    expect(blockedFor('ACCEPTED')).toContain('SCHEDULE_TL_INTERVIEW');
+    expect(blockedFor('PENDING')).not.toContain('SCHEDULE_TL_INTERVIEW');
+  });
+
+  it('refuses every other new action', () => {
     for (const action of PIPELINE_ACTIONS.slice(
-      PIPELINE_ACTIONS.indexOf('SCHEDULE_TL_INTERVIEW'),
+      PIPELINE_ACTIONS.indexOf('SCHEDULE_TL_INTERVIEW') + 1,
     ))
       for (const stage of ['IN_WORK', 'SUBMITTED_TO_TL', ...later] as const)
         expect(releasedPlan(state(stage), call(action), context(), 1)).toEqual({

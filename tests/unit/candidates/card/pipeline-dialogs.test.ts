@@ -11,7 +11,7 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PipelineDialog from '@/components/applications/pipeline-dialog';
 import { candidatesClientMessages } from '@/lib/i18n/candidates-messages';
-import type { PipelineKind } from '@/lib/application-pipeline';
+import type { PipelineFormKind } from '@/lib/application-pipeline';
 import { queryKeys } from '@/lib/query-keys';
 import {
   candidateCardApplicationSchema,
@@ -48,6 +48,7 @@ const application = (overrides: Record<string, unknown> = {}) =>
     version: 4,
     canReject: true,
     canWithdraw: true,
+    canManageInterview: false,
     subState: null,
     meetLinkStored: false,
     onBehalf: false,
@@ -92,7 +93,7 @@ const card = (applications: unknown[]) =>
     applications,
   });
 
-const ACTION_OF: Record<PipelineKind, string> = {
+const ACTION_OF: Record<PipelineFormKind, string> = {
   start: 'START_SCREENING',
   submit: 'SUBMIT_TO_TL',
   accept: 'TL_ACCEPT',
@@ -104,7 +105,7 @@ const ACTION_OF: Record<PipelineKind, string> = {
 let onRetired: (() => void) | undefined;
 
 function mount(
-  kind: PipelineKind,
+  kind: PipelineFormKind,
   {
     onBehalf = false,
     stored = false,

@@ -112,8 +112,11 @@ function Status({
     application.onBehalf &&
     application.decidedAt != null &&
     onBehalfNoticeActive(application.decidedAt, new Date());
-  const line =
-    application.stage === 'NEW'
+  const line = application.interviewAt
+    ? t('interviewAt', {
+        at: format.dateTime(new Date(application.interviewAt), SCREENING_AT),
+      })
+    : application.stage === 'NEW'
       ? t('new')
       : application.stage === 'IN_WORK'
         ? screeningAt
@@ -199,12 +202,14 @@ export function CandidatePipelinePanel({
   const submit = hasAction(application, 'SUBMIT_TO_TL');
   const accept = hasAction(application, 'TL_ACCEPT');
   const decline = hasAction(application, 'TL_DECLINE');
+  const schedule = hasAction(application, 'SCHEDULE_TL_INTERVIEW');
   const moveBack = hasAction(application, 'MOVE_BACK');
   const canReject = application.canReject;
   const canWithdraw = application.canWithdraw;
   const ownAccept = accept?.onBehalf === false;
   const ownDecline = decline?.onBehalf === false;
-  const primary = Boolean(start ?? submit) || ownAccept || ownDecline;
+  const primary =
+    Boolean(start ?? submit ?? schedule) || ownAccept || ownDecline;
   const desktop: PipelineMenuItem[] = [
     ...(accept?.onBehalf ? (['onBehalfAccept'] as const) : []),
     ...(decline?.onBehalf ? (['onBehalfDecline'] as const) : []),
@@ -245,6 +250,16 @@ export function CandidatePipelinePanel({
           onClick={open('submit')}
         >
           {t('actions.submit')}
+        </Button>
+      )}
+      {schedule && (
+        <Button
+          data-card-action="schedule"
+          type="button"
+          className={cn('h-11', className)}
+          onClick={open('schedule')}
+        >
+          {t('actions.schedule')}
         </Button>
       )}
       {ownDecline && (
@@ -295,7 +310,11 @@ export function CandidatePipelinePanel({
       )}
     </LazyPart>
   );
-  if (!PIPELINE_STAGES.includes(application.stage) && !undoPanel)
+  if (
+    !PIPELINE_STAGES.includes(application.stage) &&
+    !undoPanel &&
+    !application.interviewAt
+  )
     return (
       <>
         {(screening || blocked) && (

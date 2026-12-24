@@ -254,6 +254,10 @@
             "type": "boolean",
             "description": "The caller may record a withdrawal now: NEW stage and a right to write it (D142, D158)."
           },
+          "canManageInterview": {
+            "type": "boolean",
+            "description": "The caller manages the interviews of this application: Admin, Head Recruiter of the vertical or the owning Recruiter. Never a sourcer only, Team Lead or HR."
+          },
           "stage": {
             "type": "string",
             "enum": [
@@ -310,6 +314,83 @@
             "minimum": 0,
             "description": "How many Team Lead interviews the candidate did not come to, over all applications in the vertical of this application. Present only at `TL_INTERVIEW` for a caller who may manage the interview."
           },
+          "interviewAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Start of the planned Team Lead interview while the application is `TL_INTERVIEW`; omitted when none is planned."
+          },
+          "interview": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SCHEDULED",
+                  "RESCHEDULE_PENDING",
+                  "COMPLETED",
+                  "NO_SHOW_CANDIDATE",
+                  "NO_SHOW_TL"
+                ]
+              },
+              "scheduledAt": { "type": "string", "format": "date-time" },
+              "durationMinutes": { "type": "integer", "exclusiveMinimum": 0 },
+              "meetUrl": { "type": ["string", "null"] },
+              "result": {
+                "type": ["string", "null"],
+                "enum": ["PASS", "REJECT", null]
+              },
+              "completedAt": {
+                "type": ["string", "null"],
+                "format": "date-time",
+                "description": "When the result was recorded; `null` without a result. Unlike `stageEnteredAt` it survives an undo."
+              },
+              "recordedOnBehalf": {
+                "type": "boolean",
+                "description": "The result was recorded by someone other than the Team Lead of that moment; `false` without a result."
+              },
+              "reschedule": {
+                "type": ["object", "null"],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["PENDING_RECRUITER", "PENDING_TL"],
+                    "description": "`PENDING_RECRUITER`: the recruiting side must answer the Team Lead. `PENDING_TL`: the Team Lead must answer the counter-proposal."
+                  },
+                  "slots": {
+                    "type": "array",
+                    "items": { "type": "string", "format": "date-time" },
+                    "description": "Times the Team Lead offered. Only for a caller who may manage the interview or request another time."
+                  },
+                  "counterSlots": {
+                    "type": ["array", "null"],
+                    "items": { "type": "string", "format": "date-time" },
+                    "description": "Times of the counter-proposal; same readers as `slots`."
+                  },
+                  "comment": {
+                    "type": ["string", "null"],
+                    "description": "Comment of the side that waits for the answer; only for a caller who must answer. `null` when purged."
+                  }
+                },
+                "required": ["status"],
+                "description": "The open reschedule request, if any."
+              },
+              "feedback": {
+                "type": ["string", "null"],
+                "description": "Team Lead feedback of the recorded result. Readers of the screening notes only, never a later Team Lead; `null` when purged."
+              }
+            },
+            "required": [
+              "status",
+              "scheduledAt",
+              "durationMinutes",
+              "meetUrl",
+              "result",
+              "completedAt",
+              "recordedOnBehalf",
+              "reschedule"
+            ],
+            "description": "The latest Team Lead interview that was not cancelled; omitted when there is none."
+          },
           "overdue": {
             "type": "boolean",
             "description": "The Team Lead decision is still pending and its reminder day (Europe/Kyiv) has come."
@@ -321,7 +402,7 @@
           },
           "teamLeadName": {
             "type": ["string", "null"],
-            "description": "Team Lead who will decide (or decides now): the vacancy Team Lead at `IN_WORK`, the assigned one while the decision is pending; `null` otherwise."
+            "description": "Team Lead who will decide or interviews: the vacancy Team Lead at `IN_WORK`, the assigned one at `SUBMITTED_TO_TL` and `TL_INTERVIEW`; `null` otherwise."
           },
           "screening": {
             "type": ["object", "null"],
@@ -391,6 +472,7 @@
           "version",
           "canReject",
           "canWithdraw",
+          "canManageInterview",
           "stage",
           "subState",
           "onBehalf",
@@ -417,7 +499,8 @@
               "TL_ACCEPT",
               "TL_DECLINE",
               "MOVE_BACK",
-              "UNDO_REJECT"
+              "UNDO_REJECT",
+              "SCHEDULE_TL_INTERVIEW"
             ]
           },
           "to": {
@@ -444,6 +527,10 @@
             "type": ["string", "null"],
             "enum": ["5S", "7D", null],
             "description": "Only for `UNDO_REJECT`: `5S` right after the decline, `7D` for the Head Recruiter."
+          },
+          "losesAccess": {
+            "type": "boolean",
+            "description": "Only for `MOVE_BACK` on the card: the caller can no longer read this application after the move."
           }
         },
         "required": ["action", "to", "onBehalf", "undoWindow"]
@@ -458,7 +545,8 @@
               "SUBMIT_TO_TL",
               "TL_ACCEPT",
               "MOVE_BACK",
-              "UNDO_REJECT"
+              "UNDO_REJECT",
+              "SCHEDULE_TL_INTERVIEW"
             ]
           },
           "reason": {
@@ -1314,6 +1402,10 @@
             "type": "boolean",
             "description": "The caller may record a withdrawal now: NEW stage and a right to write it (D142, D158)."
           },
+          "canManageInterview": {
+            "type": "boolean",
+            "description": "The caller manages the interviews of this application: Admin, Head Recruiter of the vertical or the owning Recruiter. Never a sourcer only, Team Lead or HR."
+          },
           "stage": {
             "type": "string",
             "enum": [
@@ -1370,6 +1462,83 @@
             "minimum": 0,
             "description": "How many Team Lead interviews the candidate did not come to, over all applications in the vertical of this application. Present only at `TL_INTERVIEW` for a caller who may manage the interview."
           },
+          "interviewAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Start of the planned Team Lead interview while the application is `TL_INTERVIEW`; omitted when none is planned."
+          },
+          "interview": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SCHEDULED",
+                  "RESCHEDULE_PENDING",
+                  "COMPLETED",
+                  "NO_SHOW_CANDIDATE",
+                  "NO_SHOW_TL"
+                ]
+              },
+              "scheduledAt": { "type": "string", "format": "date-time" },
+              "durationMinutes": { "type": "integer", "exclusiveMinimum": 0 },
+              "meetUrl": { "type": ["string", "null"] },
+              "result": {
+                "type": ["string", "null"],
+                "enum": ["PASS", "REJECT", null]
+              },
+              "completedAt": {
+                "type": ["string", "null"],
+                "format": "date-time",
+                "description": "When the result was recorded; `null` without a result. Unlike `stageEnteredAt` it survives an undo."
+              },
+              "recordedOnBehalf": {
+                "type": "boolean",
+                "description": "The result was recorded by someone other than the Team Lead of that moment; `false` without a result."
+              },
+              "reschedule": {
+                "type": ["object", "null"],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["PENDING_RECRUITER", "PENDING_TL"],
+                    "description": "`PENDING_RECRUITER`: the recruiting side must answer the Team Lead. `PENDING_TL`: the Team Lead must answer the counter-proposal."
+                  },
+                  "slots": {
+                    "type": "array",
+                    "items": { "type": "string", "format": "date-time" },
+                    "description": "Times the Team Lead offered. Only for a caller who may manage the interview or request another time."
+                  },
+                  "counterSlots": {
+                    "type": ["array", "null"],
+                    "items": { "type": "string", "format": "date-time" },
+                    "description": "Times of the counter-proposal; same readers as `slots`."
+                  },
+                  "comment": {
+                    "type": ["string", "null"],
+                    "description": "Comment of the side that waits for the answer; only for a caller who must answer. `null` when purged."
+                  }
+                },
+                "required": ["status"],
+                "description": "The open reschedule request, if any."
+              },
+              "feedback": {
+                "type": ["string", "null"],
+                "description": "Team Lead feedback of the recorded result. Readers of the screening notes only, never a later Team Lead; `null` when purged."
+              }
+            },
+            "required": [
+              "status",
+              "scheduledAt",
+              "durationMinutes",
+              "meetUrl",
+              "result",
+              "completedAt",
+              "recordedOnBehalf",
+              "reschedule"
+            ],
+            "description": "The latest Team Lead interview that was not cancelled; omitted when there is none."
+          },
           "overdue": {
             "type": "boolean",
             "description": "The Team Lead decision is still pending and its reminder day (Europe/Kyiv) has come."
@@ -1381,7 +1550,7 @@
           },
           "teamLeadName": {
             "type": ["string", "null"],
-            "description": "Team Lead who will decide (or decides now): the vacancy Team Lead at `IN_WORK`, the assigned one while the decision is pending; `null` otherwise."
+            "description": "Team Lead who will decide or interviews: the vacancy Team Lead at `IN_WORK`, the assigned one at `SUBMITTED_TO_TL` and `TL_INTERVIEW`; `null` otherwise."
           },
           "screening": {
             "type": ["object", "null"],
@@ -1450,6 +1619,7 @@
           "version",
           "canReject",
           "canWithdraw",
+          "canManageInterview",
           "stage",
           "subState",
           "onBehalf",
@@ -8623,7 +8793,7 @@
     "/applications/{applicationId}/schedule-tl-interview": {
       "post": {
         "operationId": "scheduleTlInterview",
-        "summary": "Schedule the Team Lead interview (PIPE-08, transition T08 `SUBMITTED_TO_TL → TL_INTERVIEW`). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical and the Recruiter who owns the application; needs the Team Lead accept and an `OPEN` vacancy; the interviewer is the Team Lead of the application. `scheduledAt` is an instant with an offset in the future, `meetUrl` a Google Meet link, `durationMinutes` 5 to 480 (45 by default). Stores a `TL_INTERVIEW` row, moves the stage counters and writes `application.stage_changed {via: SCHEDULE_TL_INTERVIEW}`, `interview.scheduled` and an audit row. No candidate letter is queued yet. 400 for a malformed body or a past time (`time_in_past`); 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `TL_NOT_ACCEPTED`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `VACANCY_HAS_NO_TEAM_LEAD`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Schedule the Team Lead interview (PIPE-08, transition T08 `SUBMITTED_TO_TL → TL_INTERVIEW`). Allowed for Admin, Head Recruiter of the vertical and the Recruiter who owns the application; needs the Team Lead accept and an `OPEN` vacancy; the interviewer is the Team Lead of the application. `scheduledAt` is an instant with an offset in the future, `meetUrl` a Google Meet link, `durationMinutes` 5 to 480 (45 by default). Stores a `TL_INTERVIEW` row, moves the stage counters and writes `application.stage_changed {via: SCHEDULE_TL_INTERVIEW}`, `interview.scheduled` and an audit row. No candidate letter is queued yet. 400 for a malformed body or a past time (`time_in_past`); 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `TL_NOT_ACCEPTED`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `VACANCY_HAS_NO_TEAM_LEAD`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -9994,7 +10164,8 @@
                                     "TL_ACCEPT",
                                     "TL_DECLINE",
                                     "MOVE_BACK",
-                                    "UNDO_REJECT"
+                                    "UNDO_REJECT",
+                                    "SCHEDULE_TL_INTERVIEW"
                                   ]
                                 },
                                 "to": {
@@ -10247,7 +10418,8 @@
                                           "TL_ACCEPT",
                                           "TL_DECLINE",
                                           "MOVE_BACK",
-                                          "UNDO_REJECT"
+                                          "UNDO_REJECT",
+                                          "SCHEDULE_TL_INTERVIEW"
                                         ]
                                       },
                                       "to": {
