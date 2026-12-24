@@ -75,6 +75,7 @@ export const PERMISSIONS = {
   'application.read': read(['application'], [G, V, O, VP, S]),
   'application.create': write(['vacancy'], [G, V]),
   'application.reactivate': write(['application'], [G, V, O]),
+  'application.route': write(['application'], [G, V, O]),
   'application.move.in_work': write(['application'], [G, V, O]),
   'application.move.submitted_to_tl': write(['application'], [G, V, O]),
   'application.tl_decision': write(['application'], [G, S]),

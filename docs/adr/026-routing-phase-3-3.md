@@ -37,7 +37,7 @@ Status: Proposed (2026-12-24). D215–D221 are PROPOSED: taken by the recommenda
 | `application_tl_rejection_idx (candidate_id, position_id) include (team_lead_id, tl_rejected_at) where tl_rejected_at is not null`                                          | 180-day skip. No `deleted_at` filter: a deleted vacancy does not erase a rejection |
 | `application_handover_offer_idx (owner_id, closed_at) where handover_offer is not null and deleted_at is null`                                                              | «Оберіть наступного тімліда» task                                                  |
 
-Group vacancies use the existing `vacancy_position_idx`. Writers that must clear `handover_offer`: undo, manual route, reactivation of that application. Writers that must clear the override: `vacancy.team_lead.set` (same `updateVacancy`). Vacancy clone does not copy it.
+Group vacancies use the existing `vacancy_position_idx`. Writers that must clear `handover_offer`: undo, manual route, reactivation of that application. Writers that must clear the override: `vacancy.team_lead.set` (same `updateVacancy`). Vacancy clone does not copy it. A draft edit that sets the Team Lead to null (`server/services/vacancy-draft.ts`, `diff`) must clear the override too (slice R3). Undo must clear `handover_offer` in the slice that first writes it (R6).
 
 ## 4. Domain: `server/domain/routing/` (pure, clock injected)
 

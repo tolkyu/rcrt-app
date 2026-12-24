@@ -1,4 +1,4 @@
-import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import type { CardApplicationScopes } from '../authz/candidate-scope';
@@ -13,6 +13,7 @@ import {
   rejectionReason,
   vacancy,
 } from '../db/schema';
+import { SCREENING_DATA_EVENT_TYPES } from '../events';
 import { cardInterviewColumn } from './candidate-card-interview';
 
 export const CARD_APPLICATIONS_MAX = 100;
@@ -101,7 +102,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       screening: scopes.screening
         ? sql<
             string | null
-          >`case when ${application.maxStageReached} >= ${sql.raw(String(SUBMITTED_RANK))} then (select p.data::text from ${entityEvent} e join ${entityEventPii} p on p.event_id = e.id where e.application_id = ${application.id} and e.type = 'interview.completed' order by e.occurred_at desc, e.id desc limit 1) end`
+          >`case when ${application.maxStageReached} >= ${sql.raw(String(SUBMITTED_RANK))} then (select p.data::text from ${entityEvent} e join ${entityEventPii} p on p.event_id = e.id where e.application_id = ${application.id} and ${inArray(sql`e.type`, [...SCREENING_DATA_EVENT_TYPES])} order by e.occurred_at desc, e.id desc limit 1) end`
         : sql<string | null>`null::text`,
     })
     .from(application)

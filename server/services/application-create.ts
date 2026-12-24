@@ -8,7 +8,6 @@ import type {
   ApplicationDto,
   CreateApplicationInput,
 } from '../../lib/schemas/application';
-import { writeAudit } from '../audit';
 import { hasAnyGrant, requirePermission } from '../authz/can';
 import {
   candidatePoolVisibleWhere,
@@ -23,7 +22,6 @@ import {
   type AddToVacancyRefusal,
 } from '../domain/pipeline/add-to-vacancy';
 import { transitionFor } from '../domain/pipeline/transitions';
-import { appendEvent, emitChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -32,20 +30,18 @@ import {
   ValidationError,
 } from '../http/errors';
 import {
-  ActiveApplicationInGroupError,
   findActiveInGroup,
   findApplicationCreatedBy,
   findCandidateParties,
-  insertApplication,
   lockReadableCandidate,
   lockReadableVacancy,
   touchCandidateActivity,
 } from '../repositories/application';
 import { claimIdempotencyKey } from '../repositories/idempotency';
 import { findVacancy } from '../repositories/vacancy';
-import { incrementStageCount } from '../repositories/vacancy-stage-count';
 import { requestHash } from '../security/idempotency';
 import { toApplicationDto } from './shared/application-dto';
+import { insertPipelineApplication } from './shared/insert-pipeline-application';
 import { mayAddToVacancy } from './shared/vacancy-add-access';
 import { lockAuthors } from './shared/lock-authors';
 
@@ -153,7 +149,7 @@ export async function createApplication(
 
     const transition = transitionFor('ADD_TO_VACANCY', null);
     if (!transition) throw new InvalidTransitionError('INVALID_TRANSITION');
-    const created = await insertApplication(tx, {
+    const created = await insertPipelineApplication(tx, ctx, {
       id: applicationId,
       candidateId: candidateRow.id,
       vacancyId: vacancyRow.id,
@@ -170,46 +166,8 @@ export async function createApplication(
       createdBy: ctx.auth.userId,
       createdAt: now,
       updatedAt: now,
-    }).catch((error: unknown) => {
-      if (error instanceof ActiveApplicationInGroupError)
-        throw new ConflictError('ACTIVE_APPLICATION_IN_GROUP');
-      throw error;
     });
     await touchCandidateActivity(tx, candidateRow.id, now);
-    await incrementStageCount(tx, vacancyRow.id, transition.to);
-    await appendEvent(tx, ctx, {
-      type: 'application.created',
-      subjectType: 'application',
-      subjectId: created.id,
-      verticalId: created.verticalId,
-      vacancyId: created.vacancyId,
-      candidateId: created.candidateId,
-      applicationId: created.id,
-      payload: {
-        vacancyId: created.vacancyId,
-        sourceType: created.sourceType,
-        ownerId: created.ownerId,
-      },
-    });
-    await emitChange(tx, ctx, {
-      entityType: 'application',
-      entityId: created.id,
-      kind: 'created',
-      topic: { verticalId: created.verticalId },
-    });
-    await writeAudit(tx, ctx, {
-      action: 'application.created',
-      entityType: 'application',
-      entityId: created.id,
-      candidateId: created.candidateId,
-      after: {
-        vacancyId: created.vacancyId,
-        stage: created.stage,
-        ownerId: created.ownerId,
-        sourcerId: created.sourcerId,
-        sourceType: created.sourceType,
-      },
-    });
     return toApplicationDto(created);
   });
 }

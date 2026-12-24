@@ -301,6 +301,7 @@ export type ApplicationWritePermission =
   | 'application.tl_decision.on_behalf'
   | 'application.move.tl_interview'
   | 'application.interview.manage'
+  | 'application.route'
   | 'application.interview.reschedule_request'
   | 'application.move.polygraph'
   | 'application.interview.reject'

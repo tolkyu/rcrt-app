@@ -31,6 +31,7 @@ const roleRef = z
   })
   .strict();
 const priority = z.number().int().min(0).nullable();
+const priorityOverride = z.number().int().min(0).max(99).nullable();
 const settingField = z.enum([
   'offerValidityDays',
   'routingRejectionCooldownDays',
@@ -59,6 +60,13 @@ export const VACANCY_EDIT_FIELDS = [
 ] as const;
 
 export const USER_SUBJECT = 'app_user';
+
+export const SCREENING_DATA_EVENT_TYPES = [
+  'interview.completed',
+  'application.screening_carried',
+] as const;
+
+export const ROUTING_MODES = ['AUTO', 'MANUAL'] as const;
 
 export const STAGE_CHANGE_VIA = [
   'START_SCREENING',
@@ -127,6 +135,17 @@ const PIPELINE_EVENT_PAYLOADS = {
     .strict(),
   'application.handed_over': addressedOnly,
   'application.handover_revoked': addressedOnly,
+  'application.routed': z
+    .object({
+      fromTeamLeadId: id,
+      toTeamLeadId: id,
+      mode: z.enum(ROUTING_MODES),
+    })
+    .strict(),
+  'application.screening_carried': empty,
+  'application.reactivated': z
+    .object({ side: z.enum(['FROM', 'TO']) })
+    .strict(),
 } as const satisfies Record<string, z.ZodType<Record<string, unknown>>>;
 
 export const EVENT_PAYLOADS = {
@@ -180,6 +199,11 @@ export const EVENT_PAYLOADS = {
     })
     .strict(),
   'vacancy.cloned': z.object({ sourceVacancyId: id }).strict(),
+  'vacancy.priority_override_changed': z
+    .object({ from: priorityOverride, to: priorityOverride })
+    .strict()
+    .refine((value) => value.from !== value.to),
+  'vertical.auto_routing_changed': z.object({ enabled: z.boolean() }).strict(),
   'vacancy.recruiter_assigned': z
     .object({
       userId: id,
