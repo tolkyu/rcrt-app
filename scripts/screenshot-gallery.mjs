@@ -2637,6 +2637,40 @@ groups2.push(
 
 const groups3 = [
   {
+    screen: 'Делеговані запрошення: картка користувача',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      {
+        file: '320-admin-user-invite-right',
+        dir: 'phase-3',
+        heading: 'Право запрошувати увімкнено',
+      },
+      {
+        file: '321-admin-user-invite-right-off',
+        dir: 'phase-3',
+        heading: 'Підтвердження вимкнення права',
+      },
+    ],
+  },
+  {
+    screen: 'Мої запрошення',
+    role: 'Головний рекрутер',
+    roles: ['Головний рекрутер'],
+    states: [
+      {
+        file: '322-head-recruiter-invitations-list',
+        dir: 'phase-3',
+        heading: 'Список запрошень з усіма статусами',
+      },
+      {
+        file: '323-head-recruiter-invitations-dialog',
+        dir: 'phase-3',
+        heading: 'Запросити до команди',
+      },
+    ],
+  },
+  {
     screen: 'Видалення вакансії: перевести на іншу вакансію',
     role: 'Головний рекрутер',
     roles: ['Головний рекрутер'],

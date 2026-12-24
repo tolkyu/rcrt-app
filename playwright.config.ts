@@ -90,6 +90,7 @@ export default defineConfig({
         'e2e/settings-audit.spec.ts',
         'e2e/settings-users.spec.ts',
         'e2e/settings-users-virtual.spec.ts',
+        'e2e/settings-invite-delegation.spec.ts',
         'e2e/settings-accessibility.spec.ts',
         'e2e/settings-application-open-work.spec.ts',
         'e2e/settings-states.spec.ts',
