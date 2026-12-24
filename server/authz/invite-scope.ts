@@ -1,22 +1,14 @@
+import {
+  excludesInviting,
+  INVITE_RULES,
+  type InvitedRole,
+} from '../../lib/invite-rules';
 import { NotFoundError } from '../http/errors';
 import { hasAnyGrant, requirePermission } from './can';
 import type { AuthContext } from './context';
 import type { PermissionCode } from './permissions';
 
-export const INVITE_RULES = [
-  {
-    head: 'HEAD_RECRUITER',
-    role: 'RECRUITER',
-    permission: 'user.invite.recruiter',
-  },
-  { head: 'HEAD_HR', role: 'HR', permission: 'user.invite.hr' },
-] as const satisfies readonly {
-  head: string;
-  role: string;
-  permission: PermissionCode;
-}[];
-
-export type InvitedRole = (typeof INVITE_RULES)[number]['role'];
+export { INVITE_RULES, type InvitedRole };
 export interface InvitePair {
   readonly role: InvitedRole;
   readonly verticalId: string;
@@ -30,6 +22,7 @@ export const isInvitePermission = (permission: PermissionCode) =>
   INVITE_RULES.some((rule) => rule.permission === permission);
 
 export function invitePairs(assignments: readonly Assignment[]): InvitePair[] {
+  if (excludesInviting(assignments)) return [];
   return assignments.flatMap(({ role, verticalId }) =>
     INVITE_RULES.flatMap((rule) =>
       rule.head === role && verticalId ? [{ role: rule.role, verticalId }] : [],
@@ -48,6 +41,12 @@ export function grantedInvitePairs(auth: AuthContext): InvitePair[] {
           })),
     ),
   );
+}
+
+export function inviterPairsOf(auth: AuthContext): InvitePair[] {
+  return hasAnyGrant(auth, 'settings.users.manage')
+    ? []
+    : grantedInvitePairs(auth);
 }
 
 export function withinPairs(

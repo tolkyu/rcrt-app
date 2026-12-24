@@ -1,3 +1,4 @@
+import { excludesInviting } from '../../lib/invite-rules';
 import { isInvitePermission } from './invite-scope';
 import { PERMISSIONS, type PermissionCode } from './permissions';
 import { BUILTIN_ROLES, GLOBAL_ROLES, type Grant } from './roles';
@@ -85,6 +86,7 @@ export function buildAuthContext(
   const withheldDrafts = new Map<string, Draft>();
   const withheld = new Set<PermissionCode>();
   let mfaRequired = false;
+  const canInvite = input.canInvite && !excludesInviting(input.roles);
 
   for (const assignment of input.roles) {
     const { role } = assignment;
@@ -96,8 +98,7 @@ export function buildAuthContext(
       if (!legal.includes(scope.kind)) continue;
       const global = scope.kind === 'GLOBAL';
       if (global !== (verticalId === null)) continue;
-      if (!global && !input.canInvite && isInvitePermission(permission))
-        continue;
+      if (!global && !canInvite && isInvitePermission(permission)) continue;
       const held = needsAal2(permission, scope) && input.aal !== 'aal2';
       if (held) {
         mfaRequired = true;

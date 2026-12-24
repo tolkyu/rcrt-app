@@ -274,6 +274,56 @@ describe('Invite right switch [ROLE-05, D210]', () => {
   });
 });
 
+describe('Admin and Finance never act as inviters [ROLE-05, D210]', () => {
+  const extras = [
+    { role: 'ADMIN', verticalId: null },
+    { role: 'FINANCE', verticalId: null },
+  ];
+
+  it.each(extras)(
+    'refuses the switch to a head who also holds $role',
+    async (extra) => {
+      const { admin } = await setup();
+      const mixed = await person([...headRecruiter, extra]);
+      await expect(switchRight(admin, mixed, true)).rejects.toMatchObject({
+        code: 'INVITE_RIGHT_NOT_ELIGIBLE',
+      });
+      expect(
+        (await getUserDetail(await contextOf(admin), mixed.id)).inviteRight,
+      ).toBeNull();
+    },
+  );
+
+  it.each(extras)('adding $role ends the right and revokes', async (extra) => {
+    const { admin, head } = await setup();
+    const pending = await send(head);
+    await updateUserRoles(await contextOf(admin), head.id, {
+      roles: [...headRecruiter, extra],
+      expectedVersion: await versionOf(head.id),
+    });
+    expect((await invitesOf(pending.userId))[0]?.status).toBe('REVOKED');
+    const [row] = await db
+      .select({ at: schema.appUser.inviteRightGrantedAt })
+      .from(schema.appUser)
+      .where(eq(schema.appUser.id, head.id));
+    expect(row?.at).toBeNull();
+  });
+
+  it.each(extras)(
+    'ignores a stored switch once $role is held',
+    async (extra) => {
+      const { head } = await setup();
+      await db.insert(schema.userRole).values({ ...extra, userId: head.id });
+      const input = newInvite();
+      const code = extra.role === 'ADMIN' ? 'MFA_REQUIRED' : 'NOT_FOUND';
+      await expect(
+        sendNewInvite(mailer(), await contextOf(head, true, 'aal1'), input),
+      ).rejects.toMatchObject({ code });
+      expect(await userByEmail(input.email)).toHaveLength(0);
+    },
+  );
+});
+
 describe('Delegated invite scope [ROLE-05, D210]', () => {
   it('invites the allowed pair, names the inviter in the letter and returns no link', async () => {
     const { head } = await setup();
