@@ -41,6 +41,31 @@ export const taskItemSchema = z
       kind: z.literal('TL_SILENT'),
       teamLeadName: z.string().nullable(),
     }),
+    ...(['SCHEDULE_INTERVIEW', 'CONFIRM_TIME', 'REVIEW_TIME'] as const).map(
+      (kind) => z.strictObject({ ...base, ...at, kind: z.literal(kind) }),
+    ),
+    ...(
+      [
+        'ANSWER_RESCHEDULE',
+        'MARK_ATTENDANCE',
+        'SEND_INVITE',
+        'ENTER_RESULT',
+        'REPEAT_RESCHEDULE',
+      ] as const
+    ).map((kind) =>
+      z.strictObject({
+        ...base,
+        ...at,
+        kind: z.literal(kind),
+        overdue: z.boolean(),
+      }),
+    ),
+    z.strictObject({
+      ...base,
+      ...at,
+      kind: z.literal('REAPPOINT'),
+      noShowBy: z.enum(['CANDIDATE', 'TL']),
+    }),
   ])
   .meta({ id: 'TaskItem' });
 export type TaskItem = z.output<typeof taskItemSchema>;

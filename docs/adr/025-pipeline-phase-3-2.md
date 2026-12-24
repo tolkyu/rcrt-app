@@ -157,6 +157,8 @@ After a restore, `schedule_revision + 1`, future reminders are re-enqueued, no n
 | `reschedule_pending_idx`                      | `(application_id) WHERE status IN ('PENDING_RECRUITER','PENDING_TL')`                                                               |
 | `reschedule_application_idx`                  | `(application_id, created_at)`                                                                                                      |
 
+`answered_by` and `answered_at` keep the last answer: a Team Lead who accepts a counter-proposal overwrites those of the recruiter.
+
 Comments live in `entity_event_pii`. Grants: SELECT, INSERT, UPDATE on `status, counter_slots, confirmed_slot_at, answered_by, answered_at, closed_reason, updated_at`.
 
 ### 5.3 `notification_delivery` (new)

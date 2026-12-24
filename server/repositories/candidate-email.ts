@@ -20,6 +20,12 @@ export const liveApplicationWhere = (read: SQL, candidateReadable: SQL): SQL =>
     sql`exists (select 1 from ${candidate} where ${candidate.id} = ${application.candidateId} and ${candidateReadable})`,
   )!;
 
+export const LATEST_LETTER_FIRST = [
+  desc(notificationDelivery.createdAt),
+  desc(notificationDelivery.revision),
+  sql`coalesce(substring(${notificationDelivery.dedupeKey} from ':r([0-9]+)$')::int, 0) desc`,
+];
+
 const isLetterOf = (applicationId: string) =>
   and(
     eq(notificationDelivery.applicationId, applicationId),
@@ -78,11 +84,7 @@ export async function listApplicationLetters(
     )
     .leftJoin(appUser, eq(appUser.id, notificationDelivery.manualBy))
     .where(isLetterOf(applicationId))
-    .orderBy(
-      desc(notificationDelivery.createdAt),
-      desc(notificationDelivery.revision),
-      sql`coalesce(substring(${notificationDelivery.dedupeKey} from ':r([0-9]+)$')::int, 0) desc`,
-    )
+    .orderBy(...LATEST_LETTER_FIRST)
     .limit(LIST_LIMIT);
 }
 export type LetterRow = Awaited<

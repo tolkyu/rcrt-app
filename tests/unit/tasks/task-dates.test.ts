@@ -17,7 +17,8 @@ describe('taskDates [PIPE-09, D196]', () => {
   ])(
     'at %s the Kyiv day is %s and the window starts %s',
     (iso, today, from) => {
-      expect(taskDates(new Date(iso))).toEqual({ today, recordedFrom: from });
+      const now = new Date(iso);
+      expect(taskDates(now)).toEqual({ today, recordedFrom: from, now });
     },
   );
 

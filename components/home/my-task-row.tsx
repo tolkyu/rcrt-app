@@ -1,8 +1,13 @@
 import {
   AlarmClock,
+  CalendarClock,
+  CalendarPlus,
+  CalendarX,
   CircleCheck,
   CircleX,
+  ClipboardCheck,
   Clock,
+  Mail,
   Phone,
   Send,
   UserCheck,
@@ -22,7 +27,32 @@ const TINT = {
   inWork: 'bg-stage-in-work-bg text-stage-in-work-fg',
   submitted: 'bg-stage-submitted-bg text-stage-submitted-fg',
   rejected: 'bg-stage-rejected-bg text-stage-rejected-fg',
+  interview: 'bg-stage-interview-bg text-stage-interview-fg',
 } as const;
+
+const INTERVIEW_ICON = {
+  SCHEDULE_INTERVIEW: CalendarPlus,
+  ANSWER_RESCHEDULE: CalendarClock,
+  MARK_ATTENDANCE: UserCheck,
+  REAPPOINT: CalendarX,
+  SEND_INVITE: Mail,
+  ENTER_RESULT: ClipboardCheck,
+  CONFIRM_TIME: CalendarClock,
+  REVIEW_TIME: CalendarClock,
+  REPEAT_RESCHEDULE: AlarmClock,
+} as const;
+
+const DATED_KINDS = [
+  'TL_DECISION',
+  'TL_RECORDED',
+  'START_SCREENING',
+  'HAND_OVER',
+  'TL_SILENT',
+] as const;
+const isDated = (
+  kind: TaskItem['kind'],
+): kind is (typeof DATED_KINDS)[number] =>
+  (DATED_KINDS as readonly string[]).includes(kind);
 
 function look(item: TaskItem): { icon: LucideIcon; tint: string } {
   switch (item.kind) {
@@ -39,6 +69,8 @@ function look(item: TaskItem): { icon: LucideIcon; tint: string } {
       return { icon: Send, tint: TINT.inWork };
     case 'TL_SILENT':
       return { icon: AlarmClock, tint: TINT.rejected };
+    default:
+      return { icon: INTERVIEW_ICON[item.kind], tint: TINT.interview };
   }
 }
 
@@ -62,7 +94,7 @@ export function MyTaskRow({
   const candidate = item.candidateName ?? t('noName');
   const pair = t('pair', { candidate, vacancy: item.vacancyTitle });
   const date =
-    item.at === null
+    item.at === null || !isDated(item.kind)
       ? null
       : t(`date.${item.kind}`, {
           date: format.dateTime(new Date(item.at), DATE_ONLY),
@@ -85,8 +117,7 @@ export function MyTaskRow({
           : null;
       case 'HAND_OVER':
         return item.meetMissing ? t('noMeet') : null;
-      case 'START_SCREENING':
-      case 'TL_SILENT':
+      default:
         return null;
     }
   })();
