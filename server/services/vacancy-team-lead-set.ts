@@ -23,6 +23,8 @@ import {
   updateVacancy,
   updateVacancyApplicationTeamLead,
 } from '../repositories/vacancy';
+import { recruiterIdsExcept } from '../repositories/vacancy-recruiter';
+import { addressees } from './shared/addressees';
 import { consumeVacancyWriteLimit, lockAuthors, readVacancy } from './vacancy';
 
 const PERMISSION = 'vacancy.team_lead.set';
@@ -113,7 +115,12 @@ export async function setVacancyTeamLead(
         payload: {
           teamLeadId: body.teamLeadId,
           by: authors.auth.userId,
-          ...recipients,
+          ...(await addressees(tx, {
+            verticalId,
+            actorId: authors.auth.userId,
+            userIds: [body.teamLeadId],
+            among: recruiterIdsExcept(tx, id, authors.auth.userId),
+          })),
         },
       });
     await writeAudit(tx, freshCtx, {
