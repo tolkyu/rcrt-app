@@ -486,14 +486,14 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
   });
 
   it.each([
-    [HEAD_HR, 'POLYGRAPH'],
-    [HR, 'POLYGRAPH'],
+    [HEAD_HR, ['REJECT', 'MOVE_BACK']],
+    [HR, ['REJECT']],
   ])(
-    '%s reads screening only once the application reached POLYGRAPH, and has no action',
-    async (email) => {
+    '%s reads screening only once the application reached POLYGRAPH and may do %j',
+    async (email, actions) => {
       const detail = await application(email, fixtures.polygraph!.application);
       expect(detail.screening).toEqual(SCREENING);
-      expect(detail.actions).toEqual([]);
+      expect(detail.actions.map((entry) => entry.action)).toEqual(actions);
       await refused(() =>
         application(email, fixtures.tlInterview!.application),
       );
@@ -628,7 +628,8 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
     expect(noLink.meetLinkStored).toBe(false);
     const linked = await application(REC1, fixtures.inWork!.application);
     expect(linked.meetLinkStored).toBe(true);
-    expect(JSON.stringify(linked)).not.toContain('meet.google.com');
+    expect(linked.screeningMeetUrl).toContain('meet.google.com');
+    expect(noLink).not.toHaveProperty('screeningMeetUrl');
     expect(
       (await application(ADMIN, fixtures.fresh!.application)).meetLinkStored,
     ).toBe(false);
@@ -645,7 +646,7 @@ describe('GET /applications/{id}: read side of the pipeline [CAND-04, VIS-02, AD
     expect(pending.teamLeadName).toBe('Василь Мороз');
     expect(pending.screeningAt).toBeUndefined();
     const accepted = await application(REC1, fixtures.accepted!.application);
-    expect(accepted.teamLeadName).toBeNull();
+    expect(accepted.teamLeadName).toEqual(expect.any(String));
     expect(
       (await application(REC1, fixtures.fresh!.application)).teamLeadName,
     ).toBeNull();
@@ -858,28 +859,6 @@ describe('the card carries the same per-application data [CAND-04]', () => {
 });
 
 describe('history of the new pipeline events [HIST-01, HIST-02]', () => {
-  it('hides a candidate_email event that has no application from every reader [VIS-01]', async () => {
-    const candidateId = fixtures.submitted!.candidate;
-    await adminDb()
-      .insert(schema.entityEvent)
-      .values({
-        occurredAt: new Date(),
-        actorKind: 'SYSTEM',
-        type: 'candidate_email.failed',
-        verticalId: DEMO_VERTICALS.gambling,
-        candidateId,
-        applicationId: null,
-        subjectType: 'candidate',
-        subjectId: candidateId,
-        payload: { v: 1 },
-      });
-    for (const email of [ADMIN, HEAD, REC1])
-      expect(
-        (await history(email, candidateId)).items.map((item) => item.type),
-        email,
-      ).not.toContain('candidate_email.failed');
-  });
-
   it('shows the allowlisted pipeline rows and never a note, a summary, a comment or an unlisted type', async () => {
     const page: CandidateHistoryPage = await history(
       ADMIN,

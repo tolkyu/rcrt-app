@@ -75,6 +75,7 @@ const lazyOpening = vi.hoisted(
     history?: ObservedHistory;
     close?: () => void;
     failed?: () => void;
+    started?: () => void;
   } => ({
     held: false,
     opening: undefined as unknown,
@@ -96,6 +97,7 @@ vi.mock('@/components/vacancies/lazy-dialog', async (load) => {
           opening?: CandidateActionOpening;
           history?: CandidateActionHistory;
           onClose?: () => void;
+          onMessage?: (change: string, version: number) => void;
         }>(props.children) &&
         (props.children.props.dialog ?? props.children.props).opening
       ) {
@@ -105,6 +107,8 @@ vi.mock('@/components/vacancies/lazy-dialog', async (load) => {
         lazyOpening.history = history;
         lazyOpening.close = dialog.onClose;
         lazyOpening.failed = props.onFailed;
+        const { onMessage } = props.children.props;
+        lazyOpening.started = () => onMessage?.('invite', 0);
         if (!lazyOpening.held && lazyOpening.probe && opening && history)
           return createElement(OpeningProbe, { opening, history });
       }
@@ -128,6 +132,7 @@ const application = (n: number, stage: string, number: string) => ({
   version: 1,
   canReject: false,
   canWithdraw: false,
+  canManageInterview: false,
   subState: null,
   meetLinkStored: false,
   onBehalf: false,
@@ -328,6 +333,60 @@ afterEach(async () => {
   for (const item of clients.splice(0)) item.clear();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+});
+
+describe('cancellation text on the full card [PIPE-05]', () => {
+  it('is not requested when the reader does not manage the application', async () => {
+    cards.set(
+      ID,
+      ok(buildCard(ID, NAME, [application(1, 'REJECTED', 'V-0001')])),
+    );
+    mount();
+    await ready(NAME);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(
+      requests.filter((path) => path.includes('cancellation-text')),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['a reader without the right to write', 403, 'FORBIDDEN'],
+    ['a reader who lost the application', 404, 'NOT_FOUND'],
+  ])(
+    'keeps the card when the text is refused to %s after a stale read',
+    async (_reader, status, code) => {
+      cards.set(
+        ID,
+        ok(
+          buildCard(ID, NAME, [
+            {
+              ...application(1, 'REJECTED', 'V-0001'),
+              canManageInterview: true,
+            },
+          ]),
+        ),
+      );
+      const answerCard = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (input, init) =>
+        String(input).includes('/cancellation-text')
+          ? (requests.push('cancellation-text'), json({ code }, status))
+          : answerCard(input, init),
+      );
+      mount();
+      await ready(NAME);
+      await waitFor(() => expect(requests).toContain('cancellation-text'));
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      expect(
+        screen.getByRole('heading', { level: 1, name: NAME }),
+      ).toBeTruthy();
+      expect(client.getQueryData(queryKeys.candidate(ID))).toBeDefined();
+      expect(
+        screen.queryByRole('heading', {
+          name: messages.applications.pipeline.cancellation.title,
+        }),
+      ).toBeNull();
+    },
+  );
 });
 
 describe('candidate card view [CAND-04-2]', () => {
@@ -922,6 +981,7 @@ const closeableCard = (active = true) =>
     [1, 2].map((n) => ({
       ...application(n, 'NEW', `V-000${n}`),
       canWithdraw: active,
+      canManageInterview: false,
     })),
   );
 const closedReply = () =>
@@ -1674,4 +1734,72 @@ it('opens the pipeline dialog from the panel and closes it on cancel', async () 
   );
   fireEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+describe('ready screening message [D211]', () => {
+  const LINK = 'https://meet.google.com/abc-defg-hij';
+  const title = messages.applications.pipeline.message.title;
+  const fresh = () =>
+    buildCard(ID, NAME, [
+      {
+        ...application(1, 'NEW', 'V-0001'),
+        canManageInterview: true,
+        actions: [
+          {
+            action: 'START_SCREENING',
+            to: 'IN_WORK',
+            onBehalf: false,
+            undoWindow: null,
+          },
+        ],
+      },
+      application(2, 'OFFER', 'V-0002'),
+    ]);
+  const inWork = () =>
+    buildCard(ID, NAME, [
+      {
+        ...application(1, 'IN_WORK', 'V-0001'),
+        version: 2,
+        canManageInterview: true,
+        meetLinkStored: true,
+        screeningAt: '2099-01-12T13:00:00.000Z',
+        screeningMeetUrl: LINK,
+      },
+      application(2, 'OFFER', 'V-0002'),
+    ]);
+  const open = async (props: Props) => {
+    cards.set(ID, ok(fresh()));
+    const view = mount(props);
+    await ready(NAME);
+    return view;
+  };
+  const refreshed = () =>
+    act(async () => {
+      cards.set(ID, ok(inWork()));
+      client.setQueryData(queryKeys.candidate(ID), inWork());
+    });
+  const toggle = () => screen.findByRole('button', { name: title });
+
+  it('opens after this screen starts the screening and closes with another application', async () => {
+    const view = await open({ requested: appId(1) });
+    lazyOpening.held = true;
+    const [start] = await screen.findAllByRole('button', {
+      name: messages.applications.pipeline.actions.start,
+    });
+    fireEvent.click(start!);
+    await waitFor(() => expect(lazyOpening.started).toBeTypeOf('function'));
+    act(() => lazyOpening.started!());
+    await refreshed();
+    expect((await toggle()).getAttribute('aria-expanded')).toBe('true');
+    view.update({ requested: appId(2) });
+    view.update({ requested: appId(1) });
+    expect((await toggle()).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('stays closed when a refetch brings a screening started elsewhere', async () => {
+    await open({ requested: appId(1) });
+    await refreshed();
+    expect((await toggle()).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText(LINK, { exact: false })).toBeNull();
+  });
 });

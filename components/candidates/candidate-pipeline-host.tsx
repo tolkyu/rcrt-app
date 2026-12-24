@@ -2,7 +2,9 @@
 
 import { useRef, type RefObject } from 'react';
 import PipelineDialog from '@/components/applications/pipeline-dialog';
-import type { PipelineKind } from '@/lib/application-pipeline';
+import InterviewDialogHost from '@/components/interviews/interview-dialog-host';
+import { isFormKind, type PipelineKind } from '@/lib/application-pipeline';
+import type { CandidateMessageChange } from '@/lib/candidate-message';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 
 export interface PipelineOpening {
@@ -21,13 +23,14 @@ function focusAfterClose(
   completed: boolean,
 ) {
   const status = root?.querySelector<HTMLElement>('[data-pipeline-status]');
-  const selector =
-    opening.onBehalf || opening.kind === 'moveBack'
-      ? '[data-pipeline-status] [data-card-more] button'
-      : `[data-card-action="${opening.kind}"]`;
+  const find = (selector: string) =>
+    [...(root?.querySelectorAll<HTMLElement>(selector) ?? [])].find(visible);
+  const own = opening.onBehalf
+    ? undefined
+    : find(`[data-card-action="${opening.kind}"]`);
   const opener = completed
     ? undefined
-    : [...(root?.querySelectorAll<HTMLElement>(selector) ?? [])].find(visible);
+    : (own ?? find('[data-pipeline-status] [data-card-more] button'));
   (opener ?? status ?? root?.querySelector<HTMLElement>('h1'))?.focus();
 }
 
@@ -38,6 +41,7 @@ export default function CandidatePipelineHost({
   capture,
   root,
   onClose,
+  onMessage,
 }: {
   opening: PipelineOpening;
   candidate: { id: string; fullName: string };
@@ -45,25 +49,33 @@ export default function CandidatePipelineHost({
   capture: () => { isCurrent: () => boolean };
   root: RefObject<HTMLDivElement | null>;
   onClose: () => void;
+  onMessage: (change: CandidateMessageChange, version: number) => void;
 }) {
   const completed = useRef(false);
-  return (
+  const shared = {
+    openedVersion: opening.version,
+    candidate,
+    application,
+    capture,
+    onClose,
+    onMessage,
+    onDone: () => {
+      completed.current = true;
+      if (opening.kind === 'start') onMessage('invite', 0);
+      onClose();
+    },
+    onCloseAutoFocus: (event: Event) => {
+      event.preventDefault();
+      focusAfterClose(root.current, opening, completed.current);
+    },
+  };
+  return isFormKind(opening.kind) ? (
     <PipelineDialog
+      {...shared}
       kind={opening.kind}
       onBehalf={opening.onBehalf}
-      openedVersion={opening.version}
-      candidate={candidate}
-      application={application}
-      capture={capture}
-      onClose={onClose}
-      onDone={() => {
-        completed.current = true;
-        onClose();
-      }}
-      onCloseAutoFocus={(event) => {
-        event.preventDefault();
-        focusAfterClose(root.current, opening, completed.current);
-      }}
     />
+  ) : (
+    <InterviewDialogHost {...shared} kind={opening.kind} />
   );
 }

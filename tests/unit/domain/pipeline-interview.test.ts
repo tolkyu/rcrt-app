@@ -15,6 +15,7 @@ import {
 import type { Stage, VacancyStatus } from '../../../server/authz/types';
 import {
   availableActions,
+  blockedActions,
   plan,
   type ApplicationState,
   type InterviewFacts,
@@ -22,13 +23,11 @@ import {
   type PipelineCall,
 } from '../../../server/domain/pipeline/machine';
 import {
-  PIPELINE_ACTIONS,
   type PipelineAction,
   type PipelinePermission,
 } from '../../../server/domain/pipeline/transitions';
 import { vacancyPolicy } from '../../../server/domain/pipeline/vacancy-policy';
 import {
-  releasedActions,
   releasedBlocked,
   releasedPlan,
   releasedTransitionFor,
@@ -396,11 +395,11 @@ describe('vacancy status [PIPE-10, D200]', () => {
     expect(
       statuses.map((status) => Object.values(vacancyPolicy(status))),
     ).toEqual([
-      [true, true, true, true],
-      [false, true, true, false],
-      [false, false, false, false],
-      [false, true, true, true],
-      [false, false, false, false],
+      [true, true, true],
+      [false, true, true],
+      [false, false, false],
+      [false, true, true],
+      [false, false, false],
     ]);
   });
 
@@ -486,6 +485,67 @@ describe('vacancy status [PIPE-10, D200]', () => {
   });
 });
 
+describe('vacancy blocks of the interview stage [PIPE-08, UX §1.4]', () => {
+  const held = [
+    'TL_INTERVIEW_PASS',
+    'INTERVIEW_UPDATE',
+    'REQUEST_RESCHEDULE',
+    'CONFIRM_RESCHEDULE',
+    'COUNTER_PROPOSE',
+    'TL_CONFIRM_COUNTER',
+  ];
+  const blocked = (
+    vacancyStatus: VacancyStatus,
+    facts: InterviewFacts,
+    now = before,
+  ) =>
+    blockedActions(
+      {
+        interview: facts,
+        stage: 'TL_INTERVIEW',
+        version: 1,
+        vacancyStatus,
+        teamLeadId: 'tl',
+        vacancyTeamLeadId: 'tl',
+        tlDecision: 'ACCEPTED',
+        meetUrl: null,
+        undo: null,
+        systemRejection: false,
+        activeInGroup: false,
+        vacancyDeleted: false,
+      },
+      context(now),
+    ).filter(({ action }) => held.includes(action));
+  const actionsOf = (...args: Parameters<typeof blocked>) =>
+    blocked(...args).map(({ action }) => action);
+
+  it('blocks nothing on an open or filled vacancy before the start', () => {
+    expect(blocked('OPEN', interview())).toEqual([]);
+    expect(blocked('FILLED', interview())).toEqual([]);
+  });
+
+  it('blocks the pass, only once the interview has started, on hold and filled', () => {
+    expect(blocked('ON_HOLD', interview(), after)).toEqual([
+      { action: 'TL_INTERVIEW_PASS', reason: 'VACANCY_ON_HOLD' },
+    ]);
+    expect(blocked('FILLED', interview(), after)).toEqual([
+      { action: 'TL_INTERVIEW_PASS', reason: 'VACANCY_CLOSED' },
+    ]);
+  });
+
+  it('blocks the time change and reschedule steps that the state allows on a cancelled vacancy', () => {
+    expect(actionsOf('CANCELLED', interview())).toEqual([
+      'INTERVIEW_UPDATE',
+      'REQUEST_RESCHEDULE',
+    ]);
+    expect(actionsOf('CANCELLED', pendingRecruiter)).toEqual([
+      'INTERVIEW_UPDATE',
+      'CONFIRM_RESCHEDULE',
+      'COUNTER_PROPOSE',
+    ]);
+  });
+});
+
 describe('blocked move back on a cancelled vacancy [D202-1]', () => {
   const cancelled = (stage: Stage) =>
     state(stage, { vacancyStatus: 'CANCELLED' });
@@ -502,12 +562,26 @@ describe('blocked move back on a cancelled vacancy [D202-1]', () => {
     ).not.toContain('MOVE_BACK');
   });
 
-  it.each(['TL_INTERVIEW', 'POLYGRAPH'] as const)(
-    'stays silent at %s until it is released',
-    (stage) => {
-      expect(releasedBlocked(cancelled(stage), context())).toEqual([]);
-    },
-  );
+  it('shows «Passed» as held back once the interview started on a paused vacancy', () => {
+    const paused = (vacancyStatus: 'ON_HOLD' | 'OPEN') =>
+      state('TL_INTERVIEW', { interview: interview(), vacancyStatus });
+    expect(releasedBlocked(paused('ON_HOLD'), context(after))).toEqual([
+      { action: 'TL_INTERVIEW_PASS', reason: 'VACANCY_ON_HOLD' },
+    ]);
+    expect(releasedBlocked(paused('ON_HOLD'), context(before))).toEqual([]);
+    expect(releasedBlocked(paused('OPEN'), context(after))).toEqual([]);
+  });
+
+  it('shows the time request as held back on a cancelled vacancy', () => {
+    expect(releasedBlocked(cancelled('TL_INTERVIEW'), context())).toEqual([
+      { action: 'MOVE_BACK', reason: 'VACANCY_CLOSED' },
+      { action: 'INTERVIEW_UPDATE', reason: 'VACANCY_CLOSED' },
+      { action: 'REQUEST_RESCHEDULE', reason: 'VACANCY_CLOSED' },
+    ]);
+    expect(releasedBlocked(cancelled('POLYGRAPH'), context())).toEqual([
+      { action: 'MOVE_BACK', reason: 'VACANCY_CLOSED' },
+    ]);
+  });
 });
 
 describe('undo per closed stage [PIPE-07]', () => {
@@ -556,32 +630,22 @@ describe('release boundary', () => {
     }
   });
 
-  it('offers only reject and withdraw at the later stages until their screens exist', () => {
-    for (const stage of later)
-      for (const facts of [interview(), pendingRecruiter, pendingLead])
-        for (const now of [before, after])
-          expect(
-            releasedActions(
-              state(stage, { interview: facts }),
-              context(now),
-            ).map((item) => item.action),
-          ).toEqual(['REJECT', 'WITHDRAW']);
+  it('releases scheduling only after the Team Lead accepted', () => {
     expect(
-      releasedActions(state('SUBMITTED_TO_TL'), context()).map(
-        (item) => item.action,
+      releasedPlan(
+        state('SUBMITTED_TO_TL'),
+        call('SCHEDULE_TL_INTERVIEW'),
+        context(),
+        1,
       ),
-    ).toEqual(['REJECT', 'WITHDRAW', 'MOVE_BACK']);
-  });
-
-  it('refuses every new action', () => {
-    for (const action of PIPELINE_ACTIONS.slice(
-      PIPELINE_ACTIONS.indexOf('SCHEDULE_TL_INTERVIEW'),
-    ))
-      for (const stage of ['IN_WORK', 'SUBMITTED_TO_TL', ...later] as const)
-        expect(releasedPlan(state(stage), call(action), context(), 1)).toEqual({
-          ok: false,
-          code: 'INVALID_TRANSITION',
-        });
+    ).toMatchObject({ ok: true, to: 'TL_INTERVIEW' });
+    const blockedFor = (tlDecision: 'PENDING' | 'ACCEPTED') =>
+      releasedBlocked(
+        state('SUBMITTED_TO_TL', { tlDecision, vacancyStatus: 'ON_HOLD' }),
+        context(),
+      ).map(({ action }) => action);
+    expect(blockedFor('ACCEPTED')).toContain('SCHEDULE_TL_INTERVIEW');
+    expect(blockedFor('PENDING')).not.toContain('SCHEDULE_TL_INTERVIEW');
   });
 
   const machinePath = String.raw`['"][^'"]*pipeline\/machine['"]`;

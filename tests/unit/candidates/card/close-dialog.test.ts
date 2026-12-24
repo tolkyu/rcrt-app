@@ -37,6 +37,7 @@ const application = (overrides: Record<string, unknown> = {}) =>
     version: 4,
     canReject: true,
     canWithdraw: true,
+    canManageInterview: false,
     subState: null,
     meetLinkStored: false,
     onBehalf: false,

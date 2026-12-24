@@ -55,147 +55,6 @@
         "required": ["type", "status", "code", "requestId"],
         "description": "RFC 9457 problem details; `code` is a stable error code."
       },
-      "CandidateEmailList": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/CandidateEmail" }
-          }
-        },
-        "required": ["items"],
-        "additionalProperties": false
-      },
-      "CandidateEmail": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "interviewId": { "type": "string", "format": "uuid" },
-          "type": {
-            "type": "string",
-            "enum": [
-              "SCREENING_INVITE",
-              "SCREENING_CHANGED",
-              "SCREENING_LINK_CHANGED",
-              "TL_INVITE",
-              "TL_CHANGED",
-              "TL_LINK_CHANGED",
-              "TL_REMINDER_24H",
-              "TL_REMINDER_1H"
-            ]
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "QUEUED",
-              "SENT",
-              "DELIVERED",
-              "SENT_MANUALLY",
-              "UNCERTAIN",
-              "FAILED",
-              "BOUNCED",
-              "SKIPPED",
-              "MANUAL_REQUIRED",
-              "CANCELLED"
-            ]
-          },
-          "reason": {
-            "type": ["string", "null"],
-            "enum": [
-              "NOT_CONFIGURED",
-              "NO_EMAIL",
-              "NO_CONSENT",
-              "RECRUITER_INACTIVE",
-              "VACANCY_ON_HOLD",
-              "VACANCY_NOT_OPEN",
-              "STALE",
-              "EXPIRED",
-              "GONE",
-              null
-            ]
-          },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "sentAt": { "type": ["string", "null"], "format": "date-time" },
-          "manualSentOn": { "type": ["string", "null"], "format": "date" },
-          "manualBy": {
-            "type": ["object", "null"],
-            "properties": {
-              "id": { "type": "string", "format": "uuid" },
-              "fullName": { "type": "string" }
-            },
-            "required": ["id", "fullName"],
-            "additionalProperties": false
-          },
-          "canResend": { "type": "boolean" },
-          "resendBlockedBy": {
-            "type": ["string", "null"],
-            "enum": [
-              "NOT_CONFIGURED",
-              "NO_EMAIL",
-              "NO_CONSENT",
-              "RECRUITER_INACTIVE",
-              "VACANCY_ON_HOLD",
-              "VACANCY_NOT_OPEN",
-              "STALE",
-              "EXPIRED",
-              "GONE",
-              null
-            ]
-          },
-          "canMarkSent": { "type": "boolean" },
-          "markSentFrom": { "type": ["string", "null"], "format": "date" }
-        },
-        "required": [
-          "id",
-          "interviewId",
-          "type",
-          "state",
-          "reason",
-          "createdAt",
-          "sentAt",
-          "manualSentOn",
-          "manualBy",
-          "canResend",
-          "resendBlockedBy",
-          "canMarkSent",
-          "markSentFrom"
-        ],
-        "additionalProperties": false
-      },
-      "MarkCandidateEmailSent": {
-        "type": "object",
-        "properties": {
-          "expectedVersion": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
-          },
-          "sentOn": { "type": "string", "format": "date" }
-        },
-        "required": ["expectedVersion", "sentOn"],
-        "additionalProperties": false
-      },
-      "ResendCandidateEmail": {
-        "type": "object",
-        "properties": {
-          "expectedVersion": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
-          }
-        },
-        "required": ["expectedVersion"],
-        "additionalProperties": false
-      },
-      "CandidateEmailText": {
-        "type": "object",
-        "properties": {
-          "subject": { "type": ["string", "null"] },
-          "body": { "type": "string" }
-        },
-        "required": ["subject", "body"],
-        "additionalProperties": false
-      },
       "MoveApplicationBack": {
         "type": "object",
         "properties": {
@@ -254,6 +113,10 @@
             "type": "boolean",
             "description": "The caller may record a withdrawal now: NEW stage and a right to write it (D142, D158)."
           },
+          "canManageInterview": {
+            "type": "boolean",
+            "description": "The caller manages the interviews of this application: Admin, Head Recruiter of the vertical or the owning Recruiter. Never a sourcer only, Team Lead or HR."
+          },
           "stage": {
             "type": "string",
             "enum": [
@@ -286,7 +149,7 @@
           },
           "meetLinkStored": {
             "type": "boolean",
-            "description": "The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is never returned here."
+            "description": "The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is returned only as screeningMeetUrl."
           },
           "actions": {
             "type": "array",
@@ -300,15 +163,106 @@
             },
             "description": "Actions that would be offered if the vacancy or the owner allowed them, with the reason; computed by the same state machine as `actions`."
           },
+          "vacancyWarning": {
+            "type": "string",
+            "enum": ["ON_HOLD", "CANCELLED"],
+            "description": "The vacancy of an active application is on hold or cancelled; omitted otherwise."
+          },
           "screeningAt": {
             "type": ["string", "null"],
             "format": "date-time",
             "description": "Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data."
           },
+          "screeningMeetUrl": {
+            "type": "string",
+            "description": "Google Meet link of the planned screening call while the application is `IN_WORK`. Present only for a caller who may manage the interview."
+          },
           "candidateNoShows": {
             "type": "integer",
             "minimum": 0,
             "description": "How many Team Lead interviews the candidate did not come to, over all applications in the vertical of this application. Present only at `TL_INTERVIEW` for a caller who may manage the interview."
+          },
+          "interviewAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Start of the planned Team Lead interview while the application is `TL_INTERVIEW`; omitted when none is planned."
+          },
+          "interview": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Interview id for `GET /interviews/{interviewId}/ics`; only for a caller who may download that file."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SCHEDULED",
+                  "RESCHEDULE_PENDING",
+                  "COMPLETED",
+                  "NO_SHOW_CANDIDATE",
+                  "NO_SHOW_TL"
+                ]
+              },
+              "scheduledAt": { "type": "string", "format": "date-time" },
+              "durationMinutes": { "type": "integer", "exclusiveMinimum": 0 },
+              "meetUrl": { "type": ["string", "null"] },
+              "result": {
+                "type": ["string", "null"],
+                "enum": ["PASS", "REJECT", null]
+              },
+              "completedAt": {
+                "type": ["string", "null"],
+                "format": "date-time",
+                "description": "When the result was recorded; `null` without a result. Unlike `stageEnteredAt` it survives an undo."
+              },
+              "recordedOnBehalf": {
+                "type": "boolean",
+                "description": "The result was recorded by someone other than the Team Lead of that moment; `false` without a result."
+              },
+              "reschedule": {
+                "type": ["object", "null"],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["PENDING_RECRUITER", "PENDING_TL"],
+                    "description": "`PENDING_RECRUITER`: the recruiting side must answer the Team Lead. `PENDING_TL`: the Team Lead must answer the counter-proposal."
+                  },
+                  "slots": {
+                    "type": "array",
+                    "items": { "type": "string", "format": "date-time" },
+                    "description": "Times the Team Lead offered. Only for a caller who may manage the interview or request another time."
+                  },
+                  "counterSlots": {
+                    "type": ["array", "null"],
+                    "items": { "type": "string", "format": "date-time" },
+                    "description": "Times of the counter-proposal; same readers as `slots`."
+                  },
+                  "comment": {
+                    "type": ["string", "null"],
+                    "description": "Comment of the side that waits for the answer; only for a caller who must answer. `null` when purged."
+                  }
+                },
+                "required": ["status"],
+                "description": "The open reschedule request, if any."
+              },
+              "feedback": {
+                "type": ["string", "null"],
+                "description": "Team Lead feedback of the recorded result. Readers of the screening notes only, never a later Team Lead; `null` when purged."
+              }
+            },
+            "required": [
+              "status",
+              "scheduledAt",
+              "durationMinutes",
+              "meetUrl",
+              "result",
+              "completedAt",
+              "recordedOnBehalf",
+              "reschedule"
+            ],
+            "description": "The latest Team Lead interview that was not cancelled; omitted when there is none."
           },
           "overdue": {
             "type": "boolean",
@@ -321,7 +275,7 @@
           },
           "teamLeadName": {
             "type": ["string", "null"],
-            "description": "Team Lead who will decide (or decides now): the vacancy Team Lead at `IN_WORK`, the assigned one while the decision is pending; `null` otherwise."
+            "description": "Team Lead who will decide or interviews: the vacancy Team Lead at `IN_WORK`, the assigned one at `SUBMITTED_TO_TL` and `TL_INTERVIEW`; `null` otherwise."
           },
           "screening": {
             "type": ["object", "null"],
@@ -391,6 +345,7 @@
           "version",
           "canReject",
           "canWithdraw",
+          "canManageInterview",
           "stage",
           "subState",
           "onBehalf",
@@ -417,7 +372,17 @@
               "TL_ACCEPT",
               "TL_DECLINE",
               "MOVE_BACK",
-              "UNDO_REJECT"
+              "UNDO_REJECT",
+              "SCHEDULE_TL_INTERVIEW",
+              "TL_INTERVIEW_PASS",
+              "TL_INTERVIEW_REJECT",
+              "CHANGE_SCREENING",
+              "MARK_NO_SHOW",
+              "REQUEST_RESCHEDULE",
+              "COUNTER_PROPOSE",
+              "INTERVIEW_UPDATE",
+              "CONFIRM_RESCHEDULE",
+              "TL_CONFIRM_COUNTER"
             ]
           },
           "to": {
@@ -444,6 +409,10 @@
             "type": ["string", "null"],
             "enum": ["5S", "7D", null],
             "description": "Only for `UNDO_REJECT`: `5S` right after the decline, `7D` for the Head Recruiter."
+          },
+          "losesAccess": {
+            "type": "boolean",
+            "description": "Only for `MOVE_BACK` on the card: the caller can no longer read this application after the move."
           }
         },
         "required": ["action", "to", "onBehalf", "undoWindow"]
@@ -458,7 +427,14 @@
               "SUBMIT_TO_TL",
               "TL_ACCEPT",
               "MOVE_BACK",
-              "UNDO_REJECT"
+              "UNDO_REJECT",
+              "SCHEDULE_TL_INTERVIEW",
+              "TL_INTERVIEW_PASS",
+              "INTERVIEW_UPDATE",
+              "REQUEST_RESCHEDULE",
+              "CONFIRM_RESCHEDULE",
+              "COUNTER_PROPOSE",
+              "TL_CONFIRM_COUNTER"
             ]
           },
           "reason": {
@@ -1314,6 +1290,10 @@
             "type": "boolean",
             "description": "The caller may record a withdrawal now: NEW stage and a right to write it (D142, D158)."
           },
+          "canManageInterview": {
+            "type": "boolean",
+            "description": "The caller manages the interviews of this application: Admin, Head Recruiter of the vertical or the owning Recruiter. Never a sourcer only, Team Lead or HR."
+          },
           "stage": {
             "type": "string",
             "enum": [
@@ -1346,7 +1326,7 @@
           },
           "meetLinkStored": {
             "type": "boolean",
-            "description": "The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is never returned here."
+            "description": "The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is returned only as screeningMeetUrl."
           },
           "actions": {
             "type": "array",
@@ -1360,15 +1340,106 @@
             },
             "description": "Actions that would be offered if the vacancy or the owner allowed them, with the reason; computed by the same state machine as `actions`."
           },
+          "vacancyWarning": {
+            "type": "string",
+            "enum": ["ON_HOLD", "CANCELLED"],
+            "description": "The vacancy of an active application is on hold or cancelled; omitted otherwise."
+          },
           "screeningAt": {
             "type": ["string", "null"],
             "format": "date-time",
             "description": "Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data."
           },
+          "screeningMeetUrl": {
+            "type": "string",
+            "description": "Google Meet link of the planned screening call while the application is `IN_WORK`. Present only for a caller who may manage the interview."
+          },
           "candidateNoShows": {
             "type": "integer",
             "minimum": 0,
             "description": "How many Team Lead interviews the candidate did not come to, over all applications in the vertical of this application. Present only at `TL_INTERVIEW` for a caller who may manage the interview."
+          },
+          "interviewAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Start of the planned Team Lead interview while the application is `TL_INTERVIEW`; omitted when none is planned."
+          },
+          "interview": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Interview id for `GET /interviews/{interviewId}/ics`; only for a caller who may download that file."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SCHEDULED",
+                  "RESCHEDULE_PENDING",
+                  "COMPLETED",
+                  "NO_SHOW_CANDIDATE",
+                  "NO_SHOW_TL"
+                ]
+              },
+              "scheduledAt": { "type": "string", "format": "date-time" },
+              "durationMinutes": { "type": "integer", "exclusiveMinimum": 0 },
+              "meetUrl": { "type": ["string", "null"] },
+              "result": {
+                "type": ["string", "null"],
+                "enum": ["PASS", "REJECT", null]
+              },
+              "completedAt": {
+                "type": ["string", "null"],
+                "format": "date-time",
+                "description": "When the result was recorded; `null` without a result. Unlike `stageEnteredAt` it survives an undo."
+              },
+              "recordedOnBehalf": {
+                "type": "boolean",
+                "description": "The result was recorded by someone other than the Team Lead of that moment; `false` without a result."
+              },
+              "reschedule": {
+                "type": ["object", "null"],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["PENDING_RECRUITER", "PENDING_TL"],
+                    "description": "`PENDING_RECRUITER`: the recruiting side must answer the Team Lead. `PENDING_TL`: the Team Lead must answer the counter-proposal."
+                  },
+                  "slots": {
+                    "type": "array",
+                    "items": { "type": "string", "format": "date-time" },
+                    "description": "Times the Team Lead offered. Only for a caller who may manage the interview or request another time."
+                  },
+                  "counterSlots": {
+                    "type": ["array", "null"],
+                    "items": { "type": "string", "format": "date-time" },
+                    "description": "Times of the counter-proposal; same readers as `slots`."
+                  },
+                  "comment": {
+                    "type": ["string", "null"],
+                    "description": "Comment of the side that waits for the answer; only for a caller who must answer. `null` when purged."
+                  }
+                },
+                "required": ["status"],
+                "description": "The open reschedule request, if any."
+              },
+              "feedback": {
+                "type": ["string", "null"],
+                "description": "Team Lead feedback of the recorded result. Readers of the screening notes only, never a later Team Lead; `null` when purged."
+              }
+            },
+            "required": [
+              "status",
+              "scheduledAt",
+              "durationMinutes",
+              "meetUrl",
+              "result",
+              "completedAt",
+              "recordedOnBehalf",
+              "reschedule"
+            ],
+            "description": "The latest Team Lead interview that was not cancelled; omitted when there is none."
           },
           "overdue": {
             "type": "boolean",
@@ -1381,7 +1452,7 @@
           },
           "teamLeadName": {
             "type": ["string", "null"],
-            "description": "Team Lead who will decide (or decides now): the vacancy Team Lead at `IN_WORK`, the assigned one while the decision is pending; `null` otherwise."
+            "description": "Team Lead who will decide or interviews: the vacancy Team Lead at `IN_WORK`, the assigned one at `SUBMITTED_TO_TL` and `TL_INTERVIEW`; `null` otherwise."
           },
           "screening": {
             "type": ["object", "null"],
@@ -1450,6 +1521,7 @@
           "version",
           "canReject",
           "canWithdraw",
+          "canManageInterview",
           "stage",
           "subState",
           "onBehalf",
@@ -1748,13 +1820,23 @@
                 "description": "`null` for the system."
               },
               "applicationId": { "type": ["string", "null"], "format": "uuid" },
-              "type": { "type": "string", "enum": ["interview.no_show"] },
+              "type": {
+                "type": "string",
+                "enum": ["interview.reschedule_answered"]
+              },
               "data": {
                 "type": "object",
                 "properties": {
-                  "who": { "type": "string", "enum": ["CANDIDATE", "TL"] }
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "COUNTERED",
+                      "CLOSED_BY_RESULT",
+                      "CLOSED_BY_NO_SHOW"
+                    ]
+                  }
                 },
-                "required": ["who"]
+                "required": ["outcome"]
               }
             },
             "required": ["id", "occurredAt", "actor", "applicationId", "type"]
@@ -1775,25 +1857,13 @@
                 "description": "`null` for the system."
               },
               "applicationId": { "type": ["string", "null"], "format": "uuid" },
-              "type": { "type": "string", "enum": ["candidate_email.sent"] },
+              "type": { "type": "string", "enum": ["interview.no_show"] },
               "data": {
                 "type": "object",
                 "properties": {
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "SCREENING_INVITE",
-                      "SCREENING_CHANGED",
-                      "SCREENING_LINK_CHANGED",
-                      "TL_INVITE",
-                      "TL_CHANGED",
-                      "TL_LINK_CHANGED",
-                      "TL_REMINDER_24H",
-                      "TL_REMINDER_1H"
-                    ]
-                  }
+                  "who": { "type": "string", "enum": ["CANDIDATE", "TL"] }
                 },
-                "required": ["type"]
+                "required": ["who"]
               }
             },
             "required": ["id", "occurredAt", "actor", "applicationId", "type"]
@@ -2017,10 +2087,7 @@
                   "application.handed_over",
                   "application.handover_revoked",
                   "interview.reschedule_requested",
-                  "interview.reschedule_answered",
-                  "interview.reschedule_escalated",
-                  "candidate_email.failed",
-                  "candidate_email.sent_manually"
+                  "interview.reschedule_escalated"
                 ]
               }
             },
@@ -6166,7 +6233,7 @@
     "/applications/{applicationId}/cancellation-text": {
       "get": {
         "operationId": "getCancellationText",
-        "summary": "Ready text after a cancelled Team Lead interview whose time is still ahead, else `text: null` (PIPE-05, D202), for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. Never cached. 403 for Team Lead, Head HR, HR and a reader without write scope; 404 for Finance and for an application the caller cannot read",
+        "summary": "Ready text after a cancelled Team Lead interview whose time is still ahead, else `text: null` (D202, D209), for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. Never cached. 403 for Team Lead, Head HR, HR and a reader without write scope; 404 for Finance and for an application the caller cannot read",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -6228,396 +6295,10 @@
         }
       }
     },
-    "/applications/{applicationId}/candidate-emails/{deliveryId}/mark-sent": {
-      "post": {
-        "operationId": "markCandidateEmailSent",
-        "summary": "Mark the latest letter of the open interview as sent by hand (PIPE-05, D200), for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. Only a `MANUAL_REQUIRED` or `FAILED` letter, before the start; `sentOn` from the Kyiv day of the letter to today. 409 `STALE_STATE`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. 403 for Team Lead, Head HR, HR and a reader without write scope; 404 for Finance and for an application the caller cannot read",
-        "tags": ["Applications"],
-        "parameters": [
-          {
-            "schema": { "type": "string", "format": "uuid" },
-            "required": true,
-            "name": "applicationId",
-            "in": "path"
-          },
-          {
-            "schema": { "type": "string", "format": "uuid" },
-            "required": true,
-            "name": "deliveryId",
-            "in": "path"
-          },
-          {
-            "schema": { "type": "string", "enum": ["1"] },
-            "required": true,
-            "name": "X-CSRF-Protection",
-            "in": "header"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9_-]{16,64}$",
-              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
-            },
-            "required": true,
-            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
-            "name": "Idempotency-Key",
-            "in": "header"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MarkCandidateEmailSent"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/CandidateEmailList" }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthenticated, session expired, user deactivated or MFA required",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found or out of scope",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "413": {
-            "description": "Request body exceeds 1 MiB",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected error",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/applications/{applicationId}/candidate-emails/{deliveryId}/resend": {
-      "post": {
-        "operationId": "resendCandidateEmail",
-        "summary": "Queue the latest letter of the open interview again (PIPE-05, D200), for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. Only a `FAILED`, `SKIPPED` or `MANUAL_REQUIRED` letter. 409 `STALE_STATE`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `LETTER_NOT_SENDABLE` with `details.reason`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. 403 for Team Lead, Head HR, HR and a reader without write scope; 404 for Finance and for an application the caller cannot read",
-        "tags": ["Applications"],
-        "parameters": [
-          {
-            "schema": { "type": "string", "format": "uuid" },
-            "required": true,
-            "name": "applicationId",
-            "in": "path"
-          },
-          {
-            "schema": { "type": "string", "format": "uuid" },
-            "required": true,
-            "name": "deliveryId",
-            "in": "path"
-          },
-          {
-            "schema": { "type": "string", "enum": ["1"] },
-            "required": true,
-            "name": "X-CSRF-Protection",
-            "in": "header"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9_-]{16,64}$",
-              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
-            },
-            "required": true,
-            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
-            "name": "Idempotency-Key",
-            "in": "header"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": { "$ref": "#/components/schemas/ResendCandidateEmail" }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/CandidateEmailList" }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthenticated, session expired, user deactivated or MFA required",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found or out of scope",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "413": {
-            "description": "Request body exceeds 1 MiB",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected error",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/applications/{applicationId}/candidate-emails/{deliveryId}/text": {
-      "get": {
-        "operationId": "getCandidateEmailText",
-        "summary": "Ready text of a letter to send by hand (PIPE-05, D200), for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. Holds the candidate name, the time and the meeting link; never cached. 409 `STALE_STATE` when the letter cannot be marked. 403 for Team Lead, Head HR, HR and a reader without write scope; 404 for Finance and for an application the caller cannot read",
-        "tags": ["Applications"],
-        "parameters": [
-          {
-            "schema": { "type": "string", "format": "uuid" },
-            "required": true,
-            "name": "applicationId",
-            "in": "path"
-          },
-          {
-            "schema": { "type": "string", "format": "uuid" },
-            "required": true,
-            "name": "deliveryId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/CandidateEmailText" }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthenticated, session expired, user deactivated or MFA required",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found or out of scope",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected error",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/applications/{applicationId}/candidate-emails": {
-      "get": {
-        "operationId": "listCandidateEmails",
-        "summary": "Candidate letters of the application, newest first (PIPE-05, D200), for Admin, Head Recruiter of the vertical and the Recruiter who owns the application; a sourcer reads them without actions. `UNCERTAIN` means the provider result is unknown. 403 for Team Lead, Head HR, HR and a reader without write scope; 404 for Finance and for an application the caller cannot read",
-        "tags": ["Applications"],
-        "parameters": [
-          {
-            "schema": { "type": "string", "format": "uuid" },
-            "required": true,
-            "name": "applicationId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/CandidateEmailList" }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthenticated, session expired, user deactivated or MFA required",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found or out of scope",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected error",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          }
-        }
-      }
-    },
     "/applications/{applicationId}/change-screening": {
       "post": {
         "operationId": "changeScreening",
-        "summary": "Change the screening call (PIPE-04, D200-5) at `IN_WORK`. `scheduledAt` and `meetUrl`, at least one; a past time is allowed (D196). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body or `unchanged`; 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Change the screening call (PIPE-04, D200-5) at `IN_WORK`. `scheduledAt` and `meetUrl`, at least one; a past time is allowed (D196). Allowed for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body or `unchanged`; 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -6945,7 +6626,7 @@
     "/applications/{applicationId}/interview-no-show": {
       "post": {
         "operationId": "markInterviewNoShow",
-        "summary": "Record who did not come to the Team Lead interview (RESCH-04), from its start, on any vacancy status; a pending reschedule request closes. `who` is `CANDIDATE` or `TL`. Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body; 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_NOT_STARTED`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Record who did not come to the Team Lead interview (RESCH-04), from its start, on any vacancy status; a pending reschedule request closes. `who` is `CANDIDATE` or `TL`. Allowed for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body; 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_NOT_STARTED`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -7126,7 +6807,7 @@
     "/applications/{applicationId}/interview-pass": {
       "post": {
         "operationId": "passTlInterview",
-        "summary": "Record «Passed» for the Team Lead interview (PIPE-07, transition T09 `TL_INTERVIEW → POLYGRAPH`). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical, the Recruiter who owns the application and its Team Lead (anyone but the Team Lead records it on behalf); the interview must have started and the vacancy must be `OPEN`. `feedback` 10 to 2000 characters. Completes the interview, closes an open reschedule request, moves the stage counters and writes `application.stage_changed {via: TL_INTERVIEW_PASS}`, `interview.result_recorded` and an audit row. 400 for a malformed body; 403 without the grant or for a reader without the right; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_NOT_HELD`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Record «Passed» for the Team Lead interview (PIPE-07, transition T09 `TL_INTERVIEW → POLYGRAPH`). Allowed for Admin, Head Recruiter of the vertical, the Recruiter who owns the application and its Team Lead (anyone but the Team Lead records it on behalf); the interview must have started and the vacancy must be `OPEN`. `feedback` 10 to 2000 characters. Completes the interview, closes an open reschedule request, moves the stage counters and writes `application.stage_changed {via: TL_INTERVIEW_PASS}`, `interview.result_recorded` and an audit row. 400 for a malformed body; 403 without the grant or for a reader without the right; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_NOT_HELD`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -7311,7 +6992,7 @@
     "/applications/{applicationId}/interview-reject": {
       "post": {
         "operationId": "rejectTlInterview",
-        "summary": "Record «Not passed» for the Team Lead interview (PIPE-07, transition T10 `TL_INTERVIEW → REJECTED`). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical, the Recruiter who owns the application and its Team Lead (anyone but the Team Lead records it on behalf); the interview must have started; any vacancy status. `reasonCode` `TL_INTERVIEW_FAILED`, `SALARY_MISMATCH` or `OTHER`; `feedback` 10 to 2000 characters. Rejects with the 5 second undo window before the hand-over, completes the interview, closes an open reschedule request and writes `application.stage_changed {via: TL_INTERVIEW_REJECT}`, `interview.result_recorded` and an audit row. 400 for a malformed body or `unknown_reason`; 403 without the grant or for a reader without the right; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_NOT_HELD`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Record «Not passed» for the Team Lead interview (PIPE-07, transition T10 `TL_INTERVIEW → REJECTED`). Allowed for Admin, Head Recruiter of the vertical, the Recruiter who owns the application and its Team Lead (anyone but the Team Lead records it on behalf); the interview must have started; any vacancy status. `reasonCode` `TL_INTERVIEW_FAILED`, `SALARY_MISMATCH` or `OTHER`; `feedback` 10 to 2000 characters. Rejects with the 5 second undo window before the hand-over, completes the interview, closes an open reschedule request and writes `application.stage_changed {via: TL_INTERVIEW_REJECT}`, `interview.result_recorded` and an audit row. 400 for a malformed body or `unknown_reason`; 403 without the grant or for a reader without the right; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_NOT_HELD`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -7500,7 +7181,7 @@
     "/applications/{applicationId}/interview-update": {
       "post": {
         "operationId": "updateTlInterview",
-        "summary": "Change time, link or duration of the Team Lead interview (RESCH-05) before its start; a pending reschedule request closes only when the time changes, a link-only or duration-only change keeps it. After a no-show it creates a new appointment and `scheduledAt` is required. A new time must be in the future. Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body, `time_in_past` or `unchanged`; 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_ALREADY_STARTED`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Change time, link or duration of the Team Lead interview (RESCH-05) before its start; a pending reschedule request closes only when the time changes, a link-only or duration-only change keeps it. After a no-show it creates a new appointment and `scheduledAt` is required. A new time must be in the future. Allowed for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body, `time_in_past` or `unchanged`; 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_ALREADY_STARTED`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -8029,7 +7710,7 @@
     "/applications/{applicationId}/reschedule-accept-counter": {
       "post": {
         "operationId": "acceptTlRescheduleCounter",
-        "summary": "Accept one slot of the counter-proposal (RESCH-02). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin and the Team Lead of the application. 400 for a malformed body or `invalid_slot`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `NO_RESCHEDULE_PENDING`, `SLOT_IN_PAST`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Accept one slot of the counter-proposal (RESCH-02). Allowed for Admin and the Team Lead of the application. 400 for a malformed body or `invalid_slot`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `NO_RESCHEDULE_PENDING`, `SLOT_IN_PAST`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -8210,7 +7891,7 @@
     "/applications/{applicationId}/reschedule-confirm": {
       "post": {
         "operationId": "confirmTlReschedule",
-        "summary": "Confirm one slot of the Team Lead request, optionally with a new Meet link (RESCH-02). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body or `invalid_slot`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `NO_RESCHEDULE_PENDING`, `SLOT_IN_PAST`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Confirm one slot of the Team Lead request, optionally with a new Meet link (RESCH-02). Allowed for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body or `invalid_slot`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `NO_RESCHEDULE_PENDING`, `SLOT_IN_PAST`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -8400,7 +8081,7 @@
     "/applications/{applicationId}/reschedule-counter": {
       "post": {
         "operationId": "counterTlReschedule",
-        "summary": "Answer a pending reschedule request with 1 to 3 other slots and a comment (RESCH-02). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body, `time_in_past` for a slot; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `NO_RESCHEDULE_PENDING`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Answer a pending reschedule request with 1 to 3 other slots and a comment (RESCH-02). Allowed for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body, `time_in_past` for a slot; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `NO_RESCHEDULE_PENDING`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -8598,7 +8279,7 @@
     "/applications/{applicationId}/reschedule-request": {
       "post": {
         "operationId": "requestTlReschedule",
-        "summary": "Ask for another interview time with 1 to 3 slots and a comment (RESCH-01) before the interview starts. A counter-proposal that waits for the Team Lead closes and a new request replaces it. From the second request of the application the Head Recruiter is addressed (RESCH-03). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin and the Team Lead of the application. 400 for a malformed body, `time_in_past` for a slot; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_ALREADY_STARTED`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Ask for another interview time with 1 to 3 slots and a comment (RESCH-01) before the interview starts. A counter-proposal that waits for the Team Lead closes and a new request replaces it. From the second request of the application the Head Recruiter is addressed (RESCH-03). Allowed for Admin and the Team Lead of the application. 400 for a malformed body, `time_in_past` for a slot; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_ALREADY_STARTED`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -8853,7 +8534,7 @@
     "/applications/{applicationId}/schedule-tl-interview": {
       "post": {
         "operationId": "scheduleTlInterview",
-        "summary": "Schedule the Team Lead interview (PIPE-08, transition T08 `SUBMITTED_TO_TL → TL_INTERVIEW`). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical and the Recruiter who owns the application; needs the Team Lead accept and an `OPEN` vacancy; the interviewer is the Team Lead of the application. `scheduledAt` is an instant with an offset in the future, `meetUrl` a Google Meet link, `durationMinutes` 5 to 480 (45 by default). Stores a `TL_INTERVIEW` row, moves the stage counters and writes `application.stage_changed {via: SCHEDULE_TL_INTERVIEW}`, `interview.scheduled` and an audit row. No candidate letter is queued yet. 400 for a malformed body or a past time (`time_in_past`); 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `TL_NOT_ACCEPTED`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `VACANCY_HAS_NO_TEAM_LEAD`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Schedule the Team Lead interview (PIPE-08, transition T08 `SUBMITTED_TO_TL → TL_INTERVIEW`). Allowed for Admin, Head Recruiter of the vertical and the Recruiter who owns the application; needs the Team Lead accept and an `OPEN` vacancy; the interviewer is the Team Lead of the application. `scheduledAt` is an instant with an offset in the future, `meetUrl` a Google Meet link, `durationMinutes` 5 to 480 (45 by default). Stores a `TL_INTERVIEW` row, moves the stage counters and writes `application.stage_changed {via: SCHEDULE_TL_INTERVIEW}`, `interview.scheduled` and an audit row. No candidate letter is queued yet. 400 for a malformed body or a past time (`time_in_past`); 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `TL_NOT_ACCEPTED`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `VACANCY_HAS_NO_TEAM_LEAD`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -10202,6 +9883,35 @@
                             "type": ["string", "null"],
                             "format": "date-time"
                           },
+                          "interview": {
+                            "type": ["object", "null"],
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "SCHEDULED",
+                                  "RESCHEDULE_PENDING",
+                                  "COMPLETED",
+                                  "NO_SHOW_CANDIDATE",
+                                  "NO_SHOW_TL"
+                                ]
+                              },
+                              "scheduledAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "reschedule": {
+                                "type": ["string", "null"],
+                                "enum": [
+                                  "PENDING_RECRUITER",
+                                  "PENDING_TL",
+                                  null
+                                ]
+                              }
+                            },
+                            "required": ["status", "scheduledAt", "reschedule"],
+                            "additionalProperties": false
+                          },
                           "blocked": {
                             "type": "array",
                             "items": {
@@ -10224,7 +9934,17 @@
                                     "TL_ACCEPT",
                                     "TL_DECLINE",
                                     "MOVE_BACK",
-                                    "UNDO_REJECT"
+                                    "UNDO_REJECT",
+                                    "SCHEDULE_TL_INTERVIEW",
+                                    "TL_INTERVIEW_PASS",
+                                    "TL_INTERVIEW_REJECT",
+                                    "CHANGE_SCREENING",
+                                    "MARK_NO_SHOW",
+                                    "REQUEST_RESCHEDULE",
+                                    "COUNTER_PROPOSE",
+                                    "INTERVIEW_UPDATE",
+                                    "CONFIRM_RESCHEDULE",
+                                    "TL_CONFIRM_COUNTER"
                                   ]
                                 },
                                 "to": {
@@ -10262,6 +9982,7 @@
                           "isOwner",
                           "teamLeadName",
                           "screeningAt",
+                          "interview",
                           "blocked",
                           "actions"
                         ],
@@ -10455,6 +10176,39 @@
                                   "type": ["string", "null"],
                                   "format": "date-time"
                                 },
+                                "interview": {
+                                  "type": ["object", "null"],
+                                  "properties": {
+                                    "status": {
+                                      "type": "string",
+                                      "enum": [
+                                        "SCHEDULED",
+                                        "RESCHEDULE_PENDING",
+                                        "COMPLETED",
+                                        "NO_SHOW_CANDIDATE",
+                                        "NO_SHOW_TL"
+                                      ]
+                                    },
+                                    "scheduledAt": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    },
+                                    "reschedule": {
+                                      "type": ["string", "null"],
+                                      "enum": [
+                                        "PENDING_RECRUITER",
+                                        "PENDING_TL",
+                                        null
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "status",
+                                    "scheduledAt",
+                                    "reschedule"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "blocked": {
                                   "type": "array",
                                   "items": {
@@ -10477,7 +10231,17 @@
                                           "TL_ACCEPT",
                                           "TL_DECLINE",
                                           "MOVE_BACK",
-                                          "UNDO_REJECT"
+                                          "UNDO_REJECT",
+                                          "SCHEDULE_TL_INTERVIEW",
+                                          "TL_INTERVIEW_PASS",
+                                          "TL_INTERVIEW_REJECT",
+                                          "CHANGE_SCREENING",
+                                          "MARK_NO_SHOW",
+                                          "REQUEST_RESCHEDULE",
+                                          "COUNTER_PROPOSE",
+                                          "INTERVIEW_UPDATE",
+                                          "CONFIRM_RESCHEDULE",
+                                          "TL_CONFIRM_COUNTER"
                                         ]
                                       },
                                       "to": {
@@ -10515,6 +10279,7 @@
                                 "isOwner",
                                 "teamLeadName",
                                 "screeningAt",
+                                "interview",
                                 "blocked",
                                 "actions"
                               ],
@@ -11080,10 +10845,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated known action codes (maximum 46 before deduplication), ORed together. Cannot be combined with `action`."
+              "description": "Comma-separated known action codes (maximum 44 before deduplication), ORed together. Cannot be combined with `action`."
             },
             "required": false,
-            "description": "Comma-separated known action codes (maximum 46 before deduplication), ORed together. Cannot be combined with `action`.",
+            "description": "Comma-separated known action codes (maximum 44 before deduplication), ORed together. Cannot be combined with `action`.",
             "name": "actions",
             "in": "query"
           },

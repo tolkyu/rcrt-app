@@ -12,6 +12,7 @@ it('invalidates the tasks, the application lists and the application details', (
     queryKeys.applicationsAll(),
     queryKeys.applicationAll(),
     queryKeys.calendarAll(),
+    queryKeys.cancellationTextsAll(),
   ])
     expect(invalidate).toHaveBeenCalledWith({ queryKey });
 });

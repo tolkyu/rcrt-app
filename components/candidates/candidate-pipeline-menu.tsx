@@ -5,25 +5,45 @@ import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { RowActionsSheet } from '@/components/ui/row-actions-sheet';
 
 export type PipelineMenuItem =
-  'onBehalfAccept' | 'onBehalfDecline' | 'moveBack' | 'reject' | 'withdraw';
+  | 'onBehalfAccept'
+  | 'onBehalfDecline'
+  | 'moveBack'
+  | 'reject'
+  | 'withdraw'
+  | 'changeScreening'
+  | 'changeTime'
+  | 'noShowCandidate'
+  | 'noShowTl';
 
 export default function CandidatePipelineMenu({
   desktop,
   phone,
   label,
   title,
+  moveBackLabel,
   onSelect,
 }: {
   desktop: readonly PipelineMenuItem[];
   phone: readonly PipelineMenuItem[];
   label: string;
   title: string;
+  moveBackLabel?: string | undefined;
   onSelect: (item: PipelineMenuItem) => void;
 }) {
   const t = useTranslations('applications.pipeline');
   const tClose = useTranslations('candidates.close');
-  const itemLabel = (item: PipelineMenuItem) =>
-    item === 'reject' || item === 'withdraw' ? tClose(item) : t(`menu.${item}`);
+  const itemLabel = (item: PipelineMenuItem) => {
+    if (item === 'reject' || item === 'withdraw') return tClose(item);
+    if (
+      item === 'changeScreening' ||
+      item === 'changeTime' ||
+      item === 'noShowCandidate' ||
+      item === 'noShowTl'
+    )
+      return t(`interview.${item}`);
+    if (item === 'moveBack' && moveBackLabel) return moveBackLabel;
+    return t(`menu.${item}`);
+  };
   const actions = (items: readonly PipelineMenuItem[]) =>
     items.map((item) => ({
       id: item,

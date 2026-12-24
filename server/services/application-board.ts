@@ -33,7 +33,7 @@ import {
   sealApplicationCursor,
 } from '../security/candidate-cursor';
 import {
-  offersReject,
+  offeredOnBoard,
   releasedActions,
   releasedBlocked,
 } from './shared/pipeline-release';
@@ -78,6 +78,12 @@ function present(
     vacancyTeamLeadId: row.vacancyTeamLeadId,
     tlDecision: row.tlDecision,
     meetUrl: row.meetUrl,
+    interview: row.interview && {
+      kind: 'TL_INTERVIEW',
+      status: row.interview.status,
+      scheduledAt: new Date(row.interview.scheduledAt),
+      pending: row.interview.reschedule,
+    },
     undo: null,
     systemRejection: false,
     activeInGroup: false,
@@ -92,9 +98,9 @@ function present(
   };
   const actions = releasedActions(state, machine).flatMap(
     ({ action, to, onBehalf }) =>
-      action === 'REJECT' && !offersReject(ctx.auth, row.stage)
-        ? []
-        : [{ action, to, onBehalf }],
+      offeredOnBoard(ctx.auth, action, row.stage)
+        ? [{ action, to, onBehalf }]
+        : [],
   );
   return {
     id: row.id,
@@ -108,7 +114,10 @@ function present(
     isOwner: row.owner.id === ctx.auth.userId,
     teamLeadName: recruiting ? row.teamLeadName : null,
     screeningAt: screening ? row.screeningAt : null,
-    blocked: releasedBlocked(state, machine),
+    interview: row.interview,
+    blocked: releasedBlocked(state, machine).filter(({ action }) =>
+      offeredOnBoard(ctx.auth, action, row.stage),
+    ),
     actions,
   };
 }

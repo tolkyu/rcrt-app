@@ -28,6 +28,7 @@ export const card = (
   isOwner: true,
   teamLeadName: null,
   screeningAt: null,
+  interview: null,
   blocked: [],
   actions: [],
   ...overrides,

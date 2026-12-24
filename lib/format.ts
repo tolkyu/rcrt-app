@@ -12,3 +12,10 @@ export const DATE_ONLY = {
   month: '2-digit',
   year: 'numeric',
 } as const;
+
+export const DAY_MONTH_TIME = {
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+} as const;

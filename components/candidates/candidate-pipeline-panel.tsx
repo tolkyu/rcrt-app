@@ -1,6 +1,6 @@
 'use client';
 
-import { Link2Off } from 'lucide-react';
+import { Link2Off, TriangleAlert } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { lazy, Suspense, useId, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -13,22 +13,43 @@ import {
   onBehalfNoticeActive,
   UNDO_DAYS,
 } from '@/lib/pipeline-dates';
-import { DATE_ONLY } from '@/lib/format';
+import { DATE_ONLY, DAY_MONTH_TIME } from '@/lib/format';
+import type { CandidateMessageChange } from '@/lib/candidate-message';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import type { Me } from '@/lib/schemas/me';
 import { cn } from '@/lib/utils';
 import { CandidateCloseActions } from './candidate-close-actions';
+import {
+  awaitsResult,
+  hasInterviewBlock,
+  hasInterviewButtons,
+  repeatedNoShow,
+  InterviewButtons,
+  InterviewChip,
+  interviewMenuItems,
+  useInterviewStatusLine,
+} from './candidate-pipeline-interview';
 import type { PipelineMenuItem } from './candidate-pipeline-menu';
 
 const createMenu = () => lazy(() => import('./candidate-pipeline-menu'));
 const createUndo = () => lazy(() => import('./candidate-pipeline-undo'));
 const createBlocked = () => lazy(() => import('./candidate-pipeline-blocked'));
+const createLate = () => lazy(() => import('./candidate-pipeline-late'));
+const createNotice = () =>
+  lazy(() => import('./candidate-cancellation-notice'));
 const createScreening = () =>
   lazy(() => import('./candidate-pipeline-screening'));
+const createMessage = () => lazy(() => import('./candidate-screening-message'));
 const Menu = createMenu();
 const QuickUndo = createUndo();
 const Blocked = createBlocked();
 const Screening = createScreening();
+const createInterview = () =>
+  lazy(() => import('./candidate-pipeline-interview-block'));
+const Interview = createInterview();
+const Late = createLate();
+const Notice = createNotice();
+const Message = createMessage();
 
 function LazyPart<T>({
   initial,
@@ -73,13 +94,6 @@ export interface PipelineOpen {
   onBehalf: boolean;
 }
 
-const SCREENING_AT = {
-  day: '2-digit',
-  month: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-} as const;
-
 const hasAction = (application: Application, code: string) =>
   application.actions.find((item) => item.action === code);
 
@@ -87,15 +101,17 @@ function Status({
   application,
   viewerIsTeamLead,
   id,
+  children,
 }: {
   application: Application;
   viewerIsTeamLead: boolean;
   id: string;
+  children?: ReactNode;
 }) {
   const t = useTranslations('applications.pipeline.status');
   const format = useFormatter();
   const screeningAt = application.screeningAt
-    ? format.dateTime(new Date(application.screeningAt), SCREENING_AT)
+    ? format.dateTime(new Date(application.screeningAt), DAY_MONTH_TIME)
     : null;
   const at = application.decidedAt
     ? format.dateTime(new Date(application.decidedAt), DATE_ONLY)
@@ -112,32 +128,43 @@ function Status({
     application.onBehalf &&
     application.decidedAt != null &&
     onBehalfNoticeActive(application.decidedAt, new Date());
+  const missedLine = useInterviewStatusLine(application);
+  const interviewLine = application.interviewAt
+    ? t('interviewAt', {
+        at: format.dateTime(new Date(application.interviewAt), DAY_MONTH_TIME),
+      })
+    : (missedLine ?? t('interviewNoTime'));
   const line =
-    application.stage === 'NEW'
-      ? t('new')
-      : application.stage === 'IN_WORK'
-        ? screeningAt
-          ? t('inWorkAt', { at: screeningAt })
-          : t('inWork')
-        : application.stage === 'REJECTED'
-          ? application.actions.find((item) => item.action === 'UNDO_REJECT')
-              ?.undoWindow === '5S'
-            ? t('rejectedWindow')
-            : t('rejectedUntil', { date: undoUntil })
-          : application.subState === 'TL_PENDING'
-            ? viewerIsTeamLead
-              ? t('pendingOwn')
-              : application.teamLeadName
-                ? t('pendingNamed', { name: application.teamLeadName })
-                : t('pending')
-            : [t(application.onBehalf ? 'acceptedOnBehalf' : 'accepted'), at]
-                .filter(Boolean)
-                .join(' · ');
+    application.stage === 'TL_INTERVIEW'
+      ? interviewLine
+      : application.stage === 'NEW'
+        ? t('new')
+        : application.stage === 'IN_WORK'
+          ? screeningAt
+            ? t('inWorkAt', { at: screeningAt })
+            : t('inWork')
+          : application.stage === 'REJECTED'
+            ? application.actions.find((item) => item.action === 'UNDO_REJECT')
+                ?.undoWindow === '5S'
+              ? t('rejectedWindow')
+              : t('rejectedUntil', { date: undoUntil })
+            : application.subState === 'TL_PENDING'
+              ? viewerIsTeamLead
+                ? t('pendingOwn')
+                : application.teamLeadName
+                  ? t('pendingNamed', { name: application.teamLeadName })
+                  : t('pending')
+              : [t(application.onBehalf ? 'acceptedOnBehalf' : 'accepted'), at]
+                  .filter(Boolean)
+                  .join(' · ');
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <p id={id} role="status" className="text-sm font-medium">
         {line}
       </p>
+      {application.stage === 'TL_INTERVIEW' && (
+        <InterviewChip application={application} />
+      )}
       {application.stage === 'IN_WORK' && !application.meetLinkStored && (
         <span className="bg-warning-subtle text-warning-text inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium">
           <Link2Off aria-hidden="true" className="size-3.5" />
@@ -154,6 +181,7 @@ function Status({
           {t('recordedForYou')}
         </span>
       )}
+      {children}
     </div>
   );
 }
@@ -162,25 +190,38 @@ const PIPELINE_STAGES: readonly Application['stage'][] = [
   'NEW',
   'IN_WORK',
   'SUBMITTED_TO_TL',
+  'TL_INTERVIEW',
 ];
+
+const UNRESPONSIVE = 'CANDIDATE_UNRESPONSIVE';
 
 const PANEL =
   'border-border bg-surface flex flex-col gap-3 rounded-xl border p-4';
 
-export function CandidatePipelinePanel({
+function PipelineActions({
   candidateId,
   application,
   grants,
+  telegram,
+  messageOpen,
+  messageChange = 'invite',
+  onMessageToggle,
   onPipeline,
   onClose,
 }: {
   candidateId: string;
   application: Application;
   grants: Me['grants'];
+  telegram?: string | null;
+  messageOpen: boolean;
+  messageChange?: CandidateMessageChange | undefined;
+  onMessageToggle: () => void;
   onPipeline: (open: PipelineOpen) => void;
-  onClose: (kind: CloseKind) => void;
+  onClose: (kind: CloseKind, reasonCode?: string) => void;
 }) {
   const t = useTranslations('applications.pipeline');
+  const tStages = useTranslations('candidates.stages');
+  const tError = useTranslations('applications.pipeline.error');
   const statusId = useId();
   const granted = (permission: string, scope?: string) =>
     grants.some(
@@ -199,24 +240,42 @@ export function CandidatePipelinePanel({
   const submit = hasAction(application, 'SUBMIT_TO_TL');
   const accept = hasAction(application, 'TL_ACCEPT');
   const decline = hasAction(application, 'TL_DECLINE');
+  const schedule = hasAction(application, 'SCHEDULE_TL_INTERVIEW');
   const moveBack = hasAction(application, 'MOVE_BACK');
-  const canReject = application.canReject;
+  const moveBackLabel =
+    moveBack && t('menu.moveBackTo', { stage: tStages(moveBack.to) });
+  const canReject = application.canReject && !repeatedNoShow(application);
+  const folded = awaitsResult(application);
   const canWithdraw = application.canWithdraw;
   const ownAccept = accept?.onBehalf === false;
   const ownDecline = decline?.onBehalf === false;
-  const primary = Boolean(start ?? submit) || ownAccept || ownDecline;
+  const primary =
+    hasInterviewButtons(application) ||
+    Boolean(start ?? submit ?? schedule) ||
+    ownAccept ||
+    ownDecline;
   const desktop: PipelineMenuItem[] = [
+    ...interviewMenuItems(application),
     ...(accept?.onBehalf ? (['onBehalfAccept'] as const) : []),
     ...(decline?.onBehalf ? (['onBehalfDecline'] as const) : []),
     ...(moveBack ? (['moveBack'] as const) : []),
+    ...(folded && canReject ? (['reject'] as const) : []),
+    ...(folded && canWithdraw ? (['withdraw'] as const) : []),
   ];
   const phone: PipelineMenuItem[] = [
     ...desktop,
-    ...(primary && canReject ? (['reject'] as const) : []),
-    ...(primary && canWithdraw ? (['withdraw'] as const) : []),
+    ...(!folded && primary && canReject ? (['reject'] as const) : []),
+    ...(!folded && primary && canWithdraw ? (['withdraw'] as const) : []),
   ];
   const select = (item: PipelineMenuItem) => {
     if (item === 'reject' || item === 'withdraw') return onClose(item);
+    if (
+      item === 'changeScreening' ||
+      item === 'changeTime' ||
+      item === 'noShowCandidate' ||
+      item === 'noShowTl'
+    )
+      return onPipeline({ kind: item, onBehalf: false });
     if (item === 'onBehalfAccept')
       return onPipeline({ kind: 'accept', onBehalf: true });
     if (item === 'onBehalfDecline')
@@ -247,6 +306,16 @@ export function CandidatePipelinePanel({
           {t('actions.submit')}
         </Button>
       )}
+      {schedule && (
+        <Button
+          data-card-action="schedule"
+          type="button"
+          className={cn('h-11', className)}
+          onClick={open('schedule')}
+        >
+          {t('actions.schedule')}
+        </Button>
+      )}
       {ownDecline && (
         <Button
           data-card-action="decline"
@@ -258,6 +327,11 @@ export function CandidatePipelinePanel({
           {t('actions.decline')}
         </Button>
       )}
+      <InterviewButtons
+        application={application}
+        className={className}
+        onOpen={(kind) => onPipeline({ kind, onBehalf: false })}
+      />
       {ownAccept && (
         <Button
           data-card-action="accept"
@@ -270,6 +344,17 @@ export function CandidatePipelinePanel({
       )}
     </>
   );
+  const actionRow =
+    primary ||
+    Boolean(undoAction) ||
+    Boolean(application.blocked?.length) ||
+    (!folded && (canReject || canWithdraw)) ||
+    phone.length > 0;
+  const emptyOnPhone =
+    primary &&
+    !application.blocked?.length &&
+    !undoAction &&
+    phone.length === 0;
   const screening = (application.screening?.summary ||
     application.screening?.notes) && (
     <LazyPart
@@ -278,6 +363,40 @@ export function CandidatePipelinePanel({
       fallback={<span aria-hidden="true" className="block h-15" />}
     >
       {(Part) => <Part screening={application.screening} />}
+    </LazyPart>
+  );
+  const scheduled = application.interview;
+  const interview = hasInterviewBlock(application) && (
+    <LazyPart
+      initial={Interview}
+      create={createInterview}
+      fallback={<span aria-hidden="true" className="block h-11" />}
+    >
+      {(Part) => (
+        <Part
+          application={application}
+          onReject={() => onClose('reject', UNRESPONSIVE)}
+        >
+          {scheduled?.meetUrl && (
+            <LazyPart initial={Message} create={createMessage}>
+              {(MessagePart) => (
+                <MessagePart
+                  kind="TL_INTERVIEW"
+                  change={messageChange}
+                  startsAt={scheduled.scheduledAt}
+                  durationMinutes={scheduled.durationMinutes}
+                  meetUrl={scheduled.meetUrl}
+                  canManageInterview={application.canManageInterview}
+                  vacancyWarning={application.vacancyWarning}
+                  telegram={telegram}
+                  open={messageOpen}
+                  onToggle={onMessageToggle}
+                />
+              )}
+            </LazyPart>
+          )}
+        </Part>
+      )}
     </LazyPart>
   );
   const undoPanel = application.stage === 'REJECTED' && undoAction;
@@ -295,11 +414,58 @@ export function CandidatePipelinePanel({
       )}
     </LazyPart>
   );
+  const panelProps = {
+    role: 'group',
+    'data-pipeline-status': '',
+    tabIndex: -1,
+    className: cn(
+      PANEL,
+      'focus-visible:ring-ring outline-none focus-visible:ring-2',
+    ),
+  } as const;
+  if (application.stage === 'POLYGRAPH')
+    return (
+      <div {...panelProps} aria-labelledby={statusId}>
+        <LazyPart
+          initial={Late}
+          create={createLate}
+          fallback={<span aria-hidden="true" className="block h-24" />}
+        >
+          {(Part) => (
+            <Part
+              application={application}
+              statusId={statusId}
+              screening={screening}
+              interview={interview}
+              blocked={blocked}
+              menu={
+                moveBackLabel && (
+                  <LazyPart initial={Menu} create={createMenu}>
+                    {(MenuPart) => (
+                      <MenuPart
+                        desktop={['moveBack']}
+                        phone={['moveBack']}
+                        label={t('actions.more')}
+                        title={t('actions.moreTitle')}
+                        moveBackLabel={moveBackLabel}
+                        onSelect={select}
+                      />
+                    )}
+                  </LazyPart>
+                )
+              }
+              onClose={onClose}
+            />
+          )}
+        </LazyPart>
+      </div>
+    );
   if (!PIPELINE_STAGES.includes(application.stage) && !undoPanel)
     return (
       <>
-        {(screening || blocked) && (
+        {(screening || blocked || interview) && (
           <div data-card-panel="" className={PANEL}>
+            {interview}
             {screening}
             {blocked && <div className="flex">{blocked}</div>}
           </div>
@@ -312,82 +478,144 @@ export function CandidatePipelinePanel({
       </>
     );
   return (
-    <div
-      role="group"
-      data-pipeline-status=""
-      tabIndex={-1}
-      aria-labelledby={statusId}
-      className={cn(
-        PANEL,
-        'focus-visible:ring-ring outline-none focus-visible:ring-2',
-      )}
-    >
+    <div {...panelProps} aria-labelledby={statusId}>
       <Status
         id={statusId}
         application={application}
         viewerIsTeamLead={viewerIsTeamLead}
-      />
-      {screening}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className={cn('contents', primary && 'max-md:hidden')}>
-          {primaryButtons()}
-        </div>
-        {blocked}
-        <div className={cn('contents', primary && 'max-md:hidden')}>
-          <CandidateCloseActions
-            canReject={canReject}
-            canWithdraw={canWithdraw}
-            onSelect={onClose}
-          />
-        </div>
-        {undoAction?.undoWindow === '5S' && (
-          <LazyPart initial={QuickUndo} create={createUndo}>
-            {(Part) => (
-              <Part candidateId={candidateId} application={application} />
-            )}
-          </LazyPart>
-        )}
-        {undoAction?.undoWindow === '7D' && (
-          <Button
-            data-card-action="undo"
-            type="button"
-            className="h-11"
-            onClick={open('undo')}
-          >
-            {t('undo.action')}
-          </Button>
-        )}
-        {phone.length > 0 && (
-          <LazyPart
-            initial={Menu}
-            create={createMenu}
-            fallback={
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'inline-block h-11 w-24',
-                  desktop.length === 0 && 'md:hidden',
-                )}
-              />
-            }
-          >
+      >
+        {application.screeningAt && application.screeningMeetUrl && (
+          <LazyPart initial={Message} create={createMessage}>
             {(Part) => (
               <Part
-                desktop={desktop}
-                phone={phone}
-                label={t('actions.more')}
-                title={t('actions.moreTitle')}
-                onSelect={select}
+                kind="SCREENING"
+                change={messageChange}
+                startsAt={application.screeningAt!}
+                meetUrl={application.screeningMeetUrl!}
+                canManageInterview={application.canManageInterview}
+                vacancyWarning={application.vacancyWarning}
+                telegram={telegram}
+                open={messageOpen}
+                onToggle={onMessageToggle}
               />
             )}
           </LazyPart>
         )}
-      </div>
+      </Status>
+      {application.stage === 'TL_INTERVIEW' && application.vacancyWarning && (
+        <p
+          role="note"
+          className="bg-warning-subtle text-warning-text flex items-start gap-2 rounded-lg p-3 text-sm"
+        >
+          <TriangleAlert
+            aria-hidden="true"
+            className="mt-0.5 size-4 shrink-0"
+          />
+          {tError(
+            application.vacancyWarning === 'ON_HOLD' ? 'onHold' : 'notOpen',
+          )}
+        </p>
+      )}
+      {interview}
+      {screening}
+      {actionRow && (
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-2',
+            emptyOnPhone && 'max-md:hidden',
+          )}
+        >
+          <div className={cn('contents', primary && 'max-md:hidden')}>
+            {primaryButtons()}
+          </div>
+          {blocked}
+          <div className={cn('contents', primary && 'max-md:hidden')}>
+            <CandidateCloseActions
+              canReject={canReject && !folded}
+              canWithdraw={canWithdraw && !folded}
+              onSelect={onClose}
+            />
+          </div>
+          {undoAction?.undoWindow === '5S' && (
+            <LazyPart initial={QuickUndo} create={createUndo}>
+              {(Part) => (
+                <Part candidateId={candidateId} application={application} />
+              )}
+            </LazyPart>
+          )}
+          {undoAction?.undoWindow === '7D' && (
+            <Button
+              data-card-action="undo"
+              type="button"
+              className="h-11"
+              onClick={open('undo')}
+            >
+              {t('undo.action')}
+            </Button>
+          )}
+          {phone.length > 0 && (
+            <LazyPart
+              initial={Menu}
+              create={createMenu}
+              fallback={
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'inline-block h-11 w-24',
+                    desktop.length === 0 && 'md:hidden',
+                  )}
+                />
+              }
+            >
+              {(Part) => (
+                <Part
+                  desktop={desktop}
+                  phone={phone}
+                  label={t('actions.more')}
+                  title={t('actions.moreTitle')}
+                  moveBackLabel={moveBackLabel || undefined}
+                  onSelect={select}
+                />
+              )}
+            </LazyPart>
+          )}
+        </div>
+      )}
       {primary && (
         <StickyActionBar label={t('actions.moreTitle')}>
           {primaryButtons()}
         </StickyActionBar>
       )}
     </div>
+  );
+}
+
+const CANCELLABLE: readonly Application['stage'][] = [
+  'NEW',
+  'IN_WORK',
+  'SUBMITTED_TO_TL',
+  'REJECTED',
+  'WITHDRAWN',
+];
+
+export function CandidatePipelinePanel({
+  telegram,
+  ...props
+}: Parameters<typeof PipelineActions>[0] & {
+  telegram?: string | null | undefined;
+}) {
+  const { application } = props;
+  return (
+    <>
+      <PipelineActions {...props} />
+      {application.canManageInterview &&
+        CANCELLABLE.includes(application.stage) && (
+          <LazyPart initial={Notice} create={createNotice}>
+            {(Part) => (
+              <Part applicationId={application.id} telegram={telegram} />
+            )}
+          </LazyPart>
+        )}
+    </>
   );
 }

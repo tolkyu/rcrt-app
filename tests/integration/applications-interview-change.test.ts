@@ -2,10 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  APPLICATION_ACTIONS,
-  BOARD_ACTIONS,
-} from '../../lib/application-actions';
-import {
   applicationIdParamsSchema,
   applicationSchema,
 } from '../../lib/schemas/application';
@@ -60,24 +56,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await Promise.all([jwks.stop(), fixture.close()]);
 });
-
-const ACTIONS = [
-  'CHANGE_SCREENING',
-  'INTERVIEW_UPDATE',
-  'MARK_NO_SHOW',
-  'SCHEDULE_TL_INTERVIEW',
-];
-
-function release() {
-  const lists = [APPLICATION_ACTIONS, BOARD_ACTIONS] as unknown as string[][];
-  beforeAll(() => {
-    for (const list of lists) list.push(...ACTIONS);
-  });
-  afterAll(() => {
-    for (const list of lists)
-      for (const action of ACTIONS) list.splice(list.indexOf(action), 1);
-  });
-}
 
 const OTHER_MEET = 'https://meet.google.com/xyz-abcd-efg';
 const HOUR = 3_600_000;
@@ -313,33 +291,7 @@ const REFUSED = {
 const started = (operation: Operation) =>
   operation === 'interview-no-show' ? { startsIn: -HOUR } : {};
 
-describe('interview changes before their dialogs exist [ADR-025 §14.1]', () => {
-  it.each(Object.keys(OPERATIONS) as Operation[])(
-    '%s refuses the owner as a held action and writes nothing',
-    async (operation) => {
-      await fixture.run(async (args) => {
-        const s = await scenario(
-          args,
-          OPERATIONS[operation].stage,
-          started(operation),
-        );
-        await refused(
-          args,
-          s,
-          operation,
-          OPERATIONS[operation].body,
-          409,
-          'INVALID_TRANSITION',
-        );
-        await untouched(args, s);
-      });
-    },
-  );
-});
-
-describe('interview changes once released [PIPE-04, RESCH-04, RESCH-05]', () => {
-  release();
-
+describe('interview changes [PIPE-04, RESCH-04, RESCH-05]', () => {
   it.each(
     (Object.keys(OPERATIONS) as Operation[]).flatMap((operation) =>
       (['admin', 'head', 'owner'] as const).map(

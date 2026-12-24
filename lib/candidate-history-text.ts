@@ -45,16 +45,17 @@ function describeStageChange(data: StageChange, t: Translate): string {
           ? 'history.events.stageTlDeclineOnBehalf'
           : 'history.events.stageTlDecline',
       );
-    case 'MOVE_BACK':
-      return t('history.events.stageMovedBack');
     case 'UNDO_REJECT':
       return t('history.events.stageUndoReject', {
         to: t(`stages.${data.to}`),
       });
+    case 'MOVE_BACK':
     case 'SCHEDULE_TL_INTERVIEW':
     case 'TL_INTERVIEW_PASS':
     case 'TL_INTERVIEW_REJECT':
     case undefined:
+      if (data.via === 'MOVE_BACK' && data.to === 'IN_WORK')
+        return t('history.events.stageMovedBack');
       return t('history.events.stageChanged', {
         from: t(`stages.${data.from}`),
         to: t(`stages.${data.to}`),
@@ -102,7 +103,11 @@ export function describeHistoryEvent(
           : 'history.events.interviewDetailsUpdated',
       );
     case 'interview.reschedule_answered':
-      return t('history.events.rescheduleClosed');
+      return t(
+        event.data?.outcome === 'COUNTERED'
+          ? 'history.events.rescheduleCountered'
+          : 'history.events.rescheduleClosed',
+      );
     case 'interview.result_recorded': {
       if (!event.data) return t('history.events.interviewCompletedBare');
       const { result, onBehalf } = event.data;
@@ -122,18 +127,6 @@ export function describeHistoryEvent(
           ? 'history.events.noShowCandidate'
           : 'history.events.noShowLead',
       );
-    case 'candidate_email.sent':
-      if (event.data?.type.startsWith('TL_REMINDER'))
-        return t('history.events.emailReminderSent');
-      return t(
-        event.data?.type.endsWith('_CHANGED')
-          ? 'history.events.emailChangeSent'
-          : 'history.events.emailSent',
-      );
-    case 'candidate_email.failed':
-      return t('history.events.emailFailed');
-    case 'candidate_email.sent_manually':
-      return t('history.events.emailSentManually');
     case 'application.tl_accepted':
       return t(
         event.data?.onBehalf
