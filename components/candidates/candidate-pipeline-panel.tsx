@@ -285,6 +285,13 @@ export function CandidatePipelinePanel({
       )}
     </>
   );
+  const actionRow =
+    primary ||
+    Boolean(undoAction) ||
+    Boolean(application.blocked?.length) ||
+    canReject ||
+    canWithdraw ||
+    phone.length > 0;
   const screening = (application.screening?.summary ||
     application.screening?.notes) && (
     <LazyPart
@@ -347,61 +354,63 @@ export function CandidatePipelinePanel({
         viewerIsTeamLead={viewerIsTeamLead}
       />
       {screening}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className={cn('contents', primary && 'max-md:hidden')}>
-          {primaryButtons()}
+      {actionRow && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className={cn('contents', primary && 'max-md:hidden')}>
+            {primaryButtons()}
+          </div>
+          {blocked}
+          <div className={cn('contents', primary && 'max-md:hidden')}>
+            <CandidateCloseActions
+              canReject={canReject}
+              canWithdraw={canWithdraw}
+              onSelect={onClose}
+            />
+          </div>
+          {undoAction?.undoWindow === '5S' && (
+            <LazyPart initial={QuickUndo} create={createUndo}>
+              {(Part) => (
+                <Part candidateId={candidateId} application={application} />
+              )}
+            </LazyPart>
+          )}
+          {undoAction?.undoWindow === '7D' && (
+            <Button
+              data-card-action="undo"
+              type="button"
+              className="h-11"
+              onClick={open('undo')}
+            >
+              {t('undo.action')}
+            </Button>
+          )}
+          {phone.length > 0 && (
+            <LazyPart
+              initial={Menu}
+              create={createMenu}
+              fallback={
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'inline-block h-11 w-24',
+                    desktop.length === 0 && 'md:hidden',
+                  )}
+                />
+              }
+            >
+              {(Part) => (
+                <Part
+                  desktop={desktop}
+                  phone={phone}
+                  label={t('actions.more')}
+                  title={t('actions.moreTitle')}
+                  onSelect={select}
+                />
+              )}
+            </LazyPart>
+          )}
         </div>
-        {blocked}
-        <div className={cn('contents', primary && 'max-md:hidden')}>
-          <CandidateCloseActions
-            canReject={canReject}
-            canWithdraw={canWithdraw}
-            onSelect={onClose}
-          />
-        </div>
-        {undoAction?.undoWindow === '5S' && (
-          <LazyPart initial={QuickUndo} create={createUndo}>
-            {(Part) => (
-              <Part candidateId={candidateId} application={application} />
-            )}
-          </LazyPart>
-        )}
-        {undoAction?.undoWindow === '7D' && (
-          <Button
-            data-card-action="undo"
-            type="button"
-            className="h-11"
-            onClick={open('undo')}
-          >
-            {t('undo.action')}
-          </Button>
-        )}
-        {phone.length > 0 && (
-          <LazyPart
-            initial={Menu}
-            create={createMenu}
-            fallback={
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'inline-block h-11 w-24',
-                  desktop.length === 0 && 'md:hidden',
-                )}
-              />
-            }
-          >
-            {(Part) => (
-              <Part
-                desktop={desktop}
-                phone={phone}
-                label={t('actions.more')}
-                title={t('actions.moreTitle')}
-                onSelect={select}
-              />
-            )}
-          </LazyPart>
-        )}
-      </div>
+      )}
       {primary && (
         <StickyActionBar label={t('actions.moreTitle')}>
           {primaryButtons()}

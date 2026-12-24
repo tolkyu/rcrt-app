@@ -23,6 +23,7 @@ export interface PipelineFormDialogProps {
   error: ReactNode;
   confirmBlocked: boolean;
   blockedReason: string | null;
+  blockedBy?: string | undefined;
   initialFocus?: RefObject<HTMLElement | null>;
   onConfirm: () => void;
   onClose: () => void;
@@ -43,6 +44,7 @@ export function PipelineFormDialog({
   error,
   confirmBlocked,
   blockedReason,
+  blockedBy,
   initialFocus,
   onConfirm,
   onClose,
@@ -132,8 +134,8 @@ export function PipelineFormDialog({
               aria-describedby={
                 blockedReason
                   ? blockerId
-                  : confirmBlocked && error
-                    ? errorId
+                  : confirmBlocked
+                    ? (blockedBy ?? (error ? errorId : undefined))
                     : undefined
               }
               aria-busy={pending || undefined}

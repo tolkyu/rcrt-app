@@ -647,3 +647,14 @@ describe('undo a rejection, 7 days [PIPE-05]', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+describe('start screening across the clock change [PIPE-02]', () => {
+  it('names a skipped time under the field and blocks the confirm', () => {
+    serve(applicationReply);
+    mount('start');
+    type(copy.start.scheduledAt, '2027-03-28T03:30');
+    expect(screen.getByText(copy.error.timeSkipped)).toBeTruthy();
+    expect(screen.queryByText(copy.start.needTime)).toBeNull();
+    expect(confirmBlocked(copy.start.confirm)).toBe(true);
+  });
+});

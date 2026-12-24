@@ -16,7 +16,7 @@ export interface Slot {
 
 export const emptySlot = (): Slot => ({ key: crypto.randomUUID(), value: '' });
 
-export type SlotError = 'empty' | 'past' | 'repeated';
+export type SlotError = 'empty' | 'skipped' | 'past' | 'repeated';
 
 export function slotErrors(
   slots: readonly Slot[],
@@ -24,7 +24,7 @@ export function slotErrors(
 ): readonly (SlotError | null)[] {
   return slots.map(({ value }, index) => {
     const iso = kyivInputToIso(value);
-    if (iso === null) return 'empty';
+    if (iso === null) return value === '' ? 'empty' : 'skipped';
     if (Date.parse(iso) <= now) return 'past';
     return slots.slice(0, index).some((earlier) => earlier.value === value)
       ? 'repeated'
@@ -56,6 +56,7 @@ export function SlotFields({
   const errors = slotErrors(slots, now);
   const text = {
     empty: t('slots.needTime'),
+    skipped: t('error.timeSkipped'),
     past: t('error.timeInPast'),
     repeated: t('slots.repeated'),
   };

@@ -18,7 +18,7 @@ import {
   INTERVIEW_DURATION_MAX,
   INTERVIEW_DURATION_MIN,
 } from '@/lib/interview-options';
-import { kyivInputToIso } from '@/lib/kyiv-datetime';
+import { kyivInputToIso, nextFullHourInput } from '@/lib/kyiv-datetime';
 import { queryKeys } from '@/lib/query-keys';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import { toast } from '@/lib/toast';
@@ -52,16 +52,18 @@ export default function ScheduleInterviewDialog({
   const stages = useTranslations('candidates.stages');
   const format = useFormatter();
   const client = useQueryClient();
-  const leadId = useId();
   const timeId = useId();
   const durationId = useId();
   const meetId = useId();
   const timeRef = useRef<HTMLInputElement>(null);
-  const [scheduled, setScheduled] = useState('');
+  const [scheduled, setScheduled] = useState(() =>
+    nextFullHourInput(new Date()),
+  );
   const [duration, setDuration] = useState(String(INTERVIEW_DURATION_DEFAULT));
   const [meetUrl, setMeetUrl] = useState('');
   const [now, setNow] = useState(() => Date.now());
   const [sent, setSent] = useState<string | null>(null);
+  const [linkLeft, setLinkLeft] = useState(false);
   const iso = kyivInputToIso(scheduled);
   const minutes = durationOf(duration);
   const { pending, failure, submit } = usePipelineAction({
@@ -104,17 +106,26 @@ export default function ScheduleInterviewDialog({
   const past =
     (iso !== null && Date.parse(iso) <= now) ||
     (failure === 'timeInPast' && sent === scheduled);
+  const timeError = past
+    ? t('error.timeInPast')
+    : iso === null && scheduled !== ''
+      ? t('error.timeSkipped')
+      : undefined;
   const meetValid = isMeetUrl(meetUrl);
+  const linkShown = linkLeft && meetUrl.trim() !== '';
   const blocker =
-    iso === null
+    scheduled === ''
       ? t('slots.needTime')
-      : past
-        ? t('error.timeInPast')
-        : minutes === null
-          ? t('error.invalid')
-          : meetValid
-            ? null
-            : t('meet.invalid');
+      : !meetValid && !linkShown
+        ? t('meet.invalid')
+        : null;
+  const blockedBy = timeError
+    ? `${timeId}-error`
+    : minutes === null
+      ? `${durationId}-error`
+      : !meetValid
+        ? `${meetId}-error`
+        : undefined;
   return (
     <PipelineFormDialog
       title={t('schedule.title')}
@@ -130,8 +141,9 @@ export default function ScheduleInterviewDialog({
           <PipelineError failure={failure} />
         ) : null
       }
-      confirmBlocked={blocker !== null}
-      blockedReason={blocker}
+      confirmBlocked={blocker !== null || blockedBy !== undefined}
+      blockedReason={blockedBy ? null : blocker}
+      blockedBy={blockedBy}
       onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
       onConfirm={() => {
@@ -149,24 +161,19 @@ export default function ScheduleInterviewDialog({
       }}
     >
       {application.teamLeadName && (
-        <FormField id={leadId} label={t('schedule.teamLead')}>
-          {(control) => (
-            <Input
-              {...control}
-              value={application.teamLeadName ?? ''}
-              readOnly
-              aria-readonly
-              className="text-base md:text-sm"
-            />
-          )}
-        </FormField>
+        <p className="text-sm">
+          <span className="text-muted-foreground-strong">
+            {t('schedule.teamLead')}
+          </span>{' '}
+          <span className="font-medium">{application.teamLeadName}</span>
+        </p>
       )}
       <FormField
         id={timeId}
         label={t('schedule.scheduledAt')}
         required
         hint={t('start.scheduledHint')}
-        error={past ? t('error.timeInPast') : undefined}
+        error={timeError}
       >
         {(control) => (
           <Input
@@ -188,7 +195,7 @@ export default function ScheduleInterviewDialog({
         id={durationId}
         label={t('schedule.duration')}
         required
-        error={minutes === null ? t('error.invalid') : undefined}
+        error={minutes === null ? t('schedule.durationInvalid') : undefined}
       >
         {(control) => (
           <Input
@@ -203,14 +210,16 @@ export default function ScheduleInterviewDialog({
           />
         )}
       </FormField>
-      <MeetLinkField
-        id={meetId}
-        label={t('start.meetUrl')}
-        required
-        value={meetUrl}
-        readOnly={pending}
-        onChange={setMeetUrl}
-      />
+      <div onBlur={() => setLinkLeft(true)}>
+        <MeetLinkField
+          id={meetId}
+          label={t('start.meetUrl')}
+          required
+          value={meetUrl}
+          readOnly={pending}
+          onChange={setMeetUrl}
+        />
+      </div>
     </PipelineFormDialog>
   );
 }

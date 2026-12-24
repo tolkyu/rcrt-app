@@ -26,6 +26,7 @@ export default function StartScreeningDialog({
 }: PipelineDialogProps) {
   const t = useTranslations('applications.pipeline.start');
   const tMeet = useTranslations('applications.pipeline.meet');
+  const tError = useTranslations('applications.pipeline.error');
   const timeId = useId();
   const meetId = useId();
   const timeRef = useRef<HTMLInputElement>(null);
@@ -49,11 +50,14 @@ export default function StartScreeningDialog({
   const iso = kyivInputToIso(scheduled);
   const timeValid = iso !== null && scheduledAtRule.safeParse(iso).success;
   const meetFilled = meetUrl.trim() !== '';
-  const blocker = !timeValid
-    ? t('needTime')
-    : meetFilled && !isMeetUrl(meetUrl)
-      ? tMeet('invalid')
-      : null;
+  const skipped = iso === null && scheduled !== '';
+  const blocker = skipped
+    ? null
+    : !timeValid
+      ? t('needTime')
+      : meetFilled && !isMeetUrl(meetUrl)
+        ? tMeet('invalid')
+        : null;
   return (
     <PipelineFormDialog
       title={t('title')}
@@ -63,8 +67,9 @@ export default function StartScreeningDialog({
       initialFocus={timeRef}
       pending={pending}
       error={failure ? <PipelineError failure={failure} /> : null}
-      confirmBlocked={blocker !== null}
+      confirmBlocked={skipped || blocker !== null}
       blockedReason={blocker}
+      blockedBy={skipped ? `${timeId}-error` : undefined}
       onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
       onConfirm={() => {
@@ -80,6 +85,7 @@ export default function StartScreeningDialog({
         id={timeId}
         label={t('scheduledAt')}
         required
+        error={skipped ? tError('timeSkipped') : undefined}
         hint={
           iso !== null && Date.parse(iso) < openedAt
             ? t('pastHint')

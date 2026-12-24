@@ -165,7 +165,7 @@ All have the candidate name as description. Confirm label = the button label tha
 - A blocked confirm uses `blockedReason`, as in 3.1. An empty link or past time shows under the field. Past time: «Цей час уже минув.»
 - The Team Lead result dialog has no on-behalf banner. A recruiter gets the existing `onBehalf.bannerNamed`.
 - «Не пройдено» keeps the 3.1 five-second undo toast and the inline «Скасувати».
-- `STALE_STATE`: dialog closes, card refreshes, 3.1 `stale` toast. Typed feedback must not be lost: keep it in memory and prefill if the user opens the dialog again for the same application.
+- `STALE_STATE`: as in 3.1, the card refreshes and the dialog stays open with the `stale` text and one «Закрити». Typed feedback must not be lost: keep it in memory and prefill if the user opens the dialog again for the same application.
 
 ### 2.1 Phone layout (Team Lead, one hand)
 

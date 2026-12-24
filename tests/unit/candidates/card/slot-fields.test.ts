@@ -60,10 +60,11 @@ describe('slotErrors [RESCH-01]', () => {
           slot(''),
           slot('2026-12-20T10:00'),
           slot('2027-01-14T11:00'),
+          slot('2027-03-28T03:30'),
         ],
         NOW,
       ),
-    ).toEqual([null, 'empty', 'past', 'repeated']);
+    ).toEqual([null, 'empty', 'past', 'repeated', 'skipped']);
   });
 });
 

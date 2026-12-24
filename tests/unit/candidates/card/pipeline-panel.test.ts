@@ -608,3 +608,17 @@ describe('Team Lead interview [PIPE-08]', () => {
     expect(button.getAttribute('aria-disabled')).toBe('true');
   });
 });
+
+describe('empty action row [UI-01]', () => {
+  it('is not rendered when the viewer has nothing to do', () => {
+    mount(
+      application({
+        stage: 'TL_INTERVIEW',
+        interviewAt: '2027-01-12T13:00:00.000Z',
+      }),
+      true,
+    );
+    const panel = screen.getByRole('status').closest('[data-pipeline-status]');
+    expect(panel?.children).toHaveLength(1);
+  });
+});
