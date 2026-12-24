@@ -8,9 +8,12 @@ import type {
   SubmitToTeamLeadInput,
   UndoApplicationCloseInput,
 } from '@/lib/schemas/application';
+import type { ScheduleTlInterviewInput } from '@/lib/schemas/interview';
 
 export type PipelineKind =
-  'start' | 'submit' | 'accept' | 'decline' | 'moveBack' | 'undo';
+  'start' | 'submit' | 'accept' | 'decline' | 'moveBack' | 'undo' | 'schedule';
+
+export type PipelineFormKind = Exclude<PipelineKind, 'schedule'>;
 
 const PATHS = {
   start: 'start-screening',
@@ -19,6 +22,7 @@ const PATHS = {
   decline: 'tl-decline',
   moveBack: 'move-back',
   undo: 'undo-close',
+  schedule: 'schedule-tl-interview',
 } as const satisfies Record<PipelineKind, string>;
 
 export interface PipelineBodies {
@@ -28,12 +32,15 @@ export interface PipelineBodies {
   decline: DeclineByTeamLeadInput;
   moveBack: MoveApplicationBackInput;
   undo: UndoApplicationCloseInput;
+  schedule: ScheduleTlInterviewInput;
 }
 
 export type PipelineFailure =
   | CloseFailure
   | 'meetRequired'
   | 'notHeld'
+  | 'tlNotAccepted'
+  | 'timeInPast'
   | 'onHold'
   | 'notOpen'
   | 'noTeamLead'
@@ -45,6 +52,7 @@ export type PipelineFailure =
 const VACANCY_CONFLICTS: Readonly<Record<string, PipelineFailure>> = {
   MEET_LINK_REQUIRED: 'meetRequired',
   INTERVIEW_NOT_HELD: 'notHeld',
+  TL_NOT_ACCEPTED: 'tlNotAccepted',
   VACANCY_ON_HOLD: 'onHold',
   VACANCY_NOT_OPEN: 'notOpen',
   VACANCY_HAS_NO_TEAM_LEAD: 'noTeamLead',
@@ -57,6 +65,11 @@ const VACANCY_CONFLICTS: Readonly<Record<string, PipelineFailure>> = {
 export function classifyPipelineFailure(error: unknown): PipelineFailure {
   if (error instanceof ApiError && error.status === 409)
     return VACANCY_CONFLICTS[error.code] ?? classifyCloseFailure(error);
+  if (
+    error instanceof ApiError &&
+    error.fieldErrors.some(({ code }) => code === 'time_in_past')
+  )
+    return 'timeInPast';
   return classifyCloseFailure(error);
 }
 

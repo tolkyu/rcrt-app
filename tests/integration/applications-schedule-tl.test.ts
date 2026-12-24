@@ -2,10 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  APPLICATION_ACTIONS,
-  BOARD_ACTIONS,
-} from '../../lib/application-actions';
-import {
   applicationIdParamsSchema,
   applicationSchema,
 } from '../../lib/schemas/application';
@@ -49,17 +45,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await Promise.all([jwks.stop(), fixture.close()]);
 });
-
-function release() {
-  const lists = [APPLICATION_ACTIONS, BOARD_ACTIONS] as unknown as string[][];
-  beforeAll(() => {
-    for (const list of lists) list.push('SCHEDULE_TL_INTERVIEW');
-  });
-  afterAll(() => {
-    for (const list of lists)
-      list.splice(list.indexOf('SCHEDULE_TL_INTERVIEW'), 1);
-  });
-}
 
 function scheduleRoute(args: Args, identity: Identity) {
   const defineRoute = createRouteFactory({
@@ -200,41 +185,7 @@ async function offered(
   };
 }
 
-describe('schedule the Team Lead interview before its dialog exists [ADR-025 §14.1]', () => {
-  it('refuses every writer as a held action and offers nothing', async () => {
-    await fixture.run(async (args) => {
-      const s = await scenario(args);
-      const who = await people(args, s);
-      for (const name of ['admin', 'head', 'owner'] as const) {
-        const response = await scheduleRoute(args, who[name])(
-          s.application.id,
-          request(),
-        );
-        expect(response.status, name).toBe(409);
-        expect((await problem(response)).code).toBe('INVALID_TRANSITION');
-      }
-      for (const [name, status] of Object.entries(REFUSED))
-        expect(
-          (
-            await scheduleRoute(args, who[name as keyof typeof REFUSED])(
-              s.application.id,
-              request(),
-            )
-          ).status,
-          name,
-        ).toBe(status);
-      await untouched(args, s.application.id);
-      expect(await offered(args, s, s.head.id, 'HEAD_RECRUITER')).toEqual({
-        card: false,
-        board: false,
-      });
-    });
-  });
-});
-
-describe('schedule the Team Lead interview once released [PIPE-08, RESCH-01]', () => {
-  release();
-
+describe('schedule the Team Lead interview [PIPE-08, RESCH-01]', () => {
   it.each(['admin', 'head', 'owner'] as const)(
     'lets %s schedule and writes the interview, events, audit, counters and change feed',
     async (name) => {
@@ -302,6 +253,28 @@ describe('schedule the Team Lead interview once released [PIPE-08, RESCH-01]', (
       });
     },
   );
+
+  it('shows the Team Lead on the card before and the planned time after', async () => {
+    await fixture.run(async (args) => {
+      const s = await scenario(args);
+      const ctx = serviceContext(
+        args,
+        s.head.id,
+        'HEAD_RECRUITER',
+        s.verticalId,
+      );
+      const read = async () =>
+        (await getCandidateCard(ctx, s.candidateId)).applications[0]!;
+      const before = await read();
+      expect(before.teamLeadName).toEqual(expect.any(String));
+      expect(before).not.toHaveProperty('interviewAt');
+      await scheduleRoute(args, s.head.identity)(s.application.id, request());
+      expect(await read()).toMatchObject({
+        stage: 'TL_INTERVIEW',
+        interviewAt: '2027-03-01T10:00:00.000Z',
+      });
+    });
+  });
 
   it('refuses everyone without the right on this application', async () => {
     await fixture.run(async (args) => {
@@ -509,8 +482,6 @@ describe('schedule the Team Lead interview once released [PIPE-08, RESCH-01]', (
 });
 
 describe('the interviewer follows the Team Lead of the application [D189, D196]', () => {
-  release();
-
   it('invites the current Team Lead and keeps the decision recorded for the earlier one', async () => {
     await fixture.run(async (args) => {
       const s = await scenario(args);
@@ -539,8 +510,6 @@ describe('the interviewer follows the Team Lead of the application [D189, D196]'
 });
 
 describe('addressees of a scheduled interview [STORY-PIPE-04-1, D93]', () => {
-  release();
-
   const recipientsAfter = async (args: Args, s: Scenario) => {
     const response = await scheduleRoute(args, s.head.identity)(
       s.application.id,

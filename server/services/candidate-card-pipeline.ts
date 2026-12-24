@@ -30,6 +30,7 @@ type Pipeline = Pick<
   | 'blocked'
   | 'screening'
   | 'screeningAt'
+  | 'interviewAt'
   | 'teamLeadName'
   | 'verticalId'
   | 'meetLinkStored'
@@ -179,6 +180,7 @@ export function presentPipeline(
     teamLeadName: app.teamLeadName,
     verticalId: app.verticalId,
     ...(app.screeningAt === null ? {} : { screeningAt: app.screeningAt }),
+    ...(app.interviewAt === null ? {} : { interviewAt: app.interviewAt }),
     ...(readsScreening(ctx.auth, app.maxStageReached)
       ? { screening: screeningOf(app) }
       : {}),
