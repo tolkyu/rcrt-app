@@ -17,21 +17,23 @@ export function useInviteRightCheck(userId: string, onMount: boolean) {
   const load = useCallback(async () => {
     const run = ++latest.current;
     try {
+      const queryKey = queryKeys.settingsUser(userId);
       await queryClient.refetchQueries(
-        { queryKey: queryKeys.settingsUser(userId), exact: true },
+        { queryKey, exact: true },
         { throwOnError: true },
       );
-      if (run === latest.current) setState('ready');
+      const paused =
+        queryClient.getQueryState(queryKey)?.fetchStatus === 'paused';
+      if (run === latest.current) setState(paused ? 'failed' : 'ready');
     } catch {
       if (run === latest.current) setState('failed');
     }
   }, [queryClient, userId]);
-  const [checkOnMount] = useState(onMount);
   useEffect(() => {
-    if (!checkOnMount) return;
+    if (!onMount) return;
     const id = setTimeout(() => void load());
     return () => clearTimeout(id);
-  }, [checkOnMount, load]);
+  }, [onMount, load]);
   const check = () => {
     setState('checking');
     void load();
