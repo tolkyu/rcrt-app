@@ -9,7 +9,7 @@ import { hasAnyGrant, requirePermission } from '../authz/can';
 import type { VerticalId } from '../authz/types';
 import { hasGrantCovering, isTeamEditable } from '../authz/vacancy-assignment';
 import type { RequestContext } from '../context/request-context';
-import { appendEvent, emitChange } from '../events';
+import { appendEvent, emitChange, emitVacancyChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -84,6 +84,7 @@ export async function setVacancyTeamLead(
       now,
     );
     if (!applied) throw new ConflictError('STALE_STATE');
+    await emitVacancyChange(tx, freshCtx, id, { verticalId }, 'updated');
     if (row.teamLeadId !== null)
       await appendEvent(tx, freshCtx, {
         type: 'vacancy.team_lead_changed',

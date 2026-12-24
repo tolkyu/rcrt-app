@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createElement, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCandidateEdit } from '@/components/candidates/form/use-candidate-edit';
+import { invalidationFilters } from '@/lib/realtime-invalidation';
 import type { StoredCandidate } from '@/lib/candidate-form';
 import { toast } from '@/lib/toast';
 import messages from '@/messages/uk.json';
@@ -69,8 +70,7 @@ const offline = () => Promise.reject(new TypeError('offline'));
 const fetchMock = vi.fn<typeof fetch>();
 let next: StoredCandidate | null = null;
 
-function mount() {
-  const client = new QueryClient();
+function mount(client = new QueryClient()) {
   return renderHook(
     () => {
       const [current, setCurrent] = useState(stored);
@@ -220,4 +220,31 @@ describe('the check after a lost answer always ends [STORY-CAND-01-2]', () => {
     await waitFor(() => expect(view.result.current.done).toBe(true));
     expect(toast.success).toHaveBeenCalledWith(messages.candidates.edit.saved);
   });
+});
+
+describe('a live change while the edit form is open [ADR-007]', () => {
+  it.each(['created', 'updated', 'files_changed'])(
+    'keeps the typed value after candidate %s and reads nothing',
+    async (kind) => {
+      const client = new QueryClient();
+      const view = mount(client);
+      await type(view, 'Одеса');
+      await act(async () => {
+        for (const filter of invalidationFilters([
+          {
+            entityType: 'candidate',
+            entityId: ID,
+            verticalId: OTHER,
+            kind,
+            mutationId: null,
+            at: '2026-12-23T10:00:00.000Z',
+          },
+        ]))
+          await client.invalidateQueries(filter);
+      });
+      expect(location(view)).toBe('Одеса');
+      expect(view.result.current.stale).toBe(false);
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
 });

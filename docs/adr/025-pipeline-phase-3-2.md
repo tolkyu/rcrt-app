@@ -256,16 +256,16 @@ No letter at «Передати тімліду» (unsent screening letters are c
 
 ### 7.2 Configuration and sender
 
-| Topic                                                                | Rule                                                                                                                                                                     |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Configured                                                           | `COMPANY_NAME` and `CANDIDATE_EMAIL_FROM` set and a transport available. Otherwise email is off: rows are `MANUAL_REQUIRED` (`NOT_CONFIGURED`) and the manual path works |
-| Sender                                                               | «{Компанія} · рекрутинг» `<CANDIDATE_EMAIL_FROM>`                                                                                                                        |
-| Reply-to                                                             | Email of the application owner, resolved at send time                                                                                                                    |
-| Not sendable at enqueue (`NOT_CONFIGURED`, `NO_EMAIL`, `NO_CONSENT`) | One `MANUAL_REQUIRED` invite row, no reminder rows. Adding an email later sends nothing by itself                                                                        |
-| ON_HOLD, CANCELLED                                                   | Invite row `SKIPPED` with the reason; reminder rows are kept and checked when due                                                                                        |
-| Limits                                                               | Resend free: 100 per day, 3000 per month, each recipient counts; shared with login mail                                                                                  |
-| No verified domain                                                   | Assumed that Resend delivers only to the account owner; verify before enabling                                                                                           |
-| Delivery status                                                      | `SENT` = accepted by the provider. «Доставлено» (webhook) is added before launch                                                                                         |
+| Topic                                                                | Rule                                                                                                                                                                                                                            |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Configured                                                           | `COMPANY_NAME` and `CANDIDATE_EMAIL_FROM` set. Otherwise email is off: rows are `MANUAL_REQUIRED` (`NOT_CONFIGURED`) and the manual path works. Set but no usable transport: rows stay due and are postponed as `MISCONFIGURED` |
+| Sender                                                               | «{Компанія} · рекрутинг» `<CANDIDATE_EMAIL_FROM>`                                                                                                                                                                               |
+| Reply-to                                                             | Email of the application owner, resolved at send time                                                                                                                                                                           |
+| Not sendable at enqueue (`NOT_CONFIGURED`, `NO_EMAIL`, `NO_CONSENT`) | One `MANUAL_REQUIRED` invite row, no reminder rows. Adding an email later sends nothing by itself                                                                                                                               |
+| ON_HOLD, CANCELLED                                                   | Invite row `SKIPPED` with the reason; reminder rows are kept and checked when due                                                                                                                                               |
+| Limits                                                               | Resend free: 100 per day, 3000 per month, each recipient counts; shared with login mail                                                                                                                                         |
+| No verified domain                                                   | Assumed that Resend delivers only to the account owner; verify before enabling                                                                                                                                                  |
+| Delivery status                                                      | `SENT` = accepted by the provider. «Доставлено» (webhook) is added before launch                                                                                                                                                |
 
 ### 7.3 Flow
 
@@ -295,6 +295,51 @@ No letter at «Передати тімліду» (unsent screening letters are c
 | E1b | Attachment names carry no candidate data                                                                                                                                                                                           |
 | E1b | Escape the candidate name in HTML and in `.ics`                                                                                                                                                                                    |
 
+### 7.3.2 E2a as built
+
+| Row event                                                                               | `status`                        | `attempts` | `last_error_code`                          | History                  |
+| --------------------------------------------------------------------------------------- | ------------------------------- | ---------- | ------------------------------------------ | ------------------------ |
+| Claim (one row at a time, lease 2 min)                                                  | unchanged                       | +1         | `IN_FLIGHT`, or the earlier uncertain code | —                        |
+| Accepted                                                                                | `SENT`                          | kept       | null                                       | `candidate_email.sent`   |
+| `TIMEOUT`, `UNAVAILABLE`                                                                | `RETRY`, after the 8th `FAILED` | kept       | the code (uncertain)                       | none                     |
+| `QUOTA` 60 min, `RATE_LIMITED` 1 min, `MISCONFIGURED` 15 min; the run stops             | `RETRY`                         | given back | the code                                   | none                     |
+| `REJECTED`                                                                              | `FAILED`                        | kept       | `REJECTED`                                 | `candidate_email.failed` |
+| `KEY_REUSED` (409 `invalid_idempotent_request`)                                         | `FAILED`                        | kept       | `KEY_REUSED` (uncertain)                   | none                     |
+| Guard refuses: `NOT_CONFIGURED`, `NO_EMAIL`, `NO_CONSENT` on an invitation or change    | `MANUAL_REQUIRED`               | —          | —                                          | none                     |
+| Guard refuses: the same on a reminder, or any other reason (incl. `RECRUITER_INACTIVE`) | `SKIPPED`                       | —          | —                                          | none                     |
+
+Uncertain codes are `DELIVERY_UNCERTAIN_CODES`: once set, no later failure or skip replaces them, and no `candidate_email.failed` is written. Cards (R1, E2c) must not call such a letter unsent. The link is not stored: with the same start time, a row `revision` other than the last received letter's means a link change (`sinceLastLetter`, `findLastReceivedLetter`).
+
+Added after the security review:
+
+- The result transaction locks candidate, vacancy, application (`FOR KEY SHARE`) before the delivery row, so it cannot deadlock with a business write that cancels letters.
+- `Idempotency-Key` = delivery id plus 12 hex characters of the SHA-256 of the address: a corrected address is a new request. The key is never logged.
+- After an unknown result nothing is sent again from 23 h after the first due time (`created_at`; reminders: start minus lead): the row is `FAILED` with the uncertain code.
+- `enqueueCandidateLetter` refuses a type that does not match the interview kind.
+- Accepted: a time moved A, B, A while unsent gives a «new link» letter.
+
+For W1 and E2c: callers authorize and lock the application before enqueue; resend only for `FAILED`, `SKIPPED` or `MANUAL_REQUIRED`; after a cancel at the same revision the reminders stay `CANCELLED`, so the writer needs a new revision or an explicit revive; merge repoints `recipient_candidate_id`.
+
+For W1: a transaction that has cancelled delivery rows must not afterwards take `FOR UPDATE` on the candidate, vacancy or application. Changing `candidate.photo_file_id` does that, because the column is unique.
+
+### 7.3.3 E2c as built
+
+| Topic                | Rule                                                                                                                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Routes               | §11 under `/applications/{applicationId}`; POSTs answer the letter list                                                                                                                  |
+| Who                  | §6. Without `application.interview.manage` 403 before the object is looked up (as other writes); unreadable application 404; a sourcer reads the list without actions; Finance 404       |
+| Actions              | Only on the latest invitation or change letter of an open interview, current revision, before the start                                                                                  |
+| Resend               | `FAILED`, `SKIPPED`, `MANUAL_REQUIRED`; interview `SCHEDULED`; no invitation or change of the revision `PENDING` or `RETRY`; type judged again against the last received letter; `:r{n}` |
+| Refusals             | `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `LETTER_NOT_SENDABLE` (`details.reason`), else `STALE_STATE`                                                                                      |
+| Manual mark          | `MANUAL_REQUIRED` or `FAILED`; ready text is served for the same rows                                                                                                                    |
+| State in the DTO     | `UNCERTAIN` when the last error is uncertain and the letter is not queued or received                                                                                                    |
+| Cancellation text    | Latest `TL_INTERVIEW` row `CANCELLED` with the start ahead; screenings have no text                                                                                                      |
+| First attempt        | Resend calls the dispatcher in `after()`                                                                                                                                                 |
+| Candidate gone       | All five endpoints answer 404 once the candidate is deleted, merged or purged (`candidateRowReadWhere`), replays included                                                                |
+| Closed application   | No action on its letters                                                                                                                                                                 |
+| Ready invitation     | Refused with `VACANCY_ON_HOLD` or `VACANCY_NOT_OPEN` where no new letter is sent (D200 (8)); `FILLED` works (D202 (1)); the manual mark stays                                            |
+| Known limit, backlog | No limit per letter: only the write limit per user restricts repeated resends                                                                                                            |
+
 ### 7.4 Send-time guard (otherwise `SKIPPED`, `reason_code`)
 
 Interview `SCHEDULED` (a reminder also goes while `RESCHEDULE_PENDING`: the old time stays valid until a slot is confirmed, D200 (11)); `revision` current; start in the future; 24 h reminder not inside the last hour; application active; vacancy not deleted and `vacancyPolicy(status).sendLetters` (§3.3: OPEN and FILLED); candidate not deleted or purged, with email and consent. Address, name, link and reply-to are read here. A cancel between claim and send can still deliver one letter; accepted.
@@ -310,6 +355,19 @@ Interview `SCHEDULED` (a reminder also goes while `RESCHEDULE_PENDING`: the old 
 | Backstop                                          | A daily `vercel.json` entry for both routes (allowed on Hobby)                                                                                  |
 | Visibility                                        | Each run writes `job_run`; it logs a warning when a due row is older than 30 min                                                                |
 | Not confirmed                                     | `pg_cron`/`pg_net` for this schedule on the Supabase free tier. Fallback: external scheduler (ADR-004), same routes                             |
+
+#### 7.5.1 As built (E2b)
+
+| Topic              | Rule                                                                                                                        |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Route              | `GET /api/cron/notifications-dispatch`, `maxDuration` 60 s; refusal is 404 as ADR-004                                       |
+| Job                | `job_run` key = 5-minute slot, so a double trigger is `SKIPPED`                                                             |
+| Run time           | No new row is claimed after 45 s; one send times out at 10 s; 50 rows at most per run                                       |
+| `job_run` result   | `FAILED` with `ROW_FAILURES` or `TIME_BUDGET`; the same slot may then run again. A provider pause is not a job failure      |
+| Stats and response | Counts only: `sent`, `retried`, `failed`, `skipped`, `errors`                                                               |
+| Overdue            | One warning with the oldest delivery id when `next_attempt_at` is more than 30 min past                                     |
+| `vercel.json`      | All entries are daily; 5-minute runs exist only after `pnpm cron:schedule` ([deploy checklist](../ops/deploy-checklist.md)) |
+| Secrets            | Vault entries `recruit_cron_app_url`, `recruit_cron_secret`; the `cron.job` command holds their names only                  |
 
 PII: no address, name, body, link or provider response in logs, rows or events; only delivery id, type, `reason_code`, `last_error_code`. `candidate-merge` repoints `recipient_candidate_id`; candidate delete cancels due rows.
 
@@ -563,6 +621,7 @@ export type SendResult =
         | 'RATE_LIMITED'
         | 'MISCONFIGURED'
         | 'REJECTED'
+        | 'KEY_REUSED'
         | 'TIMEOUT'
         | 'UNAVAILABLE';
       readonly retryable: boolean;

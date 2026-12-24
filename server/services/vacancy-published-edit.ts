@@ -16,7 +16,7 @@ import { writeAudit } from '../audit';
 import { requirePermission } from '../authz/can';
 import { canEditPublishedVacancyField } from '../authz/vacancy-published-edit';
 import type { RequestContext } from '../context/request-context';
-import { appendEvent } from '../events';
+import { appendEvent, emitVacancyChange } from '../events';
 import {
   ConflictError,
   ForbiddenError,
@@ -178,6 +178,13 @@ export async function updatePublishedVacancy(
         after: audit.after,
         details: { fields: changed },
       });
+      await emitVacancyChange(
+        tx,
+        fresh,
+        id,
+        { verticalId: row.verticalId },
+        'updated',
+      );
     }
     await readVacancy(fresh, tx, id);
     return { id, version, updatedAt: updatedAt.toISOString() };
