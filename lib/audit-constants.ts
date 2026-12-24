@@ -57,8 +57,6 @@ export const AUDIT_ACTION_GROUPS = {
     'application.reschedule_requested',
     'application.reschedule_answered',
     'application.no_show',
-    'application.candidate_email_marked_sent',
-    'application.candidate_email_resent',
   ],
 } as const;
 export type AuditActionGroup = keyof typeof AUDIT_ACTION_GROUPS;

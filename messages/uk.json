@@ -1928,8 +1928,6 @@
           "reschedule_requested": "Запит на перенесення",
           "reschedule_answered": "Відповідь на запит про перенесення",
           "no_show": "Неявку зафіксовано",
-          "candidate_email_marked_sent": "Надіслано вручну",
-          "candidate_email_resent": "Надіслано повторно",
           "vacancy_changed": "Кандидатуру переведено на іншу вакансію"
         },
         "candidate": {
@@ -2365,14 +2363,10 @@
         "interviewFailedOnBehalf": "Співбесіду не пройдено від імені тімліда",
         "rescheduleRequested": "Запит на перенесення",
         "rescheduleClosed": "Запит на перенесення закрито без відповіді",
+        "rescheduleCountered": "Запропоновано інший час",
         "rescheduleEscalated": "Тімлід повторно переносить співбесіду",
         "noShowCandidate": "Кандидат не зʼявився",
         "noShowLead": "Тімлід не зʼявився",
-        "emailSent": "Запрошення надіслано",
-        "emailChangeSent": "Лист про зміну надіслано",
-        "emailReminderSent": "Нагадування надіслано",
-        "emailSentManually": "Надіслано вручну",
-        "emailFailed": "Лист не надіслано",
         "tlAccepted": "Тімлід прийняв кандидата",
         "tlAcceptedOnBehalf": "Прийняття тімлідом зафіксовано за нього",
         "teamLeadChanged": "Тімліда змінено: {from} → {to}",
@@ -3336,6 +3330,21 @@
   },
   "applications": {
     "pipeline": {
+      "message": {
+        "title": "Повідомлення для кандидата",
+        "copy": "Скопіювати",
+        "openTelegram": "Відкрити Telegram",
+        "copied": "Текст скопійовано",
+        "copyFailed": "Не вдалося скопіювати. Виділіть текст і скопіюйте його вручну.",
+        "text": {
+          "interviewInvite": "Добрий день! Запрошуємо на співбесіду {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом), тривалість {duration, number} хв. Посилання: {url}\nЯкщо час не підходить, напишіть мені.",
+          "interviewMoved": "Добрий день! Співбесіду перенесено на {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом), тривалість {duration, number} хв. Посилання: {url}\nЯкщо час не підходить, напишіть мені.",
+          "interviewLink": "Добрий день! Для співбесіди {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом) змінилося посилання, час той самий. Нове посилання: {url}",
+          "screeningInvite": "Добрий день! Запрошуємо на скринінг-дзвінок {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом). Посилання: {url}\nЯкщо час не підходить, напишіть мені.",
+          "screeningMoved": "Добрий день! Скринінг-дзвінок перенесено на {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом). Посилання: {url}\nЯкщо час не підходить, напишіть мені.",
+          "screeningLink": "Добрий день! Для скринінг-дзвінка {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом) змінилося посилання, час той самий. Нове посилання: {url}"
+        }
+      },
       "panel": "Дії з кандидатурою",
       "actions": {
         "start": "Взяти в роботу",
@@ -3344,12 +3353,14 @@
         "decline": "Відхилити",
         "undoNow": "Скасувати",
         "more": "Ще дії",
-        "moreTitle": "Дії з кандидатурою"
+        "moreTitle": "Дії з кандидатурою",
+        "schedule": "Призначити співбесіду"
       },
       "menu": {
         "onBehalfAccept": "Зафіксувати: тімлід прийняв",
         "onBehalfDecline": "Зафіксувати: тімлід відхилив",
-        "moveBack": "Повернути на етап «В роботі»"
+        "moveBack": "Повернути на етап «В роботі»",
+        "moveBackTo": "Повернути на етап «{stage}»"
       },
       "status": {
         "new": "Новий · ще не в роботі",
@@ -3363,8 +3374,11 @@
         "acceptedOnBehalf": "Прийнято від імені тімліда",
         "overdue": "Прострочено",
         "recordedForYou": "Зафіксовано за вас",
+        "interviewPassed": "Співбесіду пройдено",
+        "onBehalfOfLead": "від імені тімліда",
         "rejectedWindow": "Відмову зафіксовано",
-        "rejectedUntil": "Відмова · можна скасувати до {date}"
+        "rejectedUntil": "Відмова · можна скасувати до {date}",
+        "interviewAt": "Співбесіду призначено на {at}"
       },
       "start": {
         "title": "Взяти в роботу",
@@ -3456,13 +3470,20 @@
         "pending": "Скасовуємо…",
         "retry": "Спробувати ще раз"
       },
+      "cancellation": {
+        "title": "Повідомте кандидата"
+      },
       "moveBack": {
         "title": "Повернути на етап «В роботі»?",
         "consequenceStage": "Кандидатура повернеться з етапу «У тімліда» на етап «В роботі».",
         "consequenceDecision": "Рішення тімліда (якщо воно є) і нагадування буде скасовано.",
         "comment": "Причина повернення",
         "confirm": "Повернути",
-        "done": "Кандидатуру повернуто на етап «В роботі»"
+        "done": "Кандидатуру повернуто на етап «В роботі»",
+        "titleTo": "{action}?",
+        "consequenceInterview": "Співбесіду буде скасовано.",
+        "consequenceResult": "Результат співбесіди буде очищено, він залишиться в історії.",
+        "consequenceAccess": "Після повернення кандидатура стане вам недоступна."
       },
       "error": {
         "network": "Немає зʼєднання. Спробуйте ще раз.",
@@ -3481,7 +3502,9 @@
         "noTeamLead": "У вакансії немає тімліда. Призначте тімліда у вакансії.",
         "meetRequired": "Додайте посилання Google Meet, щоб передати тімліду.",
         "moveBackClosed": "Вакансію закрито. Повернути кандидата не можна.",
-        "notHeld": "Результат можна внести після початку співбесіди."
+        "notHeld": "Результат можна внести після початку співбесіди.",
+        "tlNotAccepted": "Тімлід ще не прийняв кандидата.",
+        "timeInPast": "Цей час уже минув."
       },
       "undoErrors": {
         "inGroup": "Кандидат уже має активну кандидатуру на цю посаду. Скасувати відмову не можна.",
@@ -3490,6 +3513,21 @@
         "noTeamLead": "У вакансії немає тімліда. Призначте тімліда, потім скасуйте відмову.",
         "vacancyClosed": "Вакансію скасовано або видалено. Скасувати відмову не можна.",
         "notAvailable": "Цю відмову скасувати не можна."
+      },
+      "schedule": {
+        "title": "Призначити співбесіду",
+        "teamLead": "Тімлід",
+        "scheduledAt": "Дата й час співбесіди",
+        "duration": "Тривалість, хв",
+        "consequenceStage": "Кандидатура перейде на етап «{stage}»."
+      },
+      "slots": {
+        "legend": "Варіанти часу (до 3)",
+        "option": "Варіант {n}",
+        "add": "Додати варіант",
+        "remove": "Прибрати варіант {n}",
+        "needTime": "Вкажіть дату й час.",
+        "repeated": "Такий час уже є."
       }
     },
     "add": {
@@ -3536,30 +3574,11 @@
       "back": "Назад"
     }
   },
+  "candidateMessage": {
+    "cancelled": "Добрий день! Співбесіду {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом) скасовано."
+  },
   "email": {
-    "candidate": {
-      "senderName": "{company} · рекрутинг",
-      "subject": {
-        "screeningInvite": "Запрошення на скринінг-дзвінок · {company}",
-        "screeningChanged": "Скринінг-дзвінок перенесено · {company}",
-        "screeningLinkChanged": "Нове посилання на скринінг-дзвінок · {company}",
-        "interviewInvite": "Запрошення на співбесіду · {company}",
-        "interviewChanged": "Співбесіду перенесено · {company}",
-        "interviewLinkChanged": "Нове посилання на співбесіду · {company}",
-        "reminder": "Нагадування про співбесіду · {company}"
-      },
-      "body": {
-        "screeningInvite": "Добрий день, {name}! Запрошуємо на скринінг-дзвінок {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом), тривалість {duration, number} хв. Посилання: {meet}. Якщо час не підходить, відповідайте на цей лист.",
-        "interviewInvite": "Добрий день, {name}! Запрошуємо на співбесіду {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом), тривалість {duration, number} хв. Посилання: {meet}. Якщо час не підходить, відповідайте на цей лист.",
-        "screeningLinkChanged": "Добрий день, {name}! Для скринінг-дзвінка {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом) змінилося посилання, час той самий. Нове посилання: {meet}",
-        "interviewLinkChanged": "Добрий день, {name}! Для співбесіди {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом) змінилося посилання, час той самий. Нове посилання: {meet}",
-        "changed": "Новий час: {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом). Посилання: {meet}",
-        "reminder": "Нагадуємо: співбесіда {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом). Посилання: {meet}",
-        "cancelled": "Добрий день, {name}! Співбесіду {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом) скасовано."
-      }
-    },
     "calendar": {
-      "candidateSummary": "Співбесіда · {company}",
       "staffSummary": "Співбесіда: {candidate}, {vacancy}"
     }
   }

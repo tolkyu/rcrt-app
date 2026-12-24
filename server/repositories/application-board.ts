@@ -3,6 +3,10 @@ import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import {
+  INTERVIEW_STATUSES,
+  PENDING_RESCHEDULE_STATUSES,
+} from '../../lib/interview-options';
+import {
   boardStageSchema,
   BOARD_COUNT_CAP,
   BOARD_PAGE_SIZE,
@@ -17,8 +21,10 @@ import {
   vacancy,
   appUser,
   interview,
+  rescheduleRequest,
 } from '../db/schema';
 import type { ApplicationCursorPosition } from '../security/candidate-cursor';
+import { currentTlInterview, utc } from './candidate-card-interview';
 
 const teamLead = alias(appUser, 'board_team_lead');
 
@@ -28,6 +34,9 @@ export const BOARD_WRITE_PERMISSIONS = [
   'application.tl_decision',
   'application.tl_decision.on_behalf',
   'application.move.tl_interview',
+  'application.move.polygraph',
+  'application.interview.reject',
+  'application.interview.reschedule_request',
   'application.reject.recruiting',
   'application.reject.hr',
   'application.withdraw',
@@ -49,6 +58,13 @@ const rowSchema = z.object({
   vacancyStatus: z.enum(['DRAFT', 'OPEN', 'ON_HOLD', 'FILLED', 'CANCELLED']),
   meetUrl: z.string().nullable(),
   screeningAt: z.string().nullable(),
+  interview: z
+    .object({
+      status: z.enum(INTERVIEW_STATUSES).exclude(['CANCELLED']),
+      scheduledAt: z.string(),
+      reschedule: z.enum(PENDING_RESCHEDULE_STATUSES).nullable(),
+    })
+    .nullable(),
   teamLeadName: z.string().nullable(),
   permissions: z.array(z.enum(BOARD_WRITE_PERMISSIONS)),
 });
@@ -130,6 +146,7 @@ export function boardStatement(args: BoardRead): SQL {
         'vacancyTeamLeadId', ${vacancy.teamLeadId}, 'vacancyStatus', ${vacancy.status},
         'meetUrl', (select ${interview.meetUrl} from ${interview} where ${interview.applicationId} = ${application.id} and ${interview.kind} = 'SCREENING' order by (${interview.status} = 'SCHEDULED') desc, ${interview.scheduledAt} desc, ${interview.id} desc limit 1),
         'screeningAt', (select to_char(${interview.scheduledAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') from ${interview} where ${interview.applicationId} = ${application.id} and ${interview.kind} = 'SCREENING' and ${application.stage} = 'IN_WORK' order by (${interview.status} = 'SCHEDULED') desc, ${interview.scheduledAt} desc, ${interview.id} desc limit 1),
+        'interview', case when ${application.stage} = 'TL_INTERVIEW' then (select jsonb_build_object('status', i.status, 'scheduledAt', ${utc(sql`i.scheduled_at`)}, 'reschedule', (select r.status from ${rescheduleRequest} r where r.interview_id = i.id and r.status in ('PENDING_RECRUITER', 'PENDING_TL') limit 1)) ${currentTlInterview}) end,
         'teamLeadName', (select ${teamLead.fullName} from ${appUser} board_team_lead where ${teamLead.id} = case when ${application.stage} = 'IN_WORK' then ${vacancy.teamLeadId} when ${application.stage} = 'SUBMITTED_TO_TL' and ${application.tlDecision} = 'PENDING' then ${application.teamLeadId} end),
         'permissions', to_jsonb(array_remove(array[${sql.join(writes, sql`, `)}]::text[], null))
       ) as row

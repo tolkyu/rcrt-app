@@ -31,6 +31,7 @@ pm.test('Board columns and card data stay bounded and contact-free', () => {
           'teamLeadName',
           'screeningAt',
           'blocked',
+          'interview',
         ].sort(),
       );
       pm.expect(Object.keys(card.candidate).sort()).to.eql(

@@ -83,6 +83,7 @@ function filtersFor(event: ChangeEvent): readonly InvalidateQueryFilters[] {
         queryKeys.candidatesAll(),
         queryKeys.dashboardKpi(),
         queryKeys.calendarAll(),
+        queryKeys.cancellationText(event.entityId),
       );
     case 'vacancy':
       return vacancyFilters(event);

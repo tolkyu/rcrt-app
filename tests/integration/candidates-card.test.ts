@@ -1210,29 +1210,11 @@ describe('candidate history: part 3.2 rows [VIS-01, VIS-02, ADR-025]', () => {
       applicationId,
       payload: { v: 1, who: 'CANDIDATE' },
     });
-    await newEvent(id, 'candidate_email.failed', BASE, { applicationId });
     return id;
   };
   const types = async (email: string, id: string) =>
     eventTypes(await history(email, id)).sort();
-  const all = [
-    'candidate.updated',
-    'candidate_email.failed',
-    'interview.no_show',
-  ];
-
-  it('hides a candidate_email row without an application from every reader', async () => {
-    const id = await newCandidate();
-    await newApplication(id, { stage: 'TL_INTERVIEW', maxStageReached: 4 });
-    await newEvent(id, 'candidate.updated', BASE, {
-      payload: { v: 1, fields: ['location'] },
-    });
-    await newEvent(id, 'candidate_email.sent_manually', BASE, {
-      applicationId: null,
-    });
-    for (const email of [ADMIN, HEAD, REC1, VASYL])
-      expect(await types(email, id), email).toEqual(['candidate.updated']);
-  });
+  const all = ['candidate.updated', 'interview.no_show'];
 
   it('reports a link-only change as no time change, and lists only closed reschedule answers', async () => {
     const id = await newCandidate();
@@ -1262,12 +1244,17 @@ describe('candidate history: part 3.2 rows [VIS-01, VIS-02, ADR-025]', () => {
     expect(
       items.map((item) => [
         item.type,
-        item.type === 'interview.updated' ? item.data?.timeChanged : null,
+        item.type === 'interview.updated'
+          ? item.data?.timeChanged
+          : item.type === 'interview.reschedule_answered'
+            ? item.data?.outcome
+            : null,
       ]),
     ).toEqual([
       ['interview.updated', false],
       ['interview.updated', true],
-      ['interview.reschedule_answered', null],
+      ['interview.reschedule_answered', 'CLOSED_BY_RESULT'],
+      ['interview.reschedule_answered', 'COUNTERED'],
     ]);
   });
 

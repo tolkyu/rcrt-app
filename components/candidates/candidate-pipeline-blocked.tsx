@@ -17,7 +17,11 @@ const BUTTON = {
   TL_ACCEPT: { card: 'accept', label: 'actions.accept' },
   MOVE_BACK: { card: 'moveBack', label: 'menu.moveBack' },
   UNDO_REJECT: { card: 'undo', label: 'undo.action' },
+  SCHEDULE_TL_INTERVIEW: { card: 'schedule', label: 'actions.schedule' },
 } as const;
+
+const hasButton = (action: string): action is keyof typeof BUTTON =>
+  action in BUTTON;
 
 export default function CandidatePipelineBlocked({
   application,
@@ -27,6 +31,16 @@ export default function CandidatePipelineBlocked({
   canSetTeamLead: boolean;
 }) {
   const t = useTranslations('applications.pipeline');
+  const tStages = useTranslations('candidates.stages');
+  const label = (action: keyof typeof BUTTON) => {
+    if (action !== 'MOVE_BACK' || application.stage === 'SUBMITTED_TO_TL')
+      return t(BUTTON[action].label);
+    return t('menu.moveBackTo', {
+      stage: tStages(
+        application.stage === 'POLYGRAPH' ? 'TL_INTERVIEW' : 'SUBMITTED_TO_TL',
+      ),
+    });
+  };
   const format = useFormatter();
   const expiredText = () =>
     t('undo.expired', {
@@ -40,7 +54,10 @@ export default function CandidatePipelineBlocked({
           )
         : '',
     });
-  return (application.blocked ?? []).map(({ action, reason }) =>
+  const blocked = (application.blocked ?? []).flatMap(({ action, reason }) =>
+    hasButton(action) ? [{ action, reason }] : [],
+  );
+  return blocked.map(({ action, reason }) =>
     reason === 'OTHER_OWNER' ? (
       <p
         key={action}
@@ -62,7 +79,7 @@ export default function CandidatePipelineBlocked({
             type="button"
             className="h-11"
           >
-            {t(BUTTON[action].label)}
+            {label(action)}
           </Button>
         </DisabledReason>
         {reason === 'NO_TEAM_LEAD' && canSetTeamLead && (

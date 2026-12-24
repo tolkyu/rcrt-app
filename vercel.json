@@ -8,10 +8,6 @@
     {
       "path": "/api/cron/handover-finalize",
       "schedule": "20 3 * * *"
-    },
-    {
-      "path": "/api/cron/notifications-dispatch",
-      "schedule": "40 3 * * *"
     }
   ]
 }

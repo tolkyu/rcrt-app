@@ -3,6 +3,7 @@
 - Status: Accepted (owner approved Q-222…Q-240 and the start of the build on 2026-12-23; recorded as D200; Q-241…Q-247 and the follow-ups approved the same day, D202)
 - Date: 2026-12-23
 - PRD: PIPE-01/02/04..08, RESCH-01..05, VIS-01..03, HIST-01..03, UI-01/04, PERF-02..05; D7, D177–D179, D182, D186, D187, D193, D196, D200, D202.
+- **Replaced by D209 (2026-12-24):** the app sends no letters to candidates. §7 (except the cancellation text and the staff calendar file), the letter rows of §14 and §15 (E1a, E1b, E2a, E2b, E2c, W1, U2) and every other mention of candidate letters or reminders are history. The table `notification_delivery` stays; nothing writes to it.
 - Builds on: ADR-002, 003, 004, 007, 024. Stories: `docs/stories/phase-3-2.md`. Copy: D200, D202. UX: `docs/ux/phase-3-2-interview.md`, `docs/ux/wireframes/calendar.md`.
 - Docs to align during the build: `pipeline-state-machine.md`, `erd.md`, `authz-matrix.md`, `architecture.md`, ADR-004.
 
@@ -237,10 +238,13 @@ Calendar fields (C1a). Rows come only from `applicationReadWhere` (candidate not
 - «On behalf» = actor ≠ `application.team_lead_id`; stored at record time: `result_recorded_by`, `result_recorded_for` (the Team Lead of that moment) and the event. The T10 `stage_changed` payload also holds `teamLeadId`, never returned by a DTO, so that Team Lead reads the reason.
 - Out of scope → 404; sourcer reads and gets 403 on writes; TL floor `max_stage_reached ≥ 3`.
 - Feedback: readers of the screening notes (HR from POLYGRAPH), a card field, never in the timeline, never to a next Team Lead (D188).
+- Card request (R1): slots go to `interview.manage` and `interview.reschedule_request` holders, the comment only to the side that must answer; other readers get the request status alone.
 - Email DTOs never return an address. TL gets neither contacts nor ready text (D20).
 - A move back from POLYGRAPH lowers `max_stage_reached` to 4, so HR and Head HR lose read access; the card leaves to the list.
 
 ## 7. Candidate emails
+
+> Replaced by D209. The letter code is removed.
 
 ### 7.1 Which email
 
@@ -391,6 +395,7 @@ PII: no address, name, body, link or provider response in logs, rows or events; 
 | Lock order                                | Unchanged (users → candidate → vacancy `FOR SHARE` → application `FOR UPDATE`). Interview and request rows are written only under the application lock                                                                                                                 |
 | Dispatcher                                | Locks delivery rows only; no lock while sending                                                                                                                                                                                                                        |
 | Two writers                               | Second gets 409 `STALE_STATE`                                                                                                                                                                                                                                          |
+| Owning Recruiter rejects after a pass     | 403, not 409: the application is at `POLYGRAPH`, where the code is `reject.hr`, and permission is checked before the version                                                                                                                                           |
 | Lost response                             | Idempotency replay; operations `application.{schedule_tl_interview,tl_interview_pass,tl_interview_reject,change_screening,interview_update,reschedule_request,reschedule_confirm,reschedule_counter,reschedule_accept_counter,no_show}`, `delivery.{mark_sent,resend}` |
 | Vacancy delete/move (S14, ADR-024 §19)    | Rank ≥ 4 blocks delete; T08 and delete serialize on the vacancy lock                                                                                                                                                                                                   |
 | Moved back to IN_WORK, then vacancy moved | Cancelled TL rows travel with the application; unsent letters are already cancelled                                                                                                                                                                                    |
@@ -413,7 +418,7 @@ PII: no address, name, body, link or provider response in logs, rows or events; 
 
 - Every write that sets or moves a TL interview time writes `interview.scheduled` or `interview.updated` with `previousAt ≠ scheduledAt`, confirmations included: the Team Lead task of §10 reads the actor of the latest such event.
 - Addressees of `stage_changed`: a rejection, withdrawal or move back from `POLYGRAPH` names the owner and the Team Lead (STORY-PIPE-02-2); at `TL_INTERVIEW` the 3.1 rules apply (rejection: owner; withdrawal: Team Lead; move back and undo: nobody). The actor is never named. Scheduling the interview (`SCHEDULE_TL_INTERVIEW`) names the Team Lead (STORY-PIPE-04-1); `interview.scheduled` of that transition carries no addressees; it names the Team Lead only for the new appointment after a no-show, where there is no stage change. A result (STORY-PIPE-08-1) names the owner, and the Team Lead when it is recorded on their behalf; a pass also names the active Head HR and HR of the vertical. A «Not pass» does not name them: they cannot read an application before polygraph. `interview.result_recorded` carries no addressees.
-- All join `lib/candidate-history.ts` and the card union; `interview.reschedule_answered` shows only with a closed outcome (D203). One stage change = one stage row.
+- All join `lib/candidate-history.ts` and the card union; `interview.reschedule_answered` shows with a closed outcome (D203) or `COUNTERED` (UX §1.6, N8). One stage change = one stage row.
 - Audit: stage changes as today; in-place actions get own actions with viewer labels: `application.{interview_updated,interview_details_updated,reschedule_requested,reschedule_answered,no_show,candidate_email_marked_sent,candidate_email_resent}`. A writer uses `interview_updated` only when the time changed, else `interview_details_updated` (D203).
 - `emitChange` on every write and delivery status change (`interview_changed`, vertical topic); client invalidates application, board, candidate, timeline, `tasks/me`, `calendar`.
 

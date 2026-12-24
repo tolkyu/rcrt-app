@@ -5,6 +5,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
@@ -55,6 +56,7 @@ const application = (overrides: Record<string, unknown> = {}) =>
     version: 3,
     canReject: false,
     canWithdraw: false,
+    canManageInterview: false,
     subState: null,
     meetLinkStored: true,
     onBehalf: false,
@@ -287,8 +289,10 @@ describe('SUBMITTED_TO_TL', () => {
   });
 });
 
-describe('other stages', () => {
-  it('keeps the plain close actions and no status block', () => {
+describe('interview and polygraph [PIPE-05, PIPE-06]', () => {
+  const close = messages.candidates.close;
+
+  it('offers reject and withdraw at the interview', async () => {
     mount(
       application({
         stage: 'TL_INTERVIEW',
@@ -296,11 +300,88 @@ describe('other stages', () => {
         canWithdraw: true,
       }),
     );
+    fireEvent.click(
+      await screen.findByRole('button', { name: close.withdraw }),
+    );
+    expect(onClose).toHaveBeenCalledWith('withdraw');
     expect(screen.queryByRole('status')).toBeNull();
-    expect(names()).toEqual([
-      messages.candidates.close.reject,
-      messages.candidates.close.withdraw,
-    ]);
+    expect(names()).toEqual([close.reject, close.withdraw]);
+  });
+
+  const passed = (recordedOnBehalf: boolean) => ({
+    status: 'COMPLETED',
+    scheduledAt: '2026-11-18T09:00:00.000Z',
+    durationMinutes: 45,
+    meetUrl: null,
+    result: 'PASS',
+    completedAt: '2026-11-18T10:00:00.000Z',
+    recordedOnBehalf,
+    reschedule: null,
+  });
+
+  it('shows HR the date of the result and only the rejection', async () => {
+    mount(
+      application({
+        stage: 'POLYGRAPH',
+        canReject: true,
+        interview: passed(false),
+      }),
+    );
+    expect((await screen.findByRole('status')).textContent).toBe(
+      `${copy.status.interviewPassed} · 18.11.2026`,
+    );
+    expect(screen.queryByText(copy.status.onBehalfOfLead)).toBeNull();
+    expect(names()).toEqual([close.reject]);
+  });
+
+  it('marks a result recorded for the Team Lead', async () => {
+    mount(application({ stage: 'POLYGRAPH', interview: passed(true) }));
+    expect((await screen.findByRole('status')).textContent).toContain(
+      copy.status.onBehalfOfLead,
+    );
+  });
+
+  it('names the target stage in the move back menu', async () => {
+    mount(
+      application({
+        stage: 'POLYGRAPH',
+        actions: [action('MOVE_BACK', false, 'TL_INTERVIEW')],
+      }),
+    );
+    const [trigger] = await screen.findAllByRole('button', {
+      name: copy.actions.more,
+    });
+    await userEvent.click(trigger!);
+    await userEvent.click(
+      await screen.findByText(
+        copy.menu.moveBackTo.replace(
+          '{stage}',
+          messages.candidates.stages.TL_INTERVIEW,
+        ),
+      ),
+    );
+    expect(onPipeline).toHaveBeenCalledWith({
+      kind: 'moveBack',
+      onBehalf: false,
+    });
+  });
+
+  it('explains a move back which a closed vacancy refuses', async () => {
+    mount(
+      application({
+        stage: 'TL_INTERVIEW',
+        blocked: [{ action: 'MOVE_BACK', reason: 'VACANCY_CLOSED' }],
+      }),
+    );
+    expect(
+      (await screen.findByRole('button')).getAttribute('aria-disabled'),
+    ).toBe('true');
+    expect(screen.getByText(copy.error.moveBackClosed)).toBeTruthy();
+  });
+
+  it('renders nothing for a viewer without actions at the interview', () => {
+    mount(application({ stage: 'TL_INTERVIEW' }));
+    expect(screen.queryByRole('group')).toBeNull();
   });
 });
 
@@ -548,4 +629,131 @@ describe('expired rejection undo [PIPE-05, D188]', () => {
     );
     expect(container.querySelector('[data-card-panel]')).toBeNull();
   });
+});
+
+describe('Team Lead interview [PIPE-08]', () => {
+  const action = {
+    action: 'SCHEDULE_TL_INTERVIEW',
+    to: 'TL_INTERVIEW',
+    onBehalf: false,
+    undoWindow: null,
+  };
+
+  it('offers scheduling as the primary action, also in the phone bar', () => {
+    mount(
+      application({
+        stage: 'SUBMITTED_TO_TL',
+        subState: 'TL_ACCEPTED',
+        actions: [action],
+        canReject: true,
+        canWithdraw: true,
+      }),
+    );
+    const buttons = screen.getAllByRole('button', {
+      name: copy.actions.schedule,
+    });
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[0]!);
+    expect(onPipeline).toHaveBeenCalledWith({
+      kind: 'schedule',
+      onBehalf: false,
+    });
+  });
+
+  it('shows the planned Kyiv time at the interview stage', () => {
+    mount(
+      application({
+        stage: 'TL_INTERVIEW',
+        interviewAt: '2027-01-12T13:00:00.000Z',
+        canReject: true,
+      }),
+    );
+    expect(screen.getByRole('status').textContent).toBe(
+      'Співбесіду призначено на 12.01, 15:00',
+    );
+  });
+
+  it('keeps the button visible and blocked while the vacancy is on hold', async () => {
+    mount(
+      application({
+        stage: 'SUBMITTED_TO_TL',
+        subState: 'TL_ACCEPTED',
+        blocked: [
+          { action: 'SCHEDULE_TL_INTERVIEW', reason: 'VACANCY_ON_HOLD' },
+        ],
+      }),
+    );
+    const button = await screen.findByRole('button', {
+      name: copy.actions.schedule,
+    });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
+describe('focus across the stage change [UX 7]', () => {
+  it('keeps the focused panel when the interview is scheduled', async () => {
+    const client = new QueryClient();
+    const tree = (value: ReturnType<typeof application>) =>
+      createElement(QueryClientProvider, {
+        client,
+        children: createElement(NextIntlClientProvider, {
+          locale: 'uk',
+          timeZone: 'Europe/Kyiv',
+          messages: candidatesClientMessages(messages),
+          children: createElement(CandidatePipelinePanel, {
+            candidateId: 'abcdefab-abcd-4abc-8abc-abcdefabcdef',
+            application: value,
+            grants: [],
+            onPipeline,
+            onClose,
+          }),
+        }),
+      });
+    const view = render(
+      tree(
+        application({
+          stage: 'SUBMITTED_TO_TL',
+          reachedStage: 'SUBMITTED_TO_TL',
+          subState: 'TL_ACCEPTED',
+        }),
+      ),
+    );
+    const panel = screen.getByRole('group');
+    panel.focus();
+    view.rerender(
+      tree(
+        application({
+          stage: 'TL_INTERVIEW',
+          reachedStage: 'TL_INTERVIEW',
+          interviewAt: '2026-11-18T09:00:00.000Z',
+        }),
+      ),
+    );
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(document.activeElement).toBe(panel);
+  });
+});
+
+describe('cancellation text by stage [PIPE-05, UX 1.5]', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(['NEW', 'IN_WORK', 'SUBMITTED_TO_TL', 'REJECTED', 'WITHDRAWN'])(
+    'shows the ready text at %s',
+    async (stage) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => Response.json({ text: 'Співбесіду скасовано.' })),
+      );
+      mount(
+        application({
+          stage,
+          reachedStage: stage,
+          canManageInterview: true,
+        }),
+      );
+      expect(
+        await screen.findByRole('heading', { name: copy.cancellation.title }),
+      ).toBeTruthy();
+    },
+  );
 });

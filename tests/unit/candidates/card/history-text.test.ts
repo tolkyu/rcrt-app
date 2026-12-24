@@ -10,10 +10,6 @@ import {
   describeHistoryEvent,
   historyActorText,
 } from '@/lib/candidate-history-text';
-import {
-  CANDIDATE_EMAIL_TYPES,
-  type CandidateEmailType,
-} from '@/lib/interview-options';
 import { candidateHistoryEventSchema } from '@/lib/schemas/candidate-card';
 
 const t = createTranslator({
@@ -64,9 +60,6 @@ const sentences = [
   ['interview.reschedule_requested', 'Запит на перенесення'],
   ['interview.reschedule_escalated', 'Тімлід повторно переносить співбесіду'],
   ['interview.no_show', 'Подія кандидата'],
-  ['candidate_email.sent', 'Запрошення надіслано'],
-  ['candidate_email.failed', 'Лист не надіслано'],
-  ['candidate_email.sent_manually', 'Надіслано вручну'],
 ] satisfies readonly (readonly [HistoryEventType, string])[];
 
 describe('projected history sentences with real Ukrainian translations', () => {
@@ -121,7 +114,6 @@ describe('projected history sentences with real Ukrainian translations', () => {
       { via: 'TL_DECLINE', onBehalf: true },
       'Відмову тімліда зафіксовано за нього',
     ],
-    [{ via: 'MOVE_BACK' }, 'Повернуто в роботу рекрутера'],
     [{ via: 'UNDO_REJECT', window: '7D' }, 'Відмову скасовано, етап: Поліграф'],
   ])('words the pipeline step %j', (extra, expected) => {
     const text = describeHistoryEvent(
@@ -135,6 +127,18 @@ describe('projected history sentences with real Ukrainian translations', () => {
     );
     expect(text).toBe(expected);
     expect(text).not.toContain('SALARY_MISMATCH');
+  });
+  it.each([
+    ['SUBMITTED_TO_TL', 'IN_WORK', 'Повернуто в роботу рекрутера'],
+    ['TL_INTERVIEW', 'SUBMITTED_TO_TL', 'Змінено етап: Співбесіда → У тімліда'],
+    ['POLYGRAPH', 'TL_INTERVIEW', 'Змінено етап: Поліграф → Співбесіда'],
+  ])('words a move back from %s to %s', (from, to, expected) => {
+    expect(
+      describeHistoryEvent(
+        event('application.stage_changed', { from, to, via: 'MOVE_BACK' }),
+        t,
+      ),
+    ).toBe(expected);
   });
   it.each([
     ['interview.scheduled', 'Заплановано скринінг'],
@@ -353,26 +357,20 @@ describe('interview history sentences [PIPE-08, RESCH-04, D200]', () => {
       { result: 'REJECT', onBehalf: true },
       'Співбесіду не пройдено від імені тімліда',
     ],
+    [
+      'interview.reschedule_answered',
+      { outcome: 'COUNTERED' },
+      'Запропоновано інший час',
+    ],
+    [
+      'interview.reschedule_answered',
+      { outcome: 'CLOSED_BY_NO_SHOW' },
+      'Запит на перенесення закрито без відповіді',
+    ],
     ['interview.no_show', { who: 'CANDIDATE' }, 'Кандидат не зʼявився'],
     ['interview.no_show', { who: 'TL' }, 'Тімлід не зʼявився'],
   ] as const)('%s %j', (type, data, text) => {
     expect(describeHistoryEvent(event(type, data), t)).toBe(text);
-  });
-
-  const letterSentences: Record<CandidateEmailType, string> = {
-    SCREENING_INVITE: 'Запрошення надіслано',
-    SCREENING_CHANGED: 'Лист про зміну надіслано',
-    SCREENING_LINK_CHANGED: 'Лист про зміну надіслано',
-    TL_INVITE: 'Запрошення надіслано',
-    TL_CHANGED: 'Лист про зміну надіслано',
-    TL_LINK_CHANGED: 'Лист про зміну надіслано',
-    TL_REMINDER_24H: 'Нагадування надіслано',
-    TL_REMINDER_1H: 'Нагадування надіслано',
-  };
-  it.each(CANDIDATE_EMAIL_TYPES)('a sent %s letter', (type) => {
-    expect(
-      describeHistoryEvent(event('candidate_email.sent', { type }), t),
-    ).toBe(letterSentences[type]);
   });
 
   it.each(['SCHEDULE_TL_INTERVIEW', 'TL_INTERVIEW_PASS'] as const)(

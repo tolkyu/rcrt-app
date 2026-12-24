@@ -139,6 +139,34 @@ export async function declineAsTeamLead(applicationId: string) {
   await api.dispose();
 }
 
+export async function acceptAsTeamLead(applicationId: string) {
+  const api = await as('vasyl.tl@demo');
+  await json(
+    await write(api, `/applications/${applicationId}/tl-accept`, {
+      expectedVersion: await versionOf(api, applicationId),
+    }),
+    200,
+  );
+  await api.dispose();
+}
+
+export async function scheduleInterview(
+  actor: E2EUser,
+  applicationId: string,
+  scheduledAt: string,
+) {
+  const api = await as(actor);
+  await json(
+    await write(api, `/applications/${applicationId}/schedule-tl-interview`, {
+      expectedVersion: await versionOf(api, applicationId),
+      scheduledAt,
+      meetUrl: MEET,
+    }),
+    200,
+  );
+  await api.dispose();
+}
+
 export async function bumpVersion(actor: E2EUser, applicationId: string) {
   const api = await as(actor);
   await json(
@@ -271,6 +299,7 @@ export async function capture(
   seeded: Seeded,
   prepare?: () => Promise<Locator | void>,
   options?: Parameters<typeof captureScreen>[4],
+  series = '311',
 ) {
   await forEachTheme(page, async (theme) => {
     await openHydrated(page, `/candidates/${seeded.candidateId}`);
@@ -280,7 +309,7 @@ export async function capture(
     await captureScreen(
       page,
       info,
-      `311-${role}-candidate-${state}-${viewportOf(info)}-${theme}.png`,
+      `${series}-${role}-candidate-${state}-${viewportOf(info)}-${theme}.png`,
       'phase-3',
       options,
     );

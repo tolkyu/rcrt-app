@@ -62,7 +62,6 @@ describe('history filters [STORY-CAND-04-2]', () => {
       'interview.completed': { kind: 'SCREENING' },
       'interview.result_recorded': { result: 'PASS', onBehalf: false },
       'interview.no_show': { who: 'TL' },
-      'candidate_email.sent': { type: 'TL_INVITE' },
       'application.tl_accepted': { onBehalf: false },
       'application.team_lead_changed': { from: null, to: null },
       'application.vacancy_changed': { from: 'V-0001', to: null },

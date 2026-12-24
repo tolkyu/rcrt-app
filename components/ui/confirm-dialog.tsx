@@ -54,6 +54,7 @@ export interface ConfirmDialogProps {
   focusConfirm?: boolean;
   retired?: boolean;
   initialFocus?: RefObject<HTMLElement | null>;
+  className?: string;
 }
 
 const WARN_SHARE = 0.9;
@@ -81,7 +82,12 @@ function ConfirmBody({
   confirmRef,
 }: Omit<
   ConfirmDialogProps,
-  'open' | 'onOpenChange' | 'onCloseAutoFocus' | 'focusConfirm' | 'initialFocus'
+  | 'open'
+  | 'onOpenChange'
+  | 'onCloseAutoFocus'
+  | 'focusConfirm'
+  | 'initialFocus'
+  | 'className'
 > & { confirmRef: Ref<HTMLButtonElement> }) {
   const t = useTranslations('common');
   const fieldId = useId();
@@ -259,6 +265,7 @@ export function ConfirmDialog({
   onCloseAutoFocus,
   focusConfirm = false,
   initialFocus,
+  className,
   ...body
 }: ConfirmDialogProps) {
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -268,6 +275,7 @@ export function ConfirmDialog({
   return (
     <AlertDialog open={open} onOpenChange={requestOpenChange}>
       <AlertDialogContent
+        {...(className ? { className } : {})}
         onCloseAutoFocus={onCloseAutoFocus}
         onOpenAutoFocus={
           focusConfirm || initialFocus || body.retired

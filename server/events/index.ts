@@ -6,7 +6,6 @@ import {
   CANDIDATE_SOURCE_CHANNELS,
 } from '../../lib/candidate-options';
 import {
-  CANDIDATE_EMAIL_TYPES,
   INTERVIEW_KINDS,
   INTERVIEW_RESULTS,
 } from '../../lib/interview-options';
@@ -79,10 +78,6 @@ const screeningInterview = z
 const instant = z.iso.datetime();
 const interviewRef = z.object({ interviewId: id });
 const rescheduleRef = interviewRef.extend({ requestId: id });
-const candidateEmail = interviewRef
-  .extend({ type: z.enum(CANDIDATE_EMAIL_TYPES) })
-  .strict();
-
 const PIPELINE_EVENT_PAYLOADS = {
   'interview.scheduled': z.union([
     screeningInterview,
@@ -126,9 +121,6 @@ const PIPELINE_EVENT_PAYLOADS = {
   'interview.no_show': interviewRef
     .extend({ who: z.enum(['CANDIDATE', 'TL']) })
     .strict(),
-  'candidate_email.sent': candidateEmail,
-  'candidate_email.failed': candidateEmail,
-  'candidate_email.sent_manually': candidateEmail,
   'interview.completed': screeningInterview,
   'application.tl_accepted': z
     .object({ onBehalf: z.boolean(), ...addressed })

@@ -163,7 +163,10 @@ test.describe('recruiter owner walks NEW to the Team Lead [PIPE-02..05, PIPE-08]
       .click();
     await expect(toast(page, copy.onBehalf.accept.done)).toBeVisible();
     await expect(status(page)).toContainText(copy.status.acceptedOnBehalf);
-    await expect(pipelineTrigger(page)).toHaveCount(0);
+    await expect(button(page, copy.actions.schedule)).toBeVisible();
+    await expect(pipelineTrigger(page)).toHaveCount(
+      viewportOf(info) === 'mobile' ? 1 : 0,
+    );
     await capture(page, info, 'recruiter', 'pipeline-decided', seeded);
   });
 

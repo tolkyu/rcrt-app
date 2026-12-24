@@ -63,7 +63,6 @@ describe('cron schedule script [ADR-025 7.5]', () => {
     >`select jobname, schedule, command from cron.job order by jobname`;
     expect(jobs.map((job) => [job.jobname, job.schedule])).toEqual([
       ['recruit-handover-finalize', '*/5 * * * *'],
-      ['recruit-notifications-dispatch', '*/5 * * * *'],
     ]);
     for (const job of jobs) {
       expect(job.command).not.toContain(config.secret);
