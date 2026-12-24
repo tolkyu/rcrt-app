@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import {
   clockTime,
   dayNumber,
+  dayAndMonth,
   dayTitle,
   shortWeekday,
   timeRange,
@@ -166,7 +167,7 @@ const GridItem = memo(function GridItem({
           {...common}
           aria-label={t('moreName', {
             count: block.hidden!,
-            day: dayTitle(day),
+            day: dayAndMonth(day),
           })}
           className={cn(
             box,

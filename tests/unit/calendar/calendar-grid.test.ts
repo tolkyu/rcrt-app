@@ -112,7 +112,7 @@ describe('hour grid [D64]', () => {
       calendarEvent({ interviewId: id, candidateName: `Кандидат ${id}` }),
     );
     const handlers = show({ byDay: eventsByDay(crowd) });
-    await userEvent.click(block(/^\+2, Середа/));
+    await userEvent.click(block(/^Ще 2 події, \d+ [а-яі]+\. Відкрити день$/));
     expect(handlers.onShowDay).toHaveBeenCalledWith(DAYS[0]);
   });
 

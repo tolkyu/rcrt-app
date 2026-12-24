@@ -6,7 +6,7 @@
 
 - Claude coordinates and runs all lanes; Codex is stopped. Only Claude edits this file.
 - Merged: PR 90 to 114. **Part 3.1 is closed** (PR 114, `a476baf2`, `main` run green). Last migration on `main`: 0040. The shared local stack has 0039.
-- Owner decisions: D200 to D205. Open with the owner: company name for letters; two screen-reader names in the calendar («Вигляд календаря», «Ще 2 події, 24 грудня. Відкрити день»).
+- Owner decisions: D200 to D206. Open with the owner: company name for letters.
 - Owner gallery: `D:/orca/recruiting-app/phase-3-gallery/index.html` (copy of `screenshots/phase-3` on `main`).
 
 **Part 3.2** (slices of ADR-025 §15). On `main`: B0, M1c, D1a, D1b, E1a, E1b, E2a, E2b, E2c, C1a, C1b-1, B1a.

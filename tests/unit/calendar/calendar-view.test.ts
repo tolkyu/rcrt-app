@@ -664,7 +664,9 @@ describe('week, day and docked panel [D64]', () => {
     );
     show({ data: events(...crowd), search: '?view=week' });
     await userEvent.click(
-      await screen.findByRole('button', { name: /^\+2, Середа/ }),
+      await screen.findByRole('button', {
+        name: /^Ще 2 події, \d+ [а-яі]+\. Відкрити день$/,
+      }),
     );
     expect(push).toHaveBeenCalledOnce();
     expect(String(push.mock.calls[0]![2])).toContain('view=day');
