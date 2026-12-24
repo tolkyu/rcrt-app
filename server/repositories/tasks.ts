@@ -59,7 +59,7 @@ interface Arm {
 
 const nullText = sql`null::text`;
 const SUMMARY_LIMIT = 500;
-const latestSummary = sql`(select left(${entityEventPii.data}->>'tlSummary', ${SUMMARY_LIMIT}) from ${entityEvent} join ${entityEventPii} on ${entityEventPii.eventId} = ${entityEvent.id} where ${entityEvent.applicationId} = ${application.id} and ${entityEvent.type} = 'interview.completed' order by ${entityEvent.occurredAt} desc, ${entityEvent.id} desc limit 1)`;
+export const latestSummary = sql`(select left(${entityEventPii.data}->>'tlSummary', ${SUMMARY_LIMIT}) from ${entityEvent} join ${entityEventPii} on ${entityEventPii.eventId} = ${entityEvent.id} where ${entityEvent.applicationId} = ${application.id} and ${entityEvent.type} = 'interview.completed' order by ${entityEvent.occurredAt} desc, ${entityEvent.id} desc limit 1)`;
 
 function armSql(scopes: ApplicationTaskScopes, scope: SQL, arm: Arm): SQL {
   return sql`(select ${arm.kind}::text as kind, ${application.id} as application_id,
@@ -113,6 +113,7 @@ export function taskArms(
         summary: nullText,
         joins: noJoin,
         where: sql`${application.tlDecidedBy} <> ${application.teamLeadId}
+          and coalesce(${application.tlDecidedFor}, ${application.teamLeadId}) = ${application.teamLeadId}
           and ${application.tlDecidedAt} >= (${dates.recordedFrom}::date::timestamp at time zone ${KYIV})`,
         order: sql`${application.tlDecidedAt}, ${application.id}`,
       }),

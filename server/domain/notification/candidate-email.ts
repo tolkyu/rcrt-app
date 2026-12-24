@@ -34,6 +34,11 @@ export function firstDueAt(
   return reminder ? new Date(startsAt.getTime() - reminder.leadMs) : createdAt;
 }
 
+export type ImmediateEmailType = Exclude<
+  CandidateEmailType,
+  'TL_REMINDER_24H' | 'TL_REMINDER_1H'
+>;
+
 export function inviteType(input: {
   readonly kind: (typeof INTERVIEW_KINDS)[number];
   readonly invitedBefore: boolean;
@@ -42,7 +47,7 @@ export function inviteType(input: {
   readonly startsAt: Date;
   readonly meetUrl: string | null;
   readonly now: Date;
-}): CandidateEmailType | null {
+}): ImmediateEmailType | null {
   if (!input.meetUrl || input.startsAt.getTime() <= input.now.getTime())
     return null;
   const screening = input.kind === 'SCREENING';

@@ -115,6 +115,7 @@ export async function reopenCompletedInterview(
     readonly applicationId: string;
     readonly kind: (typeof INTERVIEW_KINDS)[number];
     readonly completedAt?: Date;
+    readonly interviewerId?: string | null;
     readonly now: Date;
   },
 ) {
@@ -141,6 +142,9 @@ export async function reopenCompletedInterview(
       completedAt: null,
       result: null,
       resultRecordedBy: null,
+      ...(change.interviewerId && change.kind === 'TL_INTERVIEW'
+        ? { interviewerId: change.interviewerId }
+        : {}),
       scheduleRevision: nextRevision,
       updatedAt: change.now,
     })
@@ -152,6 +156,7 @@ export async function restoreCancelledInterview(
   change: {
     readonly applicationId: string;
     readonly cancelledAt: Date;
+    readonly interviewerId?: string | null;
     readonly now: Date;
   },
 ) {
@@ -160,6 +165,11 @@ export async function restoreCancelledInterview(
     .set({
       status: 'SCHEDULED',
       cancelledAt: null,
+      ...(change.interviewerId
+        ? {
+            interviewerId: sql`case when ${interview.kind} = 'TL_INTERVIEW' then ${change.interviewerId}::uuid else ${interview.interviewerId} end`,
+          }
+        : {}),
       scheduleRevision: nextRevision,
       updatedAt: change.now,
     })

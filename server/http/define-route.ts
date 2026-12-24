@@ -54,6 +54,10 @@ export interface RouteSpec<
   readonly body?: B;
   readonly response: R;
   readonly successStatus?: 200 | 201;
+  readonly download?: {
+    readonly mediaType: 'text/calendar';
+    readonly fileName: string;
+  };
   readonly idempotent?: I;
   readonly errors: readonly ErrorStatus[];
 }
@@ -149,7 +153,11 @@ function openApiRoute(
     responses: {
       [spec.successStatus ?? 200]: {
         description: 'Success',
-        content: { 'application/json': { schema: spec.response } },
+        content: {
+          [spec.download?.mediaType ?? 'application/json']: {
+            schema: spec.response,
+          },
+        },
       },
       ...problemResponses([
         ...spec.errors,
@@ -239,13 +247,23 @@ export function createRouteFactory(deps: RouteFactoryDependencies) {
         const output = spec.response.parse(
           await handler(ctx, input as Parameters<typeof handler>[1]),
         );
-        response = Response.json(output, {
+        const init = {
           status: spec.successStatus ?? 200,
           headers: {
             'Cache-Control': 'private, no-store',
             'X-Request-Id': meta.requestId,
+            ...(spec.download
+              ? {
+                  'Content-Type': `${spec.download.mediaType}; charset=utf-8`,
+                  'Content-Disposition': `attachment; filename="${spec.download.fileName}"`,
+                  'X-Content-Type-Options': 'nosniff',
+                }
+              : {}),
           },
-        });
+        };
+        response = spec.download
+          ? new Response(String(output), init)
+          : Response.json(output, init);
       } catch (error) {
         const mapped = mapError(error, meta.requestId);
         if (!mapped) failure = error;
