@@ -14,17 +14,21 @@ import {
   candidateEventReadWhere,
   declineReasonReadWhere,
   candidateListScopes,
+  applicationReadWhere,
   candidateReadWhere,
+  candidateRowReadWhere,
   candidateSearchWhere,
   findVisibleCandidateOrThrow,
   seesCandidatePool,
 } from '../../server/authz/candidate-scope';
+import { readsScreening } from '../../server/authz/application-screening';
 import { buildAuthContext } from '../../server/authz/context';
 import { vacancyListWhere } from '../../server/authz/vacancy-scope';
 import type { UserId } from '../../server/authz/types';
 import * as schema from '../../server/db/schema';
 import { fixedClock } from '../../server/domain/clock';
 import { vacancyReadWhere } from '../../server/authz/vacancy-scope';
+import { calendarRowsQuery } from '../../server/repositories/calendar';
 import { candidateEventsQuery } from '../../server/repositories/candidate-history';
 import { trigramSchemaOf } from '../../server/repositories/trigram-schema';
 import { paletteVacanciesQuery } from '../../server/repositories/vacancy';
@@ -728,6 +732,38 @@ describe('C1 read API statements at PERF-01 volume [ADR-021 gate, PERF-02]', () 
     });
   };
   const roles = Object.keys(callers) as (keyof typeof callers)[];
+
+  it.each(roles)(
+    '%s: the calendar statement stays under budget for 7 and 42 days [ADR-025 §12, UI-04]',
+    async (role) => {
+      const ctx = callers[role];
+      const orm = drizzle(db.runtime, { schema });
+      for (const range of [
+        { from: '2026-11-16', to: '2026-11-22' },
+        { from: '2026-11-09', to: '2026-12-20' },
+        { from: '2026-06-01', to: '2026-07-12' },
+      ]) {
+        const query = calendarRowsQuery(
+          orm,
+          {
+            application: applicationReadWhere(ctx),
+            candidate: candidateRowReadWhere(ctx),
+            summary: readsScreening(ctx),
+          },
+          range,
+        ).toSQL();
+        const rows = await db.runtime.unsafe(
+          `explain (analyze, buffers) ${query.sql}`,
+          query.params as never[],
+        );
+        const text = rows.map((r) => r['QUERY PLAN'] as string).join('\n');
+        const ms = Number(/Execution Time: ([\d.]+) ms/.exec(text)?.[1]);
+        if (range.to === '2026-11-22')
+          expect(text).not.toMatch(/Seq Scan on interview\b/);
+        expect(ms, `${role} ${range.from}`).toBeLessThan(200);
+      }
+    },
+  );
 
   it.each(roles)('%s: the unfiltered list stays under budget', async (role) => {
     const { ms, text } = await run(statement(role));

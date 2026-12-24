@@ -4,6 +4,7 @@ import type { Clock } from '../../domain/clock';
 import {
   reminderTimes,
   sendDecision,
+  type ImmediateEmailType,
 } from '../../domain/notification/candidate-email';
 import { candidateEmailConfig } from '../../integrations/email/transport';
 import {
@@ -12,17 +13,12 @@ import {
   readLetterContext,
 } from '../../repositories/notification-delivery';
 
-type ImmediateType = Exclude<
-  CandidateEmailType,
-  'TL_REMINDER_24H' | 'TL_REMINDER_1H'
->;
-
 export async function enqueueCandidateLetter(
   tx: DbExecutor,
   ctx: { readonly clock: Clock },
   letter: {
     readonly interviewId: string;
-    readonly type: ImmediateType;
+    readonly type: ImmediateEmailType;
     readonly resend?: number;
   },
   env: Record<string, string | undefined> = process.env,

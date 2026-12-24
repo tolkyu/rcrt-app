@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type * as Permissions from '../../server/authz/permissions';
 import * as schema from '../../server/db/schema';
 import { recountStageCounts } from '../../server/repositories/vacancy-stage-count';
 import { createAuthFixture } from '../support/auth-fixture';
@@ -9,8 +10,7 @@ import { decisionRoutes } from '../support/decision-world';
 import { startJwksFixture } from '../unit/auth/jwks-fixture';
 
 vi.mock('../../server/authz/permissions', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('../../server/authz/permissions')>();
+  const actual = await importOriginal<typeof Permissions>();
   return {
     ...actual,
     PERMISSIONS: {

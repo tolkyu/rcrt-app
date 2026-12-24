@@ -2250,6 +2250,7 @@
         "noShowCandidate": "Кандидат не зʼявився",
         "noShowLead": "Тімлід не зʼявився",
         "emailSent": "Запрошення надіслано",
+        "emailChangeSent": "Лист про зміну надіслано",
         "emailReminderSent": "Нагадування надіслано",
         "emailSentManually": "Надіслано вручну",
         "emailFailed": "Лист не надіслано",
