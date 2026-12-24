@@ -4,6 +4,7 @@ import { checkAccessibility } from '../support/accessibility';
 import { sessionFile } from '../support/e2e-session';
 import { blockChunksContaining } from '../support/lazy-chunks';
 import { withOwner } from '../support/vacancy-request-db';
+import { addTeamFixture, type TeamFixture } from '../support/vacancy-team-db';
 import { freezeGalleryClock } from './support/vacancy-gallery';
 import {
   advance,
@@ -16,28 +17,41 @@ import {
   MEET,
   openCard,
   pickMenuItem,
+  VACANCY,
   pipelineTrigger,
   seedApplication,
   status,
   toast,
   type Seeded,
 } from './support/pipeline';
+import { viewportOf } from './screens';
 
 const close = messages.candidates.close;
 const stages = messages.candidates.stages;
 const HEAD = 'head.recruiter.gambling@demo';
 const RECRUITER = 'recruiter1.gambling@demo';
+const SOURCER = 'recruiter2.gambling@demo';
 
 const moveBackTo = (stage: string) =>
   copy.menu.moveBackTo.replace('{stage}', stage);
 
 let seeded: Seeded | null = null;
+let fixture: TeamFixture | null = null;
 test.beforeEach(() => {
   test.setTimeout(240_000);
 });
 test.afterEach(async () => {
   await cleanup(seeded);
   seeded = null;
+  const id = fixture?.id;
+  fixture = null;
+  if (id)
+    await withOwner(
+      (sql) => sql`
+        update app.vacancy
+        set deleted_at = now(), deleted_by = created_by, delete_reason = 'E2E cleanup'
+        where id = ${id}`,
+    );
 });
 
 async function place(applicationId: string, stage: Late) {
@@ -72,9 +86,14 @@ async function place(applicationId: string, stage: Late) {
 
 type Late = 'TL_INTERVIEW' | 'POLYGRAPH';
 
-async function seedAt(info: TestInfo, label: string, stage: Late) {
+async function seedAt(
+  info: TestInfo,
+  label: string,
+  stage: Late,
+  vacancyId = VACANCY,
+) {
   const name = candidateName(info, label);
-  seeded = await seedApplication(RECRUITER, name);
+  seeded = await seedApplication(RECRUITER, name, vacancyId);
   await advance(RECRUITER, seeded.applicationId, 'SUBMITTED_TO_TL');
   await place(seeded.applicationId, stage);
   return name;
@@ -162,6 +181,36 @@ test.describe('Head Recruiter at the Team Lead interview [PIPE-05, PIPE-06]', ()
       '314',
     );
 
+    const clickCopy = (outcome: 'copied' | 'copyFailed') => async () => {
+      if (outcome === 'copyFailed')
+        await page.evaluate(() =>
+          Object.defineProperty(navigator.clipboard, 'writeText', {
+            configurable: true,
+            value: () => Promise.reject(new Error('denied')),
+          }),
+        );
+      await notice(page)
+        .getByRole('button', { name: copy.cancellation.copy })
+        .click();
+      await expect(notice(page).getByRole('status')).toHaveText(
+        copy.cancellation[outcome],
+      );
+    };
+    for (const [state, outcome] of [
+      ['cancellation-copied', 'copied'],
+      ['cancellation-copy-failed', 'copyFailed'],
+    ] as const)
+      await capture(
+        page,
+        info,
+        'head-recruiter',
+        state,
+        seeded!,
+        clickCopy(outcome),
+        undefined,
+        '314',
+      );
+
     const blocked = await blockChunksContaining(
       page,
       'applications.pipeline.cancellation',
@@ -191,6 +240,51 @@ test.describe('Head Recruiter at the Team Lead interview [PIPE-05, PIPE-06]', ()
     await openCard(page, seeded!, name);
     await openMoveBack(page, stages.TL_INTERVIEW)();
     await expect(dialogOf(page)).toContainText(copy.moveBack.consequenceResult);
+  });
+
+  test('explains why a closed vacancy blocks the move back', async ({
+    page,
+  }, info) => {
+    fixture = await addTeamFixture({
+      title: 'Медіабаєр — скасована',
+      status: 'OPEN',
+      teamLead: 'vasyl.tl@demo',
+      recruiters: [RECRUITER],
+    });
+    const name = await seedAt(
+      info,
+      'закрита вакансія',
+      'TL_INTERVIEW',
+      fixture.id,
+    );
+    await withOwner(
+      (sql) => sql`
+        update app.vacancy
+        set status = 'CANCELLED', closed_at = '2026-11-13T09:00:00Z',
+          cancelled_at = '2026-11-13T09:00:00Z'
+        where id = ${fixture!.id}`,
+    );
+    await freezeGalleryClock(page, { wallClock: true });
+    await openCard(page, seeded!, name);
+    const back = button(page, moveBackTo(stages.SUBMITTED_TO_TL));
+    await expect(back).toHaveAttribute('aria-disabled', 'true');
+    await expect(
+      page.getByText(copy.error.moveBackClosed).first(),
+    ).toBeAttached();
+    await checkAccessibility(page, info);
+    await capture(
+      page,
+      info,
+      'head-recruiter',
+      'move-back-closed-vacancy',
+      seeded!,
+      async () => {
+        await expect(back).toBeVisible();
+        if (viewportOf(info) === 'desktop') await back.hover();
+      },
+      { keepFocus: viewportOf(info) === 'desktop', deviceViewport: true },
+      '314',
+    );
   });
 });
 
@@ -241,6 +335,66 @@ test.describe('HR at the polygraph [PIPE-05]', () => {
       .click();
     await expect(toast(page, close.rejected)).toBeVisible();
     await expect(dialogOf(page)).toHaveCount(0);
+    await expect(notice(page)).toHaveCount(0);
+  });
+});
+
+test.describe('Head HR at the polygraph [PIPE-06]', () => {
+  test.use({ storageState: sessionFile('head.hr@demo') });
+
+  test('is warned about the lost access and lands on the candidates', async ({
+    page,
+  }, info) => {
+    const name = await seedAt(info, 'назад від Head HR', 'POLYGRAPH');
+    await freezeGalleryClock(page, { wallClock: true });
+    await capture(
+      page,
+      info,
+      'head-hr',
+      'move-back-polygraph-dialog',
+      seeded!,
+      openMoveBack(page, stages.TL_INTERVIEW),
+      { deviceViewport: true },
+      '314',
+    );
+    await openCard(page, seeded!, name);
+    await openMoveBack(page, stages.TL_INTERVIEW)();
+    const dialog = dialogOf(page);
+    await expect(dialog).toContainText(copy.moveBack.consequenceAccess);
+    await checkAccessibility(page, info);
+    await dialog.getByRole('textbox').fill('Потрібна повторна співбесіда');
+    await dialog
+      .getByRole('button', { name: moveBackTo(stages.TL_INTERVIEW) })
+      .click();
+    await expect(page).toHaveURL(/\/candidates$/);
+  });
+});
+
+test.describe('sourcer of an application of another recruiter [PIPE-05]', () => {
+  test.use({ storageState: sessionFile(SOURCER) });
+
+  test('keeps the card when the cancellation text is refused', async ({
+    page,
+  }, info) => {
+    const name = candidateName(info, 'картка сорсера');
+    seeded = await seedApplication(RECRUITER, name);
+    await advance(RECRUITER, seeded.applicationId, 'SUBMITTED_TO_TL');
+    await withOwner(
+      (sql) => sql`
+        update app.application
+        set sourcer_id = (select id from app.app_user where email = ${SOURCER})
+        where id = ${seeded!.applicationId}`,
+    );
+    const refused = page.waitForResponse((response) =>
+      response.url().endsWith('/cancellation-text'),
+    );
+    await openCard(page, seeded, name);
+    expect((await refused).status()).toBe(403);
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(status(page)).toContainText(
+      copy.status.pending.split(':')[0]!,
+    );
     await expect(notice(page)).toHaveCount(0);
   });
 });

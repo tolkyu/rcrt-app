@@ -2714,9 +2714,36 @@ const groups3 = [
         heading: 'Текст про скасування співбесіди',
       },
       {
+        file: '314-head-recruiter-candidate-cancellation-copied',
+        dir: 'phase-3',
+        heading: 'Текст скопійовано',
+      },
+      {
+        file: '314-head-recruiter-candidate-cancellation-copy-failed',
+        dir: 'phase-3',
+        heading: 'Текст не вдалося скопіювати',
+      },
+      {
         file: '314-head-recruiter-candidate-move-back-polygraph-dialog',
         dir: 'phase-3',
         heading: 'Повернення з поліграфа',
+      },
+      {
+        file: '314-head-recruiter-candidate-move-back-closed-vacancy',
+        dir: 'phase-3',
+        heading: 'Повернення недоступне: вакансію закрито',
+      },
+    ],
+  },
+  {
+    screen: 'Картка кандидата: повернення з поліграфа для Head HR',
+    role: 'Керівник HR',
+    roles: ['Керівник HR'],
+    states: [
+      {
+        file: '314-head-hr-candidate-move-back-polygraph-dialog',
+        dir: 'phase-3',
+        heading: 'Попередження про втрату доступу',
       },
     ],
   },

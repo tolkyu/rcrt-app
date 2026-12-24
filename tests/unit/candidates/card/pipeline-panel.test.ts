@@ -663,3 +663,23 @@ describe('Team Lead interview [PIPE-08]', () => {
     expect(button.getAttribute('aria-disabled')).toBe('true');
   });
 });
+
+describe('cancellation text by stage [PIPE-05, UX 1.5]', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(['NEW', 'IN_WORK', 'SUBMITTED_TO_TL', 'REJECTED', 'WITHDRAWN'])(
+    'shows the ready text at %s',
+    async (stage) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => Response.json({ text: 'Співбесіду скасовано.' })),
+      );
+      mount(application({ stage, reachedStage: stage }), false, false, [
+        grant('application.interview.manage', 'OWN'),
+      ]);
+      expect(
+        await screen.findByRole('heading', { name: copy.cancellation.title }),
+      ).toBeTruthy();
+    },
+  );
+});
