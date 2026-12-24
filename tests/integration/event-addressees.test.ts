@@ -202,6 +202,13 @@ const withdraw = async (email: string) =>
     { expectedVersion: await version() },
     randomUUID(),
   );
+const moveBack = async (email: string) =>
+  moveApplicationBack(
+    as(email),
+    applicationId,
+    { expectedVersion: await version(), comment: 'Повторний скринінг' },
+    randomUUID(),
+  );
 const deactivate = (email: string) =>
   temporary.admin`update app.app_user set is_active = false, deactivated_at = ${now},
     deactivated_by = ${idOf(ADMIN)} where id = ${idOf(email)}`;
@@ -322,15 +329,31 @@ describe('addressees of part 3.1 events [D93, D177]', () => {
     expect(await addressedBy('application.stage_changed')).toEqual(ids(OWNER));
   });
 
-  it('a move back has no addressees', async () => {
-    await moveApplicationBack(
-      as(HEAD),
-      applicationId,
-      { expectedVersion: await version(), comment: 'Повторний скринінг' },
-      randomUUID(),
-    );
+  it('a move back before the polygraph has no addressees', async () => {
+    await moveBack(HEAD);
     expect(await addressedBy('application.stage_changed')).toBeUndefined();
   });
+
+  it.each([
+    ['a rejection by HR', () => reject('hr@demo'), ids(OWNER, LEAD)],
+    [
+      'a move back by the Head Recruiter',
+      () => moveBack(HEAD),
+      ids(OWNER, LEAD),
+    ],
+    ['a withdrawal by the owner', () => withdraw(OWNER), ids(LEAD)],
+  ])(
+    '%s at the polygraph is for the owner and the Team Lead',
+    async (_name, act, expected) => {
+      await temporary.admin`update app.application set stage = 'POLYGRAPH',
+        max_stage_reached = 5, tl_decision = 'ACCEPTED', tl_decided_at = ${now},
+        tl_decided_by = ${idOf(LEAD)}, tl_decided_for = ${idOf(LEAD)}
+        where id = ${applicationId}`;
+      await recount();
+      await act();
+      expect(await addressedBy('application.stage_changed')).toEqual(expected);
+    },
+  );
 
   it('a new Team Lead is told once, on the vacancy event', async () => {
     await place('IN_WORK');
@@ -515,6 +538,17 @@ describe('addressees stay on the server [D93]', () => {
         type: 'application.tl_accepted',
         payload: { onBehalf: true, recipientUserIds },
       });
+      await appendEvent(tx, ctx, {
+        ...onApplication,
+        type: 'application.stage_changed',
+        payload: {
+          from: 'SUBMITTED_TO_TL',
+          to: 'REJECTED',
+          via: 'TL_DECLINE',
+          teamLeadId: hidden,
+          recipientUserIds,
+        },
+      });
       for (const type of [
         'application.handed_over',
         'application.handover_revoked',
@@ -568,5 +602,6 @@ describe('addressees stay on the server [D93]', () => {
     );
     expect(text).not.toContain(hidden);
     expect(text).not.toContain('recipientUserIds');
+    expect(text).not.toContain('teamLeadId":"' + hidden);
   });
 });
