@@ -3,6 +3,7 @@ import {
   CalendarDays,
   House,
   Settings,
+  UserPlus,
   UserRound,
   UsersRound,
   type LucideIcon,
@@ -10,7 +11,13 @@ import {
 import type { PermissionCode } from '@/server/authz/permissions';
 
 export type NavItemId =
-  'home' | 'vacancies' | 'candidates' | 'calendar' | 'profile' | 'settings';
+  | 'home'
+  | 'vacancies'
+  | 'candidates'
+  | 'calendar'
+  | 'invitations'
+  | 'profile'
+  | 'settings';
 
 export interface NavItem {
   readonly id: NavItemId;
@@ -19,6 +26,7 @@ export interface NavItem {
   readonly zone: 'main' | 'footer';
   readonly mobile: 'bar' | 'more';
   readonly anyOf: readonly PermissionCode[] | null;
+  readonly unless?: PermissionCode;
   readonly landingRank?: number;
   readonly landing?: false;
 }
@@ -90,6 +98,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     landing: false,
   },
   {
+    id: 'invitations',
+    href: '/invitations',
+    icon: UserPlus,
+    zone: 'main',
+    mobile: 'more',
+    anyOf: ['user.invite.recruiter', 'user.invite.hr'],
+    unless: 'settings.users.manage',
+    landing: false,
+  },
+  {
     id: 'profile',
     href: '/profile',
     icon: UserRound,
@@ -114,8 +132,9 @@ export function visibleNavItems(
 ): NavItem[] {
   return items.filter(
     (item) =>
-      item.anyOf === null ||
-      item.anyOf.some((permission) => permissions.has(permission)),
+      !(item.unless && permissions.has(item.unless)) &&
+      (item.anyOf === null ||
+        item.anyOf.some((permission) => permissions.has(permission))),
   );
 }
 

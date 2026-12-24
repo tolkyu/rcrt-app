@@ -3,7 +3,10 @@
     "operation": "listUsers",
     "name": "Finance cannot probe query validation",
     "as": "finance",
-    "query": { "limit": "invalid", "unknown": "1" },
+    "query": {
+      "limit": "invalid",
+      "unknown": "1"
+    },
     "status": 404,
     "code": "NOT_FOUND"
   },
@@ -11,7 +14,9 @@
     "operation": "updateUserRoles",
     "name": "Head Recruiter cannot probe path or JSON validation",
     "as": "head_recruiter_gambling",
-    "params": { "userId": "not-a-uuid" },
+    "params": {
+      "userId": "not-a-uuid"
+    },
     "body": "{invalid-json",
     "status": 404,
     "code": "NOT_FOUND"
@@ -1869,6 +1874,255 @@
     },
     "status": 403,
     "code": "CSRF_FORBIDDEN"
+  },
+  {
+    "operation": "listOwnInvites",
+    "name": "Head without the right",
+    "as": "head_recruiter_gambling",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listOwnInvites",
+    "name": "Recruiter is out of scope",
+    "as": "recruiter_crypto",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listOwnInvites",
+    "name": "Finance is out of scope",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listOwnInvites",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "listOwnInvites",
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "listOwnInvites",
+    "name": "Admin sends no delegated invitations",
+    "as": "admin",
+    "status": 200
+  },
+  {
+    "operation": "listOwnInvites",
+    "name": "limit over the maximum",
+    "as": "admin",
+    "query": {
+      "limit": "51"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "query.limit",
+        "code": "too_big"
+      }
+    ]
+  },
+  {
+    "operation": "setUserInviteRight",
+    "name": "Head cannot switch it on",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "userId": "{{head_recruiter_id}}"
+    },
+    "body": {
+      "enabled": true,
+      "expectedVersion": 1
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "setUserInviteRight",
+    "name": "Recruiter is out of scope",
+    "as": "recruiter_crypto",
+    "params": {
+      "userId": "{{head_recruiter_id}}"
+    },
+    "body": {
+      "enabled": true,
+      "expectedVersion": 1
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "setUserInviteRight",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "params": {
+      "userId": "{{head_recruiter_id}}"
+    },
+    "body": {
+      "enabled": true,
+      "expectedVersion": 1
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "setUserInviteRight",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "userId": "{{head_recruiter_id}}"
+    },
+    "body": {
+      "enabled": true,
+      "expectedVersion": 1
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "setUserInviteRight",
+    "name": "missing X-CSRF-Protection",
+    "as": "admin",
+    "params": {
+      "userId": "{{head_recruiter_id}}"
+    },
+    "headers": {
+      "X-CSRF-Protection": null
+    },
+    "body": {
+      "enabled": true,
+      "expectedVersion": 1
+    },
+    "status": 403,
+    "code": "CSRF_FORBIDDEN"
+  },
+  {
+    "operation": "setUserInviteRight",
+    "name": "unknown user",
+    "as": "admin",
+    "params": {
+      "userId": "00000000-0000-4000-8000-000000000000"
+    },
+    "body": {
+      "enabled": true,
+      "expectedVersion": 1
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "setUserInviteRight",
+    "name": "Team Lead has no head role",
+    "as": "admin",
+    "params": {
+      "userId": "{{vasyl_id}}"
+    },
+    "body": "{\"enabled\":true,\"expectedVersion\":{{vasyl_version}}}",
+    "status": 409,
+    "code": "INVITE_RIGHT_NOT_ELIGIBLE"
+  },
+  {
+    "operation": "getUser",
+    "name": "Head card with the invite right block",
+    "as": "admin",
+    "params": {
+      "userId": "{{head_recruiter_id}}"
+    },
+    "status": 200,
+    "script": "invite-head-card"
+  },
+  {
+    "operation": "setUserInviteRight",
+    "name": "Admin switches it on",
+    "as": "admin",
+    "params": {
+      "userId": "{{head_recruiter_id}}"
+    },
+    "body": "{\"enabled\":true,\"expectedVersion\":{{invite_head_version}}}",
+    "status": 200,
+    "script": "invite-right-on"
+  },
+  {
+    "operation": "listOwnInvites",
+    "name": "Head with the right",
+    "as": "head_recruiter_gambling",
+    "status": 200
+  },
+  {
+    "operation": "createInvite",
+    "name": "Head with the right cannot invite an Admin",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "email": "delegated.invitee@example.test",
+      "fullName": "Нова Людина",
+      "roles": [
+        {
+          "role": "ADMIN",
+          "verticalId": "{{gambling_id}}"
+        }
+      ]
+    },
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "resendUserInvite",
+    "name": "Head with the right and a foreign user",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "userId": "{{vasyl_id}}"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "revokeUserInvite",
+    "name": "Head with the right and a foreign user",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "userId": "{{vasyl_id}}"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "reinviteUser",
+    "name": "Head with the right and a foreign user",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "userId": "{{vasyl_id}}"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "setUserInviteRight",
+    "name": "Admin switches it off",
+    "as": "admin",
+    "params": {
+      "userId": "{{head_recruiter_id}}"
+    },
+    "body": "{\"enabled\":false,\"expectedVersion\":{{invite_on_version}}}",
+    "status": 200
+  },
+  {
+    "operation": "listOwnInvites",
+    "name": "Head after the switch-off",
+    "as": "head_recruiter_gambling",
+    "status": 404,
+    "code": "NOT_FOUND"
   },
   {
     "operation": "getUser",

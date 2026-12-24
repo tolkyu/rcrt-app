@@ -50,14 +50,21 @@ export function magicLinkEmail(to: string, url: string): EmailMessage {
 
 export function inviteEmail(
   to: string,
-  input: { fullName: string; url: string; expiresAt: Date },
+  input: {
+    fullName: string;
+    url: string;
+    expiresAt: Date;
+    inviterName?: string | undefined;
+  },
 ): EmailMessage {
   return layout(
     to,
     t('invite.subject'),
     [
       t('invite.greeting', { name: input.fullName }),
-      t('invite.intro'),
+      input.inviterName
+        ? t('invite.introDelegated', { inviterName: input.inviterName })
+        : t('invite.intro'),
       t('invite.expiry', { expiresAt: input.expiresAt }),
     ],
     { label: t('invite.action'), url: input.url },

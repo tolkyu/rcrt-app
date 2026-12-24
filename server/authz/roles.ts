@@ -91,6 +91,7 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
     'statistics.bonus.read',
     'statistics.export',
     'user.directory.read',
+    'user.invite.recruiter',
     'vertical.read',
   ),
   RECRUITER: [
@@ -156,6 +157,7 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
       'statistics.hr.read',
       'statistics.export',
       'user.directory.read',
+      'user.invite.hr',
       'vertical.read',
       'position.read',
     ),

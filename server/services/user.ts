@@ -14,6 +14,7 @@ import {
   type UserPage,
 } from '../../lib/schemas/user';
 import { hasAnyGrant, requirePermission } from '../authz/can';
+import { invitePairs } from '../authz/invite-scope';
 import { GLOBAL_ROLES } from '../authz/roles';
 import type { BuiltinRole } from '../authz/types';
 import type { RequestContext } from '../context/request-context';
@@ -25,6 +26,7 @@ import {
   listUserEvents,
   listUsers,
   userExists,
+  type UserDetailRow,
   type UserListRow,
 } from '../repositories/user';
 import { userEventView } from './user-timeline';
@@ -37,7 +39,6 @@ const asList = <T>(value: T | T[] | undefined): T[] | undefined =>
 const requiresMfa = (roles: readonly { role: string }[]) =>
   roles.some((r) => GLOBAL_ROLES.has(r.role as BuiltinRole));
 
-/** 2FA column (wireframe §1.1): only activated users have a meaningful state; ADMIN/FINANCE without a factor is flagged. */
 function mfaOf(
   row: Pick<UserListRow, 'status' | 'mfaLockedUntil' | 'factors' | 'roles'>,
   now: Date,
@@ -83,7 +84,6 @@ function toItem(row: UserListRow, now: Date): UserListItem {
   };
 }
 
-/** «Користувачі та ролі» (STORY-ROLE-05-4): Admin only (aal2); active users first, ПІБ in Ukrainian order. */
 export async function listUserPage(
   ctx: RequestContext,
   input: UserListQuery,
@@ -111,8 +111,29 @@ export async function listUserPage(
   };
 }
 
+function inviteRightOf(row: UserDetailRow): UserDetail['inviteRight'] {
+  if (row.status === 'DEACTIVATED') return null;
+  const names = new Map(
+    row.roles.map((r) => [r.verticalId, r.verticalName] as const),
+  );
+  const pairs = invitePairs(row.roles).map(({ role, verticalId }) => ({
+    role,
+    vertical: { id: verticalId, name: names.get(verticalId) ?? '' },
+    pendingCount: row.delegatedPending.filter((sent) =>
+      sent.some((s) => s.role === role && s.verticalId === verticalId),
+    ).length,
+  }));
+  return pairs.length
+    ? {
+        enabled: row.canInvite,
+        pendingCount: row.delegatedPending.length,
+        pendingRoles: row.delegatedPending,
+        pairs,
+      }
+    : null;
+}
+
 const INVITE_STATUSES = new Set(['INVITED', 'INVITE_EXPIRED', 'REVOKED']);
-/** «Картка користувача» (STORY-ROLE-05-4 AC2): Admin only (aal2); unknown or malformed id → 404. */
 export async function getUserDetail(
   ctx: RequestContext,
   rawUserId: string,
@@ -160,13 +181,23 @@ export async function getUserDetail(
           }
         : null,
     mfa: mfaOf(row, now),
+    invitedBy:
+      row.invitedById &&
+      row.invitedByName !== null &&
+      row.invitedByActive !== null
+        ? {
+            id: row.invitedById,
+            fullName: row.invitedByName,
+            isActive: row.invitedByActive,
+          }
+        : null,
+    inviteRight: inviteRightOf(row),
     mfaRequired: requiresMfa(row.roles),
     lastActiveAdmin: row.lastActiveAdmin,
     version: row.version,
   };
 }
 
-/** «Історія» tab (HIST-03): the user's own events, newest first, allowlisted summaries only — no IP/UA, no PII. */
 export async function listUserEventPage(
   ctx: RequestContext,
   rawUserId: string,

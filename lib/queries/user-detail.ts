@@ -147,6 +147,20 @@ export const userActivationRequests = {
     }),
 };
 
+export const userInviteRightRequest = (
+  id: string,
+  enabled: boolean,
+  expectedVersion: number,
+) =>
+  apiRequest(`/users/${id}/invite-right`, {
+    method: 'PUT',
+    body: { enabled, expectedVersion },
+    schema: async () => (await userSchemas()).inviteRightUpdatedSchema,
+  });
+
+export const userInviteRightMutationKey = (id: string) =>
+  [...userCardMutationKey(id), 'invite-right'] as const;
+
 export const userInviteMutationKey = (id: string) =>
   [...userCardMutationKey(id), 'invite'] as const;
 

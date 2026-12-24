@@ -164,6 +164,31 @@ describe('My tasks block [STORY-UI-01-3, D196]', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
+  it('keeps rendering with the interview kinds: title and link, no date and no buttons', async () => {
+    serve([
+      { ...base(1), kind: 'SCHEDULE_INTERVIEW' },
+      { ...base(2), kind: 'ENTER_RESULT', overdue: true },
+      { ...base(3), kind: 'REAPPOINT', noShowBy: 'TL' },
+      {
+        ...base(4),
+        kind: 'RESULT_RECORDED',
+        outcome: 'REJECT',
+        actorName: 'Ірина Мельник',
+      },
+    ]);
+    show();
+    const rows = await screen.findAllByRole('listitem');
+    const text = rows.map((row) => row.textContent ?? '');
+    expect(text[0]).toContain(t.kind.SCHEDULE_INTERVIEW);
+    expect(text[1]).toContain(t.kind.ENTER_RESULT);
+    expect(text[2]).toContain(t.kind.REAPPOINT);
+    expect(text[3]).toContain(t.kind.RESULT_RECORDED);
+    expect(text[3]).toContain('Не пройдено · Ірина Мельник');
+    for (const row of text) expect(row).not.toMatch(/\d{2}\.\d{2}\.\d{4}/);
+    expect(screen.getAllByRole('link')).toHaveLength(4);
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
+
   it('shows no date for a handover without a screening time', async () => {
     serve([{ ...base(1), at: null, kind: 'HAND_OVER', meetMissing: true }]);
     show();

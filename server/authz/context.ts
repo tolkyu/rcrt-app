@@ -1,3 +1,5 @@
+import { excludesInviting } from '../../lib/invite-rules';
+import { isInvitePermission } from './invite-scope';
 import { PERMISSIONS, type PermissionCode } from './permissions';
 import { BUILTIN_ROLES, GLOBAL_ROLES, type Grant } from './roles';
 import {
@@ -11,21 +13,17 @@ import {
 
 export type AuthAssurance = 'aal1' | 'aal2';
 
-/** Grants with the same permission and scope are merged across assignments; different scopes never are (DG-10). */
 export interface ResolvedGrant {
   readonly scope: Scope;
   readonly verticalIds: readonly VerticalId[] | 'ALL';
 }
 
-/** Decisions use grants only; raw role assignments are deliberately absent (SEC-CORE-08). */
 export interface AuthContext {
   readonly userId: UserId;
   readonly grants: ReadonlyMap<PermissionCode, readonly ResolvedGrant[]>;
   readonly aal: AuthAssurance;
-  /** Some grants are withheld until the session reaches aal2 (owner 2026-10-31, SEC-CORE-09). */
   readonly mfaRequired: boolean;
   readonly mfaWithheld: ReadonlySet<PermissionCode>;
-  /** The grants that aal2 would add, per permission and scope: lets the UI offer a step-up instead of hiding the control (D63). */
   readonly mfaWithheldGrants: ReadonlyMap<
     PermissionCode,
     readonly ResolvedGrant[]
@@ -37,7 +35,6 @@ export type RoleDefinitions = Readonly<
   Partial<Record<RoleCode, readonly Grant[]>>
 >;
 
-/** Assignment as stored; the role code is validated here rather than trusted. */
 export interface StoredAssignment {
   readonly role: string;
   readonly verticalId: string | null;
@@ -48,7 +45,6 @@ const scopeKey = (permission: PermissionCode, scope: Scope) =>
     ? `${permission}|${scope.kind}|${scope.stage}`
     : `${permission}|${scope.kind}`;
 
-/** Any global grant and every MFA-flagged permission need aal2, whichever role produced it. */
 const needsAal2 = (permission: PermissionCode, scope: Scope) =>
   scope.kind === 'GLOBAL' || PERMISSIONS[permission].mfa;
 
@@ -82,6 +78,7 @@ export function buildAuthContext(
     readonly roles: readonly StoredAssignment[];
     readonly aal: AuthAssurance;
     readonly timezone: string;
+    readonly canInvite?: boolean;
   },
   definitions: RoleDefinitions = BUILTIN_ROLES,
 ): AuthContext {
@@ -89,11 +86,11 @@ export function buildAuthContext(
   const withheldDrafts = new Map<string, Draft>();
   const withheld = new Set<PermissionCode>();
   let mfaRequired = false;
+  const canInvite = input.canInvite && !excludesInviting(input.roles);
 
   for (const assignment of input.roles) {
     const { role } = assignment;
     if (!isRoleCode(role) || !Object.hasOwn(definitions, role)) continue;
-    // Only ADMIN and FINANCE may be global (D40); a global custom role is ignored (SEC-CORE-09).
     if (isGlobalRole(role) !== (assignment.verticalId === null)) continue;
     const verticalId = assignment.verticalId as VerticalId | null;
     for (const { permission, scope } of definitions[role] ?? []) {
@@ -101,6 +98,7 @@ export function buildAuthContext(
       if (!legal.includes(scope.kind)) continue;
       const global = scope.kind === 'GLOBAL';
       if (global !== (verticalId === null)) continue;
+      if (!global && !canInvite && isInvitePermission(permission)) continue;
       const held = needsAal2(permission, scope) && input.aal !== 'aal2';
       if (held) {
         mfaRequired = true;
@@ -134,7 +132,6 @@ export function buildAuthContext(
   };
 }
 
-/** Whether this user must use TOTP: some grant they hold or are denied needs aal2 (permission-based, SEC-CORE-09). */
 export function requiresMfa(ctx: AuthContext): boolean {
   if (ctx.mfaWithheld.size > 0) return true;
   for (const [permission, grants] of ctx.grants) {

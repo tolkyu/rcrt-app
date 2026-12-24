@@ -1,0 +1,1 @@
+CREATE INDEX "interview_result_recorded_for_idx" ON "app"."interview" USING btree ("result_recorded_for","completed_at") WHERE "app"."interview"."result_recorded_by" <> "app"."interview"."result_recorded_for";

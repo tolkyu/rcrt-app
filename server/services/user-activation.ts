@@ -34,6 +34,7 @@ import {
 import type { AuthDependencies } from './auth/deps';
 import { roleSetIsValid } from './auth/invite';
 import { revokeUserSessions } from './auth/session';
+import { applyInviteRightLoss } from './invite-right-loss';
 import { removeTeamLeadPriorities } from './team-lead-priority';
 
 async function setBanned(
@@ -80,6 +81,12 @@ export async function deactivateUser(
     const write = { ...ctx, db: tx };
     await revokeUserSessions(write, user, 'DEACTIVATED');
     await revokePendingInvites(tx, userId, ctx.auth.userId, now);
+    await applyInviteRightLoss(write, {
+      userId,
+      rightOn: user.inviteRightGrantedAt !== null,
+      rolesAfter: roles,
+      active: false,
+    });
     const version = user.isActive
       ? await setUserActive(tx, userId, false, ctx.auth.userId, now)
       : user.version;
@@ -167,6 +174,12 @@ export async function reactivateUser(
         payload: role,
       });
     await removeTeamLeadPriorities(write, userId, removed);
+    await applyInviteRightLoss(write, {
+      userId,
+      rightOn: user.inviteRightGrantedAt !== null,
+      rolesAfter: roles,
+      active: false,
+    });
     await appendEvent(tx, write, {
       type: 'user.reactivated',
       subjectType: USER_SUBJECT,

@@ -137,6 +137,8 @@ export const PERMISSIONS = {
   'audit.read': read(['settings'], [G], MFA),
 
   'user.directory.read': read(['user'], [G, V]),
+  'user.invite.recruiter': write(['vertical'], [G, V]),
+  'user.invite.hr': write(['vertical'], [G, V]),
   'vertical.read': read(['vertical'], [G, V]),
 } as const satisfies Record<string, PermissionDefinition>;
 
