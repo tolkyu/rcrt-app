@@ -3152,6 +3152,30 @@ const groups3 = [
       },
     ],
   },
+  ...[
+    ['recruiter', 'Рекрутер'],
+    ['team-lead', 'Тімлід'],
+    ['hr', 'HR'],
+  ].map(([role, title]) => ({
+    screen: 'Календар',
+    role: title,
+    roles: [title],
+    states: [
+      ['list', 'Список'],
+      ['panel', 'Деталі події зі списку'],
+      ['filtered-empty', 'За фільтром подій немає'],
+      ['truncated', 'Показано перші 500 подій'],
+      ['filters', 'Фільтри на телефоні', ['mobile-light', 'mobile-dark']],
+      ['row-actions', 'Дії з подією', ['mobile-light', 'mobile-dark']],
+      ['empty', 'Подій немає'],
+      ['error', 'Не вдалося завантажити'],
+    ].map(([state, heading, variants]) => ({
+      file: `313-${role}-calendar-${state}`,
+      dir: 'phase-3',
+      heading,
+      variants,
+    })),
+  })),
 ];
 
 const listed = {

@@ -1,5 +1,6 @@
 import {
   BriefcaseBusiness,
+  CalendarDays,
   House,
   Settings,
   UserRound,
@@ -9,7 +10,7 @@ import {
 import type { PermissionCode } from '@/server/authz/permissions';
 
 export type NavItemId =
-  'home' | 'vacancies' | 'candidates' | 'profile' | 'settings';
+  'home' | 'vacancies' | 'candidates' | 'calendar' | 'profile' | 'settings';
 
 export interface NavItem {
   readonly id: NavItemId;
@@ -78,6 +79,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     zone: 'main',
     mobile: 'bar',
     anyOf: ['candidate.read'],
+  },
+  {
+    id: 'calendar',
+    href: '/calendar',
+    icon: CalendarDays,
+    zone: 'main',
+    mobile: 'bar',
+    anyOf: ['application.read'],
+    landing: false,
   },
   {
     id: 'profile',

@@ -108,6 +108,7 @@
     "home": "Головна",
     "vacancies": "Вакансії",
     "candidates": "Кандидати",
+    "calendar": "Календар",
     "profile": "Профіль",
     "settings": "Налаштування"
   },
@@ -2042,6 +2043,56 @@
     "counterLimit": "Символів: {count} із {max}, ліміт досягнуто",
     "errorSummary": "{count, plural, one {Виправте # поле} few {Виправте # поля} many {Виправте # полів} other {Виправте # поля}}",
     "errorSummaryMore": "і ще {count}"
+  },
+  "calendar": {
+    "metaTitle": "Календар",
+    "title": "Календар",
+    "today": "Сьогодні",
+    "previous": "Попередній період",
+    "next": "Наступний період",
+    "week": "Тиждень",
+    "filtersButton": "Фільтри",
+    "filtersButtonCount": "Фільтри ({count})",
+    "apply": "Застосувати",
+    "reset": "Скинути фільтри",
+    "type": "Тип події",
+    "allTypes": "Усі типи",
+    "vertical": "Вертикаль",
+    "allVerticals": "Усі мої вертикалі",
+    "participant": "Учасник",
+    "allParticipants": "Усі учасники",
+    "kind": {
+      "SCREENING": "Скринінг",
+      "TL_INTERVIEW": "Співбесіда"
+    },
+    "kindFull": {
+      "SCREENING": "Скринінг",
+      "TL_INTERVIEW": "Співбесіда з тімлідом"
+    },
+    "state": {
+      "completed": "Завершено",
+      "noShowCandidate": "Кандидат не зʼявився",
+      "noShowLead": "Тімлід не зʼявився",
+      "pending": "Очікує перенесення"
+    },
+    "emptyWeek": "На цей тиждень подій немає",
+    "emptyDay": "На цей день подій немає",
+    "emptyFiltered": "Подій за цим фільтром немає.",
+    "truncated": "Показано перші 500 подій. Оберіть коротший період.",
+    "rowActions": "Дії: {name}",
+    "downloadFailed": "Не вдалося завантажити файл",
+    "panel": {
+      "title": "Деталі події",
+      "candidate": "Кандидат",
+      "vacancy": "Вакансія",
+      "participants": "Учасники",
+      "organiser": "Організатор",
+      "summary": "Підсумок для тімліда",
+      "place": "Google Meet",
+      "join": "Приєднатися",
+      "addToCalendar": "Додати в календар",
+      "openCard": "Відкрити картку"
+    }
   },
   "candidates": {
     "close": {
