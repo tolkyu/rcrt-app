@@ -4,6 +4,7 @@ import {
   PRIVATE_NOTE_MAX_PER_AUTHOR,
 } from '../comment-options';
 import { multilineReason } from './reason';
+import { uuid } from './uuid';
 import { expectedVersion } from './vacancy';
 
 const body = multilineReason(PRIVATE_NOTE_BODY_MAX);
@@ -15,6 +16,8 @@ export const updatePrivateNoteSchema = z
   .object({ expectedVersion, body })
   .strict();
 export type UpdatePrivateNoteInput = z.output<typeof updatePrivateNoteSchema>;
+
+export const privateNoteIdParamsSchema = z.object({ noteId: uuid }).strict();
 
 export const privateNoteSchema = z
   .object({

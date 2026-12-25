@@ -4,11 +4,14 @@ import { candidateReadWhere } from './candidate-scope';
 import type { AuthContext } from './context';
 
 export function privateNoteScopes(ctx: AuthContext) {
+  const own = eq(privateNote.authorId, ctx.userId);
   return {
     candidate: candidateReadWhere(ctx),
+    own: and(own, isNull(privateNote.purgedAt))!,
     note: and(
-      eq(privateNote.authorId, ctx.userId),
+      own,
       isNull(privateNote.deletedAt),
+      isNull(privateNote.purgedAt),
     )!,
   };
 }
