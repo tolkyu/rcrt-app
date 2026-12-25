@@ -27,6 +27,7 @@ const application = (offer: 'SUGGEST' | 'PICK' | 'PICK_HEAD') =>
     version: 4,
     canReject: false,
     canWithdraw: false,
+    canReactivate: false,
     canManageInterview: false,
     subState: null,
     meetLinkStored: true,

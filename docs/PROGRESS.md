@@ -1,5 +1,11 @@
 # PROGRESS
 
+## Next Team Lead R9 - 2026-12-25
+
+- ROUTE-08, ROUTE-09, D217: resumed after server routing PR #128. Updated the offer fixture for the reactivation field and scoped cleanup of persisted handover offers to committed test fixtures.
+- 124 focused unit tests passed after the main merge. Before the merge, 41 targeted PostgreSQL tests passed on Claude's saved cleanup. OpenAPI and Postman regenerate with no diff.
+- Pending: PostgreSQL rerun on the integrated branch, desktop and mobile routing-offer checks, and captures 356-361.
+
 ## Part 3.2 finished - 2026-12-25
 
 | Role              | What the user can do now                                                                                                                                                                                                                             |
