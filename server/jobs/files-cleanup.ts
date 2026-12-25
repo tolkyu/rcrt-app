@@ -72,7 +72,7 @@ async function cleanFiles(
   let afterId: string | null = null;
   for (;;) {
     if (outOfTime()) return timeBudgetFailure();
-    const batch = await listObjectsToRemove(db, afterId, BATCH);
+    const batch = await listObjectsToRemove(db, createdBefore, afterId, BATCH);
     for (const file of batch) {
       if (outOfTime()) return timeBudgetFailure();
       try {

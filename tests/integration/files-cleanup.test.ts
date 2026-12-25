@@ -50,6 +50,7 @@ async function insertFile(
       mimeType: bucket === 'photo' ? 'image/jpeg' : 'application/pdf',
       sizeBytes: 3n,
       uploadedBy: uploader,
+      createdAt: NOW,
       completedAt: over.status === 'READY' ? NOW : null,
       purgedAt: purged ? NOW : null,
       ...over,
@@ -203,6 +204,20 @@ describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => 
       status: 'REJECTED',
       storageDeletedAt: at,
     });
+    expect(has(rejected)).toBe(false);
+  });
+
+  it('waits for the upload link of a rejected file to expire', async () => {
+    const at = nextDay();
+    const rejected = await insertFile({
+      status: 'REJECTED',
+      createdAt: new Date(at.getTime() - 60_000),
+    });
+    await runFilesCleanup(appDb(), clockAt(at), storage);
+    expect((await rowOf(rejected.id)).storageDeletedAt).toBeNull();
+    const later = nextDay();
+    await runFilesCleanup(appDb(), clockAt(later), storage);
+    expect((await rowOf(rejected.id)).storageDeletedAt).toEqual(later);
     expect(has(rejected)).toBe(false);
   });
 

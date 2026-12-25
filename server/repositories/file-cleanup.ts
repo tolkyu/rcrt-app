@@ -6,7 +6,9 @@ import {
   inArray,
   isNull,
   lt,
+  ne,
   notExists,
+  or,
   sql,
 } from 'drizzle-orm';
 import type { DbExecutor } from '../db';
@@ -95,6 +97,7 @@ export function purgeUnusedResultFiles(
 
 export function listObjectsToRemove(
   db: DbExecutor,
+  createdBefore: Date,
   afterId: string | null,
   limit: number,
 ) {
@@ -108,6 +111,10 @@ export function listObjectsToRemove(
     .where(
       and(
         inArray(fileObject.status, ['PURGED', 'REJECTED']),
+        or(
+          ne(fileObject.status, 'REJECTED'),
+          lt(fileObject.createdAt, createdBefore),
+        ),
         isNull(fileObject.storageDeletedAt),
         afterId ? gt(fileObject.id, afterId) : sql`true`,
       ),
