@@ -4,6 +4,7 @@ import { TASK_ARM_LIMIT, TASK_LIST_CAP } from '../../lib/task-options';
 import { VACANCY_STATUSES } from '../../lib/vacancy-filters';
 import type { ApplicationTaskScopes } from '../authz/task-scope';
 import type { DbExecutor } from '../db';
+import { SCREENING_DATA_EVENT_TYPES } from '../events';
 import {
   appUser,
   application,
@@ -76,7 +77,7 @@ interface Arm {
 
 const nullText = sql`null::text`;
 const SUMMARY_LIMIT = 500;
-export const latestSummary = sql`(select left(${entityEventPii.data}->>'tlSummary', ${SUMMARY_LIMIT}) from ${entityEvent} join ${entityEventPii} on ${entityEventPii.eventId} = ${entityEvent.id} where ${entityEvent.applicationId} = ${application.id} and ${entityEvent.type} = 'interview.completed' order by ${entityEvent.occurredAt} desc, ${entityEvent.id} desc limit 1)`;
+export const latestSummary = sql`(select left(${entityEventPii.data}->>'tlSummary', ${SUMMARY_LIMIT}) from ${entityEvent} join ${entityEventPii} on ${entityEventPii.eventId} = ${entityEvent.id} where ${entityEvent.applicationId} = ${application.id} and ${inArray(entityEvent.type, [...SCREENING_DATA_EVENT_TYPES])} order by ${entityEvent.occurredAt} desc, ${entityEvent.id} desc limit 1)`;
 
 function armSql(scopes: ApplicationTaskScopes, scope: SQL, arm: Arm): SQL {
   const sortAt = arm.sortAt ?? arm.at;

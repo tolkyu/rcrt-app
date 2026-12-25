@@ -14,6 +14,7 @@ const render = (
 describe.each([
   'application.reject.recruiting',
   'application.withdraw',
+  'application.route',
 ] as const)(
   '%s for a Recruiter is owner-only [CAND-03-4, ADR-021 B-5]',
   (permission) => {

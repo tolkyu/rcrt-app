@@ -105,6 +105,7 @@ export const undoApplicationClose = (
         tlRejectedAt: null,
         handoverDueAt: null,
         handoverAt: null,
+        handoverOffer: null,
         ...(declined && locked.closedFromStage === 'SUBMITTED_TO_TL'
           ? { tlDecidedAt: null, tlDecidedBy: null, tlDecidedFor: null }
           : {}),

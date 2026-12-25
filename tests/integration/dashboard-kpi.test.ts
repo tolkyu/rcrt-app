@@ -54,7 +54,8 @@ beforeAll(async () => {
   await db.admin`create table app.twin as
     select a.* from app.application a
     where a.stage = 'TL_INTERVIEW' and a.deleted_at is null order by a.id limit 1`;
-  await db.admin`update app.twin set id = gen_random_uuid(), vacancy_id = o.id, position_id = o.position_id
+  await db.admin`update app.twin set id = gen_random_uuid(), vacancy_id = o.id, position_id = o.position_id,
+      source_type = 'DIRECT', routed_from_application_id = null
     from (
       select v.id, v.position_id from app.vacancy v, app.twin t
       where v.vertical_id = t.vertical_id and v.position_id <> t.position_id and v.deleted_at is null

@@ -8,16 +8,10 @@ import { isEligibleSourcerRow } from '../../repositories/sourcer-eligibility';
 import { isEligibleTeamLeadRow } from '../../repositories/team-lead-eligibility';
 import { listRoleAssignments, lockUsersShared } from '../../repositories/user';
 
-export async function lockAuthors(
-  ctx: RequestContext,
-  tx: DbExecutor,
-  others: readonly string[],
-) {
-  const involved = [...new Set([ctx.auth.userId, ...others])].sort();
+export async function lockParties(tx: DbExecutor, userIds: readonly string[]) {
+  const involved = [...new Set(userIds)].sort();
   const locked = await lockUsersShared(tx, involved);
   const roles = await listRoleAssignments(tx, involved);
-  if (!locked.some((user) => user.id === ctx.auth.userId && user.isActive))
-    throw new ForbiddenError();
   const eligibleIn =
     (isEligibleRow: typeof isEligibleTeamLeadRow) =>
     (userId: string, verticalId: VerticalId) => {
@@ -33,14 +27,32 @@ export async function lockAuthors(
       );
     };
   return {
+    locked,
+    roles,
+    isEligibleTeamLead: eligibleIn(isEligibleTeamLeadRow),
+    isEligibleRecruiter: eligibleIn(isEligibleRecruiterRow),
+    isEligibleSourcer: eligibleIn(isEligibleSourcerRow),
+  };
+}
+
+export async function lockAuthors(
+  ctx: RequestContext,
+  tx: DbExecutor,
+  others: readonly string[],
+) {
+  const { locked, roles, ...eligibility } = await lockParties(tx, [
+    ctx.auth.userId,
+    ...others,
+  ]);
+  if (!locked.some((user) => user.id === ctx.auth.userId && user.isActive))
+    throw new ForbiddenError();
+  return {
     auth: buildAuthContext({
       userId: ctx.auth.userId as UserId,
       roles: roles.filter((role) => role.userId === ctx.auth.userId),
       aal: ctx.auth.aal,
       timezone: ctx.auth.timezone,
     }),
-    isEligibleTeamLead: eligibleIn(isEligibleTeamLeadRow),
-    isEligibleRecruiter: eligibleIn(isEligibleRecruiterRow),
-    isEligibleSourcer: eligibleIn(isEligibleSourcerRow),
+    ...eligibility,
   };
 }

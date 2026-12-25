@@ -159,6 +159,7 @@ Cell = scope → A + D cases, or `403`/`404`/`absent` → D case only. ⚠ = wor
 | 030 | `application.read`                                              | G   | V     | own    | V≥P | V≥P | sub    | 404 |
 | 031 | `application.create`                                            | G   | V     | V      | 403 | 403 | 403    | 404 |
 | 032 | `application.reactivate`                                        | G   | V     | own ⚠  | 403 | 403 | 403    | 404 |
+| 099 | `application.route`                                             | G   | V     | own    | 403 | 403 | 403    | 404 |
 | 033 | `application.move.in_work`                                      | G   | V     | own    | 403 | 403 | 403    | 404 |
 | 034 | `application.move.submitted_to_tl`                              | G   | V     | own    | 403 | 403 | 403    | 404 |
 | 035 | `application.tl_decision`                                       | G   | 403 ⚠ | 403    | 403 | 403 | sub    | 404 |

@@ -184,7 +184,6 @@ describe('migration 0017 reference data and metadata [ADR-021, DG-20, VIS-01]', 
     for (const statement of [
       `update app.application set vertical_id = vertical_id`,
       `update app.application set sourcer_id = sourcer_id`,
-      `update app.application set routed = routed`,
       `update app.application set source_type = source_type`,
       `update app.application set deleted_at = deleted_at`,
       `delete from app.application`,

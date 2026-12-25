@@ -93,6 +93,7 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 | `application.read`                                                                                              | G   | V        | own   | V≥P | V≥P | sub | —   | §2.3                                                                          |
 | `application.create` (add / propose / submit to position)                                                       | G   | V        | V ⁴   | —   | —   | —   | —   | CAND-03, ROUTE-02/08                                                          |
 | `application.reactivate`                                                                                        | G   | V        | own ⚠ | —   | —   | —   | —   | ARCH-01                                                                       |
+| `application.route` (next Team Lead: options and pick)                                                          | G   | V        | own   | —   | —   | —   | —   | ROUTE-08, ADR-026 §7                                                          |
 | `application.move.in_work`                                                                                      | G   | V        | own   | —   | —   | —   | —   | §6.1                                                                          |
 | `application.move.submitted_to_tl`                                                                              | G   | V        | own   | —   | —   | —   | —   | §6.1 ¹³                                                                       |
 | `application.tl_decision` (accept/decline)                                                                      | G   | —        | —     | —   | —   | sub | —   | §6.1 #3                                                                       |
@@ -313,6 +314,7 @@ export type PermissionCode =
   | 'application.read'
   | 'application.create'
   | 'application.reactivate'
+  | 'application.route'
   | 'application.move.in_work'
   | 'application.move.submitted_to_tl'
   | 'application.tl_decision'
