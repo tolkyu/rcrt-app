@@ -12,6 +12,7 @@ import { ValidationError } from '../http/errors';
 import { listOfferedRejectionReasons } from '../repositories/application';
 import type { LockedApplication } from '../repositories/application-transition';
 import { completeTlInterview } from '../repositories/interview';
+import { insertUnassignedAttempt } from '../repositories/polygraph';
 import { loadInterview } from './application-interview-change';
 import { applyTransition } from './application-transition';
 import { teamLeadRejectionColumns } from './application-tl-decision';
@@ -75,8 +76,10 @@ export const passTlInterview = (
     details: ({ locked }) => ({
       onBehalf: isOnBehalf(locked, ctx.auth.userId),
     }),
-    afterWrite: (tx, actor, step) =>
-      recordResult(tx, actor, step, 'PASS', body.feedback),
+    afterWrite: async (tx, actor, step) => {
+      await recordResult(tx, actor, step, 'PASS', body.feedback);
+      await insertUnassignedAttempt(tx, step.locked.id, step.now);
+    },
   });
 
 export const rejectTlInterview = (

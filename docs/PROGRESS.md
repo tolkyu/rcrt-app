@@ -13,6 +13,12 @@
 - Security review passed. The comment list reads one page through its index, 0.4-0.6 ms on the demo data with 400 comments per application.
 - Open: mentions (K3), private notes (N1), history row (H1), screens (V1-V3).
 
+## Part 3.4 A0 database checkpoint — 2026-12-25
+
+- POLY-01..05, ADR-028. Migration 0046 adds attempts, result revisions and saved locations. It creates one unassigned attempt for each current, undeleted application in the polygraph stage. Passing the Team Lead interview creates an attempt in the same transaction.
+- Claude's saved runs on these files show 3,660 integration and 9,558 unit tests passing. The four representative queries on the performance seed took 0.32–2.47 ms and used indexes without scanning all applications or attempts. The resumed review confirmed migration metadata, TypeScript, formatting, lint and 373 targeted unit tests.
+- Merge after the comments migration 0045. The polygraph UI, authorisation, workflow and cancellation on leaving the stage are later slices in ADR-028.
+
 ## Comment scopes K0 - 2026-12-25
 
 - CAND-04, CAND-07, D225-D237: closed-application read scopes, comment and note contracts, and six audit actions. The event-access check now accounts for the scope predicate and seed writer. OpenAPI regenerated with the 57-action filter limit; Postman regenerated without a diff.
