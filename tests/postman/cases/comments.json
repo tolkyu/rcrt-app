@@ -1,0 +1,284 @@
+[
+  {
+    "operation": "listComments",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "listComments",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "Finance has no access",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listComments",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404",
+    "as": "head_recruiter_gambling",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listComments",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "a forged cursor is refused",
+    "as": "head_recruiter_gambling",
+    "status": 400,
+    "query": {
+      "cursor": "forged"
+    },
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "query.cursor",
+        "code": "custom"
+      }
+    ]
+  },
+  {
+    "operation": "createComment",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "headers": {
+      "Idempotency-Key": "newman-create-comment-0001"
+    },
+    "body": {
+      "body": "Перевірка API коментарів"
+    },
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "createComment",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "Finance has no access",
+    "as": "finance",
+    "status": 404,
+    "headers": {
+      "Idempotency-Key": "newman-create-comment-0002"
+    },
+    "body": {
+      "body": "Перевірка API коментарів"
+    },
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createComment",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "another vertical is 404",
+    "as": "recruiter_crypto",
+    "status": 404,
+    "headers": {
+      "Idempotency-Key": "newman-create-comment-0003"
+    },
+    "body": {
+      "body": "Перевірка API коментарів"
+    },
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "createComment",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "an empty text is refused",
+    "as": "head_recruiter_gambling",
+    "status": 400,
+    "headers": {
+      "Idempotency-Key": "newman-create-comment-0004"
+    },
+    "body": {
+      "body": ""
+    },
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "createComment",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "the Head Recruiter comments",
+    "as": "head_recruiter_gambling",
+    "status": 201,
+    "headers": {
+      "Idempotency-Key": "newman-create-comment-0005"
+    },
+    "body": {
+      "body": "Перевірка API коментарів"
+    },
+    "script": "comment-created",
+    "snapshot": "comment_created",
+    "freshRateWindow": true
+  },
+  {
+    "operation": "createComment",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "a replay returns the stored comment",
+    "as": "head_recruiter_gambling",
+    "status": 201,
+    "headers": {
+      "Idempotency-Key": "newman-create-comment-0005"
+    },
+    "body": {
+      "body": "Перевірка API коментарів"
+    },
+    "sameAs": "comment_created"
+  },
+  {
+    "operation": "createComment",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "the key with another text is refused",
+    "as": "head_recruiter_gambling",
+    "status": 409,
+    "headers": {
+      "Idempotency-Key": "newman-create-comment-0005"
+    },
+    "body": {
+      "body": "Інший текст"
+    },
+    "code": "IDEMPOTENCY_KEY_REUSED"
+  },
+  {
+    "operation": "listComments",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "the Head Recruiter reads",
+    "as": "head_recruiter_gambling",
+    "status": 200
+  },
+  {
+    "operation": "updateComment",
+    "params": {
+      "commentId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "body": {
+      "expectedVersion": 1,
+      "body": "ні"
+    },
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "updateComment",
+    "params": {
+      "commentId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown comment is 404",
+    "as": "head_recruiter_gambling",
+    "status": 404,
+    "body": {
+      "expectedVersion": 1,
+      "body": "ні"
+    },
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "updateComment",
+    "params": {
+      "commentId": "{{comment_id}}"
+    },
+    "name": "the author edits",
+    "as": "head_recruiter_gambling",
+    "status": 200,
+    "body": {
+      "expectedVersion": 1,
+      "body": "Перевірка API, уточнення"
+    }
+  },
+  {
+    "operation": "updateComment",
+    "params": {
+      "commentId": "{{comment_id}}"
+    },
+    "name": "a stale version is refused",
+    "as": "head_recruiter_gambling",
+    "status": 409,
+    "body": {
+      "expectedVersion": 1,
+      "body": "Ще раз"
+    },
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "deleteComment",
+    "params": {
+      "commentId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "query": {
+      "expectedVersion": "1"
+    },
+    "body": {},
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "deleteComment",
+    "params": {
+      "commentId": "{{comment_id}}"
+    },
+    "name": "Finance has no access",
+    "as": "finance",
+    "status": 404,
+    "query": {
+      "expectedVersion": "2"
+    },
+    "body": {},
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "deleteComment",
+    "params": {
+      "commentId": "{{comment_id}}"
+    },
+    "name": "the author deletes",
+    "as": "head_recruiter_gambling",
+    "status": 200,
+    "query": {
+      "expectedVersion": "2"
+    },
+    "body": {}
+  },
+  {
+    "operation": "deleteComment",
+    "params": {
+      "commentId": "{{comment_id}}"
+    },
+    "name": "a deleted comment is stale",
+    "as": "head_recruiter_gambling",
+    "status": 409,
+    "query": {
+      "expectedVersion": "3"
+    },
+    "body": {},
+    "code": "STALE_STATE"
+  }
+]
