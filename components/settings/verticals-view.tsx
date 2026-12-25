@@ -14,6 +14,7 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { settingsVerticalsQuery } from '@/lib/queries/settings';
 import type { SettingsVertical } from '@/lib/schemas/vertical';
+import { AutoRoutingSwitch } from './auto-routing-switch';
 import { TABLE_HEAD, TABLE_HEAD_CELL, TABLE_ROW } from './table-styles';
 const VerticalNameDialog = dynamic(() =>
   import('./vertical-name-dialog').then((module) => module.VerticalNameDialog),
@@ -24,9 +25,11 @@ type DialogState = { target: SettingsVertical | null } | null;
 export function VerticalsView({
   canReadAudit,
   canManageUsers,
+  canSetAutoRouting,
 }: {
   canReadAudit: boolean;
   canManageUsers: boolean;
+  canSetAutoRouting: boolean;
 }) {
   const t = useTranslations('settings.verticals');
   const { data, isError, isFetching, refetch } = useQuery(
@@ -110,6 +113,9 @@ export function VerticalsView({
                 {t('columns.users')}
               </th>
               <th scope="col" className={TABLE_HEAD_CELL}>
+                {t('autoRouting.label')}
+              </th>
+              <th scope="col" className={TABLE_HEAD_CELL}>
                 {t('columns.createdAt')}
               </th>
               <th scope="col" className={`${TABLE_HEAD_CELL} text-right`}>
@@ -128,6 +134,12 @@ export function VerticalsView({
                 </th>
                 <td className="text-muted-foreground min-w-40 px-4 whitespace-nowrap">
                   {usersCount(vertical)}
+                </td>
+                <td className="text-muted-foreground px-4">
+                  <AutoRoutingSwitch
+                    vertical={vertical}
+                    editable={canSetAutoRouting}
+                  />
                 </td>
                 <td className="text-muted-foreground px-4 tabular-nums">
                   {t('createdDate', { at: new Date(vertical.createdAt) })}
@@ -150,6 +162,13 @@ export function VerticalsView({
                 <p className="text-muted-foreground text-xs tabular-nums">
                   {t('createdOn', { at: new Date(vertical.createdAt) })}
                 </p>
+              </div>
+              <div className="text-muted-foreground flex min-h-11 flex-wrap items-center justify-between gap-2 text-sm">
+                <span>{t('autoRouting.label')}</span>
+                <AutoRoutingSwitch
+                  vertical={vertical}
+                  editable={canSetAutoRouting}
+                />
               </div>
               {actions(vertical, 'flex-wrap')}
             </li>

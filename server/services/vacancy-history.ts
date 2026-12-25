@@ -151,6 +151,8 @@ function present(row: VacancyHistoryRow, names: Names): VacancyHistoryEvent {
     }
     case 'vacancy.urgency_changed':
       return { ...base, type, data: payloadOf(row, type) };
+    case 'vacancy.priority_override_changed':
+      return { ...base, type, data: payloadOf(row, type) };
     case 'vacancy.team_lead_changed': {
       const payload = payloadOf(row, type);
       return {

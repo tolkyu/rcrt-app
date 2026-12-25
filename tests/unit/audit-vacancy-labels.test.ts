@@ -28,6 +28,7 @@ describe('audit viewer labels for vacancy actions [AUD, STORY-VAC-02-1, STORY-VA
     expect(written).toEqual([
       'vacancy.created',
       'vacancy.deleted',
+      'vacancy.priority_override_changed',
       'vacancy.recruiter_assigned',
       'vacancy.recruiter_unassigned',
       'vacancy.status_changed',

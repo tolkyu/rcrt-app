@@ -123,6 +123,23 @@ export async function setVacancyTeamLead(
           })),
         },
       });
+    if (row.tlPriorityOverride !== null) {
+      await appendEvent(tx, freshCtx, {
+        type: 'vacancy.priority_override_changed',
+        subjectType: 'vacancy',
+        subjectId: id,
+        verticalId,
+        vacancyId: id,
+        payload: { from: row.tlPriorityOverride, to: null },
+      });
+      await writeAudit(tx, freshCtx, {
+        action: 'vacancy.priority_override_changed',
+        entityType: 'vacancy',
+        entityId: id,
+        before: { priority: row.tlPriorityOverride },
+        after: { priority: null },
+      });
+    }
     await writeAudit(tx, freshCtx, {
       action:
         row.teamLeadId === null
