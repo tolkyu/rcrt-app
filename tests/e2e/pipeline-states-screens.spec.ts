@@ -20,6 +20,7 @@ import {
   copy,
   declineAsTeamLead,
   dialogOf,
+  MEET,
   openCard,
   pickMenuItem,
   seedApplication,
@@ -252,6 +253,41 @@ test.describe('recruiter card states [PIPE-02, PIPE-07, PIPE-10]', () => {
         'phase-3',
         { deviceViewport: true },
       );
+    });
+  });
+
+  test('shows the ready screening message [D211]', async ({ page }, info) => {
+    const item = await seed(info, 'повідомлення');
+    const handle = `candidate_${viewportOf(info)}`;
+    await withOwner(
+      (sql) => sql`
+        update app.candidate
+        set telegram = ${`@${handle}`}, telegram_normalized = ${handle}
+        where id = ${item.candidateId}`,
+    );
+    const api = await as(RECRUITER);
+    const started = await api.post(
+      `/api/v1/applications/${item.applicationId}/start-screening`,
+      {
+        headers: write(),
+        data: {
+          expectedVersion: 1,
+          scheduledAt: '2030-01-15T13:00:00.000Z',
+          meetUrl: MEET,
+        },
+      },
+    );
+    expect(started.status(), await started.text()).toBe(200);
+    await api.dispose();
+    await freezeGalleryClock(page, { wallClock: true });
+    await card(page, info, 'recruiter', 'screening-message', item, async () => {
+      await button(page, copy.message.title).click();
+      await expect(
+        page.getByRole('button', { name: copy.message.copy }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('link', { name: copy.message.openTelegram }),
+      ).toBeVisible();
     });
   });
 

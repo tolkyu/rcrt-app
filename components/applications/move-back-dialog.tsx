@@ -18,6 +18,7 @@ export default function MoveBackDialog({
   onClose,
   onCloseAutoFocus,
   onDone,
+  keepRoute = false,
 }: PipelineDialogProps) {
   const t = useTranslations('applications.pipeline.moveBack');
   const tMenu = useTranslations('applications.pipeline.menu');
@@ -52,7 +53,7 @@ export default function MoveBackDialog({
             })
           : t('done'),
       );
-      if (losesAccess) router.push('/candidates');
+      if (losesAccess && !keepRoute) router.push('/candidates');
     },
   });
   return (

@@ -90,6 +90,28 @@ const SILENT: TaskItem[] = [
   },
 ];
 
+const interviewTask = (n: number, at = '2026-11-13T10:00:00.000Z') => ({
+  ...base(n),
+  at,
+});
+
+const LEAD_INTERVIEW: TaskItem[] = [
+  { ...interviewTask(1), kind: 'ENTER_RESULT', overdue: true },
+  { ...interviewTask(2, '2030-01-15T13:00:00.000Z'), kind: 'CONFIRM_TIME' },
+  { ...interviewTask(3, '2030-01-16T09:00:00.000Z'), kind: 'REVIEW_TIME' },
+];
+
+const RECRUITER_INTERVIEW: TaskItem[] = [
+  { ...interviewTask(1), kind: 'MARK_ATTENDANCE', overdue: true },
+  {
+    ...interviewTask(2, '2030-01-15T13:00:00.000Z'),
+    kind: 'ANSWER_RESCHEDULE',
+    overdue: false,
+  },
+  { ...interviewTask(3), kind: 'REAPPOINT', noShowBy: 'CANDIDATE' },
+  { ...interviewTask(4), kind: 'SCHEDULE_INTERVIEW' },
+];
+
 const served = (items: TaskItem[], total = items.length): MyTasks => ({
   items,
   total,
@@ -100,7 +122,9 @@ const shot = (
   role: string,
   state: string,
   theme: 'light' | 'dark',
-) => `301-${role}-home-tasks-${state}-${viewportOf(testInfo)}-${theme}.png`;
+  series = '301',
+) =>
+  `${series}-${role}-home-tasks-${state}-${viewportOf(testInfo)}-${theme}.png`;
 
 const block = (page: Page) =>
   page.getByRole('region', { name: new RegExp(`^${t.title}`) });
@@ -111,6 +135,7 @@ async function capture(
   role: string,
   state: string,
   items: TaskItem[],
+  series?: string,
 ) {
   await installFixedClock(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -128,7 +153,7 @@ async function capture(
     await captureScreen(
       page,
       testInfo,
-      shot(testInfo, role, state, theme),
+      shot(testInfo, role, state, theme, series),
       'phase-3',
     );
   });
@@ -221,6 +246,24 @@ test.describe('team lead', () => {
   });
 });
 
+test.describe('team lead at the interview', () => {
+  as('vasyl.tl@demo');
+  test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
+  test('screens: interview tasks with the phone buttons [UI-01, PIPE-08]', async ({
+    page,
+  }, testInfo) => {
+    await capture(
+      page,
+      testInfo,
+      'team-lead',
+      'interview-tasks',
+      LEAD_INTERVIEW,
+      '345',
+    );
+  });
+});
+
 test.describe('recruiter', () => {
   as('recruiter1.gambling@demo');
   test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
@@ -229,6 +272,19 @@ test.describe('recruiter', () => {
     page,
   }, testInfo) => {
     await capture(page, testInfo, 'recruiter', 'with-tasks', RECRUITER);
+  });
+
+  test('screens: interview tasks [UI-01, RESCH-04]', async ({
+    page,
+  }, testInfo) => {
+    await capture(
+      page,
+      testInfo,
+      'recruiter',
+      'interview-tasks',
+      RECRUITER_INTERVIEW,
+      '346',
+    );
   });
 });
 

@@ -1,16 +1,24 @@
 'use client';
 
-import { LoaderCircle } from 'lucide-react';
+import { Calendar, CalendarX, Clock, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
-import { memo, type KeyboardEvent, type ReactNode } from 'react';
+import { useFormatter, useNow, useTranslations } from 'next-intl';
+import {
+  createContext,
+  memo,
+  useContext,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
   cardDecisions,
+  cardInterviewButtons,
   formatBoardVacancyNumber,
   isDecisionCard,
 } from '@/lib/application-board';
+import { ATTENDANCE_DUE_HOURS } from '@/lib/interview-options';
 import type { BoardCard } from '@/lib/schemas/application-board';
 import { cn } from '@/lib/utils';
 import BoardCardMenu from './board-card-menu';
@@ -33,6 +41,78 @@ const subStateKey = (card: BoardCard) => {
   if (card.tlDecision === 'ACCEPTED') return 'accepted';
   return isDecisionCard(card) ? 'pendingOwn' : 'pending';
 };
+
+const INTERVIEW_TONE = {
+  planned: 'text-foreground',
+  overdue: 'text-error font-medium',
+  waiting:
+    'bg-warning-subtle text-warning-text rounded-full px-2 py-0.5 font-medium',
+} as const;
+
+const BoardClock = createContext<Date | null>(null);
+
+export function BoardClockProvider({ children }: { children: ReactNode }) {
+  const now = useNow({ updateInterval: 60_000 });
+  return <BoardClock value={now}>{children}</BoardClock>;
+}
+
+function useInterviewState(card: BoardCard) {
+  const t = useTranslations('applications.pipeline');
+  const format = useFormatter();
+  const loadedAt = useNow();
+  const now = useContext(BoardClock) ?? loadedAt;
+  const interview = card.stage === 'TL_INTERVIEW' ? card.interview : null;
+  if (!interview) return null;
+  if (interview.status.startsWith('NO_SHOW'))
+    return {
+      icon: CalendarX,
+      text: t('interview.needsNewTime'),
+      tone: INTERVIEW_TONE.waiting,
+    };
+  if (interview.reschedule)
+    return {
+      icon: Clock,
+      text: t('interview.pendingReschedule'),
+      tone: INTERVIEW_TONE.waiting,
+    };
+  if (interview.status !== 'SCHEDULED') return null;
+  const at = format.dateTime(new Date(interview.scheduledAt), {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const overdue =
+    Date.parse(interview.scheduledAt) + ATTENDANCE_DUE_HOURS * 3_600_000 <=
+    now.getTime();
+  return overdue
+    ? {
+        icon: Clock,
+        text: `${at} · ${t('status.overdue')}`,
+        tone: INTERVIEW_TONE.overdue,
+      }
+    : { icon: Calendar, text: at, tone: INTERVIEW_TONE.planned };
+}
+
+function InterviewLine({
+  state,
+}: {
+  state: NonNullable<ReturnType<typeof useInterviewState>>;
+}) {
+  const Icon = state.icon;
+  return (
+    <span
+      data-board-interview
+      className={cn(
+        'inline-flex max-w-full items-center gap-1 self-start text-xs',
+        state.tone,
+      )}
+    >
+      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+      <span className="truncate">{state.text}</span>
+    </span>
+  );
+}
 
 function openMenu(root: HTMLElement) {
   const trigger = [
@@ -60,6 +140,7 @@ export function BoardCardBody({
   const tState = useTranslations('applications.pipeline.status');
   const name = card.candidate.fullName ?? t('unnamed');
   const subState = subStateKey(card);
+  const interview = useInterviewState(card);
   const vacancy = t('vacancy', {
     number: formatBoardVacancyNumber(card.vacancy.number),
     title: card.vacancy.title,
@@ -90,6 +171,7 @@ export function BoardCardBody({
           {stateLine}
         </span>
       )}
+      {interview && <InterviewLine state={interview} />}
       <span className="text-muted-foreground flex items-center gap-2 text-xs">
         <Avatar
           name={card.owner.fullName}
@@ -120,6 +202,9 @@ export const BoardCardView = memo(function BoardCardView({
   const t = useTranslations('candidates.board.card');
   const tState = useTranslations('applications.pipeline.status');
   const tActions = useTranslations('applications.pipeline.actions');
+  const tInterview = useTranslations('applications.pipeline.interview');
+  const interview = useInterviewState(card);
+  const interviewButtons = cardInterviewButtons(card);
   const name = card.candidate.fullName ?? t('unnamed');
   const subState = subStateKey(card);
   const decisions = cardDecisions(card);
@@ -165,7 +250,8 @@ export const BoardCardView = memo(function BoardCardView({
                 name,
                 vacancy,
                 stage: stageLabel,
-                state: subState ? tState(subState) : stageLabel,
+                state:
+                  interview?.text ?? (subState ? tState(subState) : stageLabel),
               })}
               className={cn(
                 NAME_CLASS,
@@ -207,6 +293,24 @@ export const BoardCardView = memo(function BoardCardView({
               {tActions('accept')}
             </Button>
           )}
+        </span>
+      )}
+      {interviewButtons.length > 0 && (
+        <span className="relative z-10 flex flex-wrap gap-2 px-3 pb-3">
+          {interviewButtons.map((kind) => (
+            <Button
+              key={kind}
+              type="button"
+              variant={kind === 'notPass' ? 'destructive-soft' : 'default'}
+              size="sm"
+              className="flex-1 pointer-coarse:h-11"
+              aria-disabled={busy !== null}
+              onClick={() => onOpen({ kind, card, ghost: false })}
+            >
+              {busy === kind && spinner}
+              {tInterview(kind === 'acceptCounter' ? 'confirmTime' : kind)}
+            </Button>
+          ))}
         </span>
       )}
     </li>

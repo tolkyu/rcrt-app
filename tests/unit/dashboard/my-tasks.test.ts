@@ -74,6 +74,15 @@ vi.mock('@/components/applications/pipeline-dialog', () => ({
   },
 }));
 
+vi.mock('@/components/interviews/interview-dialog-host', () => ({
+  default: (props: { kind: string; openedVersion: number }) =>
+    createElement(
+      'div',
+      { role: 'dialog' },
+      `${props.kind} ${props.openedVersion}`,
+    ),
+}));
+
 const t = messages.dashboard.tasks;
 
 const base = (n: number) => ({
@@ -164,10 +173,15 @@ describe('My tasks block [STORY-UI-01-3, D196]', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
-  it('keeps rendering with the interview kinds: title and link, no date and no buttons', async () => {
+  it('shows the time, the missed side and the overdue mark on the interview rows [UI-01]', async () => {
     serve([
       { ...base(1), kind: 'SCHEDULE_INTERVIEW' },
-      { ...base(2), kind: 'ENTER_RESULT', overdue: true },
+      {
+        ...base(2),
+        at: '2026-12-28T13:00:00.000Z',
+        kind: 'ENTER_RESULT',
+        overdue: true,
+      },
       { ...base(3), kind: 'REAPPOINT', noShowBy: 'TL' },
       {
         ...base(4),
@@ -175,18 +189,47 @@ describe('My tasks block [STORY-UI-01-3, D196]', () => {
         outcome: 'REJECT',
         actorName: 'Ірина Мельник',
       },
+      { ...base(5), kind: 'REAPPOINT', noShowBy: 'CANDIDATE' },
     ]);
     show();
     const rows = await screen.findAllByRole('listitem');
     const text = rows.map((row) => row.textContent ?? '');
+    const interview = messages.applications.pipeline.interview;
     expect(text[0]).toContain(t.kind.SCHEDULE_INTERVIEW);
-    expect(text[1]).toContain(t.kind.ENTER_RESULT);
-    expect(text[2]).toContain(t.kind.REAPPOINT);
-    expect(text[3]).toContain(t.kind.RESULT_RECORDED);
+    expect(text[0]).not.toMatch(/\d{2}:\d{2}/);
+    expect(text[1]).toContain('28.12');
+    expect(text[1]).toContain('15:00');
+    expect(text[1]).toContain(t.overdue);
+    expect(text[2]).toContain(interview.noShowTl);
     expect(text[3]).toContain('Не пройдено · Ірина Мельник');
-    for (const row of text) expect(row).not.toMatch(/\d{2}\.\d{2}\.\d{4}/);
-    expect(screen.getAllByRole('link')).toHaveLength(4);
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(text[4]).toContain(interview.noShowCandidate);
+    expect(screen.getAllByRole('link')).toHaveLength(5);
+  });
+
+  it('gives the phone buttons to the result and the new time rows only', async () => {
+    serve([
+      { ...base(1), kind: 'ENTER_RESULT', overdue: false },
+      { ...base(2), kind: 'CONFIRM_TIME' },
+      { ...base(3), kind: 'REVIEW_TIME' },
+    ]);
+    show();
+    const rows = await screen.findAllByRole('listitem');
+    const names = rows.map((row) =>
+      within(row)
+        .queryAllByRole('button')
+        .map((item) => item.textContent),
+    );
+    const interview = messages.applications.pipeline.interview;
+    expect(names).toEqual([
+      [interview.notPass, interview.pass],
+      [interview.confirmTime],
+      [],
+    ]);
+    const result = within(rows[0]!).getAllByRole('button')[0]!;
+    expect(
+      document.getElementById(result.getAttribute('aria-describedby')!)
+        ?.textContent,
+    ).toContain(base(1).vacancyTitle);
   });
 
   it('shows no date for a handover without a screening time', async () => {
@@ -500,6 +543,36 @@ describe('Team Lead decision on a blocked vacancy [PIPE-09]', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
       expect((await openDecline()).textContent).toContain('decline');
       expect(toastError).toHaveBeenCalledTimes(1);
+    },
+  );
+});
+
+describe('interview actions from the home block [RESCH-02, PIPE-08]', () => {
+  const interview = messages.applications.pipeline.interview;
+
+  it.each([
+    ['ENTER_RESULT', interview.pass, 'TL_INTERVIEW_PASS', 'pass'],
+    ['ENTER_RESULT', interview.notPass, 'TL_INTERVIEW_REJECT', 'notPass'],
+    [
+      'CONFIRM_TIME',
+      interview.confirmTime,
+      'TL_CONFIRM_COUNTER',
+      'acceptCounter',
+    ],
+  ] as const)(
+    '%s opens %s on a fresh card',
+    async (kind, label, action, dialog) => {
+      const item: TaskItem =
+        kind === 'ENTER_RESULT'
+          ? { ...base(1), kind, overdue: false }
+          : { ...base(1), kind };
+      serve([item]);
+      serveCard([{ action, onBehalf: false }]);
+      show();
+      fireEvent.click(await screen.findByRole('button', { name: label }));
+      expect((await screen.findByRole('dialog')).textContent).toBe(
+        `${dialog} 7`,
+      );
     },
   );
 });

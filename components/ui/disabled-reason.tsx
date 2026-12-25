@@ -49,6 +49,7 @@ export function DisabledReason({
   reason,
   disabled = true,
   reserveSpace = false,
+  helper = true,
   className,
   children,
 }: {
@@ -56,6 +57,7 @@ export function DisabledReason({
   disabled?: boolean;
   /** Keeps the reason's lines as they wrap (and the gap) while the action is enabled, so the layout around it does not jump. */
   reserveSpace?: boolean;
+  helper?: boolean;
   className?: string;
   children: ReactElement<ActionProps>;
 }) {
@@ -90,7 +92,11 @@ export function DisabledReason({
       {disabled ? (
         <span
           id={reasonId}
-          className="[@media(hover:none)]:text-muted-foreground-strong sr-only [@media(hover:none)]:not-sr-only [@media(hover:none)]:text-xs"
+          className={cn(
+            'sr-only',
+            helper &&
+              '[@media(hover:none)]:text-muted-foreground-strong [@media(hover:none)]:not-sr-only [@media(hover:none)]:text-xs',
+          )}
         >
           {reason}
         </span>

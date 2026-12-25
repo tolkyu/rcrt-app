@@ -40,6 +40,21 @@ const INTERVIEW_ICON = {
   REPEAT_RESCHEDULE: AlarmClock,
 } as const;
 
+const DECISIONS: Partial<Record<TaskItem['kind'], readonly DecisionKind[]>> = {
+  TL_DECISION: ['decline', 'accept'],
+  ENTER_RESULT: ['notPass', 'pass'],
+  CONFIRM_TIME: ['acceptCounter'],
+};
+const isDecisionTask = (item: TaskItem): item is DecisionTask =>
+  item.kind in DECISIONS;
+
+const TIMED = {
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+} as const;
+
 const DATED_KINDS = [
   'TL_DECISION',
   'TL_RECORDED',
@@ -92,6 +107,8 @@ export function MyTaskRow({
 }) {
   const t = useTranslations('dashboard.tasks');
   const format = useFormatter();
+  const tInterview = useTranslations('applications.pipeline.interview');
+  const pairId = useId();
   const vacancyId = useId();
   const { icon: Icon, tint } = look(item);
   const candidate = item.candidateName ?? t('noName');
@@ -102,8 +119,8 @@ export function MyTaskRow({
       : t(`date.${item.kind}`, {
           date: format.dateTime(new Date(item.at), DATE_ONLY),
         });
-  const overdue =
-    item.kind === 'TL_SILENT' || (item.kind === 'TL_DECISION' && item.overdue);
+  const late = 'overdue' in item && item.overdue;
+  const overdue = item.kind === 'TL_SILENT' || late;
   const title =
     item.kind === 'TL_SILENT' && item.teamLeadName
       ? t('silentNamed', { name: item.teamLeadName })
@@ -127,6 +144,17 @@ export function MyTaskRow({
           : null;
       case 'HAND_OVER':
         return item.meetMissing ? t('noMeet') : null;
+      case 'ANSWER_RESCHEDULE':
+      case 'MARK_ATTENDANCE':
+      case 'ENTER_RESULT':
+      case 'CONFIRM_TIME':
+      case 'REVIEW_TIME':
+      case 'REPEAT_RESCHEDULE':
+        return format.dateTime(new Date(item.at), TIMED);
+      case 'REAPPOINT':
+        return tInterview(
+          item.noShowBy === 'TL' ? 'noShowTl' : 'noShowCandidate',
+        );
       default:
         return null;
     }
@@ -135,7 +163,7 @@ export function MyTaskRow({
     <li>
       <Link
         href={`/candidates/${item.candidateId}?app=${item.applicationId}`}
-        className="hover:bg-surface-muted focus-visible:outline-ring flex min-h-14 items-center gap-3 px-4 py-3 transition-colors duration-120 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
+        className="hover:bg-surface-muted focus-visible:outline-ring flex min-h-14 flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-3 transition-colors duration-120 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
       >
         <span
           className={cn(
@@ -149,7 +177,11 @@ export function MyTaskRow({
           <span className="text-foreground text-sm font-medium [overflow-wrap:anywhere]">
             {title}
           </span>
-          <span className="text-muted-foreground truncate text-xs" title={pair}>
+          <span
+            id={pairId}
+            className="text-muted-foreground truncate text-xs"
+            title={pair}
+          >
             {pair}
           </span>
           {item.kind === 'TL_DECISION' && item.recruiterSummary && (
@@ -174,30 +206,43 @@ export function MyTaskRow({
           className={cn(
             'flex shrink-0 items-center gap-1 text-xs',
             overdue ? 'text-error font-medium' : 'text-muted-foreground',
+            late && 'max-md:basis-full max-md:pl-12',
           )}
         >
           {overdue && <Clock className="size-3.5" aria-hidden="true" />}
-          {item.kind === 'TL_DECISION' && item.overdue ? t('overdue') : date}
+          {late ? t('overdue') : date}
         </span>
       </Link>
-      {item.kind === 'TL_DECISION' && (
+      {isDecisionTask(item) && (
         <div className="flex gap-2 px-4 pb-3 md:hidden">
           <span id={vacancyId} hidden>
             {item.vacancyTitle}
           </span>
-          {(['decline', 'accept'] as const).map((kind) => (
+          {DECISIONS[item.kind]!.map((kind) => (
             <Button
               key={kind}
-              variant={kind === 'accept' ? 'default' : 'destructive-soft'}
+              variant={
+                kind === 'decline' || kind === 'notPass'
+                  ? 'destructive-soft'
+                  : 'default'
+              }
               className="h-11 flex-1"
-              aria-label={t(`decide.${kind}Label`, { name: candidate })}
-              aria-describedby={vacancyId}
+              aria-label={
+                kind === 'accept' || kind === 'decline'
+                  ? t(`decide.${kind}Label`, { name: candidate })
+                  : undefined
+              }
+              aria-describedby={
+                kind === 'accept' || kind === 'decline' ? vacancyId : pairId
+              }
               aria-disabled={deciding || undefined}
               onClick={(event) => {
                 if (!deciding) onDecide(item, kind, event.currentTarget);
               }}
             >
-              {t(`decide.${kind}`)}
+              {kind === 'accept' || kind === 'decline'
+                ? t(`decide.${kind}`)
+                : tInterview(kind === 'acceptCounter' ? 'confirmTime' : kind)}
             </Button>
           ))}
         </div>

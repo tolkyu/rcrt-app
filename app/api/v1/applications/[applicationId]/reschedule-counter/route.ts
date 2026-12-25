@@ -16,7 +16,7 @@ export const POST = defineRoute(
     requireGrant: 'application.interview.manage',
     idempotent: true,
     summary:
-      'Answer a pending reschedule request with 1 to 3 other slots and a comment (RESCH-02). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body, `time_in_past` for a slot; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `NO_RESCHEDULE_PENDING`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application',
+      'Answer a pending reschedule request with 1 to 3 other slots and a comment (RESCH-02). Allowed for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body, `time_in_past` for a slot; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `NO_RESCHEDULE_PENDING`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application',
     tags: ['Applications'],
     params: applicationIdParamsSchema,
     body: rescheduleProposalSchema,

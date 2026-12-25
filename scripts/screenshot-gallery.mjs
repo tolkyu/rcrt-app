@@ -2745,6 +2745,11 @@ const groups3 = [
         dir: 'phase-3',
         heading: 'Рішення за тімліда',
       },
+      {
+        file: '311-recruiter-candidate-screening-message',
+        dir: 'phase-3',
+        heading: 'Повідомлення для кандидата про скринінг',
+      },
     ],
   },
   {
@@ -3028,6 +3033,69 @@ const groups3 = [
     ],
   },
   {
+    screen: 'Дошка кандидатів: співбесіда',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '340-recruiter-board-schedule-dialog',
+        dir: 'phase-3',
+        heading: 'Призначення співбесіди з дошки',
+      },
+      {
+        file: '341-recruiter-board-interview-card',
+        dir: 'phase-3',
+        heading: 'Картка з часом співбесіди',
+      },
+      {
+        file: '342-recruiter-board-result-refused',
+        dir: 'phase-3',
+        heading: 'Результат до початку співбесіди недоступний',
+      },
+      {
+        file: '343-recruiter-board-pass-dialog',
+        dir: 'phase-3',
+        heading: '«Пройдено» з дошки',
+      },
+    ],
+  },
+  {
+    screen: 'Дошка кандидатів: співбесіда',
+    role: 'Тімлід',
+    roles: ['Тімлід'],
+    states: [
+      {
+        file: '344-team-lead-board-interview',
+        dir: 'phase-3',
+        heading: 'Тімлід: результат на картці',
+      },
+    ],
+  },
+  {
+    screen: 'Головна: задачі співбесіди',
+    role: 'Тімлід',
+    roles: ['Тімлід'],
+    states: [
+      {
+        file: '345-team-lead-home-tasks-interview-tasks',
+        dir: 'phase-3',
+        heading: 'Результат і новий час; на телефоні — кнопки',
+      },
+    ],
+  },
+  {
+    screen: 'Головна: задачі співбесіди',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '346-recruiter-home-tasks-interview-tasks',
+        dir: 'phase-3',
+        heading: 'Явка, перенесення і нове призначення',
+      },
+    ],
+  },
+  {
     screen: 'Дошка кандидатів: стани',
     role: 'Адміністратор',
     roles: ['Адміністратор'],
@@ -3240,6 +3308,115 @@ const groups3 = [
         file: '321-team-lead-candidate-interview-scheduled',
         dir: 'phase-3',
         heading: 'Час співбесіди без дій',
+      },
+    ],
+  },
+  {
+    screen: 'Картка кандидата: вікна співбесіди',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '322-recruiter-candidate-interview-started',
+        dir: 'phase-3',
+        heading: 'Співбесіда почалася: результат',
+      },
+      {
+        file: '322-recruiter-candidate-pass-dialog',
+        dir: 'phase-3',
+        heading: 'Вікно «Пройдено»: замалий відгук',
+      },
+      {
+        file: '322-recruiter-candidate-no-show-dialog',
+        dir: 'phase-3',
+        heading: 'Кандидат не зʼявився: підтвердження',
+      },
+      {
+        file: '322-recruiter-candidate-change-screening-dialog',
+        dir: 'phase-3',
+        heading: 'Зміна скринінгу: хибне посилання',
+      },
+      {
+        file: '322-recruiter-candidate-schedule-duration-error',
+        dir: 'phase-3',
+        heading: 'Тривалість поза межами',
+      },
+      {
+        file: '322-recruiter-candidate-interview-on-hold',
+        dir: 'phase-3',
+        heading: 'Вакансія на паузі: «Пройдено» недоступно',
+      },
+      {
+        file: '322-recruiter-candidate-interview-planned',
+        dir: 'phase-3',
+        heading: 'Блок співбесіди: час і посилання',
+      },
+      {
+        file: '322-recruiter-candidate-ready-message',
+        dir: 'phase-3',
+        heading: 'Повідомлення кандидату про співбесіду',
+      },
+      {
+        file: '322-recruiter-candidate-change-time-past',
+        dir: 'phase-3',
+        heading: 'Зміна часу: минулий час',
+      },
+      {
+        file: '322-recruiter-candidate-interview-passed',
+        dir: 'phase-3',
+        heading: 'Співбесіду пройдено: відгук',
+      },
+      {
+        file: '322-recruiter-candidate-interview-no-show',
+        dir: 'phase-3',
+        heading: 'Потрібно перепризначити',
+      },
+      {
+        file: '322-recruiter-candidate-interview-second-no-show',
+        dir: 'phase-3',
+        heading: 'Друга неявка: пропозиція відмови',
+      },
+      {
+        file: '322-recruiter-candidate-request-pending',
+        dir: 'phase-3',
+        heading: 'Запит на перенесення очікує',
+      },
+      {
+        file: '322-recruiter-candidate-confirm-time-dialog',
+        dir: 'phase-3',
+        heading: 'Вікно «Підтвердити час»',
+      },
+      {
+        file: '322-recruiter-candidate-counter-time-dialog',
+        dir: 'phase-3',
+        heading: 'Вікно «Запропонувати інший час»',
+      },
+    ],
+  },
+  {
+    screen: 'Картка кандидата: тімлід на співбесіді',
+    role: 'Тімлід',
+    roles: ['Тімлід'],
+    states: [
+      {
+        file: '322-team-lead-candidate-interview-started',
+        dir: 'phase-3',
+        heading: 'Співбесіда почалася: дії тімліда',
+      },
+      {
+        file: '322-team-lead-candidate-not-pass-dialog',
+        dir: 'phase-3',
+        heading: 'Вікно «Не пройдено»',
+      },
+      {
+        file: '322-team-lead-candidate-accept-counter-dialog',
+        dir: 'phase-3',
+        heading: 'Тімлід підтверджує запропонований час',
+      },
+      {
+        file: '322-team-lead-candidate-request-time-dialog',
+        dir: 'phase-3',
+        heading: 'Інший час: минулий варіант',
       },
     ],
   },

@@ -32,6 +32,7 @@ export interface CloseApplicationDialogProps {
   candidate: { id: string; fullName: string };
   application: CandidateCard['applications'][number];
   kind: CloseKind;
+  initialReason?: string | undefined;
   capture: () => { isCurrent: () => boolean };
   reasons: UseQueryResult<RejectionReasonOptions, Error>;
   retire: (failure: CloseFailure) => void;
@@ -44,6 +45,7 @@ export default function CloseApplicationDialog({
   candidate,
   application,
   kind,
+  initialReason = '',
   capture,
   reasons,
   retire,
@@ -60,7 +62,7 @@ export default function CloseApplicationDialog({
   const { mountedRef, busyRef, tryLock } = useSubmissionLock();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<CloseFailure | null>(null);
-  const [reasonCode, setReasonCode] = useState('');
+  const [reasonCode, setReasonCode] = useState(initialReason);
   const [comment, setComment] = useState('');
   const attempt = useRef<{ signature: string; key: string } | null>(null);
 
