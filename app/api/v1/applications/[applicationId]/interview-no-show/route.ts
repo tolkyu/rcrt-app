@@ -16,7 +16,7 @@ export const POST = defineRoute(
     requireGrant: 'application.interview.manage',
     idempotent: true,
     summary:
-      'Record who did not come to the Team Lead interview (RESCH-04), from its start, on any vacancy status; a pending reschedule request closes. `who` is `CANDIDATE` or `TL`. Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body; 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_NOT_STARTED`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application',
+      'Record who did not come to the Team Lead interview (RESCH-04), from its start, on any vacancy status; a pending reschedule request closes. `who` is `CANDIDATE` or `TL`. Allowed for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body; 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_NOT_STARTED`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application',
     tags: ['Applications'],
     params: applicationIdParamsSchema,
     body: interviewNoShowSchema,

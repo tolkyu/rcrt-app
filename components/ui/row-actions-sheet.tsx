@@ -62,7 +62,7 @@ function ActionsSheet({
             ? 'text-error-text hover:bg-destructive-subtle active:bg-destructive-subtle'
             : 'text-foreground',
           action.disabledReason &&
-            'flex-col items-start justify-center gap-0.5',
+            'text-muted-foreground flex-col items-start justify-center gap-0.5 disabled:opacity-100',
         )}
       >
         <span>{action.label}</span>

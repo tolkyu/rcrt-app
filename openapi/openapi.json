@@ -149,7 +149,7 @@
           },
           "meetLinkStored": {
             "type": "boolean",
-            "description": "The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is never returned here."
+            "description": "The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is returned only as screeningMeetUrl."
           },
           "actions": {
             "type": "array",
@@ -173,6 +173,10 @@
             "format": "date-time",
             "description": "Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data."
           },
+          "screeningMeetUrl": {
+            "type": "string",
+            "description": "Google Meet link of the planned screening call while the application is `IN_WORK`. Present only for a caller who may manage the interview."
+          },
           "candidateNoShows": {
             "type": "integer",
             "minimum": 0,
@@ -186,6 +190,11 @@
           "interview": {
             "type": "object",
             "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Interview id for `GET /interviews/{interviewId}/ics`; only for a caller who may download that file."
+              },
               "status": {
                 "type": "string",
                 "enum": [
@@ -364,7 +373,16 @@
               "TL_DECLINE",
               "MOVE_BACK",
               "UNDO_REJECT",
-              "SCHEDULE_TL_INTERVIEW"
+              "SCHEDULE_TL_INTERVIEW",
+              "TL_INTERVIEW_PASS",
+              "TL_INTERVIEW_REJECT",
+              "CHANGE_SCREENING",
+              "MARK_NO_SHOW",
+              "REQUEST_RESCHEDULE",
+              "COUNTER_PROPOSE",
+              "INTERVIEW_UPDATE",
+              "CONFIRM_RESCHEDULE",
+              "TL_CONFIRM_COUNTER"
             ]
           },
           "to": {
@@ -1308,7 +1326,7 @@
           },
           "meetLinkStored": {
             "type": "boolean",
-            "description": "The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is never returned here."
+            "description": "The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is returned only as screeningMeetUrl."
           },
           "actions": {
             "type": "array",
@@ -1332,6 +1350,10 @@
             "format": "date-time",
             "description": "Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data."
           },
+          "screeningMeetUrl": {
+            "type": "string",
+            "description": "Google Meet link of the planned screening call while the application is `IN_WORK`. Present only for a caller who may manage the interview."
+          },
           "candidateNoShows": {
             "type": "integer",
             "minimum": 0,
@@ -1345,6 +1367,11 @@
           "interview": {
             "type": "object",
             "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Interview id for `GET /interviews/{interviewId}/ics`; only for a caller who may download that file."
+              },
               "status": {
                 "type": "string",
                 "enum": [
@@ -6487,7 +6514,7 @@
     "/applications/{applicationId}/change-screening": {
       "post": {
         "operationId": "changeScreening",
-        "summary": "Change the screening call (PIPE-04, D200-5) at `IN_WORK`. `scheduledAt` and `meetUrl`, at least one; a past time is allowed (D196). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body or `unchanged`; 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Change the screening call (PIPE-04, D200-5) at `IN_WORK`. `scheduledAt` and `meetUrl`, at least one; a past time is allowed (D196). Allowed for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body or `unchanged`; 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -6815,7 +6842,7 @@
     "/applications/{applicationId}/interview-no-show": {
       "post": {
         "operationId": "markInterviewNoShow",
-        "summary": "Record who did not come to the Team Lead interview (RESCH-04), from its start, on any vacancy status; a pending reschedule request closes. `who` is `CANDIDATE` or `TL`. Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body; 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_NOT_STARTED`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Record who did not come to the Team Lead interview (RESCH-04), from its start, on any vacancy status; a pending reschedule request closes. `who` is `CANDIDATE` or `TL`. Allowed for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body; 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_NOT_STARTED`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -6996,7 +7023,7 @@
     "/applications/{applicationId}/interview-pass": {
       "post": {
         "operationId": "passTlInterview",
-        "summary": "Record «Passed» for the Team Lead interview (PIPE-07, transition T09 `TL_INTERVIEW → POLYGRAPH`). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical, the Recruiter who owns the application and its Team Lead (anyone but the Team Lead records it on behalf); the interview must have started and the vacancy must be `OPEN`. `feedback` 10 to 2000 characters. Completes the interview, closes an open reschedule request, moves the stage counters and writes `application.stage_changed {via: TL_INTERVIEW_PASS}`, `interview.result_recorded` and an audit row. 400 for a malformed body; 403 without the grant or for a reader without the right; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_NOT_HELD`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Record «Passed» for the Team Lead interview (PIPE-07, transition T09 `TL_INTERVIEW → POLYGRAPH`). Allowed for Admin, Head Recruiter of the vertical, the Recruiter who owns the application and its Team Lead (anyone but the Team Lead records it on behalf); the interview must have started and the vacancy must be `OPEN`. `feedback` 10 to 2000 characters. Completes the interview, closes an open reschedule request, moves the stage counters and writes `application.stage_changed {via: TL_INTERVIEW_PASS}`, `interview.result_recorded` and an audit row. 400 for a malformed body; 403 without the grant or for a reader without the right; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_NOT_HELD`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -7181,7 +7208,7 @@
     "/applications/{applicationId}/interview-reject": {
       "post": {
         "operationId": "rejectTlInterview",
-        "summary": "Record «Not passed» for the Team Lead interview (PIPE-07, transition T10 `TL_INTERVIEW → REJECTED`). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical, the Recruiter who owns the application and its Team Lead (anyone but the Team Lead records it on behalf); the interview must have started; any vacancy status. `reasonCode` `TL_INTERVIEW_FAILED`, `SALARY_MISMATCH` or `OTHER`; `feedback` 10 to 2000 characters. Rejects with the 5 second undo window before the hand-over, completes the interview, closes an open reschedule request and writes `application.stage_changed {via: TL_INTERVIEW_REJECT}`, `interview.result_recorded` and an audit row. 400 for a malformed body or `unknown_reason`; 403 without the grant or for a reader without the right; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_NOT_HELD`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Record «Not passed» for the Team Lead interview (PIPE-07, transition T10 `TL_INTERVIEW → REJECTED`). Allowed for Admin, Head Recruiter of the vertical, the Recruiter who owns the application and its Team Lead (anyone but the Team Lead records it on behalf); the interview must have started; any vacancy status. `reasonCode` `TL_INTERVIEW_FAILED`, `SALARY_MISMATCH` or `OTHER`; `feedback` 10 to 2000 characters. Rejects with the 5 second undo window before the hand-over, completes the interview, closes an open reschedule request and writes `application.stage_changed {via: TL_INTERVIEW_REJECT}`, `interview.result_recorded` and an audit row. 400 for a malformed body or `unknown_reason`; 403 without the grant or for a reader without the right; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_NOT_HELD`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -7370,7 +7397,7 @@
     "/applications/{applicationId}/interview-update": {
       "post": {
         "operationId": "updateTlInterview",
-        "summary": "Change time, link or duration of the Team Lead interview (RESCH-05) before its start; a pending reschedule request closes only when the time changes, a link-only or duration-only change keeps it. After a no-show it creates a new appointment and `scheduledAt` is required. A new time must be in the future. Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body, `time_in_past` or `unchanged`; 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_ALREADY_STARTED`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Change time, link or duration of the Team Lead interview (RESCH-05) before its start; a pending reschedule request closes only when the time changes, a link-only or duration-only change keeps it. After a no-show it creates a new appointment and `scheduledAt` is required. A new time must be in the future. Allowed for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body, `time_in_past` or `unchanged`; 403 without the grant or for a reader who is not the owner; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_ALREADY_STARTED`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -7899,7 +7926,7 @@
     "/applications/{applicationId}/reschedule-accept-counter": {
       "post": {
         "operationId": "acceptTlRescheduleCounter",
-        "summary": "Accept one slot of the counter-proposal (RESCH-02). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin and the Team Lead of the application. 400 for a malformed body or `invalid_slot`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `NO_RESCHEDULE_PENDING`, `SLOT_IN_PAST`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Accept one slot of the counter-proposal (RESCH-02). Allowed for Admin and the Team Lead of the application. 400 for a malformed body or `invalid_slot`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `NO_RESCHEDULE_PENDING`, `SLOT_IN_PAST`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -8080,7 +8107,7 @@
     "/applications/{applicationId}/reschedule-confirm": {
       "post": {
         "operationId": "confirmTlReschedule",
-        "summary": "Confirm one slot of the Team Lead request, optionally with a new Meet link (RESCH-02). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body or `invalid_slot`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `NO_RESCHEDULE_PENDING`, `SLOT_IN_PAST`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Confirm one slot of the Team Lead request, optionally with a new Meet link (RESCH-02). Allowed for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body or `invalid_slot`; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `NO_RESCHEDULE_PENDING`, `SLOT_IN_PAST`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -8270,7 +8297,7 @@
     "/applications/{applicationId}/reschedule-counter": {
       "post": {
         "operationId": "counterTlReschedule",
-        "summary": "Answer a pending reschedule request with 1 to 3 other slots and a comment (RESCH-02). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body, `time_in_past` for a slot; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `NO_RESCHEDULE_PENDING`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Answer a pending reschedule request with 1 to 3 other slots and a comment (RESCH-02). Allowed for Admin, Head Recruiter of the vertical and the Recruiter who owns the application. 400 for a malformed body, `time_in_past` for a slot; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `NO_RESCHEDULE_PENDING`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -8468,7 +8495,7 @@
     "/applications/{applicationId}/reschedule-request": {
       "post": {
         "operationId": "requestTlReschedule",
-        "summary": "Ask for another interview time with 1 to 3 slots and a comment (RESCH-01) before the interview starts. A counter-proposal that waits for the Team Lead closes and a new request replaces it. From the second request of the application the Head Recruiter is addressed (RESCH-03). Not released until its dialog exists: every call with the current version answers 409 `INVALID_TRANSITION`. Once released: Admin and the Team Lead of the application. 400 for a malformed body, `time_in_past` for a slot; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_ALREADY_STARTED`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
+        "summary": "Ask for another interview time with 1 to 3 slots and a comment (RESCH-01) before the interview starts. A counter-proposal that waits for the Team Lead closes and a new request replaces it. From the second request of the application the Head Recruiter is addressed (RESCH-03). Allowed for Admin and the Team Lead of the application. 400 for a malformed body, `time_in_past` for a slot; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `INTERVIEW_ALREADY_STARTED`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored application",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -10124,7 +10151,16 @@
                                     "TL_DECLINE",
                                     "MOVE_BACK",
                                     "UNDO_REJECT",
-                                    "SCHEDULE_TL_INTERVIEW"
+                                    "SCHEDULE_TL_INTERVIEW",
+                                    "TL_INTERVIEW_PASS",
+                                    "TL_INTERVIEW_REJECT",
+                                    "CHANGE_SCREENING",
+                                    "MARK_NO_SHOW",
+                                    "REQUEST_RESCHEDULE",
+                                    "COUNTER_PROPOSE",
+                                    "INTERVIEW_UPDATE",
+                                    "CONFIRM_RESCHEDULE",
+                                    "TL_CONFIRM_COUNTER"
                                   ]
                                 },
                                 "to": {
@@ -10412,7 +10448,16 @@
                                           "TL_DECLINE",
                                           "MOVE_BACK",
                                           "UNDO_REJECT",
-                                          "SCHEDULE_TL_INTERVIEW"
+                                          "SCHEDULE_TL_INTERVIEW",
+                                          "TL_INTERVIEW_PASS",
+                                          "TL_INTERVIEW_REJECT",
+                                          "CHANGE_SCREENING",
+                                          "MARK_NO_SHOW",
+                                          "REQUEST_RESCHEDULE",
+                                          "COUNTER_PROPOSE",
+                                          "INTERVIEW_UPDATE",
+                                          "CONFIRM_RESCHEDULE",
+                                          "TL_CONFIRM_COUNTER"
                                         ]
                                       },
                                       "to": {

@@ -94,6 +94,10 @@ const rescheduleSlots = z.array(z.iso.datetime());
 
 export const cardInterviewSchema = z
   .object({
+    id: uuid.optional().meta({
+      description:
+        'Interview id for `GET /interviews/{interviewId}/ics`; only for a caller who may download that file.',
+    }),
     status: z.enum(INTERVIEW_STATUSES).exclude(['CANCELLED']),
     scheduledAt: z.iso.datetime(),
     durationMinutes: z.number().int().positive(),
@@ -169,7 +173,7 @@ export const candidateCardApplicationSchema = z
     }),
     meetLinkStored: z.boolean().meta({
       description:
-        'The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is never returned here.',
+        'The screening already stores a Google Meet link, so the submit form need not ask for one (D179). The link itself is returned only as screeningMeetUrl.',
     }),
     actions: z.array(applicationActionSchema).meta({
       description:
@@ -186,6 +190,10 @@ export const candidateCardApplicationSchema = z
     screeningAt: z.iso.datetime().nullable().optional().meta({
       description:
         'Planned time of the screening call while the application is `IN_WORK`. Omitted for callers who may not read screening data.',
+    }),
+    screeningMeetUrl: z.string().optional().meta({
+      description:
+        'Google Meet link of the planned screening call while the application is `IN_WORK`. Present only for a caller who may manage the interview.',
     }),
     candidateNoShows: z.number().int().min(0).optional().meta({
       description:

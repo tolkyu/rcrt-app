@@ -77,9 +77,7 @@ test.describe('recruiter owner schedules the Team Lead interview [PIPE-08, RESCH
     const when = dialog.getByLabel(new RegExp(`^${copy.schedule.scheduledAt}`));
     const confirm = dialog.getByRole('button', { name: copy.schedule.title });
     await expect(when).toBeFocused();
-    await expect(
-      dialog.getByLabel(new RegExp(`^${copy.schedule.teamLead}`)),
-    ).toHaveValue('Василь Мороз');
+    await expect(dialog.getByText('Василь Мороз')).toBeVisible();
     await expect(
       dialog.getByLabel(new RegExp(`^${copy.schedule.duration}`)),
     ).toHaveValue('45');

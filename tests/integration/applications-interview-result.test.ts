@@ -2,10 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  APPLICATION_ACTIONS,
-  BOARD_ACTIONS,
-} from '../../lib/application-actions';
-import {
   applicationIdParamsSchema,
   applicationSchema,
 } from '../../lib/schemas/application';
@@ -63,19 +59,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await Promise.all([jwks.stop(), fixture.close()]);
 });
-
-const RELEASED = ['TL_INTERVIEW_PASS', 'TL_INTERVIEW_REJECT'];
-
-function release() {
-  const lists = [APPLICATION_ACTIONS, BOARD_ACTIONS] as unknown as string[][];
-  beforeAll(() => {
-    for (const list of lists) list.push(...RELEASED);
-  });
-  afterAll(() => {
-    for (const list of lists)
-      list.splice(list.indexOf(RELEASED[0]!), RELEASED.length);
-  });
-}
 
 function resultRoutes(args: Args, identity: Identity) {
   const defineRoute = createRouteFactory({
@@ -310,21 +293,13 @@ const serviceContext = (
   }),
 });
 
-describe('record the interview result before its dialog exists [ADR-025 §14.1]', () => {
+describe('record the interview result: refused roles [ADR-025 §14.1]', () => {
   it.each(BOTH)(
-    'refuses every writer of «%s» as a held action and every other role by right',
+    'refuses «%s» to every role without the right',
     async (action) => {
       await fixture.run(async (args) => {
         const s = await scenario(args);
         const who = await people(args, s);
-        for (const name of WRITERS) {
-          const response = await resultRoutes(args, who[name])[action](
-            s.id,
-            BODIES[action],
-          );
-          expect(response.status, name).toBe(409);
-          expect((await problem(response)).code).toBe('INVALID_TRANSITION');
-        }
         for (const [name, status] of Object.entries(REFUSED))
           expect(
             (
@@ -340,9 +315,7 @@ describe('record the interview result before its dialog exists [ADR-025 §14.1]'
   );
 });
 
-describe('record the interview result once released [PIPE-07, PIPE-09]', () => {
-  release();
-
+describe('record the interview result [PIPE-07, PIPE-09]', () => {
   it.each(WRITERS)(
     'lets %s pass the candidate to polygraph and records who did it',
     async (name) => {
@@ -811,8 +784,6 @@ describe('record the interview result once released [PIPE-07, PIPE-09]', () => {
 });
 
 describe('addressees of an interview result [STORY-PIPE-08-1, D93]', () => {
-  release();
-
   const recipientsAfter = async (
     args: Args,
     s: Scenario,

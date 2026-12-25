@@ -17,21 +17,10 @@ import { PipelineError } from './pipeline-error';
 import { PipelineFormDialog } from './pipeline-form-dialog';
 import type { PipelineDialogProps } from './pipeline-dialog-types';
 import { usePipelineAction } from './use-pipeline-action';
+import { OnBehalfBanner } from './on-behalf-banner';
 import { useUndoReject } from './use-undo-reject';
 
 const DEFAULT_REASON = 'TL_DECLINED_PROFILE';
-
-function OnBehalfBanner({ name }: { name: string | null | undefined }) {
-  const t = useTranslations('applications.pipeline.onBehalf');
-  return (
-    <p
-      data-testid="on-behalf-banner"
-      className="bg-info-subtle text-info-text rounded-lg p-3 text-sm"
-    >
-      {name ? t('bannerNamed', { name }) : t('banner')}
-    </p>
-  );
-}
 
 export function AcceptDialog({
   onBehalf,

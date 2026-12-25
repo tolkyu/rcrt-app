@@ -2,7 +2,7 @@
 
 import { Plus, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
@@ -12,11 +12,12 @@ import { kyivInputToIso } from '@/lib/kyiv-datetime';
 export interface Slot {
   readonly key: string;
   readonly value: string;
+  readonly left?: boolean;
 }
 
 export const emptySlot = (): Slot => ({ key: crypto.randomUUID(), value: '' });
 
-export type SlotError = 'empty' | 'past' | 'repeated';
+export type SlotError = 'empty' | 'skipped' | 'past' | 'repeated';
 
 export function slotErrors(
   slots: readonly Slot[],
@@ -24,7 +25,7 @@ export function slotErrors(
 ): readonly (SlotError | null)[] {
   return slots.map(({ value }, index) => {
     const iso = kyivInputToIso(value);
-    if (iso === null) return 'empty';
+    if (iso === null) return value === '' ? 'empty' : 'skipped';
     if (Date.parse(iso) <= now) return 'past';
     return slots.slice(0, index).some((earlier) => earlier.value === value)
       ? 'repeated'
@@ -33,19 +34,19 @@ export function slotErrors(
 }
 
 export function SlotFields({
+  id,
   slots,
   now,
   readOnly = false,
   onChange,
 }: {
+  id: string;
   slots: readonly Slot[];
   now: number;
   readOnly?: boolean;
   onChange: (slots: readonly Slot[]) => void;
 }) {
   const t = useTranslations('applications.pipeline');
-  const id = useId();
-  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const inputs = useRef(new Map<string, HTMLInputElement>());
   const focusNext = useRef<string | null>(null);
   useEffect(() => {
@@ -56,6 +57,7 @@ export function SlotFields({
   const errors = slotErrors(slots, now);
   const text = {
     empty: t('slots.needTime'),
+    skipped: t('error.timeSkipped'),
     past: t('error.timeInPast'),
     repeated: t('slots.repeated'),
   };
@@ -68,9 +70,7 @@ export function SlotFields({
       {slots.map((slot, index) => {
         const error = errors[index];
         const shown =
-          error && (error !== 'empty' || touched.has(slot.key))
-            ? text[error]
-            : undefined;
+          error && (error !== 'empty' || slot.left) ? text[error] : undefined;
         return (
           <div key={slot.key} className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
@@ -91,9 +91,16 @@ export function SlotFields({
                     readOnly={readOnly}
                     aria-readonly={readOnly || undefined}
                     className="h-12 text-base md:h-10 md:text-sm"
-                    onBlur={() =>
-                      setTouched((current) => new Set(current).add(slot.key))
-                    }
+                    onBlur={() => {
+                      if (!slot.left)
+                        onChange(
+                          slots.map((item) =>
+                            item.key === slot.key
+                              ? { ...item, left: true }
+                              : item,
+                          ),
+                        );
+                    }}
                     onChange={(event) =>
                       onChange(
                         slots.map((item) =>

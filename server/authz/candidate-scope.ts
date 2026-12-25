@@ -435,6 +435,7 @@ export interface CandidateCardScopes {
   readonly pipeline: ApplicationPipelineScopes;
   readonly screening: boolean;
   readonly feedback: SQL;
+  readonly calendar: SQL;
 }
 
 export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
@@ -453,12 +454,19 @@ export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
     pipeline: applicationPipelineScopes(ctx),
     screening: readsScreening(ctx),
     feedback: interviewFeedbackReadWhere(ctx),
+    calendar: candidateRowReadWhere(ctx),
   };
 }
 
 export type CardApplicationScopes = Pick<
   CandidateCardScopes,
-  'application' | 'reject' | 'withdraw' | 'pipeline' | 'screening' | 'feedback'
+  | 'application'
+  | 'reject'
+  | 'withdraw'
+  | 'pipeline'
+  | 'screening'
+  | 'feedback'
+  | 'calendar'
 >;
 
 export function applicationDetailScopes(
@@ -471,6 +479,7 @@ export function applicationDetailScopes(
     pipeline: applicationPipelineScopes(ctx),
     screening: readsScreening(ctx),
     feedback: interviewFeedbackReadWhere(ctx),
+    calendar: candidateRowReadWhere(ctx),
   };
 }
 

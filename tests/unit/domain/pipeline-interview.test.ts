@@ -23,13 +23,11 @@ import {
   type PipelineCall,
 } from '../../../server/domain/pipeline/machine';
 import {
-  PIPELINE_ACTIONS,
   type PipelineAction,
   type PipelinePermission,
 } from '../../../server/domain/pipeline/transitions';
 import { vacancyPolicy } from '../../../server/domain/pipeline/vacancy-policy';
 import {
-  releasedActions,
   releasedBlocked,
   releasedPlan,
   releasedTransitionFor,
@@ -564,14 +562,26 @@ describe('blocked move back on a cancelled vacancy [D202-1]', () => {
     ).not.toContain('MOVE_BACK');
   });
 
-  it.each(['TL_INTERVIEW', 'POLYGRAPH'] as const)(
-    'gives the closed-vacancy reason at %s',
-    (stage) => {
-      expect(releasedBlocked(cancelled(stage), context())).toEqual([
-        { action: 'MOVE_BACK', reason: 'VACANCY_CLOSED' },
-      ]);
-    },
-  );
+  it('shows «Passed» as held back once the interview started on a paused vacancy', () => {
+    const paused = (vacancyStatus: 'ON_HOLD' | 'OPEN') =>
+      state('TL_INTERVIEW', { interview: interview(), vacancyStatus });
+    expect(releasedBlocked(paused('ON_HOLD'), context(after))).toEqual([
+      { action: 'TL_INTERVIEW_PASS', reason: 'VACANCY_ON_HOLD' },
+    ]);
+    expect(releasedBlocked(paused('ON_HOLD'), context(before))).toEqual([]);
+    expect(releasedBlocked(paused('OPEN'), context(after))).toEqual([]);
+  });
+
+  it('shows the time request as held back on a cancelled vacancy', () => {
+    expect(releasedBlocked(cancelled('TL_INTERVIEW'), context())).toEqual([
+      { action: 'MOVE_BACK', reason: 'VACANCY_CLOSED' },
+      { action: 'INTERVIEW_UPDATE', reason: 'VACANCY_CLOSED' },
+      { action: 'REQUEST_RESCHEDULE', reason: 'VACANCY_CLOSED' },
+    ]);
+    expect(releasedBlocked(cancelled('POLYGRAPH'), context())).toEqual([
+      { action: 'MOVE_BACK', reason: 'VACANCY_CLOSED' },
+    ]);
+  });
 });
 
 describe('undo per closed stage [PIPE-07]', () => {
@@ -620,23 +630,6 @@ describe('release boundary', () => {
     }
   });
 
-  it('offers reject, withdraw and move back at the later stages', () => {
-    for (const stage of later)
-      for (const facts of [interview(), pendingRecruiter, pendingLead])
-        for (const now of [before, after])
-          expect(
-            releasedActions(
-              state(stage, { interview: facts }),
-              context(now),
-            ).map((item) => item.action),
-          ).toEqual(['REJECT', 'WITHDRAW', 'MOVE_BACK']);
-    expect(
-      releasedActions(state('SUBMITTED_TO_TL'), context()).map(
-        (item) => item.action,
-      ),
-    ).toEqual(['REJECT', 'WITHDRAW', 'MOVE_BACK', 'SCHEDULE_TL_INTERVIEW']);
-  });
-
   it('releases scheduling only after the Team Lead accepted', () => {
     expect(
       releasedPlan(
@@ -653,17 +646,6 @@ describe('release boundary', () => {
       ).map(({ action }) => action);
     expect(blockedFor('ACCEPTED')).toContain('SCHEDULE_TL_INTERVIEW');
     expect(blockedFor('PENDING')).not.toContain('SCHEDULE_TL_INTERVIEW');
-  });
-
-  it('refuses every other new action', () => {
-    for (const action of PIPELINE_ACTIONS.slice(
-      PIPELINE_ACTIONS.indexOf('SCHEDULE_TL_INTERVIEW') + 1,
-    ))
-      for (const stage of ['IN_WORK', 'SUBMITTED_TO_TL', ...later] as const)
-        expect(releasedPlan(state(stage), call(action), context(), 1)).toEqual({
-          ok: false,
-          code: 'INVALID_TRANSITION',
-        });
   });
 
   const machinePath = String.raw`['"][^'"]*pipeline\/machine['"]`;
