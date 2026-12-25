@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  hashKey,
   useInfiniteQuery,
   useQueryClient,
   useQuery,
@@ -88,6 +89,7 @@ const ShareLinkFallback = lazy(
 
 type CardTab = 'info' | 'history';
 const TABS = ['info', 'history'] as const;
+const NO_STALE_APPLICATIONS: readonly string[] = [];
 
 function AttachmentsChunkFailed() {
   const t = useTranslations('candidates.files');
@@ -159,6 +161,9 @@ function CandidateCardBody({
     version: number;
   } | null>(null);
   const [pipelining, setPipelining] = useState<PipelineOpening | null>(null);
+  const [staleApplications, setStaleApplications] = useState(
+    NO_STALE_APPLICATIONS,
+  );
   const justClosed = useRef(false);
   const [message, setMessage] = useState<{
     applicationId: string;
@@ -207,6 +212,7 @@ function CandidateCardBody({
       disposeOpening();
       setClosing(null);
       setPipelining(null);
+      setStaleApplications(NO_STALE_APPLICATIONS);
       retireShare();
     },
     refresh,
@@ -230,6 +236,22 @@ function CandidateCardBody({
     enabled: access.enabled,
     subscribed,
   });
+  const cardHash = hashKey(cardOptions.queryKey);
+  // A local cache patch cannot confirm which actions the server now allows.
+  useEffect(
+    () =>
+      queryClient.getQueryCache().subscribe((event) => {
+        if (
+          event.type === 'updated' &&
+          event.query.queryHash === cardHash &&
+          event.query === queryClient.getQueryCache().get(cardHash) &&
+          event.action.type === 'success' &&
+          !event.action.manual
+        )
+          setStaleApplications(NO_STALE_APPLICATIONS);
+      }),
+    [queryClient, cardHash],
+  );
   useInfiniteQuery({
     ...historyOptions,
     enabled: access.enabled,
@@ -259,6 +281,9 @@ function CandidateCardBody({
   }
   const requested = chosen ?? requestedApplication;
   const selected = selectApplication(visible, requested);
+  const staleActions = !!selected && staleApplications.includes(selected.id);
+  const awaitFreshActions = (id: string) =>
+    setStaleApplications((ids) => (ids.includes(id) ? ids : [...ids, id]));
   if (message && selected) {
     const screening =
       selected.stage === 'IN_WORK' && selected.screeningAt
@@ -403,6 +428,7 @@ function CandidateCardBody({
             application={closingApplication}
             kind={closing.kind}
             initialReason={closing.reasonCode}
+            onRetired={() => awaitFreshActions(closing.applicationId)}
             onClose={() => setClosing(null)}
             onClosed={() => {
               justClosed.current = true;
@@ -432,6 +458,7 @@ function CandidateCardBody({
             application={pipelineApplication}
             capture={access.capture}
             root={root}
+            onRetired={() => awaitFreshActions(pipelining.applicationId)}
             onClose={() => setPipelining(null)}
             onMessage={(change, version) =>
               setMessage({
@@ -557,6 +584,14 @@ function CandidateCardBody({
           onSelect={select}
         />
         {selected && <CandidateReadonlyStepper application={selected} />}
+        {staleActions && (cardRead.isRefetchError || !cardRead.isFetching) && (
+          <CandidateCardLoadError
+            retrying={cardRead.isFetching}
+            onRetry={() => {
+              if (access.enabled()) void cardRead.refetch();
+            }}
+          />
+        )}
         {selected && (
           <LoadBoundary
             fallback={<ChunkFailed message={tPipelineError('loadFailed')} />}
@@ -564,7 +599,18 @@ function CandidateCardBody({
             <Suspense fallback={null}>
               <CandidatePipelinePanel
                 candidateId={candidateId}
-                application={selected}
+                application={
+                  staleActions
+                    ? {
+                        ...selected,
+                        actions: [],
+                        blocked: [],
+                        canReject: false,
+                        canWithdraw: false,
+                        canManageInterview: false,
+                      }
+                    : selected
+                }
                 grants={grants}
                 telegram={data.contacts?.telegram}
                 messageOpen={messageOpen}
@@ -582,7 +628,7 @@ function CandidateCardBody({
                   )
                 }
                 onPipeline={({ kind, onBehalf }) => {
-                  if (!access.enabled()) return;
+                  if (staleActions || !access.enabled()) return;
                   setClosing(null);
                   setPipelining({
                     kind,
@@ -593,7 +639,7 @@ function CandidateCardBody({
                   });
                 }}
                 onClose={(kind, reasonCode) => {
-                  if (!access.enabled()) return;
+                  if (staleActions || !access.enabled()) return;
                   setPipelining(null);
                   setClosing({
                     reasonCode,

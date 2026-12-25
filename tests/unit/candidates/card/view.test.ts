@@ -15,6 +15,7 @@ import {
   within,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
+import type * as navigation from 'next/navigation';
 import { createElement, isValidElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useShareLink } from '@/components/share/use-share-link';
@@ -36,6 +37,12 @@ import {
 } from '@/lib/schemas/candidate-card';
 import { effectiveGrantSchema, meSchema, type Me } from '@/lib/schemas/me';
 import messages from '../../../../messages/uk.json' with { type: 'json' };
+
+vi.mock('next/navigation', async (load) => ({
+  ...(await load<typeof navigation>()),
+  usePathname: () => `/candidates/${ID}`,
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 type AccessOptions = Parameters<typeof access.useCandidateCardAccess>[0];
 const captured = vi.hoisted(() => ({ options: undefined as unknown }));
@@ -1758,6 +1765,137 @@ it('opens the pipeline dialog from the panel and closes it on cancel', async () 
   fireEvent.click(screen.getByRole('button', { name: messages.common.cancel }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
+
+it.each(['submit-to-tl', 'withdraw'] as const)(
+  'hides stale application actions after %s until a successful card read',
+  async (path) => {
+    const app = {
+      ...application(1, 'IN_WORK', 'V-0001'),
+      meetLinkStored: true,
+      canReject: true,
+      canWithdraw: true,
+      canManageInterview: true,
+      screeningAt: '2099-01-20T13:00:00.000Z',
+      screeningMeetUrl: 'https://meet.google.com/abc-defg-hij',
+      actions: [
+        {
+          action: 'SUBMIT_TO_TL',
+          to: 'SUBMITTED_TO_TL',
+          onBehalf: false,
+          undoWindow: null,
+        },
+      ],
+    };
+    const other = { ...application(2, 'NEW', 'V-0002'), canWithdraw: true };
+    const previous = buildCard(ID, NAME, [app, other]);
+    const current = buildCard(ID, NAME, [
+      {
+        ...app,
+        version: 2,
+        actions: [],
+        canWithdraw: false,
+        canManageInterview: false,
+      },
+      other,
+    ]);
+    cards.set(ID, ok(previous));
+    const post = `/${path}`;
+    const normal = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) =>
+      String(input).endsWith(post)
+        ? Promise.resolve(json({ code: 'STALE_STATE' }, 409))
+        : normal(input, init),
+    );
+    const pipeline = messages.applications.pipeline;
+    const view = mount({ requested: appId(1) });
+    await ready(NAME);
+    await screen.findByRole('button', { name: pipeline.message.title });
+    const obsolete = () =>
+      document.querySelectorAll(
+        '[data-card-action="submit"], [data-close-action]',
+      );
+    const [submit] = await screen.findAllByRole('button', {
+      name: pipeline.actions.submit,
+    });
+    fireEvent.click(
+      path === 'submit-to-tl'
+        ? submit!
+        : screen.getByRole('button', { name: copy.close.withdraw }),
+    );
+    const dialog = within(
+      await screen.findByRole(
+        path === 'submit-to-tl' ? 'dialog' : 'alertdialog',
+      ),
+    );
+    if (path === 'submit-to-tl') {
+      for (const label of [pipeline.submit.notes, pipeline.submit.summary])
+        fireEvent.change(dialog.getByLabelText(new RegExp(label)), {
+          target: { value: 'Підсумок' },
+        });
+    } else {
+      fireEvent.change(dialog.getByRole('textbox'), {
+        target: { value: 'Відмовився від участі' },
+      });
+    }
+    cards.set(ID, () => 'hold');
+    fireEvent.click(
+      dialog.getByRole('button', {
+        name:
+          path === 'submit-to-tl'
+            ? pipeline.submit.confirm
+            : copy.close.withdrawConfirm,
+      }),
+    );
+    await waitFor(() => expect(heldCards).toHaveLength(1));
+    const retired = within(
+      await screen.findByRole('alertdialog', {
+        name:
+          path === 'submit-to-tl'
+            ? pipeline.submit.title
+            : copy.close.withdrawTitle,
+      }),
+    );
+    await retired.findByText(copy.close.error.stale);
+    fireEvent.click(
+      retired.getByRole('button', { name: messages.common.close }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(obsolete()).toHaveLength(0);
+    expect(
+      screen.queryByRole('button', { name: pipeline.message.title }),
+    ).toBeNull();
+    await ready(NAME);
+
+    view.update({ requested: appId(2) });
+    expect(
+      await screen.findByRole('button', { name: copy.close.withdraw }),
+    ).toBeTruthy();
+    view.update({ requested: appId(1) });
+    expect(obsolete()).toHaveLength(0);
+    act(() => client.setQueryData(queryKeys.candidate(ID), previous));
+    expect(obsolete()).toHaveLength(0);
+
+    const failRead = () => json({ code: 'INTERNAL' }, 500);
+    cards.set(ID, failRead);
+    await act(async () => heldCards.splice(0)[0]?.resolve(failRead()));
+    const retry = await screen.findByRole('button', {
+      name: messages.common.retry,
+    });
+    expect(obsolete()).toHaveLength(0);
+    cards.set(ID, ok(current));
+    fireEvent.click(retry);
+    expect(
+      await screen.findByRole('button', { name: copy.close.reject }),
+    ).toBeTruthy();
+    expect(obsolete()).toHaveLength(1);
+    expect(
+      screen.queryByRole('button', { name: messages.common.retry }),
+    ).toBeNull();
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).endsWith(post)),
+    ).toHaveLength(1);
+  },
+);
 
 describe('ready screening message [D211]', () => {
   const LINK = 'https://meet.google.com/abc-defg-hij';

@@ -40,6 +40,7 @@ export default function CandidatePipelineHost({
   application,
   capture,
   root,
+  onRetired,
   onClose,
   onMessage,
 }: {
@@ -48,6 +49,7 @@ export default function CandidatePipelineHost({
   application: CandidateCard['applications'][number];
   capture: () => { isCurrent: () => boolean };
   root: RefObject<HTMLDivElement | null>;
+  onRetired?: () => void;
   onClose: () => void;
   onMessage: (change: CandidateMessageChange, version: number) => void;
 }) {
@@ -59,6 +61,7 @@ export default function CandidatePipelineHost({
     capture,
     onClose,
     onMessage,
+    ...(onRetired && { onRetired }),
     onDone: () => {
       completed.current = true;
       if (opening.kind === 'start') onMessage('invite', 0);
