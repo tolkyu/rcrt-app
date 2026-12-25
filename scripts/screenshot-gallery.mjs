@@ -2680,6 +2680,9 @@ const groups3 = [
     states: [
       ['380-recruiter-comments-thread', 'Коментарі кандидатури'],
       ['382-recruiter-comments-too-long', 'Задовгий коментар'],
+      ['382-recruiter-comments-mention-refused', 'Людину не можна згадати'],
+      ['383-recruiter-comment-edit-conflict', 'Коментар уже змінили'],
+      ['384-recruiter-comment-delete', 'Видалення коментаря'],
       ['384-recruiter-private-note-delete', 'Видалення нотатки'],
       ['386-recruiter-pool-candidate', 'Кандидат у резерві'],
       ['387-recruiter-private-notes-add', 'Нова приватна нотатка'],
@@ -2699,11 +2702,16 @@ const groups3 = [
     ],
   },
   {
-    screen: 'Коментарі на телефоні тімліда',
+    screen: 'Коментарі тімліда',
     role: 'Тімлід',
     roles: ['Тімлід'],
     states: [
       { file: '381-lead-comments', dir: 'phase-3', heading: 'Коментарі' },
+      {
+        file: '385-lead-comments-closed',
+        dir: 'phase-3',
+        heading: 'Закрита кандидатура',
+      },
       {
         file: '388-recruiter-notes-load-error',
         dir: 'phase-3',
