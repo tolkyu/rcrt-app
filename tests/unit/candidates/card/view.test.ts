@@ -132,6 +132,7 @@ const application = (n: number, stage: string, number: string) => ({
   version: 1,
   canReject: false,
   canWithdraw: false,
+  canReactivate: false,
   canManageInterview: false,
   subState: null,
   meetLinkStored: false,
@@ -983,6 +984,7 @@ const closeableCard = (active = true) =>
     [1, 2].map((n) => ({
       ...application(n, 'NEW', `V-000${n}`),
       canWithdraw: active,
+      canReactivate: false,
       canManageInterview: false,
     })),
   );
@@ -1295,6 +1297,7 @@ it.each(['withdraw', 'reject'] as const)(
           ...application(n, 'NEW', `V-000${n}`),
           canReject: true,
           canWithdraw: true,
+          canReactivate: false,
           subState: null,
           meetLinkStored: false,
           onBehalf: false,

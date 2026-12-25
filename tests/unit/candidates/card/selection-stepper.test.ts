@@ -32,6 +32,7 @@ function application(
     version: 1,
     canReject: false,
     canWithdraw: false,
+    canReactivate: false,
     canManageInterview: false,
     subState: null,
     meetLinkStored: false,

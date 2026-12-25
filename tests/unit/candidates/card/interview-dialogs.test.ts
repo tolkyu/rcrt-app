@@ -99,6 +99,7 @@ const card = (
         version: 4,
         canReject: true,
         canWithdraw: true,
+        canReactivate: false,
         subState: null,
         canManageInterview: false,
         meetLinkStored: true,
