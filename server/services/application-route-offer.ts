@@ -40,6 +40,7 @@ import {
   listVacancyLabels,
 } from '../repositories/application-routing';
 import { claimIdempotencyKey } from '../repositories/idempotency';
+import { onlyPublished } from '../repositories/routing-group';
 import { findEligibleSourcers } from '../repositories/sourcer-eligibility';
 import { requestHash } from '../security/idempotency';
 import {
@@ -119,7 +120,7 @@ export async function listRoutingOptions(
     await findRoutingCandidate(ctx.db, row.candidateId),
   );
   const { input } = await loadRouting(ctx.db, { ...row, positionId });
-  const published = input.vacancies.filter(({ status }) => status !== 'DRAFT');
+  const published = onlyPublished(input.vacancies);
   const ranked = rankGroup(
     { ...input, vacancies: published },
     { now: () => ctx.clock.now() },

@@ -221,7 +221,7 @@
 | D-14 | Перший робочий день          | OFFER→PROBATION     | дата                                                                     | HR/HHR                              |
 | D-15 | Завершити випробувальний     | PROBATION           | early (≥30) / override comment                                           | TL, HHR, Admin                      |
 | D-16 | ВТ не пройдено               | PROBATION           | причина                                                                  | TL, HHR                             |
-| D-17 | Відмовити                    | any allowed stage   | причина + коментар; routing preview                                      | per stage                           |
+| D-17 | Відмовити                    | any allowed stage   | причина + коментар; no routing preview (D188)                            | per stage                           |
 | D-18 | Видалити                     | candidate/vacancy   | причина; ARCH-03 options for vacancy                                     | Admin, HRec, Rec (own, < Interview) |
 | D-19 | Видалити назавжди            | Archive             | type «ВИДАЛИТИ»                                                          | Admin                               |
 | D-20 | Перемістити до…              | keyboard/menu       | lists only allowed targets; opens D-xx                                   | per role                            |

@@ -29,6 +29,7 @@ export function routingGroupQuery(
         where ${vacancyStageCount.vacancyId} = ${vacancy}.id
         and ${vacancyStageCount.stage} in ('PROBATION', 'PROBATION_PASSED'))`,
       createdAt: vacancy.createdAt,
+      openedAt: vacancy.openedAt,
     })
     .from(vacancy)
     .leftJoin(
@@ -55,3 +56,7 @@ export async function listRoutingGroup(
   const rows = await routingGroupQuery(db, group);
   return rows.map((row) => ({ ...row, deleted: false }));
 }
+
+export const onlyPublished = <T extends { readonly openedAt: Date | null }>(
+  vacancies: readonly T[],
+) => vacancies.filter(({ openedAt }) => openedAt !== null);

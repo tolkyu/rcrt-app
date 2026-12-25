@@ -144,6 +144,25 @@ describe('numeric performance summary boundary', () => {
     );
   });
 
+  it('reports the maximum of open and select per route, only for complete runs', () => {
+    const run = (samples: unknown[]) => ({
+      'mobile-4g': { 'mobile-4g': { '/settings/audit': { samples } } },
+    });
+    const samples = [
+      { open: 40, select: 96, interaction: 96 },
+      { open: 120, select: 80, interaction: 120 },
+      { open: 56, select: 200, interaction: 200 },
+    ];
+    expect(formatPerfSummary({ interactionRuns: run(samples) })).toContain(
+      '| /settings/audit | mobile-4g | 120.00 | 200.00 | 200.00 |',
+    );
+    expect(
+      formatPerfSummary({ interactionRuns: run(samples.slice(1)) }),
+    ).toContain(
+      '| /settings/audit | mobile-4g | no data | no data | no data |',
+    );
+  });
+
   it('compares only a compatible local main baseline', () => {
     const output = formatPerfSummary({
       foundation,

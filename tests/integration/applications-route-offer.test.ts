@@ -145,6 +145,18 @@ describe('the card offer field [ROUTE-08, D217, ADR-026 §9]', () => {
     ).toBeUndefined();
   });
 
+  it('drops the offer after the candidate moved to another vertical', async () => {
+    const { world, old } = await offered();
+    const admin = await actor(world, 'ADMIN', null);
+    expect(await cardOffer(admin, old.candidateId, old.id)).toBe('SUGGEST');
+    const elsewhere = await routingWorld();
+    await adminDb
+      .update(schema.candidate)
+      .set({ verticalId: elsewhere.verticalId })
+      .where(eq(schema.candidate.id, old.candidateId));
+    expect(await cardOffer(admin, old.candidateId, old.id)).toBeUndefined();
+  });
+
   it('drops the offer when the group is occupied', async () => {
     const { world, old } = await offered();
     const other = await world.teamLeadVacancy(2);
@@ -163,6 +175,12 @@ describe('reading the open offer [ROUTE-08, ROUTE-09, D217]', () => {
       status: 'DRAFT',
       openedAt: null,
     });
+    const cancelled = await world.teamLeadVacancy(4, {
+      status: 'CANCELLED',
+      openedAt: null,
+      closedAt: now,
+      cancelledAt: now,
+    });
     const result = await listRoutingOptions(ownerContext(world, DUE), old.id);
     expect(result).toMatchObject({ offer: 'PICK', version: 2, owner: null });
     expect(
@@ -179,6 +197,9 @@ describe('reading the open offer [ROUTE-08, ROUTE-09, D217]', () => {
     });
     expect(result.items.map(({ vacancyId }) => vacancyId)).not.toContain(
       draft.vacancyId,
+    );
+    expect(result.items.map(({ vacancyId }) => vacancyId)).not.toContain(
+      cancelled.vacancyId,
     );
   });
 });

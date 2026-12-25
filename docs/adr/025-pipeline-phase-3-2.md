@@ -102,20 +102,20 @@ Order G0–G6 of ADR-021, `expectedVersion`, every success bumps `version`. `sta
 | New invitation or change letter                        | yes  | no                | no                 | yes                |
 | Reminders                                              | yes  | no                | no                 | yes                |
 
-The card shows a warning on ON_HOLD and CANCELLED. The whole table is one function, `vacancyPolicy` (§14.1), used by the machine and the send-time guard.
+The card shows a warning on ON_HOLD and CANCELLED. The table is one function, `vacancyPolicy` (§14.1), used by the machine. The two letter rows are replaced by D209: it has no letter flags.
 
 ## 4. History and undo of interview rows
 
-| Event on the application                 | Interview rows                                                                                                                                                       |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Reject or withdraw                       | Open interview → CANCELLED (`cancelled_at = closed_at`), request closes `CLOSED`, unsent emails → CANCELLED. No cancellation letter; the recruiter sees a ready text |
-| Move back TL_INTERVIEW → SUBMITTED_TO_TL | Same cancellation; `tl_decision = ACCEPTED` stays                                                                                                                    |
-| Move back SUBMITTED_TO_TL → IN_WORK      | 3.1: screening reopened                                                                                                                                              |
-| Move back POLYGRAPH → TL_INTERVIEW       | Latest completed TL interview → SCHEDULED; `result`, `result_recorded_by`, `result_recorded_for`, `completed_at` cleared                                             |
-| Undo of T10                              | Same reopening                                                                                                                                                       |
-| Undo of reject or withdraw               | Restore the row cancelled at `closed_at`; request stays closed                                                                                                       |
+| Event on the application                 | Interview rows                                                                                                               |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Reject or withdraw                       | Open interview → CANCELLED (`cancelled_at = closed_at`), request closes `CLOSED`. No letter; the recruiter sees a ready text |
+| Move back TL_INTERVIEW → SUBMITTED_TO_TL | Same cancellation; `tl_decision = ACCEPTED` stays                                                                            |
+| Move back SUBMITTED_TO_TL → IN_WORK      | 3.1: screening reopened                                                                                                      |
+| Move back POLYGRAPH → TL_INTERVIEW       | Latest completed TL interview → SCHEDULED; `result`, `result_recorded_by`, `result_recorded_for`, `completed_at` cleared     |
+| Undo of T10                              | Same reopening                                                                                                               |
+| Undo of reject or withdraw               | Restore the row cancelled at `closed_at`; request stays closed                                                               |
 
-After a restore, `schedule_revision + 1`, future reminders are re-enqueued, no new invitation. A restored time in the past stays past: the recruiter records a result or a no-show; a new time only through a no-show (D202 (5)).
+After a restore, `schedule_revision + 1`; nothing is sent (D209). A restored time in the past stays past: the recruiter records a result or a no-show; a new time only through a no-show (D202 (5)).
 
 ## 5. Schema: migration `0039_tl_interview_and_delivery` (slice D1a)
 
@@ -245,6 +245,15 @@ Calendar fields (C1a). Rows come only from `applicationReadWhere` (candidate not
 ## 7. Candidate emails
 
 > Replaced by D209. The letter code is removed.
+
+**Present behaviour (D209, D211).**
+
+| Topic             | Rule                                                                                                                                                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ready message     | Built on the client from the open interview (`lib/candidate-message.ts`); only for `application.interview.manage`, only with a Meet link and a future start, hidden on a `CANCELLED` vacancy; «Скопіювати», «Відкрити Telegram» |
+| Cancellation text | `GET /applications/{id}/cancellation-text`, while the cancelled time is ahead                                                                                                                                                   |
+| Cron              | Only `handover-finalize` runs every 5 minutes (§7.5); `notifications-dispatch` does not exist                                                                                                                                   |
+| Calendar file     | Staff download only (§7.6 second row)                                                                                                                                                                                           |
 
 ### 7.1 Which email
 
@@ -419,7 +428,7 @@ PII: no address, name, body, link or provider response in logs, rows or events; 
 - Every write that sets or moves a TL interview time writes `interview.scheduled` or `interview.updated` with `previousAt ≠ scheduledAt`, confirmations included: the Team Lead task of §10 reads the actor of the latest such event.
 - Addressees of `stage_changed`: a rejection, withdrawal or move back from `POLYGRAPH` names the owner and the Team Lead (STORY-PIPE-02-2); at `TL_INTERVIEW` the 3.1 rules apply (rejection: owner; withdrawal: Team Lead; move back and undo: nobody). The actor is never named. Scheduling the interview (`SCHEDULE_TL_INTERVIEW`) names the Team Lead (STORY-PIPE-04-1); `interview.scheduled` of that transition carries no addressees; it names the Team Lead only for the new appointment after a no-show, where there is no stage change. A result (STORY-PIPE-08-1) names the owner, and the Team Lead when it is recorded on their behalf; a pass also names the active Head HR and HR of the vertical. A «Not pass» does not name them: they cannot read an application before polygraph. `interview.result_recorded` carries no addressees.
 - All join `lib/candidate-history.ts` and the card union; `interview.reschedule_answered` shows with a closed outcome (D203) or `COUNTERED` (UX §1.6, N8). One stage change = one stage row.
-- Audit: stage changes as today; in-place actions get own actions with viewer labels: `application.{interview_updated,interview_details_updated,reschedule_requested,reschedule_answered,no_show,candidate_email_marked_sent,candidate_email_resent}`. A writer uses `interview_updated` only when the time changed, else `interview_details_updated` (D203).
+- Audit: stage changes as today; in-place actions get own actions with viewer labels: `application.{interview_updated,interview_details_updated,reschedule_requested,reschedule_answered,no_show,candidate_email_marked_sent,candidate_email_resent}`. Since D209 the app writes no `candidate_email.*` events and no `candidate_email_*` audit actions. A writer uses `interview_updated` only when the time changed, else `interview_details_updated` (D203).
 - `emitChange` on every write and delivery status change (`interview_changed`, vertical topic); client invalidates application, board, candidate, timeline, `tasks/me`, `calendar`.
 
 ## 10. «Мої задачі», board, calendar
@@ -444,6 +453,8 @@ PII: no address, name, body, link or provider response in logs, rows or events; 
 - Calendar (D64 layout; `docs/ux/wireframes/calendar.md`): `/calendar`, screenings and TL interviews, range ≤ 42 days, ≤ 500 rows. Views «Тиждень», «День», «Список»; phone: week strip and day list. Filters «Тип події», «Вертикаль», «Учасник» run in the client on the returned rows and never widen the scope. Actions only «Відкрити картку», «Приєднатися», «Додати в календар». Completed and no-show muted, cancelled not returned.
 
 ## 11. API (`/api/v1`, Zod `.strict()`, `Idempotency-Key` on writes)
+
+Since D209 the `candidate-emails` routes and `notifications-dispatch` in this table do not exist. `cancellation-text` exists.
 
 | Method and path                                                            | Body after `expectedVersion`                                                                                                                                                                                                                                                                                    |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

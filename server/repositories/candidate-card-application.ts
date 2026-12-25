@@ -69,7 +69,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       routed: application.routed,
       handoverOffer: sql<
         (typeof application.$inferSelect)['handoverOffer']
-      >`case when ${application.handoverOffer} is not null and not ${groupTakenSql} then ${application.handoverOffer} end`,
+      >`case when ${application.handoverOffer} is not null and ${application.verticalId} = (select c.vertical_id from ${candidate} c where c.id = ${application.candidateId}) and not ${groupTakenSql} then ${application.handoverOffer} end`,
       systemRejection: sql<boolean>`coalesce(not ${rejectionReason.offeredInForm}, false)`,
       vacancyStatus: vacancy.status,
       vacancyTeamLeadId: vacancy.teamLeadId,
