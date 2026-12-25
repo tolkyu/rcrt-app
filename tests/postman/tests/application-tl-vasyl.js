@@ -21,6 +21,7 @@ pm.test(
         'canManageInterview',
         'candidateId',
         'canReject',
+        'canReactivate',
         'canWithdraw',
         'closedAt',
         'decidedAt',

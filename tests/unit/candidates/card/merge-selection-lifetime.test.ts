@@ -34,6 +34,7 @@ const card = candidateCardSchema.parse({
   verticalId: ID,
   canEdit: false,
   canAddToVacancy: false,
+  canSubmitToPosition: false,
   canDelete: false,
   canTransfer: false,
   canSetFormerEmployee: false,

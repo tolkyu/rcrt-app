@@ -155,6 +155,10 @@ export const candidateCardApplicationSchema = z
       description:
         'The caller may record a withdrawal now: NEW stage and a right to write it (D142, D158).',
     }),
+    canReactivate: z.boolean().meta({
+      description:
+        'The caller may return this application to work now: a REJECTED, WITHDRAWN or PROBATION_FAILED application with no active one in its position group; Admin, Head Recruiter of the vertical or the owner (ROUTE-11).',
+    }),
     canManageInterview: z.boolean().meta({
       description:
         'The caller manages the interviews of this application: Admin, Head Recruiter of the vertical or the owning Recruiter. Never a sourcer only, Team Lead or HR.',
@@ -239,6 +243,10 @@ export const candidateCardApplicationSchema = z
       description:
         'Only when the earlier application of a routed chain is one the caller may open.',
     }),
+    reactivatedFromApplicationId: z.uuid().optional().meta({
+      description:
+        'The closed application this one returned to work, only when the caller may open it.',
+    }),
     chain: z
       .object({ fromName: z.string(), toName: z.string() })
       .optional()
@@ -321,6 +329,10 @@ export const candidateCardSchema = z
     canAddToVacancy: z.boolean().meta({
       description:
         'The caller may add this candidate to a vacancy (application.create in the candidate vertical, CAND-03).',
+    }),
+    canSubmitToPosition: z.boolean().meta({
+      description:
+        'The caller may submit this candidate to a position (application.create in the candidate vertical, candidate read and pool scope, ROUTE-02).',
     }),
     canDelete: z.boolean().meta({
       description: 'The caller may soft-delete this candidate (D65).',
