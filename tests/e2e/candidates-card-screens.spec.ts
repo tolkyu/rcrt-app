@@ -114,6 +114,7 @@ const notes = messages.candidates.notes;
 const MAKSYM = demoCandidateId('maksym-rudenko');
 const ANNA = demoCandidateId('anna-kravets');
 const POOL = demoCandidateId('pool-kateryna');
+const ROMAN = demoCandidateId('routed-chain');
 
 const author = (fullName: string, role: string, active = true) => ({
   userId: '00000000-0000-4000-8000-000000000901',
@@ -156,6 +157,24 @@ const RICH_THREAD = {
   nextCursor: 'older',
   closedNotice: true,
 };
+
+const OWN_THREAD = {
+  items: [
+    row(1, 'Кандидат чекає на офер. Відповідь обіцяв дати за два дні.', {
+      canEdit: true,
+      canDelete: true,
+      version: 1,
+    }),
+  ],
+  nextCursor: null,
+  closedNotice: false,
+};
+
+const problem = (status: number, code: string, errors?: unknown) => ({
+  status,
+  contentType: 'application/problem+json',
+  body: JSON.stringify({ code, errors }),
+});
 
 async function openBlocks(
   page: Page,
@@ -261,6 +280,77 @@ test.describe('recruiter1.gambling@demo blocks', () => {
   });
 });
 
+test.describe('recruiter1.gambling@demo comment actions', () => {
+  test.use({ storageState: sessionFile('recruiter1.gambling@demo') });
+
+  test('captures the refused mention, the edit conflict and the delete confirm [SHOT-01..03, CAND-04]', async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    await installFixedClock(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const capture = async (name: string) => {
+      await checkAccessibility(page, testInfo);
+      await captureScreen(
+        page,
+        testInfo,
+        `${name}-${viewportOf(testInfo)}-${theme}.png`,
+        'phase-3',
+      );
+    };
+    let theme = '';
+    await forEachTheme(page, async (current) => {
+      theme = current;
+      await page.emulateMedia({ colorScheme: current });
+      await page.route('**/api/v1/applications/*/comments*', (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({ json: OWN_THREAD })
+          : route.fulfill(
+              problem(400, 'VALIDATION_FAILED', [
+                { path: 'body.mentionIds', code: 'not_reader' },
+              ]),
+            ),
+      );
+      await page.route('**/api/v1/comments/*', (route) =>
+        route.fulfill(problem(409, 'STALE_STATE')),
+      );
+      const block = await openBlocks(page, MAKSYM, isMobile, 'comments');
+      const field = block.getByRole('textbox', { name: comments.field });
+      await field.pressSequentially('@Олена');
+      await page.getByRole('option', { name: /Олена Мельник/ }).click();
+      await field.pressSequentially('глянь, будь ласка.');
+      await block
+        .getByRole('button', { name: comments.send, exact: true })
+        .click();
+      await expect(block.getByText(comments.mentionRefused)).toBeVisible();
+      await expectCvSettled(page);
+      await capture('382-recruiter-comments-mention-refused');
+
+      await block.getByRole('button', { name: comments.menu }).click();
+      await page.getByRole('menuitem', { name: comments.delete }).click();
+      const dialog = page.getByRole('alertdialog', {
+        name: comments.deleteTitle,
+      });
+      await expect(dialog).toBeVisible();
+      await capture('384-recruiter-comment-delete');
+      await dialog.getByRole('button', { name: comments.cancel }).click();
+      await expect(dialog).toBeHidden();
+
+      await block.getByRole('button', { name: comments.menu }).click();
+      await page.getByRole('menuitem', { name: comments.edit }).click();
+      const item = block.getByRole('listitem').first();
+      await item
+        .getByRole('textbox', { name: comments.field })
+        .fill('Кандидат прийняв офер.');
+      await item.getByRole('button', { name: comments.save }).click();
+      await expect(item.getByText(comments.conflict)).toBeVisible();
+      await capture('383-recruiter-comment-edit-conflict');
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      await installFixedClock(page);
+    });
+  });
+});
+
 test.describe('vasyl.tl@demo blocks', () => {
   test.use({ storageState: sessionFile('vasyl.tl@demo') });
 
@@ -273,7 +363,13 @@ test.describe('vasyl.tl@demo blocks', () => {
     await forEachTheme(page, async (theme) => {
       await page.emulateMedia({ colorScheme: theme });
       const block = await openBlocks(page, ANNA, isMobile, 'comments');
-      await expect(block.getByRole('listitem')).toHaveCount(2);
+      await expect(
+        block.getByRole('listitem').filter({ has: page.locator('time') }),
+      ).toHaveCount(2);
+      await block
+        .getByRole('textbox', { name: comments.field })
+        .pressSequentially('@');
+      await expect(page.getByRole('option').first()).toBeVisible();
       await checkAccessibility(page, testInfo);
       await captureScreen(
         page,
@@ -281,6 +377,53 @@ test.describe('vasyl.tl@demo blocks', () => {
         `381-lead-comments-${viewportOf(testInfo)}-${theme}.png`,
         'phase-3',
       );
+    });
+  });
+
+  test('captures the closed application with an own later comment [SHOT-01..03, CAND-04, D235]', async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    await installFixedClock(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await forEachTheme(page, async (theme) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.route('**/api/v1/applications/*/comments*', async (route) => {
+        const reply = await route.fetch();
+        const stored = (await reply.json()) as { items: unknown[] };
+        await route.fulfill({
+          json: {
+            ...stored,
+            items: [
+              row(9, 'Повернуся до цього кандидата, якщо відкриємо позицію.', {
+                author: author('Василь Мороз', 'TEAM_LEAD'),
+                canEdit: true,
+                canDelete: true,
+                version: 1,
+              }),
+              ...stored.items,
+            ],
+          },
+        });
+      });
+      const block = await openBlocks(page, ROMAN, isMobile, 'comments');
+      await expect(
+        block.getByRole('button', { name: comments.menu }),
+      ).toBeVisible();
+      await expect(
+        block.getByRole('textbox', { name: comments.field }),
+      ).toBeVisible();
+      await expectCvSettled(page);
+      await checkAccessibility(page, testInfo);
+      await captureScreen(
+        page,
+        testInfo,
+        `385-lead-comments-closed-${viewportOf(testInfo)}-${theme}.png`,
+        'phase-3',
+        { deviceViewport: !isMobile },
+      );
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      await installFixedClock(page);
     });
   });
 });

@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
   within,
+  act,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
@@ -358,6 +359,24 @@ describe('editing and deleting a private note', () => {
 const UNSAVED = 'Є незбережені зміни';
 const menuItem = (name: string) =>
   screen.getByRole('menuitem', { name: new RegExp(`^${name}`) });
+
+describe('a double press on delete [CAND-07]', () => {
+  it('sends one delete for two presses before the next render', async () => {
+    onWrite = () => new Promise<Response>(() => undefined);
+    mount();
+    await openMenu(copy.delete);
+    const dialog = await screen.findByRole('alertdialog', {
+      name: copy.deleteTitle,
+    });
+    const confirm = within(dialog).getByRole('button', { name: copy.delete });
+    act(() => {
+      confirm.click();
+      confirm.click();
+    });
+    await waitFor(() => expect(sent.length).toBeGreaterThan(0));
+    expect(sent).toHaveLength(1);
+  });
+});
 
 describe('an unsaved note draft [CAND-07]', () => {
   beforeEach(() => {

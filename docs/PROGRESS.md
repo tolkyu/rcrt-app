@@ -1,5 +1,12 @@
 # PROGRESS
 
+## Comment mentions, edit and delete V2 - 2026-12-25
+
+- CAND-04, D225-D237: mention list on the first «@» (own chunk, at most 10 people), own comment edit, delete with confirmation, conflict and deleted-elsewhere states, D236 #1 placeholder restored. Card bundle 182.74 kB after the review fixes (limit 185 kB).
+- Edit save is optimistic as the screen spec says: the editor closes, the row shows the new text, and the editor returns with the draft on failure. While a draft is unsaved, other comment editors are disabled.
+- Two new strings outside D236/D237: the list name «Згадати колегу» and «Є незбережені зміни» (existing wording).
+- Screenshots 381-385 in `screenshots/phase-3/`; 382 (refused mention), 383 and 384 use stubbed server answers, 385 adds one stubbed own comment to the real closed application.
+
 ## Task «Вас згадали» and the comments link T1 - 2026-12-26
 
 - CAND-04, UI-01, D225, D233, D235: a mention gives the task «Вас згадали в коментарі» to the end of Kyiv day 3, one row per application, without comment text. It goes when the mention is removed, the comment is deleted or access is lost. A cut Team Lead gets no task for a mention added after the close. No migration.
@@ -13,7 +20,6 @@
 - CAND-04, HIST-01, D232, D235: an added comment shows in the candidate history as «Додано коментар» (who and when, no text). Edit and delete add no row. New filter «Коментарі» in the API and the screen. Card bundle 182.34 kB (limit 185 kB).
 - A Team Lead of a closed application does not get rows of comments added by others after the close, also across pages. A row stays after its comment is deleted.
 - The filter wraps to two rows at 320 px; the lazy-load skeleton there is one row. Screenshot 389. Newman not run.
-- Open: comment edit/delete and mention picker (V2), task and deep link (T1).
 
 ## Comments and notes screens V1 + V3 - 2026-12-25
 
