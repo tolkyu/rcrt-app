@@ -40,6 +40,11 @@ describe('history filters [STORY-CAND-04-2]', () => {
       'candidate.file_uploaded',
       'candidate.file_removed',
     ]);
+    expect(historyTypes('comments', true)).toEqual(['comment.added']);
+    expect(historyTypes('comments', false)).toEqual(['comment.added']);
+    expect(historyTypes('all', false)).toContain('comment.added');
+    expect(HISTORY_EVENT_TYPES).not.toContain('comment.edited');
+    expect(HISTORY_EVENT_TYPES).not.toContain('comment.deleted');
   });
 
   it('flag events drop out for a reader who does not see the flag', () => {
@@ -107,6 +112,25 @@ describe('history filters [STORY-CAND-04-2]', () => {
       data: { via: 'TL_DECLINE', onBehalf: true, window: '5S' },
     });
     expect(JSON.stringify(parsed)).not.toContain('private');
+  });
+
+  it('a comment row drops every payload field', () => {
+    const parsed = candidateHistoryEventSchema.parse({
+      id: '1',
+      occurredAt: '2026-11-14T09:00:00.000Z',
+      actor: null,
+      applicationId: null,
+      type: 'comment.added',
+      data: { commentId: 'c', recipientUserIds: ['u'] },
+      payload: { recipientUserIds: ['u'] },
+    });
+    expect(Object.keys(parsed).sort()).toEqual([
+      'actor',
+      'applicationId',
+      'id',
+      'occurredAt',
+      'type',
+    ]);
   });
 
   it('rejects an unknown via or window', () => {

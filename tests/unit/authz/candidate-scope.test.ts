@@ -17,6 +17,7 @@ import {
   canSeeCandidatePool,
   candidateVerticalOptionsWhere,
 } from '@/server/authz/candidate-scope';
+import { commentScopes } from '@/server/authz/comment-scope';
 import { assertCanActOn, can, canActOn } from '@/server/authz/can';
 import type { BuiltinRole } from '@/server/authz/types';
 import {
@@ -342,8 +343,10 @@ describe('card scopes and the event reader [B-1, B-2, N-13, ADR-021 §Scope buil
       timelineIds: ['c1', 'c0'],
       ...over,
     }) as unknown as Row;
-  const events = (role: BuiltinRole, row = visible()) =>
-    render(candidateEventReadWhere(roleContext(role), row));
+  const events = (role: BuiltinRole, row = visible()) => {
+    const ctx = roleContext(role);
+    return render(candidateEventReadWhere(ctx, row, commentScopes(ctx).event));
+  };
 
   it.each(['ADMIN', 'HEAD_RECRUITER', 'RECRUITER', 'HR', 'TEAM_LEAD'] as const)(
     '%s reads only the server-built candidate ids, allowlisted types, GENERAL events and readable applications',
@@ -382,9 +385,20 @@ describe('card scopes and the event reader [B-1, B-2, N-13, ADR-021 §Scope buil
       expect(events(role).params).toContain(GAMBLING);
     }
     const admin = contextFor([{ role: 'ADMIN', verticalId: null }], 'aal1');
-    expect(render(candidateEventReadWhere(admin, visible())).sql).toContain(
-      column,
-    );
+    expect(
+      render(
+        candidateEventReadWhere(admin, visible(), commentScopes(admin).event),
+      ).sql,
+    ).toContain(column);
+  });
+
+  it('a comment event needs a readable application and passes the comment cut [D235]', () => {
+    for (const role of ['ADMIN', 'RECRUITER', 'TEAM_LEAD'] as const) {
+      expect(events(role).params).toContain('comment.%');
+      expect(events(role).sql).toContain('"entity_event"."type" <> $');
+      expect(events(role).sql).toContain('"entity_event"."occurred_at" <=');
+      expect(events(role).sql).toContain('"entity_event"."actor_id" = $');
+    }
   });
 
   it('the application rule inside the event predicate is the role scope', () => {
