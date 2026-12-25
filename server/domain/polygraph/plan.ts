@@ -98,7 +98,10 @@ function gated(
 }
 
 const blank = (text: string) => text.trim() === '';
-const started = (attempt: PolygraphAttemptFacts, now: Date) =>
+const started = (
+  attempt: Pick<PolygraphAttemptFacts, 'scheduledAt'>,
+  now: Date,
+) =>
   attempt.scheduledAt !== null &&
   attempt.scheduledAt.getTime() <= now.getTime();
 const rejectable = (status: PolygraphStatus) =>
@@ -154,14 +157,22 @@ function schedulePlan(
   return unchanged ? refuse('NOTHING_CHANGED') : planned;
 }
 
+export function resultRefusal(
+  attempt: Pick<PolygraphAttemptFacts, 'status' | 'scheduledAt'>,
+  now: Date,
+): 'INVALID_TRANSITION' | 'POLYGRAPH_NOT_STARTED' | null {
+  if (attempt.status === 'RESULT_RETURNED') return null;
+  if (attempt.status !== 'SCHEDULED') return 'INVALID_TRANSITION';
+  return started(attempt, now) ? null : 'POLYGRAPH_NOT_STARTED';
+}
+
 function resultPlan(
   attempt: PolygraphAttemptFacts,
   command: Extract<PolygraphCommand, { type: 'result' }>,
   now: Date,
 ): PolygraphPlan {
-  if (attempt.status === 'SCHEDULED') {
-    if (!started(attempt, now)) return refuse('POLYGRAPH_NOT_STARTED');
-  } else if (attempt.status !== 'RESULT_RETURNED') return invalid;
+  const refusal = resultRefusal(attempt, now);
+  if (refusal) return refuse(refusal);
   if (!attempt.result && !command.hasFile) return refuse('FILE_REQUIRED');
   return blank(command.comment)
     ? refuse('INPUT_REQUIRED')

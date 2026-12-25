@@ -3,6 +3,8 @@ import {
   POLYGRAPH_ADDRESS_MAX,
   POLYGRAPH_CITY_MAX,
   POLYGRAPH_NO_SHOW_COMMENT_MAX,
+  POLYGRAPH_OUTCOMES,
+  POLYGRAPH_RESULT_COMMENT_MAX,
 } from '../polygraph-options';
 import { hasOnlyVisibleChars } from '../visible-text';
 import { scheduleInstant } from './application';
@@ -44,6 +46,21 @@ export const polygraphNoShowSchema = z
   })
   .meta({ id: 'PolygraphNoShow' });
 export type PolygraphNoShowInput = z.output<typeof polygraphNoShowSchema>;
+
+export const polygraphResultSchema = z
+  .strictObject({
+    expectedVersion,
+    fileId: uuid.optional(),
+    outcome: z.enum(POLYGRAPH_OUTCOMES),
+    comment: multilineReason(POLYGRAPH_RESULT_COMMENT_MAX),
+  })
+  .meta({ id: 'PolygraphResult' });
+export type PolygraphResultInput = z.output<typeof polygraphResultSchema>;
+
+export const polygraphResultParamsSchema = z.object({
+  applicationId: uuid,
+  resultId: uuid,
+});
 
 export const polygraphAssigneesSchema = z
   .strictObject({

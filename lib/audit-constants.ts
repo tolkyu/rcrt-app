@@ -67,6 +67,9 @@ export const AUDIT_ACTION_GROUPS = {
     'polygraph.scheduled',
     'polygraph.rescheduled',
     'polygraph.no_show',
+    'polygraph.result_recorded',
+    'polygraph.file_rejected',
+    'polygraph.file_url_issued',
   ],
   comments: ['comment.added', 'comment.edited', 'comment.deleted'],
   privateNotes: [

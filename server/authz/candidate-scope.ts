@@ -326,13 +326,18 @@ export type ApplicationWritePermission =
   | 'polygraph.assign'
   | 'polygraph.assign.self'
   | 'polygraph.schedule'
-  | 'polygraph.no_show.record';
+  | 'polygraph.no_show.record'
+  | 'polygraph.result.record';
 
 export function applicationWriteWhere(
   ctx: AuthContext,
   permission: ApplicationWritePermission,
 ): SQL {
   return scopeWhere(ctx, permission, applicationWriteScope);
+}
+
+export function polygraphFileReadWhere(ctx: AuthContext): SQL {
+  return scopeWhere(ctx, 'polygraph.file.read', applicationScope);
 }
 
 export function applicationReassignWhere(ctx: AuthContext): SQL {

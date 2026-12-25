@@ -58,12 +58,17 @@ import {
   type CandidateFileBucket,
 } from '../repositories/candidate-file';
 import { findFileBucket } from '../repositories/candidate-photo';
+import { findOwnResultUpload } from '../repositories/polygraph-file';
 import { consumeRateLimit } from '../security/rate-limit';
 import {
   completePhoto,
   createPhotoIntent,
   issuePhotoUrl,
 } from './candidate-photo';
+import {
+  completePolygraphUpload,
+  createPolygraphIntent,
+} from './polygraph-file';
 import { consumeCandidateWriteLimit } from './shared/candidate-write';
 import { getCandidateFiles } from './candidate-file-list';
 
@@ -115,6 +120,8 @@ export async function createUploadIntent(
   storage: FileStorage,
 ) {
   if (body.purpose === 'photo') return createPhotoIntent(ctx, body, storage);
+  if (body.purpose === 'polygraph')
+    return createPolygraphIntent(ctx, body, storage);
   if (!hasAnyGrant(ctx.auth, 'candidate.file.upload'))
     throw new ForbiddenError();
   const profile = PROFILES[body.purpose];
@@ -212,7 +219,8 @@ export async function completeUpload(
   fileId: string,
   storage: FileStorage,
 ) {
-  if (!hasAnyGrant(ctx.auth, 'candidate.file.upload'))
+  const uploads = hasAnyGrant(ctx.auth, 'candidate.file.upload');
+  if (!uploads && !hasAnyGrant(ctx.auth, 'polygraph.result.record'))
     throw new ForbiddenError();
   await consumeRateLimit(
     ctx.db,
@@ -227,6 +235,9 @@ export async function completeUpload(
     ],
     FILE_COMPLETE_RATE_LIMIT.windowSeconds,
   );
+  const conclusion = await findOwnResultUpload(ctx.db, fileId, ctx.auth.userId);
+  if (conclusion) return completePolygraphUpload(ctx, conclusion, storage);
+  if (!uploads) throw new ForbiddenError();
   const file = await findOwnUpload(ctx.db, fileId, ctx.auth.userId);
   if (!file) throw new NotFoundError();
   if (file.status !== 'PENDING') throw new ConflictError('FILE_NOT_PENDING');

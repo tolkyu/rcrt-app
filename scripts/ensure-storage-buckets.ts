@@ -5,6 +5,10 @@ import {
   CV_MAX_BYTES,
   CV_TYPES,
 } from '../lib/file-content';
+import {
+  POLYGRAPH_FILE_MAX_BYTES,
+  POLYGRAPH_FILE_MIME,
+} from '../lib/polygraph-options';
 import { PHOTO_MAX_BYTES, PHOTO_TYPES } from '../lib/photo-content';
 
 const url = process.env.SUPABASE_URL;
@@ -44,6 +48,15 @@ const buckets = [
       public: false,
       fileSizeLimit: PHOTO_MAX_BYTES,
       allowedMimeTypes: Object.values(PHOTO_TYPES).map(({ mime }) => mime),
+    },
+  },
+  {
+    name: 'polygraph',
+    description: 'private, 15 MiB, PDF only',
+    options: {
+      public: false,
+      fileSizeLimit: POLYGRAPH_FILE_MAX_BYTES,
+      allowedMimeTypes: Array.of<string>(POLYGRAPH_FILE_MIME),
     },
   },
 ] as const;
