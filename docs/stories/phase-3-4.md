@@ -356,7 +356,7 @@ As a user with access, I want to see where the candidate is.
 - Board chip: «Не призначено», «{date}», «Потрібно перепризначити», «Очікує перевірки», «Повернуто на виправлення» (HR, Head HR, Admin; others see «Очікує висновку»). No result on the board.
 - Board: «Поліграф» → «Офер» is not a drag action: «На «Офер» кандидат переходить після підтвердження результату.» Back is the move-back dialog.
 - History: assigned, scheduled, changed, no-show, result entered, returned, checked, new polygraph, cancelled. No result, comment or address. Actor and time as usual.
-- The row of a return is shown only to Head HR, HR and Admin. Recruiter, Head Recruiter and Team Lead do not get it, also under any filter; they keep «Очікує висновку» (PROPOSED D258).
+- The row of a return and the row of the second (corrected) result are shown only to Head HR, HR and Admin. Recruiter, Head Recruiter and Team Lead get neither, under any filter; they keep «Очікує висновку» (PROPOSED D258).
 - (negative) A next or other Team Lead sees nothing of this application (404). No history row holds a result word.
 
 **Data:** read only. **Events / notifications / statistics:** none. **Edges:** deactivated actor keeps the name with «неактивний».
@@ -505,7 +505,7 @@ No new texts for dialog titles and audit labels of polygraph actions: titles reu
 
 The return dialog reuses «Коментар» and «Додайте коментар».
 
-PROPOSED D258: the history line of a return is shown only to Head HR, HR and Admin.
+PROPOSED D258: the history lines of a return and of the corrected result are shown only to Head HR, HR and Admin.
 
 ## 8. Traceability
 

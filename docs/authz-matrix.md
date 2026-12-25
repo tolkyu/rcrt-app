@@ -136,6 +136,8 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 
 Phase 3.4 (ADR-028): every polygraph write also needs `application.read` (out of scope 404). Denied: Head Recruiter, Recruiter and Team Lead get 403 on every polygraph action; HR gets 403 on `polygraph.review` and on assigning another person; without `polygraph.file.read` the file answers 404 and protected fields are absent; Finance 404. `polygraph.no_show.record` and `polygraph.message` are added to `permissions.ts` in 3.4.
 
+After a return (D258): history rows `polygraph.result_returned` and the corrected `polygraph.result_recorded` need `polygraph.file.read`; Recruiter, Head Recruiter and Team Lead get neither under any filter and see «Очікує висновку» on card, board and stepper. HR, Head HR and Admin see all. Allowed and denied tests.
+
 ⁴ Recruiter needs `candidate.read` on the candidate and `vacancy.read` on the target vacancy (submit-to-position: the routing group's vertical). T01 owner (ADR-021 decision 12, D148): candidate sourcer if active and REC/HREC in the candidate's vertical, else `candidate.owner_id` if eligible, else the actor picks an eligible REC/HREC (`OWNER_NOT_ELIGIBLE` otherwise).
 ᵇ Story CAND-03-4 (ADR-021 B-5): for every application **write** with Recruiter `own`, the scope is the application owner only (`a.owner_id = :me`); the sourcer keeps read access. Write checks run in the ADR-021 order: no grant 403 → scoped read 404 → `can(write)` 403 → body 400 → guards 409 → scoped CAS (0 rows: read-scope re-read → 404 / 409).
 

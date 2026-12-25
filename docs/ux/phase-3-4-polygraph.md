@@ -165,12 +165,12 @@ New `home/polygraph-queue.tsx`, lazy, only for HR and Head HR, under «Мої з
 
 ## 8. Board, stepper, history, calendar
 
-| Place   | Spec                                                                                                                                                                                |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Board   | State words on the card; drag to «Офер» refused with «На «Офер» кандидат переходить після підтвердження результату.»; «Перемістити в…» shows the same reason                        |
-| Stepper | «Поліграф»: time, place, outcome by role                                                                                                                                            |
-| History | Texts of §7 stories. A return: «Результат поліграфа повернуто на виправлення», for HR, Head HR, Admin only. Recruiter, Head Recruiter, Team Lead do not get the row (PROPOSED D258) |
-| Audit   | File link: existing «Видано посилання на файл кандидата»; other polygraph actions reuse history texts                                                                               |
+| Place   | Spec                                                                                                                                                                                                              |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Board   | State words on the card; drag to «Офер» refused with «На «Офер» кандидат переходить після підтвердження результату.»; «Перемістити в…» shows the same reason                                                      |
+| Stepper | «Поліграф»: time, place, outcome by role                                                                                                                                                                          |
+| History | Texts of §7 stories. A return: «Результат поліграфа повернуто на виправлення», for HR, Head HR, Admin only. The row of the corrected result too. Recruiter, Head Recruiter, Team Lead get neither (PROPOSED D258) |
+| Audit   | File link: existing «Видано посилання на файл кандидата»; other polygraph actions reuse history texts                                                                                                             |
 
 `calendar/calendar-event-panel.tsx` and `calendar-row.tsx`, `calendar-grid.tsx`: event «Поліграф», 60 min, stage accent; type filter «Поліграф»; subtitle «Усі події: скринінги, співбесіди та поліграфи». Panel: time, «Місце» (city, address, wraps), «HR-менеджер», «Відкрити картку», «Додати в календар». No-show and finished: muted with `calendar-state-badge`; cancelled hidden. No result.
 
@@ -237,12 +237,12 @@ All are D256.
 
 ## 13. Open points
 
-| #   | Point                                                                                         | Taken here                            |
-| --- | --------------------------------------------------------------------------------------------- | ------------------------------------- |
-| 1   | May HR keep the same PDF after a return (only the outcome or comment was wrong)?              | yes                                   |
-| 2   | «Не призначено» means both no HR and no time                                                  | second line shows the HR              |
-| 3   | Head HR queue can be empty while sessions are scheduled                                       | own empty text (D256)                 |
-| 4   | A return has no history text of its own                                                       | own line (D256)                       |
-| 5   | «Як знайти» after city or address are edited: does the server drop the place?                 | show and send only while equal (D258) |
-| 6   | The board and stepper must get state words without any result                                 | B5                                    |
-| 7   | After a correction others see «Висновок поліграфа завантажено» twice, which hints at a return | both rows stay                        |
+| #   | Point                                                                                         | Taken here                                 |
+| --- | --------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 1   | May HR keep the same PDF after a return (only the outcome or comment was wrong)?              | yes                                        |
+| 2   | «Не призначено» means both no HR and no time                                                  | second line shows the HR                   |
+| 3   | Head HR queue can be empty while sessions are scheduled                                       | own empty text (D256)                      |
+| 4   | A return has no history text of its own                                                       | own line (D256)                            |
+| 5   | «Як знайти» after city or address are edited: does the server drop the place?                 | show and send only while equal (D258)      |
+| 6   | The board and stepper must get state words without any result                                 | B5                                         |
+| 7   | After a correction others see «Висновок поліграфа завантажено» twice, which hints at a return | second row: HR, Head HR, Admin only (D258) |
