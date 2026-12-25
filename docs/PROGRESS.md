@@ -1,5 +1,12 @@
 # PROGRESS
 
+## Return to work screens R13 - 2026-12-26
+
+- ROUTE-11, D216: a closed candidacy with `canReactivate` shows «Повернути в роботу». The dialog returns it to a vacancy or a position (preview without the source vacancy), with the warnings, the owner step and a safe retry after a lost response. Own lazy chunk; card bundle 182.85 kB (limit 185 kB).
+- «Подати на посаду» and this dialog share the position field, the preview and the failure texts. `VACANCY_CLOSED` now has its text «Вакансію закрито.».
+- The vacancy list in the dialog shows the first page of open vacancies; typing in the field finds the others (no «load more» in the combobox).
+- Screenshots 368-370. Newman not run.
+
 ## Task «Вас згадали» and the comments link T1 - 2026-12-26
 
 - CAND-04, UI-01, D225, D233, D235: a mention gives the task «Вас згадали в коментарі» to the end of Kyiv day 3, one row per application, without comment text. It goes when the mention is removed, the comment is deleted or access is lost. A cut Team Lead gets no task for a mention added after the close. No migration.
