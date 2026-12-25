@@ -219,6 +219,7 @@ erDiagram
     comment_mention {
         uuid comment_id PK
         uuid user_id PK
+        timestamptz removed_at
     }
     rejection_reason {
         text code PK
