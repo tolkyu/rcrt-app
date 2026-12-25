@@ -1,7 +1,8 @@
 import 'server-only';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 
 function canonical(value: unknown): unknown {
+  if (value instanceof Date) return value.toISOString();
   if (Array.isArray(value)) return value.map(canonical);
   if (value && typeof value === 'object')
     return Object.fromEntries(
@@ -13,8 +14,17 @@ function canonical(value: unknown): unknown {
   return value;
 }
 
-/** Hash of the validated body with sorted keys, so key order and omitted optionals never change the identity of a request. */
 export const requestHash = (body: unknown): string =>
   createHash('sha256')
+    .update(JSON.stringify(canonical(body)))
+    .digest('hex');
+
+const KEYED_HASH_LABEL = 'idempotency-request';
+
+export const keyedRequestHash = (body: unknown, secret: string): string =>
+  createHmac(
+    'sha256',
+    createHmac('sha256', secret).update(KEYED_HASH_LABEL).digest(),
+  )
     .update(JSON.stringify(canonical(body)))
     .digest('hex');

@@ -313,16 +313,19 @@ The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`,
 
 ## 14. Deviations from the stories
 
-| Stories                                  | This ADR                                                                                  |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------- |
-| D254 recommendation a                    | Return for correction: status, table of revisions, route, task                            |
-| Slices A0–Q1                             | Same ids, plus K0 (contract) and D0 (pure domain) so that three slices can start together |
-| §2.2 blocks «assign» on a paused vacancy | Reassignment of an assigned attempt stays possible, else deactivation can block           |
-| `polygraph.result_recorded` once         | A corrected result adds a second history row, after the return row                        |
-| Events hold no result                    | Except the rejection reason code (D243)                                                   |
-| §3 CHECK on city and address (A0)        | Open scheduled statuses only, so that purge can null them on a closed attempt             |
-| §3 CHECK on return columns (A0)          | `returned_at` and `returned_by` together; comment only with them, so that purge can null  |
-| §3 trigger (A0)                          | Also lets purge null `city`, `address`, `directions` (§11)                                |
+| Stories                                  | This ADR                                                                                                            |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| D254 recommendation a                    | Return for correction: status, table of revisions, route, task                                                      |
+| Slices A0–Q1                             | Same ids, plus K0 (contract) and D0 (pure domain) so that three slices can start together                           |
+| §2.2 blocks «assign» on a paused vacancy | Reassignment of an assigned attempt stays possible, else deactivation can block                                     |
+| `polygraph.result_recorded` once         | A corrected result adds a second history row, after the return row                                                  |
+| Events hold no result                    | Except the rejection reason code (D243)                                                                             |
+| §3 CHECK on city and address (A0)        | Open scheduled statuses only, so that purge can null them on a closed attempt                                       |
+| §3 CHECK on return columns (A0)          | `returned_at` and `returned_by` together; comment only with them, so that purge can null                            |
+| §3 trigger (A0)                          | Also lets purge null `city`, `address`, `directions` (§11)                                                          |
+| §4 `polygraphPlan` facts (D0)            | `facts.stage` is required: a decided attempt stays after a rejection, so the plan refuses outside «Поліграф» itself |
+| §6 ready message scopes [G, V, O] (K0)   | [G, V, O, V≥P] as `authz-matrix.md`; declared as a write code so that `O` means owner only, not sourcer             |
+| Stories 05-3 refusal of a late return    | `INVALID_TRANSITION` (§10); `POLYGRAPH_REVIEW_PENDING_REQUIRED` does not exist                                      |
 
 ## 15. Differences from `docs/ux/phase-3-4-polygraph.md`
 
