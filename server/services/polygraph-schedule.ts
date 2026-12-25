@@ -21,7 +21,11 @@ export const schedulePolygraph = (
       const scheduledAt = new Date(body.scheduledAt);
       const { to } = plan({ type: 'schedule', scheduledAt, city, address });
       const location = locationId ? await findLocation(tx, locationId) : null;
-      if (locationId && !location)
+      if (
+        locationId &&
+        !location?.isActive &&
+        !(location && locationId === attempt.locationId)
+      )
         throw new ValidationError([
           { path: 'body.locationId', code: 'not_eligible' },
         ]);

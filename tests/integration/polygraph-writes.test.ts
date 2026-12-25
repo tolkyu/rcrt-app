@@ -494,7 +494,7 @@ describe('schedule, new date and no-show [POLY-02, D248]', () => {
   it('copies «Як знайти» only while city and address match the place', async () => {
     const [place] = await db.admin<{ id: string }[]>`
       insert into app.polygraph_location (name, city, address, directions, is_active)
-      values (${randomUUID()}, ${CITY}, ${ADDRESS}, 'Другий поверх', false) returning id`;
+      values (${randomUUID()}, ${CITY}, ${ADDRESS}, 'Другий поверх', true) returning id`;
     await plan(users.hr, { locationId: place!.id });
     expect(await attempt()).toMatchObject({
       locationId: place!.id,
@@ -511,6 +511,31 @@ describe('schedule, new date and no-show [POLY-02, D248]', () => {
         plan(users.hr, { expectedVersion: 3, locationId: randomUUID() }),
       ),
     ).toEqual([{ path: 'body.locationId', code: 'not_eligible' }]);
+  });
+
+  it('refuses a switched-off place but moves a session that already has it', async () => {
+    const [place] = await db.admin<{ id: string }[]>`
+      insert into app.polygraph_location (name, city, address, directions, is_active)
+      values (${randomUUID()}, ${CITY}, ${ADDRESS}, 'Другий поверх', false) returning id`;
+    const chosen = { locationId: place!.id };
+    expect(await fieldError(plan(users.hr, chosen))).toEqual([
+      { path: 'body.locationId', code: 'not_eligible' },
+    ]);
+    expect((await attempt()).status).toBe('ASSIGNED');
+    await db.admin`update app.polygraph_location set is_active = true
+      where id = ${place!.id}`;
+    await plan(users.hr, chosen);
+    await db.admin`update app.polygraph_location set is_active = false
+      where id = ${place!.id}`;
+    await plan(users.hr, {
+      ...chosen,
+      expectedVersion: 2,
+      scheduledAt: LATER,
+    });
+    expect(await attempt()).toMatchObject({
+      status: 'SCHEDULED',
+      locationId: place!.id,
+    });
   });
 
   it('refuses a past time, no change, no HR and a started session', async () => {

@@ -84,6 +84,7 @@ export async function findLocation(db: DbExecutor, id: string) {
       city: polygraphLocation.city,
       address: polygraphLocation.address,
       directions: polygraphLocation.directions,
+      isActive: polygraphLocation.isActive,
     })
     .from(polygraphLocation)
     .where(eq(polygraphLocation.id, id))
