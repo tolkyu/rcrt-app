@@ -1,5 +1,27 @@
 # PROGRESS
 
+## Part 3.2 finished - 2026-12-25
+
+| Role              | What the user can do now                                                                                                                                                                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Recruiter (owner) | Schedule the Team Lead interview; change time, link or duration; change the screening call; answer a reschedule request; mark a no-show; record the result on behalf; reject or withdraw; copy a ready message and open Telegram; calendar and tasks |
+| Team Lead         | Request another time; confirm or propose again; «Пройдено» / «Не пройдено» with feedback; tasks, board, calendar, «Додати в календар»                                                                                                                |
+| Head Recruiter    | All recruiter actions in the vertical; move back from «Співбесіда» and «Поліграф»; task for a repeated reschedule; invite a Recruiter when Admin allows it (D210)                                                                                    |
+| Head HR, HR       | See applications from «Поліграф»; reject; Head HR moves back; invite an HR (Head HR, when allowed)                                                                                                                                                   |
+| Admin             | All of the above; switch «Може запрошувати»                                                                                                                                                                                                          |
+
+- PRs: 112 (calendar page), 115 (calendar grid), 117, 118 (interview data, candidate letters removed), 119 (close and move back), 120 (delegated invitations, interview tasks), 121 (interview dialogs, ready message), 122 (interview on the board and in home tasks).
+- Candidate letters and reminders are not sent (D209). D222 (tasks only while the vacancy is open) and a faster theme menu ship in the closing PR.
+
+| Known limit         | Detail                                                                   |
+| ------------------- | ------------------------------------------------------------------------ |
+| Ready message       | Copying is not recorded; the app does not know if the candidate was told |
+| Staff notifications | Events only; delivery is Phase 5                                         |
+| Calendar            | Read only; a downloaded file does not update; no Google sync             |
+| Not verified        | Hosted deployment; real devices                                          |
+
+Gaps for later: routing and «Повернути в роботу» (3.3, includes D215-D221 and D223), polygraph (3.4), offer (3.5), probation (3.6), comments (3.1b), bell and staff reminders (Phase 5), statistics screens (Phase 4).
+
 ## Phase 3.1 closing - 2026-12-24
 
 - Vacancy card: change and remove the Team Lead in separate dialogs with the number of moved applications and the blocked reasons (VAC-08, D189). Expired undo shows its date (D188). The screening summary stays visible at stages without a pipeline panel. Texts D204 and D205.

@@ -109,6 +109,10 @@ describe('automatic routing inside the hand-over [ROUTE-03, ROUTE-04, ADR-026 §
       fromTeamLeadId: source.teamLeadId,
       toTeamLeadId: target.teamLeadId,
       mode: 'AUTO',
+      recipientUserIds: expect.arrayContaining([
+        world.recruiterId,
+        target.teamLeadId,
+      ]),
     });
     expect(events[2]).toMatchObject({
       candidateId: old.candidateId,
