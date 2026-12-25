@@ -173,8 +173,49 @@ describe('chain of a routed application on the card [ROUTE-03, D188, ADR-026 §9
       chain.toName,
       'passedOn',
       'application.routed',
+      'application.handed_over',
     ])
       expect(text).not.toContain(hidden);
+  });
+
+  it('keeps the hand-over line in the history of the owner, the Head Recruiter and an Admin only', async () => {
+    const { world, source, old } = await routedCase();
+    const admin = await addUser('RECRUITER', world.verticalId);
+    const handedOver = async (ctx: RequestContext) =>
+      (
+        await getCandidateHistory(ctx, old.candidateId, { filter: 'all' })
+      ).items.filter((item) => item.type === 'application.handed_over');
+    for (const ctx of [
+      ownerContext(world, DUE),
+      roleContext(world, world.headId, 'HEAD_RECRUITER'),
+      roleContext(world, admin, 'ADMIN'),
+    ])
+      expect(await handedOver(ctx)).toMatchObject([{ applicationId: old.id }]);
+    const lead = teamLeadContext(world, source.teamLeadId, DUE);
+    expect(await handedOver(lead)).toEqual([]);
+    const { items } = await getCandidateHistory(lead, old.candidateId, {
+      filter: 'all',
+    });
+    expect(items.map((item) => item.type)).toContain(
+      'application.stage_changed',
+    );
+  });
+
+  it('hides the hand-over line from the Team Lead when nobody is next', async () => {
+    const world = await routingWorld();
+    const source = await world.teamLeadVacancy(0);
+    const old = await declined(world, source);
+    await handOver(world, old.id);
+    const read = async (ctx: RequestContext) =>
+      JSON.stringify(
+        await getCandidateHistory(ctx, old.candidateId, { filter: 'all' }),
+      );
+    expect(await read(ownerContext(world, DUE))).toContain(
+      'application.handed_over',
+    );
+    expect(
+      await read(teamLeadContext(world, source.teamLeadId, DUE)),
+    ).not.toContain('application.handed_over');
   });
 
   it.each(['HR', 'HEAD_HR'] as const)(

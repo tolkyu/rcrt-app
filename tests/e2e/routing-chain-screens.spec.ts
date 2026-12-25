@@ -21,6 +21,7 @@ import {
   copy,
   declineAsTeamLead,
   seedApplication,
+  status,
   type Seeded,
 } from './support/pipeline';
 import { freezeGalleryClock } from './support/vacancy-gallery';
@@ -145,7 +146,11 @@ test.describe('recruiter after a hand-over [ROUTE-03, D188]', () => {
               ...card,
               applications: card.applications.map((application) =>
                 application.chain
-                  ? { ...application, chain: LONG_NAMES }
+                  ? {
+                      ...application,
+                      chain: LONG_NAMES,
+                      teamLeadName: LONG_NAMES.toName,
+                    }
                   : application,
               ),
             }),
@@ -162,6 +167,7 @@ test.describe('recruiter after a hand-over [ROUTE-03, D188]', () => {
         await expect(
           page.getByText(chainLine(LONG_NAMES.fromName, LONG_NAMES.toName)),
         ).toBeVisible();
+        await expect(status(page)).toContainText(LONG_NAMES.toName);
       },
     );
   });
