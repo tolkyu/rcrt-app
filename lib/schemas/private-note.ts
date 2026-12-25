@@ -1,8 +1,5 @@
 import { z } from 'zod';
-import {
-  PRIVATE_NOTE_BODY_MAX,
-  PRIVATE_NOTE_MAX_PER_AUTHOR,
-} from '../comment-options';
+import { PRIVATE_NOTE_BODY_MAX } from '../comment-options';
 import { multilineReason } from './reason';
 import { uuid } from './uuid';
 import { expectedVersion } from './vacancy';
@@ -32,7 +29,7 @@ export type PrivateNoteDto = z.output<typeof privateNoteSchema>;
 
 export const privateNoteListSchema = z
   .object({
-    items: z.array(privateNoteSchema).max(PRIVATE_NOTE_MAX_PER_AUTHOR),
+    items: z.array(privateNoteSchema),
   })
   .strict();
 export type PrivateNoteList = z.output<typeof privateNoteListSchema>;

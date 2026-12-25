@@ -14633,8 +14633,7 @@
                           "updatedAt"
                         ],
                         "additionalProperties": false
-                      },
-                      "maxItems": 50
+                      }
                     }
                   },
                   "required": ["items"],

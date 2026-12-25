@@ -1,5 +1,4 @@
 import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
-import { PRIVATE_NOTE_MAX_PER_AUTHOR } from '../../lib/comment-options';
 import type { privateNoteScopes } from '../authz/private-note-scope';
 import type { DbExecutor } from '../db';
 import { candidate, privateNote } from '../db/schema';
@@ -23,8 +22,7 @@ export function listNoteRows(
     .select(noteColumns)
     .from(privateNote)
     .where(and(eq(privateNote.candidateId, candidateId), scopes.note))
-    .orderBy(desc(privateNote.createdAt), desc(privateNote.id))
-    .limit(PRIVATE_NOTE_MAX_PER_AUTHOR);
+    .orderBy(desc(privateNote.createdAt), desc(privateNote.id));
 }
 
 export async function findOwnNote(

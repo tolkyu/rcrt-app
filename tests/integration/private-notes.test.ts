@@ -436,7 +436,7 @@ describe('candidate merge [CAND-02, CAND-07, ADR-027 §3]', () => {
     expect(await bodies(users.admin, winner)).toEqual(['переїде']);
     await expect(bodies(users.admin, loser)).rejects.toThrow(NotFoundError);
     expect((await add(users.admin, 'переїде', loser, key)).id).toBe(moved.id);
-    expect(await bodies(users.lead, winner)).toHaveLength(50);
+    expect(await bodies(users.lead, winner)).toHaveLength(55);
     await expect(add(users.lead, 'понад', winner)).rejects.toMatchObject(limit);
   });
 });

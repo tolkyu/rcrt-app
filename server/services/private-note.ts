@@ -170,9 +170,9 @@ async function changeNote(
     const seen = await requireOwnNote(tx, auth, noteId);
     await lockNoteCandidate(tx, seen.candidateId);
     const row = await requireOwnNote(tx, auth, noteId);
+    await requireCandidate(tx, auth, row.candidateId);
     if (row.candidateId !== seen.candidateId)
       throw new ConflictError('STALE_STATE');
-    await requireCandidate(tx, auth, row.candidateId);
     if (row.deletedAt || row.version !== expectedVersion)
       throw new ConflictError('STALE_STATE');
     if ('body' in change && change.body === row.body) return toNoteDto(row);
