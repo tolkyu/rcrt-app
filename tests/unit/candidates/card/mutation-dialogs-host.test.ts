@@ -103,6 +103,7 @@ const application = (n: number, stage: string, number: string) => ({
   version: 1,
   canReject: false,
   canWithdraw: false,
+  canReactivate: false,
   canManageInterview: false,
   subState: null,
   meetLinkStored: false,
@@ -140,6 +141,7 @@ const buildCard = (id: string, fullName: string, applications: unknown[]) =>
     canMerge: false,
     verticalId: '00000000-0000-4000-8000-000000000002',
     canAddToVacancy: false,
+    canSubmitToPosition: false,
     applications,
   });
 const twoApps = [
@@ -348,6 +350,7 @@ function allowAll() {
     ...buildCard(ID, NAME, []),
     formerEmployee: false,
     canAddToVacancy: true,
+    canSubmitToPosition: false,
     canTransfer: true,
     canSetFormerEmployee: true,
     canClearFormerEmployee: true,

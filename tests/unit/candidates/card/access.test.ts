@@ -112,6 +112,7 @@ const card = candidateCardSchema.parse({
   canMerge: false,
   verticalId: '00000000-0000-4000-8000-000000000002',
   canAddToVacancy: false,
+  canSubmitToPosition: false,
   applications: [],
 });
 const page = candidateHistoryPageSchema.parse({

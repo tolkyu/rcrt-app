@@ -69,6 +69,7 @@ const caseSchema = z
       .array(z.object({ path: z.string(), code: z.string() }))
       .optional(),
     details: z.record(z.string(), z.string()).optional(),
+    detailsFrom: z.string().regex(/^\w+$/).optional(),
     script: z
       .string()
       .regex(/^[a-z0-9-]+$/)
@@ -84,8 +85,11 @@ const caseSchema = z
   .refine((c) => c.errors === undefined || c.status === 400, {
     message: 'errors are only asserted for 400',
   })
-  .refine((c) => c.details === undefined || c.status === 409, {
+  .refine((c) => (!c.details && !c.detailsFrom) || c.status === 409, {
     message: 'details are only asserted for 409',
+  })
+  .refine((c) => !c.details || !c.detailsFrom, {
+    message: 'use either details or detailsFrom',
   });
 type ApiCase = z.infer<typeof caseSchema>;
 
@@ -163,7 +167,7 @@ function assertions(c: ApiCase, schema: unknown): string[] {
   const keys = [
     ...PROBLEM_KEYS,
     ...(c.status === 400 ? ['errors'] : []),
-    ...(c.details ? ['details'] : []),
+    ...(c.details || c.detailsFrom ? ['details'] : []),
   ].sort();
   lines.push(
     `pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));`,
@@ -179,6 +183,11 @@ function assertions(c: ApiCase, schema: unknown): string[] {
           `pm.test('duplicate answer', () => pm.expect(pm.response.json().details).to.deep.equal(${JSON.stringify(c.details)}));`,
         ]
       : []),
+    ...(c.detailsFrom
+      ? [
+          `pm.test('details repeat the earlier answer', () => pm.expect(pm.response.json().details).to.deep.equal(JSON.parse(pm.collectionVariables.get('${c.detailsFrom}'))));`,
+        ]
+      : []),
   );
   return lines;
 }
@@ -192,9 +201,13 @@ function scriptLines(dir: string, name: string): string[] {
 function chainedVariables(c: ApiCase): string[] {
   const text = JSON.stringify([c.params, c.query, c.headers, c.body]);
   const names = [...text.matchAll(/{{(\w+)}}/g)].map((m) => m[1]!);
-  return [...new Set([...names, ...(c.sameAs ? [c.sameAs] : [])])].filter(
-    (n) => !RUNNER_VARIABLES.has(n),
-  );
+  return [
+    ...new Set([
+      ...names,
+      ...(c.sameAs ? [c.sameAs] : []),
+      ...(c.detailsFrom ? [c.detailsFrom] : []),
+    ]),
+  ].filter((n) => !RUNNER_VARIABLES.has(n));
 }
 
 function headers(request: PmRequest, c: ApiCase): PmPair[] {

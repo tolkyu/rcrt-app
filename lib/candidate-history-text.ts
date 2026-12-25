@@ -148,6 +148,8 @@ export function describeHistoryEvent(
       return t('history.events.handedOver');
     case 'application.handover_revoked':
       return t('history.events.handoverRevoked');
+    case 'application.reactivated':
+      return t('history.events.reactivated');
     case 'candidate.updated': {
       if (!event.data?.fields.length) return t('history.events.updatedBare');
       const fields = event.data.fields.map((code) => {

@@ -178,6 +178,7 @@ describe('GET /applications/{id} over HTTP [CAND-04, VIS-02]', () => {
           'verticalId',
           'canManageInterview',
           'canReject',
+          'canReactivate',
           'canWithdraw',
         ].sort(),
       );

@@ -19,6 +19,7 @@ describe('history filters [STORY-CAND-04-2]', () => {
       'application.vacancy_changed',
       'application.handed_over',
       'application.handover_revoked',
+      'application.reactivated',
       'interview.scheduled',
       'interview.completed',
       'interview.updated',
