@@ -21,6 +21,7 @@ export function CandidateCardRoute({
         candidateId={candidateId}
         grants={grants}
         requestedApplication={params.getAll('app')}
+        openComments={params.getAll('tab').join() === 'comments'}
         onDeleted={() => {
           router.replace(candidateListHref(params));
           router.refresh();

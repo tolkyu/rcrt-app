@@ -259,18 +259,21 @@ type Props = {
   id?: string;
   effective?: Me['grants'];
   requested?: string | readonly string[] | null;
+  openComments?: boolean;
   onApplicationChange?: (id: string) => void;
 };
 function tree({
   id = ID,
   effective = grants,
   requested,
+  openComments,
   onApplicationChange,
 }: Props) {
   const children: ReactNode = createElement(CandidateCardView, {
     candidateId: id,
     grants: effective,
     requestedApplication: requested,
+    ...(openComments === undefined ? {} : { openComments }),
     onApplicationChange,
     onDeleted,
     onMerged: () => undefined,
@@ -1929,5 +1932,72 @@ describe('ready screening message [D211]', () => {
     await refreshed();
     expect((await toggle()).getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByText(LINK, { exact: false })).toBeNull();
+  });
+});
+
+describe('comments deep link [CAND-04, D233]', () => {
+  const tab = (name: string) =>
+    within(screen.getByRole('radiogroup', { name: copy.card.title })).getByRole(
+      'radio',
+      { name },
+    );
+  const commentsHeading = () =>
+    screen.findByRole('heading', { level: 2, name: copy.comments.title });
+  const scrolled: Element[] = [];
+  beforeEach(() => {
+    scrolled.length = 0;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+
+  it('opens the comments tab, focuses the heading and scrolls once', async () => {
+    const view = mount({ requested: [appId(2)], openComments: true });
+    const heading = await commentsHeading();
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    expect(tab(copy.card.tabs.comments).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(scrolled).toEqual([heading]);
+    fireEvent.click(tab(copy.card.tabs.info));
+    fireEvent.click(tab(copy.card.tabs.comments));
+    view.update({ requested: [appId(2)], openComments: true });
+    expect(scrolled).toEqual([heading]);
+  });
+
+  it('keeps the info tab and the focus without the link', async () => {
+    mount({ requested: [appId(2)] });
+    const heading = await commentsHeading();
+    expect(tab(copy.card.tabs.info).getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).not.toBe(heading);
+    expect(scrolled).toEqual([]);
+  });
+
+  it('does not take the focus after the person has already acted', async () => {
+    let release = () => undefined as void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const serve = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).includes('/comments')) await held;
+      return serve(input, init);
+    });
+    mount({ openComments: true });
+    await ready(NAME);
+    fireEvent.pointerDown(window);
+    release();
+    const heading = await commentsHeading();
+    await screen.findByText(copy.comments.empty);
+    expect(document.activeElement).not.toBe(heading);
+    expect(scrolled).toEqual([]);
   });
 });
