@@ -12,11 +12,13 @@ import {
   listObjectsToRemove,
   markStorageDeleted,
   purgeExpiredPending,
+  purgeUnusedResultFiles,
 } from '../repositories/file-cleanup';
 import { runJob, type JobOutcome, type JobResult } from './run-job';
 
 export const FILES_CLEANUP_JOB = 'files-cleanup';
 const BATCH = 100;
+const UNUSED_RESULT_FILE_MS = 24 * 60 * 60 * 1000;
 const TIME_BUDGET_MS = 45_000;
 
 async function cleanFiles(
@@ -29,12 +31,19 @@ async function cleanFiles(
     clock.now().getTime() - UPLOAD_TOKEN_TTL_SECONDS * 1000,
   );
   let expiredPending = 0;
+  let unusedResultFiles = 0;
   let removedObjects = 0;
   let failedObjects = 0;
+  const stats = () => ({
+    expiredPending,
+    unusedResultFiles,
+    removedObjects,
+    failedObjects,
+  });
   const outOfTime = () => clock.now().getTime() >= deadline;
   const timeBudgetFailure = (): JobOutcome => ({
     complete: false,
-    stats: { expiredPending, removedObjects, failedObjects },
+    stats: stats(),
     errorCode: 'TIME_BUDGET',
   });
   for (;;) {
@@ -47,6 +56,18 @@ async function cleanFiles(
     );
     expiredPending += expired;
     if (expired < BATCH) break;
+  }
+  const unusedBefore = new Date(clock.now().getTime() - UNUSED_RESULT_FILE_MS);
+  for (;;) {
+    if (outOfTime()) return timeBudgetFailure();
+    const unused = await purgeUnusedResultFiles(
+      db,
+      unusedBefore,
+      clock.now(),
+      BATCH,
+    );
+    unusedResultFiles += unused;
+    if (unused < BATCH) break;
   }
   let afterId: string | null = null;
   for (;;) {
@@ -71,7 +92,7 @@ async function cleanFiles(
         if (error instanceof StorageUnavailableError)
           return {
             complete: false,
-            stats: { expiredPending, removedObjects, failedObjects },
+            stats: stats(),
             errorCode: 'STORAGE_UNAVAILABLE',
           };
       }
@@ -79,10 +100,9 @@ async function cleanFiles(
     afterId = batch.at(-1)?.id ?? null;
     if (batch.length < BATCH) break;
   }
-  const stats = { expiredPending, removedObjects, failedObjects };
   return failedObjects > 0
-    ? { complete: false, stats, errorCode: 'STORAGE_UNAVAILABLE' }
-    : { complete: true, stats };
+    ? { complete: false, stats: stats(), errorCode: 'STORAGE_UNAVAILABLE' }
+    : { complete: true, stats: stats() };
 }
 
 export function runFilesCleanup(

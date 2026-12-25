@@ -1,6 +1,24 @@
-import { and, asc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lt,
+  notExists,
+  sql,
+} from 'drizzle-orm';
 import type { DbExecutor } from '../db';
-import { fileObject } from '../db/schema';
+import { fileObject, polygraphResult } from '../db/schema';
+
+const purged = (now: Date) => ({
+  status: 'PURGED' as const,
+  originalFilename: null,
+  sha256: null,
+  etag: null,
+  purgedAt: now,
+});
 
 export async function purgeExpiredPending(
   db: DbExecutor,
@@ -10,13 +28,7 @@ export async function purgeExpiredPending(
 ): Promise<number> {
   const rows = await db
     .update(fileObject)
-    .set({
-      status: 'PURGED',
-      originalFilename: null,
-      sha256: null,
-      etag: null,
-      purgedAt: now,
-    })
+    .set(purged(now))
     .where(
       inArray(
         fileObject.id,
@@ -36,6 +48,49 @@ export async function purgeExpiredPending(
     )
     .returning({ id: fileObject.id });
   return rows.length;
+}
+
+export function purgeUnusedResultFiles(
+  db: DbExecutor,
+  createdBefore: Date,
+  now: Date,
+  limit: number,
+): Promise<number> {
+  return db.transaction(async (tx) => {
+    const unused = and(
+      eq(fileObject.bucket, 'polygraph'),
+      eq(fileObject.status, 'READY'),
+      lt(fileObject.createdAt, createdBefore),
+      notExists(
+        tx
+          .select({ one: sql`1` })
+          .from(polygraphResult)
+          .where(eq(polygraphResult.fileId, fileObject.id)),
+      ),
+    );
+    const locked = await tx
+      .select({ id: fileObject.id })
+      .from(fileObject)
+      .where(unused)
+      .orderBy(asc(fileObject.createdAt), asc(fileObject.id))
+      .limit(limit)
+      .for('update', { skipLocked: true });
+    if (locked.length === 0) return 0;
+    const rows = await tx
+      .update(fileObject)
+      .set(purged(now))
+      .where(
+        and(
+          inArray(
+            fileObject.id,
+            locked.map(({ id }) => id),
+          ),
+          unused,
+        ),
+      )
+      .returning({ id: fileObject.id });
+    return rows.length;
+  });
 }
 
 export function listObjectsToRemove(
