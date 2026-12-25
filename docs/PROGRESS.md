@@ -4,7 +4,8 @@
 
 - ROUTE-08, ROUTE-09, D217: resumed after server routing PR #128. Updated the offer fixture for the reactivation field and scoped cleanup of persisted handover offers to committed test fixtures.
 - 124 focused unit tests passed after the main merge. Before the merge, 41 targeted PostgreSQL tests passed on Claude's saved cleanup. OpenAPI and Postman regenerate with no diff.
-- Pending: PostgreSQL rerun on the integrated branch, desktop and mobile routing-offer checks, and captures 356-361.
+- A hand-over now always opens the new application and moves focus to its status line. The refreshed card used to remove the offer block first and skip that step.
+- Captures 356-361 are in [the Phase 3 gallery](../screenshots/phase-3/index.html). The PostgreSQL tests run in the PR checks.
 
 ## Part 3.3 R11 · Submit to a position — 2026-12-25
 

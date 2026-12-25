@@ -228,6 +228,17 @@ describe('offer block [ROUTE-08, D215]', () => {
     await waitFor(() => expect(posts).toHaveLength(1));
   });
 
+  it('opens the new application when the refreshed card removes the offer', async () => {
+    const { client, unmount } = block('SUGGEST');
+    vi.spyOn(client, 'refetchQueries').mockImplementationOnce(async () => {
+      unmount();
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: copy.send }),
+    );
+    await waitFor(() => expect(onRouted).toHaveBeenCalledWith(SUCCESSOR));
+  });
+
   it('opens the dialog instead when the new owner has to be chosen', async () => {
     readAnswer = () =>
       json(options({ owner: { defaultOwnerId: null, items: [] } }));

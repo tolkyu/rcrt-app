@@ -71,7 +71,7 @@ export function useRouteNext({
     attempt.current = null;
     try {
       await queryClient.refetchQueries(card);
-      if (current()) onRouted(routed.id);
+      if (access.isCurrent()) onRouted(routed.id);
       else finish();
     } finally {
       refreshApplicationCaches(
