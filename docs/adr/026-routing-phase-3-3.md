@@ -189,7 +189,7 @@ All three use steps 2–4 of §5, the same ranking, and one shared `insertPipeli
 | Group panel                    | vacancy readable and `application.create` in its vertical                        | Admin, Head Recruiter, Recruiter                 | TL, HR, Head HR, Finance → 404 (D188)                                               |
 | Hand-over route                | `application.read` (as now); routing itself is system                            | any reader of the old application                | response is the old application only                                                |
 
-The preview and panel show a Recruiter the number, title and Team Lead name of group vacancies that are not assigned to them. Nothing else from those vacancies.
+The preview and panel show a Recruiter the number, title and Team Lead name of group vacancies that are not assigned to them. The panel also shows the effective priority, its source and the skip reason. Nothing else from those vacancies.
 
 ## 8. API (`/api/v1`, Zod `.strict()`, `Idempotency-Key` on POST)
 

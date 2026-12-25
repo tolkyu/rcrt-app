@@ -3,6 +3,11 @@ import type { CandidateListFilters } from './candidate-filters';
 import type { HistoryFilter } from './candidate-history';
 import type { VacancyApplicationState } from './schemas/vacancy-application';
 
+export const routingGroupQueries = {
+  predicate: ({ queryKey }: { queryKey: readonly unknown[] }) =>
+    queryKey[0] === 'vacancy' && queryKey[2] === 'routing-group',
+};
+
 export const queryKeys = {
   me: () => ['me'] as const,
   dashboardKpi: () => ['dashboard', 'kpi'] as const,
@@ -38,6 +43,8 @@ export const queryKeys = {
   vacancy: (id: string) => ['vacancy', id.toLowerCase()] as const,
   vacancyContent: (id: string) =>
     ['vacancy', id.toLowerCase(), 'content'] as const,
+  vacancyRoutingGroup: (id: string) =>
+    ['vacancy', id.toLowerCase(), 'routing-group'] as const,
   vacancyDeletePreview: (id: string) =>
     ['vacancy-delete-preview', id.toLowerCase()] as const,
   vacancyAssignableRecruiters: (id: string) =>
@@ -105,6 +112,8 @@ export const queryKeys = {
     ['timeline', 'application', id.toLowerCase()] as const,
   globalSearch: (qHash: string) => ['global-search', qHash] as const,
   candidateAll: () => ['candidate'] as const,
+  routingPreview: (candidateId: string, positionId: string) =>
+    ['routing-preview', candidateId.toLowerCase(), positionId] as const,
   candidate: (id: string) => ['candidate', id.toLowerCase()] as const,
   interviewDraft: (applicationId: string, kind: string) =>
     ['interview-draft', applicationId, kind] as const,

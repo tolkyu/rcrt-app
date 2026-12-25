@@ -24,6 +24,8 @@ export interface PipelineFormDialogProps {
   confirmBlocked: boolean;
   blockedReason: string | null;
   blockedBy?: string | undefined;
+  describedBy?: string | undefined;
+  confirmHidden?: boolean;
   initialFocus?: RefObject<HTMLElement | null>;
   onConfirm: () => void;
   onClose: () => void;
@@ -46,6 +48,8 @@ export function PipelineFormDialog({
   confirmBlocked,
   blockedReason,
   blockedBy,
+  describedBy,
+  confirmHidden = false,
   initialFocus,
   onConfirm,
   onClose,
@@ -140,7 +144,13 @@ export function PipelineFormDialog({
           >
             {t('cancel')}
           </Button>
-          <span className="inline-flex max-w-full flex-col items-start gap-1.5 max-md:w-full">
+          <span
+            hidden={confirmHidden}
+            className={cn(
+              'inline-flex max-w-full flex-col items-start gap-1.5 max-md:w-full',
+              confirmHidden && 'hidden',
+            )}
+          >
             <Button
               ref={confirmRef}
               variant={tone === 'destructive' ? 'destructive' : 'default'}
@@ -150,7 +160,7 @@ export function PipelineFormDialog({
                   ? blockerId
                   : confirmBlocked
                     ? (blockedBy ?? (error ? errorId : undefined))
-                    : undefined
+                    : describedBy
               }
               aria-busy={pending || undefined}
               className={cn(

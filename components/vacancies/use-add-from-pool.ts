@@ -22,13 +22,15 @@ export function useAddFromPool(vacancyId: string) {
       }),
       queryClient.invalidateQueries({ queryKey: queryKeys.candidatesAll() }),
     ]);
-  const { pending, add } = useAddApplication({
+  const { pending, warning, clearWarning, add } = useAddApplication({
     toastId: `pool:${vacancyId}`,
     texts: { added: t('added'), failure: (failure) => t(`failure.${failure}`) },
     refresh,
   });
   return {
     pendingId: pending?.candidateId ?? null,
+    warning,
+    clearWarning,
     add: (candidateId: string, fullName: string, ownerId?: string) =>
       add(
         { vacancyId, candidateId, ...(ownerId ? { ownerId } : {}) },

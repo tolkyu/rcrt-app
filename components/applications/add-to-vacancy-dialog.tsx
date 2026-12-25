@@ -3,7 +3,7 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Briefcase, Search, UserPlus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { EmptyState } from '@/components/states/empty-state';
 import { SectionError } from '@/components/states/section-error';
 import { Button } from '@/components/ui/button';
@@ -23,10 +23,12 @@ import {
 } from '@/components/vacancies/use-add-application';
 import { vacancyPickerQuery } from '@/lib/queries/vacancy-picker';
 import { queryKeys } from '@/lib/query-keys';
+import type { PendingWarnings } from '@/lib/routing-warning-errors';
 import type { VacancySummary } from '@/lib/schemas/vacancy';
 import { VACANCY_SEARCH_MAX } from '@/lib/vacancy-filters';
 import { cn } from '@/lib/utils';
 import { OwnerPicker } from './owner-picker';
+import { RoutingWarnings } from './routing-warnings';
 import { useVacancyPickerSearch } from './use-vacancy-picker-search';
 
 export interface AddToVacancyCandidate {
@@ -39,18 +41,21 @@ function VacancyRow({
   vacancy,
   pending,
   locked,
+  warnings,
   onAdd,
 }: {
   vacancy: VacancySummary;
   pending: boolean;
   locked: boolean;
+  warnings: PendingWarnings | null;
   onAdd: () => void;
 }) {
   const t = useTranslations('applications.add');
+  const warningId = useId();
   return (
     <li
       className={cn(
-        'border-border flex items-center gap-3 border-b px-2 py-2 last:border-b-0',
+        'border-border flex flex-wrap items-center gap-3 border-b px-2 py-2 last:border-b-0',
         urgentRow(vacancy),
       )}
     >
@@ -69,16 +74,20 @@ function VacancyRow({
       <Button
         variant="outline"
         className="h-11 shrink-0"
-        disabled={locked}
+        aria-disabled={locked || undefined}
         aria-label={t('addLabel', {
           number: vacancy.number,
           title: vacancy.title,
         })}
-        onClick={onAdd}
+        aria-describedby={warnings ? warningId : undefined}
+        onClick={() => {
+          if (!locked) onAdd();
+        }}
       >
         <UserPlus aria-hidden="true" />
         {pending ? t('adding') : t('add')}
       </Button>
+      {warnings && <RoutingWarnings id={warningId} warnings={warnings} />}
     </li>
   );
 }
@@ -100,6 +109,7 @@ export default function AddToVacancyDialog({
   const queryClient = useQueryClient();
   const [added, setAdded] = useState(false);
   const [choosing, setChoosing] = useState<VacancySummary | null>(null);
+  const ownerWarningId = useId();
   const { text, setText, search } = useVacancyPickerSearch();
   const q = search.kind === 'READY' ? search.q : null;
   const browsing = search.kind !== 'TOO_SHORT';
@@ -115,7 +125,7 @@ export default function AddToVacancyDialog({
     added: t('added'),
     failure: (failure) => tErrors(failure),
   };
-  const { pending, add } = useAddApplication({
+  const { pending, warning, clearWarning, add } = useAddApplication({
     toastId: `add-to-vacancy:${candidate.id}`,
     texts,
     refresh: ({ vacancyId }) =>
@@ -152,26 +162,37 @@ export default function AddToVacancyDialog({
       onAdded();
     } else if (result === 'closed') onClose();
     else if (result === 'owner') setChoosing(vacancy);
-    else if (result) {
+    else if (result && result !== 'warning') {
       if (result === 'refresh') setChoosing(null);
       void list.refetch();
     }
   };
 
+  const warningsFor = (vacancyId: string) =>
+    warning?.target.vacancyId === vacancyId ? warning : null;
   let body;
-  if (choosing)
+  if (choosing) {
+    const warnings = warningsFor(choosing.id);
     body = (
-      <OwnerPicker
-        candidateId={candidate.id}
-        pending={pending !== null}
-        locked={added || pending !== null}
-        onPick={(ownerId) =>
-          void pick(choosing, ownerId).catch(() => undefined)
-        }
-        onBack={() => setChoosing(null)}
-      />
+      <>
+        {warnings && (
+          <RoutingWarnings id={ownerWarningId} warnings={warnings} />
+        )}
+        <OwnerPicker
+          candidateId={candidate.id}
+          pending={pending !== null}
+          locked={added || pending !== null}
+          onPick={(ownerId) =>
+            void pick(choosing, ownerId).catch(() => undefined)
+          }
+          onBack={() => {
+            clearWarning();
+            setChoosing(null);
+          }}
+        />
+      </>
     );
-  else if (!browsing)
+  } else if (!browsing)
     body = (
       <p role="status" className="text-muted-foreground text-sm">
         {t('hint')}
@@ -209,6 +230,7 @@ export default function AddToVacancyDialog({
               vacancy={vacancy}
               pending={pending?.vacancyId === vacancy.id}
               locked={added || pending !== null}
+              warnings={warningsFor(vacancy.id)}
               onAdd={() => void pick(vacancy).catch(() => undefined)}
             />
           ))}
@@ -258,7 +280,10 @@ export default function AddToVacancyDialog({
             <Input
               type="search"
               value={text}
-              onChange={(event) => setText(event.target.value)}
+              onChange={(event) => {
+                clearWarning();
+                setText(event.target.value);
+              }}
               aria-label={t('search')}
               placeholder={t('search')}
               autoComplete="off"

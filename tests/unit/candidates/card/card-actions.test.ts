@@ -23,6 +23,7 @@ vi.mock('@/components/candidates/candidate-card-more-menu', () => {
 type Flag =
   | 'canEdit'
   | 'canAddToVacancy'
+  | 'canSubmitToPosition'
   | 'canTransfer'
   | 'canDelete'
   | 'canSetFormerEmployee'
@@ -38,6 +39,7 @@ function show(...allowed: Flag[]) {
     id: 'abcdefab-abcd-4abc-8abc-abcdefabcdef',
     canEdit: allowed.includes('canEdit'),
     canAddToVacancy: allowed.includes('canAddToVacancy'),
+    canSubmitToPosition: allowed.includes('canSubmitToPosition'),
     canTransfer: allowed.includes('canTransfer'),
     canDelete: allowed.includes('canDelete'),
   } as CandidateCard;
@@ -90,6 +92,25 @@ describe('card header actions on a phone [CAND-06]', () => {
     const { container } = show('canAddToVacancy', 'canTransfer', 'canDelete');
     expect(hiddenOnPhone(container)).toEqual(['transfer', 'delete']);
     expect(more()).not.toBeNull();
+  });
+});
+
+describe('«Подати на посаду» in the header [ROUTE-02]', () => {
+  it('comes first and moves into the menu on a phone behind «Редагувати»', () => {
+    const { container } = show(
+      'canEdit',
+      'canSubmitToPosition',
+      'canAddToVacancy',
+    );
+    expect(container.querySelector('[data-card-action]')?.textContent).toBe(
+      messages.candidates.actions.submitToPosition,
+    );
+    expect(hiddenOnPhone(container)).toEqual(['position', 'add']);
+  });
+
+  it('is absent without the right', () => {
+    const { container } = show('canEdit', 'canAddToVacancy');
+    expect(container.querySelector('[data-card-action="position"]')).toBeNull();
   });
 });
 

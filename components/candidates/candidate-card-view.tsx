@@ -173,8 +173,11 @@ function CandidateCardBody({
   const flagOpener = useRef<'former' | 'unflag'>('former');
   const [left, setLeft] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const submitted = useRef(false);
   const [transferring, setTransferring] = useState(false);
   const openDialog = {
+    position: setSubmitting,
     add: setAdding,
     transfer: setTransferring,
     former: () => openAction('set'),
@@ -206,6 +209,7 @@ function CandidateCardBody({
       setKept(null);
       setDeleting(false);
       setAdding(false);
+      setSubmitting(false);
       setTransferring(false);
       disposeOpening();
       setClosing(null);
@@ -497,6 +501,30 @@ function CandidateCardBody({
           />
         </LazyDialog>
       )}
+      <LazyDialog
+        open={submitting}
+        failedMessage={tPipelineError('loadFailed')}
+        onFailed={() => setSubmitting(false)}
+      >
+        <CandidateCardMutationDialogs
+          kind="position"
+          root={root}
+          takeCompleted={() => {
+            const completed = submitted.current;
+            submitted.current = false;
+            return completed;
+          }}
+          dialog={{
+            candidate: data,
+            onClose: () => setSubmitting(false),
+            onSubmitted: (applicationId) => {
+              submitted.current = true;
+              setSubmitting(false);
+              select(applicationId);
+            },
+          }}
+        />
+      </LazyDialog>
       <LazyDialog
         open={transferring}
         failedMessage={tTransfer('loadFailed')}

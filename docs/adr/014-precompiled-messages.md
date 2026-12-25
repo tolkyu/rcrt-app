@@ -14,7 +14,7 @@
 - `next.config.ts` passes `experimental.messages { path: './messages', format: 'json', locales: 'infer', precompile: true }` to `createNextIntlPlugin`. A webpack loader compiles every catalog string with `icu-minify` at build time; `use-intl/format-message` is aliased to `format-only`, which only formats compiled messages.
 - Only production builds (`next build` / `next start`) use it: the Turbopack loader needs Next 16, so `next dev --turbopack`, Vitest and Playwright dev-ui keep the runtime parser (`development` check in `next.config.ts`).
 - Catalog rules: strings only (no arrays, no `t.raw`); a literal `<`, `{` or `'` that is not ICU is quoted (`'<'`). Both are enforced by the build (the loader throws) and by the guard below.
-- Direct readers of the raw catalog: `app/global-error.tsx` (`errors.appError*`) and `server/integrations/email/templates.ts` (`createTranslator`, aliased to `format-only` in the server bundle). Plain strings compile to themselves, so the first is safe; the second formats through the same alias.
+- Direct readers of the raw catalog: `next.config.ts` (inlines `errors.appError*` into `env` for `app/global-error.tsx`, so that client chunk does not carry the catalog) and `server/integrations/email/templates.ts` (`createTranslator`, aliased to `format-only` in the server bundle). Plain strings compile to themselves, so the first is safe; the second formats through the same alias.
 - A shared `intl` cache group in `next.config.ts` keeps the (now small) formatter in one chunk instead of one copy per nested provider.
 
 ## Risks

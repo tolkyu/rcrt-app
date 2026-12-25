@@ -21,6 +21,7 @@ import { LostClaimCardNotice } from './lost-claim-card-notice';
 import { TeamSkeleton } from './team-skeleton';
 import { useVacancyContentAccess } from './use-vacancy-content-access';
 import { VacancyContentPanel } from './vacancy-content-panel';
+import { RoutingGroupPanel } from './routing-group-panel';
 import { VacancyOverview } from './vacancy-overview';
 
 export function VacancyDetailView({
@@ -67,6 +68,7 @@ export function VacancyDetailView({
               }}
               applications={applications}
               history={history}
+              routingGroup={<RoutingGroupPanel vacancyId={vacancy.id} />}
               content={
                 <VacancyContentPanel
                   id={id}

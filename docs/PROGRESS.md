@@ -6,6 +6,12 @@
 - 124 focused unit tests passed after the main merge. Before the merge, 41 targeted PostgreSQL tests passed on Claude's saved cleanup. OpenAPI and Postman regenerate with no diff.
 - Pending: PostgreSQL rerun on the integrated branch, desktop and mobile routing-offer checks, and captures 356-361.
 
+## Part 3.3 R11 · Submit to a position — 2026-12-25
+
+- [PR 130](https://github.com/tolkyu/rcrt-app/pull/130) adds «Подати на посаду» to the candidate card (ROUTE-02, ROUTE-06, D216). The recruiter previews the vacancy and Team Lead chosen by the routing group and confirms the applicable warnings. The add-to-vacancy and pool dialogs display the same warnings when relevant. The server work is in [PR 128](https://github.com/tolkyu/rcrt-app/pull/128).
+- D255 labels the stage menu «Дії з кандидатурою». Its mobile loading placeholder reserves 44 px, matching the rendered icon button.
+- Demo with `recruiter1.gambling@demo`. Open a candidate card, choose «Подати на посаду», then choose «Медіабаєр — Facebook» and review the vacancy and Team Lead before submitting. Find captures 362–367 and 373 in [the Phase 3 gallery](../screenshots/phase-3/index.html).
+
 ## Part 3.2 finished - 2026-12-25
 
 | Role              | What the user can do now                                                                                                                                                                                                                             |

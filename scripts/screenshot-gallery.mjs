@@ -2660,6 +2660,20 @@ const groups3 = [
     ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
   },
   {
+    screen: 'Подати на посаду та попередження',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      ['362-recruiter-candidate-submit-entry', 'Дія в картці кандидата'],
+      ['363-recruiter-submit-preview', 'Обрана вакансія'],
+      ['364-recruiter-submit-warnings', 'Обидва попередження'],
+      ['365-recruiter-submit-no-vacancy', 'Немає відкритої вакансії'],
+      ['366-recruiter-submit-choice-changed', 'Порядок тімлідів змінився'],
+      ['367-recruiter-add-to-vacancy-warning', '«Додати до вакансії»'],
+      ['373-recruiter-vacancy-pool-warning', '«Запропонувати з резерву»'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
+  {
     screen: 'Делеговані запрошення: картка користувача',
     role: 'Адміністратор',
     roles: ['Адміністратор'],
@@ -3142,6 +3156,23 @@ const groups3 = [
         file: '351-admin-vacancy-priority-closed',
         dir: 'phase-3',
         heading: 'Закрита вакансія: кнопка з причиною',
+      },
+    ],
+  },
+  {
+    screen: 'Картка вакансії: група розподілу',
+    role: 'Head Recruiter, рекрутер',
+    roles: ['Head Recruiter', 'Рекрутер'],
+    states: [
+      {
+        file: '371-head-vacancy-routing-group',
+        dir: 'phase-3',
+        heading: 'Порядок тімлідів і причини пропуску',
+      },
+      {
+        file: '372-recruiter-vacancy-routing-group-off',
+        dir: 'phase-3',
+        heading: 'Розподіл вимкнено, рядок без посилання',
       },
     ],
   },

@@ -4,7 +4,7 @@ import {
   type Query,
   type QueryClient,
 } from '@tanstack/react-query';
-import { queryKeys } from './query-keys';
+import { queryKeys, routingGroupQueries } from './query-keys';
 import type { ChangeEvent, VacancyChangeKind } from './realtime-events';
 
 const VACANCY_ONLY: readonly string[] = [
@@ -44,7 +44,10 @@ function candidateFilters({ entityId, kind }: ChangeEvent) {
 }
 
 function vacancyFilters({ entityId, kind }: ChangeEvent) {
-  const own = filters(queryKeys.vacancy(entityId), queryKeys.vacanciesAll());
+  const own = [
+    ...filters(queryKeys.vacancy(entityId), queryKeys.vacanciesAll()),
+    routingGroupQueries,
+  ];
   if (VACANCY_ONLY.includes(kind)) return own;
   const counted = [
     ...own,
