@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { buildAuthContext } from '../../server/authz/context';
@@ -16,7 +16,24 @@ export const runtimeDb = drizzle(runtime, { schema });
 export const clock = { now: () => new Date('2026-11-16T08:00:00Z') };
 export const now = clock.now();
 
-export const closeCommitted = () => Promise.all([admin.end(), runtime.end()]);
+const committedVerticals: string[] = [];
+
+export const closeCommitted = async () => {
+  try {
+    if (committedVerticals.length > 0)
+      await adminDb
+        .update(schema.application)
+        .set({ handoverOffer: null })
+        .where(
+          and(
+            inArray(schema.application.verticalId, committedVerticals),
+            isNotNull(schema.application.handoverOffer),
+          ),
+        );
+  } finally {
+    await Promise.all([admin.end(), runtime.end()]);
+  }
+};
 
 export function contextFor(
   userId: string,
@@ -51,6 +68,7 @@ export async function committedWorld() {
   const recruiterId = randomUUID();
   const headId = randomUUID();
   const positionId = randomUUID();
+  committedVerticals.push(verticalId);
   await adminDb
     .insert(schema.vertical)
     .values({ id: verticalId, name: `Гонка ${verticalId}` });
