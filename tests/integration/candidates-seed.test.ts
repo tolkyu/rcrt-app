@@ -215,15 +215,16 @@ describe('candidate demo seed [STORY-SEED-3, D138]', () => {
       'application.stage_changed',
       'candidate.deleted',
       'candidate.vertical_transferred',
+      'comment.added',
     ]);
     const bad = await db.admin`
       with chain as (
         select e.*, lag(e.payload->>'to') over w as previous, row_number() over w as n,
           row_number() over (partition by e.application_id order by e.id desc) as tail,
           case when a.source_type = 'ROUTED' then 'SUBMITTED_TO_TL' else 'NEW' end as initial,
-          a.stage, a.candidate_id as a_candidate, a.vacancy_id as a_vacancy, a.vertical_id as a_vertical,
-          a.closed_reason_code
+          a.stage, a.closed_reason_code
         from app.application a join app.entity_event e on e.application_id = a.id
+          and e.type <> 'comment.added'
         window w as (partition by e.application_id order by e.id)
       )
       select id from chain c
@@ -231,7 +232,9 @@ describe('candidate demo seed [STORY-SEED-3, D138]', () => {
         or (c.n > 1 and c.payload->>'from' is distinct from coalesce(c.previous, c.initial))
         or (c.tail = 1 and coalesce(c.payload->>'to', c.initial) <> c.stage)
         or (c.payload->>'to' = 'REJECTED' and c.payload->>'reasonCode' is distinct from c.closed_reason_code)
-        or (c.candidate_id, c.vacancy_id, c.vertical_id) is distinct from (c.a_candidate, c.a_vacancy, c.a_vertical)`;
+      union
+      select e.id from app.application a join app.entity_event e on e.application_id = a.id
+      where (e.candidate_id, e.vacancy_id, e.vertical_id) is distinct from (a.candidate_id, a.vacancy_id, a.vertical_id)`;
     expect(bad).toEqual([]);
   });
 
