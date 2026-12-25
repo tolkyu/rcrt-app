@@ -10,7 +10,6 @@ import type {
   RoutingPreviewQuery,
   SubmitToPositionInput,
 } from '../../lib/schemas/routing-submit';
-import { formatVacancyNumber } from '../../lib/schemas/vacancy';
 import { hasAnyGrant, requirePermission } from '../authz/can';
 import type { AuthContext } from '../authz/context';
 import {
@@ -18,10 +17,10 @@ import {
   candidateReadWhere,
 } from '../authz/candidate-scope';
 import { stageOrdinal, type VerticalId } from '../authz/types';
+import { addsApplicationsIn } from '../authz/vacancy-scope';
 import type { RequestContext } from '../context/request-context';
 import { chooseApplicationOwner } from '../domain/pipeline/add-to-vacancy';
 import { transitionFor } from '../domain/pipeline/transitions';
-import { nextVacancy } from '../domain/routing/rank';
 import type { DbExecutor } from '../db';
 import {
   ConflictError,
@@ -38,17 +37,15 @@ import {
   touchCandidateActivity,
 } from '../repositories/application';
 import { claimIdempotencyKey } from '../repositories/idempotency';
-import { listRoutingGroup } from '../repositories/routing-group';
 import {
-  findCooldownDays,
-  findVacancyChoice,
-  listGroupTeamLeads,
-  lockGroupVacancies,
-} from '../repositories/routing-submit';
-import { listTlRejections } from '../repositories/tl-rejection';
+  listGroupTeamLeadIds,
+  lockRoutingVacancies,
+} from '../repositories/application-routing';
 import { requestHash } from '../security/idempotency';
 import { refusalError } from './application-create';
 import { assertPositionUsable } from './position';
+import { choiceView, chooseVacancy } from './shared/choose-vacancy';
+import { consumeCandidateWriteLimit } from './shared/candidate-write';
 import { toApplicationDto } from './shared/application-dto';
 import { insertPipelineApplication } from './shared/insert-pipeline-application';
 import { lockAuthors } from './shared/lock-authors';
@@ -68,52 +65,8 @@ const candidateScope = (auth: AuthContext) =>
   and(candidateReadWhere(auth), candidatePoolVisibleWhere(auth))!;
 
 function assertCreatesIn(auth: AuthContext, verticalId: string) {
-  const covered = (auth.grants.get('application.create') ?? []).some(
-    (grant) =>
-      grant.scope.kind === 'GLOBAL' ||
-      (grant.verticalIds !== 'ALL' &&
-        grant.verticalIds.includes(verticalId as VerticalId)),
-  );
-  if (!covered) throw new NotFoundError();
+  if (!addsApplicationsIn(auth, verticalId)) throw new NotFoundError();
 }
-
-async function chooseVacancy(
-  db: DbExecutor,
-  ctx: RequestContext,
-  group: { positionId: string; verticalId: string },
-  candidateId: string,
-  lockedIds?: ReadonlySet<string>,
-) {
-  const [vacancies, rejections, cooldownDays] = await Promise.all([
-    listRoutingGroup(db, group),
-    listTlRejections(db, { candidateId, positionId: group.positionId }),
-    findCooldownDays(db),
-  ]);
-  const next = nextVacancy(
-    {
-      vacancies: lockedIds
-        ? vacancies.filter((row) => lockedIds.has(row.id))
-        : vacancies,
-      rejections,
-      cooldownDays,
-      sourceVacancyId: null,
-    },
-    ctx.clock,
-  );
-  if (!next) return null;
-  const choice = await findVacancyChoice(db, next.id);
-  if (!choice) throw new ConflictError('STALE_STATE');
-  return choice;
-}
-
-type Choice = NonNullable<Awaited<ReturnType<typeof chooseVacancy>>>;
-
-const choiceView = (choice: Choice) => ({
-  vacancyId: choice.id,
-  number: formatVacancyNumber(choice.publicNo),
-  title: choice.title,
-  teamLeadName: choice.teamLeadName,
-});
 
 async function assertGroupFree(
   db: DbExecutor,
@@ -146,18 +99,20 @@ export async function previewRouting(
   assertCreatesIn(ctx.auth, verticalId);
   await assertPositionUsable(ctx, ctx.db, positionId, verticalId);
   await assertGroupFree(ctx.db, ctx.auth, candidateId, positionId);
-  const choice = await chooseVacancy(
-    ctx.db,
-    ctx,
-    { positionId, verticalId },
+  const { choice, history } = await chooseVacancy(ctx.db, ctx.clock, {
     candidateId,
-  );
+    vacancyId: null,
+    verticalId,
+    positionId,
+  });
   if (!choice) return { choice: null, warnings: [] };
   const warnings = await warningsFor(ctx.db, ctx.clock, {
     candidateId,
     positionId,
+    verticalId,
     teamLeadId: choice.teamLeadId,
     acknowledged: [],
+    history,
   });
   return {
     choice: choiceView(choice),
@@ -175,6 +130,7 @@ export async function submitToPosition(
   const hash = requestHash(body);
   const now = ctx.clock.now();
   const applicationId = randomUUID();
+  await consumeCandidateWriteLimit(ctx, now);
   return ctx.db.transaction(async (tx) => {
     const claim = await claimIdempotencyKey(tx, {
       userId: ctx.auth.userId,
@@ -197,14 +153,17 @@ export async function submitToPosition(
       return toApplicationDto(stored);
     }
 
-    const [parties, peeked] = await Promise.all([
+    const [parties, verticalId] = await Promise.all([
       findCandidateParties(tx, body.candidateId),
-      listGroupTeamLeads(tx, body.positionId),
+      findReadableCandidateVertical(
+        tx,
+        candidateScope(ctx.auth),
+        body.candidateId,
+      ),
     ]);
-    if (!parties) throw new NotFoundError();
-    const teamLeads = new Set(
-      peeked.flatMap((row) => (row.teamLeadId ? [row.teamLeadId] : [])),
-    );
+    if (!parties || !verticalId) throw new NotFoundError();
+    const group = { positionId: body.positionId, verticalId };
+    const teamLeads = new Set(await listGroupTeamLeadIds(tx, group));
     const authors = await lockAuthors(ctx, tx, [
       parties.sourcerId,
       parties.ownerId,
@@ -229,7 +188,9 @@ export async function submitToPosition(
       body.positionId,
       candidateRow.verticalId,
     );
-    const locked = await lockGroupVacancies(tx, body.positionId);
+    if (candidateRow.verticalId !== verticalId)
+      throw new ConflictError('STALE_STATE');
+    const locked = await lockRoutingVacancies(tx, null, group);
     if (locked.some((row) => row.teamLeadId && !teamLeads.has(row.teamLeadId)))
       throw new ConflictError('STALE_STATE');
     await assertGroupFree(tx, authors.auth, candidateRow.id, body.positionId);
@@ -252,15 +213,16 @@ export async function submitToPosition(
           : 'VALIDATION_FAILED',
       );
 
-    const choice = await chooseVacancy(
+    const { choice, history } = await chooseVacancy(
       tx,
-      ctx,
+      ctx.clock,
       {
+        candidateId: candidateRow.id,
+        vacancyId: null,
+        verticalId,
         positionId: body.positionId,
-        verticalId: candidateRow.verticalId,
       },
-      candidateRow.id,
-      new Set(locked.map((row) => row.id)),
+      locked.map((row) => row.id),
     );
     if (!choice) throw new ConflictError('ROUTING_NO_VACANCY');
     if (choice.id !== body.expectedVacancyId)
@@ -268,8 +230,10 @@ export async function submitToPosition(
     await assertWarningsAcknowledged(tx, ctx.clock, {
       candidateId: candidateRow.id,
       positionId: body.positionId,
+      verticalId,
       teamLeadId: choice.teamLeadId,
       acknowledged: body.acknowledged ?? [],
+      history,
     });
 
     const transition = transitionFor('ADD_TO_VACANCY', null);

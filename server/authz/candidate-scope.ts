@@ -315,6 +315,7 @@ export type ApplicationWritePermission =
   | 'application.move.tl_interview'
   | 'application.interview.manage'
   | 'application.route'
+  | 'application.reactivate'
   | 'application.interview.reschedule_request'
   | 'application.move.polygraph'
   | 'application.interview.reject'
@@ -447,6 +448,7 @@ export interface CandidateCardScopes {
   readonly merge: SQL;
   readonly reject: SQL;
   readonly withdraw: SQL;
+  readonly reactivate: SQL;
   readonly pipeline: ApplicationPipelineScopes;
   readonly screening: boolean;
   readonly feedback: SQL;
@@ -466,6 +468,7 @@ export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
     merge: candidateMergeWhere(ctx),
     reject: rejectScope(ctx),
     withdraw: applicationWriteWhere(ctx, 'application.withdraw'),
+    reactivate: applicationWriteWhere(ctx, 'application.reactivate'),
     pipeline: applicationPipelineScopes(ctx),
     screening: readsScreening(ctx),
     feedback: interviewFeedbackReadWhere(ctx),
@@ -478,6 +481,7 @@ export type CardApplicationScopes = Pick<
   | 'application'
   | 'reject'
   | 'withdraw'
+  | 'reactivate'
   | 'pipeline'
   | 'screening'
   | 'feedback'
@@ -491,6 +495,7 @@ export function applicationDetailScopes(
     application: applicationReadWhere(ctx),
     reject: rejectScope(ctx),
     withdraw: applicationWriteWhere(ctx, 'application.withdraw'),
+    reactivate: applicationWriteWhere(ctx, 'application.reactivate'),
     pipeline: applicationPipelineScopes(ctx),
     screening: readsScreening(ctx),
     feedback: interviewFeedbackReadWhere(ctx),

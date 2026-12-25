@@ -113,6 +113,10 @@
             "type": "boolean",
             "description": "The caller may record a withdrawal now: NEW stage and a right to write it (D142, D158)."
           },
+          "canReactivate": {
+            "type": "boolean",
+            "description": "The caller may return this application to work now: a REJECTED, WITHDRAWN or PROBATION_FAILED application with no active one in its position group; Admin, Head Recruiter of the vertical or the owner (ROUTE-11)."
+          },
           "canManageInterview": {
             "type": "boolean",
             "description": "The caller manages the interviews of this application: Admin, Head Recruiter of the vertical or the owning Recruiter. Never a sourcer only, Team Lead or HR."
@@ -347,6 +351,11 @@
             "enum": [true],
             "description": "This rejected application was passed to the next Team Lead. Only for the owner, the Head Recruiter of the vertical and Admin."
           },
+          "reactivatedFromApplicationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The closed application this one returned to work, only when the caller may open it."
+          },
           "probation": {
             "type": "object",
             "properties": {
@@ -364,6 +373,7 @@
           "version",
           "canReject",
           "canWithdraw",
+          "canReactivate",
           "canManageInterview",
           "stage",
           "subState",
@@ -1339,6 +1349,10 @@
             "type": "boolean",
             "description": "The caller may record a withdrawal now: NEW stage and a right to write it (D142, D158)."
           },
+          "canReactivate": {
+            "type": "boolean",
+            "description": "The caller may return this application to work now: a REJECTED, WITHDRAWN or PROBATION_FAILED application with no active one in its position group; Admin, Head Recruiter of the vertical or the owner (ROUTE-11)."
+          },
           "canManageInterview": {
             "type": "boolean",
             "description": "The caller manages the interviews of this application: Admin, Head Recruiter of the vertical or the owning Recruiter. Never a sourcer only, Team Lead or HR."
@@ -1573,6 +1587,11 @@
             "enum": [true],
             "description": "This rejected application was passed to the next Team Lead. Only for the owner, the Head Recruiter of the vertical and Admin."
           },
+          "reactivatedFromApplicationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The closed application this one returned to work, only when the caller may open it."
+          },
           "probation": {
             "type": "object",
             "properties": {
@@ -1589,6 +1608,7 @@
           "version",
           "canReject",
           "canWithdraw",
+          "canReactivate",
           "canManageInterview",
           "stage",
           "subState",
@@ -7836,6 +7856,246 @@
         }
       }
     },
+    "/applications/{applicationId}/reactivate": {
+      "post": {
+        "operationId": "reactivateApplication",
+        "summary": "«Повернути в роботу» (ROUTE-11, transition T03): from a `REJECTED`, `WITHDRAWN` or `PROBATION_FAILED` application a new one starts at `NEW`, linked by `reactivatedFromApplicationId`; the old one keeps its history and loses only an open hand-over offer. The body names either a `vacancyId` (source `DIRECT`, the same rules as adding to a vacancy) or a `positionId` with the `expectedVacancyId` that priority routing chose, the source vacancy never being chosen (source `POSITION`). Admin, Head Recruiter and the owner; 404 for everyone else, for a source the caller cannot return and for an unreadable vacancy; 403 for a vacancy the caller may not add to; 409 `INVALID_TRANSITION`, `STALE_STATE`, `ACTIVE_APPLICATION_IN_GROUP`, `VACANCY_NOT_OPEN`, `CANDIDATE_VERTICAL_MISMATCH`, `ROUTING_NO_VACANCY`, `ROUTING_CHOICE_CHANGED` (`details` holds the new choice), `TL_REJECTED_RECENTLY` (`details.rejectedOn`) and `ACTIVE_IN_OTHER_GROUP` until listed in `acknowledged` (D216), `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` after 30 candidate writes per user per minute",
+        "tags": ["Applications"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "expectedVersion": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+                      },
+                      "ownerId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Allowed only when the candidate has no eligible default owner, as when adding to a vacancy"
+                      },
+                      "acknowledged": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "TL_REJECTED_RECENTLY",
+                            "ACTIVE_IN_OTHER_GROUP"
+                          ]
+                        },
+                        "maxItems": 2,
+                        "description": "Warnings the caller already confirmed: `TL_REJECTED_RECENTLY`, `ACTIVE_IN_OTHER_GROUP`"
+                      },
+                      "vacancyId": { "type": "string", "format": "uuid" }
+                    },
+                    "required": ["expectedVersion", "vacancyId"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "expectedVersion": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+                      },
+                      "ownerId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Allowed only when the candidate has no eligible default owner, as when adding to a vacancy"
+                      },
+                      "acknowledged": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "TL_REJECTED_RECENTLY",
+                            "ACTIVE_IN_OTHER_GROUP"
+                          ]
+                        },
+                        "maxItems": 2,
+                        "description": "Warnings the caller already confirmed: `TL_REJECTED_RECENTLY`, `ACTIVE_IN_OTHER_GROUP`"
+                      },
+                      "positionId": { "type": "string", "format": "uuid" },
+                      "expectedVacancyId": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "required": [
+                      "expectedVersion",
+                      "positionId",
+                      "expectedVacancyId"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/applications/{applicationId}/reject": {
       "post": {
         "operationId": "rejectApplication",
@@ -11104,7 +11364,7 @@
     "/applications": {
       "post": {
         "operationId": "createApplication",
-        "summary": "Add a candidate to a vacancy (CAND-03, transition T01): a new application at `NEW` with source `DIRECT`; Admin, Head Recruiter and Recruiter. The owner is the candidate sourcer when still an active Recruiter or Head Recruiter of the candidate vertical, else the candidate owner under the same rule; only when neither qualifies the caller names an eligible `ownerId` (400 `OWNER_NOT_ELIGIBLE` otherwise), and `ownerId` sent while a default exists is a 400 (D142, D148). 201 also for an idempotent replay; 404 for a candidate or vacancy the caller cannot read; 403 without a create grant; 409 `VACANCY_NOT_OPEN`, `CANDIDATE_VERTICAL_MISMATCH`, `ACTIVE_APPLICATION_IN_GROUP` (`details.vacancyId` only when the caller can read that vacancy), `TL_REJECTED_RECENTLY` (`details.rejectedOn`) and `ACTIVE_IN_OTHER_GROUP` until listed in `acknowledged` (D216), `IDEMPOTENCY_KEY_REUSED`, `STALE_STATE` when the candidate sourcer or owner changed while the request ran",
+        "summary": "Add a candidate to a vacancy (CAND-03, transition T01): a new application at `NEW` with source `DIRECT`; Admin, Head Recruiter and Recruiter. The owner is the candidate sourcer when still an active Recruiter or Head Recruiter of the candidate vertical, else the candidate owner under the same rule; only when neither qualifies the caller names an eligible `ownerId` (400 `OWNER_NOT_ELIGIBLE` otherwise), and `ownerId` sent while a default exists is a 400 (D142, D148). 201 also for an idempotent replay; 404 for a candidate or vacancy the caller cannot read; 403 without a create grant; 409 `VACANCY_NOT_OPEN`, `CANDIDATE_VERTICAL_MISMATCH`, `ACTIVE_APPLICATION_IN_GROUP` (`details.vacancyId` only when the caller can read that vacancy), when the body carries `acknowledged` (also empty: the caller can confirm, D216), `TL_REJECTED_RECENTLY` (`details.rejectedOn`) and `ACTIVE_IN_OTHER_GROUP` until listed in it, `IDEMPOTENCY_KEY_REUSED`, `STALE_STATE` when the candidate sourcer or owner changed while the request ran; 429 `RATE_LIMITED` after 30 candidate writes per user per minute",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -11267,6 +11527,14 @@
               }
             }
           },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected error",
             "content": {
@@ -11352,7 +11620,7 @@
     "/applications/submit-to-position": {
       "post": {
         "operationId": "submitToPosition",
-        "summary": "«Подати на посаду» (ROUTE-02, ROUTE-06, transition T02): a new application at `NEW` with source `POSITION` on the vacancy that priority routing chooses when the command runs; the owner follows the same rules as adding to a vacancy. Admin, Head Recruiter and Recruiter; 404 for everyone else and for a candidate the caller cannot read; 409 `ROUTING_NO_VACANCY`, `ROUTING_CHOICE_CHANGED` (`details` holds the new choice) when the chosen vacancy differs from `expectedVacancyId`, `ACTIVE_APPLICATION_IN_GROUP`, `ACTIVE_IN_OTHER_GROUP` and `TL_REJECTED_RECENTLY` unless listed in `acknowledged`, `POSITION_INACTIVE`, `IDEMPOTENCY_KEY_REUSED`, `STALE_STATE`",
+        "summary": "«Подати на посаду» (ROUTE-02, ROUTE-06, transition T02): a new application at `NEW` with source `POSITION` on the vacancy that priority routing chooses when the command runs; the owner follows the same rules as adding to a vacancy. Admin, Head Recruiter and Recruiter; 404 for everyone else and for a candidate the caller cannot read; 409 `ROUTING_NO_VACANCY`, `ROUTING_CHOICE_CHANGED` (`details` holds the new choice) when the chosen vacancy differs from `expectedVacancyId`, `ACTIVE_APPLICATION_IN_GROUP`, `ACTIVE_IN_OTHER_GROUP` and `TL_REJECTED_RECENTLY` unless listed in `acknowledged`, `POSITION_INACTIVE`, `IDEMPOTENCY_KEY_REUSED`, `STALE_STATE`; 429 `RATE_LIMITED` after 30 candidate writes per user per minute",
         "tags": ["Applications"],
         "parameters": [
           {
@@ -11510,6 +11778,14 @@
           },
           "413": {
             "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -11728,10 +12004,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated known action codes (maximum 50 before deduplication), ORed together. Cannot be combined with `action`."
+              "description": "Comma-separated known action codes (maximum 51 before deduplication), ORed together. Cannot be combined with `action`."
             },
             "required": false,
-            "description": "Comma-separated known action codes (maximum 50 before deduplication), ORed together. Cannot be combined with `action`.",
+            "description": "Comma-separated known action codes (maximum 51 before deduplication), ORed together. Cannot be combined with `action`.",
             "name": "actions",
             "in": "query"
           },

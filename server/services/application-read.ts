@@ -26,16 +26,20 @@ export async function getApplication(
     candidateRowReadWhere(ctx.auth),
   );
   if (!row) throw new NotFoundError();
-  const visibleIds = new Set<string>();
-  if (
-    row.routedFromApplicationId &&
-    (await findApplicationRefs(
-      ctx.db,
-      applicationReadWhere(ctx.auth),
-      row.routedFromApplicationId,
-    ))
-  )
-    visibleIds.add(row.routedFromApplicationId);
+  const linked = await Promise.all(
+    [row.routedFromApplicationId, row.reactivatedFromApplicationId].map(
+      async (linkedId) =>
+        linkedId &&
+        (await findApplicationRefs(
+          ctx.db,
+          applicationReadWhere(ctx.auth),
+          linkedId,
+        ))
+          ? linkedId
+          : null,
+    ),
+  );
+  const visibleIds = new Set(linked.filter((linkedId) => linkedId !== null));
   return {
     ...presentApplication(ctx, row, visibleIds),
     candidateId: row.candidateId,

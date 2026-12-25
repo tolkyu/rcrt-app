@@ -73,6 +73,7 @@ const card = () =>
         version: 4,
         canReject: true,
         canWithdraw: true,
+        canReactivate: false,
         canManageInterview: false,
         subState: 'TL_ACCEPTED',
         meetLinkStored: false,
