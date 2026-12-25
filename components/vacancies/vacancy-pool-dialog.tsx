@@ -3,8 +3,9 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Search, UserPlus, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { OwnerPicker } from '@/components/applications/owner-picker';
+import { RoutingWarnings } from '@/components/applications/routing-warnings';
 import { useCandidateSearch } from '@/components/candidates/use-candidate-search';
 import { EmptyState } from '@/components/states/empty-state';
 import { SectionError } from '@/components/states/section-error';
@@ -13,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CANDIDATE_SEARCH_MAX } from '@/lib/candidate-search';
 import { vacancyPoolQuery } from '@/lib/queries/vacancy-pool';
+import type { PendingWarnings } from '@/lib/routing-warning-errors';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
 import type { VacancyPoolItem } from '@/lib/schemas/vacancy-pool';
 import { TeamDialogShell } from './team-dialog-shell';
@@ -23,19 +25,22 @@ function PoolRow({
   item,
   pending,
   locked,
+  warnings,
   onAdd,
 }: {
   item: VacancyPoolItem;
   pending: boolean;
   locked: boolean;
+  warnings: PendingWarnings | null;
   onAdd: () => void;
 }) {
   const t = useTranslations('vacancies.pool');
+  const warningId = useId();
   const subtitle = [item.currentTitle, item.currentCompany]
     .filter(Boolean)
     .join(' · ');
   return (
-    <li className="border-border flex items-center gap-3 border-b py-2 last:border-b-0">
+    <li className="border-border flex flex-wrap items-center gap-3 border-b py-2 last:border-b-0">
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-medium">{item.fullName}</span>
         {subtitle && (
@@ -53,11 +58,13 @@ function PoolRow({
         className="h-11 shrink-0"
         disabled={locked}
         aria-label={t('addLabel', { name: item.fullName })}
+        aria-describedby={warnings ? warningId : undefined}
         onClick={onAdd}
       >
         <UserPlus aria-hidden="true" />
         {pending ? t('adding') : t('add')}
       </Button>
+      {warnings && <RoutingWarnings id={warningId} warnings={warnings} />}
     </li>
   );
 }
@@ -79,8 +86,11 @@ export default function VacancyPoolDialog({
     ...vacancyPoolQuery(vacancy.id, q),
     enabled: browsing,
   });
-  const { pendingId, add } = useAddFromPool(vacancy.id);
+  const { pendingId, warning, clearWarning, add } = useAddFromPool(vacancy.id);
+  const warningsFor = (candidateId: string) =>
+    warning?.target.candidateId === candidateId ? warning : null;
   const [choosing, setChoosing] = useState<VacancyPoolItem | null>(null);
+  const ownerWarningId = useId();
   const items = useMemo(
     () => list.data?.pages.flatMap((page) => page.items),
     [list.data],
@@ -90,26 +100,35 @@ export default function VacancyPoolDialog({
     const result = await add(item.id, item.fullName, ownerId);
     if (result === 'closed') onClose('closed');
     else if (result === 'owner') setChoosing(item);
-    else if (result) {
+    else if (result && result !== 'warning') {
       if (result !== 'stay') setChoosing(null);
       void list.refetch();
     }
   };
 
   let body;
-  if (choosing)
+  if (choosing) {
+    const warnings = warningsFor(choosing.id);
     body = (
-      <OwnerPicker
-        candidateId={choosing.id}
-        pending={pendingId !== null}
-        locked={pendingId !== null}
-        onPick={(ownerId) =>
-          void pick(choosing, ownerId).catch(() => undefined)
-        }
-        onBack={() => setChoosing(null)}
-      />
+      <>
+        {warnings && (
+          <RoutingWarnings id={ownerWarningId} warnings={warnings} />
+        )}
+        <OwnerPicker
+          candidateId={choosing.id}
+          pending={pendingId !== null}
+          locked={pendingId !== null}
+          onPick={(ownerId) =>
+            void pick(choosing, ownerId).catch(() => undefined)
+          }
+          onBack={() => {
+            clearWarning();
+            setChoosing(null);
+          }}
+        />
+      </>
     );
-  else if (!browsing)
+  } else if (!browsing)
     body = (
       <p role="status" className="text-muted-foreground text-sm">
         {t('hint')}
@@ -147,6 +166,7 @@ export default function VacancyPoolDialog({
               item={item}
               pending={pendingId === item.id}
               locked={pendingId !== null}
+              warnings={warningsFor(item.id)}
               onAdd={() => void pick(item).catch(() => undefined)}
             />
           ))}
@@ -198,7 +218,10 @@ export default function VacancyPoolDialog({
         <Input
           type="search"
           value={search.text}
-          onChange={(event) => search.setText(event.target.value)}
+          onChange={(event) => {
+            clearWarning();
+            search.setText(event.target.value);
+          }}
           aria-label={t('searchLabel')}
           placeholder={t('searchPlaceholder')}
           autoComplete="off"
