@@ -130,7 +130,7 @@ Private note: candidate row `FOR SHARE` with the read scope (conflicts with merg
 | 403    | edit of another's comment; delete without the right                                          |
 | 404    | application, comment or note outside the scope                                               |
 | 409    | `STALE_STATE` (also an already deleted item), `PRIVATE_NOTE_LIMIT`, `IDEMPOTENCY_KEY_REUSED` |
-| 429    | write limit                                                                                  |
+| 429    | write limit; mention list: search limit                                                      |
 
 ## 9. Paging, task, card, performance
 

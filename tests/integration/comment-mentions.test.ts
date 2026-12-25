@@ -7,6 +7,7 @@ import { seedDemo } from '../../server/db/seed/index';
 import { seedDemoVacancies } from '../../server/db/seed/vacancies';
 import { fixedClock } from '../../server/domain/clock';
 import { ForbiddenError, NotFoundError } from '../../server/http/errors';
+import { SEARCH_RATE_LIMIT } from '../../server/security/rate-limit';
 import {
   createComment,
   listComments,
@@ -314,6 +315,15 @@ describe('mention list [CAND-04, D231]', () => {
     expect(await found('нема такого')).toEqual([]);
     await db.admin`update app.app_user set is_active = false,
       deactivated_at = now() where id in (${percent.id}, ${under.id})`;
+  });
+
+  it('shares the limit of 120 searches per user per minute', async () => {
+    const at = nextTime();
+    const search = () =>
+      listMentionable(as(users.owner, at), open.id, 'Згадка');
+    for (let index = 0; index < SEARCH_RATE_LIMIT.perUser; index += 1)
+      await search();
+    await expect(search()).rejects.toMatchObject({ code: 'RATE_LIMITED' });
   });
 
   it('returns at most 10 without a total', async () => {

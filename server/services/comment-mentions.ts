@@ -12,6 +12,7 @@ import {
   type MentionTarget,
 } from '../authz/mention';
 import { STAGES } from '../authz/types';
+import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import { ForbiddenError, NotFoundError, ValidationError } from '../http/errors';
 import { uuidOf } from '../http/params';
@@ -19,6 +20,7 @@ import {
   findCommentApplication,
   listMentionCandidates,
 } from '../repositories/comment';
+import { consumeSearchRateLimit } from '../security/rate-limit';
 import type { lockAuthors } from './shared/lock-authors';
 
 type MentionRow = NonNullable<
@@ -88,6 +90,7 @@ export async function listMentionable(
   );
   if (!target) throw new NotFoundError();
   if (!hasAnyGrant(ctx.auth, 'comment.create')) throw new ForbiddenError();
+  await consumeSearchRateLimit(ctx, rateLimitSecret());
   const rows = await listMentionCandidates(ctx.db, target.verticalId);
   const facts = mentionTarget(target);
   const needle = foldName(query ?? '');
