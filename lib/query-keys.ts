@@ -90,6 +90,8 @@ export const queryKeys = {
     id.toLowerCase(),
     'history',
   ],
+  comments: (applicationId: string) =>
+    ['comments', applicationId.toLowerCase()] as const,
   candidatesAll: () => ['candidates'] as const,
   candidates: (filters: CandidateListFilters) =>
     ['candidates', 'list', filters] as const,
@@ -119,6 +121,10 @@ export const queryKeys = {
     ['interview-draft', applicationId, kind] as const,
   candidateHistory: (id: string, filter: HistoryFilter) =>
     ['candidate', id.toLowerCase(), 'history', filter] as const,
+  candidateHistoryAll: (id: string) =>
+    ['candidate', id.toLowerCase(), 'history'] as const,
+  privateNotes: (candidateId: string) =>
+    ['candidate', candidateId.toLowerCase(), 'private-notes'] as const,
   applicationOwners: (candidateId: string) =>
     ['candidate', candidateId.toLowerCase(), 'application-owners'] as const,
   candidateFiles: (id: string) =>
