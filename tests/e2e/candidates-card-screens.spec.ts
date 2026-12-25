@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import type { CandidateCard } from '../../lib/schemas/candidate-card';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { demoCandidateId } from '../../server/db/seed/candidates';
@@ -193,25 +193,31 @@ async function openBlocks(
   });
 }
 
+const blockCapture =
+  (page: Page, testInfo: TestInfo) => async (name: string, theme: string) => {
+    await checkAccessibility(page, testInfo);
+    await captureScreen(
+      page,
+      testInfo,
+      `${name}-${viewportOf(testInfo)}-${theme}.png`,
+      'phase-3',
+    );
+  };
+
+async function prepareBlocks(page: Page) {
+  await installFixedClock(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+}
+
 test.describe('recruiter1.gambling@demo blocks', () => {
   test.use({ storageState: sessionFile('recruiter1.gambling@demo') });
 
-  test('captures the comment thread, composer errors and notes [SHOT-01..03, CAND-04, CAND-07]', async ({
+  test('captures the comment thread and composer errors [SHOT-01..03, CAND-04]', async ({
     page,
     isMobile,
   }, testInfo) => {
-    await installFixedClock(page);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    const viewport = viewportOf(testInfo);
-    const capture = async (name: string, theme: string) => {
-      await checkAccessibility(page, testInfo);
-      await captureScreen(
-        page,
-        testInfo,
-        `${name}-${viewport}-${theme}.png`,
-        'phase-3',
-      );
-    };
+    const capture = blockCapture(page, testInfo);
+    await prepareBlocks(page);
     await forEachTheme(page, async (theme) => {
       await page.emulateMedia({ colorScheme: theme });
       await page.route('**/api/v1/applications/*/comments*', (route) =>
@@ -233,8 +239,18 @@ test.describe('recruiter1.gambling@demo blocks', () => {
       await expect(block.getByText(comments.pool)).toBeVisible();
       await expectCvSettled(page);
       await capture('386-recruiter-pool-candidate', theme);
+    });
+  });
 
-      block = await openBlocks(page, MAKSYM, isMobile, 'info');
+  test('captures the private notes [SHOT-01..03, CAND-07]', async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    const capture = blockCapture(page, testInfo);
+    await prepareBlocks(page);
+    await forEachTheme(page, async (theme) => {
+      await page.emulateMedia({ colorScheme: theme });
+      const block = await openBlocks(page, MAKSYM, isMobile, 'info');
       await expect(block.getByRole('listitem')).toHaveCount(1);
       await block.getByRole('button', { name: notes.menu }).click();
       await page.getByRole('menuitem', { name: notes.delete }).click();
@@ -249,7 +265,17 @@ test.describe('recruiter1.gambling@demo blocks', () => {
         .fill('Перевірити рекомендації до п’ятниці.');
       await expectCvSettled(page);
       await capture('387-recruiter-private-notes-add', theme);
+    });
+  });
 
+  test('captures the load errors of both blocks [SHOT-01..03, CAND-04, CAND-07]', async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    const capture = blockCapture(page, testInfo);
+    await prepareBlocks(page);
+    await forEachTheme(page, async (theme) => {
+      await page.emulateMedia({ colorScheme: theme });
       await page.route(
         /\/api\/v1\/(applications\/[^/]+\/comments|candidates\/[^/]+\/private-notes)/,
         (route) =>
@@ -259,7 +285,7 @@ test.describe('recruiter1.gambling@demo blocks', () => {
             body: JSON.stringify({ code: 'INTERNAL' }),
           }),
       );
-      block = await openBlocks(page, MAKSYM, isMobile, 'comments');
+      const block = await openBlocks(page, MAKSYM, isMobile, 'comments');
       await expect(block.getByText(comments.loadError)).toBeVisible({
         timeout: 20_000,
       });
