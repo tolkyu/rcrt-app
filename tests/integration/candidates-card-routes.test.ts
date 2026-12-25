@@ -319,6 +319,7 @@ describe('candidate card routes over HTTP: output rules [SEC-ADR-021 F]', () => 
           'photoFileId',
           'canDelete',
           'canAddToVacancy',
+          'canSubmitToPosition',
           'verticalId',
           'contacts',
           'currentCompany',

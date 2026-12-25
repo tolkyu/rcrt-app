@@ -66,6 +66,7 @@ const card = () =>
     canMerge: false,
     verticalId: VACANCY,
     canAddToVacancy: false,
+    canSubmitToPosition: false,
     applications: [
       {
         id: APPLICATION,

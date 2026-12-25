@@ -92,6 +92,7 @@ const card = (applications: unknown[]) =>
     canMerge: false,
     verticalId: VACANCY,
     canAddToVacancy: false,
+    canSubmitToPosition: false,
     applications,
   });
 

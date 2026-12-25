@@ -14,6 +14,7 @@ import {
   addVertical,
   applicationsOf,
   counts,
+  createRoute,
   problem,
   world,
   type Args,
@@ -403,6 +404,36 @@ describe('«Повернути в роботу» [ROUTE-11, ADR-026 §6, T03]', 
         }),
       );
       expect(response.status).toBe(201);
+    });
+  });
+
+  it('warns «Додати до вакансії» only when the caller declares it can confirm [D216]', async () => {
+    await fixture.run(async (args) => {
+      const w = await returnWorld(args);
+      const other = await addPosition(args, w.verticalId, w.head.id);
+      const vacancyId = await addVacancy(args, {
+        verticalId: w.verticalId,
+        positionId: other,
+        createdBy: w.head.id,
+      });
+      await addApplication(args, {
+        candidateId: w.candidateId,
+        vacancyId,
+        verticalId: w.verticalId,
+        positionId: other,
+        ownerId: args.user.id,
+        sourcerId: args.user.id,
+      });
+      const add = createRoute(args, args.identity);
+      const body = {
+        candidateId: w.candidateId,
+        vacancyId: w.second.vacancyId,
+      };
+      expect(await code(await add({ ...body, acknowledged: [] }))).toEqual([
+        409,
+        'ACTIVE_IN_OTHER_GROUP',
+      ]);
+      expect((await add(body)).status).toBe(201);
     });
   });
 

@@ -173,7 +173,13 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
           (await mine({ candidateId, vacancyId: w.vacancyId })).status,
         ).toBe(201);
       expect(
-        (await mine({ candidateId: candidates[0], vacancyId: other })).status,
+        (
+          await mine({
+            candidateId: candidates[0],
+            vacancyId: other,
+            acknowledged: ['ACTIVE_IN_OTHER_GROUP'],
+          })
+        ).status,
       ).toBe(201);
       expect(await counts(args, w.vacancyId)).toEqual({ NEW: 3 });
       expect(await counts(args, other)).toEqual({ NEW: 1 });
@@ -317,7 +323,11 @@ describe('POST /api/v1/applications over HTTP [STORY-CAND-03-1, CAND-03, D142, D
       const byAdmin = await createRoute(
         args,
         admin.identity,
-      )({ candidateId: w.candidateId, vacancyId: second });
+      )({
+        candidateId: w.candidateId,
+        vacancyId: second,
+        acknowledged: ['ACTIVE_IN_OTHER_GROUP'],
+      });
       expect(byAdmin.status).toBe(201);
       const [created] = await args.ctx.db
         .select()

@@ -314,6 +314,10 @@ export const candidateCardSchema = z
       description:
         'The caller may add this candidate to a vacancy (application.create in the candidate vertical, CAND-03).',
     }),
+    canSubmitToPosition: z.boolean().meta({
+      description:
+        'The caller may submit this candidate to a position (application.create in the candidate vertical, candidate read and pool scope, ROUTE-02).',
+    }),
     canDelete: z.boolean().meta({
       description: 'The caller may soft-delete this candidate (D65).',
     }),

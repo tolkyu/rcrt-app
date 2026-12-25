@@ -169,6 +169,7 @@ const buildCard = (id: string, fullName: string, applications: unknown[]) =>
     canMerge: false,
     verticalId: '00000000-0000-4000-8000-000000000002',
     canAddToVacancy: false,
+    canSubmitToPosition: false,
     applications,
   });
 const twoApps = [
@@ -414,6 +415,7 @@ describe('candidate card view [CAND-04-2]', () => {
         canEdit: true,
         canDelete: true,
         canAddToVacancy: true,
+        canSubmitToPosition: false,
       }),
     );
     mount();

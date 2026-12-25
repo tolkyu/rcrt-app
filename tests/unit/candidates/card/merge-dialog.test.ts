@@ -60,6 +60,7 @@ const card = (over: Partial<CandidateCard> = {}): CandidateCard => ({
   photoFileId: null,
   verticalId: VERTICAL,
   canAddToVacancy: false,
+  canSubmitToPosition: false,
   canEdit: false,
   canDelete: false,
   canTransfer: false,

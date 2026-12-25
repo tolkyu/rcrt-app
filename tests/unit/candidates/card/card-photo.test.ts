@@ -69,6 +69,7 @@ const card = (over: Partial<CandidateCard> = {}): CandidateCard => ({
   canMerge: false,
   verticalId: '44444444-4444-4444-8444-444444444444',
   canAddToVacancy: false,
+  canSubmitToPosition: false,
   applications: [],
   ...over,
 });
