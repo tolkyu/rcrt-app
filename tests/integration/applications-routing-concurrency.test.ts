@@ -4,11 +4,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { createApplication } from '../../server/services/application-create';
 import { finalizeHandover } from '../../server/services/application-handover';
 import { undoApplicationClose } from '../../server/services/application-undo';
-import {
-  admin,
-  closeCommitted,
-  urls,
-} from '../support/committed-world';
+import { admin, closeCommitted, urls } from '../support/committed-world';
 import {
   DUE,
   addUser,

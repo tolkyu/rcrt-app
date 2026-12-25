@@ -1,10 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { asc, eq, inArray } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  APPLICATION_ACTIONS,
-  BOARD_ACTIONS,
-} from '../../lib/application-actions';
+import { afterAll, describe, expect, it } from 'vitest';
 import * as schema from '../../server/db/schema';
 import { vacancyReadWhere } from '../../server/authz/vacancy-scope';
 import { findVacancy } from '../../server/repositories/vacancy';
@@ -39,14 +35,7 @@ import {
   type RoutingWorld,
 } from '../support/routing-world';
 
-const lists = [APPLICATION_ACTIONS, BOARD_ACTIONS] as unknown as string[][];
-beforeAll(() => {
-  for (const list of lists) list.push('TL_INTERVIEW_REJECT');
-});
-afterAll(async () => {
-  for (const list of lists) list.pop();
-  await closeCommitted();
-});
+afterAll(closeCommitted);
 
 const two = async () => {
   const world = await routingWorld();
@@ -120,6 +109,10 @@ describe('automatic routing inside the hand-over [ROUTE-03, ROUTE-04, ADR-026 §
       fromTeamLeadId: source.teamLeadId,
       toTeamLeadId: target.teamLeadId,
       mode: 'AUTO',
+    });
+    expect(events[2]).toMatchObject({
+      candidateId: old.candidateId,
+      applicationId: next!.id,
     });
     const [pii] = await adminDb
       .select()

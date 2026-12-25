@@ -116,16 +116,22 @@ const INDEXES: Record<string, string> = {
     'btree (candidate_id, created_at DESC) WHERE (deleted_at IS NULL)',
   application_handover_due_idx:
     'btree (handover_due_at) WHERE ((handover_at IS NULL) AND (handover_due_at IS NOT NULL))',
+  application_handover_offer_idx:
+    'btree (owner_id, closed_at) WHERE ((handover_offer IS NOT NULL) AND (deleted_at IS NULL))',
   application_id_vertical_uq: 'UNIQUE btree (id, vertical_id)',
   application_owner_idx:
     'btree (owner_id, candidate_id) WHERE (deleted_at IS NULL)',
   application_pkey: 'UNIQUE btree (id)',
+  application_routed_from_uq:
+    'UNIQUE btree (routed_from_application_id) WHERE (routed_from_application_id IS NOT NULL)',
   application_sourcer_idx:
     'btree (sourcer_id, created_at DESC, id DESC, candidate_id) WHERE (deleted_at IS NULL)',
   application_team_lead_idx:
     'btree (team_lead_id, candidate_id) WHERE ((deleted_at IS NULL) AND (max_stage_reached >= 3))',
   application_tl_recorded_idx:
     'btree (team_lead_id, tl_decided_at DESC) WHERE ((deleted_at IS NULL) AND (tl_decided_by <> team_lead_id))',
+  application_tl_rejection_idx:
+    'btree (candidate_id, position_id) INCLUDE (team_lead_id, tl_rejected_at) WHERE (tl_rejected_at IS NOT NULL)',
   application_vacancy_activity_idx:
     'btree (vacancy_id, last_activity_at DESC, id DESC) WHERE (deleted_at IS NULL)',
   application_vacancy_stage_idx:
