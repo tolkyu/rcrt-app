@@ -73,7 +73,7 @@ At the 1440 px desktop viewport the complete permitted action set occupies one f
 
 - Fallback if the owner keeps HIST-02 literally: merge «У тімліда» into «Співбесіда» (7 steps). The layout is unchanged.
 - Step states per `design-system.md` §1.5. Terminal REJECTED/WITHDRAWN/PROBATION_FAILED: the failed step shows a red ✕ with the reason; later steps are hidden behind «—».
-- Routed application: banner above the stepper «Передано від Тараса Коваля (П1) · 13.10 · причина: Профіль не підійшов тімліду».
+- Routed application: one line in the pipeline panel «Передано далі: {від кого} → {кому}», names only (D188, D221). No reason, comment, feedback, date or link for the next Team Lead. Design: `../phase-3-3-routing.md` §1.
 - «Очікує перенесення» on Співбесіда: red-soft pill under the step.
 - Admin force move: step tagged «Примусово» with a tooltip comment.
 - Steps are buttons that filter the feed; `aria-current="step"`.
@@ -146,10 +146,8 @@ Disabled examples (tooltip; helper text on mobile):
 │ ┌ (✓) Пройдено ─────────────┐│  green-soft option card, radio
 │ │ Кандидат перейде на поліграф││
 │ └───────────────────────────┘│
-│ ┌ (✕) Не пройдено ──────────┐│  red-soft option card, radio
-│ │ Кандидата буде передано:   ││  routing preview
-│ │ Тарас Коваль · П1          ││
-│ └───────────────────────────┘│
+│ ┌ (✕) Не пройдено ──────────┐│  red-soft option card, radio; no routing preview:
+│ └───────────────────────────┘│  a Team Lead never sees who is next (D188)
 │ Відгук *                     │
 │ [                          ] │  textarea, counter 0/2000 ⚠ OPEN-C1 (min length)
 │ [        Підтвердити       ] │  48 px, disabled until option + feedback
