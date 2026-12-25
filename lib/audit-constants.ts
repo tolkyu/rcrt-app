@@ -46,6 +46,7 @@ export const AUDIT_ACTION_GROUPS = {
     'vacancy.team_lead_changed',
     'vacancy.updated',
     'vacancy.urgency_changed',
+    'vacancy.priority_override_changed',
   ],
   applications: [
     'application.created',

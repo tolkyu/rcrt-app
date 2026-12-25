@@ -26,6 +26,7 @@ import { isPrivateDraft, ownDraftActions } from '@/lib/vacancy-draft-actions';
 import { CloneHeaderAction } from './clone-header-action';
 import { DraftHeaderActions } from './draft-header-actions';
 import { formatVacancyMoney } from './money';
+import { PriorityOverrideSlot } from './priority-override-slot';
 import { isUrgentHighlighted } from '@/lib/vacancy-urgency';
 import { StatusBanner, useStatusNote } from './status-banner';
 import { StatusHeaderActions } from './status-header-actions';
@@ -266,6 +267,13 @@ function VacancyOverviewContent({
               preview={preview}
               Heading={preview ? 'h3' : 'h2'}
               onRemoved={markUrgencyRemoved}
+            />
+          )}
+          {vacancy.teamLeadPriority && (
+            <PriorityOverrideSlot
+              key={vacancy.id}
+              vacancy={vacancy}
+              preview={preview}
             />
           )}
           <section

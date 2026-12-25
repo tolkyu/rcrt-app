@@ -20,6 +20,7 @@ import {
   appUser,
   application,
   position,
+  teamLeadPriority,
   vacancy,
   vacancyRecruiter,
   vertical,
@@ -73,6 +74,8 @@ const detailRowSchema = summaryRowSchema.extend({
   probationDays: z.number().int(),
   recruiterInitiated: z.boolean(),
   version: z.number().int(),
+  tlPriorityOverride: z.number().int().nullable(),
+  leadPriority: z.number().int().nullable(),
   teamLeadApplications: z.object({
     movable: z.number().int(),
     passed: z.number().int(),
@@ -202,7 +205,10 @@ export async function findVacancy(db: DbExecutor, scope: SQL, id: string) {
       ${vacancy.location} as location, ${vacancy.salaryMinMinor}::text as "salaryMinMinor",
       ${vacancy.salaryMaxMinor}::text as "salaryMaxMinor", ${vacancy.salaryCurrency} as "salaryCurrency",
       ${vacancy.probationDays} as "probationDays", ${vacancy.recruiterInitiated} as "recruiterInitiated", ${vacancy.version} as version,
-      ${teamLeadApplications} as "teamLeadApplications"
+      ${teamLeadApplications} as "teamLeadApplications",
+      ${vacancy.tlPriorityOverride} as "tlPriorityOverride",
+      (select ${teamLeadPriority.priority} from ${teamLeadPriority}
+        where ${teamLeadPriority.verticalId} = ${vacancy.verticalId} and ${teamLeadPriority.userId} = ${vacancy.teamLeadId}) as "leadPriority"
     ${fromVacancies}
     where ${and(eq(vacancy.id, id), isNull(vacancy.deletedAt), scope)}
     limit 1
@@ -441,7 +447,14 @@ export async function updateVacancy(
 ): Promise<boolean> {
   const rows = await db
     .update(vacancy)
-    .set({ ...changes, updatedAt: now, version: sql`${vacancy.version} + 1` })
+    .set({
+      ...changes,
+      ...(changes.teamLeadId !== undefined && {
+        tlPriorityOverride: sql`case when ${vacancy.teamLeadId} is distinct from ${changes.teamLeadId}::uuid then null else ${vacancy.tlPriorityOverride} end`,
+      }),
+      updatedAt: now,
+      version: sql`${vacancy.version} + 1`,
+    })
     .where(
       and(
         eq(vacancy.id, id),

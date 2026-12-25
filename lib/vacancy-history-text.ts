@@ -186,6 +186,20 @@ export function describeVacancyHistoryEvent(
             })
           : t('history.events.urgencyChangedBare'),
       );
+    case 'vacancy.priority_override_changed': {
+      if (!event.data)
+        return only(t('history.events.priorityOverrideChangedBare'));
+      const value = (priority: number | null) =>
+        priority === null
+          ? t('history.notSet')
+          : t('priorityOverride.value', { priority });
+      return only(
+        t('history.events.priorityOverrideChanged', {
+          from: value(event.data.from),
+          to: value(event.data.to),
+        }),
+      );
+    }
     case 'vacancy.team_lead_changed':
       return only(
         event.data

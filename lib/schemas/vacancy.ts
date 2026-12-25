@@ -134,6 +134,17 @@ export const vacancyDetailSchema = vacancySummarySchema
     canDelete: z.boolean(),
     canProposeFromPool: z.boolean(),
     needsMfa: z.boolean(),
+    teamLeadPriority: z
+      .strictObject({
+        override: z.number().int().min(0).max(99).nullable(),
+        leadPriority: z.number().int().min(0).max(99).nullable(),
+        state: z.enum(['EDITABLE', 'NO_TEAM_LEAD', 'CLOSED', 'MFA']),
+      })
+      .optional()
+      .meta({
+        description:
+          'Team Lead priority of this vacancy. Present only when the caller may override it (Admin, also before the second factor) and the vacancy is not a draft.',
+      }),
     cancelReason: z.string().optional(),
   })
   .meta({ id: 'VacancyDetail' });
@@ -306,6 +317,17 @@ export const setVacancyUrgencySchema = z
       'Sets the vacancy urgency flag (NORMAL or URGENT; not the Team Lead priority). Needs a vacancy-wide `vacancy.update` grant (Head Recruiter of the vertical, Admin); a Team Lead is refused with 403 even on own vacancies (D94). Only OPEN and ON_HOLD change (409 VACANCY_URGENCY_LOCKED otherwise, D127); a stale `expectedVersion` answers 409 STALE_STATE; a request for the value already stored writes nothing and answers 200.',
   });
 export type SetVacancyUrgencyInput = z.input<typeof setVacancyUrgencySchema>;
+
+export const setVacancyTeamLeadPrioritySchema = z
+  .object({
+    priority: z.number().int().min(0).max(99).nullable(),
+    expectedVersion,
+  })
+  .strict()
+  .meta({ id: 'SetVacancyTeamLeadPriority' });
+export type SetVacancyTeamLeadPriorityInput = z.input<
+  typeof setVacancyTeamLeadPrioritySchema
+>;
 
 export const vacancyDeletedSchema = z
   .object({ id: z.uuid() })
