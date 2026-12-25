@@ -4,27 +4,55 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { ApiError } from '@/lib/api-client';
 import { createAttemptKeys } from '@/lib/attempt-keys';
-import { COMMENT_BODY_MAX } from '@/lib/comment-options';
+import {
+  COMMENT_BODY_MAX,
+  COMMENT_ERRORS,
+  COMMENT_MENTION_MAX,
+} from '@/lib/comment-options';
 import { restoreDraft, textProblem } from '@/lib/comment-view';
 import {
   postComment,
   type CommentsData,
 } from '@/lib/queries/candidate-comments';
+import {
+  appendPicks,
+  presentMentions,
+  uniqueMentions,
+  type MentionPick,
+} from '@/lib/mention-text';
 import { queryKeys } from '@/lib/query-keys';
 import type { CommentDto } from '@/lib/schemas/comment';
 import type { ComposerProblem } from './candidate-comment-composer';
 
 export interface CommentEntry {
   readonly draft: string;
+  readonly picks: readonly MentionPick[];
   readonly problem: ComposerProblem | null;
   readonly pending: {
     readonly body: string;
     readonly at: string;
     readonly after: string;
+    readonly mentions: readonly MentionPick[];
   } | null;
 }
 
-const EMPTY: CommentEntry = { draft: '', problem: null, pending: null };
+const EMPTY: CommentEntry = {
+  draft: '',
+  picks: [],
+  problem: null,
+  pending: null,
+};
+
+export function mentionProblem(
+  error: unknown,
+): 'mention_refused' | 'mention_limit' | null {
+  if (!(error instanceof ApiError) || error.status !== 400) return null;
+  const code = error.fieldErrors.find(
+    (field) => field.path === 'body.mentionIds',
+  )?.code;
+  if (code === COMMENT_ERRORS.mentionNotReader) return 'mention_refused';
+  return code === COMMENT_ERRORS.mentionsTooMany ? 'mention_limit' : null;
+}
 
 const withNewest = (data: CommentsData, added: CommentDto): CommentsData => ({
   ...data,
@@ -63,12 +91,15 @@ export function useSendComment(candidateId: string, enabled: () => boolean) {
     mutationFn: ({
       applicationId,
       body,
+      mentionIds,
       key,
     }: {
       applicationId: string;
       body: string;
+      picks: readonly MentionPick[];
+      mentionIds: readonly string[];
       key: string;
-    }) => postComment(applicationId, body, key),
+    }) => postComment(applicationId, body, mentionIds, key),
     onSuccess: (added, { applicationId }) => {
       const queryKey = queryKeys.comments(applicationId);
       client.setQueryData<CommentsData>(
@@ -81,7 +112,7 @@ export function useSendComment(candidateId: string, enabled: () => boolean) {
       void client.invalidateQueries({ queryKey });
       void refreshHistory();
     },
-    onError: (error, { applicationId, body }) => {
+    onError: (error, { applicationId, body, picks }) => {
       locks.current.delete(applicationId);
       const lost = error instanceof ApiError && error.status === 404;
       patch(applicationId, (entry) =>
@@ -89,10 +120,15 @@ export function useSendComment(candidateId: string, enabled: () => boolean) {
           ? EMPTY
           : {
               draft: restoreDraft(body, entry.draft),
-              problem: 'failed',
+              picks: appendPicks(picks, body, entry.picks, entry.draft),
+              problem: mentionProblem(error) ?? 'failed',
               pending: null,
             },
       );
+      if (mentionProblem(error) === 'mention_refused')
+        void client.invalidateQueries({
+          queryKey: queryKeys.mentionableAll(applicationId),
+        });
       void client.invalidateQueries({
         queryKey: queryKeys.comments(applicationId),
       });
@@ -106,16 +142,29 @@ export function useSendComment(candidateId: string, enabled: () => boolean) {
 
   return {
     entry: (applicationId: string) => entries[applicationId] ?? EMPTY,
-    change: (applicationId: string, draft: string) =>
-      patch(applicationId, (entry) => ({ ...entry, draft, problem: null })),
+    change: (
+      applicationId: string,
+      draft: string,
+      picks: readonly MentionPick[],
+    ) =>
+      patch(applicationId, (entry) => ({
+        ...entry,
+        draft,
+        picks,
+        problem: null,
+      })),
     clear: (applicationId: string) => {
       keys.current.delete(applicationId);
       patch(applicationId, () => EMPTY);
     },
     send: (applicationId: string) => {
       if (locks.current.has(applicationId) || !enabled()) return;
-      const { draft } = entries[applicationId] ?? EMPTY;
-      const problem = textProblem(draft, COMMENT_BODY_MAX);
+      const { draft, picks } = entries[applicationId] ?? EMPTY;
+      const mentions = uniqueMentions(presentMentions(draft, picks));
+      const mentionIds = mentions.map((pick) => pick.userId);
+      const problem =
+        textProblem(draft, COMMENT_BODY_MAX) ??
+        (mentionIds.length > COMMENT_MENTION_MAX ? 'mention_limit' : null);
       if (problem) {
         patch(applicationId, (entry) => ({ ...entry, problem }));
         return;
@@ -131,13 +180,21 @@ export function useSendComment(candidateId: string, enabled: () => boolean) {
           ?.pages[0]?.items[0]?.createdAt ?? '';
       patch(applicationId, () => ({
         draft: '',
+        picks: [],
         problem: null,
-        pending: { body: draft, at: new Date().toISOString(), after },
+        pending: {
+          body: draft,
+          at: new Date().toISOString(),
+          after,
+          mentions,
+        },
       }));
       mutation.mutate({
         applicationId,
         body: draft,
-        key: attempts.keyFor(draft),
+        picks,
+        mentionIds,
+        key: attempts.keyFor({ body: draft, mentionIds }),
       });
     },
   };

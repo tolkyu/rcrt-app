@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useId, type ReactNode } from 'react';
 import { CommentThread } from './candidate-comment-thread';
 import type { useCandidateCardAccess } from './use-candidate-card-access';
+import { useCommentEditor } from './use-comment-editor';
 import { useSendComment } from './use-send-comment';
 
 type Access = Pick<
@@ -25,6 +26,7 @@ export default function CandidateComments({
   const t = useTranslations('candidates.comments');
   const headingId = useId();
   const sending = useSendComment(candidateId, access.enabled);
+  const editor = useCommentEditor(candidateId, access.enabled);
   if (access.state.kind === 'unavailable') return null;
   const frame = (children: ReactNode) => (
     <section aria-labelledby={headingId} className="min-w-0 space-y-3">
@@ -44,9 +46,13 @@ export default function CandidateComments({
       canWrite={canWrite}
       access={access}
       entry={sending.entry(applicationId)}
-      onChange={(draft) => sending.change(applicationId, draft)}
+      onChange={(draft, picks) => sending.change(applicationId, draft, picks)}
       onSend={() => sending.send(applicationId)}
-      onLost={() => sending.clear(applicationId)}
+      onLost={() => {
+        sending.clear(applicationId);
+        editor.clear(applicationId);
+      }}
+      editor={editor}
       frame={frame}
     />
   );

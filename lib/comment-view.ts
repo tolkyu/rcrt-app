@@ -29,7 +29,7 @@ export interface TextPart {
 
 export function splitMentions(
   body: string,
-  mentions: CommentDto['mentions'],
+  mentions: Readonly<CommentDto['mentions']>,
 ): TextPart[] {
   const names = [...new Set(mentions.map((item) => `@${item.fullName}`))].sort(
     (left, right) => right.length - left.length,
