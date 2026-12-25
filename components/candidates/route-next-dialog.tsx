@@ -41,6 +41,8 @@ export default function RouteNextDialog({
       ? options.error
       : null;
 
+  if (choosingOwner && data && !selected) setChoosingOwner(false);
+
   const ready = items.length > 0;
   useEffect(() => {
     if (ready && !choosingOwner) firstRef.current?.focus();

@@ -1,4 +1,4 @@
-import { inArray, sql } from 'drizzle-orm';
+import { inArray, sql, type SQLWrapper } from 'drizzle-orm';
 import { z } from 'zod';
 import { isSourcerAssignment } from '../authz/types';
 import type { DbExecutor } from '../db';
@@ -12,6 +12,14 @@ export const isEligibleSourcerRow = (
 export const eligibleSourcerSql = sql.raw(
   `r.role in ('RECRUITER', 'HEAD_RECRUITER') and u.is_active and u.activated_at is not null`,
 );
+
+export const hasEligibleSourcerSql = (
+  userId: SQLWrapper,
+  verticalId: SQLWrapper,
+) =>
+  sql`exists (select 1 from ${userRole} r join ${appUser} u on u.id = r.user_id
+    where r.user_id = ${userId} and r.vertical_id = ${verticalId}
+    and ${eligibleSourcerSql})`;
 
 const sourcerRowSchema = z.object({
   verticalId: z.uuid(),

@@ -36,11 +36,11 @@ export function useRouteNext({
       attempt.current = { signature, key: crypto.randomUUID() };
     const { key } = attempt.current;
     const access = capture();
-    let routedTo: string;
+    let routed: { id: string; vacancyId: string };
     try {
       const { applicationSchema } = await import('@/lib/schemas/application');
       await queryClient.cancelQueries(card);
-      const result = await apiRequest(
+      routed = await apiRequest(
         `/applications/${encodeURIComponent(applicationId)}/route-next`,
         {
           method: 'POST',
@@ -49,7 +49,6 @@ export function useRouteNext({
           schema: applicationSchema,
         },
       );
-      routedTo = result.id;
     } catch (failure) {
       if (failure instanceof ApiError) attempt.current = null;
       if (isSessionLoss(failure) || access.isCurrent())
@@ -62,9 +61,14 @@ export function useRouteNext({
     attempt.current = null;
     try {
       await queryClient.refetchQueries(card);
-      if (access.isCurrent()) onRouted(routedTo);
+      if (access.isCurrent()) onRouted(routed.id);
     } finally {
-      refreshApplicationCaches(queryClient, candidateId, vacancyId);
+      refreshApplicationCaches(
+        queryClient,
+        candidateId,
+        vacancyId,
+        routed.vacancyId,
+      );
     }
   };
 

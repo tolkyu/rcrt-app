@@ -120,6 +120,43 @@ describe('task «Оберіть наступного тімліда» [ROUTE-08,
     expect(await picksFor(colleague, old.id)).toEqual([]);
   });
 
+  it.each([
+    ['SUGGEST', 'deactivated'],
+    ['PICK', 'without the role'],
+  ] as const)(
+    'passes a %s offer to the heads while its owner is %s [ROUTE-08, D217]',
+    async (offer, state) => {
+      const { world, old } = await offered(offer);
+      const { owner, head, admin, colleague } = await readers(world);
+      const setActive = (isActive: boolean) =>
+        adminDb
+          .update(schema.appUser)
+          .set({ isActive, deactivatedAt: isActive ? null : DUE })
+          .where(eq(schema.appUser.id, world.recruiterId));
+      if (state === 'deactivated') await setActive(false);
+      else
+        await adminDb
+          .delete(schema.userRole)
+          .where(eq(schema.userRole.userId, world.recruiterId));
+      expect((await rowOf(old.id)).handoverOffer).toBe(offer);
+      expect(await picksFor(head, old.id)).toHaveLength(1);
+      expect(await picksFor(admin, old.id)).toHaveLength(1);
+      expect(await picksFor(owner, old.id)).toEqual([]);
+      expect(await picksFor(colleague, old.id)).toEqual([]);
+
+      if (state === 'deactivated') await setActive(true);
+      else
+        await adminDb.insert(schema.userRole).values({
+          userId: world.recruiterId,
+          role: 'RECRUITER',
+          verticalId: world.verticalId,
+        });
+      expect(await picksFor(owner, old.id)).toHaveLength(1);
+      expect(await picksFor(head, old.id)).toEqual([]);
+      expect(await picksFor(admin, old.id)).toEqual([]);
+    },
+  );
+
   it('is never given to HR, and Finance gets no task list', async () => {
     const { world, old } = await offered('PICK');
     const reader = await addUser('RECRUITER', world.verticalId);

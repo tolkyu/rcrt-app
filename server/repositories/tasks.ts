@@ -6,6 +6,7 @@ import type { ApplicationTaskScopes } from '../authz/task-scope';
 import type { DbExecutor } from '../db';
 import { SCREENING_DATA_EVENT_TYPES } from '../events';
 import { groupTakenSql } from './application-routing';
+import { hasEligibleSourcerSql } from './sourcer-eligibility';
 import {
   appUser,
   application,
@@ -241,11 +242,16 @@ function requestArms(
 }
 
 function offerArm(scopes: ApplicationTaskScopes, me: string): SQL | null {
+  const offeredToOwner = sql`${application.handoverOffer} in ('SUGGEST', 'PICK')`;
+  const ownerEligible = hasEligibleSourcerSql(
+    application.ownerId,
+    application.verticalId,
+  );
   const own = scopes.route
-    ? sql`${application.handoverOffer} in ('SUGGEST', 'PICK') and ${application.ownerId} = ${me} and ${scopes.route}`
+    ? sql`${offeredToOwner} and ${application.ownerId} = ${me} and ${ownerEligible} and ${scopes.route}`
     : null;
   const head = scopes.routeForAny
-    ? sql`${application.handoverOffer} = 'PICK_HEAD' and ${scopes.routeForAny}`
+    ? sql`(${application.handoverOffer} = 'PICK_HEAD' or (${offeredToOwner} and not ${ownerEligible})) and ${scopes.routeForAny}`
     : null;
   const addressed = [own, head].filter((part) => part !== null);
   if (addressed.length === 0) return null;

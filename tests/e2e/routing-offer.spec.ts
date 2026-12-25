@@ -1,7 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import type { RoutingOptions } from '../../lib/schemas/routing';
 import messages from '../../messages/uk.json' with { type: 'json' };
-import { MUTATION_HEADERS, sessionFile } from '../support/e2e-session';
+import { sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
 import { withOwner } from '../support/vacancy-request-db';
 import {
@@ -22,6 +22,7 @@ import {
   dialogOf,
   seedApplication,
   status,
+  write,
   type Seeded,
 } from './support/pipeline';
 import { freezeGalleryClock } from './support/vacancy-gallery';
@@ -55,9 +56,10 @@ async function seedOffer(
   await declineAsTeamLead(item.applicationId);
   await new Promise((resolve) => setTimeout(resolve, HANDOVER_WINDOW_MS));
   const api = await as(RECRUITER);
-  const handedOver = await api.post(
-    `/api/v1/applications/${item.applicationId}/handover`,
-    { headers: MUTATION_HEADERS, data: {} },
+  const handedOver = await write(
+    api,
+    `/applications/${item.applicationId}/handover`,
+    {},
   );
   expect(handedOver.status(), await handedOver.text()).toBe(200);
   await api.dispose();
@@ -87,6 +89,9 @@ const row = (
   rejectedOn: null,
 });
 
+const optionsUrl = (item: Seeded) =>
+  `**/api/v1/applications/${item.applicationId}/routing-options`;
+
 async function serveOptions(
   page: Page,
   item: Seeded,
@@ -94,12 +99,10 @@ async function serveOptions(
   items: RoutingOptionItem[],
   owner: RoutingOptions['owner'] = null,
 ) {
-  await page.route(
-    `**/api/v1/applications/${item.applicationId}/routing-options`,
-    (route) =>
-      route.fulfill({
-        json: { offer, version: 1, items, owner } satisfies RoutingOptions,
-      }),
+  await page.route(optionsUrl(item), (route) =>
+    route.fulfill({
+      json: { offer, version: 1, items, owner } satisfies RoutingOptions,
+    }),
   );
 }
 
@@ -248,7 +251,7 @@ test.describe('head recruiter [ROUTE-09, D217, D219]', () => {
     await dialogShot('358-head-recruiter-candidate-pick', async () => {
       await expect(dialogOf(page)).toContainText(offerCopy.noPriority);
     });
-    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.unroute(optionsUrl(item));
     await serveOptions(page, item, 'PICK_HEAD', rows, {
       defaultOwnerId: null,
       items: [
@@ -271,7 +274,7 @@ test.describe('head recruiter [ROUTE-09, D217, D219]', () => {
         .click();
       await expect(dialogOf(page)).toContainText('Ірина Мельник');
     });
-    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.unroute(optionsUrl(item));
     await serveOptions(page, item, 'PICK_HEAD', []);
     await dialogShot('360-head-recruiter-candidate-pick-empty', async () => {
       await expect(dialogOf(page)).toContainText(

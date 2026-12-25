@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CandidatePipelineRouting from '@/components/candidates/candidate-pipeline-routing';
 import RouteNextDialog from '@/components/candidates/route-next-dialog';
 import { candidatesClientMessages } from '@/lib/i18n/candidates-messages';
+import { queryKeys } from '@/lib/query-keys';
 import { candidateCardApplicationSchema } from '@/lib/schemas/candidate-card';
 import type * as ApplicationSchemas from '@/lib/schemas/application';
 import messages from '../../../../messages/uk.json' with { type: 'json' };
@@ -165,6 +166,7 @@ const send = () => screen.getByRole('button', { name: copy.send });
 
 describe('offer block [ROUTE-08, D215]', () => {
   it('suggests the first vacancy that is not skipped and sends it once', async () => {
+    const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
     block('SUGGEST');
     expect(await screen.findByText(/Тарас Лисенко · V-0012/)).toBeTruthy();
     expect(screen.queryByText(/Пропущений/)).toBeNull();
@@ -175,6 +177,14 @@ describe('offer block [ROUTE-08, D215]', () => {
     expect(posts[0]!.body).toEqual({ expectedVersion: 4, vacancyId: id(12) });
     expect(posts[0]!.key).toBeTruthy();
     expect(onPick).not.toHaveBeenCalled();
+    await waitFor(() => {
+      for (const vacancyId of [VACANCY, id(12)])
+        expect(invalidate).toHaveBeenCalledWith({
+          queryKey: queryKeys.vacancy(vacancyId),
+          exact: true,
+        });
+    });
+    invalidate.mockRestore();
   });
 
   it('opens the dialog instead when the new owner has to be chosen', async () => {
@@ -302,6 +312,45 @@ describe('choice dialog [ROUTE-09, D217, D219]', () => {
       ownerId: id(20),
     });
   });
+
+  it.each([
+    ['another vacancy is left', [item(15, 'Ігор Бондар', null)]],
+    ['no vacancy is left', []],
+  ])(
+    'returns to the list when the chosen vacancy disappears and %s',
+    async (_name, left) => {
+      const owner = {
+        defaultOwnerId: null,
+        items: [{ id: id(20), fullName: 'Марія Шевченко' }],
+      };
+      readAnswer = () => json(options({ offer: 'PICK_HEAD', owner }));
+      writeAnswer = () => json({ code: 'VACANCY_NOT_ELIGIBLE' }, 409);
+      dialog();
+      await userEvent.click((await screen.findAllByRole('radio'))[0]!);
+      await userEvent.click(send());
+      await userEvent.click(
+        screen.getByRole('radio', { name: 'Марія Шевченко' }),
+      );
+      readAnswer = () =>
+        json(options({ offer: 'PICK_HEAD', owner, items: left }));
+      await userEvent.click(
+        screen.getAllByRole('button', { name: copy.send })[0]!,
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('radio', { name: 'Марія Шевченко' }),
+        ).toBeNull(),
+      );
+      expect(screen.queryAllByRole('radio')).toHaveLength(left.length);
+      expect(send().getAttribute('aria-disabled')).toBe('true');
+      expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(
+        true,
+      );
+      expect(screen.getByRole('alert').textContent).toContain(
+        errors.notEligible,
+      );
+    },
+  );
 
   it('keeps the dialog and the choice after a refusal', async () => {
     writeAnswer = () => json({ code: 'VACANCY_NOT_ELIGIBLE' }, 409);
