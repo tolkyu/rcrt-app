@@ -168,7 +168,8 @@
         "CONFIRM_TIME": "Підтвердьте новий час",
         "REVIEW_TIME": "Перегляньте час співбесіди",
         "REPEAT_RESCHEDULE": "Тімлід повторно переносить співбесіду",
-        "RESULT_RECORDED": "Зафіксовано за вас"
+        "RESULT_RECORDED": "Зафіксовано за вас",
+        "MENTION": "Вас згадали в коментарі"
       },
       "silentNamed": "Тімлід {name} не відповів",
       "recorded": "{outcome, select, ACCEPTED {Прийнято} other {Відхилено}} · {actor}",

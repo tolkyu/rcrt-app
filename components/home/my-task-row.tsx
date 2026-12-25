@@ -1,6 +1,7 @@
 import {
   AlarmClock,
   ArrowRightLeft,
+  AtSign,
   CalendarClock,
   CalendarPlus,
   CalendarX,
@@ -90,6 +91,8 @@ function look(item: TaskItem): { icon: LucideIcon; tint: string } {
       return { icon: ArrowRightLeft, tint: TINT.submitted };
     case 'TL_SILENT':
       return { icon: AlarmClock, tint: TINT.rejected };
+    case 'MENTION':
+      return { icon: AtSign, tint: TINT.submitted };
     default:
       return { icon: INTERVIEW_ICON[item.kind], tint: TINT.interview };
   }
@@ -165,7 +168,7 @@ export function MyTaskRow({
   return (
     <li>
       <Link
-        href={`/candidates/${item.candidateId}?app=${item.applicationId}`}
+        href={`/candidates/${item.candidateId}?app=${item.applicationId}${item.kind === 'MENTION' ? '&tab=comments' : ''}`}
         className="hover:bg-surface-muted focus-visible:outline-ring flex min-h-14 flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-3 transition-colors duration-120 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
       >
         <span

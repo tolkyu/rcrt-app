@@ -11,7 +11,7 @@ export const GET = defineRoute(
     operationId: 'listMyTasks',
     permission: 'application.read',
     summary:
-      'Open tasks derived from application state for the caller: Team Lead decisions and recorded decisions, own screenings and handovers, silent Team Leads for Head Recruiter and Admin (D196); Team Lead interview tasks for the owner, the Team Lead and the Head Recruiter of repeated reschedule requests (D200)',
+      'Open tasks derived from application state for the caller: Team Lead decisions and recorded decisions, own screenings and handovers, silent Team Leads for Head Recruiter and Admin (D196); Team Lead interview tasks for the owner, the Team Lead and the Head Recruiter of repeated reschedule requests (D200); applications with a mention of the caller in a comment within 3 Kyiv days (D233)',
     tags: ['Tasks'],
     response: myTasksSchema,
     errors: [404],

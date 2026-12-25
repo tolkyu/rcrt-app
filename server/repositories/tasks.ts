@@ -11,6 +11,8 @@ import {
   appUser,
   application,
   candidate,
+  comment,
+  commentMention,
   entityEvent,
   entityEventPii,
   interview,
@@ -46,6 +48,7 @@ const taskRowSchema = z.object({
     'REPEAT_RESCHEDULE',
     'RESULT_RECORDED',
     'CHOOSE_NEXT_TL',
+    'MENTION',
   ]),
   application_id: z.uuid(),
   candidate_id: z.uuid(),
@@ -264,6 +267,29 @@ function offerArm(scopes: ApplicationTaskScopes, me: string): SQL | null {
   });
 }
 
+function mentionArm(
+  scopes: ApplicationTaskScopes,
+  me: string,
+  dates: TaskDates,
+): SQL {
+  return armSql(scopes, sql`true`, {
+    kind: 'MENTION',
+    at: sql`mentioned.added_at`,
+    joins: sql`join (select ${comment.applicationId} as application_id,
+          max(${commentMention.addedAt}) as added_at
+        from ${commentMention}
+        join ${comment} on ${comment.id} = ${commentMention.commentId}
+        join ${application} on ${application.id} = ${comment.applicationId}
+        where ${commentMention.userId} = ${me}
+          and ${commentMention.removedAt} is null
+          and ${commentMention.addedAt} >= ${kyivStart(dates.recordedFrom)}
+          and ${scopes.mention}
+        group by ${comment.applicationId}) mentioned
+      on mentioned.application_id = ${application.id}`,
+    where: sql`true`,
+  });
+}
+
 export function taskArms(
   scopes: ApplicationTaskScopes,
   me: string,
@@ -271,7 +297,7 @@ export function taskArms(
 ): SQL[] {
   const pending = sql`${application.tlDecision} = 'PENDING'`;
   const submittedAt = sql`coalesce(${application.submittedAt}, ${application.stageEnteredAt})`;
-  const arms: SQL[] = [];
+  const arms: SQL[] = [mentionArm(scopes, me, dates)];
   if (scopes.decide) {
     arms.push(
       armSql(scopes, scopes.decide, {
@@ -362,7 +388,6 @@ export async function listTaskRows(
   dates: TaskDates,
 ): Promise<TaskRow[]> {
   const arms = taskArms(scopes, me, dates);
-  if (arms.length === 0) return [];
   const rows =
     await db.execute(sql`select t.kind, t.application_id, t.candidate_id,
       t.candidate_name, t.vacancy_id, t.vacancy_title, t.at, t.overdue, t.outcome,
