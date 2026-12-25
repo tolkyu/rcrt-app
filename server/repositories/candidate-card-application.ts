@@ -39,6 +39,9 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       sourcerId: application.sourcerId,
       canReject: can(scopes.reject),
       canWithdraw: can(scopes.withdraw),
+      chain: sql<
+        string | null
+      >`case when ${application.routedFromApplicationId} is not null then (select json_build_object('fromName', pf.full_name, 'toName', pt.full_name)::text from ${application} pa join ${appUser} pf on pf.id = pa.team_lead_id join ${appUser} pt on pt.id = coalesce((select (e.payload->>'toTeamLeadId')::uuid from ${entityEvent} e where e.application_id = ${application.id} and e.type = 'application.routed' order by e.occurred_at desc, e.id desc limit 1), ${application.teamLeadId}, ${vacancy.teamLeadId}) where pa.id = ${application.routedFromApplicationId}) end`,
       stage: application.stage,
       maxStageReached: application.maxStageReached,
       stageEnteredAt: application.stageEnteredAt,

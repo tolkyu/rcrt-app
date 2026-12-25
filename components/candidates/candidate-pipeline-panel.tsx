@@ -50,6 +50,8 @@ const Interview = createInterview();
 const Late = createLate();
 const Notice = createNotice();
 const Message = createMessage();
+const createRouting = () => lazy(() => import('./candidate-pipeline-routing'));
+const Routing = createRouting();
 
 function LazyPart<T>({
   initial,
@@ -365,6 +367,16 @@ function PipelineActions({
       {(Part) => <Part screening={application.screening} />}
     </LazyPart>
   );
+  const { chain: names, passedOn } = application;
+  const chain = names && (
+    <LazyPart
+      initial={Routing}
+      create={createRouting}
+      fallback={<span aria-hidden="true" className="block h-10 md:h-5" />}
+    >
+      {(Part) => <Part chain={names} />}
+    </LazyPart>
+  );
   const scheduled = application.interview;
   const interview = hasInterviewBlock(application) && (
     <LazyPart
@@ -426,6 +438,7 @@ function PipelineActions({
   if (application.stage === 'POLYGRAPH')
     return (
       <div {...panelProps} aria-labelledby={statusId}>
+        {chain}
         <LazyPart
           initial={Late}
           create={createLate}
@@ -463,8 +476,14 @@ function PipelineActions({
   if (!PIPELINE_STAGES.includes(application.stage) && !undoPanel)
     return (
       <>
-        {(screening || blocked || interview) && (
+        {(chain || passedOn || screening || blocked || interview) && (
           <div data-card-panel="" className={PANEL}>
+            {chain}
+            {passedOn && (
+              <p role="status" className="text-sm font-medium">
+                {t('status.passedOn')}
+              </p>
+            )}
             {interview}
             {screening}
             {blocked && <div className="flex">{blocked}</div>}
@@ -493,6 +512,7 @@ function PipelineActions({
           )}
         </p>
       )}
+      {chain}
       <Status
         id={statusId}
         application={application}
