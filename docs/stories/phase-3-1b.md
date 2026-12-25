@@ -1,8 +1,8 @@
 # Phase 3.1b — Comments, @mentions, private notes on the candidate card · User stories
 
-> **Status: draft. Build not approved.** Decisions D226–D235 (§6) are PROPOSED. Stories follow the recommendations.
+> **Status: decisions D226–D236 (§6) approved by owner 2026-12-25.** Design: ADR-027.
 > Sources: PRD CAND-04, CAND-07, PIPE-08, HIST-01..03, VIS-01..03, UI-07, ARCH-04; D48, D52, D56, D146, D157, D177, D178, D188, D192, D194 (11), D209, D225; ADR-024 (§1 table, Q11); ADR-003; `docs/authz-matrix.md` §2.2 (`comment.create`); `docs/erd.md` (`comment`, `comment_mention`); `docs/ux/wireframes/candidate-card.md`; `docs/ux/glossary.md`.
-> Texts: §5 (new, D236).
+> Texts: §5 (D236).
 
 ## 1. Scope
 
@@ -54,6 +54,7 @@
 
 - «From «Поліграф»» means the application reached that stage. After a move back below it, HR and Head HR lose the comments, their own too. The same for a Team Lead below «У тімліда».
 - A Team Lead and HR see **all** comments of an application they can read, also those written before they got access (D227).
+- A Team Lead of a closed application (refused, withdrawn or probation failed) sees only the comments written up to the close, in the text they had then, and his own; so he does not learn that the candidate was passed on (D225).
 - A Team Lead never sees comments of another application of the same candidate (D52, D188). The next Team Lead after a hand-over starts with no comments.
 - HR and Head HR see comments of each application that reached «Поліграф», and no other.
 
@@ -77,7 +78,7 @@ As a **Team Lead in Гемблінг**, I want to see the discussion about my ca
 - Given another user adds a comment, Then my list updates without reload.
 - (negative) Taras opens Vasyl's application → 404. The next Team Lead sees none of the previous application's comments. HR before «Поліграф» → 404. A recruiter who owns or sourced only the candidate, not this application → 404. Finance → 404.
 
-**Data:** application, cursor. **Events / notifications:** none. **Edges:** deactivated author shows with «неактивний»; closed application and closed vacancy show all comments; deleted candidate or application → 404.
+**Data:** application, cursor. **Events / notifications:** none. **Edges:** deactivated author shows with «неактивний»; closed application and closed vacancy show all comments, except to the Team Lead of a closed application (D235); deleted candidate or application → 404.
 
 ### STORY-CAND-04-3: Write a comment
 
@@ -87,7 +88,7 @@ As a **Recruiter in Гемблінг**, I want to leave a comment on the applica
 - Given the composer, Then it shows «Коментар бачать усі, хто бачить кандидатуру.» and «Не вказуйте контакти та зарплату в коментарях.»
 - Given only spaces or more than 2000 characters → refused on the field; the text stays.
 - Given a save error, Then the optimistic comment is removed, the text returns to the field and an error shows.
-- Given a closed application or a `CANCELLED` vacancy, Then writing is allowed (D235).
+- Given a closed application or a `CANCELLED` vacancy, Then writing is allowed (D235). The Team Lead of a closed application does not see what others write or change after the close.
 - (negative) A user without read access → 404 by screen and by request; Finance → 404. Access lost while typing → refused, nothing saved.
 
 **Data:** application, text, mentioned user ids, idempotency key. **Events:** `comment.added` (ids only). **Notifications:** STORY-CAND-04-4. **Edges:** double click → one comment; two users at once → both saved; withdrawal at the same moment → the comment is saved (the application is still readable).
@@ -179,7 +180,7 @@ The unsent text survives a tab switch on the card. It is not stored after leavin
 
 Order: K1 → (K2, N1) → (K3, H1) → (V1, V3) → V2 → T1 → Q1. Security review: K2, K3, N1. Performance check: V1 (card bundle headroom is small).
 
-## 5. New texts (D236, PROPOSED)
+## 5. New texts (D236, approved by owner 2026-12-25)
 
 | #   | Place              | Text                                                                                 |
 | --- | ------------------ | ------------------------------------------------------------------------------------ |
@@ -210,21 +211,21 @@ Order: K1 → (K2, N1) → (K3, H1) → (V1, V3) → V2 → T1 → Q1. Security 
 
 Reused: «Коментарі», «Приватні нотатки», «Бачите лише ви», «+ Нотатка» (wireframe, glossary); «Показати ще», «Спробувати ще раз», «Редагувати», «Видалити», «Зберегти», «Скасувати», «Скоротіть коментар до {max} символів».
 
-## 6. Proposed decisions
+## 6. Decisions (approved by owner 2026-12-25)
 
-| ID   | Question                                                           | Options                                                                                                                       | Recommendation, reason                                                                                                       |
-| ---- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| D226 | What does a comment belong to?                                     | a) one application; pool candidate has only private notes; b) also candidate-level comments for Admin, HREC, owner/sourcer    | a) — D178 gives the right per application; a shared thread would show one Lead's view to another                             |
-| D227 | Do a Team Lead and HR see comments written before they got access? | a) yes, all of the application; b) only from that moment                                                                      | a) — D178 «everyone who sees the application». The composer says who reads                                                   |
-| D228 | Edit and delete                                                    | a) author edits and deletes; Admin and Head Recruiter delete; old text kept purgeable, not shown; b) only 15 minutes; c) none | a)                                                                                                                           |
-| D229 | Format                                                             | a) plain text with line breaks; b) rich text (ERD `body_doc`)                                                                 | a) — no editor library on a card with little bundle room                                                                     |
-| D230 | Limits                                                             | a) comment 2000, 10 mentions, 30 per page, note 2000, 50 notes per author and candidate; b) other                             | a) — same length as screening notes                                                                                          |
-| D231 | Whom may I mention?                                                | a) only active users who read this application; b) anyone of the vertical, without access                                     | a) — no leak, no dead mention                                                                                                |
-| D232 | Where do comments show?                                            | a) own block; history only «Додано коментар»; b) full texts inside the history feed (wireframe)                               | a) — editable text does not mix with the append-only feed                                                                    |
-| D233 | How does a mentioned person learn before Phase 5?                  | a) he does not; bell in Phase 5; b) task «Вас згадали» for 3 Kyiv days                                                        | b) — else a mention has no effect for months. Cost: slice T1                                                                 |
-| D234 | Private note after loss of access or merge                         | a) hidden while no access, follows the merged card; b) deleted                                                                | a)                                                                                                                           |
-| D235 | Comments on a closed application                                   | a) allowed for all who read it; b) forbidden; c) allowed, hidden from the Team Lead                                           | a) — risk: a later comment can tell a previous Team Lead that the candidate was passed on (D225). The hint of D227 covers it |
-| D236 | New texts §5                                                       | a) approve; b) edit                                                                                                           | a)                                                                                                                           |
+| ID   | Question                                                           | Options                                                                                                                       | Recommendation, reason                                                                                                                                                                                                                                                               |
+| ---- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| D226 | What does a comment belong to?                                     | a) one application; pool candidate has only private notes; b) also candidate-level comments for Admin, HREC, owner/sourcer    | a) — D178 gives the right per application; a shared thread would show one Lead's view to another                                                                                                                                                                                     |
+| D227 | Do a Team Lead and HR see comments written before they got access? | a) yes, all of the application; b) only from that moment                                                                      | a) — D178 «everyone who sees the application». The composer says who reads                                                                                                                                                                                                           |
+| D228 | Edit and delete                                                    | a) author edits and deletes; Admin and Head Recruiter delete; old text kept purgeable, not shown; b) only 15 minutes; c) none | a)                                                                                                                                                                                                                                                                                   |
+| D229 | Format                                                             | a) plain text with line breaks; b) rich text (ERD `body_doc`)                                                                 | a) — no editor library on a card with little bundle room                                                                                                                                                                                                                             |
+| D230 | Limits                                                             | a) comment 2000, 10 mentions, 30 per page, note 2000, 50 notes per author and candidate; b) other                             | a) — same length as screening notes                                                                                                                                                                                                                                                  |
+| D231 | Whom may I mention?                                                | a) only active users who read this application; b) anyone of the vertical, without access                                     | a) — no leak, no dead mention                                                                                                                                                                                                                                                        |
+| D232 | Where do comments show?                                            | a) own block; history only «Додано коментар»; b) full texts inside the history feed (wireframe)                               | a) — editable text does not mix with the append-only feed                                                                                                                                                                                                                            |
+| D233 | How does a mentioned person learn before Phase 5?                  | a) he does not; bell in Phase 5; b) task «Вас згадали» for 3 Kyiv days                                                        | b) — else a mention has no effect for months. Cost: slice T1                                                                                                                                                                                                                         |
+| D234 | Private note after loss of access or merge                         | a) hidden while no access, follows the merged card; b) deleted                                                                | a)                                                                                                                                                                                                                                                                                   |
+| D235 | Comments on a closed application                                   | a) allowed for all who read it; b) forbidden; c) allowed, hidden from the Team Lead                                           | **Approved as corrected:** comments stay allowed. A Team Lead of a closed application (refused, withdrawn or probation failed) sees only the comments written up to the close, in the text they had then, and his own; so he does not learn that the candidate was passed on (D225). |
+| D236 | New texts §5                                                       | a) approve; b) edit                                                                                                           | a)                                                                                                                                                                                                                                                                                   |
 
 Nothing here needs a paid service, real data deletion, a stack change or the Telegram bot.
 
@@ -242,4 +243,4 @@ Nothing here needs a paid service, real data deletion, a stack change or the Tel
 ## 8. Status
 
 - **Ready for design:** read, write, mention, private notes.
-- **Blocked by questions:** build start waits for D226–D236.
+- **Questions closed:** D226–D236 approved by owner 2026-12-25.
