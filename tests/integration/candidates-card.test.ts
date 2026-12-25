@@ -239,6 +239,7 @@ const BASE_KEYS = [
   'photoFileId',
   'canDelete',
   'canAddToVacancy',
+  'canSubmitToPosition',
   'verticalId',
   'currentCompany',
   'currentTitle',
@@ -368,17 +369,21 @@ describe('candidate card: «Додати до вакансії» flag [STORY-CAN
   it('is set for Admin, Head Recruiter and Recruiter of the candidate vertical and clear for HR, Head HR and Team Lead', async () => {
     for (const email of [ADMIN, HEAD, REC1]) {
       const result = await card(email, IHOR);
-      expect([email, result.canAddToVacancy, result.verticalId]).toEqual([
+      expect([
         email,
-        true,
-        G,
-      ]);
+        result.canAddToVacancy,
+        result.canSubmitToPosition,
+        result.verticalId,
+      ]).toEqual([email, true, true, G]);
     }
-    for (const email of [HEAD_HR, HR, VASYL])
-      expect([email, (await card(email, IHOR)).canAddToVacancy]).toEqual([
+    for (const email of [HEAD_HR, HR, VASYL]) {
+      const result = await card(email, IHOR);
+      expect([
         email,
-        false,
-      ]);
+        result.canAddToVacancy,
+        result.canSubmitToPosition,
+      ]).toEqual([email, false, false]);
+    }
   });
 });
 

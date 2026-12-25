@@ -3677,5 +3677,225 @@
     },
     "status": 403,
     "code": "FORBIDDEN"
+  },
+  {
+    "operation": "previewRouting",
+    "name": "no token",
+    "as": null,
+    "query": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "previewRouting",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "query": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "previewRouting",
+    "name": "Finance does not see the route",
+    "as": "finance",
+    "query": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "previewRouting",
+    "name": "HR does not see the route",
+    "as": "hr",
+    "query": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "previewRouting",
+    "name": "Team Lead does not see the route",
+    "as": "tl_vasyl",
+    "query": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "previewRouting",
+    "name": "a candidate of another vertical is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "query": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "previewRouting",
+    "name": "malformed ids are field errors",
+    "as": "head_recruiter_gambling",
+    "query": {
+      "candidateId": "x",
+      "positionId": "y"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "previewRouting",
+    "name": "a candidate with an active application in the position group is 409",
+    "as": "head_recruiter_gambling",
+    "query": {
+      "candidateId": "1986616a-76b8-4cfc-ad85-8b1fcdc8f158",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
+    },
+    "status": 409,
+    "code": "ACTIVE_APPLICATION_IN_GROUP"
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "no token",
+    "as": null,
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "Finance does not see the route",
+    "as": "finance",
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "HR does not see the route",
+    "as": "hr",
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "Team Lead does not see the route",
+    "as": "tl_vasyl",
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "a candidate of another vertical is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "malformed ids are field errors",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "candidateId": "x",
+      "positionId": "y",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "a candidate with an active application in the position group is 409",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "candidateId": "1986616a-76b8-4cfc-ad85-8b1fcdc8f158",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 409,
+    "code": "ACTIVE_APPLICATION_IN_GROUP"
+  },
+  {
+    "operation": "previewRouting",
+    "name": "the offered vacancy and Team Lead of a position",
+    "as": "head_recruiter_gambling",
+    "query": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
+    },
+    "status": 200
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "a choice that differs from the current order is refused",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 409,
+    "code": "ROUTING_CHOICE_CHANGED"
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "a client-set stage or source is refused",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000",
+      "stage": "POLYGRAPH",
+      "sourceType": "ROUTED"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
   }
 ]
