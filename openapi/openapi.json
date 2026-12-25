@@ -337,6 +337,11 @@
             "format": "uuid",
             "description": "Only when the earlier application of a routed chain is one the caller may open."
           },
+          "reactivatedFromApplicationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The closed application this one returned to work, only when the caller may open it."
+          },
           "chain": {
             "type": "object",
             "properties": {
@@ -350,11 +355,6 @@
             "type": "boolean",
             "enum": [true],
             "description": "This rejected application was passed to the next Team Lead. Only for the owner, the Head Recruiter of the vertical and Admin."
-          },
-          "reactivatedFromApplicationId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The closed application this one returned to work, only when the caller may open it."
           },
           "probation": {
             "type": "object",
@@ -1573,6 +1573,11 @@
             "format": "uuid",
             "description": "Only when the earlier application of a routed chain is one the caller may open."
           },
+          "reactivatedFromApplicationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The closed application this one returned to work, only when the caller may open it."
+          },
           "chain": {
             "type": "object",
             "properties": {
@@ -1586,11 +1591,6 @@
             "type": "boolean",
             "enum": [true],
             "description": "This rejected application was passed to the next Team Lead. Only for the owner, the Head Recruiter of the vertical and Admin."
-          },
-          "reactivatedFromApplicationId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The closed application this one returned to work, only when the caller may open it."
           },
           "probation": {
             "type": "object",

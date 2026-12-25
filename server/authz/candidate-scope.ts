@@ -613,12 +613,12 @@ export function candidateEventReadWhere(
       ]),
     ),
     or(
-      ne(entityEvent.type, 'application.handed_over'),
-      eventApplicationBeyondSubmitted(ctx),
-    ),
-    or(
       ne(entityEvent.type, 'application.reactivated'),
       sql`${entityEvent.payload}->>'side' = 'TO'`,
+    ),
+    or(
+      ne(entityEvent.type, 'application.handed_over'),
+      eventApplicationBeyondSubmitted(ctx),
     ),
     or(
       ne(entityEvent.type, 'candidate.merged'),

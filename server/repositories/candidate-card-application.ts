@@ -40,10 +40,10 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       sourcerId: application.sourcerId,
       canReject: can(scopes.reject),
       canWithdraw: can(scopes.withdraw),
+      canReactivate: sql<boolean>`coalesce(${scopes.reactivate}, false) and ${inArray(application.stage, [...REACTIVATION_SOURCE_STAGES])} and not exists (select 1 from ${application} rg where rg.candidate_id = ${application.candidateId} and rg.position_id = ${application.positionId} and rg.deleted_at is null and rg.stage in (${activeStages}))`,
       chain: sql<
         string | null
       >`case when ${application.routedFromApplicationId} is not null then (select json_build_object('fromName', pf.full_name, 'toName', pt.full_name)::text from ${application} pa join ${appUser} pf on pf.id = pa.team_lead_id join ${appUser} pt on pt.id = coalesce((select (e.payload->>'toTeamLeadId')::uuid from ${entityEvent} e where e.application_id = ${application.id} and e.type = 'application.routed' order by e.occurred_at desc, e.id desc limit 1), ${application.teamLeadId}, ${vacancy.teamLeadId}) where pa.id = ${application.routedFromApplicationId}) end`,
-      canReactivate: sql<boolean>`coalesce(${scopes.reactivate}, false) and ${inArray(application.stage, [...REACTIVATION_SOURCE_STAGES])} and not exists (select 1 from ${application} rg where rg.candidate_id = ${application.candidateId} and rg.position_id = ${application.positionId} and rg.deleted_at is null and rg.stage in (${activeStages}))`,
       stage: application.stage,
       maxStageReached: application.maxStageReached,
       stageEnteredAt: application.stageEnteredAt,

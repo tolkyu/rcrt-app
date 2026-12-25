@@ -243,6 +243,10 @@ export const candidateCardApplicationSchema = z
       description:
         'Only when the earlier application of a routed chain is one the caller may open.',
     }),
+    reactivatedFromApplicationId: z.uuid().optional().meta({
+      description:
+        'The closed application this one returned to work, only when the caller may open it.',
+    }),
     chain: z
       .object({ fromName: z.string(), toName: z.string() })
       .optional()
@@ -253,10 +257,6 @@ export const candidateCardApplicationSchema = z
     passedOn: z.literal(true).optional().meta({
       description:
         'This rejected application was passed to the next Team Lead. Only for the owner, the Head Recruiter of the vertical and Admin.',
-    }),
-    reactivatedFromApplicationId: z.uuid().optional().meta({
-      description:
-        'The closed application this one returned to work, only when the caller may open it.',
     }),
     probation: z
       .object({
