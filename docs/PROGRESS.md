@@ -1,5 +1,11 @@
 # PROGRESS
 
+## Comment service K2 - 2026-12-25
+
+- CAND-04, D225-D235: list, add, edit and delete comments through `/api/v1`. A Team Lead of a closed application sees the text as it was at the close. No screens yet.
+- Security review passed. The comment list reads one page through its index, 0.4-0.6 ms on the demo data with 400 comments per application.
+- Open: mentions (K3), private notes (N1), history row (H1), screens (V1-V3).
+
 ## Part 3.4 A0 database checkpoint — 2026-12-25
 
 - POLY-01..05, ADR-028. Migration 0046 adds attempts, result revisions and saved locations. It creates one unassigned attempt for each current, undeleted application in the polygraph stage. Passing the Team Lead interview creates an attempt in the same transaction.

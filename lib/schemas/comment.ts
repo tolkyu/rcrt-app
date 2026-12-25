@@ -39,6 +39,8 @@ export const mentionableQuerySchema = z
   .object({ q: z.string().trim().max(MENTION_QUERY_MAX).optional() })
   .strict();
 
+export const commentIdParamsSchema = z.object({ commentId: uuid }).strict();
+
 const person = z.object({ userId: z.uuid(), fullName: z.string() }).strict();
 
 export const commentSchema = z

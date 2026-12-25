@@ -7,6 +7,7 @@ import { open, seal, sealedTokenLength } from './sealed-token';
 const LIST_LABEL = 'hiring:candidate-cursor:v1';
 const APPLICATION_LABEL = 'hiring:vacancy-application-cursor:v2';
 const HISTORY_LABEL = 'hiring:candidate-history-cursor:v1';
+const COMMENT_LABEL = 'hiring:comment-cursor:v1';
 const LIST_BODY_BYTES = 24;
 const HISTORY_BODY_BYTES = 16;
 const APPLICATION_BODY_BYTES = 24;
@@ -26,29 +27,66 @@ const timeOf = (body: Buffer): number | null => {
     : null;
 };
 
+function timeIdBody(at: Date, id: string): Buffer {
+  const body = Buffer.alloc(LIST_BODY_BYTES);
+  body.writeBigInt64BE(BigInt(at.getTime()), 0);
+  Buffer.from(id.replaceAll('-', ''), 'hex').copy(body, 8);
+  return body;
+}
+
+function timeIdOf(body: Buffer | null): { at: Date; id: string } | null {
+  if (!body) return null;
+  const time = timeOf(body);
+  if (time === null) return null;
+  const hex = body.subarray(8).toString('hex');
+  return {
+    at: new Date(time),
+    id: `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`,
+  };
+}
+
 export function sealCandidateCursor(
   cursor: CandidateCursor,
   secret: string,
 ): string {
-  const body = Buffer.alloc(LIST_BODY_BYTES);
-  body.writeBigInt64BE(BigInt(cursor.lastActivityAt.getTime()), 0);
-  Buffer.from(cursor.id.replaceAll('-', ''), 'hex').copy(body, 8);
-  return seal(LIST_LABEL, '', body, secret);
+  return seal(
+    LIST_LABEL,
+    '',
+    timeIdBody(cursor.lastActivityAt, cursor.id),
+    secret,
+  );
 }
 
 export function openCandidateCursor(
   token: string,
   secret: string,
 ): CandidateCursor | null {
-  const body = open(LIST_LABEL, '', LIST_BODY_BYTES, token, secret);
-  if (!body) return null;
-  const time = timeOf(body);
-  if (time === null) return null;
-  const hex = body.subarray(8).toString('hex');
-  return {
-    lastActivityAt: new Date(time),
-    id: `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`,
-  };
+  const found = timeIdOf(open(LIST_LABEL, '', LIST_BODY_BYTES, token, secret));
+  return found && { lastActivityAt: found.at, id: found.id };
+}
+
+export function sealCommentCursor(
+  cursor: { readonly createdAt: Date; readonly id: string },
+  applicationId: string,
+  secret: string,
+): string {
+  return seal(
+    COMMENT_LABEL,
+    applicationId,
+    timeIdBody(cursor.createdAt, cursor.id),
+    secret,
+  );
+}
+
+export function openCommentCursor(
+  token: string,
+  applicationId: string,
+  secret: string,
+): { createdAt: Date; id: string } | null {
+  const found = timeIdOf(
+    open(COMMENT_LABEL, applicationId, LIST_BODY_BYTES, token, secret),
+  );
+  return found && { createdAt: found.at, id: found.id };
 }
 
 export interface ApplicationCursorContext {
