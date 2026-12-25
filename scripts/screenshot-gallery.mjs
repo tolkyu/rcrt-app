@@ -2637,19 +2637,6 @@ groups2.push(
 
 const groups3 = [
   {
-    screen: 'Картка кандидата: вибір наступного тімліда',
-    role: 'Рекрутер',
-    roles: ['Рекрутер', 'Керівник рекрутингу'],
-    states: [
-      ['356-recruiter-candidate-offer-suggest', 'Пропозиція тімліда'],
-      ['357-recruiter-candidate-offer-pick', 'Розподіл вимкнено'],
-      ['358-head-recruiter-candidate-pick', 'Діалог вибору'],
-      ['359-head-recruiter-candidate-pick-owner', 'Крок відповідального'],
-      ['360-head-recruiter-candidate-pick-empty', 'Немає вакансії'],
-      ['361-recruiter-home-tasks-pick-task', 'Задача в «Мої задачі»'],
-    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
-  },
-  {
     screen: 'Картка кандидата: передано далі',
     role: 'Рекрутер',
     roles: ['Рекрутер', 'Тімлід'],
