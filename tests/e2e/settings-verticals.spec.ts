@@ -94,6 +94,7 @@ test('a created vertical appears in alphabetical order with a toast (create resp
         usersCount: 0,
         createdAt: '2026-11-01T10:00:00.000Z',
         version: 1,
+        autoRoutingEnabled: true,
       },
     });
   });
