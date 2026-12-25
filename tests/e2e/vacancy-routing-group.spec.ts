@@ -53,7 +53,8 @@ test.describe('Head Recruiter', () => {
     await expect(third!.getByText(t.recruiterVacancy)).toBeVisible();
     await expect(fourth!.getByText(t.inactiveLead)).toBeVisible();
     await expect(fourth!.getByText(priority.none)).toBeVisible();
-    await expect(panel(page).getByRole('link')).toHaveCount(4);
+    await expect(panel(page).getByRole('link')).toHaveCount(3);
+    await expect(first!.getByRole('link')).toHaveCount(0);
     await expect(panel(page).getByText(off)).toHaveCount(0);
 
     const viewport = viewportOf(testInfo);
@@ -86,7 +87,7 @@ test.describe('Recruiter', () => {
     await expect(panel(page).getByText(off)).toBeVisible();
     await expect(rows(page).nth(1)).toContainText(group.full.number);
     await expect(rows(page).nth(1).getByRole('link')).toHaveCount(0);
-    await expect(panel(page).getByRole('link')).toHaveCount(3);
+    await expect(panel(page).getByRole('link')).toHaveCount(2);
 
     const viewport = viewportOf(testInfo);
     await forEachTheme(page, async (theme) => {

@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { Switch } from '@/components/ui/switch';
 import { ApiError, apiRequest } from '@/lib/api-client';
-import { queryKeys } from '@/lib/query-keys';
+import { queryKeys, routingGroupQueries } from '@/lib/query-keys';
 import type {
   SettingsVertical,
   SettingsVerticalList,
@@ -58,6 +58,7 @@ export function AutoRoutingSwitch({
         },
       );
       patch(saved);
+      void queryClient.invalidateQueries(routingGroupQueries);
       void queryClient.invalidateQueries({
         queryKey: ['settings', 'priorities', vertical.id],
       });

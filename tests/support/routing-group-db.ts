@@ -35,7 +35,6 @@ export const switchRoutingOff = () =>
       sql`update app.vertical set auto_routing_enabled = false where id = ${DEMO_VERTICALS.gambling}`,
   );
 
-/** Own position, so the seeded vacancies never enter the group and the four rows are always the same. */
 export const addRoutingGroup = () =>
   withOwner(async (sql) => {
     const head = userId('head.recruiter.gambling@demo');

@@ -45,7 +45,7 @@ function GroupRow({
       </span>
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1 [overflow-wrap:anywhere]">
         <div className="flex w-full min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-1">
-          {row.canOpen ? (
+          {row.canOpen && !current ? (
             <Link
               href={`/vacancies/${row.vacancyId}`}
               className="text-link -my-3 inline-flex min-h-11 min-w-0 items-center font-medium underline-offset-4 hover:underline"

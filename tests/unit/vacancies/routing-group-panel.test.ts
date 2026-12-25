@@ -80,6 +80,8 @@ describe('routing group panel [ROUTE-01, ROUTE-11]', () => {
     const first = within(rows[0]!);
     expect(rows[0]!.getAttribute('aria-current')).toBe('true');
     expect(first.getByText(t.current)).toBeTruthy();
+    expect(first.queryByRole('link')).toBeNull();
+    expect(within(rows[1]!).getByRole('link')).toBeTruthy();
     expect(first.getByText('П0')).toBeTruthy();
     expect(first.getByText(priority.overridden)).toBeTruthy();
     expect(within(rows[1]!).getByText(priority.inherited)).toBeTruthy();
