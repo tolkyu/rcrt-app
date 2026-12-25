@@ -16,8 +16,8 @@
 | Candidate                         | Кандидат                            | Person-level card.                                                                           |
 | Application (candidate × vacancy) | Кандидатура                         | «Активні кандидатури», «Кандидатуру закрито». Never «заявка» (clashes with vacancy request). |
 | Talent pool                       | Кадровий резерв                     | Candidates without active application.                                                       |
-| Routing group                     | Група розподілу                     | Admin/settings only.                                                                         |
-| Routing (auto)                    | Автоматичний розподіл               | Timeline: «Передано від Василя → Тарасу».                                                    |
+| Routing group                     | Група розподілу                     | Panel seen by Admin, Head Recruiter, Recruiter; not by Team Lead or HR (D188).               |
+| Routing (auto)                    | Автоматичний розподіл               | Card chain: «Передано далі: {від кого} → {кому}» (D221).                                     |
 | Sourcer                           | Сорсер                              | Tooltip: «Рекрутер, який першим привів кандидата».                                           |
 | Owner (application)               | Відповідальний рекрутер             | Short label «Відповідальний».                                                                |
 | Timeline (events)                 | Історія                             | Tab/section title. Stepper has no title.                                                     |

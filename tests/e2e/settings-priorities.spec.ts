@@ -5,7 +5,12 @@ import {
   MUTATION_HEADERS,
   sessionFile,
 } from '../support/e2e-session';
-import { captureScreen, installFixedClock } from './screens';
+import {
+  captureScreen,
+  forEachTheme,
+  installFixedClock,
+  viewportOf,
+} from './screens';
 
 const t = messages.settings.priorities;
 const nav = messages.settings.nav;
@@ -371,6 +376,7 @@ test('a vertical without Team Leads shows the empty state with a link to users [
         json: {
           vertical: crypto,
           items: [],
+          autoRoutingEnabled: true,
           pendingInvites: 2,
         },
       }),
@@ -527,7 +533,12 @@ test('captures the seeded priorities, a tie, «Без пріоритету», co
           `**/api/v1/verticals/${DATING.id}/team-lead-priorities`,
           (route) =>
             route.fulfill({
-              json: { vertical: DATING, items: [], pendingInvites: 0 },
+              json: {
+                vertical: DATING,
+                items: [],
+                autoRoutingEnabled: true,
+                pendingInvites: 0,
+              },
             }),
         );
         await page.goto(`/settings/priorities?vertical=${gambling!.id}`);
@@ -565,5 +576,52 @@ test('Head Recruiter gets the not-found page, no nav item and 404 from the API [
       expect((await page.request.get(path)).status()).toBe(404);
   } finally {
     await context.close();
+  }
+});
+
+test('a vertical with automatic routing off says who picks the next Team Lead [ROUTE-09]', async ({
+  page,
+}, testInfo) => {
+  const { Гемблінг: gambling } = await verticals(page);
+  const setAutoRouting = async (enabled: boolean) => {
+    const list = await page.request.get('/api/v1/settings/verticals');
+    const { items } = (await list.json()) as {
+      items: { id: string; version: number; autoRoutingEnabled: boolean }[];
+    };
+    const current = items.find((item) => item.id === gambling!.id)!;
+    if (current.autoRoutingEnabled === enabled) return;
+    const saved = await page.request.put(
+      `/api/v1/settings/verticals/${current.id}/auto-routing`,
+      {
+        headers: MUTATION_HEADERS,
+        data: { enabled, expectedVersion: current.version },
+      },
+    );
+    expect(saved.status()).toBe(200);
+  };
+  const note = page.getByText(t.autoRoutingOff);
+  await installFixedClock(page);
+  await page.goto(`/settings/priorities?vertical=${gambling!.id}`);
+  await expect(field(page, VASYL)).toBeVisible();
+  await expect(note).toHaveCount(0);
+  try {
+    await setAutoRouting(false);
+    const capture = async (viewport: string) =>
+      forEachTheme(page, async (theme) => {
+        await page.reload();
+        await expect(note).toBeVisible();
+        await captureScreen(
+          page,
+          testInfo,
+          `352-admin-settings-priorities-auto-routing-off-${viewport}-${theme}.png`,
+          'phase-3',
+        );
+      });
+    await capture(viewportOf(testInfo));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await capture('mobile');
+    await expect(page.getByRole('switch')).toHaveCount(0);
+  } finally {
+    await setAutoRouting(true);
   }
 });

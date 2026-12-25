@@ -291,6 +291,19 @@ export function readsWholeVacancyApplications(
   );
 }
 
+export function routesForAnyOwner(
+  ctx: AuthContext,
+  verticalId: string,
+): boolean {
+  return (ctx.grants.get('application.route') ?? []).some(
+    ({ scope, verticalIds }) =>
+      scope.kind === 'GLOBAL' ||
+      (scope.kind === 'VERTICAL' &&
+        verticalIds !== 'ALL' &&
+        verticalIds.some((id) => id === verticalId)),
+  );
+}
+
 export type ApplicationWritePermission =
   | 'application.reject.recruiting'
   | 'application.withdraw'
@@ -377,6 +390,7 @@ export interface ApplicationPipelineScopes {
   readonly movePolygraph: SQL;
   readonly rescheduleRequest: SQL;
   readonly interviewManage: SQL;
+  readonly route: SQL;
   readonly undoReject: SQL;
 }
 
@@ -418,6 +432,7 @@ export function applicationPipelineScopes(
       'application.interview.reschedule_request',
     ),
     interviewManage: applicationWriteWhere(ctx, 'application.interview.manage'),
+    route: applicationWriteWhere(ctx, 'application.route'),
   };
 }
 

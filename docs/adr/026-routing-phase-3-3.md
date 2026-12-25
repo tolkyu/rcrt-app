@@ -1,6 +1,6 @@
 # ADR-026: Phase 3.3 — Team Lead priority routing and «Повернути в роботу»
 
-Status: Proposed (2026-12-24). D215–D221 are PROPOSED: taken by the recommendation of `docs/stories/phase-3-3.md`, the owner sees them in the morning. Extends ADR-024 §9.
+Status: Accepted by recommendation 2026-12-25. D215–D224 are taken by recommendation, to show to the owner (PRD decisions log). Extends ADR-024 §9.
 
 ## 1. Context: code state (checked on `tolkyu/p33-stories`, 61f9d798)
 
@@ -286,17 +286,21 @@ A test asserts that no card, history, task or board response of the next Team Le
 
 `messages/uk.json` and generated OpenAPI/Postman are touched by several slices: each adds its own keys, generation runs at integration.
 
-## 13. Deviations from the stories
+## 13. Points where the first draft of the stories differed
 
-| Story                                | This ADR                                                          |
-| ------------------------------------ | ----------------------------------------------------------------- |
-| R5 builds D53 access                 | Already built                                                     |
-| «Both vacancies' counters move»      | Only the target's at hand-over                                    |
-| `application.routed` has vacancy ids | Team Lead ids only (N-6); vacancies derive from the rows          |
-| Priorities read «at the rejection»   | Read when the hand-over runs                                      |
-| Return from `REJECTED`/`WITHDRAWN`   | Also `PROBATION_FAILED`, per state machine T03                    |
-| Manual pick keeps the owner          | With an ineligible owner the Head Recruiter chooses the new owner |
-| 180-day rejections                   | Counted inside the routing group only (ROUTE-07 wording)          |
+The stories now follow this ADR. The PRD agrees: D223 sets when priorities are read.
+
+| First draft of the stories             | This ADR and the current stories                                   |
+| -------------------------------------- | ------------------------------------------------------------------ |
+| R5 builds D53 access                   | Already built                                                      |
+| «Both vacancies' counters move»        | Only the target's at hand-over                                     |
+| `application.routed` has vacancy ids   | Team Lead ids only (N-6); vacancies derive from the rows           |
+| Priorities read «at the rejection»     | Read when the hand-over runs (D223)                                |
+| Return from `REJECTED`/`WITHDRAWN`     | Also `PROBATION_FAILED`, per state machine T03                     |
+| Manual pick keeps the owner            | With an ineligible owner the Head Recruiter chooses the new owner  |
+| 180-day rejections                     | Counted inside the routing group only (ROUTE-07 wording)           |
+| `listRoutingOptions` returns unskipped | Returns every published group vacancy with its skip reason (R8)    |
+| Manual pick keeps the owner            | Also `PICK_HEAD` with an eligible default owner: no `ownerId` (R8) |
 
 ## 14. Risks
 

@@ -168,6 +168,16 @@ export function vacancyEventReadWhere(ctx: AuthContext): SQL {
     or (${verticalId} is not null and ${scopeWhere(ctx, 'vacancy.read', eventScope(ctx))}))`;
 }
 
+const vacancySubjectTypes = (
+  ctx: AuthContext,
+  visible: { readonly verticalId: string },
+) =>
+  addsApplicationsIn(ctx, visible.verticalId)
+    ? VACANCY_SUBJECT_EVENT_TYPES
+    : VACANCY_SUBJECT_EVENT_TYPES.filter(
+        (type) => type !== 'vacancy.priority_override_changed',
+      );
+
 export function vacancyHistoryWhere(
   ctx: AuthContext,
   visible: { readonly id: string; readonly verticalId: string },
@@ -177,7 +187,7 @@ export function vacancyHistoryWhere(
     eq(entityEvent.sensitivity, 'GENERAL'),
     or(
       and(
-        inArray(entityEvent.type, [...VACANCY_SUBJECT_EVENT_TYPES]),
+        inArray(entityEvent.type, [...vacancySubjectTypes(ctx, visible)]),
         eq(entityEvent.subjectType, 'vacancy'),
         eq(entityEvent.subjectId, visible.id),
         isNull(entityEvent.candidateId),

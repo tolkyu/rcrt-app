@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ROLE_DISPLAY_ORDER } from '../../lib/roles';
 import {
   createVerticalSchema,
   settingsVerticalSchema,
 } from '../../lib/schemas/vertical';
+import { GLOBAL_ROLES } from '../../server/authz/roles';
 import { loadAuthContext } from '../../server/context/request-context';
 import * as schema from '../../server/db/schema';
 import { createRouteFactory } from '../../server/http/define-route';
@@ -13,6 +15,7 @@ import {
   createVertical,
   listSettingsVerticals,
   renameVertical,
+  setVerticalAutoRouting,
 } from '../../server/services/vertical';
 import { createAuthFixture } from '../support/auth-fixture';
 import { TEST_APP_URL } from '../support/auth-fakes';
@@ -284,11 +287,105 @@ describe('Settings → Вертикалі: create, rename, list [ROLE-03, STORY-
             expectedVersion: 1,
           }),
         ).rejects.toMatchObject(denied);
+        await expect(
+          setVerticalAutoRouting(ctx, args.user.verticalId, {
+            enabled: false,
+            expectedVersion: 1,
+          }),
+        ).rejects.toMatchObject(denied);
         const [unchanged] = await ctx.db
           .select({ name: schema.vertical.name })
           .from(schema.vertical)
           .where(eq(schema.vertical.id, args.user.verticalId));
         expect(unchanged?.name).toBe(`Вертикаль ${args.user.verticalId}`);
+      });
+    },
+  );
+});
+
+describe('Settings → Вертикалі: automatic routing switch [ROUTE-01, ADR-026]', () => {
+  it('switches off with audit and event, writes nothing for the stored value and guards the version', async () => {
+    await fixture.run(async (args) => {
+      const ctx = await adminRequest(args);
+      const created = await createVertical(ctx, { name: 'Нутра' });
+      expect(created.autoRoutingEnabled).toBe(true);
+      const off = await setVerticalAutoRouting(ctx, created.id, {
+        enabled: false,
+        expectedVersion: 1,
+      });
+      expect(off).toMatchObject({ autoRoutingEnabled: false, version: 2 });
+      const same = await setVerticalAutoRouting(ctx, created.id, {
+        enabled: false,
+        expectedVersion: 2,
+      });
+      expect(same.version).toBe(2);
+      await expect(
+        setVerticalAutoRouting(ctx, created.id, {
+          enabled: true,
+          expectedVersion: 1,
+        }),
+      ).rejects.toMatchObject({ status: 409, code: 'STALE_STATE' });
+      await expect(
+        setVerticalAutoRouting(ctx, randomUUID(), {
+          enabled: true,
+          expectedVersion: 1,
+        }),
+      ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+      const audits = await ctx.db
+        .select()
+        .from(schema.auditLog)
+        .where(
+          and(
+            eq(schema.auditLog.action, 'vertical.auto_routing_changed'),
+            eq(schema.auditLog.entityId, created.id),
+          ),
+        );
+      expect(audits.map((row) => [row.before, row.after])).toEqual([
+        [{ autoRouting: true }, { autoRouting: false }],
+      ]);
+      const events = await ctx.db
+        .select()
+        .from(schema.entityEvent)
+        .where(
+          and(
+            eq(schema.entityEvent.type, 'vertical.auto_routing_changed'),
+            eq(schema.entityEvent.subjectId, created.id),
+          ),
+        );
+      expect(events.map((row) => [row.verticalId, row.payload])).toEqual([
+        [created.id, { v: 1, enabled: false }],
+      ]);
+    });
+  });
+
+  it.each(ROLE_DISPLAY_ORDER.filter((role) => role !== 'ADMIN'))(
+    'does not let %s switch it, also with a verified second factor',
+    async (role) => {
+      await fixture.run(async (args) => {
+        await args.ctx.db
+          .insert(schema.userRole)
+          .values({
+            userId: args.user.id,
+            role,
+            verticalId: GLOBAL_ROLES.has(role) ? null : args.user.verticalId,
+          })
+          .onConflictDoNothing();
+        const ctx = await request(args, {
+          admin: false,
+          aal: 'aal2',
+          verified: true,
+        });
+        await expect(
+          setVerticalAutoRouting(ctx, args.user.verticalId, {
+            enabled: false,
+            expectedVersion: 1,
+          }),
+        ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+        const [row] = await ctx.db
+          .select({ enabled: schema.vertical.autoRoutingEnabled })
+          .from(schema.vertical)
+          .where(eq(schema.vertical.id, args.user.verticalId));
+        expect(row?.enabled).toBe(true);
       });
     },
   );

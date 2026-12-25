@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HANDOVER_OFFERS } from '../routing-offers';
 import { movedVacancyNumbersSchema } from './moved-vacancy';
 import {
   APPLICATION_ACTIONS,
@@ -161,6 +162,10 @@ export const candidateCardApplicationSchema = z
     canManageInterview: z.boolean().meta({
       description:
         'The caller manages the interviews of this application: Admin, Head Recruiter of the vertical or the owning Recruiter. Never a sourcer only, Team Lead or HR.',
+    }),
+    offer: z.enum(HANDOVER_OFFERS).optional().meta({
+      description:
+        'Open offer to pass this rejected candidate to the next Team Lead. Present only for a caller who may act on it (`PICK_HEAD`: Admin and Head Recruiter) while the group is free.',
     }),
     stage,
     subState: z.enum(APPLICATION_SUB_STATES).nullable().meta({

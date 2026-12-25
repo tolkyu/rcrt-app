@@ -18,6 +18,16 @@
     "script": "settings-verticals-admin"
   },
   {
+    "operation": "setVerticalAutoRouting",
+    "name": "Admin keeps the stored value, nothing is written",
+    "as": "admin",
+    "params": {
+      "verticalId": "{{vertical_id}}"
+    },
+    "body": "{\"enabled\": true, \"expectedVersion\": {{vertical_version}}}",
+    "status": 200
+  },
+  {
     "operation": "listSettingsVerticals",
     "name": "Admin without TOTP",
     "as": "admin_aal1",
@@ -455,6 +465,87 @@
     "params": {
       "verticalId": "{{head_recruiter_vertical_id}}"
     },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "setVerticalAutoRouting",
+    "name": "Admin, unknown vertical",
+    "as": "admin",
+    "params": { "verticalId": "00000000-0000-4000-8000-000000000000" },
+    "body": { "enabled": false, "expectedVersion": 1 },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "setVerticalAutoRouting",
+    "name": "Admin sends an invalid body",
+    "as": "admin",
+    "params": { "verticalId": "00000000-0000-4000-8000-000000000000" },
+    "body": { "enabled": "ні" },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "setVerticalAutoRouting",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "params": { "verticalId": "00000000-0000-4000-8000-000000000000" },
+    "body": { "enabled": false, "expectedVersion": 1 },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "setVerticalAutoRouting",
+    "name": "Head Recruiter is out of scope",
+    "as": "head_recruiter_gambling",
+    "params": { "verticalId": "00000000-0000-4000-8000-000000000000" },
+    "body": { "enabled": false, "expectedVersion": 1 },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "setVerticalAutoRouting",
+    "name": "Recruiter is out of scope",
+    "as": "recruiter_crypto",
+    "params": { "verticalId": "00000000-0000-4000-8000-000000000000" },
+    "body": { "enabled": false, "expectedVersion": 1 },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "setVerticalAutoRouting",
+    "name": "HR is out of scope",
+    "as": "hr",
+    "params": { "verticalId": "00000000-0000-4000-8000-000000000000" },
+    "body": { "enabled": false, "expectedVersion": 1 },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "setVerticalAutoRouting",
+    "name": "Team Lead is out of scope",
+    "as": "tl_vasyl",
+    "params": { "verticalId": "00000000-0000-4000-8000-000000000000" },
+    "body": { "enabled": false, "expectedVersion": 1 },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "setVerticalAutoRouting",
+    "name": "Finance is out of scope",
+    "as": "finance",
+    "params": { "verticalId": "00000000-0000-4000-8000-000000000000" },
+    "body": { "enabled": false, "expectedVersion": 1 },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "setVerticalAutoRouting",
+    "name": "no token",
+    "as": null,
+    "params": { "verticalId": "00000000-0000-4000-8000-000000000000" },
+    "body": { "enabled": false, "expectedVersion": 1 },
     "status": 401,
     "code": "UNAUTHENTICATED"
   }

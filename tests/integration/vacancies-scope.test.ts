@@ -50,7 +50,8 @@ const vacancyData = (detail: Record<string, unknown>) =>
         !/^can[A-Z]/.test(key) &&
         key !== 'statusActions' &&
         key !== 'needsMfa' &&
-        key !== 'teamLeadApplications',
+        key !== 'teamLeadApplications' &&
+        key !== 'teamLeadPriority',
     ),
   );
 

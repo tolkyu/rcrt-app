@@ -27,6 +27,7 @@ export function listVerticalsWithUserCounts(db: DbExecutor) {
       name: vertical.name,
       createdAt: vertical.createdAt,
       version: vertical.version,
+      autoRoutingEnabled: vertical.autoRoutingEnabled,
       usersCount: countDistinct(appUser.id),
     })
     .from(vertical)
@@ -52,6 +53,7 @@ export async function insertVertical(db: DbExecutor, name: string, now: Date) {
       name: vertical.name,
       createdAt: vertical.createdAt,
       version: vertical.version,
+      autoRoutingEnabled: vertical.autoRoutingEnabled,
     });
   return row!;
 }
@@ -64,6 +66,7 @@ export async function lockVertical(db: DbExecutor, verticalId: string) {
       name: vertical.name,
       createdAt: vertical.createdAt,
       version: vertical.version,
+      autoRoutingEnabled: vertical.autoRoutingEnabled,
     })
     .from(vertical)
     .where(eq(vertical.id, verticalId))
@@ -87,6 +90,7 @@ export async function renameVertical(
       name: vertical.name,
       createdAt: vertical.createdAt,
       version: vertical.version,
+      autoRoutingEnabled: vertical.autoRoutingEnabled,
     });
   return row!;
 }
@@ -105,6 +109,30 @@ export function countActiveVerticalUsers(db: DbExecutor, verticalId: string) {
     )
     .where(eq(userRole.verticalId, verticalId))
     .then(([row]) => row?.usersCount ?? 0);
+}
+
+export async function updateVerticalAutoRouting(
+  db: DbExecutor,
+  verticalId: string,
+  enabled: boolean,
+  now: Date,
+) {
+  const [row] = await db
+    .update(vertical)
+    .set({
+      autoRoutingEnabled: enabled,
+      updatedAt: now,
+      version: sql`${vertical.version} + 1`,
+    })
+    .where(eq(vertical.id, verticalId))
+    .returning({
+      id: vertical.id,
+      name: vertical.name,
+      createdAt: vertical.createdAt,
+      version: vertical.version,
+      autoRoutingEnabled: vertical.autoRoutingEnabled,
+    });
+  return row!;
 }
 
 /** `FOR KEY SHARE`: a vacancy may reference the vertical meanwhile, but it cannot be removed under the write. */

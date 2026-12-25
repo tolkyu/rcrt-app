@@ -97,6 +97,7 @@ export async function routingWorld() {
       .update(schema.application)
       .set({
         stage,
+        createdAt: now,
         sourceType: options.sourceType ?? 'POSITION',
         maxStageReached: stage === 'TL_INTERVIEW' ? 4 : 3,
         teamLeadId: vacancy.teamLeadId,
