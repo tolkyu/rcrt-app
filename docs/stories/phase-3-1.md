@@ -252,6 +252,7 @@ As a **Team Lead, Recruiter, Head Recruiter or Admin**, I want a list of what wa
 | Recruiter / Head Recruiter | «Передайте тімліду» (chip without Meet link)                 | own `IN_WORK`                                             |
 | Head Recruiter / Admin     | «Тімлід не відповів»                                         | `tl_escalate_on ≤ today`, still `PENDING`, vertical scope |
 
+- Given the vacancy is not `OPEN`, Then «Почніть скринінг» and «Передайте тімліду» are not listed; they return when it is `OPEN` again (D222, taken by recommendation; not built yet).
 - Given submit Fri 18.12.2026: Mon 21.12 no task flag; Tue 22.12 Vasyl's item is overdue; Wed 23.12 not yet for the Head Recruiter; Thu 24.12 «Тімлід не відповів» appears.
 - Given the decision, move back, reject or withdraw → the item disappears on the next load; on-behalf item for Mon 21.12 is visible until the end of Thu 24.12 Kyiv (end of Kyiv day 3), then gone (D196, Q-219).
 - Given up to 50 items per arm, total badge capped at «99+».

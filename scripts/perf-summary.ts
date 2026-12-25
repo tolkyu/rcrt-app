@@ -90,6 +90,7 @@ export function formatPerfSummary(input: {
   forms?: unknown[];
   baseline?: unknown;
   runnerClass?: unknown;
+  interactionRuns?: Partial<Record<(typeof devices)[number], unknown>>;
 }) {
   const lines = [
     '## Performance diagnostics',
@@ -212,6 +213,30 @@ export function formatPerfSummary(input: {
     }
   lines.push(
     '',
+    '### Theme menu interaction maximum of three samples (ms)',
+    '| Route | Device | Open | Select | Gate value |',
+    '| --- | --- | ---: | ---: | ---: |',
+  );
+  for (const route of routes.slice(0, 5))
+    for (const device of devices) {
+      const samples = items(
+        field(
+          field(field(input.interactionRuns?.[device], device), route),
+          'samples',
+        ),
+      );
+      const maximum = (key: 'open' | 'select' | 'interaction') => {
+        const values = samples.map((sample) => number(field(sample, key)));
+        return values.length === 3 && values.every((value) => value !== null)
+          ? Math.max(...values)
+          : null;
+      };
+      lines.push(
+        `| ${route} | ${device} | ${display(maximum('open'))} | ${display(maximum('select'))} | ${display(maximum('interaction'))} |`,
+      );
+    }
+  lines.push(
+    '',
     'Delta requires a local main baseline with matching route set, runner class and probe version; otherwise no data.',
     '',
   );
@@ -272,26 +297,33 @@ async function sizeEvidence(): Promise<unknown> {
   }
 }
 
+const interactionRun = (device: (typeof devices)[number]) =>
+  readJson(
+    `tests/perf/results/${device}-production-rendering-and-interaction-PERF-03-C06-.json`,
+  );
+
 export async function writePerfSummary() {
-  const [sizes, foundation, lighthouse, baseline, ...forms] = await Promise.all(
-    [
+  const [sizes, foundation, lighthouse, baseline, desktop, mobile, ...forms] =
+    await Promise.all([
       sizeEvidence(),
       readJson('tests/perf/results/foundation.json'),
       readJson('tests/perf/results/lighthouse/summary.json'),
       readJson('.cache/perf-main-baseline.json'),
+      interactionRun('desktop'),
+      interactionRun('mobile-4g'),
       ...devices.flatMap((device) =>
         ['create', 'draft'].map((route) =>
           readJson(`.cache/d117-perf-${device}-${route}.json`),
         ),
       ),
-    ],
-  );
+    ]);
   const summary = formatPerfSummary({
     sizes,
     foundation,
     lighthouse,
     baseline,
     forms,
+    interactionRuns: { desktop, 'mobile-4g': mobile },
     runnerClass: process.env.PERF_SUMMARY_RUNNER_CLASS,
   });
   if (process.env.GITHUB_STEP_SUMMARY)
