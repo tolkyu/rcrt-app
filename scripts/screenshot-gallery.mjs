@@ -3115,6 +3115,11 @@ const groups3 = [
         dir: 'phase-3',
         heading: 'Без тімліда: кнопка з причиною',
       },
+      {
+        file: '351-admin-vacancy-priority-closed',
+        dir: 'phase-3',
+        heading: 'Закрита вакансія: кнопка з причиною',
+      },
     ],
   },
   {
@@ -3126,6 +3131,11 @@ const groups3 = [
         file: '350-admin-settings-verticals-auto-routing',
         dir: 'phase-3',
         heading: 'Увімкнено в одній вертикалі, вимкнено в іншій',
+      },
+      {
+        file: '352-admin-settings-priorities-auto-routing-off',
+        dir: 'phase-3',
+        heading: 'Пріоритети: примітка, коли розподіл вимкнено',
       },
     ],
   },

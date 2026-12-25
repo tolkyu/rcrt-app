@@ -225,6 +225,15 @@ describe('Team Lead priorities [STORY-ROLE-01-3, D5, D47, D73]', () => {
       ]);
       expect(page.items.map((item) => item.priority)).toEqual([0, 0, null]);
       expect(page.pendingInvites).toBe(1);
+      expect(page.autoRoutingEnabled).toBe(true);
+      await ctx.db
+        .update(schema.vertical)
+        .set({ autoRoutingEnabled: false })
+        .where(eq(schema.vertical.id, page.vertical.id));
+      expect(
+        (await getVerticalTeamLeadPriorities(ctx, page.vertical.id))
+          .autoRoutingEnabled,
+      ).toBe(false);
       expect(page.vertical.id).toBe(args.user.verticalId);
     });
   });

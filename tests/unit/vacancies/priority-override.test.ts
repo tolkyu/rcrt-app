@@ -148,6 +148,26 @@ describe('Team Lead priority override on the card [ROUTE-01]', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
   });
 
+  it('sends the version the Admin saw when the card changes under the open dialog', async () => {
+    vi.mocked(apiRequest).mockRejectedValue(new ApiError(409, 'STALE_STATE'));
+    const client = setup();
+    const input = await open();
+    client.setQueryData(queryKeys.vacancy(vacancyWith({}).id), {
+      ...vacancyWith({ override: 9 }),
+      version: 8,
+    });
+    await userEvent.type(input, '7');
+    await save();
+    await waitFor(() =>
+      expect(apiRequest).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          body: { priority: 7, expectedVersion: 3 },
+        }),
+      ),
+    );
+  });
+
   it('clears the override with an empty field', async () => {
     vi.mocked(apiRequest).mockResolvedValue({
       ...vacancyWith({}),
@@ -217,7 +237,7 @@ describe('Team Lead priority override on the card [ROUTE-01]', () => {
       },
     );
     expect(text.sentence).toBe(
-      'Змінено пріоритет тімліда для вакансії: Не задано → П0',
+      'Змінено пріоритет тімліда для вакансії: загальний → П0',
     );
   });
 });

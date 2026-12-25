@@ -80,7 +80,7 @@ test('Admin sets 0 for one vacancy, sees it after a reload and clears it [ROUTE-
   await expect(
     page.getByText(
       messages.vacancies.history.events.priorityOverrideChanged
-        .replace('{from}', messages.vacancies.history.notSet)
+        .replace('{from}', t.historyInherited)
         .replace('{to}', 'П0'),
     ),
   ).toBeVisible();
@@ -112,6 +112,33 @@ test('a vacancy without a Team Lead keeps the control with its reason [ROUTE-01]
       page,
       testInfo,
       `349-admin-vacancy-priority-blocked-${viewport}-${theme}.png`,
+      'phase-3',
+      { keepFocus: true },
+    );
+  });
+});
+
+test('a closed vacancy keeps the control with its reason [ROUTE-01]', async ({
+  page,
+}, testInfo) => {
+  const fixture = await addTeamFixture({
+    title: uniqueTitle('Закрита вакансія'),
+    status: 'FILLED',
+    teamLead: 'vasyl.tl@demo',
+    recruiters: ['recruiter1.gambling@demo'],
+  });
+  await installFixedClock(page);
+  await openCard(page, fixture);
+  await expect(change(page)).toHaveAttribute('aria-disabled', 'true');
+  const viewport = viewportOf(testInfo);
+  await forEachTheme(page, async (theme) => {
+    await openCard(page, fixture);
+    await change(page).focus();
+    await expect(page.getByText(t.closed).first()).toBeAttached();
+    await captureScreen(
+      page,
+      testInfo,
+      `351-admin-vacancy-priority-closed-${viewport}-${theme}.png`,
       'phase-3',
       { keepFocus: true },
     );

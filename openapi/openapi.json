@@ -6337,6 +6337,7 @@
             },
             "required": ["id", "name"]
           },
+          "autoRoutingEnabled": { "type": "boolean" },
           "items": {
             "type": "array",
             "items": {
@@ -6360,7 +6361,12 @@
             "description": "Team Leads in this vertical who have not accepted their invite yet."
           }
         },
-        "required": ["vertical", "items", "pendingInvites"]
+        "required": [
+          "vertical",
+          "autoRoutingEnabled",
+          "items",
+          "pendingInvites"
+        ]
       },
       "UpdateTeamLeadPriorities": {
         "type": "object",
@@ -11061,10 +11067,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated known action codes (maximum 49 before deduplication), ORed together. Cannot be combined with `action`."
+              "description": "Comma-separated known action codes (maximum 50 before deduplication), ORed together. Cannot be combined with `action`."
             },
             "required": false,
-            "description": "Comma-separated known action codes (maximum 49 before deduplication), ORed together. Cannot be combined with `action`.",
+            "description": "Comma-separated known action codes (maximum 50 before deduplication), ORed together. Cannot be combined with `action`.",
             "name": "actions",
             "in": "query"
           },

@@ -191,7 +191,7 @@ export function describeVacancyHistoryEvent(
         return only(t('history.events.priorityOverrideChangedBare'));
       const value = (priority: number | null) =>
         priority === null
-          ? t('history.notSet')
+          ? t('priorityOverride.historyInherited')
           : t('priorityOverride.value', { priority });
       return only(
         t('history.events.priorityOverrideChanged', {

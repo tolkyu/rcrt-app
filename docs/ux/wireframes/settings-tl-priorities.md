@@ -251,7 +251,7 @@ New keys:
 - «Зберегти» opens confirm: «Нові пріоритети застосуються до наступних розподілів. Кандидати, які вже в роботі, не переміщуються.» ⚠ OPEN-P2.
 - «Як це працює зараз» preview uses the server routing function on current open vacancies (skips Призупинені / Заповнені / Скасовані) — Admin sees the effect before saving (preview updates with unsaved order).
 - Per-vacancy override: combobox of open vacancies in this vertical → integer; same field also on vacancy edit form (Admin only). Row shows both values; effective one bold.
-- Vertical with auto-routing off: banner «Автоматичний розподіл вимкнено — рекрутер обирає наступного тімліда вручну. Пріоритети використовуються лише для сортування.» ⚠ OPEN-P3.
+- Vertical with auto-routing off: note «Автоматичний розподіл у цій вертикалі вимкнено. Наступного тімліда обирає рекрутер.» No second switch.
 - Every save → Журнал дій + TL «Історія» (Phase 1) + Історія affected vacancies ⚠ OPEN-P4.
 
 ### Mobile

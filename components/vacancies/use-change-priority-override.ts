@@ -17,7 +17,7 @@ import { detailSchema } from '@/lib/vacancy-team';
 import { useSubmissionLock } from './use-submission-lock';
 
 export function useChangePriorityOverride(
-  vacancy: Pick<VacancyDetail, 'id' | 'number' | 'version'>,
+  vacancy: Pick<VacancyDetail, 'id' | 'number'>,
 ) {
   const t = useTranslations('vacancies.priorityOverride');
   const tRetry = useTranslations('vacancies.urgency.toast');
@@ -58,11 +58,10 @@ export function useChangePriorityOverride(
       });
   };
 
-  const write = async (priority: number | null) => {
+  const write = async (priority: number | null, seenVersion: number) => {
     const stillAllowed = watchVacancyAccess(queryClient, id);
     await queryClient.cancelQueries({ queryKey: key, exact: true });
     const before = queryClient.getQueryData<VacancyDetail>(key);
-    const version = before?.version ?? vacancy.version;
     if (before?.teamLeadPriority)
       queryClient.setQueryData<VacancyDetail>(key, {
         ...before,
@@ -73,7 +72,7 @@ export function useChangePriorityOverride(
         `/vacancies/${encodeURIComponent(id)}/team-lead-priority`,
         {
           method: 'PUT',
-          body: { priority, expectedVersion: version },
+          body: { priority, expectedVersion: seenVersion },
           schema: detailSchema,
         },
       );
@@ -85,20 +84,22 @@ export function useChangePriorityOverride(
       });
     } catch (error) {
       queryClient.setQueryData<VacancyDetail>(key, (current) =>
-        current && before && current.version === version ? before : current,
+        current && before && current.version === before.version
+          ? before
+          : current,
       );
       noteVacancyWriteFailure(queryClient, error, id);
-      announce(error, () => save(priority));
+      announce(error, () => save(priority, seenVersion));
       if (error instanceof ApiError && error.code === 'STALE_STATE')
         await readCurrentVacancy(queryClient, id);
       if (error instanceof ApiError) void refreshVacancy(queryClient, id);
     }
   };
 
-  const save = (priority: number | null) => {
+  const save = (priority: number | null, seenVersion: number) => {
     if (!tryLock()) return;
     setPending(true);
-    write(priority)
+    write(priority, seenVersion)
       .catch(() => toast.error(t('toast.failed'), toastOptions))
       .finally(() => {
         busyRef.current = false;

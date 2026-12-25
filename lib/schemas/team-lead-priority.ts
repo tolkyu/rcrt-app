@@ -57,6 +57,7 @@ export type TeamLeadPriorityItem = z.infer<typeof teamLeadPriorityItemSchema>;
 export const verticalTeamLeadPrioritiesSchema = z
   .object({
     vertical: z.object({ id: z.uuid(), name: z.string() }),
+    autoRoutingEnabled: z.boolean(),
     items: z.array(teamLeadPriorityItemSchema),
     pendingInvites: z.number().int().nonnegative().meta({
       description:

@@ -18,14 +18,19 @@ export default function PriorityOverrideDialog({
   onCloseAutoFocus,
 }: {
   vacancy: VacancyDetail;
-  onSave: (priority: number | null) => void;
+  onSave: (priority: number | null, seenVersion: number) => void;
   onClose: () => void;
   onCloseAutoFocus: TeamDialogProps['onCloseAutoFocus'];
 }) {
   const t = useTranslations('vacancies.priorityOverride');
   const tCommon = useTranslations('common');
-  const current = vacancy.teamLeadPriority?.override ?? null;
-  const [text, setText] = useState(current === null ? '' : String(current));
+  const [opened] = useState(() => ({
+    priority: vacancy.teamLeadPriority?.override ?? null,
+    version: vacancy.version,
+  }));
+  const [text, setText] = useState(
+    opened.priority === null ? '' : String(opened.priority),
+  );
   const [invalid, setInvalid] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -39,7 +44,7 @@ export default function PriorityOverrideDialog({
     }
     const priority = value === '' ? null : Number(value);
     onClose();
-    if (priority !== current) onSave(priority);
+    if (priority !== opened.priority) onSave(priority, opened.version);
   };
 
   return (

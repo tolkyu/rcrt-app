@@ -58,6 +58,9 @@ export function AutoRoutingSwitch({
         },
       );
       patch(saved);
+      void queryClient.invalidateQueries({
+        queryKey: ['settings', 'priorities', vertical.id],
+      });
       toast.success(t('changed'), {
         description: `${saved.name} · ${t(next ? 'on' : 'off')}`,
       });
