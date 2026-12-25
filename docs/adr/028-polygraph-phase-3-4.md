@@ -320,6 +320,9 @@ The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`,
 | §2.2 blocks «assign» on a paused vacancy | Reassignment of an assigned attempt stays possible, else deactivation can block           |
 | `polygraph.result_recorded` once         | A corrected result adds a second history row, after the return row                        |
 | Events hold no result                    | Except the rejection reason code (D243)                                                   |
+| §3 CHECK on city and address (A0)        | Open scheduled statuses only, so that purge can null them on a closed attempt             |
+| §3 CHECK on return columns (A0)          | `returned_at` and `returned_by` together; comment only with them, so that purge can null  |
+| §3 trigger (A0)                          | Also lets purge null `city`, `address`, `directions` (§11)                                |
 
 ## 15. Differences from `docs/ux/phase-3-4-polygraph.md`
 

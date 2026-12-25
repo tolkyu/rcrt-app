@@ -928,9 +928,9 @@ NN = NOT NULL. Defaults left blank = none.
 | [ts]                          |             |      |                   |                                                                                                                                         |
 
 - `OPEN_POLYGRAPH` = `UNASSIGNED`, `ASSIGNED`, `SCHEDULED`, `NO_SHOW`, `PENDING_REVIEW`, `RESULT_RETURNED`. Lifecycle: state machine §9.1.
-- CHECK: assigned statuses need `hr_user_id`; scheduled and later statuses need `scheduled_at`, `city`, `address`.
+- CHECK: assigned statuses need `hr_user_id`; scheduled and later statuses need `scheduled_at`; `city` and `address` are checked on the open scheduled statuses, so purge can null them on a closed one.
 - UQ `(application_id, attempt_no)`; partial UQ `polygraph_one_open_attempt_uq (application_id) WHERE status IN OPEN_POLYGRAPH`; partial `(hr_user_id)` and `(status)` on open rows; `(scheduled_at) WHERE scheduled_at IS NOT NULL AND status <> 'CANCELLED'`.
-- Trigger `polygraph_closed_immutable`: a `PASSED`, `FAILED`, `NOT_CONFIRMED`, `CANCELLED` row accepts only nulling of its comments (purge). No DELETE grant.
+- Trigger `polygraph_closed_immutable`: a `PASSED`, `FAILED`, `NOT_CONFIRMED`, `CANCELLED` row accepts only nulling of its comments, `city`, `address`, `directions` (purge). `app_rw`: `SELECT, INSERT`, `UPDATE` of all columns but `id, application_id, attempt_no, created_at`; no DELETE.
 - Backfill: one `UNASSIGNED` attempt 1 for every non-deleted application at `POLYGRAPH`; no events.
 
 #### `polygraph_result` (one row per saved result; D254)
@@ -947,7 +947,8 @@ NN = NOT NULL. Defaults left blank = none.
 | returned_by / returned_at | uuid / ts | null |                   | set together with `return_comment`                             |
 | return_comment            | text      | null |                   | nulled on purge                                                |
 
-- UQ `(polygraph_id, revision_no)`; index `(file_id)`.
+- UQ `(polygraph_id, revision_no)`; index `(file_id)`. CHECK: `returned_at` and `returned_by` together, `return_comment` only with them.
+- `app_rw`: `SELECT, INSERT`, `UPDATE (returned_by, returned_at, return_comment)`.
 
 #### `polygraph_location`
 
@@ -1775,8 +1776,10 @@ Resolved by the owner on 2026-10-31 and removed from this list: Q-13 (candidate 
 | `change_feed` `AFTER INSERT` trigger → `realtime.send` (ADR-007); `emitChange` exists but no service calls it yet (verified 2026-12-17)                                                                                                                                                                                                        | built with the first live board, part 3.1 (ADR-024)      | 3     |
 | `purge_log`, `app.purge_candidate`, `app.reapply_purges`, `app_purge` PII-column grants (§3.8)                                                                                                                                                                                                                                                 | deferred: need the candidate PII tables                  | 5     |
 | `comment`, `comment_revision`, `comment_mention`, `private_note` (ADR-027)                                                                                                                                                                                                                                                                     | ✅ `0045`                                                | 3     |
+| `polygraph`, `polygraph_result`, `polygraph_location` (ADR-028); «Пройдено» creates attempt 1                                                                                                                                                                                                                                                  | ✅ `0046`                                                | 3     |
 | Perf seed `pnpm db:seed:perf`                                                                                                                                                                                                                                                                                                                  | C1 (50k candidates, ADR-021 §Seed)                       | 2     |
 
 - Migration `0017` is reversible by the statements at its end while no candidate data must be kept; `pii` column comments mirror `candidatePiiColumns` in `schema.ts` (DG-20).
+- Migration `0046` is reversible while no attempt must be kept: `DROP TABLE app.polygraph_result, app.polygraph, app.polygraph_location; DROP FUNCTION app.guard_polygraph_closed()`.
 - Migration `0045` is reversible while no comment or note must be kept: `DROP TABLE app.comment_mention, app.comment_revision, app.comment, app.private_note`.
 - Migration `0003` is reversible: recreate the old index definitions, drop `file_object_bucket_chk` / `file_object_scan_status_chk`, re-grant `USAGE ON SCHEMA auth` to `app_rw`; the `app_setting` row stays (the seed no longer creates it).
