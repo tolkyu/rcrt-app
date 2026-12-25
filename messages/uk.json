@@ -168,7 +168,8 @@
         "CONFIRM_TIME": "Підтвердьте новий час",
         "REVIEW_TIME": "Перегляньте час співбесіди",
         "REPEAT_RESCHEDULE": "Тімлід повторно переносить співбесіду",
-        "RESULT_RECORDED": "Зафіксовано за вас"
+        "RESULT_RECORDED": "Зафіксовано за вас",
+        "MENTION": "Вас згадали в коментарі"
       },
       "silentNamed": "Тімлід {name} не відповів",
       "recorded": "{outcome, select, ACCEPTED {Прийнято} other {Відхилено}} · {actor}",
@@ -2363,7 +2364,8 @@
         "all": "Усі",
         "stages": "Етапи",
         "fields": "Поля",
-        "files": "Файли"
+        "files": "Файли",
+        "comments": "Коментарі"
       },
       "empty": "Подій ще немає.",
       "filteredEmpty": "Подій за цим фільтром немає.",
@@ -2456,6 +2458,7 @@
         "photoSet": "Оновлено фото кандидата",
         "photoRemoved": "Видалено фото кандидата",
         "ownerReassigned": "Змінено відповідального за кандидатуру",
+        "commentAdded": "Додано коментар",
         "vacancyMoved": "Переведено з вакансії {from} на вакансію {to}",
         "vacancyMovedFrom": "Переведено з вакансії {from}",
         "vacancyMovedTo": "Переведено на вакансію {to}",

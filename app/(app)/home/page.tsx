@@ -31,7 +31,7 @@ export default async function HomePage() {
   ]);
   if (!hasAnyGrant(ctx.auth, 'application.read')) notFound();
   const queryClient = getQueryClient();
-  const showTasks = hasTaskScopes(ctx.auth);
+  const hasRoleTasks = hasTaskScopes(ctx.auth);
   const [decisionMessages] = await Promise.all([
     canDecideTasks(ctx.auth)
       ? getMessages().then(teamLeadHomeMessages)
@@ -40,13 +40,16 @@ export default async function HomePage() {
       queryKey: dashboardKpiQuery().queryKey,
       queryFn: () => getDashboardKpi(ctx),
     }),
-    showTasks
-      ? queryClient.prefetchQuery({
-          queryKey: myTasksQuery().queryKey,
-          queryFn: () => listMyTasks(ctx),
-        })
-      : undefined,
+    queryClient.prefetchQuery({
+      queryKey: myTasksQuery().queryKey,
+      queryFn: () => listMyTasks(ctx),
+    }),
   ]);
+  const loaded = queryClient.getQueryState(myTasksQuery().queryKey);
+  const showTasks =
+    hasRoleTasks ||
+    loaded?.status === 'error' ||
+    (loaded?.data?.items.length ?? 0) > 0;
   const tasks = <MyTasks />;
   return (
     <>

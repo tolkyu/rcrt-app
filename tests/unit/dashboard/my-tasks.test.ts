@@ -173,6 +173,19 @@ describe('My tasks block [STORY-UI-01-3, D196]', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
+  it('links a mention to the comments of its application, without date, text or buttons [CAND-04, D233]', async () => {
+    serve([{ ...base(1), kind: 'MENTION' }]);
+    show();
+    const [row] = await screen.findAllByRole('listitem');
+    expect(row!.textContent).toBe(
+      `${t.kind.MENTION}Кандидат 1 · Медіабаєр — Facebook`,
+    );
+    expect(screen.getByRole('link').getAttribute('href')).toBe(
+      '/candidates/11111111-0000-4000-8000-000000000001?app=00000000-0000-4000-8000-000000000001&tab=comments',
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('shows the time, the missed side and the overdue mark on the interview rows [UI-01]', async () => {
     serve([
       { ...base(1), kind: 'SCHEDULE_INTERVIEW' },

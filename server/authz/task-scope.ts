@@ -1,10 +1,11 @@
-import type { SQL } from 'drizzle-orm';
+import { and, type SQL } from 'drizzle-orm';
 import {
   applicationReadWhere,
   applicationWriteWhere,
   candidateRowReadWhere,
   type ApplicationWritePermission,
 } from './candidate-scope';
+import { commentScopes } from './comment-scope';
 import type { AuthContext } from './context';
 import type { PermissionCode } from './permissions';
 import type { ScopeKind } from './types';
@@ -22,6 +23,7 @@ export interface ApplicationTaskScopes {
   readonly oversee: SQL | null;
   readonly route: SQL | null;
   readonly routeForAny: SQL | null;
+  readonly mention: SQL;
 }
 
 function onlyScopes(
@@ -46,6 +48,7 @@ const armWhere = (
 };
 
 export function applicationTaskScopes(ctx: AuthContext): ApplicationTaskScopes {
+  const comments = commentScopes(ctx);
   return {
     read: applicationReadWhere(ctx),
     candidate: candidateRowReadWhere(ctx),
@@ -67,5 +70,6 @@ export function applicationTaskScopes(ctx: AuthContext): ApplicationTaskScopes {
     oversee: armWhere(ctx, 'application.interview.manage', ['VERTICAL']),
     route: armWhere(ctx, 'application.route', ['OWN', 'VERTICAL', 'GLOBAL']),
     routeForAny: armWhere(ctx, 'application.route', ['VERTICAL', 'GLOBAL']),
+    mention: and(comments.comment, comments.mention)!,
   };
 }

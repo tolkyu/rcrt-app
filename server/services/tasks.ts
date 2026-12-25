@@ -60,6 +60,7 @@ export function toTaskItem(row: TaskRow): TaskItem {
       };
     case 'START_SCREENING':
     case 'CHOOSE_NEXT_TL':
+    case 'MENTION':
       return { ...base, at: requiredAt(row), kind: row.kind };
     case 'HAND_OVER':
       return {

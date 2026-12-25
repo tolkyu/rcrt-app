@@ -6,7 +6,20 @@
 - Edit save is optimistic as the screen spec says: the editor closes, the row shows the new text, and the editor returns with the draft on failure. While a draft is unsaved, other comment editors are disabled.
 - Two new strings outside D236/D237: the list name «Згадати колегу» and «Є незбережені зміни» (existing wording).
 - Screenshots 381-385 in `screenshots/phase-3/`; 382 (refused mention), 383 and 384 use stubbed server answers, 385 adds one stubbed own comment to the real closed application.
-- Not built: history row (H1), task and the `tab=comments` deep link (T1). Newman not run.
+
+## Task «Вас згадали» and the comments link T1 - 2026-12-26
+
+- CAND-04, UI-01, D225, D233, D235: a mention gives the task «Вас згадали в коментарі» to the end of Kyiv day 3, one row per application, without comment text. It goes when the mention is removed, the comment is deleted or access is lost. A cut Team Lead gets no task for a mention added after the close. No migration.
+- The task opens `?app={id}&tab=comments`: phone tab «Коментарі», focus on the heading, newest comment in view. Input before the thread loads cancels the focus and the scroll.
+- HR and Head HR see «Мої задачі» on «Головна» only while they have a task. A live update does not add the block without a page load.
+- Plan: `comment_mention_user_idx`, then `comment_pkey`; 1.4 ms on demo data, 8-13 ms for the whole tasks query on the performance seed. Card bundle 182.38 kB (limit 185 kB), home 157.26 kB (limit 180 kB). Screenshot 390. Newman not run.
+- A removal after the close does not remove the task of a cut Team Lead: the task uses the same mention rule as the comments.
+
+## History row and filter H1 - 2026-12-25
+
+- CAND-04, HIST-01, D232, D235: an added comment shows in the candidate history as «Додано коментар» (who and when, no text). Edit and delete add no row. New filter «Коментарі» in the API and the screen. Card bundle 182.34 kB (limit 185 kB).
+- A Team Lead of a closed application does not get rows of comments added by others after the close, also across pages. A row stays after its comment is deleted.
+- The filter wraps to two rows at 320 px; the lazy-load skeleton there is one row. Screenshot 389. Newman not run.
 
 ## Comments and notes screens V1 + V3 - 2026-12-25
 

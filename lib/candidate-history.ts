@@ -1,5 +1,11 @@
 export const CANDIDATE_HISTORY_PAGE_SIZE = 30;
-export const HISTORY_FILTERS = ['all', 'stages', 'fields', 'files'] as const;
+export const HISTORY_FILTERS = [
+  'all',
+  'stages',
+  'fields',
+  'files',
+  'comments',
+] as const;
 export type HistoryFilter = (typeof HISTORY_FILTERS)[number];
 
 const STAGE_TYPES = [
@@ -40,7 +46,9 @@ const FILE_TYPES = [
   'candidate.file_uploaded',
   'candidate.file_removed',
 ] as const;
+const COMMENT_TYPES = ['comment.added'] as const;
 export const BARE_HISTORY_TYPES = [
+  ...COMMENT_TYPES,
   'candidate.created',
   'candidate.merged',
   'candidate.vertical_transferred',
@@ -59,6 +67,7 @@ export const HISTORY_EVENT_TYPES = [
   ...STAGE_TYPES,
   ...FIELD_TYPES,
   ...FILE_TYPES,
+  ...COMMENT_TYPES,
   'candidate.created',
   'candidate.merged',
   'candidate.vertical_transferred',
@@ -72,6 +81,7 @@ const BY_FILTER: Record<HistoryFilter, readonly HistoryEventType[]> = {
   stages: STAGE_TYPES,
   fields: FIELD_TYPES,
   files: FILE_TYPES,
+  comments: COMMENT_TYPES,
 };
 
 export function historyTypes(

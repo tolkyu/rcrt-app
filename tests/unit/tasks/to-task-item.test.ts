@@ -46,6 +46,7 @@ describe('toTaskItem [UI-01]', () => {
     ],
     [{ kind: 'START_SCREENING' }, { kind: 'START_SCREENING' }],
     [{ kind: 'CHOOSE_NEXT_TL' }, { kind: 'CHOOSE_NEXT_TL' }],
+    [{ kind: 'MENTION' }, { kind: 'MENTION' }],
     [
       { kind: 'HAND_OVER', meet_missing: false },
       { kind: 'HAND_OVER', meetMissing: false },

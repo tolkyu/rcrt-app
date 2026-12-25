@@ -61,6 +61,7 @@ import {
   type CandidateActionOpening,
 } from './candidate-action-opening';
 import { focusTargetAfterClose } from './candidate-card-action-focus';
+import { useArrivalInput } from './use-arrival-input';
 import { useCandidateCardAccess } from './use-candidate-card-access';
 
 const loadPipelinePanel = () => import('./candidate-pipeline-panel');
@@ -139,6 +140,7 @@ function CandidateCardBody({
   candidateId,
   grants,
   requestedApplication,
+  openComments = false,
   onApplicationChange,
   onDeleted,
   onMerged,
@@ -208,7 +210,7 @@ function CandidateCardBody({
     delete: setDeleting,
   };
   const [filter, setFilter] = useState<HistoryFilter>('all');
-  const [tab, setTab] = useState<CardTab>('info');
+  const [tab, setTab] = useState<CardTab>(openComments ? 'comments' : 'info');
   const [chosen, setChosen] = useState<string | null>(null);
   const [kept, setKept] = useState<CandidateCard | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -276,10 +278,16 @@ function CandidateCardBody({
     () => data?.applications.slice(0, MAX_SELECTABLE_APPLICATIONS) ?? [],
     [data],
   );
-  const requestedIdentity = JSON.stringify(requestedApplication);
+  const requestedIdentity = JSON.stringify([
+    requestedApplication,
+    openComments,
+  ]);
+  const arrivalId = openComments ? requestedIdentity : null;
+  const arrivalHandled = useArrivalInput(arrivalId);
   const [previousRequest, setPreviousRequest] = useState(requestedIdentity);
   if (previousRequest !== requestedIdentity) {
     setPreviousRequest(requestedIdentity);
+    if (openComments) setTab('comments');
     if (chosen !== null) setChosen(null);
     if (closing !== null) setClosing(null);
     if (pipelining !== null) setPipelining(null);
@@ -730,6 +738,7 @@ function CandidateCardBody({
                 (grant) => grant.permission === 'comment.create',
               )}
               access={access}
+              arrival={{ id: arrivalId, handled: arrivalHandled }}
             />
           </Suspense>
         </LoadBoundary>
@@ -776,6 +785,7 @@ export interface CandidateCardViewProps {
   candidateId: string;
   grants: Me['grants'];
   requestedApplication?: string | readonly string[] | null;
+  openComments?: boolean;
   onApplicationChange?: (applicationId: string) => void;
   onDeleted: () => void;
   onMerged: (survivorId: string) => void;

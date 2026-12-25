@@ -27,6 +27,7 @@ import {
   findVisibleCandidateOrThrow,
   seesCandidatePool,
 } from '../authz/candidate-scope';
+import { commentScopes } from '../authz/comment-scope';
 import { STAGES } from '../authz/types';
 import { addsApplicationsIn, vacancyReadWhere } from '../authz/vacancy-scope';
 import { rateLimitSecret } from '../config/runtime';
@@ -377,6 +378,7 @@ function presentEvent(
     case 'application.reactivated':
     case 'interview.reschedule_requested':
     case 'interview.reschedule_escalated':
+    case 'comment.added':
       return { ...base, type };
     default: {
       const unreachable: never = type;
@@ -408,7 +410,11 @@ export async function getCandidateHistory(
     throw new ValidationError([{ path: 'query.cursor', code: 'custom' }]);
   const types = historyTypes(filter, seesCandidatePool(ctx.auth, visible));
   const rows = await candidateEventsQuery(ctx.db, {
-    scope: candidateEventReadWhere(ctx.auth, visible),
+    scope: candidateEventReadWhere(
+      ctx.auth,
+      visible,
+      commentScopes(ctx.auth).event,
+    ),
     types,
     vacancyReadable: vacancyReadWhere(ctx.auth),
     declineReasonReadable: declineReasonReadWhere(ctx.auth),

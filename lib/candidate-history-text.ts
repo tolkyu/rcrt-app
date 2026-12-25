@@ -201,6 +201,8 @@ export function describeHistoryEvent(
       return t('history.events.photoRemoved');
     case 'application.owner_reassigned':
       return t('history.events.ownerReassigned');
+    case 'comment.added':
+      return t('history.events.commentAdded');
     default: {
       const unreachable: never = event;
       return unknownHistoryEvent(unreachable, t);

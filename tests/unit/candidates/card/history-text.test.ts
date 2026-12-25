@@ -44,6 +44,7 @@ const sentences = [
   ['candidate.photo_set', 'Оновлено фото кандидата'],
   ['candidate.photo_removed', 'Видалено фото кандидата'],
   ['application.owner_reassigned', 'Змінено відповідального за кандидатуру'],
+  ['comment.added', 'Додано коментар'],
   ['interview.scheduled', 'Заплановано співбесіду'],
   ['interview.completed', 'Співбесіду проведено'],
   ['application.tl_accepted', 'Тімлід прийняв кандидата'],

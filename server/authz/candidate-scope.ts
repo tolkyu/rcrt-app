@@ -603,6 +603,7 @@ export function declineReasonReadWhere(ctx: AuthContext): SQL {
 export function candidateEventReadWhere(
   ctx: AuthContext,
   visible: VisibleCandidate,
+  commentEventWhere: SQL,
 ): SQL {
   return and(
     inArray(entityEvent.candidateId, [...visible.timelineIds]),
@@ -634,11 +635,15 @@ export function candidateEventReadWhere(
         isNull(entityEvent.applicationId),
         notLike(entityEvent.type, 'application.%'),
         notLike(entityEvent.type, 'interview.%'),
+        notLike(entityEvent.type, 'comment.%'),
         seesAllVerticals(ctx)
           ? undefined
           : eq(entityEvent.verticalId, visible.verticalId),
       ),
-      sql`exists (select 1 from ${application} where ${application.id} = ${entityEvent.applicationId} and ${applicationReadWhere(ctx)})`,
+      sql`exists (select 1 from ${application} where ${application.id} = ${entityEvent.applicationId} and ${applicationReadWhere(ctx)} and ${or(
+        ne(entityEvent.type, 'comment.added'),
+        commentEventWhere,
+      )})`,
     ),
   )!;
 }

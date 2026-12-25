@@ -2687,6 +2687,18 @@ const groups3 = [
     ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
   },
   {
+    screen: 'Коментарі в історії кандидата',
+    role: 'Керівник рекрутингу',
+    roles: ['Керівник рекрутингу'],
+    states: [
+      {
+        file: '389-head-recruiter-history-comments',
+        dir: 'phase-3',
+        heading: 'Фільтр «Коментарі»',
+      },
+    ],
+  },
+  {
     screen: 'Коментарі на телефоні тімліда',
     role: 'Тімлід',
     roles: ['Тімлід'],
@@ -2697,6 +2709,18 @@ const groups3 = [
         dir: 'phase-3',
         heading: 'Помилка завантаження нотаток (телефон рекрутера)',
         variants: ['mobile-light', 'mobile-dark'],
+      },
+    ],
+  },
+  {
+    screen: 'Задача «Вас згадали» на «Головній»',
+    role: 'Тімлід',
+    roles: ['Тімлід'],
+    states: [
+      {
+        file: '390-team-lead-home-tasks-mention',
+        dir: 'phase-3',
+        heading: 'Згадка в коментарі',
       },
     ],
   },
