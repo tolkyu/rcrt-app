@@ -58,6 +58,7 @@ export async function findHandoverRefs(
       verticalId: application.verticalId,
       positionId: application.positionId,
       ownerId: application.ownerId,
+      stage: application.stage,
     })
     .from(application)
     .where(and(eq(application.id, applicationId), scope ?? undefined))

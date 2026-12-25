@@ -617,6 +617,10 @@ export function candidateEventReadWhere(
       eventApplicationBeyondSubmitted(ctx),
     ),
     or(
+      ne(entityEvent.type, 'application.reactivated'),
+      sql`${entityEvent.payload}->>'side' = 'TO'`,
+    ),
+    or(
       ne(entityEvent.type, 'candidate.merged'),
       eq(entityEvent.candidateId, visible.id),
     ),

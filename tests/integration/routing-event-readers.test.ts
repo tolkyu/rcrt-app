@@ -110,7 +110,7 @@ describe('readers accept the routing events [ROUTE-02, ROUTE-03, ADR-026 §5, §
         listed
           .map((item) => item.type)
           .filter((type) => /rout|carr|react|override/.test(type));
-      expect(routingTypes(history.items)).toEqual([]);
+      expect(routingTypes(history.items)).toEqual(['application.reactivated']);
       expect(routingTypes(vacancyHistory.items)).toEqual([
         'vacancy.priority_override_changed',
       ]);

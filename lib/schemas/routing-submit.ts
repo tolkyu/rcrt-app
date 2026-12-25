@@ -4,7 +4,14 @@ import { acknowledgedWarnings } from './application';
 import { uuid } from './uuid';
 
 export const routingPreviewQuerySchema = z
-  .object({ candidateId: uuid, positionId: uuid })
+  .object({
+    candidateId: uuid,
+    positionId: uuid,
+    sourceApplicationId: uuid.optional().meta({
+      description:
+        'The closed application being returned to work; its vacancy is never chosen',
+    }),
+  })
   .strict();
 export type RoutingPreviewQuery = z.output<typeof routingPreviewQuerySchema>;
 

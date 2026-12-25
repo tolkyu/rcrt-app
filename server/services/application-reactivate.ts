@@ -10,7 +10,6 @@ import { writeAudit } from '../audit';
 import { hasAnyGrant, requirePermission } from '../authz/can';
 import {
   applicationWriteWhere,
-  candidatePoolVisibleWhere,
   candidateReadWhere,
 } from '../authz/candidate-scope';
 import type { AuthContext } from '../authz/context';
@@ -39,6 +38,7 @@ import {
   findAddTarget,
   findApplicationCreatedBy,
   findCandidateParties,
+  findReadableCandidateVertical,
   lockReadableCandidate,
   touchCandidateActivity,
 } from '../repositories/application';
@@ -71,8 +71,16 @@ const sourceScope = (auth: AuthContext) =>
     isNull(application.deletedAt),
   )!;
 
-const candidateScope = (auth: AuthContext) =>
-  and(candidateReadWhere(auth), candidatePoolVisibleWhere(auth))!;
+export async function findReturnSource(
+  db: DbExecutor,
+  auth: AuthContext,
+  sourceId: string,
+) {
+  if (!hasAnyGrant(auth, 'application.reactivate')) throw new NotFoundError();
+  const refs = await findHandoverRefs(db, sourceId, sourceScope(auth));
+  if (!refs) throw new NotFoundError();
+  return refs;
+}
 
 async function peek(
   tx: DbExecutor,
@@ -80,8 +88,7 @@ async function peek(
   sourceId: string,
   body: ReactivateApplicationInput,
 ) {
-  const refs = await findHandoverRefs(tx, sourceId, sourceScope(auth));
-  if (!refs) throw new NotFoundError();
+  const refs = await findReturnSource(tx, auth, sourceId);
   const parties = await findCandidateParties(tx, refs.candidateId);
   if (!parties) throw new NotFoundError();
   const target =
@@ -91,9 +98,15 @@ async function peek(
   if ('vacancyId' in body && !target) throw new NotFoundError();
   const positionId =
     'positionId' in body ? body.positionId : target?.positionId;
-  const group = positionId
-    ? { positionId, verticalId: target?.verticalId ?? refs.verticalId }
-    : null;
+  const verticalId =
+    target?.verticalId ??
+    (await findReadableCandidateVertical(
+      tx,
+      candidateReadWhere(auth),
+      refs.candidateId,
+    ));
+  if (!verticalId) throw new NotFoundError();
+  const group = positionId ? { positionId, verticalId } : null;
   const teamLeads = new Set(group ? await listGroupTeamLeadIds(tx, group) : []);
   if (target?.teamLeadId) teamLeads.add(target.teamLeadId);
   return { refs, parties, target, group, teamLeads };
@@ -152,7 +165,7 @@ export async function reactivateApplication(
     ]);
     const candidateRow = await lockReadableCandidate(
       tx,
-      candidateScope(authors.auth),
+      candidateReadWhere(authors.auth),
       refs.candidateId,
     );
     if (!candidateRow) throw new NotFoundError();
@@ -160,6 +173,8 @@ export async function reactivateApplication(
       candidateRow.sourcerId !== parties.sourcerId ||
       candidateRow.ownerId !== parties.ownerId
     )
+      throw new ConflictError('STALE_STATE');
+    if ('positionId' in body && candidateRow.verticalId !== group?.verticalId)
       throw new ConflictError('STALE_STATE');
     if ('positionId' in body)
       await assertPositionUsable(
@@ -226,7 +241,7 @@ export async function reactivateApplication(
           : 'VALIDATION_FAILED',
       );
 
-    const destination =
+    const { history, ...destination } =
       'vacancyId' in body
         ? await vacancyDestination(
             tx,
@@ -245,6 +260,7 @@ export async function reactivateApplication(
       verticalId: destination.verticalId,
       teamLeadId: destination.teamLeadId,
       acknowledged: body.acknowledged ?? [],
+      history,
     });
 
     const transition = transitionFor('ADD_TO_VACANCY', null);
@@ -329,6 +345,7 @@ async function vacancyDestination(
     positionId: row.positionId,
     teamLeadId: row.teamLeadId,
     sourceType: 'DIRECT' as const,
+    history: undefined,
   };
 }
 
@@ -359,7 +376,7 @@ async function positionDestination(
       'ACTIVE_APPLICATION_IN_GROUP',
       existing.vacancyId,
     );
-  const { choice } = await chooseVacancy(
+  const { choice, history } = await chooseVacancy(
     tx,
     ctx.clock,
     {
@@ -378,5 +395,6 @@ async function positionDestination(
     positionId: choice.positionId,
     teamLeadId: choice.teamLeadId,
     sourceType: 'POSITION' as const,
+    history,
   };
 }

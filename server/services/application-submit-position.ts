@@ -20,6 +20,7 @@ import { stageOrdinal, type VerticalId } from '../authz/types';
 import { addsApplicationsIn } from '../authz/vacancy-scope';
 import type { RequestContext } from '../context/request-context';
 import { chooseApplicationOwner } from '../domain/pipeline/add-to-vacancy';
+import { canReactivateFrom } from '../domain/pipeline/reactivate';
 import { transitionFor } from '../domain/pipeline/transitions';
 import type { DbExecutor } from '../db';
 import {
@@ -43,6 +44,7 @@ import {
 } from '../repositories/application-routing';
 import { requestHash } from '../security/idempotency';
 import { refusalError } from './application-create';
+import { findReturnSource } from './application-reactivate';
 import { assertPositionUsable } from './position';
 import { choiceView, chooseVacancy } from './shared/choose-vacancy';
 import { consumeCandidateWriteLimit } from './shared/candidate-write';
@@ -89,19 +91,31 @@ export async function previewRouting(
   query: RoutingPreviewQuery,
 ): Promise<RoutingPreview> {
   requireSubmitter(ctx.auth);
-  const { candidateId, positionId } = query;
+  const { candidateId, positionId, sourceApplicationId } = query;
   const verticalId = await findReadableCandidateVertical(
     ctx.db,
-    candidateScope(ctx.auth),
+    sourceApplicationId
+      ? candidateReadWhere(ctx.auth)
+      : candidateScope(ctx.auth),
     candidateId,
   );
   if (!verticalId) throw new NotFoundError();
   assertCreatesIn(ctx.auth, verticalId);
   await assertPositionUsable(ctx, ctx.db, positionId, verticalId);
+  const source = sourceApplicationId
+    ? await findReturnSource(ctx.db, ctx.auth, sourceApplicationId)
+    : null;
+  if (source) {
+    if (source.candidateId !== candidateId) throw new NotFoundError();
+    if (!canReactivateFrom(source.stage))
+      throw new InvalidTransitionError('INVALID_TRANSITION');
+    if (source.positionId && source.positionId !== positionId)
+      await assertGroupFree(ctx.db, ctx.auth, candidateId, source.positionId);
+  }
   await assertGroupFree(ctx.db, ctx.auth, candidateId, positionId);
   const { choice, history } = await chooseVacancy(ctx.db, ctx.clock, {
     candidateId,
-    vacancyId: null,
+    vacancyId: source?.vacancyId ?? null,
     verticalId,
     positionId,
   });
