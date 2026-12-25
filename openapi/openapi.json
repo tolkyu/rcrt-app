@@ -7008,7 +7008,7 @@
       },
       "post": {
         "operationId": "createComment",
-        "summary": "Add a comment of 1 to 2000 characters to an application the caller can read, a closed one included (CAND-04, D178). `mentionIds` must be empty until mentions are available: 400 `body.mentionIds` `not_reader`, or `too_many` above 10. 404 for Finance and for an application the caller cannot read; 409 `STALE_STATE`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` after 30 candidate writes per user per minute. An idempotent replay answers with the stored comment",
+        "summary": "Add a comment of 1 to 2000 characters to an application the caller can read, a closed one included (CAND-04, D178). `mentionIds` names at most 10 people from `/mentionable`, checked again on the server: 400 `body.mentionIds` `not_reader` or `too_many`, and nothing is saved. 404 for Finance and for an application the caller cannot read; 409 `STALE_STATE`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` after 30 candidate writes per user per minute. An idempotent replay answers with the stored comment",
         "tags": ["Comments"],
         "parameters": [
           {
@@ -8073,6 +8073,108 @@
           },
           "429": {
             "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{applicationId}/mentionable": {
+      "get": {
+        "operationId": "listMentionable",
+        "summary": "People the caller can mention on this application (CAND-04, D231): active, activated users other than the caller who can read it. When the candidate is in another vertical only an Admin qualifies; on a closed application a user who reads it only as Team Lead does not. At most 10, the owner, Team Lead and sourcer first, then by name; `q` matches part of the name. No email, phone, cursor or total. 404 for Finance and for an application the caller cannot read",
+        "tags": ["Comments"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "maxLength": 100 },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "userId": { "type": "string", "format": "uuid" },
+                          "fullName": { "type": "string" },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "ADMIN",
+                              "HEAD_RECRUITER",
+                              "RECRUITER",
+                              "HEAD_HR",
+                              "HR",
+                              "TEAM_LEAD",
+                              "FINANCE"
+                            ]
+                          }
+                        },
+                        "required": ["userId", "fullName", "role"],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 10
+                    }
+                  },
+                  "required": ["items"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -15692,7 +15794,7 @@
     "/comments/{commentId}": {
       "patch": {
         "operationId": "updateComment",
-        "summary": "Change the text of the caller’s own comment (CAND-04, D228): the old text stays in a purgeable revision, an unchanged text writes nothing. `mentionIds` must be empty until mentions are available. 403 for another author, 404 for a comment the caller cannot see, 409 `STALE_STATE` for a stale version or a deleted comment; 429 `RATE_LIMITED`",
+        "summary": "Change the text of the caller’s own comment (CAND-04, D228): the old text stays in a purgeable revision, an unchanged text writes nothing. `mentionIds`, when sent with a changed text, is the full new set: kept mentions are not checked again, new ones must be readers (400 `body.mentionIds` `not_reader` or `too_many`), dropped ones are removed. 403 for another author, 404 for a comment the caller cannot see, 409 `STALE_STATE` for a stale version or a deleted comment; 429 `RATE_LIMITED`",
         "tags": ["Comments"],
         "parameters": [
           {
