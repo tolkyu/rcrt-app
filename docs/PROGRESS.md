@@ -1,5 +1,13 @@
 # PROGRESS
 
+## Comment mentions, edit and delete V2 - 2026-12-25
+
+- CAND-04, D225-D237: mention list on the first «@» (own chunk, at most 10 people), own comment edit, delete with confirmation, conflict and deleted-elsewhere states, D236 #1 placeholder restored. Card bundle 182.42 kB (limit 185 kB).
+- Edit save is optimistic as the screen spec says: the editor closes, the row shows the new text, and the editor returns with the draft on failure. While a draft is unsaved, other comment editors are disabled.
+- Two new strings outside D236/D237: the list name «Згадати колегу» and «Є незбережені зміни» (existing wording).
+- Screenshots 381-385 in `screenshots/phase-3/`; 382 (refused mention), 383 and 384 use stubbed server answers, 385 adds one stubbed own comment to the real closed application.
+- Not built: history row (H1), task and the `tab=comments` deep link (T1). Newman not run.
+
 ## Comments and notes screens V1 + V3 - 2026-12-25
 
 - CAND-04, CAND-07, D225-D237: the candidate card shows the comments of the selected application (list, older pages, composer, mention highlight, closed-application hint, phone tab «Коментарі») and the reader's own private notes (add, edit, delete, 50 limit). Card bundle 181.88 kB before, 182.34 kB after (limit 185 kB).
