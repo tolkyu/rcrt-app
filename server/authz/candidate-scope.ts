@@ -321,7 +321,8 @@ export type ApplicationWritePermission =
   | 'application.interview.reject'
   | 'application.reject.hr'
   | 'application.move_back.hr'
-  | 'application.reject.undo';
+  | 'application.reject.undo'
+  | 'comment.delete_any';
 
 export function applicationWriteWhere(
   ctx: AuthContext,
@@ -574,17 +575,21 @@ const beyondSubmittedScope = {
   SUBMITTED_TO_ME: () => sql`false`,
 } satisfies ScopeAdapter<'application'>;
 
+export function applicationBeyondSubmittedWhere(ctx: AuthContext): SQL {
+  return scopeWhere(ctx, 'application.read', beyondSubmittedScope);
+}
+
 export function interviewFeedbackReadWhere(ctx: AuthContext): SQL {
   return sql`coalesce(${or(
     sql`i.result_recorded_for = ${ctx.userId}`,
-    scopeWhere(ctx, 'application.read', beyondSubmittedScope),
+    applicationBeyondSubmittedWhere(ctx),
   )}, false)`;
 }
 
 const eventApplicationBeyondSubmitted = (ctx: AuthContext): SQL =>
   sql`exists (select 1 from ${application} where ${application.id} = ${entityEvent.applicationId} and ${and(
     isNull(application.deletedAt),
-    scopeWhere(ctx, 'application.read', beyondSubmittedScope),
+    applicationBeyondSubmittedWhere(ctx),
   )})`;
 
 export function declineReasonReadWhere(ctx: AuthContext): SQL {

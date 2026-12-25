@@ -58,24 +58,25 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 
 ### 2.2 Candidates & files
 
-| Permission                                                                                                  | ADM | HREC       | REC    | HHR          | HR  | TL  | FIN | PRD                                                                      |
-| ----------------------------------------------------------------------------------------------------------- | --- | ---------- | ------ | ------------ | --- | --- | --- | ------------------------------------------------------------------------ |
-| `candidate.read`                                                                                            | G   | V ³        | own    | V≥P          | V≥P | sub | —   | §2.3, CAND-06                                                            |
-| `candidate.contacts.read` (email, phone, Telegram ⁸)                                                        | G   | V          | own    | V≥P          | V≥P | —   | —   | Q-17                                                                     |
-| `candidate.transfer_vertical`                                                                               | G   | V (source) | —      | V≥P (source) | —   | —   | —   | CAND-06, D50, D144 ⁹                                                     |
-| `candidate.create`                                                                                          | G   | V          | V      | —            | —   | —   | —   | §2.3                                                                     |
-| `candidate.update` (profile fields, photo ¹⁰)                                                               | G   | V          | own    | —            | —   | —   | —   | CAND-01, Q-122, D159 ¹¹                                                  |
-| `candidate.bonus_flags.set` (set former-employee flag CAND-05, `referrer_user_id` / self-referral BONUS-05) | G   | V          | own ¹¹ | —            | —   | —   | —   | D66 ⁶                                                                    |
-| `candidate.bonus_flags.clear` (clear any of those flags; reason mandatory, audited)                         | G ⁷ | —          | —      | —            | —   | —   | —   | D66 ⁶                                                                    |
-| `candidate.file.read` (CV, attachments)                                                                     | G   | V          | own    | V≥P          | V≥P | sub | —   | CAND-04                                                                  |
-| `candidate.file.upload`                                                                                     | G   | V          | own    | —            | —   | —   | —   | CAND-01                                                                  |
-| `candidate.file.remove_any` (remove an attachment someone else uploaded; the uploader removes their own)    | G   | V          | —      | —            | —   | —   | —   | CAND-01, D141                                                            |
-| `candidate.merge`                                                                                           | G   | V          | —      | —            | —   | —   | —   | CAND-02                                                                  |
-| `candidate.delete`                                                                                          | G   | V          | —      | —            | —   | —   | —   | §2.3, D65 (recruiters reject instead; the candidate goes to the archive) |
-| `archive.deleted.read`                                                                                      | G   | V          | —      | —            | —   | —   | —   | ARCH-01                                                                  |
-| `archive.restore`                                                                                           | G   | V          | —      | —            | —   | —   | —   | §2.3                                                                     |
-| `candidate.purge`                                                                                           | G   | —          | —      | —            | —   | —   | —   | ARCH-04/05                                                               |
-| `comment.create` (written and read by everyone who sees the application; @ offers only people with access)  | G   | V          | own    | V≥P          | V≥P | sub | —   | PIPE-08, D178                                                            |
+| Permission                                                                                                  | ADM | HREC       | REC    | HHR          | HR  | TL     | FIN | PRD                                                                      |
+| ----------------------------------------------------------------------------------------------------------- | --- | ---------- | ------ | ------------ | --- | ------ | --- | ------------------------------------------------------------------------ |
+| `candidate.read`                                                                                            | G   | V ³        | own    | V≥P          | V≥P | sub    | —   | §2.3, CAND-06                                                            |
+| `candidate.contacts.read` (email, phone, Telegram ⁸)                                                        | G   | V          | own    | V≥P          | V≥P | —      | —   | Q-17                                                                     |
+| `candidate.transfer_vertical`                                                                               | G   | V (source) | —      | V≥P (source) | —   | —      | —   | CAND-06, D50, D144 ⁹                                                     |
+| `candidate.create`                                                                                          | G   | V          | V      | —            | —   | —      | —   | §2.3                                                                     |
+| `candidate.update` (profile fields, photo ¹⁰)                                                               | G   | V          | own    | —            | —   | —      | —   | CAND-01, Q-122, D159 ¹¹                                                  |
+| `candidate.bonus_flags.set` (set former-employee flag CAND-05, `referrer_user_id` / self-referral BONUS-05) | G   | V          | own ¹¹ | —            | —   | —      | —   | D66 ⁶                                                                    |
+| `candidate.bonus_flags.clear` (clear any of those flags; reason mandatory, audited)                         | G ⁷ | —          | —      | —            | —   | —      | —   | D66 ⁶                                                                    |
+| `candidate.file.read` (CV, attachments)                                                                     | G   | V          | own    | V≥P          | V≥P | sub    | —   | CAND-04                                                                  |
+| `candidate.file.upload`                                                                                     | G   | V          | own    | —            | —   | —      | —   | CAND-01                                                                  |
+| `candidate.file.remove_any` (remove an attachment someone else uploaded; the uploader removes their own)    | G   | V          | —      | —            | —   | —      | —   | CAND-01, D141                                                            |
+| `candidate.merge`                                                                                           | G   | V          | —      | —            | —   | —      | —   | CAND-02                                                                  |
+| `candidate.delete`                                                                                          | G   | V          | —      | —            | —   | —      | —   | §2.3, D65 (recruiters reject instead; the candidate goes to the archive) |
+| `archive.deleted.read`                                                                                      | G   | V          | —      | —            | —   | —      | —   | ARCH-01                                                                  |
+| `archive.restore`                                                                                           | G   | V          | —      | —            | —   | —      | —   | §2.3                                                                     |
+| `candidate.purge`                                                                                           | G   | —          | —      | —            | —   | —      | —   | ARCH-04/05                                                               |
+| `comment.create` (per application; the check is `application.read`; @ offers only readers)                  | G   | V          | own    | V≥P          | V≥P | sub ¹⁴ | —   | PIPE-08, D178, D226, D231, D235                                          |
+| `comment.delete_any` (delete another user's comment; the author deletes his own; ADR-027)                   | G   | V          | —      | —            | —   | —      | —   | D228                                                                     |
 
 ³ CAND-06: a candidate belongs to exactly one vertical (`candidate.vertical_id`), and all of its applications are in that vertical. Candidate in vertical = `candidate.vertical_id ∈ V`.
 ⁸ D20/D48 (owner): contact fields = email, phone, Telegram only. TL never receives them — not in any DTO, search match (ADR-021 §Search) or history entry; LinkedIn/portfolio URLs and CV files are shown to TL as is. HR/HHR receive contacts from Polygraph on.
@@ -87,6 +88,8 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 ¹² Phase 3 (D178, D179, D181): «on behalf» is a flag derived from the data — the actor is not the application's Team Lead (`application.team_lead_id`) — never from the role, and is written to the event and the card. `application.tl_decision` stays Team Lead (+ Admin) only; Recruiter and Head Recruiter use the separate `.on_behalf` code, so each rule has its own allowed and denied test. Undo of a close: the 7-day path needs `application.reject.undo` (Head Recruiter of the vertical or Admin); the 5-second path needs no extra code — it is open to the person who closed the application and still holds the code that allowed the close (`tl_decision` or `tl_decision.on_behalf`), within the grace after the 5-second window. Both paths are void only once a successor application exists (`routed = true`, 3.3); a written hand-over notification alone does not block them and is revoked by the undo.
 
 ¹³ Screening notes and the Team Lead summary (D178): readable by Admin, Head Recruiter, the owner/sourcer Recruiter, the application's Team Lead, and Head HR and HR for applications they can read, that is from Polygraph (D194). Rejection and decline comments are not shown in timelines (Phase 2 rule, ADR-021); the decline reason code is shown to Admin, Head Recruiter, owner/sourcer and the declining Team Lead, never to the next Team Lead (D188).
+
+¹⁴ D235: A Team Lead of a closed application (refused, withdrawn or probation failed) sees only the comments written up to the close, in the text they had then, and his own; so he does not learn that the candidate was passed on (D225). Private notes (CAND-07) have no permission code: the author alone, on a card he can open; no Admin exception (D192).
 
 ### 2.3 Applications & pipeline (actions map 1:1 to `docs/pipeline-state-machine.md`)
 
@@ -314,6 +317,7 @@ export type PermissionCode =
   | 'archive.deleted.read'
   | 'archive.restore'
   | 'comment.create'
+  | 'comment.delete_any'
   | 'application.read'
   | 'application.create'
   | 'application.reactivate'

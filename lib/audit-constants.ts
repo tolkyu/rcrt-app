@@ -62,6 +62,12 @@ export const AUDIT_ACTION_GROUPS = {
     'application.reschedule_answered',
     'application.no_show',
   ],
+  comments: ['comment.added', 'comment.edited', 'comment.deleted'],
+  privateNotes: [
+    'private_note.added',
+    'private_note.edited',
+    'private_note.deleted',
+  ],
 } as const;
 export type AuditActionGroup = keyof typeof AUDIT_ACTION_GROUPS;
 export const AUDIT_ENTITY_TYPES = ['user', 'vertical', 'position'] as const;

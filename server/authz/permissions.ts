@@ -70,7 +70,8 @@ export const PERMISSIONS = {
   'candidate.purge': write(['candidate'], [G], MFA),
   'archive.deleted.read': read(['vacancy', 'candidate'], [G, V]),
   'archive.restore': write(['vacancy', 'candidate'], [G, V]),
-  'comment.create': write(['candidate'], [G, V, O, VP, S]),
+  'comment.create': write(['application'], [G, V, O, VP, S]),
+  'comment.delete_any': write(['application'], [G, V]),
 
   'application.read': read(['application'], [G, V, O, VP, S]),
   'application.create': write(['vacancy'], [G, V]),

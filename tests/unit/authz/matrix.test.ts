@@ -48,9 +48,8 @@ function baseRead(permission: PermissionCode): PermissionCode {
   if (permission.startsWith('bonus.')) return 'bonus.read';
   if (permission === 'position.manage') return 'position.read';
   if (permission.startsWith('vacancy.')) return 'vacancy.read';
-  if (permission.startsWith('candidate.') || permission === 'comment.create')
-    return 'candidate.read';
-  if (/^(application|polygraph|offer|probation)\./.test(permission))
+  if (permission.startsWith('candidate.')) return 'candidate.read';
+  if (/^(application|comment|polygraph|offer|probation)\./.test(permission))
     return 'application.read';
   return permission;
 }

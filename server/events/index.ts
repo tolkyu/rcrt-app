@@ -303,6 +303,9 @@ export const EVENT_PAYLOADS = {
   'position.deactivated': empty,
   'position.reactivated': empty,
   ...PIPELINE_EVENT_PAYLOADS,
+  'comment.added': z.object({ commentId: id, ...addressed }).strict(),
+  'comment.edited': z.object({ commentId: id, ...addressed }).strict(),
+  'comment.deleted': z.object({ commentId: id }).strict(),
   'settings.updated': z
     .object({
       changes: z

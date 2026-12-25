@@ -125,7 +125,10 @@ erDiagram
     vacancy ||--o{ application : "receives"
     application |o--o{ application : "routed / reactivated from"
     rejection_reason |o--o{ application : "closed reason"
-    candidate ||--o{ comment : "has"
+    application ||--o{ comment : "has"
+    comment ||--|{ comment_revision : "text"
+    candidate ||--o{ private_note : "has"
+    app_user ||--o{ private_note : "writes"
     comment ||--o{ comment_mention : "mentions"
     app_user ||--o{ comment_mention : "mentioned"
     vacancy {
@@ -198,9 +201,20 @@ erDiagram
     }
     comment {
         uuid id PK
-        uuid candidate_id FK
         uuid application_id FK
         uuid author_id FK
+        int version
+    }
+    comment_revision {
+        uuid comment_id PK
+        int revision_no PK
+        text body "pii"
+    }
+    private_note {
+        uuid id PK
+        uuid candidate_id FK
+        uuid author_id FK
+        text body "pii"
     }
     comment_mention {
         uuid comment_id PK
@@ -467,7 +481,7 @@ erDiagram
 
 ---
 
-## 2. Tables (47)
+## 2. Tables (49)
 
 NN = NOT NULL. Defaults left blank = none.
 
@@ -577,7 +591,7 @@ NN = NOT NULL. Defaults left blank = none.
 
 - UQ `(user_id, screen, lower(name))`. Hard delete.
 
-### 2.2 Vacancies, candidates, applications (11)
+### 2.2 Vacancies, candidates, applications (13)
 
 #### `position`
 
@@ -770,20 +784,34 @@ NN = NOT NULL. Defaults left blank = none.
 - Write scope (ADR-021 B-5): Recruiter writes need `owner_id = me`; `sourcer_id` grants read only. T01 owner eligibility: ADR-021 decision 12 (D148).
 - Phase 2 (D138, D142, ADR-021): the full table ships in C1 (the seed holds later stages as stage + events only); Phase 2 writes are T01 and T23/T24 from `NEW` only. `rejection_reason` ships with it (8 system codes inserted by the migration).
 
-#### `comment`
+#### `comment` (migration 0045, ADR-027)
 
-| Column         | Type        | Null | Default           | Notes                            |
-| -------------- | ----------- | ---- | ----------------- | -------------------------------- |
-| id             | uuid        | NN   | gen_random_uuid() |                                  |
-| candidate_id   | uuid        | NN   |                   | FK (CAND-04)                     |
-| application_id | uuid        | null |                   | FK, optional context             |
-| author_id      | uuid        | NN   |                   | FK                               |
-| body_doc       | jsonb       | null |                   | rich text; null only after purge |
-| created_at     | timestamptz | NN   | now()             |                                  |
-| purged_at      | timestamptz | null |                   |                                  |
-| [sd]           |             |      |                   |                                  |
+| Column         | Type        | Null | Default           | Notes                                    |
+| -------------- | ----------- | ---- | ----------------- | ---------------------------------------- |
+| id             | uuid        | NN   | gen_random_uuid() |                                          |
+| application_id | uuid        | NN   |                   | FK; no `candidate_id`, merge follows it  |
+| author_id      | uuid        | NN   |                   | FK                                       |
+| created_at     | timestamptz | NN   |                   | set by the service after the locks       |
+| version        | integer     | NN   | 1                 | CHECK `> 0`                              |
+| deleted_at     | timestamptz | null |                   | soft delete; readers get a marker        |
+| deleted_by     | uuid        | null |                   | FK; CHECK set together with `deleted_at` |
 
-- CHECK `body_doc IS NOT NULL OR purged_at IS NOT NULL`. ⚠ OPEN: vacancy-level comments; editing comments.
+- Index `(application_id, created_at DESC, id DESC)`, not partial. No text column.
+- `app_rw`: `SELECT, INSERT`, `UPDATE (version, deleted_at, deleted_by)`.
+
+#### `comment_revision`
+
+| Column      | Type        | Null | Default | Notes                                       |
+| ----------- | ----------- | ---- | ------- | ------------------------------------------- |
+| comment_id  | uuid        | NN   |         | FK                                          |
+| revision_no | integer     | NN   |         | CHECK `> 0`; the current text is the latest |
+| body        | text        | null |         | pii; 1..2000 characters                     |
+| written_at  | timestamptz | NN   |         |                                             |
+| purged_at   | timestamptz | null |         |                                             |
+
+- PK `(comment_id, revision_no)`. CHECK `(body IS NULL) = (purged_at IS NOT NULL)`.
+- The only place of comment text: not in events, audit, logs or the change feed.
+- `app_rw`: `SELECT, INSERT`.
 
 #### `comment_mention`
 
@@ -791,9 +819,28 @@ NN = NOT NULL. Defaults left blank = none.
 | ---------- | ----------- | ---- | ------- | ----- |
 | comment_id | uuid        | NN   |         | FK    |
 | user_id    | uuid        | NN   |         | FK    |
-| created_at | timestamptz | NN   | now()   |       |
+| added_at   | timestamptz | NN   |         |       |
 
-- PK `(comment_id, user_id)`.
+- PK `(comment_id, user_id)`. Index `(user_id, added_at DESC)`. A removed mention is not recalled.
+- `app_rw`: `SELECT, INSERT`.
+
+#### `private_note` (CAND-07)
+
+| Column       | Type        | Null | Default           | Notes                         |
+| ------------ | ----------- | ---- | ----------------- | ----------------------------- |
+| id           | uuid        | NN   | gen_random_uuid() |                               |
+| candidate_id | uuid        | NN   |                   | FK; moves to the merge winner |
+| author_id    | uuid        | NN   |                   | FK; the only reader           |
+| body         | text        | null |                   | pii; 1..2000 characters       |
+| version      | integer     | NN   | 1                 | CHECK `> 0`                   |
+| created_at   | timestamptz | NN   | now()             |                               |
+| updated_at   | timestamptz | NN   | now()             |                               |
+| deleted_at   | timestamptz | null |                   | soft; only the author may act |
+| purged_at    | timestamptz | null |                   |                               |
+
+- CHECK `(body IS NULL) = (purged_at IS NOT NULL)`. Index `(author_id, candidate_id, created_at DESC, id DESC) WHERE deleted_at IS NULL`; index `(candidate_id)`.
+- The limit of 50 notes per author and candidate is a service rule (advisory lock); a merge may exceed it.
+- `app_rw`: `SELECT, INSERT`, `UPDATE (candidate_id, body, version, updated_at, deleted_at)`.
 
 #### `rejection_reason` (§6.4)
 
@@ -1346,7 +1393,8 @@ Exact column list. Every column holding candidate PII is tagged `pii` in the Dri
 | Table                                                                                                                         | Rows                                                                  | Columns nulled / rewritten                                                                                                                                                                                                                                                                                                                                                                                                                               | Kept (stub)                                                                                                                                                                                                                      |
 | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `candidate`                                                                                                                   | the candidate (+ merged losers)                                       | NULL: `full_name, email, email_normalized, phone, phone_e164, telegram, telegram_normalized, linkedin_url, linkedin_normalized, location, current_company, current_title, expected_salary_minor, expected_salary_currency, summary_doc, former_employee_left_on, delete_reason, photo_file_id`; `portfolio_urls`, `tags` → `'{}'`; `search_name`, `search_contacts` → `''`; set `purged_at`, `purged_by`. Dedupe keys gone → the unique indexes are free | `id, public_no, vertical_id, sourcer_id, owner_id, sourcer_since, source_channel, former_employee, referrer_user_id, merged_into_id, consent_given_on, version, created_*, deleted_at, deleted_by` → «Кандидат #1234 (видалено)» |
-| `comment`                                                                                                                     | `candidate_id = X`                                                    | `body_doc` → NULL; `purged_at` set                                                                                                                                                                                                                                                                                                                                                                                                                       | author, time, `comment_mention` rows                                                                                                                                                                                             |
+| `comment_revision`                                                                                                            | comments of X's applications                                          | `body` → NULL on every revision; `purged_at` set                                                                                                                                                                                                                                                                                                                                                                                                         | ids, times, `comment`, `comment_mention` rows                                                                                                                                                                                    |
+| `private_note`                                                                                                                | `candidate_id = X`                                                    | `body` → NULL; `purged_at` set                                                                                                                                                                                                                                                                                                                                                                                                                           | author, times                                                                                                                                                                                                                    |
 | `interview`, `reschedule_request`                                                                                             | X's applications                                                      | none — no free-text columns by design; notes, feedback, TL summary and reschedule comments live in `entity_event_pii`                                                                                                                                                                                                                                                                                                                                    | all                                                                                                                                                                                                                              |
 | `polygraph`                                                                                                                   | X's applications                                                      | `review_comment` → NULL                                                                                                                                                                                                                                                                                                                                                                                                                                  | attempt, status, outcome, dates, `hr_user_id`, `reviewed_by`                                                                                                                                                                     |
 | `offer`                                                                                                                       | X's applications                                                      | `salary_amount_minor`, `additional_terms` → NULL; `purged_at` set                                                                                                                                                                                                                                                                                                                                                                                        | status, dates, currency, period                                                                                                                                                                                                  |
@@ -1462,7 +1510,7 @@ ACTIVE / LIVE per §0. `N..` = added here. "Merge" = one index serves several pr
 | N04           | entity_event                | `(type, occurred_at)`                                                                                                                                                                                                                                                                                                        | add                     | ADR-003 reconcile replay                                                                                  |
 | IDX-33        | entity_event                | BRIN `(occurred_at)`                                                                                                                                                                                                                                                                                                         | drop                    | superseded by N04: reconcile always filters by type (C14)                                                 |
 | N05           | entity_event                | `(subject_type, subject_id, occurred_at DESC, id DESC)`                                                                                                                                                                                                                                                                      | add                     | user/vertical/settings history (Phase-1 stories); no correlation column covers it                         |
-| IDX-34        | comment                     | `(candidate_id, created_at DESC, id DESC) WHERE LIVE`                                                                                                                                                                                                                                                                        | keep                    | feed; vacancy variant dropped (no vacancy comments, ⚠ OPEN)                                               |
+| IDX-34        | comment                     | `(application_id, created_at DESC, id DESC)`, not partial; `comment_mention (user_id, added_at DESC)`; `private_note` author (partial) and candidate indexes                                                                                                                                                                 | built (0045)            | ADR-027 §3                                                                                                |
 | IDX-35        | reschedule_request          | `(status, created_at) WHERE status IN ('PENDING_RECRUITER','PENDING_TL')`                                                                                                                                                                                                                                                    | merge                   | two perf indexes → one; architect statuses (C6)                                                           |
 | N06           | reschedule_request          | partial UQ `(interview_id)` pending                                                                                                                                                                                                                                                                                          | add                     | integrity                                                                                                 |
 | N07           | reschedule_request          | `(application_id)`                                                                                                                                                                                                                                                                                                           | add                     | RESCH-03 count                                                                                            |
@@ -1612,7 +1660,7 @@ From `docs/security/threat-model.md` §7, schema-relevant items only.
 | 13  | Q-85 / O-16 consent renewal, retention period                                                                                                                          | `consent_given_on`, `retention_rejected_months`                                         |
 | 14  | VAC-01 value lists: `seniority`, `employment_type` (`source_channel` settled by D140)                                                                                  | text, no CHECK                                                                          |
 | 15  | `polygraph_location`, `offer_template`: global or per vertical                                                                                                         | global                                                                                  |
-| 16  | Vacancy-level comments; comment editing                                                                                                                                | candidate comments only, no edit                                                        |
+| 16  | Vacancy-level comments                                                                                                                                                 | none; a comment belongs to an application and may be edited (D226, D228)                |
 | 17  | BONUS-12: adjustment tied to an application or recruiter-level                                                                                                         | `application_id` nullable for `ADJUSTMENT`                                              |
 | 18  | ON_HOLD / CANCELLED in bonus statistics                                                                                                                                | not tracked in `stat_bonus_monthly`                                                     |
 | 19  | Q-39 / O-12 audit retention                                                                                                                                            | DELETE forbidden by trigger                                                             |
@@ -1653,7 +1701,7 @@ Resolved by the owner on 2026-10-31 and removed from this list: Q-13 (candidate 
 | bonus_snapshot / bonus_tranche                                         | 7 / ~13                             | incl. one Head Recruiter sourcer tranche                                                                                       |
 | payout_period / fx_rate                                                | 1 / 2                               |                                                                                                                                |
 | rejection_reason                                                       | 8                                   | PRD §6.4 system codes                                                                                                          |
-| comment / comment_mention                                              | ~40 / ~8                            |                                                                                                                                |
+| comment / comment_revision / comment_mention / private_note            | 8 / 9 / 2 / 1                       | inserted by the candidate seed; no events (they arrive with the service)                                                       |
 | entity_event / entity_event_pii                                        | ~460 / ~120                         | consistent with the state rows                                                                                                 |
 | audit_log                                                              | ~460                                |                                                                                                                                |
 | notification / notification_pref / notification_delivery               | ~60 / 3 / ~40                       |                                                                                                                                |
@@ -1677,7 +1725,7 @@ Resolved by the owner on 2026-10-31 and removed from this list: Q-13 (candidate 
 | polygraph (attempts) / offer / probation                                                              | ≈6,500 / 3,000 / 2,000                                                  |
 | bonus_snapshot / bonus_tranche                                                                        | ≈1,500 / 3,000                                                          |
 | payout_period / fx_rate                                                                               | ≈12 / ≈700                                                              |
-| comment / comment_mention                                                                             | 30,000 / ≈5,000                                                         |
+| comment / comment_mention / private_note                                                              | 30,000 (200 on one application) / ≈5,000 / ≈3,000                       |
 | entity_event / entity_event_pii                                                                       | 200,000 / ≈60,000                                                       |
 | audit_log                                                                                             | ≈200,000                                                                |
 | purge_log                                                                                             | ≈500 (matches the 1 % purged stubs)                                     |
@@ -1703,7 +1751,9 @@ Resolved by the owner on 2026-10-31 and removed from this list: Q-13 (candidate 
 | `vertical.default_bonus_scheme_id`, `app_setting.global_bonus_scheme_id` (+ FK `bonus_scheme`)                                                                                                                                                                                                                                                 | deferred: columns added with `bonus_scheme`              | 4     |
 | `change_feed` `AFTER INSERT` trigger → `realtime.send` (ADR-007); `emitChange` exists but no service calls it yet (verified 2026-12-17)                                                                                                                                                                                                        | built with the first live board, part 3.1 (ADR-024)      | 3     |
 | `purge_log`, `app.purge_candidate`, `app.reapply_purges`, `app_purge` PII-column grants (§3.8)                                                                                                                                                                                                                                                 | deferred: need the candidate PII tables                  | 5     |
+| `comment`, `comment_revision`, `comment_mention`, `private_note` (ADR-027)                                                                                                                                                                                                                                                                     | ✅ `0045`                                                | 3     |
 | Perf seed `pnpm db:seed:perf`                                                                                                                                                                                                                                                                                                                  | C1 (50k candidates, ADR-021 §Seed)                       | 2     |
 
 - Migration `0017` is reversible by the statements at its end while no candidate data must be kept; `pii` column comments mirror `candidatePiiColumns` in `schema.ts` (DG-20).
+- Migration `0045` is reversible while no comment or note must be kept: `DROP TABLE app.comment_mention, app.comment_revision, app.comment, app.private_note`.
 - Migration `0003` is reversible: recreate the old index definitions, drop `file_object_bucket_chk` / `file_object_scan_status_chk`, re-grant `USAGE ON SCHEMA auth` to `app_rw`; the `app_setting` row stays (the seed no longer creates it).

@@ -30,6 +30,7 @@ export const MATRIX = `
 028 | archive.restore | G | V | 404 | 404 | 404 | 404 | 404
 029 | candidate.purge | G | 403 | 404 | 404 | 404 | 404 | 404
 030 | comment.create | G | V | own | V≥P | V≥P | sub | 404
+030a | comment.delete_any | G | V | 403 | 403 | 403 | 403 | 404
 031 | application.read | G | V | own | V≥P | V≥P | sub | 404
 032 | application.create | G | V | V | 403 | 403 | 403 | 404
 033 | application.reactivate | G | V | own | 403 | 403 | 403 | 404

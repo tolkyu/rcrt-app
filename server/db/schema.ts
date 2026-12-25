@@ -27,6 +27,10 @@ import {
   CANDIDATE_SOURCE_CHANNELS,
 } from '../../lib/candidate-options';
 import {
+  COMMENT_BODY_MAX,
+  PRIVATE_NOTE_BODY_MAX,
+} from '../../lib/comment-options';
+import {
   DELIVERY_ATTEMPTS_MAX,
   DELIVERY_RECIPIENT_KINDS,
   DELIVERY_STATUSES,
@@ -1688,3 +1692,122 @@ export const authMfaTotp = app
     userId: uuid('user_id').notNull(),
   })
   .existing();
+
+export const comment = app
+  .table(
+    'comment',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      applicationId: uuid('application_id')
+        .notNull()
+        .references(() => application.id, { onDelete: 'restrict' }),
+      authorId: userRef('author_id').notNull(),
+      createdAt: instant('created_at').notNull(),
+      version: version(),
+      deletedAt: instant('deleted_at'),
+      deletedBy: userRef('deleted_by'),
+    },
+    (t) => [
+      check('comment_version_chk', sql`${t.version} > 0`),
+      check(
+        'comment_soft_delete_chk',
+        sql`(${t.deletedAt} IS NULL) = (${t.deletedBy} IS NULL)`,
+      ),
+      index('comment_application_idx').on(
+        t.applicationId,
+        t.createdAt.desc().nullsFirst(),
+        t.id.desc().nullsFirst(),
+      ),
+    ],
+  )
+  .enableRLS();
+
+const textBody = (body: AnyPgColumn, max: number) =>
+  sql`${body} IS NULL OR length(${body}) BETWEEN 1 AND ${sql.raw(String(max))}`;
+
+export const commentRevision = app
+  .table(
+    'comment_revision',
+    {
+      commentId: uuid('comment_id')
+        .notNull()
+        .references(() => comment.id, { onDelete: 'restrict' }),
+      revisionNo: integer('revision_no').notNull(),
+      body: text('body'),
+      writtenAt: instant('written_at').notNull(),
+      purgedAt: instant('purged_at'),
+    },
+    (t) => [
+      primaryKey({ columns: [t.commentId, t.revisionNo] }),
+      check('comment_revision_no_chk', sql`${t.revisionNo} > 0`),
+      check(
+        'comment_revision_purged_chk',
+        sql`(${t.body} IS NULL) = (${t.purgedAt} IS NOT NULL)`,
+      ),
+      check('comment_revision_body_chk', textBody(t.body, COMMENT_BODY_MAX)),
+    ],
+  )
+  .enableRLS();
+
+export const commentRevisionPiiColumns = [
+  'body',
+] as const satisfies readonly (keyof typeof commentRevision.$inferSelect)[];
+
+export const commentMention = app
+  .table(
+    'comment_mention',
+    {
+      commentId: uuid('comment_id')
+        .notNull()
+        .references(() => comment.id, { onDelete: 'restrict' }),
+      userId: userRef('user_id').notNull(),
+      addedAt: instant('added_at').notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.commentId, t.userId] }),
+      index('comment_mention_user_idx').on(
+        t.userId,
+        t.addedAt.desc().nullsFirst(),
+      ),
+    ],
+  )
+  .enableRLS();
+
+export const privateNote = app
+  .table(
+    'private_note',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      candidateId: uuid('candidate_id')
+        .notNull()
+        .references(() => candidate.id, { onDelete: 'restrict' }),
+      authorId: userRef('author_id').notNull(),
+      body: text('body'),
+      version: version(),
+      ...timestamps(),
+      deletedAt: instant('deleted_at'),
+      purgedAt: instant('purged_at'),
+    },
+    (t) => [
+      check('private_note_version_chk', sql`${t.version} > 0`),
+      check(
+        'private_note_purged_chk',
+        sql`(${t.body} IS NULL) = (${t.purgedAt} IS NOT NULL)`,
+      ),
+      check('private_note_body_chk', textBody(t.body, PRIVATE_NOTE_BODY_MAX)),
+      index('private_note_author_idx')
+        .on(
+          t.authorId,
+          t.candidateId,
+          t.createdAt.desc().nullsFirst(),
+          t.id.desc().nullsFirst(),
+        )
+        .where(sql`${t.deletedAt} IS NULL`),
+      index('private_note_candidate_idx').on(t.candidateId),
+    ],
+  )
+  .enableRLS();
+
+export const privateNotePiiColumns = [
+  'body',
+] as const satisfies readonly (keyof typeof privateNote.$inferSelect)[];

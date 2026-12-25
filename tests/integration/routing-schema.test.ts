@@ -8,6 +8,7 @@ import * as schema from '../../server/db/schema';
 import { seedPerf } from '../../server/db/seed/perf';
 import { routingGroupQuery } from '../../server/repositories/routing-group';
 import { tlRejectionsQuery } from '../../server/repositories/tl-rejection';
+import { COMMENTS_ROLLBACK } from '../support/comments-rollback';
 import { ROUTING_ROLLBACK } from '../support/routing-rollback';
 import { createTemporaryDatabase } from './temporary-database';
 
@@ -53,6 +54,7 @@ describe('migration 0044 on a filled database [ROUTE-01, ROUTE-02]', () => {
 
     await db.admin.begin(async (tx) => {
       await tx.unsafe('set local role app_migrator');
+      for (const statement of COMMENTS_ROLLBACK) await tx.unsafe(statement);
       for (const statement of ROUTING_ROLLBACK) await tx.unsafe(statement);
       await tx.unsafe('reset role');
       await tx`update app.application set handover_at = null where id = ${keep}`;
