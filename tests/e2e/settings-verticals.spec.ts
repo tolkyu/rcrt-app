@@ -6,7 +6,12 @@ import {
   sessionFile,
 } from '../support/e2e-session';
 import { problemFulfill } from '../support/problem';
-import { captureScreen, forEachTheme, installFixedClock } from './screens';
+import {
+  captureScreen,
+  forEachTheme,
+  installFixedClock,
+  viewportOf,
+} from './screens';
 
 const t = messages.settings;
 const dialogErrors = t.verticals.dialog.errors;
@@ -353,4 +358,61 @@ test('captures the verticals screenshots; saves are refused in the browser, vert
     }
   }
   expect(saves).toEqual({ create: 4, rename: 0 });
+});
+
+test('the automatic routing switch of a vertical flips at once and survives a reload [ROUTE-09]', async ({
+  page,
+}, testInfo) => {
+  const label = `${t.verticals.autoRouting.label}: Крипто`;
+  await installFixedClock(page);
+  await page.goto('/settings/verticals');
+  const control = page.getByRole('switch', { name: label });
+  await expect(control).toHaveAttribute('aria-checked', 'true');
+  try {
+    await control.click();
+    await expect(control).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByText(t.verticals.autoRouting.changed)).toBeVisible();
+    await page.reload();
+    await expect(control).toHaveAttribute('aria-checked', 'false');
+    await forEachTheme(page, async (theme) => {
+      await page.reload();
+      await expect(control).toHaveAttribute('aria-checked', 'false');
+      await captureScreen(
+        page,
+        testInfo,
+        `350-admin-settings-verticals-auto-routing-${viewportOf(testInfo)}-${theme}.png`,
+        'phase-3',
+      );
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await forEachTheme(page, async (theme) => {
+      await page.reload();
+      await expect(control).toBeVisible();
+      await captureScreen(
+        page,
+        testInfo,
+        `350-admin-settings-verticals-auto-routing-mobile-${theme}.png`,
+        'phase-3',
+      );
+    });
+  } finally {
+    const list = await page.request.get('/api/v1/settings/verticals');
+    const { items } = (await list.json()) as {
+      items: {
+        id: string;
+        name: string;
+        version: number;
+        autoRoutingEnabled: boolean;
+      }[];
+    };
+    const crypto = items.find((item) => item.name === 'Крипто');
+    if (crypto && !crypto.autoRoutingEnabled)
+      await page.request.put(
+        `/api/v1/settings/verticals/${crypto.id}/auto-routing`,
+        {
+          headers: MUTATION_HEADERS,
+          data: { enabled: true, expectedVersion: crypto.version },
+        },
+      );
+  }
 });
