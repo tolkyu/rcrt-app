@@ -59,7 +59,7 @@ export function CommentEditForm({
       : problem;
   const blocked = shown === 'conflict';
   return (
-    <div className="mt-1 space-y-2">
+    <div className="mt-2 space-y-2">
       <CommentField
         source={source}
         fieldRef={field}

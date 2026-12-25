@@ -53,31 +53,33 @@ export function CommentItem({
     >
       <Avatar name={author} />
       <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-sm [overflow-wrap:anywhere]">
-              <span className="text-foreground font-semibold">{author}</span>
-              <span className="text-muted-foreground">
-                {authorRole && ` · ${common(`roles.${authorRole}`)}`}
-                {inactive && ` · ${common('inactive')}`}
-              </span>
-            </p>
-            <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
-              <time dateTime={at}>{meta}</time>
-              {pending && (
-                <>
-                  <LoaderCircle
-                    aria-hidden="true"
-                    className="size-3.5 animate-[spin_600ms_linear_infinite]"
-                  />
-                  <span role="status" className="sr-only">
-                    {t('sending')}
-                  </span>
-                </>
-              )}
-            </p>
-          </div>
-          <RowActionsMenu label={t('menu')} actions={actions} />
+        <div className={actions.length ? 'relative pr-12' : 'relative'}>
+          <p className="text-sm [overflow-wrap:anywhere]">
+            <span className="text-foreground font-semibold">{author}</span>
+            <span className="text-muted-foreground">
+              {authorRole && ` · ${common(`roles.${authorRole}`)}`}
+              {inactive && ` · ${common('inactive')}`}
+            </span>
+          </p>
+          <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+            <time dateTime={at}>{meta}</time>
+            {pending && (
+              <>
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="size-3.5 animate-[spin_600ms_linear_infinite]"
+                />
+                <span role="status" className="sr-only">
+                  {t('sending')}
+                </span>
+              </>
+            )}
+          </p>
+          {actions.length > 0 && (
+            <div className="absolute -top-1 right-0">
+              <RowActionsMenu label={t('menu')} actions={actions} />
+            </div>
+          )}
         </div>
         {editor ? (
           editor
