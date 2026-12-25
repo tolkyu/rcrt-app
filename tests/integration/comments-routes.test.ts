@@ -6,7 +6,12 @@ import {
   GET,
   POST,
 } from '../../app/api/v1/applications/[applicationId]/comments/route';
-import { commentPageSchema, commentSchema } from '../../lib/schemas/comment';
+import {
+  commentPageSchema,
+  commentSchema,
+  mentionableSchema,
+} from '../../lib/schemas/comment';
+import { GET as MENTIONABLE } from '../../app/api/v1/applications/[applicationId]/mentionable/route';
 import * as schema from '../../server/db/schema';
 import { demoId } from '../../server/db/seed/index';
 import { TEST_APP_URL } from '../support/auth-fakes';
@@ -144,6 +149,53 @@ describe('comment routes [CAND-04, ADR-027 §8]', () => {
     expect(logs.text()).not.toContain(MARKER);
   });
 
+  it('offers people, counts a duplicate once and keeps q and names out of logs, audit and events', async () => {
+    await signIn('head.recruiter.gambling@demo');
+    await signIn('recruiter1.gambling@demo');
+    const path = `/applications/${applicationId}/mentionable`;
+    const listed = await MENTIONABLE(request('GET', path), onApplication());
+    expect(listed.status).toBe(200);
+    const [person] = mentionableSchema.parse(await listed.json()).items;
+    const q = 'ШУКАНЕ-ІМЯ-5521';
+    const none = await MENTIONABLE(
+      request('GET', `${path}?q=${encodeURIComponent(q)}`),
+      onApplication(),
+    );
+    expect(mentionableSchema.parse(await none.json()).items).toEqual([]);
+    const long = await MENTIONABLE(
+      request('GET', `${path}?q=${'a'.repeat(101)}`),
+      onApplication(),
+    );
+    expect(long.status).toBe(400);
+    const created = await POST(
+      request(
+        'POST',
+        comments(),
+        {
+          body: 'згадка',
+          mentionIds: [person!.userId, person!.userId.toUpperCase()],
+        },
+        randomUUID(),
+      ),
+      onApplication(),
+    );
+    expect(created.status).toBe(201);
+    const comment = commentSchema.parse(await created.json());
+    expect(comment.mentions).toEqual([
+      { userId: person!.userId, fullName: person!.fullName },
+    ]);
+    const [leaks] = await db.admin<{ n: number }[]>`select (
+      (select count(*) from app.entity_event t where t::text like ${`%${person!.fullName}%`} and t.type like 'comment.%') +
+      (select count(*) from app.audit_log t where t::text like ${`%${person!.fullName}%`} and t.action like 'comment.%') +
+      (select count(*) from app.change_feed t where t::text like ${`%${q}%`}) +
+      (select count(*) from app.audit_log t where t::text like ${`%${q}%`}) +
+      (select count(*) from app.entity_event t where t::text like ${`%${q}%`})
+    )::int as n`;
+    expect(leaks!.n).toBe(0);
+    for (const secret of [q, encodeURIComponent(q), person!.fullName])
+      expect(logs.text()).not.toContain(secret);
+  });
+
   it('answers 404 to Finance on every route', async () => {
     await signIn('recruiter1.gambling@demo');
     const created = commentSchema.parse(
@@ -165,9 +217,13 @@ describe('comment routes [CAND-04, ADR-027 §8]', () => {
       ),
       PATCH(request('PATCH', path, { expectedVersion: 1, body: 'ні' }), on),
       DELETE(request('DELETE', `${path}?expectedVersion=1`), on),
+      MENTIONABLE(
+        request('GET', `/applications/${applicationId}/mentionable`),
+        onApplication(),
+      ),
     ]);
     expect(responses.map((response) => response.status)).toEqual([
-      404, 404, 404, 404,
+      404, 404, 404, 404, 404,
     ]);
   });
 
