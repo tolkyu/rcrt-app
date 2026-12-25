@@ -58,7 +58,7 @@ describe('focusByKey [wireframe §5 focus restore]', () => {
     expect(frames).toHaveLength(0);
   });
 
-  it('gives up after ten retries when the target never appears', () => {
+  it('gives up after sixty retries when the target never appears', () => {
     mark('toggle:other');
     focusByKey('toggle:missing');
     let retries = 0;
@@ -66,7 +66,7 @@ describe('focusByKey [wireframe §5 focus restore]', () => {
       nextFrame();
       retries += 1;
     }
-    expect(retries).toBe(10);
+    expect(retries).toBe(60);
     expect(document.activeElement).toBe(document.body);
   });
 });
