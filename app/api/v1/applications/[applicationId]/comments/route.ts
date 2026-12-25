@@ -39,7 +39,7 @@ export const POST = defineRoute(
     idempotent: true,
     successStatus: 201,
     summary:
-      'Add a comment of 1 to 2000 characters to an application the caller can read, a closed one included (CAND-04, D178). `mentionIds` must be empty until mentions are available: 400 `body.mentionIds` `not_reader`, or `too_many` above 10. 404 for Finance and for an application the caller cannot read; 409 `STALE_STATE`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` after 30 candidate writes per user per minute. An idempotent replay answers with the stored comment',
+      'Add a comment of 1 to 2000 characters to an application the caller can read, a closed one included (CAND-04, D178). `mentionIds` names at most 10 people from `/mentionable`, checked again on the server: 400 `body.mentionIds` `not_reader` or `too_many`, and nothing is saved. 404 for Finance and for an application the caller cannot read; 409 `STALE_STATE`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED` after 30 candidate writes per user per minute. An idempotent replay answers with the stored comment',
     tags: ['Comments'],
     params: applicationIdParamsSchema,
     body: createCommentSchema,

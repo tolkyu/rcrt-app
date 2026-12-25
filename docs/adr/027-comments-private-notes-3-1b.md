@@ -130,7 +130,7 @@ Private note: candidate row `FOR SHARE` with the read scope (conflicts with merg
 | 403    | edit of another's comment; delete without the right                                          |
 | 404    | application, comment or note outside the scope                                               |
 | 409    | `STALE_STATE` (also an already deleted item), `PRIVATE_NOTE_LIMIT`, `IDEMPOTENCY_KEY_REUSED` |
-| 429    | write limit                                                                                  |
+| 429    | write limit; mention list: search limit                                                      |
 
 ## 9. Paging, task, card, performance
 
@@ -163,19 +163,23 @@ Parallel: K1 → K0 → (K2, N1) → (K3, H1) → (V1, V3) → V2 → T1 → Q1.
 
 ## 11. Deviations from the stories
 
-| Story                                             | This ADR                                                                                                                          |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| «Closed application shows all comments»           | Not for a cut viewer (D235)                                                                                                       |
-| D228 «old text is not shown»                      | One exception: a cut viewer sees the text as it was at the close                                                                  |
-| «Comments of a closed application» for every Lead | A Team Lead keeps comments of a passed probation                                                                                  |
-| Mention list: all matching readers                | At most 10, narrowed by typing                                                                                                    |
-| Every edit makes a revision (§3)                  | A save with unchanged text writes nothing: no «змінено», no event                                                                 |
-| A cut viewer sees nothing after the close         | One exception: a comment deleted later shows him the marker «Коментар видалено», without the text, time or person of the deletion |
-| Nobody else can count private notes               | One exception: Admin sees the audit rows of adding, editing and deleting a note (D192), without the text                          |
-| Slice plan: K1 → K2                               | A contract slice K0 keeps shared files in one place                                                                               |
-| Note list after a merge above 50                  | All notes are listed, as the story asks. New notes are refused until fewer than 50 remain                                         |
-| DELETE and an unchanged PATCH of a note (§8)      | DELETE answers with the deleted note; an unchanged text writes nothing                                                            |
-| Replay of a create whose note was deleted since   | 409 `STALE_STATE`                                                                                                                 |
+| Story                                                | This ADR                                                                                                                                                               |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| «Closed application shows all comments»              | Not for a cut viewer (D235)                                                                                                                                            |
+| D228 «old text is not shown»                         | One exception: a cut viewer sees the text as it was at the close                                                                                                       |
+| «Comments of a closed application» for every Lead    | A Team Lead keeps comments of a passed probation                                                                                                                       |
+| Mention list: all matching readers                   | At most 10, narrowed by typing                                                                                                                                         |
+| Every edit makes a revision (§3)                     | A save with unchanged text and mentions writes nothing. A change of mentions only writes the event, but no revision and no «змінено»                                   |
+| A cut viewer sees nothing after the close            | One exception: a comment deleted later shows him the marker «Коментар видалено», without the text, time or person of the deletion                                      |
+| Nobody else can count private notes                  | One exception: Admin sees the audit rows of adding, editing and deleting a note (D192), without the text                                                               |
+| Slice plan: K1 → K2                                  | A contract slice K0 keeps shared files in one place                                                                                                                    |
+| Note list after a merge above 50                     | All notes are listed, as the story asks. New notes are refused until fewer than 50 remain                                                                              |
+| DELETE and an unchanged PATCH of a note (§8)         | DELETE answers with the deleted note; an unchanged text writes nothing                                                                                                 |
+| Replay of a create whose note was deleted since      | 409 `STALE_STATE`                                                                                                                                                      |
+| `comment_mention` is `comment_id, user_id, added_at` | Migration 0047 adds `removed_at`: a dropped mention is soft-removed; `UPDATE (added_at, removed_at)` granted. A cut viewer does not see a removal made after the close |
+| Mentions checked again on send (§6)                  | On edit only new mentions are checked; a kept person who lost access stays, gets no access and no new event                                                            |
+| Edit with `mentionIds` (§8)                          | Omitted keeps the mentions; sent is the full new set, also when the text is unchanged                                                                                  |
+| No free text with names in a query (SEC-ADR-021 B-6) | `q` of the mention list is a GET query as §8 says; the application does not log URLs                                                                                   |
 
 ## 12. Risks
 

@@ -280,5 +280,128 @@
     },
     "body": {},
     "code": "STALE_STATE"
+  },
+  {
+    "operation": "listMentionable",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "listMentionable",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "Finance has no access",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listMentionable",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404",
+    "as": "head_recruiter_gambling",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listMentionable",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "another vertical is 404",
+    "as": "recruiter_crypto",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listMentionable",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "a too long search is refused",
+    "as": "head_recruiter_gambling",
+    "status": 400,
+    "query": {
+      "q": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "listMentionable",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "the Head Recruiter gets the list",
+    "as": "head_recruiter_gambling",
+    "status": 200,
+    "script": "comment-mentionable"
+  },
+  {
+    "operation": "createComment",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "an unknown person cannot be mentioned",
+    "as": "head_recruiter_gambling",
+    "status": 400,
+    "headers": {
+      "Idempotency-Key": "newman-create-comment-0006"
+    },
+    "body": {
+      "body": "Перевірка згадки",
+      "mentionIds": ["00000000-0000-4000-8000-00000000a001"]
+    },
+    "code": "VALIDATION_FAILED",
+    "freshRateWindow": true,
+    "errors": [
+      {
+        "path": "body.mentionIds",
+        "code": "not_reader"
+      }
+    ]
+  },
+  {
+    "operation": "createComment",
+    "params": {
+      "applicationId": "e3f803c6-a549-4104-ace4-065c6d35412a"
+    },
+    "name": "11 mentions are refused",
+    "as": "head_recruiter_gambling",
+    "status": 400,
+    "headers": {
+      "Idempotency-Key": "newman-create-comment-0007"
+    },
+    "body": {
+      "body": "Перевірка згадки",
+      "mentionIds": [
+        "00000000-0000-4000-8000-000000000000",
+        "00000000-0000-4000-8000-000000000001",
+        "00000000-0000-4000-8000-000000000002",
+        "00000000-0000-4000-8000-000000000003",
+        "00000000-0000-4000-8000-000000000004",
+        "00000000-0000-4000-8000-000000000005",
+        "00000000-0000-4000-8000-000000000006",
+        "00000000-0000-4000-8000-000000000007",
+        "00000000-0000-4000-8000-000000000008",
+        "00000000-0000-4000-8000-000000000009",
+        "00000000-0000-4000-8000-000000000010"
+      ]
+    },
+    "code": "VALIDATION_FAILED",
+    "freshRateWindow": true,
+    "errors": [
+      {
+        "path": "body.mentionIds",
+        "code": "too_many"
+      }
+    ]
   }
 ]

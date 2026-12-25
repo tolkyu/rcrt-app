@@ -1766,6 +1766,7 @@ export const commentMention = app
         .references(() => comment.id, { onDelete: 'restrict' }),
       userId: userRef('user_id').notNull(),
       addedAt: instant('added_at').notNull(),
+      removedAt: instant('removed_at'),
     },
     (t) => [
       primaryKey({ columns: [t.commentId, t.userId] }),

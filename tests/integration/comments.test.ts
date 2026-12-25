@@ -21,18 +21,13 @@ import {
 } from '../../server/services/comment';
 import { listVacancyHistoryPage } from '../../server/services/vacancy-history';
 import { candidateContextFactory } from './candidate-context';
+import {
+  addUser,
+  pickApplication,
+  type App,
+  type User,
+} from './comment-fixtures';
 import { createTemporaryDatabase } from './temporary-database';
-
-interface App {
-  id: string;
-  candidateId: string;
-  vacancyId: string;
-  verticalId: string;
-}
-interface User {
-  id: string;
-  roles: { role: BuiltinRole; verticalId: string | null }[];
-}
 
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
 let context: ReturnType<typeof candidateContextFactory>;
@@ -70,19 +65,6 @@ const ROLE_OF: Record<Actor, BuiltinRole> = {
 };
 const GLOBAL: readonly BuiltinRole[] = ['ADMIN', 'FINANCE'];
 
-async function addUser(
-  role: BuiltinRole,
-  verticalId: string | null,
-): Promise<User> {
-  const id = randomUUID();
-  await db.admin`insert into app.app_user
-    (id, auth_user_id, email, full_name, activated_at)
-    values (${id}, ${randomUUID()}, ${`${id}@fixture.test`}, ${`Користувач ${role}`}, now())`;
-  await db.admin`insert into app.user_role (user_id, role, vertical_id)
-    values (${id}, ${role}, ${verticalId})`;
-  return { id, roles: [{ role, verticalId }] };
-}
-
 const scopedTo = (role: BuiltinRole, verticalId: string) =>
   GLOBAL.includes(role) ? null : verticalId;
 
@@ -106,32 +88,15 @@ const list = async (user: User, app: App) =>
 const bodies = async (user: User, app: App) =>
   (await list(user, app)).map((item) => item.body);
 
-async function pick(
-  stage: string,
-  except: string[] = [],
-  verticalId: string | null = null,
-): Promise<App> {
-  const rows = await db.admin<App[]>`
-    select a.id, a.candidate_id as "candidateId", a.vacancy_id as "vacancyId",
-      a.vertical_id as "verticalId"
-    from app.application a join app.candidate c on c.id = a.candidate_id
-    where a.stage = ${stage} and a.deleted_at is null and c.deleted_at is null
-      and c.vertical_id = a.vertical_id and a.id <> all(${except}::uuid[])
-      and (${verticalId}::uuid is null or a.vertical_id = ${verticalId}::uuid)
-    order by a.id limit 1`;
-  if (!rows[0]) throw new Error(`No demo application at ${stage}`);
-  return rows[0];
-}
-
 beforeAll(async () => {
   db = await createTemporaryDatabase();
   await seedDemo(db.source);
   await seedDemoVacancies(db.source);
   await seedDemoCandidates(db.source);
   context = candidateContextFactory(() => db.runtime);
-  open = await pick('OFFER');
-  closed = await pick('PROBATION_FAILED');
-  crowded = await pick('IN_WORK', [], open.verticalId);
+  open = await pickApplication(db, 'OFFER');
+  closed = await pickApplication(db, 'PROBATION_FAILED');
+  crowded = await pickApplication(db, 'IN_WORK', [], open.verticalId);
   const [vertical] = await db.admin<{ id: string }[]>`
     select id from app.vertical where id <> ${open.verticalId} order by id limit 1`;
   otherVertical = vertical!.id;
@@ -141,6 +106,7 @@ beforeAll(async () => {
   const made = {} as Record<Actor, User>;
   for (const actor of ACTORS)
     made[actor] = await addUser(
+      db,
       ROLE_OF[actor],
       scopedTo(ROLE_OF[actor], open.verticalId),
     );
@@ -351,7 +317,7 @@ describe('comment commands by role [CAND-04, D178]', () => {
   });
 
   it('marks a deactivated author', async () => {
-    const author = await addUser('RECRUITER', open.verticalId);
+    const author = await addUser(db, 'RECRUITER', open.verticalId);
     await db.admin`update app.application set sourcer_id = ${author.id}
       where id = ${open.id}`;
     const target = await post(author, open, 'пішов');
