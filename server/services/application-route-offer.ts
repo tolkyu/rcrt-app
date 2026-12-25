@@ -240,7 +240,11 @@ export async function routeToNextTeamLead(
     )
       throw new ConflictError('STALE_STATE');
 
-    const { input } = await loadRouting(tx, { ...row, positionId });
+    const { input } = await loadRouting(
+      tx,
+      { ...row, positionId },
+      targets.vacancies.map(({ id }) => id),
+    );
     const target = input.vacancies.find(({ id }) => id === body.vacancyId);
     const ranked = rankGroup(input, { now: () => now }).find(
       ({ id }) => id === body.vacancyId,

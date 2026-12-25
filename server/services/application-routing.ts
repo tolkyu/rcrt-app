@@ -25,6 +25,7 @@ import {
 } from '../repositories/application-routing';
 import { listRoutingGroup } from '../repositories/routing-group';
 import { listTlRejections } from '../repositories/tl-rejection';
+import { addressees } from './shared/addressees';
 import { insertPipelineApplication } from './shared/insert-pipeline-application';
 
 export interface RejectedApplication {
@@ -38,6 +39,7 @@ export interface RejectedApplication {
   readonly sourceType: 'DIRECT' | 'POSITION' | 'ROUTED';
   readonly teamLeadId: string | null;
   readonly tlRejectedAt: Date | null;
+  readonly closedBy: string | null;
 }
 
 interface RoutingTarget {
@@ -63,13 +65,17 @@ export async function loadRouting(
     readonly verticalId: string;
     readonly positionId: string;
   },
+  lockedVacancyIds?: readonly string[],
 ) {
   const { candidateId, positionId, verticalId } = source;
-  const [vacancies, rejections, settings] = await Promise.all([
+  const [group, rejections, settings] = await Promise.all([
     listRoutingGroup(db, { positionId, verticalId }),
     listTlRejections(db, { candidateId, positionId }),
     findRoutingSettings(db, verticalId),
   ]);
+  const vacancies = lockedVacancyIds
+    ? group.filter(({ id }) => lockedVacancyIds.includes(id))
+    : group;
   return {
     input: {
       vacancies,
@@ -86,6 +92,7 @@ export async function planRouting(
   row: RejectedApplication,
   facts: {
     readonly candidate: Awaited<ReturnType<typeof lockRoutingCandidate>>;
+    readonly lockedVacancyIds: readonly string[];
     readonly isEligibleSourcer: (
       userId: string,
       verticalId: VerticalId,
@@ -98,7 +105,7 @@ export async function planRouting(
     return NOTHING;
   const source = { ...row, positionId };
   const [{ input, settings }, active] = await Promise.all([
-    loadRouting(tx, source),
+    loadRouting(tx, source, facts.lockedVacancyIds),
     findActiveInGroup(tx, row.candidateId, positionId),
   ]);
   const next = nextVacancy(input, { now: () => now });
@@ -180,10 +187,15 @@ export async function routeToSuccessor(
     toTeamLeadId: target.toTeamLeadId,
     mode: manual ? 'MANUAL' : 'AUTO',
   } as const;
+  const recipients = await addressees(tx, {
+    verticalId: row.verticalId,
+    actorId: manual?.actorId ?? row.closedBy,
+    userIds: [row.ownerId, target.toTeamLeadId],
+  });
   await appendEvent(tx, writer, {
     ...subject,
     type: 'application.routed',
-    payload: hop,
+    payload: { ...hop, ...recipients },
   });
   if (screening)
     await appendEvent(tx, writer, {

@@ -124,6 +124,7 @@ async function completeHandover(
     row,
     {
       candidate: targets.candidate,
+      lockedVacancyIds: targets.vacancies.map(({ id }) => id),
       isEligibleSourcer: parties.isEligibleSourcer,
     },
     now,
