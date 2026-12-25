@@ -73,6 +73,7 @@ export function CandidateHistoryFeed({
             aria-label={t('filtersLabel')}
             value={filter}
             onValueChange={changeFilter}
+            className="flex flex-wrap *:flex-auto"
             options={HISTORY_FILTERS.map((item) => ({
               value: item,
               label: t(`filters.${item}`),
