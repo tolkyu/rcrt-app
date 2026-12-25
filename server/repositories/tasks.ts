@@ -281,7 +281,6 @@ function mentionArm(
         join ${comment} on ${comment.id} = ${commentMention.commentId}
         join ${application} on ${application.id} = ${comment.applicationId}
         where ${commentMention.userId} = ${me}
-          and ${commentMention.removedAt} is null
           and ${commentMention.addedAt} >= ${kyivStart(dates.recordedFrom)}
           and ${scopes.mention}
         group by ${comment.applicationId}) mentioned

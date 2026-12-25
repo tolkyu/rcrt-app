@@ -134,14 +134,14 @@ Private note: candidate row `FOR SHARE` with the read scope (conflicts with merg
 
 ## 9. Paging, task, card, performance
 
-| Item           | Design                                                                                                                                                                                      |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Comment page   | keyset `(created_at, id) desc`, 30, signed cursor bound to the application; UI shows newest last. One list query: lateral latest visible revision, mentions aggregated, author and his role |
-| `EXPLAIN`      | list uses `(application_id, created_at, id)` and the revision PK; task uses `(user_id, added_at)`; notes use the partial index; seed with 200 comments on one application                   |
-| Task           | arm `MENTION` in `tasks.ts`: live mention of me within 3 Kyiv days, comment not deleted, application readable, cut applied; one row per application; no text. Dates from `task-dates.ts`    |
-| Card           | `candidate-comments` and `candidate-private-notes` are `lazy()` chunks preloaded like the history feed, fixed-size skeletons; phone tab «Коментарі»; no card SSR query                      |
-| Bundle         | limit 185 000 B stays. Eager additions: the tab value and two mount points. Measure in the first UI slice after R11; if short, move another block out, never raise the limit                |
-| Mention picker | own chunk, loaded on the first «@»                                                                                                                                                          |
+| Item           | Design                                                                                                                                                                                                                                            |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Comment page   | keyset `(created_at, id) desc`, 30, signed cursor bound to the application; UI shows newest last. One list query: lateral latest visible revision, mentions aggregated, author and his role                                                       |
+| `EXPLAIN`      | list uses `(application_id, created_at, id)` and the revision PK; task uses `(user_id, added_at)`; notes use the partial index; seed with 200 comments on one application                                                                         |
+| Task           | arm `MENTION` in `tasks.ts`: live mention of me within 3 Kyiv days (a removal after the close is not shown to a cut viewer), comment not deleted, application readable, cut applied; one row per application; no text. Dates from `task-dates.ts` |
+| Card           | `candidate-comments` and `candidate-private-notes` are `lazy()` chunks preloaded like the history feed, fixed-size skeletons; phone tab «Коментарі»; no card SSR query                                                                            |
+| Bundle         | limit 185 000 B stays. Eager additions: the tab value and two mount points. Measure in the first UI slice after R11; if short, move another block out, never raise the limit                                                                      |
+| Mention picker | own chunk, loaded on the first «@»                                                                                                                                                                                                                |
 
 ## 10. Slices and parallel work (≤ ~400 lines)
 

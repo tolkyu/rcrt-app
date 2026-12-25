@@ -308,6 +308,18 @@ describe('task MENTION: access [D225, D235]', () => {
     expect(await applications('lead')).toEqual([open.id]);
   });
 
+  it('does not show a cut Team Lead that a mention was removed after the close', async () => {
+    const comment = await post(['lead', 'owner'], MONDAY);
+    await setStage(open.id, 'WITHDRAWN', 4, CLOSED_AT);
+    await updateComment(as('author', AFTER_CLOSE), comment.id, {
+      expectedVersion: comment.version!,
+      body: 'Секретний текст коментаря',
+      mentionIds: [],
+    });
+    expect(await applications('lead')).toEqual([open.id]);
+    expect(await applications('owner')).toEqual([]);
+  });
+
   it('keeps the date of the visible mention for a cut Team Lead', async () => {
     await post(['lead'], MONDAY);
     await setStage(open.id, 'WITHDRAWN', 4, CLOSED_AT);

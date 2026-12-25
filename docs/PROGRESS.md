@@ -6,7 +6,7 @@
 - The task opens `?app={id}&tab=comments`: phone tab «Коментарі», focus on the heading, newest comment in view. Input before the thread loads cancels the focus and the scroll.
 - HR and Head HR see «Мої задачі» on «Головна» only while they have a task. A live update does not add the block without a page load.
 - Plan: `comment_mention_user_idx`, then `comment_pkey`; 1.4 ms on demo data, 8-13 ms for the whole tasks query on the performance seed. Card bundle 182.38 kB (limit 185 kB), home 157.26 kB (limit 180 kB). Screenshot 390. Newman not run.
-- A removal after the close also removes the task of a cut Team Lead, because the task needs a live mention.
+- A removal after the close does not remove the task of a cut Team Lead: the task uses the same mention rule as the comments.
 
 ## History row and filter H1 - 2026-12-25
 
