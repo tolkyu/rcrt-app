@@ -7,7 +7,7 @@ import {
 import { kyivDate } from '../../lib/kyiv-date';
 import { writeAudit } from '../audit';
 import { stageOrdinal, type VerticalId } from '../authz/types';
-import type { SystemContext } from '../context/request-context';
+import type { WriteContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
 import { addWorkingDays } from '../domain/pipeline/working-days';
 import { handoverStep } from '../domain/routing/handover';
@@ -55,6 +55,32 @@ export interface RoutingPlan {
 const screeningPii = z.record(z.string(), z.json());
 const NOTHING: RoutingPlan = { offer: null, target: null };
 
+export async function loadRouting(
+  db: DbExecutor,
+  source: {
+    readonly candidateId: string;
+    readonly vacancyId: string;
+    readonly verticalId: string;
+    readonly positionId: string;
+  },
+) {
+  const { candidateId, positionId, verticalId } = source;
+  const [vacancies, rejections, settings] = await Promise.all([
+    listRoutingGroup(db, { positionId, verticalId }),
+    listTlRejections(db, { candidateId, positionId }),
+    findRoutingSettings(db, verticalId),
+  ]);
+  return {
+    input: {
+      vacancies,
+      rejections,
+      cooldownDays: settings.cooldownDays,
+      sourceVacancyId: source.vacancyId,
+    },
+    settings,
+  };
+}
+
 export async function planRouting(
   tx: DbExecutor,
   row: RejectedApplication,
@@ -70,22 +96,12 @@ export async function planRouting(
   const { positionId, teamLeadId: fromTeamLeadId } = row;
   if (row.tlRejectedAt === null || !positionId || !fromTeamLeadId)
     return NOTHING;
-  const group = { positionId, verticalId: row.verticalId };
-  const [vacancies, rejections, settings, active] = await Promise.all([
-    listRoutingGroup(tx, group),
-    listTlRejections(tx, { candidateId: row.candidateId, positionId }),
-    findRoutingSettings(tx, row.verticalId),
+  const source = { ...row, positionId };
+  const [{ input, settings }, active] = await Promise.all([
+    loadRouting(tx, source),
     findActiveInGroup(tx, row.candidateId, positionId),
   ]);
-  const next = nextVacancy(
-    {
-      vacancies,
-      rejections,
-      cooldownDays: settings.cooldownDays,
-      sourceVacancyId: row.vacancyId,
-    },
-    { now: () => now },
-  );
+  const next = nextVacancy(input, { now: () => now });
   const { candidate } = facts;
   const step = handoverStep({
     teamLeadRejected: true,
@@ -105,7 +121,7 @@ export async function planRouting(
   });
   if (step === 'NONE') return NOTHING;
   if (step !== 'ROUTE') return { offer: step, target: null };
-  const target = vacancies.find(({ id }) => id === next?.id);
+  const target = input.vacancies.find(({ id }) => id === next?.id);
   if (!target?.teamLeadId) return NOTHING;
   return {
     offer: null,
@@ -120,15 +136,17 @@ export async function planRouting(
 
 export async function routeToSuccessor(
   tx: DbExecutor,
-  system: SystemContext,
+  writer: WriteContext,
   row: RejectedApplication,
   target: RoutingTarget,
   now: Date,
-): Promise<void> {
+  manual?: { readonly id: string; readonly actorId: string },
+) {
   const today = kyivDate(now);
   const screening = await findScreeningData(tx, row.id);
-  const successor = await insertPipelineApplication(tx, system, {
-    id: randomUUID(),
+  const successor = await insertPipelineApplication(tx, writer, {
+    id: manual?.id ?? randomUUID(),
+    createdBy: manual?.actorId ?? null,
     candidateId: row.candidateId,
     vacancyId: target.vacancyId,
     verticalId: row.verticalId,
@@ -160,21 +178,21 @@ export async function routeToSuccessor(
   const hop = {
     fromTeamLeadId: target.fromTeamLeadId,
     toTeamLeadId: target.toTeamLeadId,
-    mode: 'AUTO',
+    mode: manual ? 'MANUAL' : 'AUTO',
   } as const;
-  await appendEvent(tx, system, {
+  await appendEvent(tx, writer, {
     ...subject,
     type: 'application.routed',
     payload: hop,
   });
   if (screening)
-    await appendEvent(tx, system, {
+    await appendEvent(tx, writer, {
       ...subject,
       type: 'application.screening_carried',
       payload: {},
       pii: screeningPii.parse(screening),
     });
-  await writeAudit(tx, system, {
+  await writeAudit(tx, writer, {
     action: 'application.routed',
     entityType: 'application',
     entityId: row.id,
@@ -182,4 +200,5 @@ export async function routeToSuccessor(
     after: hop,
   });
   await touchCandidateActivity(tx, row.candidateId, now);
+  return successor;
 }

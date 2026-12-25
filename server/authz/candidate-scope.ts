@@ -291,6 +291,19 @@ export function readsWholeVacancyApplications(
   );
 }
 
+export function routesForAnyOwner(
+  ctx: AuthContext,
+  verticalId: string,
+): boolean {
+  return (ctx.grants.get('application.route') ?? []).some(
+    ({ scope, verticalIds }) =>
+      scope.kind === 'GLOBAL' ||
+      (scope.kind === 'VERTICAL' &&
+        verticalIds !== 'ALL' &&
+        verticalIds.some((id) => id === verticalId)),
+  );
+}
+
 export type ApplicationWritePermission =
   | 'application.reject.recruiting'
   | 'application.withdraw'

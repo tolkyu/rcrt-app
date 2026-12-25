@@ -65,12 +65,12 @@ export async function findHandoverRefs(
   return row ?? null;
 }
 
-export async function lockApplicationForHandover(
+function handoverSelect(
   db: DbExecutor,
   applicationId: string,
-  options: { readonly scope: SQL | null; readonly skipLocked: boolean },
+  scope: SQL | null,
 ) {
-  const query = db
+  return db
     .select({
       ...applicationColumns,
       handoverDueAt: application.handoverDueAt,
@@ -79,13 +79,46 @@ export async function lockApplicationForHandover(
       deletedAt: application.deletedAt,
       teamLeadId: application.teamLeadId,
       tlRejectedAt: application.tlRejectedAt,
+      routed: application.routed,
+      handoverOffer: application.handoverOffer,
     })
     .from(application)
-    .where(and(eq(application.id, applicationId), options.scope ?? undefined));
+    .where(and(eq(application.id, applicationId), scope ?? undefined));
+}
+
+export async function findApplicationForHandover(
+  db: DbExecutor,
+  applicationId: string,
+  scope: SQL,
+) {
+  const [row] = await handoverSelect(db, applicationId, scope);
+  return row ?? null;
+}
+
+export async function lockApplicationForHandover(
+  db: DbExecutor,
+  applicationId: string,
+  options: { readonly scope: SQL | null; readonly skipLocked: boolean },
+) {
+  const query = handoverSelect(db, applicationId, options.scope);
   const [row] = await (options.skipLocked
     ? query.for('update', { skipLocked: true })
     : query.for('update'));
   return row ?? null;
+}
+
+export async function markOfferTaken(db: DbExecutor, applicationId: string) {
+  const [row] = await db
+    .update(application)
+    .set({ routed: true, handoverOffer: null })
+    .where(
+      and(
+        eq(application.id, applicationId),
+        isNotNull(application.handoverOffer),
+      ),
+    )
+    .returning({ id: application.id });
+  return row !== undefined;
 }
 
 export async function markHandedOver(
