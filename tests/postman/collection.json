@@ -53992,6 +53992,13 @@
           "protocolProfileBehavior": { "disableCookies": true },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["setTimeout(() => {}, 60250 - (Date.now() % 60000));"]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -69489,6 +69496,13 @@
           },
           "protocolProfileBehavior": { "disableCookies": true },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["setTimeout(() => {}, 60250 - (Date.now() % 60000));"]
+              }
+            },
             {
               "listen": "test",
               "script": {

@@ -11,7 +11,8 @@
       "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781"
     },
     "status": 401,
-    "code": "UNAUTHENTICATED"
+    "code": "UNAUTHENTICATED",
+    "freshRateWindow": true
   },
   {
     "operation": "createApplication",
