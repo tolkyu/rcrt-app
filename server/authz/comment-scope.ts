@@ -1,6 +1,8 @@
 import {
   and,
   eq,
+  gte,
+  inArray,
   isNull,
   lte,
   notInArray,
@@ -25,6 +27,9 @@ import {
   candidateRowReadWhere,
 } from './candidate-scope';
 import type { AuthContext } from './context';
+import { stageOrdinal } from './types';
+
+const TEAM_LEAD_RANK = stageOrdinal('SUBMITTED_TO_TL') + 1;
 
 export function commentScopes(ctx: AuthContext) {
   const uncut = or(
@@ -37,6 +42,11 @@ export function commentScopes(ctx: AuthContext) {
   const live = isNull(comment.deletedAt);
   return {
     application: and(applicationReadWhere(ctx), readableCandidate)!,
+    closedNotice: and(
+      inArray(application.stage, [...CLOSED_APPLICATION_STAGES]),
+      gte(application.maxStageReached, TEAM_LEAD_RANK),
+      applicationBeyondSubmittedWhere(ctx),
+    )!,
     comment: asAtClose(comment.createdAt, comment.authorId),
     revision: and(
       live,

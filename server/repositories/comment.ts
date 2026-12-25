@@ -92,7 +92,12 @@ export async function findCommentApplication(
   applicationId: string,
 ) {
   const [row] = await db
-    .select({ candidateId: application.candidateId })
+    .select({
+      candidateId: application.candidateId,
+      closedNotice: sql`coalesce(${scopes.closedNotice}, false)`.mapWith(
+        Boolean,
+      ),
+    })
     .from(application)
     .where(and(eq(application.id, applicationId), scopes.application))
     .limit(1);

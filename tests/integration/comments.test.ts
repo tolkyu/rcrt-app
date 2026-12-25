@@ -493,6 +493,23 @@ describe('Team Lead of a closed application [D225, D235]', () => {
     expect(marker.version).toBeUndefined();
   });
 
+  it('flags the closed-application hint only for a reader who is not cut', async () => {
+    const [early] = await db.admin<App[]>`
+      select a.id, a.candidate_id as "candidateId", a.vacancy_id as "vacancyId",
+        a.vertical_id as "verticalId"
+      from app.application a join app.candidate c on c.id = a.candidate_id
+      where a.stage in ('REJECTED', 'WITHDRAWN') and a.max_stage_reached < 3
+        and a.deleted_at is null and c.deleted_at is null
+        and c.vertical_id = a.vertical_id
+      order by a.id limit 1`;
+    const notice = async (user: User, app: App) =>
+      (await listComments(as(user), app.id, undefined)).closedNotice;
+    expect(await notice(users.owner, closed)).toBe(true);
+    expect(await notice(users.lead, closed)).toBe(false);
+    expect(await notice(users.owner, open)).toBe(false);
+    expect(await notice(users.admin, early!)).toBe(false);
+  });
+
   it('stamps a comment that waited for a close after that close', async () => {
     let time = nextTime();
     const ctx = { ...as(users.owner), clock: { now: () => time } };

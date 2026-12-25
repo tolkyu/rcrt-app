@@ -192,6 +192,7 @@ export async function listComments(
   const page = rows.slice(0, COMMENT_PAGE_SIZE);
   const last = page.at(-1);
   return {
+    closedNotice: readable.closedNotice,
     items: page.map((row) => toCommentDto(row, ctx.auth.userId)),
     nextCursor:
       rows.length > COMMENT_PAGE_SIZE && last
