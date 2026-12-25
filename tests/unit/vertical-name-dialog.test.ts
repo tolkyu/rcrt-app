@@ -29,6 +29,7 @@ const existing: SettingsVertical = {
   usersCount: 3,
   createdAt: '2026-10-01T09:00:00.000Z',
   version: 1,
+  autoRoutingEnabled: true,
 };
 
 async function submit(target: SettingsVertical | null, name: string) {

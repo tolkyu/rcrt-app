@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, Layers, UsersRound } from 'lucide-react';
+import { ArrowDown, ArrowUp, Info, Layers, UsersRound } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -196,6 +196,12 @@ export function PrioritiesView() {
           id={panelId}
           aria-labelledby={`${panelId}-${selected.id}`}
         >
+          {priorities.data?.autoRoutingEnabled === false && (
+            <p className="text-muted-foreground mb-3 flex items-start gap-2 text-sm">
+              <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              {t('autoRoutingOff')}
+            </p>
+          )}
           {priorities.data ? (
             <PriorityEditor
               key={`${selected.id}:${generation}`}

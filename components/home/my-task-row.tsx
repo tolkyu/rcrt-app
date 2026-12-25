@@ -206,7 +206,7 @@ export function MyTaskRow({
           className={cn(
             'flex shrink-0 items-center gap-1 text-xs',
             overdue ? 'text-error font-medium' : 'text-muted-foreground',
-            late && 'max-md:basis-full max-md:pl-12',
+            (late || date !== null) && 'max-md:basis-full max-md:pl-12',
           )}
         >
           {overdue && <Clock className="size-3.5" aria-hidden="true" />}

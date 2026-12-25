@@ -106,12 +106,14 @@ describe('readers accept the routing events [ROUTE-02, ROUTE-03, ADR-026 §5, §
         successor.vacancyId,
         {},
       );
-      for (const listed of [history.items, vacancyHistory.items])
-        expect(
-          listed
-            .map((item) => item.type)
-            .filter((type) => /rout|carr|react|override/.test(type)),
-        ).toEqual([]);
+      const routingTypes = (listed: readonly { readonly type: string }[]) =>
+        listed
+          .map((item) => item.type)
+          .filter((type) => /rout|carr|react|override/.test(type));
+      expect(routingTypes(history.items)).toEqual([]);
+      expect(routingTypes(vacancyHistory.items)).toEqual([
+        'vacancy.priority_override_changed',
+      ]);
     });
   });
 });

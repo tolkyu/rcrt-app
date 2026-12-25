@@ -61,6 +61,16 @@ export const vacancyHistoryEventSchema = z
     }),
     z.object({
       ...eventBase,
+      type: z.literal('vacancy.priority_override_changed'),
+      data: z
+        .object({
+          from: z.number().int().nullable(),
+          to: z.number().int().nullable(),
+        })
+        .optional(),
+    }),
+    z.object({
+      ...eventBase,
       type: z.enum([
         'vacancy.team_lead_assigned',
         'vacancy.recruiter_unassigned',

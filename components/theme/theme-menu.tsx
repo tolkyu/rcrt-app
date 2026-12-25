@@ -28,7 +28,7 @@ export default function ThemeMenu({
   const t = useTranslations('theme');
   const { theme, setTheme } = useTheme();
   return (
-    <DropdownMenu defaultOpen>
+    <DropdownMenu defaultOpen modal={false}>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"

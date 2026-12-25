@@ -14,6 +14,7 @@ import {
   vacancy,
 } from '../db/schema';
 import { SCREENING_DATA_EVENT_TYPES } from '../events';
+import { groupTakenSql } from './application-routing';
 import { cardInterviewColumn } from './candidate-card-interview';
 
 export const CARD_APPLICATIONS_MAX = 100;
@@ -66,6 +67,9 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       handoverDueAt: application.handoverDueAt,
       handoverAt: application.handoverAt,
       routed: application.routed,
+      handoverOffer: sql<
+        (typeof application.$inferSelect)['handoverOffer']
+      >`case when ${application.handoverOffer} is not null and ${application.verticalId} = (select c.vertical_id from ${candidate} c where c.id = ${application.candidateId}) and not ${groupTakenSql} then ${application.handoverOffer} end`,
       systemRejection: sql<boolean>`coalesce(not ${rejectionReason.offeredInForm}, false)`,
       vacancyStatus: vacancy.status,
       vacancyTeamLeadId: vacancy.teamLeadId,
@@ -100,6 +104,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
         rescheduleRequest: can(pipeline.rescheduleRequest),
         interviewManage: can(pipeline.interviewManage),
         undoReject: can(pipeline.undoReject),
+        route: can(pipeline.route),
       },
       candidateNoShows: sql<
         number | null

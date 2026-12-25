@@ -42,6 +42,7 @@ import {
 import { needsMfa } from '../authz/vacancy-mfa';
 import { permittedStatusActions } from '../authz/vacancy-status';
 import { canChangeUrgency } from '../authz/vacancy-urgency';
+import { isTeamEditable } from '../authz/vacancy-assignment';
 import {
   findVisibleVacancyOrThrow,
   addsApplicationsIn,
@@ -186,16 +187,43 @@ async function canProposeFromPool(
   return canAddToVacancy(db, ctx.auth, detail.id, vacancyWorkWhere(ctx.auth));
 }
 
+function teamLeadPriorityOf(
+  auth: RequestContext['auth'],
+  detail: {
+    readonly status: VacancyStatus;
+    readonly teamLead: { readonly id: string } | null;
+  },
+  override: number | null,
+  leadPriority: number | null,
+): Pick<VacancyDetail, 'teamLeadPriority'> {
+  const permission = 'vacancy.priority.override';
+  const granted = hasAnyGrant(auth, permission);
+  if (
+    (!granted && !auth.mfaWithheld.has(permission)) ||
+    detail.status === 'DRAFT'
+  )
+    return {};
+  const state = !isTeamEditable(detail.status)
+    ? 'CLOSED'
+    : detail.teamLead === null
+      ? 'NO_TEAM_LEAD'
+      : granted
+        ? 'EDITABLE'
+        : 'MFA';
+  return { teamLeadPriority: { override, leadPriority, state } };
+}
+
 export async function readVacancy(
   ctx: RequestContext,
   db: DbExecutor,
   id: string,
 ): Promise<VacancyView> {
-  const { teamLeadApplications, ...detail } = present(
-    await findVisibleVacancyOrThrow(ctx.auth, (scope) =>
-      findVacancy(db, scope, id),
-    ),
-  );
+  const { teamLeadApplications, tlPriorityOverride, leadPriority, ...detail } =
+    present(
+      await findVisibleVacancyOrThrow(ctx.auth, (scope) =>
+        findVacancy(db, scope, id),
+      ),
+    );
   const verticalId = detail.vertical.id as VerticalId;
   const setsTeamLead = canSetTeamLead(ctx.auth, {
     verticalId,
@@ -219,6 +247,7 @@ export async function readVacancy(
       status: detail.status,
     }),
     canSetTeamLead: setsTeamLead,
+    ...teamLeadPriorityOf(ctx.auth, detail, tlPriorityOverride, leadPriority),
     ...(setsTeamLead && detail.teamLead ? { teamLeadApplications } : {}),
     statusActions: permittedStatusActions(ctx.auth, {
       verticalId,

@@ -39,13 +39,15 @@ Several cells in one column (e.g. `asg`+`uo`) = union. A user with several role 
 | `vacancy.cancel`                                                           | G   | V    | —        | —   | —   | own ⚠ | —   | VAC-02                  |
 | `vacancy.reopen` (FILLED→OPEN)                                             | G   | V    | —        | —   | —   | —     | —   | VAC-02                  |
 | `vacancy.delete`                                                           | G   | V    | ownN     | —   | —   | —     | —   | §2.3, D13, D65, ARCH-03 |
-| `vacancy.priority.override` («Пріоритет тімліда для цієї вакансії»)        | G   | —    | —        | —   | —   | —     | —   | ROUTE-01, D94 ᵃ         |
+| `vacancy.priority.override` («Пріоритет тімліда для цієї вакансії»)        | G   | —    | —        | —   | —   | —     | —   | ROUTE-01, D94 ᵃ ᵖ       |
+| `settings.vertical_flags.manage` («Автоматичний розподіл», 2FA)            | G   | —    | —        | —   | —   | —     | —   | ROUTE-09, D188          |
 | `vacancy.bonus_scheme.override`                                            | G   | —    | —        | —   | —   | —     | —   | VAC-01, BONUS-01        |
 | `vacancy.bonus.update` (recruiter reward amount + currency on the vacancy) | G   | —    | —        | —   | —   | —     | —   | BONUS-16 ⁵              |
 | `vacancy.probation_length.set`                                             | G   | —    | —        | V   | —   | —     | —   | PROB-02                 |
 | `position.manage`                                                          | G   | V    | —        | —   | —   | —     | —   | D76, ADR-013            |
 | `position.read` (catalog lists for forms/filters)                          | G   | V    | V        | V   | V   | V     | —   | D76, D90, ADR-013       |
 
+ᵖ 2FA required; only an `OPEN` or `ON_HOLD` vacancy with a Team Lead (ADR-026 §7).
 ¹ Recruiter-initiated (no TL); created `OPEN` or saved as the author's `DRAFT` (D89); the creator is auto-assigned so it is visible via `asg`. ² `team_lead_id = self`, status always `OPEN` (D87); D2 approval is superseded by D89, so `vacancy.approve` stays defined but unused: a draft is published by its author only (D92).
 ᵃ Two separate concepts (D94): **«Терміновість вакансії»** (Звичайна/Термінова flag, VAC-01) is changed through `vacancy.update` by Head Recruiter/Admin only — a Team Lead may not change it after the request (VAC-08, D90); **«Пріоритет тімліда»** (П0, П1…; per-vacancy override `vacancy.priority.override`, Admin only) only orders Team Leads for candidate routing (ROUTE-01). Neither implies the other. Build: ADR-016 (`PUT /vacancies/{id}/urgency`, `hasBroadUpdate`: the Team Lead OWN grant never counts); tests `tests/unit/authz/vacancy-urgency.test.ts`, `tests/integration/vacancies-urgency.test.ts`.
 ᵇ **Draft rule (D92):** while a vacancy is `DRAFT`, every action on it (`vacancy.read`, `vacancy.update`, publish `DRAFT → OPEN`, `vacancy.cancel` `DRAFT → CANCELLED` (D82), `vacancy.delete`, search by `V-NNNN`, counts, statistics, shared link) is allowed **only to the author** (`created_by = me`) and still needs `vacancy.create` in the draft's vertical; the role/vertical grants of the other columns (including Admin `G` and Head Recruiter `V`) do **not** apply to a `DRAFT`. Everyone else gets 404 (no existence disclosure). A draft whose author is deactivated or has lost the role stays hidden for everyone and returns to the author on reactivation/role restore (D98); there is no Admin/Head Recruiter action on someone else's draft (no read, delete, restore or purge of metadata) — only the author deletes their own draft. A draft is not open work for D24/D43. Publish re-validates the full `OPEN` rules at publish time.
@@ -92,8 +94,9 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 | --------------------------------------------------------------------------------------------------------------- | --- | -------- | ----- | --- | --- | --- | --- | ----------------------------------------------------------------------------- |
 | `application.read`                                                                                              | G   | V        | own   | V≥P | V≥P | sub | —   | §2.3                                                                          |
 | `application.create` (add / propose / submit to position)                                                       | G   | V        | V ⁴   | —   | —   | —   | —   | CAND-03, ROUTE-02/08                                                          |
-| `application.reactivate`                                                                                        | G   | V        | own ⚠ | —   | —   | —   | —   | ARCH-01                                                                       |
+| `application.reactivate`                                                                                        | G   | V        | own ⚠ | —   | —   | —   | —   | ARCH-01, ROUTE-11, D188                                                       |
 | `application.route` (next Team Lead: options and pick)                                                          | G   | V        | own   | —   | —   | —   | —   | ROUTE-08, ADR-026 §7                                                          |
+| «Група розподілу» panel (`vacancy.read` + `application.create` in the vertical; no own code)                    | G   | V        | V     | —   | —   | —   | —   | D188, ADR-026 §7                                                              |
 | `application.move.in_work`                                                                                      | G   | V        | own   | —   | —   | —   | —   | §6.1                                                                          |
 | `application.move.submitted_to_tl`                                                                              | G   | V        | own   | —   | —   | —   | —   | §6.1 ¹³                                                                       |
 | `application.tl_decision` (accept/decline)                                                                      | G   | —        | —     | —   | —   | sub | —   | §6.1 #3                                                                       |
@@ -139,7 +142,7 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | --------------------------------- |
 | Schedule                                                           | `application.move.tl_interview`                                                            | SUBMITTED_TO_TL                   |
 | Change screening call; change interview; confirm, counter; no-show | `application.interview.manage`                                                             | IN_WORK; TL_INTERVIEW             |
-| Manual mark, ready text, resend                                    | `application.interview.manage`                                                             | any with a letter                 |
+| Ready message, cancellation text (no letters, D209)                | `application.interview.manage`                                                             | IN_WORK; TL_INTERVIEW; cancelled  |
 | Request another time; accept a counter-proposal                    | `application.interview.reschedule_request`                                                 | TL_INTERVIEW                      |
 | «Пройдено» / «Не пройдено»                                         | `application.move.polygraph` / `application.interview.reject`                              | TL_INTERVIEW                      |
 | Reject; move back                                                  | `.reject.recruiting`, `.move_back.recruiting`; at «Поліграф» `.reject.hr`, `.move_back.hr` | TL_INTERVIEW, POLYGRAPH           |
@@ -147,7 +150,7 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 | Calendar, `.ics`                                                   | `application.read`                                                                         | —                                 |
 
 - Every write code has the same scoped predicate as `can()` (`applicationWriteWhere`); Recruiter `own` is the owner only.
-- `candidate_email.*` and `interview.*` events are history rows of the application only; they need `application.read` on it. The Team Lead feedback and the reschedule comment live in the purgeable side row and are never in the history feed (D200-14).
+- `interview.*` events are history rows of the application only; they need `application.read` on it. The Team Lead feedback and the reschedule comment live in the purgeable side row and are never in the history feed (D200-14).
 
 Interview/polygraph/offer/probation sub-objects are always read through `application.read` (calendar = interviews and polygraphs of readable applications).
 

@@ -4,11 +4,17 @@ export interface VitalsData {
   lcp: number;
   cls: number;
   interactions: number[];
+  entries: { start: number; duration: number }[];
 }
 
 export async function observeVitals(page: Page) {
   await page.addInitScript(() => {
-    const data = { lcp: 0, cls: 0, interactions: [] as number[] };
+    const data = {
+      lcp: 0,
+      cls: 0,
+      interactions: [] as number[],
+      entries: [] as { start: number; duration: number }[],
+    };
     Object.defineProperty(window, '__vitals', { value: data });
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) data.lcp = entry.startTime;
@@ -39,8 +45,13 @@ export async function observeVitals(page: Page) {
       for (const entry of list.getEntries()) {
         if (
           (entry as PerformanceEntry & { interactionId: number }).interactionId
-        )
+        ) {
           data.interactions.push(entry.duration);
+          data.entries.push({
+            start: entry.startTime,
+            duration: entry.duration,
+          });
+        }
       }
     }).observe({
       type: 'event',
