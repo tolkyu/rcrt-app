@@ -77,6 +77,7 @@ export const STAGE_CHANGE_VIA = [
   'SCHEDULE_TL_INTERVIEW',
   'TL_INTERVIEW_PASS',
   'TL_INTERVIEW_REJECT',
+  'POLYGRAPH_REVIEW',
 ] as const;
 
 const screeningInterview = z
@@ -86,6 +87,29 @@ const screeningInterview = z
 const instant = z.iso.datetime();
 const interviewRef = z.object({ interviewId: id });
 const rescheduleRef = interviewRef.extend({ requestId: id });
+const attemptRef = z.object({
+  polygraphId: id,
+  attemptNo: z.int().positive(),
+});
+const addressedAttempt = attemptRef.extend(addressed).strict();
+const POLYGRAPH_EVENT_PAYLOADS = {
+  'polygraph.assigned': attemptRef
+    .extend({ hrUserId: id, ...addressed })
+    .strict(),
+  'polygraph.scheduled': attemptRef
+    .extend({ scheduledAt: instant, ...addressed })
+    .strict(),
+  'polygraph.rescheduled': attemptRef
+    .extend({ scheduledAt: instant, previousAt: instant, ...addressed })
+    .strict(),
+  'polygraph.no_show': addressedAttempt,
+  'polygraph.result_recorded': addressedAttempt,
+  'polygraph.result_returned': addressedAttempt,
+  'polygraph.reviewed': addressedAttempt,
+  'polygraph.retake_requested': addressedAttempt,
+  'polygraph.cancelled': attemptRef.strict(),
+} as const satisfies Record<string, z.ZodType<Record<string, unknown>>>;
+
 const PIPELINE_EVENT_PAYLOADS = {
   'interview.scheduled': z.union([
     screeningInterview,
@@ -303,6 +327,7 @@ export const EVENT_PAYLOADS = {
   'position.deactivated': empty,
   'position.reactivated': empty,
   ...PIPELINE_EVENT_PAYLOADS,
+  ...POLYGRAPH_EVENT_PAYLOADS,
   'comment.added': z.object({ commentId: id, ...addressed }).strict(),
   'comment.edited': z.object({ commentId: id, ...addressed }).strict(),
   'comment.deleted': z.object({ commentId: id }).strict(),
@@ -359,6 +384,11 @@ export async function appendEvent<T extends EventType>(
   draft: EventDraft<T>,
 ): Promise<bigint> {
   const data = envelopeSchema.parse(draft);
+  if (
+    data.type in POLYGRAPH_EVENT_PAYLOADS &&
+    (data.pii !== null || data.sensitivity !== 'GENERAL')
+  )
+    throw new Error(`${data.type} holds no PII and is GENERAL`);
   const payload = EVENT_PAYLOADS[data.type].parse(data.payload);
   const pii =
     data.type === 'vacancy.updated' && data.pii !== null

@@ -53,9 +53,11 @@ export const MATRIX = `
 050 | polygraph.assign | G | 403 | 403 | V | 403 | 403 | 404
 051 | polygraph.assign.self | 403 | 403 | 403 | 403 | V | 403 | 404
 052 | polygraph.schedule | G | 403 | 403 | V | V | 403 | 404
+052a | polygraph.no_show.record | G | 403 | 403 | V | V | 403 | 404
 053 | polygraph.result.record | G | 403 | 403 | V | V | 403 | 404
 054 | polygraph.review | G | 403 | 403 | V | 403 | 403 | 404
 055 | polygraph.file.read | G | 404 | 404 | V≥P | V≥P | 404 | 404
+055a | polygraph.message | G | V | own | V≥P | V≥P | 403 | 404
 056 | offer.read | G | V | own | V≥P | V≥P | sub | 404
 057 | offer.salary.read | G | V | own | V≥P | V≥P | sub | 404
 058 | offer.draft | G | 403 | 403 | V | V | 403 | 404

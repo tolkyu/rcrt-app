@@ -28,7 +28,6 @@ const UNASSIGNED: NewAttempt = { status: 'UNASSIGNED' };
 const forHr = (hrUserId: string | null, eligible: boolean): NewAttempt =>
   hrUserId && eligible ? { status: 'ASSIGNED', hrUserId } : UNASSIGNED;
 
-/** `null` keeps the latest attempt: one open attempt at most, and undo never replaces a decided one (D251). */
 export function attemptAfterEntry(
   latest: PolygraphAttemptFacts | null,
   entry: StageEntry,

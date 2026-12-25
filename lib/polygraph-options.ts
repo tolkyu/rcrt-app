@@ -43,12 +43,11 @@ export const POLYGRAPH_CONFLICT_CODES = [
   'USER_HAS_OPEN_WORK',
 ] as const;
 
-export const POLYGRAPH_INPUT_CODES = [
-  'INPUT_REQUIRED',
-  'TIME_IN_PAST',
-  'NOTHING_CHANGED',
+export const POLYGRAPH_FIELD_CODES = [
+  'time_in_past',
+  'nothing_changed',
+  'not_eligible',
+  'unknown_reason',
   'FILE_REQUIRED',
   'FILE_CONTENT_MISMATCH',
-  'NOT_ELIGIBLE',
-  'UNKNOWN_REASON',
 ] as const;

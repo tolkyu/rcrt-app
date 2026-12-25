@@ -1767,7 +1767,8 @@
                       "UNDO_REJECT",
                       "SCHEDULE_TL_INTERVIEW",
                       "TL_INTERVIEW_PASS",
-                      "TL_INTERVIEW_REJECT"
+                      "TL_INTERVIEW_REJECT",
+                      "POLYGRAPH_REVIEW"
                     ]
                   },
                   "onBehalf": { "type": "boolean" },

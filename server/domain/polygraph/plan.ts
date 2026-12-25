@@ -1,7 +1,4 @@
-import type {
-  POLYGRAPH_CONFLICT_CODES,
-  POLYGRAPH_INPUT_CODES,
-} from '../../../lib/polygraph-options';
+import type { POLYGRAPH_CONFLICT_CODES } from '../../../lib/polygraph-options';
 import type { Stage, VacancyStatus } from '../../authz/types';
 import type { Clock } from '../clock';
 import {
@@ -31,21 +28,21 @@ export type PolygraphCommand =
   | { readonly type: 'retake'; readonly comment: string }
   | { readonly type: 'reject'; readonly comment: string };
 
-export type PolygraphRefusal = Extract<
-  | (typeof POLYGRAPH_CONFLICT_CODES)[number]
-  | (typeof POLYGRAPH_INPUT_CODES)[number],
-  | 'INVALID_TRANSITION'
-  | 'STALE_STATE'
-  | 'VACANCY_ON_HOLD'
-  | 'VACANCY_NOT_OPEN'
-  | 'POLYGRAPH_NOT_STARTED'
-  | 'POLYGRAPH_STARTED'
-  | 'POLYGRAPH_NOT_ASSIGNED'
+export type PolygraphRefusal =
+  | Extract<
+      (typeof POLYGRAPH_CONFLICT_CODES)[number],
+      | 'INVALID_TRANSITION'
+      | 'STALE_STATE'
+      | 'VACANCY_ON_HOLD'
+      | 'VACANCY_NOT_OPEN'
+      | 'POLYGRAPH_NOT_STARTED'
+      | 'POLYGRAPH_STARTED'
+      | 'POLYGRAPH_NOT_ASSIGNED'
+    >
   | 'INPUT_REQUIRED'
   | 'TIME_IN_PAST'
   | 'NOTHING_CHANGED'
-  | 'FILE_REQUIRED'
->;
+  | 'FILE_REQUIRED';
 
 export interface PolygraphFacts {
   readonly stage: Stage;
@@ -171,7 +168,6 @@ function resultPlan(
     : move('PENDING_REVIEW');
 }
 
-/** The one rule set for attempt commands (ADR-028 §4, §4.1); ordinary close and move back are exits, not commands. */
 export function polygraphPlan(
   attempt: PolygraphAttemptFacts | null,
   command: PolygraphCommand,
