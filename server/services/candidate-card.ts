@@ -363,6 +363,7 @@ function presentEvent(
     case 'application.owner_reassigned':
     case 'application.handed_over':
     case 'application.handover_revoked':
+    case 'application.reactivated':
     case 'interview.reschedule_requested':
     case 'interview.reschedule_escalated':
       return { ...base, type };

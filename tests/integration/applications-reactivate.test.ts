@@ -3,6 +3,7 @@ import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as schema from '../../server/db/schema';
 import { getApplication } from '../../server/services/application-read';
+import { getCandidateHistory } from '../../server/services/candidate-card';
 import { buildAuthContext } from '../../server/authz/context';
 import type { UserId } from '../../server/authz/types';
 import {
@@ -204,6 +205,178 @@ describe('«Повернути в роботу» [ROUTE-11, ADR-026 §6, T03]', 
         sourceType: 'POSITION',
         stage: 'NEW',
       });
+    });
+  });
+
+  it('previews the vacancy the command chooses, without the source that ranks first', async () => {
+    await fixture.run(async (args) => {
+      const w = await returnWorld(args);
+      const old = await closed(args, w);
+      const { preview } = submitRoutes(args, args.identity);
+      const choiceOf = async (source?: string) =>
+        (
+          (await (
+            await preview(w.candidateId, w.positionId, source)
+          ).json()) as { choice: { vacancyId: string } }
+        ).choice.vacancyId;
+      expect(await choiceOf()).toBe(w.first.vacancyId);
+      const shown = await choiceOf(old.id);
+      expect(shown).toBe(w.second.vacancyId);
+      const api = reactivateRoute(args, args.identity);
+      const response = await api(old.id, toPosition(w, shown));
+      expect(response.status).toBe(201);
+    });
+  });
+
+  it('previews a return only for a closed application of this candidate that the caller may return', async () => {
+    await fixture.run(async (args) => {
+      const w = await returnWorld(args);
+      const old = await closed(args, w);
+      const otherCandidate = await addCandidate(args, {
+        verticalId: w.verticalId,
+        sourcerId: args.user.id,
+      });
+      const { preview } = submitRoutes(args, args.identity);
+      expect((await preview(otherCandidate, w.positionId, old.id)).status).toBe(
+        404,
+      );
+      expect(
+        (await preview(w.candidateId, w.positionId, randomUUID())).status,
+      ).toBe(404);
+      for (const role of ['RECRUITER', 'TEAM_LEAD', 'HR'] as const) {
+        const actor = await addUser(args, role, w.verticalId);
+        const denied = submitRoutes(args, actor.identity).preview;
+        expect(
+          (await denied(w.candidateId, w.positionId, old.id)).status,
+          role,
+        ).toBe(404);
+      }
+      const otherPosition = await addPosition(args, w.verticalId, w.head.id);
+      const open = await addApplication(args, {
+        candidateId: w.candidateId,
+        vacancyId: await addVacancy(args, {
+          verticalId: w.verticalId,
+          positionId: otherPosition,
+          createdBy: w.head.id,
+        }),
+        verticalId: w.verticalId,
+        positionId: otherPosition,
+        ownerId: args.user.id,
+        sourcerId: args.user.id,
+      });
+      expect(
+        await code(await preview(w.candidateId, w.positionId, open.id)),
+      ).toEqual([409, 'INVALID_TRANSITION']);
+    });
+  });
+
+  it('lets the owner of the application who is neither sourcer nor owner of the candidate return it', async () => {
+    await fixture.run(async (args) => {
+      const w = await returnWorld(args);
+      const owner = await addUser(args, 'RECRUITER', w.verticalId);
+      const old = await closed(args, w, { ownerId: owner.id });
+      const card = await getApplication(
+        {
+          ...args.ctx,
+          identity: args.identity,
+          auth: buildAuthContext({
+            userId: owner.id as UserId,
+            roles: [{ role: 'RECRUITER', verticalId: w.verticalId as never }],
+            aal: 'aal1',
+            timezone: 'Europe/Kyiv',
+          }),
+        },
+        old.id,
+      );
+      expect(card.canReactivate).toBe(true);
+      const preview = await submitRoutes(args, owner.identity).preview(
+        w.candidateId,
+        w.positionId,
+        old.id,
+      );
+      expect(preview.status).toBe(200);
+      const api = reactivateRoute(args, owner.identity);
+      const response = await api(old.id, toPosition(w, w.second.vacancyId));
+      expect(response.status).toBe(201);
+    });
+  });
+
+  it('returns by a position of the vertical the candidate was transferred to', async () => {
+    await fixture.run(async (args) => {
+      const w = await returnWorld(args);
+      const old = await closed(args, w);
+      const verticalId = await addVertical(args);
+      const positionId = await addPosition(args, verticalId, w.head.id);
+      const lead = await addUser(args, 'TEAM_LEAD', verticalId);
+      const vacancyId = await addVacancy(args, {
+        verticalId,
+        positionId,
+        createdBy: w.head.id,
+        teamLeadId: lead.id,
+      });
+      const recruiter = await addUser(args, 'RECRUITER', verticalId);
+      await args.ctx.db
+        .update(schema.candidate)
+        .set({ verticalId })
+        .where(eq(schema.candidate.id, w.candidateId));
+      const admin = await addUser(args, 'ADMIN', null, { aal: 'aal2' });
+      const preview = await submitRoutes(args, admin.identity).preview(
+        w.candidateId,
+        positionId,
+        old.id,
+      );
+      expect(await preview.json()).toMatchObject({ choice: { vacancyId } });
+      const api = reactivateRoute(args, admin.identity);
+      const response = await api(old.id, {
+        expectedVersion: 1,
+        positionId,
+        expectedVacancyId: vacancyId,
+        ownerId: recruiter.id,
+      });
+      expect(response.status).toBe(201);
+      expect(await response.json()).toMatchObject({ vacancyId });
+    });
+  });
+
+  it('shows one history line for a return, never to a Team Lead who reads only the old application', async () => {
+    await fixture.run(async (args) => {
+      const w = await returnWorld(args);
+      const at = args.ctx.clock.now();
+      const old = await closed(args, w, {
+        stage: 'REJECTED',
+        maxStageReached: 3,
+        submittedAt: at,
+        tlRejectedAt: at,
+      });
+      const api = reactivateRoute(args, args.identity);
+      const created = (await (
+        await api(old.id, toVacancy(w.second.vacancyId))
+      ).json()) as { id: string };
+      const lines = async (userId: string, role: Role) =>
+        (
+          await getCandidateHistory(
+            {
+              ...args.ctx,
+              identity: args.identity,
+              auth: buildAuthContext({
+                userId: userId as UserId,
+                roles: [{ role, verticalId: w.verticalId as never }],
+                aal: 'aal1',
+                timezone: 'Europe/Kyiv',
+              }),
+            },
+            w.candidateId,
+            { filter: 'stages' },
+          )
+        ).items.filter((item) => item.type === 'application.reactivated');
+      for (const [userId, role] of [
+        [args.user.id, 'RECRUITER'],
+        [w.head.id, 'HEAD_RECRUITER'],
+      ] as const)
+        expect(await lines(userId, role)).toMatchObject([
+          { applicationId: created.id },
+        ]);
+      expect(await lines(w.first.id, 'TEAM_LEAD')).toEqual([]);
     });
   });
 

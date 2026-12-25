@@ -58,10 +58,20 @@ export function submitRoutes(args: Args, identity: Identity) {
   );
   const context = { params: Promise.resolve({}) };
   return {
-    preview: (candidateId: string, positionId: string) =>
+    preview: (
+      candidateId: string,
+      positionId: string,
+      sourceApplicationId?: string,
+    ) =>
       preview(
         new Request(
-          `${TEST_APP_URL}/api/v1/applications/routing-preview?candidateId=${candidateId}&positionId=${positionId}`,
+          `${TEST_APP_URL}/api/v1/applications/routing-preview?${new URLSearchParams(
+            {
+              candidateId,
+              positionId,
+              ...(sourceApplicationId ? { sourceApplicationId } : {}),
+            },
+          ).toString()}`,
         ),
         context,
       ),
