@@ -13,6 +13,7 @@ export function PrivateNoteForm({
   problem,
   saving,
   limit,
+  takeFocus,
   onChange,
   onSave,
   onCancel,
@@ -21,6 +22,7 @@ export function PrivateNoteForm({
   problem: NoteProblem | null;
   saving: boolean;
   limit: number;
+  takeFocus: () => boolean;
   onChange: (value: string) => void;
   onSave: () => void;
   onCancel: () => void;
@@ -28,8 +30,10 @@ export function PrivateNoteForm({
   const t = useTranslations('candidates.notes');
   const errorId = useId();
   const field = useRef<HTMLTextAreaElement>(null);
+  const focusOnce = useRef(takeFocus);
   useEffect(() => {
     const target = field.current;
+    if (!focusOnce.current()) return;
     target?.focus();
     target?.setSelectionRange(target.value.length, target.value.length);
   }, []);
@@ -55,6 +59,7 @@ export function PrivateNoteForm({
         aria-invalid={shown === 'long' || shown === 'empty' || undefined}
         className="max-h-[calc(8lh+1.5rem+2px)]"
         value={value}
+        readOnly={saving}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Escape' && !event.nativeEvent.isComposing) {

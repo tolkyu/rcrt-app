@@ -49,13 +49,13 @@ export default function CandidatePrivateNotes({
       : '[data-note-add]';
   });
   useLayoutEffect(() => {
-    if (!focusNext.current) return;
-    const target = section.current?.querySelector<HTMLElement>(
-      focusNext.current,
-    );
-    if (!target) return;
+    const wanted = focusNext.current;
+    if (!wanted || !section.current) return;
     focusNext.current = null;
-    target.focus();
+    (
+      section.current.querySelector<HTMLElement>(wanted) ??
+      section.current.querySelector<HTMLElement>('[data-notes-title]')
+    )?.focus();
   });
   if (closed) return null;
 
@@ -76,6 +76,7 @@ export default function CandidatePrivateNotes({
       problem={draft.problem}
       saving={editor.saving}
       limit={PRIVATE_NOTE_MAX_PER_AUTHOR}
+      takeFocus={editor.takeFocus}
       onChange={editor.change}
       onSave={editor.save}
       onCancel={editor.close}
@@ -117,8 +118,12 @@ export default function CandidatePrivateNotes({
         </div>
         {data && !adding && (
           <DisabledReason
-            disabled={full}
-            reason={t('limit', { max: PRIVATE_NOTE_MAX_PER_AUTHOR })}
+            disabled={full || editor.unsaved}
+            reason={
+              full
+                ? t('limit', { max: PRIVATE_NOTE_MAX_PER_AUTHOR })
+                : t('unsaved')
+            }
           >
             {add}
           </DisabledReason>
@@ -171,6 +176,9 @@ export default function CandidatePrivateNotes({
                         id: 'edit',
                         label: t('edit'),
                         icon: Pencil,
+                        ...(editor.unsaved && {
+                          disabledReason: t('unsaved'),
+                        }),
                         onSelect: () => editor.open(note),
                       },
                       {

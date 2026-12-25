@@ -11,6 +11,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CandidatePrivateNotes from '@/components/candidates/candidate-private-notes';
+import { useCandidateCardAccess } from '@/components/candidates/use-candidate-card-access';
+import { queryKeys } from '@/lib/query-keys';
 import messages from '../../../../messages/uk.json' with { type: 'json' };
 
 const copy = messages.candidates.notes;
@@ -350,5 +352,149 @@ describe('editing and deleting a private note', () => {
     const dialog = await confirm();
     expect(await within(dialog).findByText(copy.deleteFailed)).toBeTruthy();
     expect(screen.getByText('Нотатка 1')).toBeTruthy();
+  });
+});
+
+const UNSAVED = 'Є незбережені зміни';
+const menuItem = (name: string) =>
+  screen.getByRole('menuitem', { name: new RegExp(`^${name}`) });
+
+describe('an unsaved note draft [CAND-07]', () => {
+  beforeEach(() => {
+    stored = [note(1), note(3)];
+  });
+
+  const openFirst = async () => {
+    await screen.findByText('Нотатка 3');
+    fireEvent.keyDown(screen.getAllByRole('button', { name: copy.menu })[0]!, {
+      key: 'Enter',
+    });
+    fireEvent.click(await screen.findByRole('menuitem', { name: copy.edit }));
+  };
+  const openOtherMenu = async () => {
+    fireEvent.keyDown(button(copy.menu), { key: 'Enter' });
+    await screen.findByRole('menu');
+  };
+
+  it('blocks a second editor, with a reason, while the draft differs', async () => {
+    mount();
+    await openFirst();
+    type('Чернетка');
+    expect(button(copy.add).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getAllByText(UNSAVED).length).toBeGreaterThan(0);
+    fireEvent.click(button(copy.add));
+    await openOtherMenu();
+    expect(menuItem(copy.edit).getAttribute('aria-disabled')).toBe('true');
+    expect(menuItem(copy.edit).textContent).toContain(UNSAVED);
+    expect(menuItem(copy.delete).getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(menuItem(copy.edit));
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(field().value).toBe('Чернетка');
+  });
+
+  it('allows another editor while nothing changed', async () => {
+    mount();
+    await openFirst();
+    expect(button(copy.add).getAttribute('aria-disabled')).toBeNull();
+    await openOtherMenu();
+    fireEvent.click(menuItem(copy.edit));
+    expect(field().value).toBe('Нотатка 3');
+  });
+
+  it('keeps the field read-only and the other editors closed during a save', async () => {
+    let fail!: () => void;
+    onWrite = () =>
+      new Promise<Response>((resolve) => {
+        fail = () => resolve(problem(500, 'INTERNAL'));
+      });
+    mount();
+    await openFirst();
+    type('Надсилаю');
+    fireEvent.click(button(copy.save));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(field().readOnly).toBe(true);
+    type('Набрано під час збереження');
+    expect(field().value).toBe('Надсилаю');
+    expect(button(copy.add).getAttribute('aria-disabled')).toBe('true');
+    fail();
+    expect(await screen.findByText(copy.saveError)).toBeTruthy();
+    expect(field().value).toBe('Надсилаю');
+    expect(field().readOnly).toBe(false);
+  });
+
+  it('moves focus to the title after cancelling the edit of a note deleted elsewhere', async () => {
+    onWrite = () => {
+      stored = [note(3)];
+      return problem(409, 'STALE_STATE');
+    };
+    mount();
+    await openFirst();
+    type('Не загубити');
+    fireEvent.click(button(copy.save));
+    await screen.findByText(copy.conflict);
+    fireEvent.click(button(copy.cancel));
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: copy.title }),
+    );
+  });
+});
+
+describe('notes under the real card access [CAND-07]', () => {
+  function Card({ filter }: { filter: 'all' | 'stages' }) {
+    const access = useCandidateCardAccess({
+      candidateId: CANDIDATE,
+      grants: [],
+      readKeys: [
+        queryKeys.candidate(CANDIDATE),
+        queryKeys.candidateHistory(CANDIDATE, filter),
+      ],
+      clearLocal: () => undefined,
+      refresh: () => undefined,
+    });
+    return createElement(
+      'div',
+      null,
+      createElement('button', { type: 'button' }, 'filter'),
+      createElement(CandidatePrivateNotes, {
+        candidateId: CANDIDATE,
+        access,
+      }),
+    );
+  }
+  const tree = (filter: 'all' | 'stages') =>
+    createElement(QueryClientProvider, {
+      client,
+      children: createElement(NextIntlClientProvider, {
+        locale: 'uk',
+        timeZone: 'Europe/Kyiv',
+        messages,
+        children: createElement(Card, { filter }),
+      }),
+    });
+  const openEditor = async () => {
+    client.setQueryData(queryKeys.candidate(CANDIDATE), { id: CANDIDATE });
+    const view = render(tree('all'));
+    await openMenu(copy.edit);
+    type('Чернетка');
+    return view;
+  };
+
+  it('does not take focus back when the history filter changes', async () => {
+    const view = await openEditor();
+    button('filter').focus();
+    view.rerender(tree('stages'));
+    await waitFor(() => expect(field().value).toBe('Чернетка'));
+    expect(document.activeElement).toBe(button('filter'));
+  });
+
+  it('removes notes and draft at once when the read is denied', async () => {
+    await openEditor();
+    onList = () => problem(404, 'NOT_FOUND');
+    await client.invalidateQueries({
+      queryKey: queryKeys.privateNotes(CANDIDATE),
+    });
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+    expect(screen.queryByText('Нотатка 1')).toBeNull();
   });
 });

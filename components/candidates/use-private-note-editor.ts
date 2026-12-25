@@ -32,9 +32,16 @@ export function usePrivateNoteEditor(
   const lock = useRef(false);
   const session = useRef(0);
   const attempts = useRef(createAttemptKeys());
+  const focusOnOpen = useRef(false);
   const options = privateNotesQuery(candidateId);
+  const unsaved =
+    draft !== null &&
+    (saving ||
+      normalizeReason(draft.value) !== normalizeReason(draft.note?.body ?? ''));
 
   const open = (note: PrivateNoteDto | null) => {
+    if (unsaved) return;
+    focusOnOpen.current = true;
     session.current += 1;
     lock.current = false;
     attempts.current.reset();
@@ -119,9 +126,16 @@ export function usePrivateNoteEditor(
   return {
     draft,
     saving,
+    unsaved,
+    takeFocus: () => {
+      const wanted = focusOnOpen.current;
+      focusOnOpen.current = false;
+      return wanted;
+    },
     open,
     close,
-    change: (value: string) =>
+    change: (value: string) => {
+      if (lock.current) return;
       setDraft(
         (current) =>
           current && {
@@ -129,7 +143,8 @@ export function usePrivateNoteEditor(
             value,
             problem: current.problem === 'conflict' ? 'conflict' : null,
           },
-      ),
+      );
+    },
     save: () => {
       if (lock.current || !draft || !enabled()) return;
       const problem = textProblem(draft.value, PRIVATE_NOTE_BODY_MAX);
