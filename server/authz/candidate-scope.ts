@@ -432,6 +432,7 @@ export interface CandidateCardScopes {
   readonly merge: SQL;
   readonly reject: SQL;
   readonly withdraw: SQL;
+  readonly route: SQL;
   readonly pipeline: ApplicationPipelineScopes;
   readonly screening: boolean;
   readonly feedback: SQL;
@@ -451,6 +452,7 @@ export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
     merge: candidateMergeWhere(ctx),
     reject: rejectScope(ctx),
     withdraw: applicationWriteWhere(ctx, 'application.withdraw'),
+    route: applicationWriteWhere(ctx, 'application.route'),
     pipeline: applicationPipelineScopes(ctx),
     screening: readsScreening(ctx),
     feedback: interviewFeedbackReadWhere(ctx),
@@ -463,6 +465,7 @@ export type CardApplicationScopes = Pick<
   | 'application'
   | 'reject'
   | 'withdraw'
+  | 'route'
   | 'pipeline'
   | 'screening'
   | 'feedback'
@@ -476,6 +479,7 @@ export function applicationDetailScopes(
     application: applicationReadWhere(ctx),
     reject: rejectScope(ctx),
     withdraw: applicationWriteWhere(ctx, 'application.withdraw'),
+    route: applicationWriteWhere(ctx, 'application.route'),
     pipeline: applicationPipelineScopes(ctx),
     screening: readsScreening(ctx),
     feedback: interviewFeedbackReadWhere(ctx),

@@ -38,6 +38,10 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       sourcerId: application.sourcerId,
       canReject: can(scopes.reject),
       canWithdraw: can(scopes.withdraw),
+      canRoute: can(scopes.route),
+      chain: sql<
+        string | null
+      >`case when ${application.routedFromApplicationId} is not null then (select json_build_object('fromName', pf.full_name, 'toName', pt.full_name)::text from ${application} pa join ${appUser} pf on pf.id = pa.team_lead_id join ${appUser} pt on pt.id = coalesce(${application.teamLeadId}, ${vacancy.teamLeadId}) where pa.id = ${application.routedFromApplicationId}) end`,
       stage: application.stage,
       maxStageReached: application.maxStageReached,
       stageEnteredAt: application.stageEnteredAt,

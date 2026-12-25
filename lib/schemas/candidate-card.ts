@@ -234,6 +234,17 @@ export const candidateCardApplicationSchema = z
       description:
         'Only when the earlier application of a routed chain is one the caller may open.',
     }),
+    chain: z
+      .object({ fromName: z.string(), toName: z.string() })
+      .optional()
+      .meta({
+        description:
+          'Only on a routed application: the names of the Team Lead it was passed from and to. No other data of the earlier application.',
+      }),
+    passedOn: z.literal(true).optional().meta({
+      description:
+        'This rejected application was passed to the next Team Lead. Only for the owner, the Head Recruiter of the vertical and Admin.',
+    }),
     probation: z
       .object({
         day: z.number().int().positive(),

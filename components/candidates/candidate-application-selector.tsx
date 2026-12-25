@@ -37,7 +37,9 @@ export function CandidateApplicationSelector({
           label: t('card.applicationWithStage', {
             number: application.vacancy.number,
             title: application.vacancy.title,
-            stage: t(`stages.${application.stage}`),
+            stage: application.passedOn
+              ? t('card.passedOn')
+              : t(`stages.${application.stage}`),
           }),
         }))}
       />

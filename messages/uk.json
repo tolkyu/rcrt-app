@@ -2264,6 +2264,7 @@
       "application": "Кандидатура",
       "applicationOption": "{number} · {title}",
       "applicationWithStage": "{number} · {title} · {stage}",
+      "passedOn": "Передано далі",
       "noApplications": "Немає доступних кандидатур",
       "pool": {
         "empty": "Без вакансії (резерв)"
@@ -3380,6 +3381,7 @@
         "onBehalfOfLead": "від імені тімліда",
         "rejectedWindow": "Відмову зафіксовано",
         "rejectedUntil": "Відмова · можна скасувати до {date}",
+        "passedOn": "Відмова · передано наступному тімліду",
         "interviewAt": "Співбесіду призначено на {at}",
         "interviewNoTime": "Час співбесіди не призначено"
       },
@@ -3598,6 +3600,7 @@
       "ownerNotAllowed": "Відповідального вже визначено. Спробуйте ще раз."
     },
     "routing": {
+      "chain": "Передано далі: {from} → {to}",
       "noVacancy": "Немає відкритої вакансії з тімлідом на цю посаду.",
       "choiceChanged": "Порядок тімлідів змінився. Перевірте вибір і підтвердьте ще раз.",
       "alreadyPassed": "Кандидата вже передано.",
