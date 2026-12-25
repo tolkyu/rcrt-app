@@ -1,5 +1,10 @@
 # PROGRESS
 
+## Candidate card recovery after a stale action — 2026-12-25
+
+- PIPE-02, D196. When a pipeline or close dialog reports a stale action, the card hides actions for that application until it reads the updated card. If the read fails, the user can retry it while keeping the rest of the card visible.
+- All 194 focused tests passed across the card, pipeline host and dialogs, close dialog, and interview dialogs. The new tests cover a delayed read, a server error followed by a successful retry, application selection, and a local cache update while the read is pending. Browser and client-size checks are pending.
+
 ## Part 3.2 finished - 2026-12-25
 
 | Role              | What the user can do now                                                                                                                                                                                                                             |
