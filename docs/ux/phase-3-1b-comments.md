@@ -1,7 +1,7 @@
 # Phase 3.1b — comments, mentions, private notes: design
 
 > Behaviour: `docs/stories/phase-3-1b.md`, ADR-027 (branch `p31b-comments`), D226–D236 approved, D235 with the cut (§0.2).
-> Texts: D236 only, as «#n» of stories §5, plus reused ones. Further texts in §10 are D237, PROPOSED.
+> Texts: D236 only, as «#n» of stories §5, plus reused ones. Further texts in §10 are D237, approved 2026-12-25.
 
 ## 0. Common
 
@@ -233,7 +233,7 @@ Eager code: tab value, two slots and their skeletons; retry comes from `useLoade
 | 389 | History with filter «Коментарі»                                           |
 | 390 | Team Lead home: task «Вас згадали»                                        |
 
-## 10. Further texts (D237, PROPOSED)
+## 10. Further texts (D237, approved 2026-12-25)
 
 Y5 needs a server flag on the thread: the client cannot tell whether the viewer is cut.
 
