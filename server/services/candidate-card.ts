@@ -69,6 +69,7 @@ export function presentApplication(
       app.canReject && releasedTransitionFor('REJECT', app.stage) !== null,
     canWithdraw:
       app.canWithdraw && releasedTransitionFor('WITHDRAW', app.stage) !== null,
+    canReactivate: app.canReactivate,
     reachedStage: reachedStage(app.maxStageReached),
     stageEnteredAt: app.stageEnteredAt.toISOString(),
     closedAt: app.closedAt?.toISOString() ?? null,
@@ -82,6 +83,10 @@ export function presentApplication(
     ...(app.routedFromApplicationId &&
     visibleIds.has(app.routedFromApplicationId)
       ? { routedFromApplicationId: app.routedFromApplicationId }
+      : {}),
+    ...(app.reactivatedFromApplicationId &&
+    visibleIds.has(app.reactivatedFromApplicationId)
+      ? { reactivatedFromApplicationId: app.reactivatedFromApplicationId }
       : {}),
     ...(app.stage === 'PROBATION'
       ? {

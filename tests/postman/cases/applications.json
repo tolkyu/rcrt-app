@@ -3677,5 +3677,120 @@
     },
     "status": 403,
     "code": "FORBIDDEN"
+  },
+  {
+    "operation": "reactivateApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-reactivate-application-0010"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "vacancyId": "00000000-0000-4000-8000-00000000b001"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "reactivateApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-reactivate-application-0011"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "reactivateApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-reactivate-application-0012"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "vacancyId": "00000000-0000-4000-8000-00000000b001"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "reactivateApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR cannot return an application to work",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-reactivate-application-0013"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "vacancyId": "00000000-0000-4000-8000-00000000b001"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "reactivateApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Team Lead cannot return an application to work",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-reactivate-application-0014"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "vacancyId": "00000000-0000-4000-8000-00000000b001"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "reactivateApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for the Head Recruiter",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-reactivate-application-0015"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "vacancyId": "00000000-0000-4000-8000-00000000b001"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "reactivateApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a body without a target is refused",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-reactivate-application-0016"
+    },
+    "body": {
+      "expectedVersion": 1
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
   }
 ]

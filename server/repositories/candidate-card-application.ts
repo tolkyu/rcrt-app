@@ -3,6 +3,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import type { CardApplicationScopes } from '../authz/candidate-scope';
 import type { DbExecutor } from '../db';
+import { REACTIVATION_SOURCE_STAGES } from '../domain/pipeline/reactivate';
 import {
   appUser,
   application,
@@ -38,12 +39,14 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       sourcerId: application.sourcerId,
       canReject: can(scopes.reject),
       canWithdraw: can(scopes.withdraw),
+      canReactivate: sql<boolean>`coalesce(${scopes.reactivate}, false) and ${inArray(application.stage, [...REACTIVATION_SOURCE_STAGES])} and not exists (select 1 from ${application} rg where rg.candidate_id = ${application.candidateId} and rg.position_id = ${application.positionId} and rg.deleted_at is null and rg.stage in (${activeStages}))`,
       stage: application.stage,
       maxStageReached: application.maxStageReached,
       stageEnteredAt: application.stageEnteredAt,
       closedAt: application.closedAt,
       lastActivityAt: application.lastActivityAt,
       routedFromApplicationId: application.routedFromApplicationId,
+      reactivatedFromApplicationId: application.reactivatedFromApplicationId,
       probationDays: vacancy.probationDays,
       vacancy: {
         id: vacancy.id,

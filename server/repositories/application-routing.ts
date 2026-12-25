@@ -33,12 +33,19 @@ export async function lockRoutingVacancies(
   db: DbExecutor,
   sourceVacancyId: string,
   group: RoutingGroupKey | null,
+  targetVacancyId?: string,
 ) {
   return db
     .select({ id: vacancy.id, teamLeadId: vacancy.teamLeadId })
     .from(vacancy)
     .where(
-      or(eq(vacancy.id, sourceVacancyId), group ? inGroup(group) : undefined),
+      or(
+        inArray(
+          vacancy.id,
+          [sourceVacancyId, targetVacancyId].filter((id) => id !== undefined),
+        ),
+        group ? inGroup(group) : undefined,
+      ),
     )
     .orderBy(asc(vacancy.id))
     .for('share');

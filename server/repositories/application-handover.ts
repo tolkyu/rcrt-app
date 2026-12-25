@@ -111,6 +111,21 @@ export async function markHandedOver(
   return row !== undefined;
 }
 
+export async function clearHandoverOffer(
+  db: DbExecutor,
+  applicationId: string,
+) {
+  await db
+    .update(application)
+    .set({ handoverOffer: null })
+    .where(
+      and(
+        eq(application.id, applicationId),
+        isNotNull(application.handoverOffer),
+      ),
+    );
+}
+
 export async function listDueHandovers(
   db: DbExecutor,
   now: Date,
