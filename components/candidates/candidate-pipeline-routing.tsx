@@ -104,23 +104,24 @@ function Suggestion({
     capture: actions.capture,
     onRouted: actions.onRouted,
   });
-  if (!options.data) {
-    if (!options.isError)
-      return <Skeleton className="h-24 w-full rounded-lg" />;
-    return options.error instanceof ApiError && options.error.status === 409 ? (
+  if (options.error instanceof ApiError && options.error.status === 409)
+    return (
       <Block>
         <p role="alert">
           <RouteNextError error={options.error} />
         </p>
       </Block>
-    ) : (
+    );
+  if (!options.data)
+    return options.isError ? (
       <SectionError
         onRetry={() => void options.refetch()}
         retrying={options.isFetching}
         className="py-4"
       />
+    ) : (
+      <Skeleton className="h-24 w-full rounded-lg" />
     );
-  }
   const { owner, version, items } = options.data;
   const next = items.find(({ skip }) => skip === null);
   return (

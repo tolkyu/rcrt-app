@@ -32,16 +32,16 @@ export default function RouteNextDialog({
   const [choosingOwner, setChoosingOwner] = useState(false);
   const options = useQuery(routingOptionsQuery(target.applicationId));
   const { pending, error, submit } = useRouteNext(target);
-  const data = options.data;
-  const items = data?.items.filter(({ skip }) => skip === null) ?? [];
-  const selected = items.find(({ vacancyId }) => vacancyId === chosen);
-  const ownerNeeded = data?.owner?.defaultOwnerId === null;
   const gone =
     options.error instanceof ApiError && options.error.status === 409
       ? options.error
       : null;
+  const data = gone ? undefined : options.data;
+  const items = data?.items.filter(({ skip }) => skip === null) ?? [];
+  const selected = items.find(({ vacancyId }) => vacancyId === chosen);
+  const ownerNeeded = data?.owner?.defaultOwnerId === null;
 
-  if (choosingOwner && data && !selected) setChoosingOwner(false);
+  if (choosingOwner && (gone || (data && !selected))) setChoosingOwner(false);
 
   const ready = items.length > 0;
   useEffect(() => {
@@ -132,7 +132,7 @@ export default function RouteNextDialog({
       }
       confirmBlocked={!selected}
       blockedReason={null}
-      blockedBy={titleId}
+      blockedBy={gone ? undefined : titleId}
       initialFocus={firstRef}
       onConfirm={() => {
         if (ownerNeeded) setChoosingOwner(true);

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NextIntlClientProvider } from 'next-intl';
@@ -123,12 +123,13 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const mount = (children: ReactElement) =>
-  render(
+const mount = (children: ReactElement) => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const view = render(
     createElement(QueryClientProvider, {
-      client: new QueryClient({
-        defaultOptions: { queries: { retry: false } },
-      }),
+      client,
       children: createElement(NextIntlClientProvider, {
         locale: 'uk',
         timeZone: 'Europe/Kyiv',
@@ -137,6 +138,15 @@ const mount = (children: ReactElement) =>
       }),
     }),
   );
+  return { ...view, client };
+};
+
+async function expireOptions(client: QueryClient) {
+  readAnswer = () => json({ code: 'ROUTING_OFFER_UNAVAILABLE' }, 409);
+  await act(() =>
+    client.refetchQueries({ queryKey: queryKeys.routingOptions(APPLICATION) }),
+  );
+}
 
 const capture = () => ({ isCurrent: () => true });
 
@@ -231,6 +241,17 @@ describe('offer block [ROUTE-08, D215]', () => {
     block('SUGGEST');
     expect(await screen.findByText(errors.noVacancy)).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('removes the cached suggestion when the offer expires', async () => {
+    const { client } = block('SUGGEST');
+    await screen.findByRole('button', { name: copy.send });
+    await expireOptions(client);
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      errors.offerUnavailable,
+    );
+    expect(screen.queryByRole('button', { name: copy.send })).toBeNull();
+    expect(posts).toHaveLength(0);
   });
 
   it('offers a retry after a failed read', async () => {
@@ -366,6 +387,41 @@ describe('choice dialog [ROUTE-09, D217, D219]', () => {
     );
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it.each([false, true])(
+    'blocks a cached vacancy after the offer expires (owner step: %s)',
+    async (ownerStep) => {
+      readAnswer = () =>
+        json(
+          options({
+            offer: 'PICK_HEAD',
+            owner: {
+              defaultOwnerId: ownerStep ? null : id(20),
+              items: ownerStep ? [{ id: id(20), fullName: 'Owner' }] : [],
+            },
+          }),
+        );
+      const { client } = dialog();
+      await userEvent.click((await screen.findAllByRole('radio'))[0]!);
+      if (ownerStep) {
+        await userEvent.click(send());
+        await userEvent.click(screen.getByRole('radio', { name: 'Owner' }));
+      }
+
+      await expireOptions(client);
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        errors.offerUnavailable,
+      );
+      expect(screen.queryAllByRole('radio')).toHaveLength(0);
+      expect(send().getAttribute('aria-disabled')).toBe('true');
+      await userEvent.click(send());
+      expect(posts).toHaveLength(0);
+      await userEvent.click(
+        screen.getByRole('button', { name: messages.common.cancel }),
+      );
+      expect(onClose).toHaveBeenCalledOnce();
+    },
+  );
 
   it('shows the empty state and a closed offer', async () => {
     readAnswer = () => json(options({ items: [] }));
