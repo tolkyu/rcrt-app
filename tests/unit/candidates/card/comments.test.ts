@@ -81,7 +81,7 @@ beforeEach(() => {
     defaultOptions: { queries: { retry: false, retryDelay: 0 } },
   });
   client.setQueryData(queryKeys.me(), {
-    user: { fullName: 'Марія Шевченко' },
+    user: { id: uid(900), fullName: 'Марія Шевченко' },
   });
   const invalidate = client.invalidateQueries.bind(client);
   vi.spyOn(client, 'invalidateQueries').mockImplementation(
@@ -377,5 +377,74 @@ describe('writing a comment [STORY-CAND-04-3]', () => {
     send();
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
     expect(invalidated).toContainEqual(queryKeys.candidate(CANDIDATE));
+  });
+});
+
+describe('the thread while requests overlap [CAND-04]', () => {
+  it('keeps focus in the composer after a failed older page', async () => {
+    let newest = [comment(4), comment(3)];
+    onGet = (url) =>
+      url.searchParams.get('cursor')
+        ? problem(500, 'INTERNAL')
+        : page(newest, 'next');
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: copy.loadMore }));
+    await screen.findByRole('alert');
+    const input = await field();
+    input.focus();
+    newest = [comment(5), comment(4)];
+    await client.refetchQueries({ queryKey: queryKeys.comments(APPLICATION) });
+    await waitFor(() => expect(rows()[1]).toContain('Коментар 5'));
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('shows a comment once when a refetch brings it before the send answers', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const saved = comment(50, { body: 'Двічі не треба' });
+    let items = [comment(1, { body: 'Двічі не треба' })];
+    onGet = () => page(items);
+    onPost = async () => {
+      await held;
+      return Response.json(saved, { status: 201 });
+    };
+    mount();
+    await screen.findByText('Двічі не треба');
+    await type('  Двічі не треба ');
+    send();
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    items = [saved, ...items];
+    await client.refetchQueries({ queryKey: queryKeys.comments(APPLICATION) });
+    await waitFor(() =>
+      expect(document.querySelector('li[aria-busy="true"]')).toBeNull(),
+    );
+    expect(rows()).toHaveLength(2);
+    release();
+  });
+
+  it('keeps a failed text with its own application after a switch', async () => {
+    let fail!: () => void;
+    onPost = () =>
+      new Promise<Response>((resolve) => {
+        fail = () => resolve(problem(500, 'INTERNAL'));
+      });
+    const view = mount();
+    await type('Лише для першої');
+    send();
+    await waitFor(() => expect(sent).toHaveLength(1));
+    view.update({ applicationId: SECOND });
+    await waitFor(async () => expect((await field()).value).toBe(''));
+    expect(document.querySelector('li[aria-busy="true"]')).toBeNull();
+    fail();
+    await waitFor(() =>
+      expect(invalidated).toContainEqual(queryKeys.comments(APPLICATION)),
+    );
+    expect((await field()).value).toBe('');
+    expect(screen.queryByText(copy.saveError)).toBeNull();
+    view.update({ applicationId: APPLICATION });
+    await waitFor(async () =>
+      expect((await field()).value).toBe('Лише для першої'),
+    );
+    expect(screen.getByText(copy.saveError)).toBeTruthy();
   });
 });

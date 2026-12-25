@@ -9,6 +9,7 @@ import { ApiError } from '@/lib/api-client';
 import { oldestFirst } from '@/lib/comment-view';
 import { commentsQuery } from '@/lib/queries/candidate-comments';
 import { queryKeys } from '@/lib/query-keys';
+import { normalizeReason } from '@/lib/reason-text';
 import type { Me } from '@/lib/schemas/me';
 import { CommentRowsSkeleton } from './candidate-block-skeletons';
 import { CommentComposer } from './candidate-comment-composer';
@@ -50,12 +51,16 @@ export function CommentThread({
   });
   const me = client.getQueryData<Me>(queryKeys.me());
   const list = useRef<HTMLOListElement>(null);
-  const anchor = useRef<{ id: string; top: number } | null>(null);
+  const anchor = useRef<{ id: string; top: number; pages: number } | null>(
+    null,
+  );
   const items = oldestFirst(comments.data?.pages ?? []);
   const lost =
     comments.error instanceof ApiError && comments.error.status === 404;
   const lostRef = useRef(onLost);
   const oldest = items[0]?.id;
+  const pageCount = comments.data?.pages.length ?? 0;
+  const loadingOlder = comments.isFetchingNextPage;
 
   useLayoutEffect(() => {
     lostRef.current = onLost;
@@ -70,13 +75,23 @@ export function CommentThread({
   }, [lost, client, candidateId]);
   useLayoutEffect(() => {
     const held = anchor.current;
-    if (!held || held.id === oldest) return;
+    if (!held || loadingOlder) return;
     anchor.current = null;
+    if (pageCount <= held.pages || held.id === oldest) return;
     const row = list.current?.querySelector(`[data-comment="${held.id}"]`);
     const moved = row ? row.getBoundingClientRect().top - held.top : 0;
     if (moved) window.scrollBy(0, moved);
     list.current?.querySelector('li')?.focus({ preventScroll: true });
-  }, [oldest]);
+  }, [oldest, pageCount, loadingOlder]);
+
+  const stored =
+    entry.pending !== null &&
+    items.some(
+      (item) =>
+        item.author.userId === me?.user.id &&
+        item.createdAt > entry.pending!.after &&
+        item.body === normalizeReason(entry.pending!.body),
+    );
 
   if (lost) return null;
   const readable = access.state.kind === 'readable';
@@ -86,7 +101,11 @@ export function CommentThread({
     if (!access.enabled() || comments.isFetchingNextPage) return;
     const first = list.current?.querySelector('li');
     if (first && oldest)
-      anchor.current = { id: oldest, top: first.getBoundingClientRect().top };
+      anchor.current = {
+        id: oldest,
+        top: first.getBoundingClientRect().top,
+        pages: pageCount,
+      };
     void comments.fetchNextPage();
   };
 
@@ -167,7 +186,7 @@ export function CommentThread({
             mentions={item.mentions}
           />
         ))}
-        {entry.pending && (
+        {entry.pending && !stored && (
           <CommentItem
             id="pending"
             author={me?.user.fullName ?? ''}

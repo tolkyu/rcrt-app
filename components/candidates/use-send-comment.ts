@@ -17,7 +17,11 @@ import type { ComposerProblem } from './candidate-comment-composer';
 export interface CommentEntry {
   readonly draft: string;
   readonly problem: ComposerProblem | null;
-  readonly pending: { readonly body: string; readonly at: string } | null;
+  readonly pending: {
+    readonly body: string;
+    readonly at: string;
+    readonly after: string;
+  } | null;
 }
 
 const EMPTY: CommentEntry = { draft: '', problem: null, pending: null };
@@ -122,10 +126,13 @@ export function useSendComment(candidateId: string, enabled: () => boolean) {
         attempts = createAttemptKeys();
         keys.current.set(applicationId, attempts);
       }
+      const after =
+        client.getQueryData<CommentsData>(queryKeys.comments(applicationId))
+          ?.pages[0]?.items[0]?.createdAt ?? '';
       patch(applicationId, () => ({
         draft: '',
         problem: null,
-        pending: { body: draft, at: new Date().toISOString() },
+        pending: { body: draft, at: new Date().toISOString(), after },
       }));
       mutation.mutate({
         applicationId,
