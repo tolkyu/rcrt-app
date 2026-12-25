@@ -1,4 +1,6 @@
-# Phase 3.2 — Team Lead interview, reschedule, result, candidate emails, calendar
+# Phase 3.2 — Team Lead interview, reschedule, result, ready message, calendar
+
+> **D209 and D211 (2026-12-24):** the app sends no letters to candidates. §1.5 and §3 show the present behaviour. N12, N20–N23, N26, N28, N29 are not used.
 
 Behaviour: PRD D200, RESCH-01..05; ADR-025; `docs/stories/phase-3-2.md`. Patterns: `phase-3-1-pipeline.md` (dialogs, errors, focus, toasts apply unchanged unless said here). Look: `design-system.md`. Calendar wireframes: `wireframes/calendar.md`.
 
@@ -20,7 +22,7 @@ Status: draft. Texts in «» without a mark are approved (D200, glossary) or alr
 
 ### 1.1 Layout
 
-The 3.1 pipeline panel stays the only action block. At «Співбесіда» it gains one interview block, one email line and one warning. No new card, no new tab.
+The 3.1 pipeline panel stays the only action block. At «Співбесіда» it gains one interview block, one ready message block and one warning. No new card, no new tab.
 
 Order inside the panel:
 
@@ -30,7 +32,7 @@ Order inside the panel:
 | 2   | Status line + one state chip                   | existing `Status`                                               |
 | 3   | Interview block: time, duration, Meet          | new `InterviewBlock` (lazy)                                     |
 | 4   | Reschedule block, only while a request is open | new `RescheduleBlock` (lazy)                                    |
-| 5   | Email line                                     | new `EmailStatusLine` (lazy)                                    |
+| 5   | Ready message «Повідомте кандидата»            | `CandidateInterviewMessage`                                     |
 | 6   | Feedback, after a result                       | same disclosure as `candidate-pipeline-screening`               |
 | 7   | Buttons: primary, secondary, «Ще дії»          | `Button`, `DeferredMenu`, `RowActionsSheet`                     |
 
@@ -39,7 +41,7 @@ Desktop 1440 — Recruiter owner, before the start
 ┌──────────────────────────────────────────────────────────────┐
 │ Співбесіду призначено на 12.01, 15:00                        │
 │ 15:00–15:45 · Василь Петренко        [Приєднатися ↗]         │
-│ ✉ Запрошення надіслано · 08.01, 11:20                        │
+│ Повідомте кандидата   [Скопіювати] [Відкрити Telegram]       │
 │ [ Змінити час ]  [Відмова] [Самовідвід]  [⋯ Ще дії]          │
 └──────────────────────────────────────────────────────────────┘
 
@@ -109,7 +111,7 @@ Notes:
 | HR                    | «Відмова»                              |
 | Team Lead, Finance    | none / 404                             |
 
-HR and Head HR had no panel in 3.1. At «Поліграф» they get this panel without the email line and ready text.
+HR and Head HR had no panel in 3.1. At «Поліграф» they get this panel without the ready message.
 
 Head HR move back removes their access to the card. The dialog must say so [N3]; on success go to «Кандидати».
 
@@ -130,8 +132,8 @@ Shown to Admin, Head Recruiter, owner after reject, withdraw or move back that c
 ```
 ┌ info strip ─────────────────────────────────────────┐
 │ Повідомте кандидата                                 │
-│ «Добрий день, {імʼя}! Співбесіду {дата} о {час}     │
-│  (за Києвом) скасовано.»  [N5]       [Скопіювати]   │
+│ «Добрий день! Співбесіду {дата} о {час}             │
+│  (за Києвом) скасовано.»  (D211)     [Скопіювати]   │
 └─────────────────────────────────────────────────────┘
 ```
 
@@ -141,8 +143,8 @@ Shown to Admin, Head Recruiter, owner after reject, withdraw or move back that c
 
 ### 1.6 History rows
 
-D200: «Співбесіду призначено на {час}», «Час співбесіди змінено», «Запит на перенесення», «Співбесіду пройдено», «Співбесіду не пройдено», «Запрошення надіслано», «Нагадування надіслано», «Надіслано вручну».
-Other rows reuse texts: confirmed time = «Час співбесіди змінено»; no-show = «Кандидат не зʼявився» / «Тімлід не зʼявився»; failed letter = «Лист не надіслано»; move back = existing «Змінено етап: {from} → {to}». Only the counter-proposal needs [N8]. Feedback and addresses never appear.
+D200: «Співбесіду призначено на {час}», «Час співбесіди змінено», «Запит на перенесення», «Співбесіду пройдено», «Співбесіду не пройдено». No letter rows are written (D209).
+Other rows reuse texts: confirmed time = «Час співбесіди змінено»; no-show = «Кандидат не зʼявився» / «Тімлід не зʼявився»; move back = existing «Змінено етап: {from} → {to}». Only the counter-proposal needs [N8]. Feedback and addresses never appear.
 
 ## 2. Dialogs
 
@@ -150,18 +152,20 @@ All have the candidate name as description. Confirm label = the button label tha
 
 | Dialog                                        | Type                                        | Fields                                                                                                                   | Consequence lines                                         | Focus on open     |
 | --------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- | ----------------- |
-| «Призначити співбесіду»                       | form                                        | «Тімлід» (read only), date-time [N9], duration [N10] (default 45, `inputmode="numeric"`, 5–480), «Посилання Google Meet» | [N11]; [N12] when a letter can go                         | date-time         |
-| «Змінити час»                                 | form                                        | date-time, duration, Meet; all prefilled. After a no-show date-time is empty                                             | [N12]; with open request also [N13]                       | date-time         |
-| «Змінити скринінг-дзвінок»                    | form                                        | «Дата й час скринінгу», Meet (optional); past time allowed, existing past hint                                           | [N12] only if a letter will go                            | date-time         |
+| «Призначити співбесіду»                       | form                                        | «Тімлід» (read only), date-time [N9], duration [N10] (default 45, `inputmode="numeric"`, 5–480), «Посилання Google Meet» | [N11]                                                     | date-time         |
+| «Змінити час»                                 | form                                        | date-time, duration, Meet; all prefilled. After a no-show date-time is empty                                             | with open request [N13]                                   | date-time         |
+| «Змінити скринінг-дзвінок»                    | form                                        | «Дата й час скринінгу», Meet (optional); past time allowed, existing past hint                                           | —                                                         | date-time         |
 | «Запросити інший час»                         | form                                        | slot list (§2.2), «Коментар» (required, 500)                                                                             | [N14]                                                     | first slot        |
-| «Підтвердити час» (recruiter)                 | form                                        | TL comment (read), `RadioGroup` of slots, Meet (optional, prefilled)                                                     | [N12]                                                     | first future slot |
+| «Підтвердити час» (recruiter)                 | form                                        | TL comment (read), `RadioGroup` of slots, Meet (optional, prefilled)                                                     | —                                                         | first future slot |
 | «Запропонувати інший час»                     | form                                        | slot list, «Коментар» (required, 500)                                                                                    | [N14]                                                     | first slot        |
-| «Підтвердити час» (Team Lead)                 | form                                        | recruiter comment, `RadioGroup` of slots                                                                                 | [N12]                                                     | first future slot |
+| «Підтвердити час» (Team Lead)                 | form                                        | recruiter comment, `RadioGroup` of slots                                                                                 | —                                                         | first future slot |
 | «Пройдено»                                    | form                                        | feedback [N15] 10–2000; hint = existing `submit.visibility`                                                              | [N11]                                                     | feedback          |
 | «Не пройдено»                                 | form, destructive                           | reason `NativeSelect` (3 values, default «Співбесіду з тімлідом не пройдено»), feedback                                  | existing `decline.consequence`, `decline.consequenceUndo` | reason            |
 | «Кандидат не зʼявився» / «Тімлід не зʼявився» | `ConfirmDialog`, title = button label + «?» | —                                                                                                                        | [N16]                                                     | Cancel            |
 | Move back (both)                              | `ConfirmDialog`                             | reason (existing `move-back-dialog`)                                                                                     | [N17]; Head HR also [N3]                                  | reason            |
 
+- Blocked dialog texts (D213): «Напишіть відгук: щонайменше 10 символів.» · «Оберіть варіант часу.» · «Змініть дату, час, тривалість або посилання.» · screening «Змініть дату, час або посилання.»
+- Board, move back from «Поліграф» without the right (D214): «Повертати кандидатів назад може лише керівник рекрутингу або керівник HR.»
 - A blocked confirm uses `blockedReason`, as in 3.1. An empty link or past time shows under the field. Past time: «Цей час уже минув.»
 - The Team Lead result dialog has no on-behalf banner. A recruiter gets the existing `onBehalf.bannerNamed`.
 - «Не пройдено» keeps the 3.1 five-second undo toast and the inline «Скасувати».
@@ -217,63 +221,37 @@ All have the candidate name as description. Confirm label = the button label tha
 | `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`                                         | existing 3.1 texts                                 |
 | `INTERVIEW_ALREADY_STARTED`, `INTERVIEW_NOT_STARTED`, `NO_RESCHEDULE_PENDING` | existing `stale` (reached only by a race)          |
 
-## 3. Candidate email
+## 3. Ready message for the candidate (D209, D211)
 
-### 3.1 Email line
+Replaces the email line, the manual mark and the resend. Story: STORY-PIPE-05-4.
 
-One line for the latest invitation or change letter of the open interview (also the screening at «В роботі»). Visible to Admin, Head Recruiter, owner. Hidden for Team Lead, HR, Head HR. A sourcer sees the state without buttons. Reminders appear only in history.
-
-| Delivery state               | Line                                               | Tone, icon            | Actions                                                                               |
-| ---------------------------- | -------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------- |
-| Pending, retry               | [N20]                                              | muted, `clock`        | —                                                                                     |
-| Sent                         | «Запрошення надіслано» · date; change letter [N21] | muted, `mail-check`   | —                                                                                     |
-| Failed                       | «Лист не надіслано»                                | error, `mail-warning` | «Надіслати повторно»                                                                  |
-| Skipped (on hold, cancelled) | «Лист не надіслано» + reason = the vacancy strip   | warning               | «Надіслати повторно», `aria-disabled` while blocked                                   |
-| No email or consent          | «Немає email або згоди на обробку даних»           | warning, `mail-x`     | ready text, «Скопіювати», «Позначити як надіслане вручну»; link to edit the candidate |
-| Email switched off           | [N22] (never the «Немає email…» text)              | warning               | same three                                                                            |
-| Sent by hand                 | «Надіслано вручну» · date · name                   | muted                 | —                                                                                     |
-
-- Actions only while the start is in the future. Afterwards the line is read only.
-- After an email or consent is added, the line offers «Надіслати повторно». Nothing is sent by itself.
-- A new time or link creates a new line state; the old manual mark no longer counts.
-- Resend: no confirm dialog. Button `aria-busy`, then the line changes and is announced. Quota or rate failure: line stays [N20].
-
-### 3.2 Ready text and manual mark
-
-```
-┌ Dialog: Позначити як надіслане вручну ──────────┐
-│ Тема: Запрошення на співбесіду · {компанія}     │
-│ ┌ selectable text (D200 invitation) ──────────┐ │
-│ └─────────────────────────────────────────────┘ │
-│ [ Скопіювати ]                                  │
-│ Дата надсилання [N23]   [ 08.01.2027 ]          │
-│          [Скасувати] [Позначити як надіслане…]  │
-└─────────────────────────────────────────────────┘
-```
-
-- One dialog holds the text, copy and date, so the card stays small. The card shows only the state line and one button «Позначити як надіслане вручну».
-- `type="date"`, default today, `min` = day of scheduling, `max` = today. Out of range: existing `error.invalid`.
-- On phone the confirm label wraps to two lines; do not truncate.
-- The letter body is D200 (3) or (4). It is loaded when the dialog opens. Loading: 4 skeleton lines. Error: `loadFailed`.
+| Topic    | Rule                                                                                            |
+| -------- | ----------------------------------------------------------------------------------------------- |
+| Heading  | «Повідомте кандидата»                                                                           |
+| Who      | Admin, Head Recruiter, owner. Hidden for Team Lead, HR, Head HR                                 |
+| When     | screening or TL interview with a Meet link and a future start; hidden on a cancelled vacancy    |
+| Variants | invitation, moved time, new link; texts in `messages/uk.json` (`applications.pipeline.message`) |
+| Actions  | «Скопіювати», «Відкрити Telegram»                                                               |
+| Sending  | the app sends nothing and records nothing                                                       |
 
 ## 4. «Мої задачі»
 
 Same block, row and sorting as 3.1. Tint = stage «Співбесіда». Date and time go on the third line, not in the right column: the 390 screenshot of 3.1 already cuts «candidate · vacancy» because of that column.
 
-| Task                                              | For            | Icon              | Third line                                                                   | Red «Прострочено»        | Click / inline phone buttons |
-| ------------------------------------------------- | -------------- | ----------------- | ---------------------------------------------------------------------------- | ------------------------ | ---------------------------- |
-| «Призначте співбесіду»                            | owner          | `calendar-plus`   | —                                                                            | no                       | card                         |
-| «Відповідайте на запит про перенесення»           | owner          | `calendar-clock`  | current time                                                                 | when current time passed | card                         |
-| «Позначте явку»                                   | owner          | `user-check`      | interview time                                                               | yes                      | card                         |
-| «Перепризначте співбесіду»                        | owner          | `calendar-x`      | side [state text of §1.2]                                                    | no                       | card                         |
-| «Надішліть запрошення вручну»                     | owner          | `mail`            | interview time                                                               | under 24 h               | card                         |
-| «Внесіть результат співбесіди»                    | Team Lead      | `clipboard-check` | interview time                                                               | next day                 | «Не пройдено» · «Пройдено»   |
-| «Підтвердьте новий час»                           | Team Lead      | `calendar-clock`  | current time                                                                 | no                       | «Підтвердити час»            |
-| «Тімлід повторно переносить співбесіду»           | Head Recruiter | `alarm-clock`     | current time                                                                 | when current time passed | card                         |
-| «Зафіксовано за вас»                              | Team Lead      | existing          | «Пройдено · {actor}» / «Не пройдено · {actor}» (existing `recorded` pattern) | no                       | card                         |
-| «Перегляньте час співбесіди» [N25] (proposed, P4) | Team Lead      | `calendar-clock`  | new time                                                                     | no                       | card                         |
+| Task                                    | For            | Icon              | Third line                                                                   | Red «Прострочено»        | Click / inline phone buttons |
+| --------------------------------------- | -------------- | ----------------- | ---------------------------------------------------------------------------- | ------------------------ | ---------------------------- |
+| «Призначте співбесіду»                  | owner          | `calendar-plus`   | —                                                                            | no                       | card                         |
+| «Відповідайте на запит про перенесення» | owner          | `calendar-clock`  | current time                                                                 | when current time passed | card                         |
+| «Позначте явку»                         | owner          | `user-check`      | interview time                                                               | yes                      | card                         |
+| «Перепризначте співбесіду»              | owner          | `calendar-x`      | side [state text of §1.2]                                                    | no                       | card                         |
+| «Внесіть результат співбесіди»          | Team Lead      | `clipboard-check` | interview time                                                               | next day                 | «Не пройдено» · «Пройдено»   |
+| «Підтвердьте новий час»                 | Team Lead      | `calendar-clock`  | current time                                                                 | no                       | «Підтвердити час»            |
+| «Тімлід повторно переносить співбесіду» | Head Recruiter | `alarm-clock`     | current time                                                                 | when current time passed | card                         |
+| «Зафіксовано за вас»                    | Team Lead      | existing          | «Пройдено · {actor}» / «Не пройдено · {actor}» (existing `recorded` pattern) | no                       | card                         |
+| «Перегляньте час співбесіди» [N25]      | Team Lead      | `calendar-clock`  | new time                                                                     | no                       | card                         |
 
 - Inline buttons use the `task-decision` pattern: fetch the card, check the action, open the lazy dialog. 44 px; `aria-describedby` points to the candidate and vacancy line.
+- «Призначте співбесіду» shows only while the vacancy is open (D208). «Почніть скринінг» and «Передайте тімліду» follow the same rule (D222, not built yet).
 - «Прострочено» limits are a design default, not from D200.
 
 ## 5. Board
@@ -286,7 +264,7 @@ Same block, row and sorting as 3.1. Tint = stage «Співбесіда». Date 
 | «Співбесіда» → «У тімліда»; «Поліграф» → «Співбесіда» | move-back dialog                                 |
 
 - On-hold and cancelled use the existing drop reason texts.
-- Card line 3, one of: time «12.01, 15:00»; «Очікує перенесення»; «Потрібно перепризначити»; «Лист не надіслано» (only if no other state). Text + icon.
+- Card line 3, one of: time «12.01, 15:00»; «Очікує перенесення»; «Потрібно перепризначити». Text + icon.
 - Team Lead cards: no drag. After start: buttons «Не пройдено» / «Пройдено»; counter pending: «Підтвердити час».
 - «Поліграф» column is now filled for recruiters and HR; no drop from it except move back.
 
@@ -306,12 +284,12 @@ Spec: `wireframes/calendar.md` (D64 layout; read only in 3.2).
 
 ## 7. Screen states, access, budget
 
-| Surface         | Loading                                            | Empty                    | Error                              |
-| --------------- | -------------------------------------------------- | ------------------------ | ---------------------------------- |
-| Interview block | part of card HTML; fallback box of the same height | not rendered             | `loadFailed` + «Спробувати ще раз» |
-| Dialog chunk    | button spinner after 150 ms                        | —                        | `loadFailed`                       |
-| Email line      | 20 px placeholder                                  | not rendered (no letter) | `loadFailed`                       |
-| Tasks, board    | as 3.1                                             | as 3.1                   | as 3.1                             |
+| Surface         | Loading                                            | Empty        | Error                              |
+| --------------- | -------------------------------------------------- | ------------ | ---------------------------------- |
+| Interview block | part of card HTML; fallback box of the same height | not rendered | `loadFailed` + «Спробувати ще раз» |
+| Dialog chunk    | button spinner after 150 ms                        | —            | `loadFailed`                       |
+| Ready message   | part of card data                                  | not rendered | —                                  |
+| Tasks, board    | as 3.1                                             | as 3.1       | as 3.1                             |
 
 | Topic      | Rule                                                                                                                     |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -319,8 +297,8 @@ Spec: `wireframes/calendar.md` (D64 layout; read only in 3.2).
 | Announce   | status line is `role="status"`; chip text is inside it, so it is read                                                    |
 | Contrast   | only existing `*-subtle` / `*-text` pairs; chips have icon + text; check both themes                                     |
 | Disabled   | `aria-disabled` + visible reason on touch; never `disabled`                                                              |
-| Speed      | dialog opens on click with data already in the card; no extra request except letter text                                 |
-| Optimistic | schedule, change time, no-show, manual mark: update line at once, roll back with 3.1 toast. Results wait for the server  |
+| Speed      | dialog opens on click with data already in the card; no extra request except cancellation text                           |
+| Optimistic | schedule, change time, no-show: update line at once, roll back with 3.1 toast. Results wait for the server               |
 | Bundle     | card headroom is about 2 kB: every block in §1.1 rows 3–6 and every dialog is lazy. Reserve height to avoid layout shift |
 
 ## 8. Screenshots
@@ -329,7 +307,7 @@ Spec: `wireframes/calendar.md` (D64 layout; read only in 3.2).
 | ----------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
 | Card «Співбесіда» | accepted, scheduled, pending, counter, started, started with request, no-show, on hold, cancelled, long name | Recruiter, Team Lead                 |
 | Card «Поліграф»   | with feedback, move back                                                                                     | Head Recruiter, Head HR, HR          |
-| Email line        | every row of §3.1, manual dialog                                                                             | Recruiter                            |
+| Ready message     | invitation, moved, new link                                                                                  | Recruiter                            |
 | Dialogs           | all of §2, slot list with 3 rows and errors                                                                  | by role                              |
 | Tasks, board      | every task kind; interview drops                                                                             | Recruiter, Team Lead, Head Recruiter |
 | Calendar          | week, day, list, panel, filters, overlaps, muted, empty, error, phone strip                                  | Recruiter, Team Lead, HR             |

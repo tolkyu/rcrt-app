@@ -17,9 +17,11 @@ import {
   useRef,
   useState,
 } from 'react';
+import { FeedSkeleton } from '@/components/history/history-skeleton';
 import { useShareLink } from '@/components/share/use-share-link';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Skeleton } from '@/components/ui/skeleton';
 import { LazyDialog } from '@/components/vacancies/lazy-dialog';
 import type { CloseKind } from '@/lib/candidate-close';
 import {
@@ -49,7 +51,6 @@ import {
   CandidateCardLoadError,
   CandidateCardUnavailable,
 } from './candidate-card-states';
-import { CandidateHistoryFeed } from './candidate-history-feed';
 import { CandidateReadonlyStepper } from './candidate-readonly-stepper';
 import {
   CandidateActionHistory,
@@ -63,6 +64,13 @@ if (typeof window !== 'undefined') loadPipelinePanel().catch(() => undefined);
 const CandidatePipelinePanel = lazy(() =>
   loadPipelinePanel().then((module) => ({
     default: module.CandidatePipelinePanel,
+  })),
+);
+const loadHistoryFeed = () => import('./candidate-history-feed');
+if (typeof window !== 'undefined') loadHistoryFeed().catch(() => undefined);
+const CandidateHistoryFeed = lazy(() =>
+  loadHistoryFeed().then((module) => ({
+    default: module.CandidateHistoryFeed,
   })),
 );
 const CandidatePipelineHost = lazy(() => import('./candidate-pipeline-host'));
@@ -84,6 +92,21 @@ const TABS = ['info', 'history'] as const;
 function AttachmentsChunkFailed() {
   const t = useTranslations('candidates.files');
   return <ChunkFailed message={t('loadError')} />;
+}
+
+function HistoryChunkFailed() {
+  const t = useTranslations('candidates.history');
+  return <ChunkFailed message={t('error')} />;
+}
+
+function HistoryPlaceholder() {
+  return (
+    <div className="min-w-0 space-y-4">
+      <Skeleton className="h-7 w-44" />
+      <Skeleton className="h-13.5 w-full rounded-xl md:h-12.5" />
+      <FeedSkeleton />
+    </div>
+  );
 }
 
 function paneClass(active: boolean) {
@@ -600,12 +623,16 @@ function CandidateCardBody({
         </div>
       </div>
       <div className={paneClass(tab === 'history')}>
-        <CandidateHistoryFeed
-          candidateId={candidateId}
-          filter={filter}
-          onFilterChange={setFilter}
-          access={access}
-        />
+        <LoadBoundary fallback={<HistoryChunkFailed />}>
+          <Suspense fallback={<HistoryPlaceholder />}>
+            <CandidateHistoryFeed
+              candidateId={candidateId}
+              filter={filter}
+              onFilterChange={setFilter}
+              access={access}
+            />
+          </Suspense>
+        </LoadBoundary>
       </div>
     </div>
   );

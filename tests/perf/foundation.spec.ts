@@ -7,7 +7,7 @@ import {
   signInWithTotp,
 } from '../support/e2e-session';
 import { withOwner } from '../support/vacancy-request-db';
-import { observeVitals } from './web-vitals';
+import { observeVitals, type VitalsData } from './web-vitals';
 
 const AUDIT_ROWS = 120;
 
@@ -172,6 +172,8 @@ for (const mobile of [false, true]) {
         lcp: number;
         cls: number;
         interaction: number;
+        open: number;
+        select: number;
         dom: number;
       }[] = [];
       for (let run = 0; run < 3; run += 1) {
@@ -207,12 +209,13 @@ for (const mobile of [false, true]) {
           await page.waitForLoadState('networkidle');
           await page.evaluate(() => document.fonts.ready);
           await page.getByRole('button', { name: /^Тема оформлення:/ }).click();
-          await page
-            .getByRole('menuitemradio', {
-              name: messages.theme.dark,
-              exact: true,
-            })
-            .click();
+          const dark = page.getByRole('menuitemradio', {
+            name: messages.theme.dark,
+            exact: true,
+          });
+          await dark.waitFor();
+          const selectFrom = await page.evaluate(() => performance.now());
+          await dark.click();
           await page.evaluate(
             () =>
               new Promise<void>((resolve) =>
@@ -221,23 +224,25 @@ for (const mobile of [false, true]) {
                 ),
               ),
           );
-          const measured = await page.evaluate(() => {
-            const data = (
-              window as unknown as {
-                __vitals: {
-                  lcp: number;
-                  cls: number;
-                  interactions: number[];
-                };
-              }
-            ).__vitals;
+          const measured = await page.evaluate((from) => {
+            const data = (window as unknown as { __vitals: VitalsData })
+              .__vitals;
+            const longest = (select: boolean) =>
+              Math.max(
+                0,
+                ...data.entries
+                  .filter((entry) => entry.start >= from === select)
+                  .map((entry) => entry.duration),
+              );
             return {
               lcp: data.lcp,
               cls: data.cls,
               interaction: Math.max(0, ...data.interactions),
+              open: longest(false),
+              select: longest(true),
               dom: document.querySelectorAll('*').length,
             };
-          });
+          }, selectFrom);
           samples.push(measured);
           expect
             .soft(measured.lcp, `${path} valid LCP sample`)
