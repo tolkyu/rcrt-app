@@ -31,6 +31,7 @@ describe('audit viewer labels for application actions [AUD, STORY-CAND-03-1]', (
       'application.interview_updated',
       'application.no_show',
       'application.owner_reassigned',
+      'application.reactivated',
       'application.reschedule_answered',
       'application.reschedule_requested',
       'application.routed',

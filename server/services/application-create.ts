@@ -40,9 +40,11 @@ import {
 import { claimIdempotencyKey } from '../repositories/idempotency';
 import { findVacancy } from '../repositories/vacancy';
 import { requestHash } from '../security/idempotency';
+import { consumeCandidateWriteLimit } from './shared/candidate-write';
 import { toApplicationDto } from './shared/application-dto';
 import { insertPipelineApplication } from './shared/insert-pipeline-application';
 import { mayAddToVacancy } from './shared/vacancy-add-access';
+import { assertWarningsAcknowledged } from './shared/routing-facts';
 import { lockAuthors } from './shared/lock-authors';
 
 const CREATE_OPERATION = 'application.create';
@@ -58,6 +60,7 @@ export async function createApplication(
   const hash = requestHash(body);
   const now = ctx.clock.now();
   const applicationId = randomUUID();
+  await consumeCandidateWriteLimit(ctx, now);
   return ctx.db.transaction(async (tx) => {
     const claim = await claimIdempotencyKey(tx, {
       userId: ctx.auth.userId,
@@ -147,6 +150,15 @@ export async function createApplication(
     if (refusal)
       throw await refusalError(tx, authors.auth, refusal, existing?.vacancyId);
 
+    if (body.acknowledged)
+      await assertWarningsAcknowledged(tx, ctx.clock, {
+        candidateId: candidateRow.id,
+        positionId: vacancyRow.positionId,
+        verticalId: vacancyRow.verticalId,
+        teamLeadId: vacancyRow.teamLeadId,
+        acknowledged: body.acknowledged,
+      });
+
     const transition = transitionFor('ADD_TO_VACANCY', null);
     if (!transition) throw new InvalidTransitionError('INVALID_TRANSITION');
     const created = await insertPipelineApplication(tx, ctx, {
@@ -172,7 +184,7 @@ export async function createApplication(
   });
 }
 
-async function refusalError(
+export async function refusalError(
   tx: RequestContext['db'],
   auth: RequestContext['auth'],
   refusal: AddToVacancyRefusal,

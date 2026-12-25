@@ -3837,5 +3837,378 @@
         "code": "unrecognized_keys"
       }
     ]
+  },
+  {
+    "operation": "previewRouting",
+    "name": "no token",
+    "as": null,
+    "query": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "previewRouting",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "query": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "previewRouting",
+    "name": "Finance does not see the route",
+    "as": "finance",
+    "query": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "previewRouting",
+    "name": "HR does not see the route",
+    "as": "hr",
+    "query": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "previewRouting",
+    "name": "Team Lead does not see the route",
+    "as": "tl_vasyl",
+    "query": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "previewRouting",
+    "name": "a candidate of another vertical is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "query": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "previewRouting",
+    "name": "malformed ids are field errors",
+    "as": "head_recruiter_gambling",
+    "query": {
+      "candidateId": "x",
+      "positionId": "y"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "previewRouting",
+    "name": "a candidate with an active application in the position group is 409",
+    "as": "head_recruiter_gambling",
+    "query": {
+      "candidateId": "1986616a-76b8-4cfc-ad85-8b1fcdc8f158",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
+    },
+    "status": 409,
+    "code": "ACTIVE_APPLICATION_IN_GROUP",
+    "details": {
+      "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781"
+    }
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "no token",
+    "as": null,
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0001"
+    }
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0002"
+    }
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "Finance does not see the route",
+    "as": "finance",
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 404,
+    "code": "NOT_FOUND",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0003"
+    }
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "HR does not see the route",
+    "as": "hr",
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 404,
+    "code": "NOT_FOUND",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0004"
+    }
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "Team Lead does not see the route",
+    "as": "tl_vasyl",
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 404,
+    "code": "NOT_FOUND",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0005"
+    }
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "a candidate of another vertical is 404 for a Recruiter of Крипто",
+    "as": "recruiter_crypto",
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 404,
+    "code": "NOT_FOUND",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0006"
+    }
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "malformed ids are field errors",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "candidateId": "x",
+      "positionId": "y",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0007"
+    }
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "a candidate with an active application in the position group is 409",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "candidateId": "1986616a-76b8-4cfc-ad85-8b1fcdc8f158",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 409,
+    "code": "ACTIVE_APPLICATION_IN_GROUP",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0008"
+    },
+    "details": {
+      "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781"
+    }
+  },
+  {
+    "operation": "previewRouting",
+    "name": "the offered vacancy and Team Lead of a position",
+    "as": "head_recruiter_gambling",
+    "query": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
+    },
+    "status": 200,
+    "script": "application-routing-choice"
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "a choice that differs from the current order is refused",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
+    },
+    "status": 409,
+    "code": "ROUTING_CHOICE_CHANGED",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0009"
+    },
+    "detailsFrom": "routingChoice"
+  },
+  {
+    "operation": "submitToPosition",
+    "name": "a client-set stage or source is refused",
+    "as": "head_recruiter_gambling",
+    "body": {
+      "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
+      "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31",
+      "expectedVacancyId": "00000000-0000-4000-8000-000000000000",
+      "stage": "POLYGRAPH",
+      "sourceType": "ROUTED"
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0010"
+    }
+  },
+  {
+    "operation": "reactivateApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "headers": {
+      "Idempotency-Key": "newman-reactivate-application-0010"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "vacancyId": "00000000-0000-4000-8000-00000000b001"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "reactivateApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access, even with an empty body",
+    "as": "finance",
+    "headers": {
+      "Idempotency-Key": "newman-reactivate-application-0011"
+    },
+    "body": {},
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "reactivateApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "headers": {
+      "Idempotency-Key": "newman-reactivate-application-0012"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "vacancyId": "00000000-0000-4000-8000-00000000b001"
+    },
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "reactivateApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR cannot return an application to work",
+    "as": "hr",
+    "headers": {
+      "Idempotency-Key": "newman-reactivate-application-0013"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "vacancyId": "00000000-0000-4000-8000-00000000b001"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "reactivateApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Team Lead cannot return an application to work",
+    "as": "tl_vasyl",
+    "headers": {
+      "Idempotency-Key": "newman-reactivate-application-0014"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "vacancyId": "00000000-0000-4000-8000-00000000b001"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "reactivateApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for the Head Recruiter",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-reactivate-application-0015"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "vacancyId": "00000000-0000-4000-8000-00000000b001"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "reactivateApplication",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a body without a target is refused",
+    "as": "head_recruiter_gambling",
+    "headers": {
+      "Idempotency-Key": "newman-reactivate-application-0016"
+    },
+    "body": {
+      "expectedVersion": 1
+    },
+    "status": 400,
+    "code": "VALIDATION_FAILED"
   }
 ]

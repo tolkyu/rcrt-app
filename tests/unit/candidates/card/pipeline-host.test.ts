@@ -68,6 +68,7 @@ function mount(kind: 'start' | 'submit' | 'changeTime' = 'start') {
         version: 1,
         canReject: false,
         canWithdraw: false,
+        canReactivate: false,
         canManageInterview: false,
         subState: null,
         meetLinkStored: false,

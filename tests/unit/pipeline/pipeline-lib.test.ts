@@ -174,6 +174,7 @@ describe('card contract', () => {
     version: 2,
     canReject: false,
     canWithdraw: false,
+    canReactivate: false,
     canManageInterview: false,
     stage: 'SUBMITTED_TO_TL',
     subState: 'TL_ACCEPTED',

@@ -61,7 +61,7 @@ export async function loadRouting(
   db: DbExecutor,
   source: {
     readonly candidateId: string;
-    readonly vacancyId: string;
+    readonly vacancyId: string | null;
     readonly verticalId: string;
     readonly positionId: string;
   },
