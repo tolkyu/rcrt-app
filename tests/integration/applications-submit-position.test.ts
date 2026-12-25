@@ -372,7 +372,10 @@ describe('«Подати на посаду» [ROUTE-02, ROUTE-06, ADR-026 §6]',
       expect(refused.status).toBe(409);
       expect(await problem(refused)).toMatchObject({
         code: 'TL_REJECTED_RECENTLY',
-        details: { rejectedOn: '2026-10-02' },
+        details: {
+          pending: 'TL_REJECTED_RECENTLY',
+          rejectedOn: '2026-10-02',
+        },
       });
       expect(
         (

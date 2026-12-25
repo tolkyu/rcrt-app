@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
+import { demoVacancyId } from '../../server/db/seed/vacancies';
 import { sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
 import {
@@ -72,6 +73,37 @@ test.describe('Head Recruiter', () => {
 
     await second!.getByRole('link').click();
     await expect(page).toHaveURL(new RegExp(group.full.id));
+  });
+});
+
+test.describe('Head Recruiter with a long vacancy title', () => {
+  test.use({ storageState: sessionFile('head.recruiter.gambling@demo') });
+
+  test('keeps the whole title above the Team Lead name [ROUTE-01, SHOT-01]', async ({
+    page,
+  }) => {
+    await openHydrated(
+      page,
+      `/vacancies/${demoVacancyId('vasyl-facebook-senior')}`,
+    );
+    const link = panel(page).getByRole('link', { name: /Старший медіабаєр/ });
+    await expect(link).toBeVisible();
+    const gaps = await link.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const text = range.getBoundingClientRect();
+      const row = element.closest('li')!.getBoundingClientRect();
+      const lead =
+        element.parentElement!.nextElementSibling!.getBoundingClientRect();
+      return {
+        lines: Math.round(text.height / 20),
+        above: text.top - row.top,
+        below: lead.top - text.bottom,
+      };
+    });
+    expect(gaps.lines).toBeGreaterThan(1);
+    expect(gaps.above).toBeGreaterThanOrEqual(8);
+    expect(gaps.below).toBeGreaterThanOrEqual(0);
   });
 });
 

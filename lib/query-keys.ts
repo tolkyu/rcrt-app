@@ -110,6 +110,8 @@ export const queryKeys = {
     ['timeline', 'application', id.toLowerCase()] as const,
   globalSearch: (qHash: string) => ['global-search', qHash] as const,
   candidateAll: () => ['candidate'] as const,
+  routingPreview: (candidateId: string, positionId: string) =>
+    ['routing-preview', candidateId.toLowerCase(), positionId] as const,
   candidate: (id: string) => ['candidate', id.toLowerCase()] as const,
   interviewDraft: (applicationId: string, kind: string) =>
     ['interview-draft', applicationId, kind] as const,

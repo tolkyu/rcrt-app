@@ -1,4 +1,6 @@
 import { ApiError, apiRequest, isSessionLoss } from '@/lib/api-client';
+import { warningsOfError } from '@/lib/routing-warning-errors';
+import type { RoutingWarning } from '@/lib/routing-warnings';
 
 export type AddFailure =
   | 'inGroup'
@@ -8,6 +10,7 @@ export type AddFailure =
   | 'ownerNotAllowed'
   | 'mismatch'
   | 'rateLimited'
+  | 'warning'
   | 'forbidden'
   | 'gone'
   | 'network'
@@ -18,10 +21,16 @@ export const addToVacancyRequest = (
   candidateId: string,
   key: string,
   ownerId?: string,
+  acknowledged?: readonly RoutingWarning[],
 ) =>
   apiRequest('/applications', {
     method: 'POST',
-    body: { candidateId, vacancyId, ...(ownerId ? { ownerId } : {}) },
+    body: {
+      candidateId,
+      vacancyId,
+      ...(ownerId ? { ownerId } : {}),
+      acknowledged: acknowledged ?? [],
+    },
     headers: { 'Idempotency-Key': key },
     schema: async () =>
       (await import('@/lib/schemas/application')).applicationSchema,
@@ -31,6 +40,7 @@ export function classifyAddFailure(error: unknown): AddFailure {
   if (!(error instanceof ApiError)) return 'network';
   if (isSessionLoss(error)) return 'failed';
   if (error.status === 409) {
+    if (warningsOfError(error)) return 'warning';
     if (error.code === 'ACTIVE_APPLICATION_IN_GROUP') return 'inGroup';
     if (error.code === 'VACANCY_NOT_OPEN') return 'notOpen';
     if (error.code === 'CANDIDATE_VERTICAL_MISMATCH') return 'mismatch';

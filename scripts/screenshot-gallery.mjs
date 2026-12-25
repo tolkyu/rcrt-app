@@ -2647,6 +2647,20 @@ const groups3 = [
     ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
   },
   {
+    screen: 'Подати на посаду та попередження',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      ['362-recruiter-candidate-submit-entry', 'Дія в картці кандидата'],
+      ['363-recruiter-submit-preview', 'Обрана вакансія'],
+      ['364-recruiter-submit-warnings', 'Обидва попередження'],
+      ['365-recruiter-submit-no-vacancy', 'Немає відкритої вакансії'],
+      ['366-recruiter-submit-choice-changed', 'Порядок тімлідів змінився'],
+      ['367-recruiter-add-to-vacancy-warning', '«Додати до вакансії»'],
+      ['373-recruiter-vacancy-pool-warning', '«Запропонувати з резерву»'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
+  {
     screen: 'Делеговані запрошення: картка користувача',
     role: 'Адміністратор',
     roles: ['Адміністратор'],

@@ -186,8 +186,19 @@ test.describe('card header actions on a phone and a desktop [CAND-06, D-mobile]'
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const actions = messages.candidates.actions;
     const rare = [actions.setFormerEmployee, actions.merge];
-    const inline = [actions.addToVacancy, label, actions.delete];
-    const collapsed = [actions.addToVacancy, label, ...rare, actions.delete];
+    const inline = [
+      actions.submitToPosition,
+      actions.addToVacancy,
+      label,
+      actions.delete,
+    ];
+    const collapsed = [
+      actions.submitToPosition,
+      actions.addToVacancy,
+      label,
+      ...rare,
+      actions.delete,
+    ];
     const url = `/candidates/${demoCandidateId('ihor-bondarenko')}`;
     const edit = page.getByRole('link', { name: actions.edit, exact: true });
     await openHydrated(page, url);
@@ -247,6 +258,8 @@ test.describe('card header actions on a phone and a desktop [CAND-06, D-mobile]'
     await expect(items.first()).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(items.nth(1)).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(items.nth(2)).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(dialog(page)).toBeVisible();
     await dialog(page)
@@ -290,7 +303,11 @@ test.describe('card header with rare actions: Recruiter [CAND-06, D-mobile]', ()
     await moreActions(page).click();
     await expect(page.getByRole('menuitem')).toHaveText(
       onPhone
-        ? [actions.addToVacancy, actions.setFormerEmployee]
+        ? [
+            actions.submitToPosition,
+            actions.addToVacancy,
+            actions.setFormerEmployee,
+          ]
         : [actions.setFormerEmployee],
     );
   });
