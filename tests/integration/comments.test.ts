@@ -477,6 +477,20 @@ describe('Team Lead of a closed application [D225, D235]', () => {
         body: 'ні',
       }),
     ).rejects.toThrow(NotFoundError);
+
+    await deleteComment(as(users.owner, at(60)), early.id, 2);
+    const marker = (await list(users.lead, closed)).at(-1)!;
+    expect(marker).toMatchObject({
+      id: early.id,
+      createdAt: at(-60).toISOString(),
+      body: null,
+      deleted: true,
+      edited: false,
+      mentions: [],
+      canEdit: false,
+      canDelete: false,
+    });
+    expect(marker.version).toBeUndefined();
   });
 
   it('stamps a comment that waited for a close after that close', async () => {

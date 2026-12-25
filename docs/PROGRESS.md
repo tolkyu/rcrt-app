@@ -1,5 +1,11 @@
 # PROGRESS
 
+## Comment service K2 - 2026-12-25
+
+- CAND-04, D225-D235: list, add, edit and delete comments through `/api/v1`. A Team Lead of a closed application sees the text as it was at the close. No screens yet.
+- Security review passed. The comment list reads one page through its index, 0.4-0.6 ms on the demo data with 400 comments per application.
+- Open: mentions (K3), private notes (N1), history row (H1), screens (V1-V3).
+
 ## Comment scopes K0 - 2026-12-25
 
 - CAND-04, CAND-07, D225-D237: closed-application read scopes, comment and note contracts, and six audit actions. The event-access check now accounts for the scope predicate and seed writer. OpenAPI regenerated with the 57-action filter limit; Postman regenerated without a diff.
