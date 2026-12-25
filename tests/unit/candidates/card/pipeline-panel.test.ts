@@ -108,6 +108,11 @@ function tree(
         telegram: '@olena_k',
         messageOpen,
         onMessageToggle,
+        routing: {
+          capture: () => ({ isCurrent: () => true }),
+          onPick: () => undefined,
+          onRouted: () => undefined,
+        },
         onPipeline,
         onClose,
       }),
@@ -782,6 +787,11 @@ describe('focus across the stage change [UX 7]', () => {
             grants: [],
             messageOpen: false,
             onMessageToggle: () => undefined,
+            routing: {
+              capture: () => ({ isCurrent: () => true }),
+              onPick: () => undefined,
+              onRouted: () => undefined,
+            },
             onPipeline,
             onClose,
           }),

@@ -15,6 +15,8 @@ const AddToVacancyDialog = lazy(
   () => import('@/components/applications/add-to-vacancy-dialog'),
 );
 
+const RouteNextDialog = lazy(() => import('./route-next-dialog'));
+
 type MutationDialogProps = { root: RefObject<HTMLDivElement | null> } & (
   | {
       kind: 'add';
@@ -22,6 +24,11 @@ type MutationDialogProps = { root: RefObject<HTMLDivElement | null> } & (
         ComponentProps<typeof AddToVacancyDialog>,
         'onCloseAutoFocus' | 'onAdded'
       >;
+    }
+  | {
+      kind: 'route';
+      completed: RefObject<boolean>;
+      dialog: Omit<ComponentProps<typeof RouteNextDialog>, 'onCloseAutoFocus'>;
     }
   | {
       kind: 'transfer';
@@ -58,10 +65,21 @@ export default function CandidateCardMutationDialogs(
   props: MutationDialogProps,
 ) {
   const t = useTranslations(
-    props.kind === 'add' ? 'applications.add' : `candidates.${props.kind}`,
+    props.kind === 'add'
+      ? 'applications.add'
+      : props.kind === 'route'
+        ? 'applications.pipeline.error'
+        : `candidates.${props.kind}`,
   );
   const onCloseAutoFocus = (event: Event) => {
     event.preventDefault();
+    if (props.kind === 'route') {
+      if (!props.completed.current)
+        props.root.current
+          ?.querySelector<HTMLElement>('[data-card-action="route-next"]')
+          ?.focus();
+      return;
+    }
     focusCardAction(
       props.root.current,
       props.kind === 'former' ? props.flagOpener.current : props.kind,
@@ -74,6 +92,14 @@ export default function CandidateCardMutationDialogs(
         <AddToVacancyDialog
           {...props.dialog}
           onAdded={props.dialog.onClose}
+          onCloseAutoFocus={onCloseAutoFocus}
+        />
+      );
+      break;
+    case 'route':
+      dialog = (
+        <RouteNextDialog
+          {...props.dialog}
           onCloseAutoFocus={onCloseAutoFocus}
         />
       );

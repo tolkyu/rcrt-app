@@ -45,6 +45,7 @@ describe('toTaskItem [UI-01]', () => {
       { kind: 'TL_RECORDED', outcome: 'DECLINED', actorName: 'Ірина' },
     ],
     [{ kind: 'START_SCREENING' }, { kind: 'START_SCREENING' }],
+    [{ kind: 'CHOOSE_NEXT_TL' }, { kind: 'CHOOSE_NEXT_TL' }],
     [
       { kind: 'HAND_OVER', meet_missing: false },
       { kind: 'HAND_OVER', meetMissing: false },

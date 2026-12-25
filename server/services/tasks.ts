@@ -18,6 +18,7 @@ export function hasTaskScopes(auth: AuthContext): boolean {
     scopes.result,
     scopes.request,
     scopes.oversee,
+    scopes.route,
   ].some((scope) => scope !== null);
 }
 
@@ -58,6 +59,7 @@ export function toTaskItem(row: TaskRow): TaskItem {
         actorName: row.person_name,
       };
     case 'START_SCREENING':
+    case 'CHOOSE_NEXT_TL':
       return { ...base, at: requiredAt(row), kind: row.kind };
     case 'HAND_OVER':
       return {
