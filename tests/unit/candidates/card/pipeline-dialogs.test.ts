@@ -50,6 +50,7 @@ const application = (overrides: Record<string, unknown> = {}) =>
     version: 4,
     canReject: true,
     canWithdraw: true,
+    canReactivate: false,
     canManageInterview: false,
     subState: null,
     meetLinkStored: false,
@@ -92,6 +93,7 @@ const card = (applications: unknown[]) =>
     canMerge: false,
     verticalId: VACANCY,
     canAddToVacancy: false,
+    canSubmitToPosition: false,
     applications,
   });
 

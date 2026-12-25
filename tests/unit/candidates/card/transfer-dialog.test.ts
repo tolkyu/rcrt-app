@@ -50,6 +50,7 @@ const card = {
   photoFileId: null,
   verticalId: TARGET,
   canAddToVacancy: false,
+  canSubmitToPosition: false,
   canEdit: false,
   canDelete: false,
   canTransfer: true,

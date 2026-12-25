@@ -10,6 +10,7 @@ const STAGE_TYPES = [
   'application.vacancy_changed',
   'application.handed_over',
   'application.handover_revoked',
+  'application.reactivated',
   'interview.scheduled',
   'interview.completed',
   'interview.updated',
@@ -49,6 +50,7 @@ export const BARE_HISTORY_TYPES = [
   'application.owner_reassigned',
   'application.handed_over',
   'application.handover_revoked',
+  'application.reactivated',
   'interview.reschedule_requested',
   'interview.reschedule_escalated',
 ] as const;

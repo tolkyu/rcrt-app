@@ -49,6 +49,7 @@ function build(overrides: Record<string, unknown> = {}): CandidateCard {
     canMerge: false,
     verticalId: '00000000-0000-4000-8000-000000000002',
     canAddToVacancy: false,
+    canSubmitToPosition: false,
     applications: [
       {
         id: APPLICATION,
@@ -57,6 +58,7 @@ function build(overrides: Record<string, unknown> = {}): CandidateCard {
         version: 1,
         canReject: false,
         canWithdraw: false,
+        canReactivate: false,
         canManageInterview: false,
         subState: null,
         meetLinkStored: false,
@@ -291,6 +293,7 @@ describe('candidate card info strip [CAND-04-2, D139]', () => {
       version: 1,
       canReject: false,
       canWithdraw: false,
+      canReactivate: false,
       canManageInterview: false,
       subState: null,
       meetLinkStored: false,
