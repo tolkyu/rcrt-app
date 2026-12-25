@@ -77,6 +77,7 @@ const detail = (changes: Partial<VacancyDetail> = {}): VacancyDetail => ({
   statusActions: [],
   canDelete: false,
   canProposeFromPool: false,
+  canReadRoutingGroup: false,
   needsMfa: false,
   ...changes,
 });

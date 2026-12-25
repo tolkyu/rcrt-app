@@ -82,6 +82,7 @@ const detail = {
   statusActions: [],
   canDelete: false,
   canProposeFromPool: false,
+  canReadRoutingGroup: false,
   needsMfa: false,
 };
 

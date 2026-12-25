@@ -227,6 +227,7 @@ export async function readVacancy(
     }),
     canDelete: await canDeleteVacancy(ctx, db, detail),
     canProposeFromPool: await canProposeFromPool(ctx, db, detail),
+    canReadRoutingGroup: addsApplicationsIn(ctx.auth, verticalId),
     needsMfa: needsMfa(ctx.auth, {
       verticalId,
       status: detail.status,

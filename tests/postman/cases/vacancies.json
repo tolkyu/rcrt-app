@@ -5407,5 +5407,54 @@
     "body": {},
     "status": 404,
     "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getRoutingGroup",
+    "name": "no token",
+    "as": null,
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "getRoutingGroup",
+    "name": "Head Recruiter reads the group of a vacancy",
+    "as": "head_recruiter_gambling",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "status": 200
+  },
+  {
+    "operation": "getRoutingGroup",
+    "name": "Recruiter of another vertical gets 404",
+    "as": "recruiter_crypto",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getRoutingGroup",
+    "name": "Team Lead cannot read the group",
+    "as": "tl_vasyl",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getRoutingGroup",
+    "name": "Finance cannot probe the group",
+    "as": "finance",
+    "params": {
+      "vacancyId": "{{vacancy_gambling_id}}"
+    },
+    "status": 404,
+    "code": "NOT_FOUND"
   }
 ]
