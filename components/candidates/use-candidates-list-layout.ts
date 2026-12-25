@@ -1,20 +1,18 @@
 'use client';
 
-import {
-  defaultRangeExtractor,
-  measureElement as measureDomElement,
-  useWindowVirtualizer,
-  type Range,
-  type Virtualizer,
-} from '@tanstack/react-virtual';
+import type { Range, Virtualizer } from '@tanstack/react-virtual';
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
+  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
   type RefObject,
 } from 'react';
+import type * as windowVirtualizer from './window-virtualizer';
+import type { WindowVirtualizerOptions } from './window-virtualizer';
 
 export type ListPresentation = 'table' | 'cards';
 export type RenderedPresentations = ListPresentation | 'both';
@@ -253,6 +251,42 @@ function measureRows(
   });
 }
 
+type VirtualizerModule = typeof windowVirtualizer;
+
+let core: VirtualizerModule | null = null;
+let loading: Promise<VirtualizerModule | null> | null = null;
+
+export const loadWindowVirtualizer = () =>
+  (loading ??= import('./window-virtualizer').then(
+    (module) => (core = module),
+    () => (loading = null),
+  ));
+
+function useLazyWindowVirtualizer(options: WindowVirtualizerOptions) {
+  const rerender = useReducer((turn: number) => turn + 1, 0)[1];
+  const [loaded, setLoaded] = useState(() => core);
+  const [held, setHeld] = useState<ReturnType<
+    VirtualizerModule['createWindowVirtualizer']
+  > | null>(null);
+  useEffect(() => {
+    if (loaded) return;
+    let live = true;
+    void loadWindowVirtualizer().then((module) => {
+      if (live && module) setLoaded(module);
+    });
+    return () => {
+      live = false;
+    };
+  }, [loaded]);
+  if (loaded && !held)
+    setHeld(loaded.createWindowVirtualizer(options, rerender));
+  held?.update(options);
+  const virtual = held?.instance ?? null;
+  useLayoutEffect(() => virtual?._didMount(), [virtual]);
+  useLayoutEffect(() => virtual?._willUpdate());
+  return virtual;
+}
+
 export function useCandidatesVirtualRows(
   root: RefObject<HTMLElement | null>,
   ids: readonly string[],
@@ -285,9 +319,12 @@ export function useCandidatesVirtualRows(
     (range: Range) =>
       count <= ALL_ROWS_LIMIT
         ? Array.from({ length: count }, (_, index) => index)
-        : [...new Set([...defaultRangeExtractor(range), ...pinned])].sort(
-            (a, b) => a - b,
-          ),
+        : [
+            ...new Set([
+              ...(core?.defaultRangeExtractor(range) ?? []),
+              ...pinned,
+            ]),
+          ].sort((a, b) => a - b),
     [count, pinned],
   );
   const measureElement = useCallback(
@@ -296,7 +333,8 @@ export function useCandidatesVirtualRows(
       entry: ResizeObserverEntry | undefined,
       instance: Virtualizer<Window, HTMLElement>,
     ) => {
-      const size = measureDomElement<HTMLElement>(element, entry, instance);
+      const size =
+        core?.measureElement<HTMLElement>(element, entry, instance) ?? 0;
       return size > 0
         ? size
         : (instance.itemSizeCache.get(
@@ -305,7 +343,7 @@ export function useCandidatesVirtualRows(
     },
     [],
   );
-  const virtual = useWindowVirtualizer<HTMLElement>({
+  const virtual = useLazyWindowVirtualizer({
     count,
     estimateSize,
     getItemKey,
@@ -316,7 +354,7 @@ export function useCandidatesVirtualRows(
   });
 
   useLayoutEffect(() => {
-    if (virtualized || !geometry || presentation === 'both') return;
+    if (!virtual || virtualized || !geometry || presentation === 'both') return;
     if (resetToTop && window.scrollY > geometry.origin)
       scrollListTo(virtual, geometry.origin);
     estimate.current = meanRowHeight(root.current) || estimate.current;
@@ -330,7 +368,7 @@ export function useCandidatesVirtualRows(
   const settled = useRef<string | null>(null);
   const layoutKey = `${presentation}:${geometry?.width}`;
   useLayoutEffect(() => {
-    if (!virtualized) return;
+    if (!virtual || !virtualized) return;
     const changed = settled.current !== null && settled.current !== layoutKey;
     settled.current = layoutKey;
     if (!changed) return;
@@ -348,7 +386,7 @@ export function useCandidatesVirtualRows(
     }
   }, [virtualized, layoutKey, virtual, ids, root]);
   useLayoutEffect(() => {
-    if (!virtualized) return;
+    if (!virtual || !virtualized) return;
     const offset = virtual.scrollOffset ?? 0;
     const item =
       offset >= margin ? virtual.getVirtualItemForOffset(offset) : undefined;
@@ -358,6 +396,7 @@ export function useCandidatesVirtualRows(
   });
   const measureRef = useCallback(
     (element: HTMLElement | null) => {
+      if (!virtual) return;
       if (settled.current !== null && settled.current !== layoutKey)
         withoutScrollAdjustment(virtual, () => virtual.measureElement(element));
       else virtual.measureElement(element);
@@ -366,12 +405,13 @@ export function useCandidatesVirtualRows(
   );
 
   useLayoutEffect(() => {
+    if (!virtual) return;
     const present = new Set<unknown>(ids);
     for (const key of virtual.itemSizeCache.keys())
       if (!present.has(key)) virtual.itemSizeCache.delete(key);
   }, [ids, virtual]);
 
-  if (!virtualized) return null;
+  if (!virtual || !virtualized) return null;
   const parts: ListPart[] = [];
   let offset = margin;
   for (const row of virtual.getVirtualItems()) {

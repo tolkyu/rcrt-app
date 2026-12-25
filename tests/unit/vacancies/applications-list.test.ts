@@ -7,7 +7,16 @@ import {
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { loadWindowVirtualizer } from '@/components/candidates/use-candidates-list-layout';
 import { VacancyApplicationsList } from '@/components/vacancies/vacancy-applications-list';
 import {
   vacancyApplicationItemSchema,
@@ -123,6 +132,8 @@ const scrollTo = (top: number) =>
     fireEvent.scroll(window);
     await Promise.resolve();
   });
+
+beforeAll(async () => void (await loadWindowVirtualizer()));
 
 describe('vacancy applications list', () => {
   it('renders every row of a short list', () => {
