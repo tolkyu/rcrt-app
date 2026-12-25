@@ -1,5 +1,16 @@
 # PROGRESS
 
+## 2026-12-26 — Polygraph B2: PDF upload, result, file URL, cleanup (branch `tolkyu/p34-b2-result`, not pushed)
+
+| Item      | State                                                                                                                               |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| API       | Upload intent `purpose: polygraph`, complete, `POST .../polygraph/result`, `GET .../results/{resultId}/file-url` [POLY-03, POLY-04] |
+| Cleanup   | `files-cleanup` also purges ready polygraph files older than 24 h without a revision                                                |
+| Deploy    | Run `pnpm storage:ensure` once per environment: new private bucket `polygraph`                                                      |
+| Not wired | No UI. No result in card, board or history (B5). Return and corrected result are B3b                                                |
+| Gaps      | Cleanup of ready files has no index (sequential scan of `file_object`, once a day). No antivirus (Phase 7)                          |
+| Not run   | Newman, build, perf size, Playwright                                                                                                |
+
 ## 2026-12-26 — Polygraph B1: assign, schedule, new date, no-show (branch `tolkyu/p34-b1-assign`, not pushed)
 
 | Item       | State                                                                                                                                  |
