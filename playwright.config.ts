@@ -20,6 +20,7 @@ const OPEN_LIST_SPECS = [
   'e2e/vacancy-request.spec.ts',
   'e2e/vacancy-assignment.spec.ts',
   'e2e/vacancy-status.spec.ts',
+  'e2e/vacancy-priority-override.spec.ts',
   'e2e/vacancy-team-screens.spec.ts',
   'e2e/vacancy-share.spec.ts',
   'e2e/vacancy-clone.spec.ts',

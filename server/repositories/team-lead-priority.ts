@@ -35,6 +35,7 @@ export async function priorityVerticalExists(
 const listRowSchema = z.object({
   id: z.uuid(),
   name: z.string(),
+  autoRoutingEnabled: z.boolean(),
   items: z.array(
     z.object({
       userId: z.uuid(),
@@ -83,7 +84,7 @@ export async function findVerticalTeamLeads(
   now: Date,
 ) {
   const [row] = await db.execute(sql`
-    select v.id, v.name,
+    select v.id, v.name, v.auto_routing_enabled as "autoRoutingEnabled",
       coalesce((
         select json_agg(json_build_object(
             'userId', u.id, 'fullName', u.full_name, 'priority', p.priority, 'version', p.version)

@@ -3106,6 +3106,50 @@ const groups3 = [
     ],
   },
   {
+    screen: 'Картка вакансії: пріоритет тімліда',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      {
+        file: '347-admin-vacancy-priority-overridden',
+        dir: 'phase-3',
+        heading: 'Пріоритет для цієї вакансії та запис в історії',
+      },
+      {
+        file: '348-admin-vacancy-priority-dialog-invalid',
+        dir: 'phase-3',
+        heading: 'Діалог із помилкою в полі',
+      },
+      {
+        file: '349-admin-vacancy-priority-blocked',
+        dir: 'phase-3',
+        heading: 'Без тімліда: кнопка з причиною',
+      },
+      {
+        file: '351-admin-vacancy-priority-closed',
+        dir: 'phase-3',
+        heading: 'Закрита вакансія: кнопка з причиною',
+      },
+    ],
+  },
+  {
+    screen: 'Вертикалі: автоматичний розподіл',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      {
+        file: '350-admin-settings-verticals-auto-routing',
+        dir: 'phase-3',
+        heading: 'Увімкнено в одній вертикалі, вимкнено в іншій',
+      },
+      {
+        file: '352-admin-settings-priorities-auto-routing-off',
+        dir: 'phase-3',
+        heading: 'Пріоритети: примітка, коли розподіл вимкнено',
+      },
+    ],
+  },
+  {
     screen: 'Дошка кандидатів: стани',
     role: 'Адміністратор',
     roles: ['Адміністратор'],

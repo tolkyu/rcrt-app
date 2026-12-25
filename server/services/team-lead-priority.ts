@@ -45,6 +45,7 @@ export async function getVerticalTeamLeadPriorities(
   if (!row) throw new NotFoundError();
   return {
     vertical: { id: row.id, name: row.name },
+    autoRoutingEnabled: row.autoRoutingEnabled,
     items: row.items,
     pendingInvites: row.pendingInvites,
   };

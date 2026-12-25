@@ -1,6 +1,7 @@
 import type {
   CreateVerticalInput,
   RenameVerticalInput,
+  SetVerticalAutoRoutingInput,
   SettingsVertical,
   SettingsVerticalList,
   VerticalList,
@@ -8,6 +9,7 @@ import type {
 import {
   createVerticalSchema,
   renameVerticalSchema,
+  setVerticalAutoRoutingSchema,
 } from '../../lib/schemas/vertical';
 import { writeAudit } from '../audit';
 import { requirePermission } from '../authz/can';
@@ -22,6 +24,7 @@ import {
   listVerticalsWithUserCounts,
   lockVertical,
   renameVertical as updateVerticalName,
+  updateVerticalAutoRouting,
 } from '../repositories/vertical';
 
 /** Admin sees every vertical; other roles only verticals where they hold a role; Finance gets 404 (VIS-02-1, FIN-03). */
@@ -41,6 +44,7 @@ function toSettingsVertical(row: {
   name: string;
   createdAt: Date;
   version: number;
+  autoRoutingEnabled: boolean;
   usersCount: number;
 }): SettingsVertical {
   return { ...row, createdAt: row.createdAt.toISOString() };
@@ -116,6 +120,46 @@ export async function renameVertical(
       payload: {},
     });
     return renamed;
+  });
+  const usersCount = await countActiveVerticalUsers(ctx.db, verticalId);
+  return toSettingsVertical({ ...row, usersCount });
+}
+
+export async function setVerticalAutoRouting(
+  ctx: RequestContext,
+  verticalId: string,
+  input: SetVerticalAutoRoutingInput,
+): Promise<SettingsVertical> {
+  requirePermission(ctx.auth, 'settings.vertical_flags.manage');
+  const { enabled, expectedVersion } =
+    setVerticalAutoRoutingSchema.parse(input);
+  const row = await ctx.db.transaction(async (tx) => {
+    const current = await lockVertical(tx, verticalId);
+    if (!current) throw new NotFoundError();
+    if (current.version !== expectedVersion)
+      throw new ConflictError('STALE_STATE');
+    if (current.autoRoutingEnabled === enabled) return current;
+    const changed = await updateVerticalAutoRouting(
+      tx,
+      verticalId,
+      enabled,
+      ctx.clock.now(),
+    );
+    await writeAudit(tx, ctx, {
+      action: 'vertical.auto_routing_changed',
+      entityType: 'vertical',
+      entityId: verticalId,
+      before: { autoRouting: current.autoRoutingEnabled },
+      after: { autoRouting: enabled },
+    });
+    await appendEvent(tx, ctx, {
+      type: 'vertical.auto_routing_changed',
+      subjectType: 'vertical',
+      subjectId: verticalId,
+      verticalId,
+      payload: { enabled },
+    });
+    return changed;
   });
   const usersCount = await countActiveVerticalUsers(ctx.db, verticalId);
   return toSettingsVertical({ ...row, usersCount });

@@ -36,6 +36,17 @@ export const renameVerticalSchema = z
   .meta({ id: 'RenameVertical' });
 export type RenameVerticalInput = z.input<typeof renameVerticalSchema>;
 
+export const setVerticalAutoRoutingSchema = z
+  .object({
+    enabled: z.boolean(),
+    expectedVersion: z.number().int().positive(),
+  })
+  .strict()
+  .meta({ id: 'SetVerticalAutoRouting' });
+export type SetVerticalAutoRoutingInput = z.input<
+  typeof setVerticalAutoRoutingSchema
+>;
+
 /** «Налаштування → Вертикалі» row: users with status «Активний» holding ≥ 1 role in the vertical (wireframe §2.1). */
 export const settingsVerticalSchema = z
   .object({
@@ -44,6 +55,7 @@ export const settingsVerticalSchema = z
     usersCount: z.number().int().nonnegative(),
     createdAt: z.iso.datetime(),
     version: z.number().int().positive(),
+    autoRoutingEnabled: z.boolean(),
   })
   .meta({ id: 'SettingsVertical' });
 export type SettingsVertical = z.infer<typeof settingsVerticalSchema>;

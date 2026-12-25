@@ -4,7 +4,8 @@
     "name": "no token",
     "as": null,
     "status": 401,
-    "code": "UNAUTHENTICATED"
+    "code": "UNAUTHENTICATED",
+    "freshRateWindow": true
   },
   {
     "operation": "listCandidates",
@@ -1734,7 +1735,9 @@
   },
   {
     "operation": "getCandidateTransferOptions",
-    "params": { "candidateId": "{{candidate_transfer_id}}" },
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
     "name": "no token",
     "as": null,
     "status": 401,
@@ -1742,7 +1745,9 @@
   },
   {
     "operation": "getCandidateTransferOptions",
-    "params": { "candidateId": "{{candidate_transfer_id}}" },
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
     "name": "Finance has no candidate access",
     "as": "finance",
     "status": 404,
@@ -1750,7 +1755,9 @@
   },
   {
     "operation": "getCandidateTransferOptions",
-    "params": { "candidateId": "{{candidate_transfer_id}}" },
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
     "name": "Admin without TOTP",
     "as": "admin_aal1",
     "status": 401,
@@ -1758,7 +1765,9 @@
   },
   {
     "operation": "getCandidateTransferOptions",
-    "params": { "candidateId": "{{candidate_transfer_id}}" },
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
     "name": "HR may read but not transfer",
     "as": "hr",
     "status": 403,
@@ -1766,7 +1775,9 @@
   },
   {
     "operation": "getCandidateTransferOptions",
-    "params": { "candidateId": "{{candidate_transfer_id}}" },
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
     "name": "Team Lead may read but not transfer",
     "as": "tl_vasyl",
     "status": 403,
@@ -1774,7 +1785,9 @@
   },
   {
     "operation": "getCandidateTransferOptions",
-    "params": { "candidateId": "{{candidate_transfer_id}}" },
+    "params": {
+      "candidateId": "{{candidate_transfer_id}}"
+    },
     "name": "Head Recruiter gets target verticals with eligible owners",
     "as": "head_recruiter_gambling",
     "status": 200,

@@ -33,6 +33,10 @@ export default async function SettingsVerticalsPage() {
       <VerticalsView
         canReadAudit={hasAnyGrant(ctx.auth, 'audit.read')}
         canManageUsers={hasAnyGrant(ctx.auth, 'settings.users.manage')}
+        canSetAutoRouting={hasAnyGrant(
+          ctx.auth,
+          'settings.vertical_flags.manage',
+        )}
       />
     </HydrationBoundary>
   );
