@@ -265,6 +265,7 @@ describe('undo on the card', () => {
       grants: [],
       messageOpen: false,
       onMessageToggle: vi.fn(),
+      onReactivate: () => undefined,
       routing: {
         capture: () => ({ isCurrent: () => true }),
         onPick: () => undefined,
@@ -311,6 +312,7 @@ describe('undo on the card', () => {
         grants: [],
         messageOpen: false,
         onMessageToggle: vi.fn(),
+        onReactivate: () => undefined,
         routing: {
           capture: () => ({ isCurrent: () => true }),
           onPick: () => undefined,

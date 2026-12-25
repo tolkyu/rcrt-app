@@ -211,9 +211,11 @@ function PipelineActions({
   onMessageToggle,
   onPipeline,
   onClose,
+  onReactivate,
   routing,
 }: {
   routing: RoutingActions;
+  onReactivate: () => void;
   candidateId: string;
   application: Application;
   grants: Me['grants'];
@@ -226,6 +228,7 @@ function PipelineActions({
 }) {
   const t = useTranslations('applications.pipeline');
   const tStages = useTranslations('candidates.stages');
+  const tReactivate = useTranslations('applications.reactivate');
   const tError = useTranslations('applications.pipeline.error');
   const statusId = useId();
   const granted = (permission: string, scope?: string) =>
@@ -349,9 +352,21 @@ function PipelineActions({
       )}
     </>
   );
+  const reactivate = application.canReactivate && (
+    <Button
+      data-card-action="reactivate"
+      type="button"
+      variant="outline"
+      className="h-11 max-md:w-full"
+      onClick={onReactivate}
+    >
+      {tReactivate('title')}
+    </Button>
+  );
   const actionRow =
     primary ||
     Boolean(undoAction) ||
+    application.canReactivate ||
     Boolean(application.blocked?.length) ||
     (!folded && (canReject || canWithdraw)) ||
     phone.length > 0;
@@ -494,7 +509,13 @@ function PipelineActions({
   if (!PIPELINE_STAGES.includes(application.stage) && !undoPanel)
     return (
       <>
-        {(chain || passedOn || offer || screening || blocked || interview) && (
+        {(chain ||
+          passedOn ||
+          offer ||
+          screening ||
+          blocked ||
+          interview ||
+          reactivate) && (
           <div data-card-panel="" className={PANEL}>
             {chain}
             {passedOn && (
@@ -506,6 +527,7 @@ function PipelineActions({
             {interview}
             {screening}
             {blocked && <div className="flex">{blocked}</div>}
+            {reactivate && <div className="flex">{reactivate}</div>}
           </div>
         )}
         <CandidateCloseActions
@@ -593,6 +615,7 @@ function PipelineActions({
               {t('undo.action')}
             </Button>
           )}
+          {reactivate}
           {phone.length > 0 && (
             <LazyPart
               initial={Menu}
