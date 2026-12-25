@@ -31,6 +31,7 @@ export interface PipelineFormDialogProps {
   onClose: () => void;
   onCloseAutoFocus?: (event: Event) => void;
   children: ReactNode;
+  takeover?: ReactNode;
 }
 
 const actionClass =
@@ -54,6 +55,7 @@ export function PipelineFormDialog({
   onClose,
   onCloseAutoFocus,
   children,
+  takeover,
 }: PipelineFormDialogProps) {
   const t = useTranslations('common');
   const blockerId = useId();
@@ -87,7 +89,17 @@ export function PipelineFormDialog({
             {description}
           </DialogDescription>
         </div>
-        <div className="-m-1 flex min-h-0 flex-col gap-4 overflow-y-auto p-1">
+        {takeover ? (
+          <div className="-m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1">
+            {takeover}
+          </div>
+        ) : null}
+        <div
+          className={cn(
+            '-m-1 flex min-h-0 flex-col gap-4 overflow-y-auto p-1',
+            takeover && 'hidden',
+          )}
+        >
           {consequence.length > 0 && (
             <ul className="text-foreground list-disc space-y-1 pl-5 text-sm [overflow-wrap:anywhere]">
               {consequence.map((item, index) => (
@@ -121,7 +133,7 @@ export function PipelineFormDialog({
         <span role="status" className="sr-only">
           {pending ? t('confirmPending') : ''}
         </span>
-        <DialogFooter>
+        <DialogFooter className={cn(takeover && 'hidden')}>
           <Button
             variant="outline"
             aria-disabled={pending || undefined}

@@ -74,6 +74,11 @@ function mount(value: ReturnType<typeof application>) {
           grants: [],
           messageOpen: false,
           onMessageToggle: () => undefined,
+          routing: {
+            capture: () => ({ isCurrent: () => true }),
+            onPick: () => undefined,
+            onRouted: () => undefined,
+          },
           onPipeline,
           onClose,
         }),

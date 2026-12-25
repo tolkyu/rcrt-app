@@ -6,6 +6,13 @@
 - The focused event-access suite passed 52 tests. The prior K0 run passed 57 comment integration tests. K2/K3 still need to wire the scopes into live readers and enforce recipient and mention limits.
 - Security review: comments of a deleted or merged candidate were still readable through the old application. The read scope now checks the candidate; 60 comment integration tests pass. Requirements for K2 are at the end of ADR-027.
 
+## Next Team Lead R9 - 2026-12-25
+
+- ROUTE-08, ROUTE-09, D217: resumed after server routing PR #128. Updated the offer fixture for the reactivation field and scoped cleanup of persisted handover offers to committed test fixtures.
+- 124 focused unit tests passed after the main merge. Before the merge, 41 targeted PostgreSQL tests passed on Claude's saved cleanup. OpenAPI and Postman regenerate with no diff.
+- A hand-over now always opens the new application and moves focus to its status line. The refreshed card used to remove the offer block first and skip that step.
+- Captures 356-361 are in [the Phase 3 gallery](../screenshots/phase-3/index.html). The PostgreSQL tests run in the PR checks.
+
 ## Part 3.3 R11 · Submit to a position — 2026-12-25
 
 - [PR 130](https://github.com/tolkyu/rcrt-app/pull/130) adds «Подати на посаду» to the candidate card (ROUTE-02, ROUTE-06, D216). The recruiter previews the vacancy and Team Lead chosen by the routing group and confirms the applicable warnings. The add-to-vacancy and pool dialogs display the same warnings when relevant. The server work is in [PR 128](https://github.com/tolkyu/rcrt-app/pull/128).
