@@ -70785,7 +70785,8 @@
                   "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
                   "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
                   "pm.test(\"problem ACTIVE_APPLICATION_IN_GROUP\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:active-application-in-group\",\"status\":409,\"code\":\"ACTIVE_APPLICATION_IN_GROUP\"}));",
-                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"details\",\"requestId\",\"status\",\"type\"]));",
+                  "pm.test('duplicate answer', () => pm.expect(pm.response.json().details).to.deep.equal({\"vacancyId\":\"ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781\"}));"
                 ]
               }
             }
@@ -70810,7 +70811,10 @@
               ]
             },
             "header": [
-              { "key": "Idempotency-Key", "value": "<string>" },
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-submit-position-0001"
+              },
               { "key": "Content-Type", "value": "application/json" },
               { "key": "Accept", "value": "application/json" },
               { "key": "Origin", "value": "{{origin}}" },
@@ -70861,7 +70865,10 @@
               ]
             },
             "header": [
-              { "key": "Idempotency-Key", "value": "<string>" },
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-submit-position-0002"
+              },
               { "key": "Content-Type", "value": "application/json" },
               { "key": "Accept", "value": "application/json" },
               { "key": "Origin", "value": "{{origin}}" },
@@ -70921,7 +70928,10 @@
               ]
             },
             "header": [
-              { "key": "Idempotency-Key", "value": "<string>" },
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-submit-position-0003"
+              },
               { "key": "Content-Type", "value": "application/json" },
               { "key": "Accept", "value": "application/json" },
               { "key": "Origin", "value": "{{origin}}" },
@@ -70981,7 +70991,10 @@
               ]
             },
             "header": [
-              { "key": "Idempotency-Key", "value": "<string>" },
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-submit-position-0004"
+              },
               { "key": "Content-Type", "value": "application/json" },
               { "key": "Accept", "value": "application/json" },
               { "key": "Origin", "value": "{{origin}}" },
@@ -71037,7 +71050,10 @@
               ]
             },
             "header": [
-              { "key": "Idempotency-Key", "value": "<string>" },
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-submit-position-0005"
+              },
               { "key": "Content-Type", "value": "application/json" },
               { "key": "Accept", "value": "application/json" },
               { "key": "Origin", "value": "{{origin}}" },
@@ -71097,7 +71113,10 @@
               ]
             },
             "header": [
-              { "key": "Idempotency-Key", "value": "<string>" },
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-submit-position-0006"
+              },
               { "key": "Content-Type", "value": "application/json" },
               { "key": "Accept", "value": "application/json" },
               { "key": "Origin", "value": "{{origin}}" },
@@ -71157,7 +71176,10 @@
               ]
             },
             "header": [
-              { "key": "Idempotency-Key", "value": "<string>" },
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-submit-position-0007"
+              },
               { "key": "Content-Type", "value": "application/json" },
               { "key": "Accept", "value": "application/json" },
               { "key": "Origin", "value": "{{origin}}" },
@@ -71217,7 +71239,10 @@
               ]
             },
             "header": [
-              { "key": "Idempotency-Key", "value": "<string>" },
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-submit-position-0008"
+              },
               { "key": "Content-Type", "value": "application/json" },
               { "key": "Accept", "value": "application/json" },
               { "key": "Origin", "value": "{{origin}}" },
@@ -71252,7 +71277,8 @@
                   "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
                   "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
                   "pm.test(\"problem ACTIVE_APPLICATION_IN_GROUP\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:active-application-in-group\",\"status\":409,\"code\":\"ACTIVE_APPLICATION_IN_GROUP\"}));",
-                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"details\",\"requestId\",\"status\",\"type\"]));",
+                  "pm.test('duplicate answer', () => pm.expect(pm.response.json().details).to.deep.equal({\"vacancyId\":\"ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781\"}));"
                 ]
               }
             }
@@ -71307,7 +71333,10 @@
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
-                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"choice\":{\"type\":[\"object\",\"null\"],\"properties\":{\"vacancyId\":{\"type\":\"string\",\"format\":\"uuid\"},\"number\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"teamLeadName\":{\"type\":\"string\"}},\"required\":[\"vacancyId\",\"number\",\"title\",\"teamLeadName\"],\"additionalProperties\":false},\"warnings\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"TL_REJECTED_RECENTLY\",\"ACTIVE_IN_OTHER_GROUP\"]}}},\"required\":[\"choice\",\"warnings\"],\"additionalProperties\":false}));"
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"choice\":{\"type\":[\"object\",\"null\"],\"properties\":{\"vacancyId\":{\"type\":\"string\",\"format\":\"uuid\"},\"number\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"teamLeadName\":{\"type\":\"string\"}},\"required\":[\"vacancyId\",\"number\",\"title\",\"teamLeadName\"],\"additionalProperties\":false},\"warnings\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"TL_REJECTED_RECENTLY\",\"ACTIVE_IN_OTHER_GROUP\"]}}},\"required\":[\"choice\",\"warnings\"],\"additionalProperties\":false}));",
+                  "const { choice } = pm.response.json();",
+                  "pm.test('a vacancy is offered', () => pm.expect(choice).to.be.an('object'));",
+                  "pm.collectionVariables.set('routingChoice', JSON.stringify(choice));"
                 ]
               }
             }
@@ -71332,7 +71361,10 @@
               ]
             },
             "header": [
-              { "key": "Idempotency-Key", "value": "<string>" },
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-submit-position-0009"
+              },
               { "key": "Content-Type", "value": "application/json" },
               { "key": "Accept", "value": "application/json" },
               { "key": "Origin", "value": "{{origin}}" },
@@ -71358,6 +71390,15 @@
           "protocolProfileBehavior": { "disableCookies": true },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([\"routingChoice\"].some((key) => !pm.collectionVariables.get(key))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -71367,7 +71408,8 @@
                   "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
                   "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
                   "pm.test(\"problem ROUTING_CHOICE_CHANGED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:routing-choice-changed\",\"status\":409,\"code\":\"ROUTING_CHOICE_CHANGED\"}));",
-                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"details\",\"requestId\",\"status\",\"type\"]));",
+                  "pm.test('details repeat the earlier answer', () => pm.expect(pm.response.json().details).to.deep.equal(JSON.parse(pm.collectionVariables.get('routingChoice'))));"
                 ]
               }
             }
@@ -71392,7 +71434,10 @@
               ]
             },
             "header": [
-              { "key": "Idempotency-Key", "value": "<string>" },
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-submit-position-0010"
+              },
               { "key": "Content-Type", "value": "application/json" },
               { "key": "Accept", "value": "application/json" },
               { "key": "Origin", "value": "{{origin}}" },

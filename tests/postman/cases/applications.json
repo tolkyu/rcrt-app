@@ -3924,7 +3924,10 @@
       "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
     },
     "status": 409,
-    "code": "ACTIVE_APPLICATION_IN_GROUP"
+    "code": "ACTIVE_APPLICATION_IN_GROUP",
+    "details": {
+      "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781"
+    }
   },
   {
     "operation": "submitToPosition",
@@ -3936,7 +3939,10 @@
       "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
     },
     "status": 401,
-    "code": "UNAUTHENTICATED"
+    "code": "UNAUTHENTICATED",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0001"
+    }
   },
   {
     "operation": "submitToPosition",
@@ -3948,7 +3954,10 @@
       "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
     },
     "status": 401,
-    "code": "MFA_REQUIRED"
+    "code": "MFA_REQUIRED",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0002"
+    }
   },
   {
     "operation": "submitToPosition",
@@ -3960,7 +3969,10 @@
       "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
     },
     "status": 404,
-    "code": "NOT_FOUND"
+    "code": "NOT_FOUND",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0003"
+    }
   },
   {
     "operation": "submitToPosition",
@@ -3972,7 +3984,10 @@
       "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
     },
     "status": 404,
-    "code": "NOT_FOUND"
+    "code": "NOT_FOUND",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0004"
+    }
   },
   {
     "operation": "submitToPosition",
@@ -3984,7 +3999,10 @@
       "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
     },
     "status": 404,
-    "code": "NOT_FOUND"
+    "code": "NOT_FOUND",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0005"
+    }
   },
   {
     "operation": "submitToPosition",
@@ -3996,7 +4014,10 @@
       "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
     },
     "status": 404,
-    "code": "NOT_FOUND"
+    "code": "NOT_FOUND",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0006"
+    }
   },
   {
     "operation": "submitToPosition",
@@ -4008,7 +4029,10 @@
       "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
     },
     "status": 400,
-    "code": "VALIDATION_FAILED"
+    "code": "VALIDATION_FAILED",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0007"
+    }
   },
   {
     "operation": "submitToPosition",
@@ -4020,7 +4044,13 @@
       "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
     },
     "status": 409,
-    "code": "ACTIVE_APPLICATION_IN_GROUP"
+    "code": "ACTIVE_APPLICATION_IN_GROUP",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0008"
+    },
+    "details": {
+      "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781"
+    }
   },
   {
     "operation": "previewRouting",
@@ -4030,7 +4060,8 @@
       "candidateId": "efde5180-2cd7-4e65-afb1-396765296c6c",
       "positionId": "bb5277dc-be0f-4cf1-aa43-767c3202da31"
     },
-    "status": 200
+    "status": 200,
+    "script": "application-routing-choice"
   },
   {
     "operation": "submitToPosition",
@@ -4042,7 +4073,11 @@
       "expectedVacancyId": "00000000-0000-4000-8000-000000000000"
     },
     "status": 409,
-    "code": "ROUTING_CHOICE_CHANGED"
+    "code": "ROUTING_CHOICE_CHANGED",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0009"
+    },
+    "detailsFrom": "routingChoice"
   },
   {
     "operation": "submitToPosition",
@@ -4056,7 +4091,10 @@
       "sourceType": "ROUTED"
     },
     "status": 400,
-    "code": "VALIDATION_FAILED"
+    "code": "VALIDATION_FAILED",
+    "headers": {
+      "Idempotency-Key": "newman-submit-position-0010"
+    }
   },
   {
     "operation": "reactivateApplication",
