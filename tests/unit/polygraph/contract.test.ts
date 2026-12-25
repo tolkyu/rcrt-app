@@ -125,4 +125,11 @@ describe('keyed request hash [ADR-028 §7]', () => {
     expect(keyedRequestHash(body, 'b'.repeat(32))).not.toBe(hash);
     expect(requestHash(body)).not.toBe(hash);
   });
+
+  it('tells two dates apart and reads a date as its wire text', () => {
+    const at = (value: unknown) => keyedRequestHash({ at: value }, secret);
+    const other = new Date(Date.parse(instant) + 1);
+    expect(at(new Date(instant))).toBe(at(instant));
+    expect(at(other)).not.toBe(at(new Date(instant)));
+  });
 });
