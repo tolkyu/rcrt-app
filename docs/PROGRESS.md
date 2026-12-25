@@ -1,5 +1,12 @@
 # PROGRESS
 
+## Private notes N1 - 2026-12-25
+
+- CAND-07, D56, D192, D225-D237: list, add, edit and delete own private notes through `/api/v1`; merge moves notes to the surviving card. No screens yet. Newman not run.
+- After a merge an author can hold more than 50 notes on one card. The list shows all of them; new notes are refused until fewer than 50 remain.
+- Security review passed.
+- Open: mentions (K3), history row (H1), screens (V1-V3).
+
 ## Comment service K2 - 2026-12-25
 
 - CAND-04, D225-D235: list, add, edit and delete comments through `/api/v1`. A Team Lead of a closed application sees the text as it was at the close. No screens yet.

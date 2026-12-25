@@ -33,6 +33,7 @@ import {
   type MergeCandidateRow,
 } from '../repositories/candidate-merge';
 import { claimIdempotencyKey } from '../repositories/idempotency';
+import { movePrivateNotes } from '../repositories/private-note';
 import { requestHash } from '../security/idempotency';
 import { readCandidateCard } from './candidate-card';
 import { consumeCandidateWriteLimit } from './shared/candidate-write';
@@ -137,6 +138,7 @@ export async function mergeCandidates(
         topic: { verticalId },
       });
     const movedDocuments = await moveAndRenumberFiles(tx, loserId, winnerId);
+    await movePrivateNotes(tx, loserId, winnerId);
     const repointed = await repointMergedChildren(tx, loserId, winnerId);
     const merged = await markCandidateMerged(tx, {
       loserId,

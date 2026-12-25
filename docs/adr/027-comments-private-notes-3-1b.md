@@ -114,15 +114,15 @@ Private note: candidate row `FOR SHARE` with the read scope (conflicts with merg
 
 ## 8. API (`/api/v1`, Zod `.strict()`, `Idempotency-Key` on POST)
 
-| Method and path                            | Body or query                             |
-| ------------------------------------------ | ----------------------------------------- |
-| GET `/applications/{id}/comments`          | `cursor?` → 30 items, `nextCursor`        |
-| POST `/applications/{id}/comments`         | `{body, mentionIds?}`                     |
-| GET `/applications/{id}/mentionable`       | `q?` (≤ 100)                              |
-| PATCH `/comments/{id}`                     | `{expectedVersion, body, mentionIds?}`    |
-| DELETE `/comments/{id}`                    | `expectedVersion`                         |
-| GET, POST `/candidates/{id}/private-notes` | `{body}`; list is capped at 50, no cursor |
-| PATCH, DELETE `/private-notes/{id}`        | `{expectedVersion, body}`                 |
+| Method and path                            | Body or query                                                                  |
+| ------------------------------------------ | ------------------------------------------------------------------------------ |
+| GET `/applications/{id}/comments`          | `cursor?` → 30 items, `nextCursor`                                             |
+| POST `/applications/{id}/comments`         | `{body, mentionIds?}`                                                          |
+| GET `/applications/{id}/mentionable`       | `q?` (≤ 100)                                                                   |
+| PATCH `/comments/{id}`                     | `{expectedVersion, body, mentionIds?}`                                         |
+| DELETE `/comments/{id}`                    | `expectedVersion`                                                              |
+| GET, POST `/candidates/{id}/private-notes` | `{body}`; no cursor; all own notes, 50 at most unless a merge joined two lists |
+| PATCH, DELETE `/private-notes/{id}`        | `{expectedVersion, body}`                                                      |
 
 | Status | Cases                                                                                        |
 | ------ | -------------------------------------------------------------------------------------------- |
@@ -171,7 +171,11 @@ Parallel: K1 → K0 → (K2, N1) → (K3, H1) → (V1, V3) → V2 → T1 → Q1.
 | Mention list: all matching readers                | At most 10, narrowed by typing                                                                                                    |
 | Every edit makes a revision (§3)                  | A save with unchanged text writes nothing: no «змінено», no event                                                                 |
 | A cut viewer sees nothing after the close         | One exception: a comment deleted later shows him the marker «Коментар видалено», without the text, time or person of the deletion |
+| Nobody else can count private notes               | One exception: Admin sees the audit rows of adding, editing and deleting a note (D192), without the text                          |
 | Slice plan: K1 → K2                               | A contract slice K0 keeps shared files in one place                                                                               |
+| Note list after a merge above 50                  | All notes are listed, as the story asks. New notes are refused until fewer than 50 remain                                         |
+| DELETE and an unchanged PATCH of a note (§8)      | DELETE answers with the deleted note; an unchanged text writes nothing                                                            |
+| Replay of a create whose note was deleted since   | 409 `STALE_STATE`                                                                                                                 |
 
 ## 12. Risks
 
