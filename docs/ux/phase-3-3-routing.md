@@ -88,14 +88,15 @@ SUGGEST                                      PICK (PICK_HEAD: without the senten
                                             └──────────────────────────────────────┘
 ```
 
-| Item                     | Spec                                                                                                                                          |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Where                    | Under the status line (closed branch: first in the box; that box renders when `offer` is set). Same chunk as the chain line                   |
-| Look                     | `rounded-lg bg-surface-muted p-3 text-sm flex flex-col gap-2`. Heading `font-medium`                                                          |
-| Button                   | «Передати», `default`, `h-11`; phone `w-full`. Not in `StickyActionBar`. `data-card-action="route-next"`                                      |
-| SUGGEST                  | The name is the first item of `routing-options` with `skip === null`. «Передати» sends at once (no dialog), `aria-busy`, second press ignored |
-| PICK*                    | «Передати» opens the dialog; options load only then                                                                                           |
-| Order with other actions | Offer block, then screening, then the row «Скасувати відмову» · «Повернути в роботу»                                                          |
+| Item                     | Spec                                                                                                                                                                       |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where                    | Under the status line (closed branch: first in the box; that box renders when `offer` is set). Same chunk as the chain line                                                |
+| Look                     | `rounded-lg bg-surface-muted p-3 text-sm flex flex-col gap-2`. Heading `font-medium`                                                                                       |
+| Button                   | «Передати», `default`, `h-11`; phone `w-full`. Not in `StickyActionBar`. `data-card-action="route-next"`                                                                   |
+| SUGGEST                  | The name is the first item of `routing-options` with `skip === null`. «Передати» sends at once (no dialog), `aria-busy`, second press ignored                              |
+| PICK*                    | «Передати» opens the dialog; options load only then                                                                                                                        |
+| Order with other actions | Offer block, then screening, then the row «Скасувати відмову» · «Повернути в роботу»                                                                                       |
+| Built (R9)               | Texts are `applications.pipeline.offer.*`. SUGGEST that needs a new owner opens the dialog. A closed vacancy answers `VACANCY_NOT_ELIGIBLE`, so R9 adds no `vacancyClosed` |
 
 | SUGGEST state   | Content                                                              |
 | --------------- | -------------------------------------------------------------------- |
