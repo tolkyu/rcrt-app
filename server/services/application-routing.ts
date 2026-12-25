@@ -25,6 +25,7 @@ import {
 } from '../repositories/application-routing';
 import { listRoutingGroup } from '../repositories/routing-group';
 import { listTlRejections } from '../repositories/tl-rejection';
+import { addressees } from './shared/addressees';
 import { insertPipelineApplication } from './shared/insert-pipeline-application';
 
 export interface RejectedApplication {
@@ -38,6 +39,7 @@ export interface RejectedApplication {
   readonly sourceType: 'DIRECT' | 'POSITION' | 'ROUTED';
   readonly teamLeadId: string | null;
   readonly tlRejectedAt: Date | null;
+  readonly closedBy: string | null;
 }
 
 interface RoutingTarget {
@@ -60,6 +62,7 @@ export async function planRouting(
   row: RejectedApplication,
   facts: {
     readonly candidate: Awaited<ReturnType<typeof lockRoutingCandidate>>;
+    readonly lockedVacancyIds: readonly string[];
     readonly isEligibleSourcer: (
       userId: string,
       verticalId: VerticalId,
@@ -77,9 +80,12 @@ export async function planRouting(
     findRoutingSettings(tx, row.verticalId),
     findActiveInGroup(tx, row.candidateId, positionId),
   ]);
+  const locked = vacancies.filter(({ id }) =>
+    facts.lockedVacancyIds.includes(id),
+  );
   const next = nextVacancy(
     {
-      vacancies,
+      vacancies: locked,
       rejections,
       cooldownDays: settings.cooldownDays,
       sourceVacancyId: row.vacancyId,
@@ -105,7 +111,7 @@ export async function planRouting(
   });
   if (step === 'NONE') return NOTHING;
   if (step !== 'ROUTE') return { offer: step, target: null };
-  const target = vacancies.find(({ id }) => id === next?.id);
+  const target = locked.find(({ id }) => id === next?.id);
   if (!target?.teamLeadId) return NOTHING;
   return {
     offer: null,
@@ -162,10 +168,15 @@ export async function routeToSuccessor(
     toTeamLeadId: target.toTeamLeadId,
     mode: 'AUTO',
   } as const;
+  const recipients = await addressees(tx, {
+    verticalId: row.verticalId,
+    actorId: row.closedBy,
+    userIds: [row.ownerId, target.toTeamLeadId],
+  });
   await appendEvent(tx, system, {
     ...subject,
     type: 'application.routed',
-    payload: hop,
+    payload: { ...hop, ...recipients },
   });
   if (screening)
     await appendEvent(tx, system, {

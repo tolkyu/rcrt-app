@@ -210,6 +210,26 @@ describe('concurrent hand-overs [ROUTE-03, ROUTE-06, ADR-026 §5]', () => {
     },
   );
 
+  it('ignores a vacancy that joins the group after the locks', async () => {
+    const { world, source, target } = await two();
+    const { vacancyId: late } = await world.teamLeadVacancy(0, {
+      deletedAt: DUE,
+      deletedBy: world.headId,
+      deleteReason: 'тест',
+    });
+    const old = await declined(world, source);
+    const result = await whileLocked(
+      (tx) => tx`select 1 from app.application where id = ${old.id} for update`,
+      () => finalizeHandover(ownerContext(world, DUE), old.id),
+      async () => {
+        await probe`update app.vacancy set deleted_at = null, deleted_by = null, delete_reason = null where id = ${late}`;
+      },
+    );
+    expect(result.status).toBe('fulfilled');
+    expect((await successorsOf(old.id))[0]!.vacancyId).toBe(target.vacancyId);
+    expect(await reconciled(late)).toEqual([{}]);
+  });
+
   it('answers STALE_STATE when the target Team Lead changes under it and routes on the retry', async () => {
     const { world, source, target } = await two();
     const old = await declined(world, source);

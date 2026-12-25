@@ -140,6 +140,7 @@ const PIPELINE_EVENT_PAYLOADS = {
       fromTeamLeadId: id,
       toTeamLeadId: id,
       mode: z.enum(ROUTING_MODES),
+      ...addressed,
     })
     .strict(),
   'application.screening_carried': empty,
