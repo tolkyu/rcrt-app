@@ -2,7 +2,7 @@
 
 ## Mentions K3 - 2026-12-25
 
-- CAND-04, D225-D237: `GET /api/v1/applications/{id}/mentionable` and `mentionIds` on comment add and edit. Migration 0047 soft-removes dropped mentions. No screens yet. Newman not run; security review pending.
+- CAND-04, D225-D237: `GET /api/v1/applications/{id}/mentionable` and `mentionIds` on comment add and edit. Migration 0047 soft-removes dropped mentions. No screens yet. Newman not run; Security review passed.
 - Open: history row (H1), screens (V1-V3), task «Вас згадали» (T1, must skip mentions with `removed_at`).
 
 ## Private notes N1 - 2026-12-25
