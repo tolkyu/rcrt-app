@@ -27,7 +27,6 @@ import { CloneHeaderAction } from './clone-header-action';
 import { DraftHeaderActions } from './draft-header-actions';
 import { formatVacancyMoney } from './money';
 import { PriorityOverrideSlot } from './priority-override-slot';
-import { RoutingGroupPanel } from './routing-group-panel';
 import { isUrgentHighlighted } from '@/lib/vacancy-urgency';
 import { StatusBanner, useStatusNote } from './status-banner';
 import { StatusHeaderActions } from './status-header-actions';
@@ -63,6 +62,7 @@ function VacancyOverviewContent({
   applications,
   content,
   history,
+  routingGroup,
 }: {
   vacancy: VacancyDetail;
   preview?: boolean;
@@ -72,6 +72,7 @@ function VacancyOverviewContent({
   applications?: ReactNode;
   content?: ReactNode;
   history?: ReactNode;
+  routingGroup?: ReactNode;
 }) {
   const t = useTranslations('vacancies');
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -295,12 +296,10 @@ function VacancyOverviewContent({
               onLost={onClaimLost}
             />
           </section>
-          {!preview &&
-            vacancy.canReadRoutingGroup &&
+          {vacancy.canReadRoutingGroup &&
             vacancy.position &&
-            (vacancy.status === 'OPEN' || vacancy.status === 'ON_HOLD') && (
-              <RoutingGroupPanel key={vacancy.id} vacancyId={vacancy.id} />
-            )}
+            (vacancy.status === 'OPEN' || vacancy.status === 'ON_HOLD') &&
+            routingGroup}
         </div>
         <section
           aria-labelledby={`vacancy-terms-${preview ? 'preview' : 'detail'}`}
