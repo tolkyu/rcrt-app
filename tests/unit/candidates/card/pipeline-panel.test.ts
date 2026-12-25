@@ -1014,7 +1014,7 @@ describe('interview panel after review [PIPE-08, D202]', () => {
 
 describe('hand-over chain [ROUTE-03, D188]', () => {
   const chain = { fromName: 'Василь Мороз', toName: 'Тарас Лисенко' };
-  const line = messages.applications.routing.chain
+  const line = messages.applications.pipeline.chain
     .replace('{from}', chain.fromName)
     .replace('{to}', chain.toName);
 

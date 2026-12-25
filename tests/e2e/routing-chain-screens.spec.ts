@@ -34,7 +34,7 @@ const LONG_NAMES = {
   toName: 'Костянтин Прохоренко-Задніпрянський',
 };
 const chainLine = (from: string, to: string) =>
-  messages.applications.routing.chain
+  messages.applications.pipeline.chain
     .replace('{from}', from)
     .replace('{to}', to);
 
