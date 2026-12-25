@@ -581,7 +581,7 @@ function PipelineActions({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'inline-block h-11 w-52',
+                    'inline-block h-11 w-11 md:w-52',
                     desktop.length === 0 && 'md:hidden',
                   )}
                 />
