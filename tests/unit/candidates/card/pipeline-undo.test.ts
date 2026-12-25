@@ -262,6 +262,8 @@ describe('undo on the card', () => {
       candidateId: CANDIDATE,
       application,
       grants: [],
+      messageOpen: false,
+      onMessageToggle: vi.fn(),
       onPipeline: vi.fn(),
       onClose: vi.fn(),
     });
@@ -301,6 +303,8 @@ describe('undo on the card', () => {
         candidateId: CANDIDATE,
         application: rejected('7D'),
         grants: [],
+        messageOpen: false,
+        onMessageToggle: vi.fn(),
         onPipeline,
         onClose: vi.fn(),
       }),

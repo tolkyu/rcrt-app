@@ -1,5 +1,6 @@
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import type { PipelineFailure } from '@/lib/application-pipeline';
+import type { CandidateMessageChange } from '@/lib/candidate-message';
 
 export type PipelineApplication = CandidateCard['applications'][number];
 
@@ -11,4 +12,6 @@ export interface PipelineDialogProps {
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
   onDone: () => void;
+  keepRoute?: boolean;
+  onMessage?: (change: CandidateMessageChange, version: number) => void;
 }

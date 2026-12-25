@@ -2209,7 +2209,7 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "refused outside the screening stage",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-change-screening-0009"
@@ -2363,7 +2363,7 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "refused before the interview stage",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-interview-update-0009"
@@ -2517,7 +2517,7 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "refused before the interview stage",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-no-show-0009"
@@ -2749,7 +2749,7 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "refused before the interview stage",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-reschedule-request-0009"
@@ -2938,7 +2938,7 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "refused before the interview stage",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-reschedule-counter-0009"
@@ -3097,7 +3097,7 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "refused before the interview stage",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-reschedule-confirm-0009"
@@ -3254,7 +3254,7 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "refused before the interview stage",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-reschedule-accept-counter-0009"
@@ -3434,7 +3434,7 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "refused before the interview stage",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-interview-pass-0010"
@@ -3646,7 +3646,7 @@
     "params": {
       "applicationId": "ae90c2ba-6db6-40f8-a728-5a0d547d48cf"
     },
-    "name": "the action is refused until its dialog ships",
+    "name": "refused before the interview stage",
     "as": "admin",
     "headers": {
       "Idempotency-Key": "newman-interview-reject-0011"

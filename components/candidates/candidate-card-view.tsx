@@ -6,6 +6,7 @@ import {
   useQuery,
   type QueryKey,
 } from '@tanstack/react-query';
+import type { CandidateMessageChange } from '@/lib/candidate-message';
 import { useTranslations } from 'next-intl';
 import {
   lazy,
@@ -129,12 +130,19 @@ function CandidateCardBody({
   const tShare = useTranslations('candidates.share');
   const [closing, setClosing] = useState<{
     kind: CloseKind;
+    reasonCode?: string | undefined;
     applicationId: string;
     token: string;
     version: number;
   } | null>(null);
   const [pipelining, setPipelining] = useState<PipelineOpening | null>(null);
   const justClosed = useRef(false);
+  const [message, setMessage] = useState<{
+    applicationId: string;
+    change: CandidateMessageChange;
+    version: number | null;
+    screening: string | null;
+  } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const flagOpener = useRef<'former' | 'unflag'>('former');
   const [left, setLeft] = useState(false);
@@ -228,6 +236,23 @@ function CandidateCardBody({
   }
   const requested = chosen ?? requestedApplication;
   const selected = selectApplication(visible, requested);
+  if (message && selected) {
+    const screening =
+      selected.stage === 'IN_WORK' && selected.screeningAt
+        ? `${selected.screeningAt} ${selected.screeningMeetUrl}`
+        : null;
+    if (selected.id !== message.applicationId) setMessage(null);
+    else if (message.version !== null) {
+      if (selected.version > message.version) setMessage(null);
+    } else if (message.screening === null) {
+      if (screening) setMessage({ ...message, screening });
+      else if (selected.stage !== 'NEW') setMessage(null);
+    } else if (screening !== message.screening) setMessage(null);
+  }
+  const messageOpen =
+    message !== null &&
+    message.applicationId === selected?.id &&
+    (message.version === null || message.version === selected.version);
   if (
     closing &&
     data &&
@@ -354,6 +379,7 @@ function CandidateCardBody({
             candidate={data}
             application={closingApplication}
             kind={closing.kind}
+            initialReason={closing.reasonCode}
             onClose={() => setClosing(null)}
             onClosed={() => {
               justClosed.current = true;
@@ -384,6 +410,14 @@ function CandidateCardBody({
             capture={access.capture}
             root={root}
             onClose={() => setPipelining(null)}
+            onMessage={(change, version) =>
+              setMessage({
+                applicationId: pipelining.applicationId,
+                change,
+                version: version || null,
+                screening: null,
+              })
+            }
           />
         </LazyDialog>
       )}
@@ -508,8 +542,22 @@ function CandidateCardBody({
               <CandidatePipelinePanel
                 candidateId={candidateId}
                 application={selected}
-                telegram={data.contacts?.telegram}
                 grants={grants}
+                telegram={data.contacts?.telegram}
+                messageOpen={messageOpen}
+                messageChange={message?.change}
+                onMessageToggle={() =>
+                  setMessage(
+                    messageOpen
+                      ? null
+                      : {
+                          applicationId: selected.id,
+                          change: 'invite',
+                          version: selected.version,
+                          screening: null,
+                        },
+                  )
+                }
                 onPipeline={({ kind, onBehalf }) => {
                   if (!access.enabled()) return;
                   setClosing(null);
@@ -521,10 +569,11 @@ function CandidateCardBody({
                     token: crypto.randomUUID(),
                   });
                 }}
-                onClose={(kind) => {
+                onClose={(kind, reasonCode) => {
                   if (!access.enabled()) return;
                   setPipelining(null);
                   setClosing({
+                    reasonCode,
                     kind,
                     applicationId: selected.id,
                     version: selected.version,

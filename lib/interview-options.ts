@@ -55,3 +55,4 @@ export const HANDOVER_WINDOW_SECONDS = 5;
 export interface DeliveryParams {
   readonly startsAt?: string;
 }
+export const ATTENDANCE_DUE_HOURS = 2;

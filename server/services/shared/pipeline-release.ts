@@ -19,8 +19,6 @@ import {
 
 type ReleasedAction = (typeof BOARD_ACTIONS)[number];
 
-const BOARD_HELD_MOVE_BACK: readonly Stage[] = ['TL_INTERVIEW', 'POLYGRAPH'];
-
 function isReleased(action: PipelineAction): action is ReleasedAction {
   return (BOARD_ACTIONS as readonly PipelineAction[]).includes(action);
 }
@@ -30,7 +28,6 @@ export function offeredOnBoard(
   action: PipelineAction,
   stage: Stage,
 ) {
-  if (action === 'MOVE_BACK') return !BOARD_HELD_MOVE_BACK.includes(stage);
   return (
     action !== 'REJECT' ||
     stage !== 'POLYGRAPH' ||

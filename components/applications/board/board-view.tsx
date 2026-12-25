@@ -30,6 +30,7 @@ import {
 import { loadOrReload } from '@/lib/load-or-reload';
 import type { Me } from '@/lib/schemas/me';
 import type { BoardStage } from '@/lib/schemas/application-board';
+import { BoardClockProvider } from './board-card';
 import { BoardColumnView, useColumnCount } from './board-column';
 import type { VacancyChoice } from './board-filter-fields';
 import { focusBoardCard } from './board-focus';
@@ -232,28 +233,30 @@ export function BoardView({
     );
   } else {
     body = (
-      <div
-        {...dnd.intent}
-        data-board-root
-        className="flex min-w-0 flex-col gap-3 md:-m-0.5 md:flex-row md:overflow-x-auto md:p-0.5 md:pb-4"
-      >
-        {columns?.map((column) => (
-          <BoardColumnView
-            key={column.stage}
-            column={column}
-            hidden={column.stage !== active}
-            now={now}
-            drop={dnd.dropFor(column.stage)}
-            reason={dnd.reasonFor(column.stage)}
-            ghost={ghost?.stage === column.stage ? ghost : null}
-            draggingId={dnd.draggingId}
-            pending={pending}
-            page={pages[column.stage] ?? 'idle'}
-            onOpen={open}
-            onLoadMore={loadMore}
-          />
-        ))}
-      </div>
+      <BoardClockProvider>
+        <div
+          {...dnd.intent}
+          data-board-root
+          className="flex min-w-0 flex-col gap-3 md:-m-0.5 md:flex-row md:overflow-x-auto md:p-0.5 md:pb-4"
+        >
+          {columns?.map((column) => (
+            <BoardColumnView
+              key={column.stage}
+              column={column}
+              hidden={column.stage !== active}
+              now={now}
+              drop={dnd.dropFor(column.stage)}
+              reason={dnd.reasonFor(column.stage)}
+              ghost={ghost?.stage === column.stage ? ghost : null}
+              draggingId={dnd.draggingId}
+              pending={pending}
+              page={pages[column.stage] ?? 'idle'}
+              onOpen={open}
+              onLoadMore={loadMore}
+            />
+          ))}
+        </div>
+      </BoardClockProvider>
     );
   }
 

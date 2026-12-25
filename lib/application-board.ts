@@ -16,7 +16,15 @@ export const BOARD_BUILT_STAGES = [
   'NEW',
   'IN_WORK',
   'SUBMITTED_TO_TL',
+  'TL_INTERVIEW',
+  'POLYGRAPH',
 ] as const satisfies readonly BoardStage[];
+
+const SCREENING_STAGES: readonly BoardStage[] = [
+  'NEW',
+  'IN_WORK',
+  'SUBMITTED_TO_TL',
+];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -92,7 +100,10 @@ export function visibleBoardStages(
 }
 
 export type BoardMove = {
-  readonly kind: Extract<PipelineKind, 'start' | 'submit' | 'moveBack'>;
+  readonly kind: Extract<
+    PipelineKind,
+    'start' | 'submit' | 'moveBack' | 'schedule' | 'pass'
+  >;
   readonly to: BoardStage;
 };
 
@@ -102,11 +113,14 @@ const MOVE_KIND: Partial<
   START_SCREENING: 'start',
   SUBMIT_TO_TL: 'submit',
   MOVE_BACK: 'moveBack',
+  SCHEDULE_TL_INTERVIEW: 'schedule',
+  TL_INTERVIEW_PASS: 'pass',
 };
 
 export function cardMoves(card: BoardCard): readonly BoardMove[] {
-  return card.actions.flatMap(({ action, to }) => {
+  return card.actions.flatMap(({ action, to, onBehalf }) => {
     const kind = MOVE_KIND[action];
+    if (kind === 'pass' && !onBehalf) return [];
     return kind && isBoardStage(to) ? [{ kind, to }] : [];
   });
 }
@@ -141,12 +155,30 @@ export function cardDecisions(
 export const isDecisionCard = (card: BoardCard) =>
   cardDecisions(card).length > 0;
 
+const INTERVIEW_BUTTONS = [
+  ['notPass', 'TL_INTERVIEW_REJECT'],
+  ['pass', 'TL_INTERVIEW_PASS'],
+  ['acceptCounter', 'TL_CONFIRM_COUNTER'],
+] as const;
+
+export type BoardInterviewButton = (typeof INTERVIEW_BUTTONS)[number][0];
+
+export const cardInterviewButtons = (
+  card: BoardCard,
+): readonly BoardInterviewButton[] =>
+  INTERVIEW_BUTTONS.filter(([, code]) =>
+    card.actions.some((item) => item.action === code && !item.onBehalf),
+  ).map(([kind]) => kind);
+
 export type DropReason =
   | 'notAdjacent'
   | 'back'
+  | 'backPolygraph'
   | 'moveBackClosed'
   | 'builtLater'
   | 'teamLead'
+  | 'tlNotAccepted'
+  | 'notHeld'
   | keyof typeof BLOCK_TEXT;
 
 export type DropVerdict =
@@ -158,7 +190,14 @@ const FORWARD_ACTION: Partial<
 > = {
   NEW: 'START_SCREENING',
   IN_WORK: 'SUBMIT_TO_TL',
+  SUBMITTED_TO_TL: 'SCHEDULE_TL_INTERVIEW',
+  TL_INTERVIEW: 'TL_INTERVIEW_PASS',
 };
+
+const interviewHeld = ({ interview }: BoardCard, now: Date) =>
+  (interview?.status === 'SCHEDULED' ||
+    interview?.status === 'RESCHEDULE_PENDING') &&
+  Date.parse(interview.scheduledAt) <= now.getTime();
 
 function blockedReason(
   card: BoardCard,
@@ -174,7 +213,11 @@ function blockedReason(
   return blocked.reason;
 }
 
-export function dropVerdict(card: BoardCard, target: BoardStage): DropVerdict {
+export function dropVerdict(
+  card: BoardCard,
+  target: BoardStage,
+  now = new Date(),
+): DropVerdict {
   const move = cardMoves(card).find((item) => item.to === target);
   if (move) return { allowed: true, move };
   if (isDecisionCard(card)) return { allowed: false, reason: 'teamLead' };
@@ -185,17 +228,20 @@ export function dropVerdict(card: BoardCard, target: BoardStage): DropVerdict {
   if (Math.abs(from - to) !== 1)
     return { allowed: false, reason: 'notAdjacent' };
   if (to < from) {
-    const reason = blockedReason(card, 'MOVE_BACK') ?? 'back';
+    const reason =
+      blockedReason(card, 'MOVE_BACK') ??
+      (card.stage === 'POLYGRAPH' ? 'backPolygraph' : 'back');
     return {
       allowed: false,
       reason: reason === 'VACANCY_CLOSED' ? 'moveBackClosed' : reason,
     };
   }
+  if (card.stage === 'SUBMITTED_TO_TL' && card.tlDecision === 'PENDING')
+    return { allowed: false, reason: 'tlNotAccepted' };
   const forward = FORWARD_ACTION[card.stage];
-  return {
-    allowed: false,
-    reason: forward ? blockedReason(card, forward) : null,
-  };
+  const blocked = forward ? blockedReason(card, forward) : null;
+  const early = card.stage === 'TL_INTERVIEW' && !interviewHeld(card, now);
+  return { allowed: false, reason: blocked ?? (early ? 'notHeld' : null) };
 }
 
 export const movableCard = (card: BoardCard) => cardMoves(card).length > 0;
@@ -248,7 +294,12 @@ export function moveCardInBoard(
     stage: next.stage,
     version: next.version,
     stageEnteredAt: next.stageEnteredAt,
-    tlDecision: null,
+    tlDecision:
+      card.stage === 'TL_INTERVIEW' && next.stage === 'SUBMITTED_TO_TL'
+        ? 'ACCEPTED'
+        : null,
+    interview: null,
+    blocked: [],
     actions: [],
   };
   return {
@@ -360,7 +411,15 @@ export function cardMenuPlan(card: BoardCard): CardMenuPlan {
   ).flatMap((stage): MenuTarget[] => {
     const verdict = dropVerdict(card, stage);
     if (verdict.allowed) return [{ stage, move: verdict.move }];
-    return verdict.reason ? [{ stage, reason: verdict.reason }] : [];
+    const distant =
+      verdict.reason === 'notAdjacent' &&
+      !(
+        SCREENING_STAGES.includes(card.stage) &&
+        SCREENING_STAGES.includes(stage)
+      );
+    return verdict.reason && !distant
+      ? [{ stage, reason: verdict.reason }]
+      : [];
   });
   const closes = cardCloseKinds(card);
   return {

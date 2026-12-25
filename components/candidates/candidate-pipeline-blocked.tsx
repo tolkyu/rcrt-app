@@ -18,6 +18,12 @@ const BUTTON = {
   MOVE_BACK: { card: 'moveBack', label: 'menu.moveBack' },
   UNDO_REJECT: { card: 'undo', label: 'undo.action' },
   SCHEDULE_TL_INTERVIEW: { card: 'schedule', label: 'actions.schedule' },
+  TL_INTERVIEW_PASS: { card: 'pass', label: 'interview.pass' },
+  REQUEST_RESCHEDULE: { card: 'requestTime', label: 'interview.requestTime' },
+  COUNTER_PROPOSE: { card: 'counterTime', label: 'interview.counterTime' },
+  INTERVIEW_UPDATE: { card: 'changeTime', label: 'interview.changeTime' },
+  CONFIRM_RESCHEDULE: { card: 'confirmTime', label: 'interview.confirmTime' },
+  TL_CONFIRM_COUNTER: { card: 'acceptCounter', label: 'interview.confirmTime' },
 } as const;
 
 const hasButton = (action: string): action is keyof typeof BUTTON =>
@@ -68,6 +74,16 @@ export default function CandidatePipelineBlocked({
     ) : (
       <div key={action} className="flex flex-col gap-1.5">
         <DisabledReason
+          helper={
+            !(
+              application.stage === 'TL_INTERVIEW' &&
+              application.vacancyWarning &&
+              reason !== 'UNDO_WINDOW_EXPIRED' &&
+              ['error.onHold', 'error.notOpen'].includes(
+                blockTextKey(action, reason),
+              )
+            )
+          }
           reason={
             reason === 'UNDO_WINDOW_EXPIRED'
               ? expiredText()

@@ -39,6 +39,7 @@ type Pipeline = Pick<
   | 'vacancyWarning'
   | 'verticalId'
   | 'meetLinkStored'
+  | 'screeningMeetUrl'
   | 'candidateNoShows'
   | 'decidedAt'
 >;
@@ -70,7 +71,7 @@ function interviewOf(
 ): Pick<Pipeline, 'interview' | 'interviewAt'> {
   const row = interviewRow(app);
   if (!row) return {};
-  const { feedback, ...facts } = row;
+  const { feedback, id, ...facts } = row;
   const planned =
     app.stage === 'TL_INTERVIEW' &&
     (row.status === 'SCHEDULED' || row.status === 'RESCHEDULE_PENDING');
@@ -78,6 +79,7 @@ function interviewOf(
     ...(planned ? { interviewAt: row.scheduledAt } : {}),
     interview: {
       ...facts,
+      ...(id !== undefined && !app.vacancyDeleted ? { id } : {}),
       ...(disclosed && feedback !== undefined ? { feedback } : {}),
     },
   };
@@ -282,6 +284,9 @@ export function presentPipeline(
     ...vacancyWarningOf(app),
     verticalId: app.verticalId,
     ...(app.screeningAt === null ? {} : { screeningAt: app.screeningAt }),
+    ...(app.screeningMeetUrl === null
+      ? {}
+      : { screeningMeetUrl: app.screeningMeetUrl }),
     ...(app.candidateNoShows === null
       ? {}
       : { candidateNoShows: app.candidateNoShows }),
