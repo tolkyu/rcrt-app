@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import RoutingGroupPanel from '@/components/vacancies/routing-group-panel';
+import { RoutingGroupPanel } from '@/components/vacancies/routing-group-panel';
 import { ApiError, apiRequest } from '@/lib/api-client';
 import type { RoutingGroup } from '@/lib/schemas/routing-group';
 import messages from '@/messages/uk.json';

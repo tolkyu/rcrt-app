@@ -6,13 +6,15 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { formatBoardVacancyNumber } from '@/lib/application-board';
 import { vacancyRoutingGroupQuery } from '@/lib/queries/vacancy-routing-group';
 import type { RoutingGroup } from '@/lib/schemas/routing-group';
 import { cn } from '@/lib/utils';
-import { RoutingGroupFrame, RoutingGroupSkeleton } from './routing-group-frame';
 
 type Row = RoutingGroup['items'][number];
+
+const HEADING_ID = 'vacancy-routing-group';
 
 function GroupRow({
   row,
@@ -93,19 +95,19 @@ function GroupRow({
   );
 }
 
-export default function RoutingGroupPanel({
-  vacancyId,
-}: {
-  vacancyId: string;
-}) {
+export function RoutingGroupPanel({ vacancyId }: { vacancyId: string }) {
   const settingsText = useTranslations('settings.priorities');
   const routingText = useTranslations('applications.routing');
   const states = useTranslations('states');
   const common = useTranslations('common');
+  const t = useTranslations('vacancies.routingGroup');
   const query = useQuery(vacancyRoutingGroupQuery(vacancyId));
   const { data } = query;
   return (
-    <RoutingGroupFrame>
+    <section aria-labelledby={HEADING_ID}>
+      <h2 id={HEADING_ID} className="mb-2 text-sm font-semibold">
+        {t('title')}
+      </h2>
       {data ? (
         <div className="flex flex-col gap-2">
           {!data.autoRouting && (
@@ -143,8 +145,12 @@ export default function RoutingGroupPanel({
           </Button>
         </div>
       ) : (
-        <RoutingGroupSkeleton />
+        <div aria-hidden="true" className="flex flex-col gap-2">
+          {[0, 1, 2].map((row) => (
+            <Skeleton key={row} className="h-20" />
+          ))}
+        </div>
       )}
-    </RoutingGroupFrame>
+    </section>
   );
 }

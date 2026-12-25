@@ -39,6 +39,8 @@ test.describe('Head Recruiter', () => {
   }, testInfo) => {
     const group = await addRoutingGroup();
     await installFixedClock(page);
+    const served = await page.request.get(`/vacancies/${group.present.id}`);
+    expect(await served.text()).toContain('aria-current="true"');
     await open(page, group.present.id);
 
     const [first, second, third, fourth] = [0, 1, 2, 3].map((index) =>
