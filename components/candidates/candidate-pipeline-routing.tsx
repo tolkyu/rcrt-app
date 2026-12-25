@@ -70,6 +70,7 @@ function OfferBlock({
   if (application.offer === 'SUGGEST')
     return (
       <Suggestion
+        key={application.id}
         candidateId={candidateId}
         application={application}
         actions={actions}
