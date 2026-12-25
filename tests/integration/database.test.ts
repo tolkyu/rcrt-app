@@ -850,6 +850,8 @@ describe('Phase 1 PostgreSQL migrations [FND-1, ROLE-01, HIST-03, AUD]', () => {
       'comment.deleted_at|app_rw|UPDATE',
       'comment.deleted_by|app_rw|UPDATE',
       'comment.version|app_rw|UPDATE',
+      'comment_mention.added_at|app_rw|UPDATE',
+      'comment_mention.removed_at|app_rw|UPDATE',
       'idempotency_key.created_at|app_rw|UPDATE',
       'idempotency_key.request_hash|app_rw|UPDATE',
       'idempotency_key.resource_id|app_rw|UPDATE',

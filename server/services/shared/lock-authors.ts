@@ -47,6 +47,8 @@ export async function lockAuthors(
   if (!locked.some((user) => user.id === ctx.auth.userId && user.isActive))
     throw new ForbiddenError();
   return {
+    locked,
+    roles,
     auth: buildAuthContext({
       userId: ctx.auth.userId as UserId,
       roles: roles.filter((role) => role.userId === ctx.auth.userId),

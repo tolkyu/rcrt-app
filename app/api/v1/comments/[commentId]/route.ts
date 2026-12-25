@@ -17,7 +17,7 @@ export const PATCH = defineRoute(
     permission: 'application.read',
     hideUnless: (auth) => hasAnyGrant(auth, 'application.read'),
     summary:
-      'Change the text of the caller’s own comment (CAND-04, D228): the old text stays in a purgeable revision, an unchanged text writes nothing. `mentionIds` must be empty until mentions are available. 403 for another author, 404 for a comment the caller cannot see, 409 `STALE_STATE` for a stale version or a deleted comment; 429 `RATE_LIMITED`',
+      'Change the text of the caller’s own comment (CAND-04, D228): the old text stays in a purgeable revision, an unchanged text writes nothing. `mentionIds`, when sent with a changed text, is the full new set: kept mentions are not checked again, new ones must be readers (400 `body.mentionIds` `not_reader` or `too_many`), dropped ones are removed. 403 for another author, 404 for a comment the caller cannot see, 409 `STALE_STATE` for a stale version or a deleted comment; 429 `RATE_LIMITED`',
     tags: ['Comments'],
     params: commentIdParamsSchema,
     body: updateCommentSchema,

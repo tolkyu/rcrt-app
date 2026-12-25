@@ -1,9 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  COMMENT_MENTION_MAX,
-  COMMENT_PAGE_SIZE,
-  COMMENT_ERRORS,
-} from '../../lib/comment-options';
+import { COMMENT_PAGE_SIZE } from '../../lib/comment-options';
 import {
   IDEMPOTENCY_TTL_MS,
   idempotencyKeySchema,
@@ -18,7 +14,7 @@ import { writeAudit } from '../audit';
 import { hasAnyGrant, requirePermission } from '../authz/can';
 import { commentScopes } from '../authz/comment-scope';
 import type { AuthContext } from '../authz/context';
-import { BUILTIN_ROLE_CODES } from '../authz/types';
+import { primaryRole } from '../authz/mention';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
@@ -32,6 +28,7 @@ import {
 import { uuidOf } from '../http/params';
 import { lockCandidateRow } from '../repositories/application';
 import {
+  addCommentMentions,
   appendCommentRevision,
   bumpComment,
   commentById,
@@ -41,6 +38,7 @@ import {
   findCommentApplicationId,
   insertComment,
   lockCommentApplication,
+  removeCommentMentions,
   type CommentRow,
 } from '../repositories/comment';
 import { claimIdempotencyKey } from '../repositories/idempotency';
@@ -49,6 +47,11 @@ import {
   sealCommentCursor,
 } from '../security/candidate-cursor';
 import { requestHash } from '../security/idempotency';
+import {
+  assertMentionable,
+  assertMentionLimit,
+  closedAt,
+} from './comment-mentions';
 import { consumeCandidateWriteLimit } from './shared/candidate-write';
 import { lockAuthors } from './shared/lock-authors';
 
@@ -73,9 +76,7 @@ function toCommentDto(row: CommentRow, me: string): CommentDto {
       userId: row.authorId,
       fullName: row.authorName,
       active: row.authorActive,
-      role:
-        BUILTIN_ROLE_CODES.find((code) => row.authorRoles.includes(code)) ??
-        null,
+      role: primaryRole(row.authorRoles),
     },
     createdAt: row.createdAt.toISOString(),
     body: row.deleted ? null : row.body,
@@ -103,19 +104,6 @@ async function readComment(
   return row;
 }
 
-function refuseMentions(mentionIds: readonly string[] | undefined): void {
-  if (!mentionIds?.length) return;
-  throw new ValidationError([
-    {
-      path: 'body.mentionIds',
-      code:
-        mentionIds.length > COMMENT_MENTION_MAX
-          ? COMMENT_ERRORS.mentionsTooMany
-          : COMMENT_ERRORS.mentionNotReader,
-    },
-  ]);
-}
-
 async function lockTarget(
   tx: DbExecutor,
   auth: AuthContext,
@@ -140,6 +128,7 @@ async function recordChange(
   commentId: string,
   target: LockedTarget,
   now: Date,
+  mentioned: readonly string[] = [],
 ): Promise<void> {
   const at: RequestContext = { ...ctx, clock: { now: () => now } };
   await appendEvent(tx, at, {
@@ -150,7 +139,10 @@ async function recordChange(
     vacancyId: target.vacancyId,
     candidateId: target.candidateId,
     applicationId: target.id,
-    payload: { commentId },
+    payload: {
+      commentId,
+      ...(mentioned.length ? { recipientUserIds: [...mentioned] } : {}),
+    },
   });
   await writeAudit(tx, at, {
     action: `comment.${action}`,
@@ -211,6 +203,7 @@ export async function createComment(
   if (!applicationId) throw new NotFoundError();
   const key = idempotencyKeySchema.parse(rawKey);
   const hash = requestHash({ applicationId, ...input });
+  const mentionIds = input.mentionIds ?? [];
   const requested = ctx.clock.now();
   await consumeCandidateWriteLimit(ctx, requested);
 
@@ -225,7 +218,8 @@ export async function createComment(
       now: requested,
       expiredBefore: new Date(requested.getTime() - IDEMPOTENCY_TTL_MS),
     });
-    const { auth } = await lockAuthors(ctx, tx, []);
+    const authors = await lockAuthors(ctx, tx, mentionIds);
+    const { auth } = authors;
     if (claim.replayed) {
       if (claim.requestHash !== hash)
         throw new ConflictError('IDEMPOTENCY_KEY_REUSED');
@@ -236,7 +230,8 @@ export async function createComment(
     }
     const target = await lockTarget(tx, auth, applicationId);
     if (!hasAnyGrant(auth, 'comment.create')) throw new ForbiddenError();
-    refuseMentions(input.mentionIds);
+    assertMentionLimit(mentionIds);
+    assertMentionable(authors, target, mentionIds);
     const now = ctx.clock.now();
     await insertComment(tx, {
       id: commentId,
@@ -245,7 +240,11 @@ export async function createComment(
       body: input.body,
       now,
     });
-    await recordChange(tx, ctx, 'added', commentId, target, now);
+    await addCommentMentions(tx, commentId, mentionIds, {
+      now,
+      closedAt: closedAt(target),
+    });
+    await recordChange(tx, ctx, 'added', commentId, target, now, mentionIds);
     return toCommentDto(await readComment(tx, auth, commentId), auth.userId);
   });
 }
@@ -253,8 +252,10 @@ export async function createComment(
 async function changeComment(
   ctx: RequestContext,
   rawId: string,
+  mentionIds: readonly string[],
   apply: (step: {
     readonly tx: DbExecutor;
+    readonly authors: Awaited<ReturnType<typeof lockAuthors>>;
     readonly auth: AuthContext;
     readonly row: CommentRow;
     readonly target: LockedTarget;
@@ -266,7 +267,8 @@ async function changeComment(
   await consumeCandidateWriteLimit(ctx, ctx.clock.now());
 
   return ctx.db.transaction(async (tx) => {
-    const { auth } = await lockAuthors(ctx, tx, []);
+    const authors = await lockAuthors(ctx, tx, mentionIds);
+    const { auth } = authors;
     const applicationId = await findCommentApplicationId(
       tx,
       commentScopes(auth),
@@ -275,7 +277,10 @@ async function changeComment(
     if (!applicationId) throw new NotFoundError();
     const target = await lockTarget(tx, auth, applicationId);
     const row = await readComment(tx, auth, commentId);
-    return toCommentDto(await apply({ tx, auth, row, target }), auth.userId);
+    return toCommentDto(
+      await apply({ tx, authors, auth, row, target }),
+      auth.userId,
+    );
   });
 }
 
@@ -284,35 +289,54 @@ export const updateComment = (
   commentId: string,
   input: UpdateCommentInput,
 ): Promise<CommentDto> =>
-  changeComment(ctx, commentId, async ({ tx, auth, row, target }) => {
-    if (row.authorId !== auth.userId) throw new ForbiddenError();
-    refuseMentions(input.mentionIds);
-    if (row.deleted || row.version !== input.expectedVersion)
-      throw new ConflictError('STALE_STATE');
-    if (row.body === input.body) return row;
-    const now = ctx.clock.now();
-    if (
-      !(await bumpComment(tx, {
-        id: row.id,
-        expectedVersion: input.expectedVersion,
-      }))
-    )
-      throw new ConflictError('STALE_STATE');
-    await appendCommentRevision(tx, {
-      commentId: row.id,
-      body: input.body,
-      now,
-    });
-    await recordChange(tx, ctx, 'edited', row.id, target, now);
-    return readComment(tx, auth, row.id);
-  });
+  changeComment(
+    ctx,
+    commentId,
+    input.mentionIds ?? [],
+    async ({ tx, authors, auth, row, target }) => {
+      if (row.authorId !== auth.userId) throw new ForbiddenError();
+      assertMentionLimit(input.mentionIds ?? []);
+      if (row.deleted || row.version !== input.expectedVersion)
+        throw new ConflictError('STALE_STATE');
+      if (row.body === input.body) return row;
+      const kept = row.mentions.map((mention) => mention.userId);
+      const wanted = input.mentionIds ?? kept;
+      const added = wanted.filter((userId) => !kept.includes(userId));
+      assertMentionable(authors, target, added);
+      const now = ctx.clock.now();
+      if (
+        !(await bumpComment(tx, {
+          id: row.id,
+          expectedVersion: input.expectedVersion,
+        }))
+      )
+        throw new ConflictError('STALE_STATE');
+      await appendCommentRevision(tx, {
+        commentId: row.id,
+        body: input.body,
+        now,
+      });
+      await removeCommentMentions(
+        tx,
+        row.id,
+        kept.filter((userId) => !wanted.includes(userId)),
+        now,
+      );
+      await addCommentMentions(tx, row.id, added, {
+        now,
+        closedAt: closedAt(target),
+      });
+      await recordChange(tx, ctx, 'edited', row.id, target, now, added);
+      return readComment(tx, auth, row.id);
+    },
+  );
 
 export const deleteComment = (
   ctx: RequestContext,
   commentId: string,
   expectedVersion: number,
 ): Promise<CommentDto> =>
-  changeComment(ctx, commentId, async ({ tx, auth, row, target }) => {
+  changeComment(ctx, commentId, [], async ({ tx, auth, row, target }) => {
     if (row.authorId !== auth.userId && !row.deleteAny)
       throw new ForbiddenError();
     if (row.deleted || row.version !== expectedVersion)

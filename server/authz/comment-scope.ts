@@ -42,7 +42,14 @@ export function commentScopes(ctx: AuthContext) {
       live,
       asAtClose(commentRevision.writtenAt, comment.authorId),
     )!,
-    mention: and(live, asAtClose(commentMention.addedAt, comment.authorId))!,
+    mention: and(
+      live,
+      asAtClose(commentMention.addedAt, comment.authorId),
+      or(
+        isNull(commentMention.removedAt),
+        sql`not coalesce(${asAtClose(commentMention.removedAt, comment.authorId)}, false)`,
+      ),
+    )!,
     event: asAtClose(entityEvent.occurredAt, entityEvent.actorId),
     deleteAny: applicationWriteWhere(ctx, 'comment.delete_any'),
   };

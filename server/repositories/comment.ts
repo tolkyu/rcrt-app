@@ -1,10 +1,11 @@
-import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { commentScopes } from '../authz/comment-scope';
 import type { DbExecutor } from '../db';
 import {
   application,
   appUser,
+  candidate,
   comment,
   commentMention,
   commentRevision,
@@ -12,6 +13,20 @@ import {
 } from '../db/schema';
 
 type CommentScopes = ReturnType<typeof commentScopes>;
+
+const targetColumns = {
+  id: application.id,
+  candidateId: application.candidateId,
+  vacancyId: application.vacancyId,
+  verticalId: application.verticalId,
+  candidateVerticalId: sql<string>`(select ${candidate.verticalId} from ${candidate} where ${candidate.id} = ${application.candidateId})`,
+  stage: application.stage,
+  maxStageReached: application.maxStageReached,
+  ownerId: application.ownerId,
+  sourcerId: application.sourcerId,
+  teamLeadId: application.teamLeadId,
+  closedAt: application.closedAt,
+};
 
 const rowSchema = z.object({
   id: z.uuid(),
@@ -92,7 +107,7 @@ export async function findCommentApplication(
   applicationId: string,
 ) {
   const [row] = await db
-    .select({ candidateId: application.candidateId })
+    .select(targetColumns)
     .from(application)
     .where(and(eq(application.id, applicationId), scopes.application))
     .limit(1);
@@ -105,16 +120,69 @@ export async function lockCommentApplication(
   applicationId: string,
 ) {
   const [row] = await db
-    .select({
-      id: application.id,
-      candidateId: application.candidateId,
-      vacancyId: application.vacancyId,
-      verticalId: application.verticalId,
-    })
+    .select(targetColumns)
     .from(application)
     .where(and(eq(application.id, applicationId), scopes.application))
     .for('share');
   return row ?? null;
+}
+
+export function listMentionCandidates(db: DbExecutor, verticalId: string) {
+  return db
+    .select({
+      id: appUser.id,
+      fullName: appUser.fullName,
+      isActive: appUser.isActive,
+      activatedAt: appUser.activatedAt,
+      role: userRole.role,
+      verticalId: userRole.verticalId,
+    })
+    .from(userRole)
+    .innerJoin(appUser, eq(appUser.id, userRole.userId))
+    .where(
+      or(eq(userRole.verticalId, verticalId), isNull(userRole.verticalId)),
+    );
+}
+
+export async function addCommentMentions(
+  db: DbExecutor,
+  commentId: string,
+  userIds: readonly string[],
+  change: { readonly now: Date; readonly closedAt: Date | null },
+): Promise<void> {
+  if (userIds.length === 0) return;
+  const { now, closedAt } = change;
+  const addedAgain = sql`excluded.added_at`;
+  await db
+    .insert(commentMention)
+    .values(userIds.map((userId) => ({ commentId, userId, addedAt: now })))
+    .onConflictDoUpdate({
+      target: [commentMention.commentId, commentMention.userId],
+      set: {
+        removedAt: null,
+        addedAt: closedAt
+          ? sql`case when ${commentMention.removedAt} > ${closedAt.toISOString()}::timestamptz then ${commentMention.addedAt} else ${addedAgain} end`
+          : addedAgain,
+      },
+    });
+}
+
+export async function removeCommentMentions(
+  db: DbExecutor,
+  commentId: string,
+  userIds: readonly string[],
+  now: Date,
+): Promise<void> {
+  if (userIds.length === 0) return;
+  await db
+    .update(commentMention)
+    .set({ removedAt: now })
+    .where(
+      and(
+        eq(commentMention.commentId, commentId),
+        inArray(commentMention.userId, [...userIds]),
+      ),
+    );
 }
 
 export async function findCommentApplicationId(
