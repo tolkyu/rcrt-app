@@ -257,6 +257,7 @@ test.describe('card header actions on a phone and a desktop [CAND-06, D-mobile]'
     await page.keyboard.press('Enter');
     await expect(items.first()).toBeFocused();
     await page.keyboard.press('ArrowDown');
+    await expect(items.nth(1)).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(items.nth(2)).toBeFocused();
     await page.keyboard.press('Enter');
