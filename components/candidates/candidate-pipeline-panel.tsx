@@ -19,6 +19,7 @@ import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import type { Me } from '@/lib/schemas/me';
 import { cn } from '@/lib/utils';
 import { CandidateCloseActions } from './candidate-close-actions';
+import type { RoutingActions } from './candidate-pipeline-routing';
 import {
   awaitsResult,
   hasInterviewBlock,
@@ -210,7 +211,9 @@ function PipelineActions({
   onMessageToggle,
   onPipeline,
   onClose,
+  routing,
 }: {
+  routing: RoutingActions;
   candidateId: string;
   application: Application;
   grants: Me['grants'];
@@ -377,6 +380,21 @@ function PipelineActions({
       {(Part) => <Part chain={names} />}
     </LazyPart>
   );
+  const offer = application.offer && (
+    <LazyPart
+      initial={Routing}
+      create={createRouting}
+      fallback={<span aria-hidden="true" className="block h-24" />}
+    >
+      {(Part) => (
+        <Part
+          candidateId={candidateId}
+          application={application}
+          actions={routing}
+        />
+      )}
+    </LazyPart>
+  );
   const scheduled = application.interview;
   const interview = hasInterviewBlock(application) && (
     <LazyPart
@@ -476,7 +494,7 @@ function PipelineActions({
   if (!PIPELINE_STAGES.includes(application.stage) && !undoPanel)
     return (
       <>
-        {(chain || passedOn || screening || blocked || interview) && (
+        {(chain || passedOn || offer || screening || blocked || interview) && (
           <div data-card-panel="" className={PANEL}>
             {chain}
             {passedOn && (
@@ -484,6 +502,7 @@ function PipelineActions({
                 {t('status.passedOn')}
               </p>
             )}
+            {offer}
             {interview}
             {screening}
             {blocked && <div className="flex">{blocked}</div>}
@@ -536,6 +555,7 @@ function PipelineActions({
           </LazyPart>
         )}
       </Status>
+      {offer}
       {interview}
       {screening}
       {actionRow && (

@@ -100,6 +100,8 @@ export const queryKeys = {
   applicationsAll: () => ['applications'] as const,
   applicationAll: () => ['application'] as const,
   application: (id: string) => ['application', id.toLowerCase()] as const,
+  routingOptions: (applicationId: string) =>
+    ['application', applicationId.toLowerCase(), 'routing-options'] as const,
   applicationBoards: () => ['applications', 'board'] as const,
   applicationBoard: (filters: BoardFilters) =>
     ['applications', 'board', filters] as const,

@@ -274,6 +274,19 @@ test.describe('recruiter', () => {
     await capture(page, testInfo, 'recruiter', 'with-tasks', RECRUITER);
   });
 
+  test('screens: the next Team Lead waits to be chosen [ROUTE-08]', async ({
+    page,
+  }, testInfo) => {
+    await capture(
+      page,
+      testInfo,
+      'recruiter',
+      'pick-task',
+      [{ ...base(4), kind: 'CHOOSE_NEXT_TL' }, ...RECRUITER],
+      '361',
+    );
+  });
+
   test('screens: interview tasks [UI-01, RESCH-04]', async ({
     page,
   }, testInfo) => {
