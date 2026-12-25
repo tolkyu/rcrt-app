@@ -252,5 +252,139 @@
       "comment": "Перевірка API поліграфа"
     },
     "code": "POLYGRAPH_NOT_STARTED"
+  },
+  {
+    "operation": "recordPolygraphResult",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-result-0001"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "outcome": "PASS",
+      "comment": "Висновок без зауважень"
+    },
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "recordPolygraphResult",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "Finance has no access",
+    "as": "finance",
+    "status": 404,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-result-0002"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "outcome": "PASS",
+      "comment": "Висновок без зауважень"
+    },
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "recordPolygraphResult",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "Head Recruiter is forbidden",
+    "as": "head_recruiter_gambling",
+    "status": 403,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-result-0003"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "outcome": "PASS",
+      "comment": "Висновок без зауважень"
+    },
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "recordPolygraphResult",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "an unknown outcome is refused",
+    "as": "hr",
+    "status": 400,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-result-0004"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "outcome": "MAYBE",
+      "comment": "Висновок без зауважень"
+    },
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "recordPolygraphResult",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "a result before the start is refused",
+    "as": "hr",
+    "status": 409,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-result-0005"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "outcome": "PASS",
+      "comment": "Висновок без зауважень"
+    },
+    "code": "POLYGRAPH_NOT_STARTED"
+  },
+  {
+    "operation": "getPolygraphFileUrl",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9",
+      "resultId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "getPolygraphFileUrl",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9",
+      "resultId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no access",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getPolygraphFileUrl",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9",
+      "resultId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Head Recruiter cannot open a conclusion",
+    "as": "head_recruiter_gambling",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getPolygraphFileUrl",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9",
+      "resultId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown result is 404",
+    "as": "hr",
+    "status": 404,
+    "code": "NOT_FOUND"
   }
 ]
