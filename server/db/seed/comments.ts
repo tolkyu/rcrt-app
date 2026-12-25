@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import type { drizzle } from 'drizzle-orm/postgres-js';
 import * as schema from '../schema';
 import { demoId, kyiv } from './index';
@@ -119,11 +120,12 @@ export async function seedDemoComments(
 ): Promise<void> {
   for (const c of DEMO_COMMENTS) {
     const id = demoCommentId(c.key);
+    const applicationId = ids.application(c.candidate, c.application);
     const inserted = await tx
       .insert(schema.comment)
       .values({
         id,
-        applicationId: ids.application(c.candidate, c.application),
+        applicationId,
         authorId: ids.user(c.author),
         createdAt: c.at,
         version: c.edited || c.deleted ? 2 : 1,
@@ -151,6 +153,29 @@ export async function seedDemoComments(
           addedAt: c.at,
         })),
       );
+    const [target] = await tx
+      .select({
+        verticalId: schema.application.verticalId,
+        vacancyId: schema.application.vacancyId,
+        candidateId: schema.application.candidateId,
+      })
+      .from(schema.application)
+      .where(eq(schema.application.id, applicationId));
+    await tx.insert(schema.entityEvent).values({
+      ...target!,
+      applicationId,
+      type: 'comment.added',
+      subjectType: 'comment',
+      subjectId: id,
+      actorKind: 'USER',
+      actorId: ids.user(c.author),
+      occurredAt: c.at,
+      payload: {
+        v: 1,
+        commentId: id,
+        ...(c.mentions && { recipientUserIds: c.mentions.map(ids.user) }),
+      },
+    });
   }
   await tx
     .insert(schema.privateNote)

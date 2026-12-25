@@ -74,6 +74,7 @@ const candidateEntities = new Set([
   'offer',
   'probation',
   'comment',
+  'private_note',
   'file_object',
 ]);
 

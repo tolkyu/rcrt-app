@@ -1911,9 +1911,21 @@
         "verticals": "Вертикалі",
         "positions": "Посади",
         "vacancies": "Вакансії",
-        "applications": "Кандидатури"
+        "applications": "Кандидатури",
+        "comments": "Коментарі",
+        "privateNotes": "Приватні нотатки"
       },
       "actions": {
+        "comment": {
+          "added": "Додано коментар",
+          "edited": "Змінено коментар",
+          "deleted": "Видалено коментар"
+        },
+        "private_note": {
+          "added": "Додано приватну нотатку",
+          "edited": "Змінено приватну нотатку",
+          "deleted": "Видалено приватну нотатку"
+        },
         "auth": {
           "login_succeeded": "Успішний вхід",
           "login_failed": "Невдала спроба входу",
