@@ -37,6 +37,10 @@ import {
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import type { Me } from '@/lib/schemas/me';
 import { cn } from '@/lib/utils';
+import {
+  CommentsPlaceholder,
+  NotesPlaceholder,
+} from './candidate-block-skeletons';
 import { CandidateCardActions } from './candidate-card-actions';
 import { ChunkFailed } from './chunk-failed';
 import { CandidateApplicationSelector } from './candidate-application-selector';
@@ -73,6 +77,14 @@ const CandidateHistoryFeed = lazy(() =>
     default: module.CandidateHistoryFeed,
   })),
 );
+const loadComments = () => import('./candidate-comments');
+const loadPrivateNotes = () => import('./candidate-private-notes');
+if (typeof window !== 'undefined') {
+  loadComments().catch(() => undefined);
+  loadPrivateNotes().catch(() => undefined);
+}
+const CandidateComments = lazy(loadComments);
+const CandidatePrivateNotes = lazy(loadPrivateNotes);
 const CandidatePipelineHost = lazy(() => import('./candidate-pipeline-host'));
 const CandidateCardMutationDialogs = lazy(
   () => import('./candidate-card-mutation-dialogs'),
@@ -86,8 +98,8 @@ const ShareLinkFallback = lazy(
   () => import('@/components/share/share-link-fallback'),
 );
 
-type CardTab = 'info' | 'history';
-const TABS = ['info', 'history'] as const;
+type CardTab = 'info' | 'comments' | 'history';
+const TABS = ['info', 'comments', 'history'] as const;
 
 function AttachmentsChunkFailed() {
   const t = useTranslations('candidates.files');
@@ -97,6 +109,16 @@ function AttachmentsChunkFailed() {
 function HistoryChunkFailed() {
   const t = useTranslations('candidates.history');
   return <ChunkFailed message={t('error')} />;
+}
+
+function CommentsChunkFailed() {
+  const t = useTranslations('candidates.comments');
+  return <ChunkFailed message={t('loadError')} />;
+}
+
+function NotesChunkFailed() {
+  const t = useTranslations('candidates.notes');
+  return <ChunkFailed message={t('loadError')} />;
 }
 
 function HistoryPlaceholder() {
@@ -684,9 +706,45 @@ function CandidateCardBody({
           </LoadBoundary>
         )}
       </div>
+      <div
+        className={cn(
+          'flex flex-col gap-4 empty:hidden lg:empty:hidden',
+          paneClass(tab === 'comments'),
+        )}
+      >
+        {tab === 'comments' && (
+          <div className="lg:hidden">
+            <CandidateApplicationSelector
+              applications={visible}
+              requested={selected?.id}
+              onSelect={select}
+            />
+          </div>
+        )}
+        <LoadBoundary fallback={<CommentsChunkFailed />}>
+          <Suspense fallback={<CommentsPlaceholder />}>
+            <CandidateComments
+              candidateId={candidateId}
+              applicationId={selected?.id}
+              canWrite={grants.some(
+                (grant) => grant.permission === 'comment.create',
+              )}
+              access={access}
+            />
+          </Suspense>
+        </LoadBoundary>
+      </div>
       <div className={cn('lg:order-last', paneClass(tab === 'info'))}>
         <div className="flex flex-col gap-6">
           <CandidateCardProfile card={capped} />
+          <LoadBoundary fallback={<NotesChunkFailed />}>
+            <Suspense fallback={<NotesPlaceholder />}>
+              <CandidatePrivateNotes
+                candidateId={candidateId}
+                access={access}
+              />
+            </Suspense>
+          </LoadBoundary>
           <CandidateCvSection candidateId={candidateId} access={access} />
           <LoadBoundary fallback={<AttachmentsChunkFailed />}>
             <Suspense fallback={null}>

@@ -17,6 +17,8 @@ import {
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement, isValidElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as commentThread from '@/components/candidates/candidate-comment-thread';
+import type * as noteEditor from '@/components/candidates/use-private-note-editor';
 import { useShareLink } from '@/components/share/use-share-link';
 import { CandidateCardView } from '@/components/candidates/candidate-card-view';
 import type * as access from '@/components/candidates/use-candidate-card-access';
@@ -125,6 +127,28 @@ vi.mock('@/components/history/history-feed', async (load) => {
     HistoryFeed: (props: Parameters<typeof actual.HistoryFeed>[0]) => {
       if (historyChunk.broken) throw new Error('chunk');
       return createElement(actual.HistoryFeed, props);
+    },
+  };
+});
+
+const blockChunk = vi.hoisted(() => ({ broken: '' }));
+vi.mock('@/components/candidates/candidate-comment-thread', async (load) => {
+  const actual = await load<typeof commentThread>();
+  return {
+    CommentThread: (props: Parameters<typeof actual.CommentThread>[0]) => {
+      if (blockChunk.broken === 'comments') throw new Error('chunk');
+      return createElement(actual.CommentThread, props);
+    },
+  };
+});
+vi.mock('@/components/candidates/use-private-note-editor', async (load) => {
+  const actual = await load<typeof noteEditor>();
+  return {
+    usePrivateNoteEditor: (
+      ...args: Parameters<typeof actual.usePrivateNoteEditor>
+    ) => {
+      if (blockChunk.broken === 'notes') throw new Error('chunk');
+      return actual.usePrivateNoteEditor(...args);
     },
   };
 });
@@ -312,6 +336,7 @@ beforeEach(() => {
   lazyOpening.held = false;
   lazyOpening.probe = false;
   historyChunk.broken = false;
+  blockChunk.broken = '';
   cards.clear();
   heldCards.length = 0;
   requests.length = 0;
@@ -329,6 +354,9 @@ beforeEach(() => {
       return historyStatus === 200
         ? json(history)
         : json({ code: 'INTERNAL' }, historyStatus);
+    if (url.pathname.endsWith('/private-notes')) return json({ items: [] });
+    if (url.pathname.endsWith('/comments'))
+      return json({ items: [], nextCursor: null, closedNotice: false });
     const id = url.pathname.split('/').at(-1) ?? '';
     const answer = cards.get(id)?.() ?? json({ code: 'NOT_FOUND' }, 404);
     return answer === 'hold'
@@ -414,6 +442,21 @@ describe('candidate card view [CAND-04-2]', () => {
     expect(screen.getByRole('heading', { level: 1, name: NAME })).toBeTruthy();
     silent.mockRestore();
   });
+
+  it.each(['comments', 'notes'] as const)(
+    'shows the load error of the %s block when its chunk fails [PERF-04]',
+    async (block) => {
+      blockChunk.broken = block;
+      const silent = vi.spyOn(console, 'error').mockImplementation(() => {});
+      mount();
+      await ready(NAME);
+      expect(await screen.findByText(copy[block].loadError)).toBeTruthy();
+      expect(
+        screen.getByRole('heading', { level: 1, name: NAME }),
+      ).toBeTruthy();
+      silent.mockRestore();
+    },
+  );
 
   it('offers «Редагувати» only with canEdit and follows a refetch [D159]', async () => {
     const card = (canEdit: boolean) =>

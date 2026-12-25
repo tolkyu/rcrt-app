@@ -23,6 +23,11 @@ const vacancyCandidateLists: InvalidateQueryFilters = {
   predicate: ({ queryKey }) => NAMED_IN_VACANCY.includes(queryKey[2]),
 };
 
+const candidateHistories: InvalidateQueryFilters = {
+  queryKey: queryKeys.candidateAll(),
+  predicate: ({ queryKey }) => queryKey[2] === 'history',
+};
+
 const filters = (
   ...keys: InvalidateQueryFilters['queryKey'][]
 ): InvalidateQueryFilters[] => keys.map((queryKey) => ({ queryKey }));
@@ -88,6 +93,11 @@ function filtersFor(event: ChangeEvent): readonly InvalidateQueryFilters[] {
         queryKeys.calendarAll(),
         queryKeys.cancellationText(event.entityId),
       );
+    case 'comment':
+      return [
+        ...filters(queryKeys.comments(event.entityId), queryKeys.tasksMe()),
+        candidateHistories,
+      ];
     case 'vacancy':
       return vacancyFilters(event);
     case 'candidate':

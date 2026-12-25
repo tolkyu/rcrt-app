@@ -18,7 +18,7 @@ export const GET = defineRoute(
     permission: 'application.read',
     hideUnless: (auth) => hasAnyGrant(auth, 'application.read'),
     summary:
-      'Comments of one application, newest first, 30 per page with a signed cursor bound to the application (CAND-04, D225, D227, D235). A deleted comment is a marker without text or mentions. A Team Lead who reads a closed application only through that role gets the comments and texts as they were at the close, plus his own. `version` is sent only with `canEdit` or `canDelete`. 404 for Finance and for an application the caller cannot read',
+      'Comments of one application, newest first, 30 per page with a signed cursor bound to the application (CAND-04, D225, D227, D235). A deleted comment is a marker without text or mentions. A Team Lead who reads a closed application only through that role gets the comments and texts as they were at the close, plus his own. `version` is sent only with `canEdit` or `canDelete`. `closedNotice` is true for a closed application that reached the Team Lead, only for a reader who is not cut. 404 for Finance and for an application the caller cannot read',
     tags: ['Comments'],
     params: applicationIdParamsSchema,
     query: commentPageQuerySchema,

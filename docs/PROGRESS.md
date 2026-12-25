@@ -1,8 +1,17 @@
 # PROGRESS
 
+## Comments and notes screens V1 + V3 - 2026-12-25
+
+- CAND-04, CAND-07, D225-D237: the candidate card shows the comments of the selected application (list, older pages, composer, mention highlight, closed-application hint, phone tab «Коментарі») and the reader's own private notes (add, edit, delete, 50 limit). Card bundle 181.88 kB before, 182.34 kB after (limit 185 kB).
+- The comment list response has a new `closedNotice` flag for the closed-application hint (D237 Y5).
+- Not built: mention picker and comment edit/delete (V2), history row (H1), task and the `tab=comments` deep link (T1). Newman not run.
+- Until V2 the field placeholder is «Напишіть коментар.» without the «@» sentence of D236 #1; V2 restores it.
+- Review fixes: while a note draft is unsaved or saving, other note editors are disabled with «Є незбережені зміни» (existing wording from settings).
+- The card is one column on desktop, so notes sit under the profile, not in a right column as the screen spec draws.
+
 ## Mentions K3 - 2026-12-25
 
-- CAND-04, D225-D237: `GET /api/v1/applications/{id}/mentionable` and `mentionIds` on comment add and edit. Migration 0047 soft-removes dropped mentions. No screens yet. Newman not run; Security review passed.
+- CAND-04, D225-D237: `GET /api/v1/applications/{id}/mentionable` and `mentionIds` on comment add and edit. Migration 0047 soft-removes dropped mentions. No screens yet. Security review passed.
 - Open: history row (H1), screens (V1-V3), task «Вас згадали» (T1, must skip mentions with `removed_at`).
 
 ## Private notes N1 - 2026-12-25

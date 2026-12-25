@@ -63,6 +63,7 @@ export const commentPageSchema = z
   .object({
     items: z.array(commentSchema).max(COMMENT_PAGE_SIZE),
     nextCursor: z.string().nullable(),
+    closedNotice: z.boolean(),
   })
   .strict();
 export type CommentPage = z.output<typeof commentPageSchema>;

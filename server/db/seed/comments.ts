@@ -94,7 +94,7 @@ export const DEMO_COMMENTS: readonly SeedComment[] = [
     application: 0,
     author: REC1,
     at: kyiv('2026-11-14T12:35:00'),
-    body: 'Кандидат чекає на оффер. Відповідь обіцяв дати протягом двох днів.',
+    body: 'Кандидат чекає на офер. Відповідь обіцяв дати протягом двох днів.',
   },
 ];
 

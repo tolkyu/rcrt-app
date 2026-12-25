@@ -77,3 +77,27 @@ describe('applying a change burst to the cache [ADR-007]', () => {
     expect(invalidate).not.toHaveBeenCalled();
   });
 });
+
+describe('a comment change [ADR-027 §7]', () => {
+  it('reads the comments of the application, every history feed and my tasks again', async () => {
+    const client = new QueryClient();
+    const other = '9a1d2f34-1111-4222-8333-444455556666';
+    const watched = [
+      queryKeys.comments(ID),
+      queryKeys.candidateHistory(other, 'all'),
+      queryKeys.tasksMe(),
+    ] as const;
+    const untouched = [
+      queryKeys.comments(other),
+      queryKeys.candidate(other),
+      queryKeys.privateNotes(other),
+    ] as const;
+    for (const queryKey of [...watched, ...untouched])
+      client.setQueryData(queryKey, 'cached');
+    await applyChanges(client, [event('comment')]);
+    for (const queryKey of watched)
+      expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true);
+    for (const queryKey of untouched)
+      expect(client.getQueryState(queryKey)?.isInvalidated).toBe(false);
+  });
+});

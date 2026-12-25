@@ -19,12 +19,13 @@ import { uuidOf } from '../http/params';
 import {
   findCommentApplication,
   listMentionCandidates,
+  type lockCommentApplication,
 } from '../repositories/comment';
 import { consumeSearchRateLimit } from '../security/rate-limit';
 import type { lockAuthors } from './shared/lock-authors';
 
 type MentionRow = NonNullable<
-  Awaited<ReturnType<typeof findCommentApplication>>
+  Awaited<ReturnType<typeof lockCommentApplication>>
 >;
 
 const nameOrder = new Intl.Collator('uk-UA');
