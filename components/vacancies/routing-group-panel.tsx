@@ -48,7 +48,7 @@ function GroupRow({
           {row.canOpen ? (
             <Link
               href={`/vacancies/${row.vacancyId}`}
-              className="text-link inline-flex min-h-11 min-w-0 items-center font-medium underline-offset-4 hover:underline"
+              className="text-link -my-3 inline-flex min-h-11 min-w-0 items-center font-medium underline-offset-4 hover:underline"
             >
               {name}
             </Link>
