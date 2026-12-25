@@ -36,6 +36,7 @@ const OPEN_LIST_SPECS = [
   'e2e/candidates-interview-dialogs.spec.ts',
   'e2e/candidates-late-stages.spec.ts',
   'e2e/pipeline-states-screens.spec.ts',
+  'e2e/routing-chain-screens.spec.ts',
   'e2e/live-updates.spec.ts',
   'e2e/candidates-board.spec.ts',
   'e2e/candidates-board-interview.spec.ts',
