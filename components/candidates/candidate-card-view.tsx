@@ -37,7 +37,10 @@ import {
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
 import type { Me } from '@/lib/schemas/me';
 import { cn } from '@/lib/utils';
-import { CommentsPlaceholder } from './candidate-block-skeletons';
+import {
+  CommentsPlaceholder,
+  NotesPlaceholder,
+} from './candidate-block-skeletons';
 import { CandidateCardActions } from './candidate-card-actions';
 import { ChunkFailed } from './chunk-failed';
 import { CandidateApplicationSelector } from './candidate-application-selector';
@@ -75,8 +78,13 @@ const CandidateHistoryFeed = lazy(() =>
   })),
 );
 const loadComments = () => import('./candidate-comments');
-if (typeof window !== 'undefined') loadComments().catch(() => undefined);
+const loadPrivateNotes = () => import('./candidate-private-notes');
+if (typeof window !== 'undefined') {
+  loadComments().catch(() => undefined);
+  loadPrivateNotes().catch(() => undefined);
+}
 const CandidateComments = lazy(loadComments);
+const CandidatePrivateNotes = lazy(loadPrivateNotes);
 const CandidatePipelineHost = lazy(() => import('./candidate-pipeline-host'));
 const CandidateCardMutationDialogs = lazy(
   () => import('./candidate-card-mutation-dialogs'),
@@ -105,6 +113,11 @@ function HistoryChunkFailed() {
 
 function CommentsChunkFailed() {
   const t = useTranslations('candidates.comments');
+  return <ChunkFailed message={t('loadError')} />;
+}
+
+function NotesChunkFailed() {
+  const t = useTranslations('candidates.notes');
   return <ChunkFailed message={t('loadError')} />;
 }
 
@@ -724,6 +737,14 @@ function CandidateCardBody({
       <div className={cn('lg:order-last', paneClass(tab === 'info'))}>
         <div className="flex flex-col gap-6">
           <CandidateCardProfile card={capped} />
+          <LoadBoundary fallback={<NotesChunkFailed />}>
+            <Suspense fallback={<NotesPlaceholder />}>
+              <CandidatePrivateNotes
+                candidateId={candidateId}
+                access={access}
+              />
+            </Suspense>
+          </LoadBoundary>
           <CandidateCvSection candidateId={candidateId} access={access} />
           <LoadBoundary fallback={<AttachmentsChunkFailed />}>
             <Suspense fallback={null}>

@@ -314,6 +314,9 @@ beforeEach(async () => {
   fetchMock.mockImplementation(async (input) => {
     const url = new URL(String(input), 'https://example.org');
     requests.push(url.pathname);
+    if (url.pathname.endsWith('/private-notes')) return json({ items: [] });
+    if (url.pathname.endsWith('/comments'))
+      return json({ items: [], nextCursor: null, closedNotice: false });
     if (url.pathname.endsWith('/delete')) return json({ id: ID });
     if (url.pathname.endsWith('/files'))
       return json({ canUpload: false, cvVersions: [] });

@@ -329,6 +329,9 @@ beforeEach(() => {
       return historyStatus === 200
         ? json(history)
         : json({ code: 'INTERNAL' }, historyStatus);
+    if (url.pathname.endsWith('/private-notes')) return json({ items: [] });
+    if (url.pathname.endsWith('/comments'))
+      return json({ items: [], nextCursor: null, closedNotice: false });
     const id = url.pathname.split('/').at(-1) ?? '';
     const answer = cards.get(id)?.() ?? json({ code: 'NOT_FOUND' }, 404);
     return answer === 'hold'
