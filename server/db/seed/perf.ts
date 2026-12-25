@@ -19,6 +19,7 @@ import {
   syntheticContacts,
 } from './candidates';
 import { demoId } from './index';
+import { seedPerfComments } from './perf-comments';
 import { interviewFollowUps } from './perf-interviews';
 import { pipelineSeed } from './pipeline';
 
@@ -455,10 +456,15 @@ export async function seedPerf(
         }
       }
       await recountStageCounts(tx);
+      await seedPerfComments(
+        tx,
+        Array.from({ length: PERF.verticals }, (_, v) => perfVerticalId(v)),
+      );
     });
     await client`vacuum (analyze) app.vertical, app.app_user, app.user_role, app.position, app.vacancy,
       app.vacancy_recruiter, app.candidate, app.application, app.interview, app.reschedule_request,
-      app.candidate_vertical_transfer, app.entity_event`;
+      app.candidate_vertical_transfer, app.entity_event, app.comment,
+      app.comment_revision, app.comment_mention, app.private_note`;
   } finally {
     await client.end();
   }

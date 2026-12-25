@@ -12,6 +12,7 @@ import { migrateDatabase } from '../../server/db/migrate';
 import { seedDemoCandidates } from '../../server/db/seed/candidates';
 import { seedDemo } from '../../server/db/seed/index';
 import { seedDemoVacancies } from '../../server/db/seed/vacancies';
+import { COMMENTS_ROLLBACK } from '../support/comments-rollback';
 import { ROUTING_ROLLBACK } from '../support/routing-rollback';
 import { createTemporaryDatabase } from './temporary-database';
 
@@ -549,6 +550,7 @@ describe('reversibility of migration 0039', () => {
 
     await db.admin.begin(async (tx) => {
       await tx.unsafe('set local role app_migrator');
+      for (const statement of COMMENTS_ROLLBACK) await tx.unsafe(statement);
       for (const statement of ROUTING_ROLLBACK) await tx.unsafe(statement);
       for (const statement of ROLLBACK) await tx.unsafe(statement);
       await tx.unsafe('alter table app.application drop column tl_decided_for');

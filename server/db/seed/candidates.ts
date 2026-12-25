@@ -11,6 +11,7 @@ import { fixedClockNow } from '../../../lib/fixed-clock';
 import { recountStageCounts } from '../../repositories/vacancy-stage-count';
 import * as schema from '../schema';
 import { toolErrorSummary } from '../tool-error';
+import { seedDemoComments } from './comments';
 import { DEMO_VERTICALS, demoId, kyiv } from './index';
 import { pipelineSeed } from './pipeline';
 import { demoVacancyId } from './vacancies';
@@ -1019,6 +1020,11 @@ export async function seedDemoCandidates(
         }
       }
       await recountStageCounts(tx);
+      await seedDemoComments(tx, {
+        user: need,
+        candidate: demoCandidateId,
+        application: demoApplicationId,
+      });
     });
   } finally {
     await client.end();
