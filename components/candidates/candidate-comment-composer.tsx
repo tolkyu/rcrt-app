@@ -1,64 +1,83 @@
 import { useTranslations } from 'next-intl';
 import { useId, type KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import { COMMENT_BODY_MAX } from '@/lib/comment-options';
+import { COMMENT_BODY_MAX, COMMENT_MENTION_MAX } from '@/lib/comment-options';
 import { textProblem, type TextProblem } from '@/lib/comment-view';
+import type { MentionPick } from '@/lib/mention-text';
+import { CommentField, type MentionSource } from './candidate-comment-field';
 
-export type ComposerProblem = TextProblem | 'failed';
+export type ComposerProblem =
+  TextProblem | 'failed' | 'mention_refused' | 'mention_limit';
 
 export const isSaveShortcut = (event: KeyboardEvent) =>
   event.key === 'Enter' &&
   (event.ctrlKey || event.metaKey) &&
   !event.nativeEvent.isComposing;
 
+export function useCommentProblemText(): (problem: ComposerProblem) => string {
+  const t = useTranslations('candidates.comments');
+  return (problem) => {
+    switch (problem) {
+      case 'long':
+        return t('tooLong', { max: COMMENT_BODY_MAX });
+      case 'empty':
+        return t('required');
+      case 'failed':
+        return t('saveError');
+      case 'mention_refused':
+        return t('mentionRefused');
+      case 'mention_limit':
+        return t('mentionLimit', { max: COMMENT_MENTION_MAX });
+    }
+  };
+}
+
 export function CommentComposer({
+  source,
   draft,
+  picks,
   problem,
   sending,
   closedNotice,
   onChange,
   onSend,
 }: {
+  source: MentionSource;
   draft: string;
+  picks: readonly MentionPick[];
   problem: ComposerProblem | null;
   sending: boolean;
   closedNotice: boolean;
-  onChange: (draft: string) => void;
+  onChange: (draft: string, picks: readonly MentionPick[]) => void;
   onSend: () => void;
 }) {
   const t = useTranslations('candidates.comments');
+  const problemText = useCommentProblemText();
   const hintsId = useId();
   const errorId = useId();
   const shown =
     textProblem(draft, COMMENT_BODY_MAX) === 'long' ? 'long' : problem;
-  const message =
-    shown === 'long'
-      ? t('tooLong', { max: COMMENT_BODY_MAX })
-      : shown === 'empty'
-        ? t('required')
-        : shown === 'failed'
-          ? t('saveError')
-          : null;
   return (
     <div className="space-y-2">
-      <Textarea
+      <CommentField
+        source={source}
+        value={draft}
+        picks={picks}
         aria-label={t('field')}
-        aria-describedby={message ? `${errorId} ${hintsId}` : hintsId}
+        aria-describedby={shown ? `${errorId} ${hintsId}` : hintsId}
         aria-invalid={shown === 'long' || shown === 'empty' || undefined}
         placeholder={t('placeholder')}
         className="max-h-[calc(8lh+1.5rem+2px)]"
-        value={draft}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={onChange}
         onKeyDown={(event) => {
           if (!isSaveShortcut(event)) return;
           event.preventDefault();
           onSend();
         }}
       />
-      {message && (
+      {shown && (
         <p id={errorId} role="alert" className="text-error-text text-sm">
-          {message}
+          {problemText(shown)}
         </p>
       )}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">

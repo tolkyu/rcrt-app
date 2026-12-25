@@ -92,6 +92,10 @@ export const queryKeys = {
   ],
   comments: (applicationId: string) =>
     ['comments', applicationId.toLowerCase()] as const,
+  mentionableAll: (applicationId: string) =>
+    ['mentionable', applicationId.toLowerCase()] as const,
+  mentionable: (applicationId: string, query: string) =>
+    ['mentionable', applicationId.toLowerCase(), query] as const,
   candidatesAll: () => ['candidates'] as const,
   candidates: (filters: CandidateListFilters) =>
     ['candidates', 'list', filters] as const,
