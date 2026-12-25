@@ -271,7 +271,7 @@ export function taskArms(
       armSql(scopes, sql`${scopes.screen} and ${application.ownerId} = ${me}`, {
         kind: 'START_SCREENING',
         at: sql`${application.stageEnteredAt}`,
-        where: stageIs('NEW'),
+        where: sql`${stageIs('NEW')} and ${vacancyAdvances}`,
       }),
     );
   }
@@ -287,7 +287,7 @@ export function taskArms(
           meetMissing: sql`(${interview.meetUrl} is null)`,
           joins: sql`left join ${interview} on ${interview.applicationId} = ${application.id}
             and ${interview.kind} = 'SCREENING' and ${interview.status} = 'SCHEDULED'`,
-          where: stageIs('IN_WORK'),
+          where: sql`${stageIs('IN_WORK')} and ${vacancyAdvances}`,
         },
       ),
     );

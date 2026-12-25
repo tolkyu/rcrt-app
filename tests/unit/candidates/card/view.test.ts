@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useShareLink } from '@/components/share/use-share-link';
 import { CandidateCardView } from '@/components/candidates/candidate-card-view';
 import type * as access from '@/components/candidates/use-candidate-card-access';
+import type * as historyFeed from '@/components/history/history-feed';
 import type * as lazyDialog from '@/components/vacancies/lazy-dialog';
 import { toast } from '@/lib/toast';
 import { ApiError } from '@/lib/api-client';
@@ -113,6 +114,17 @@ vi.mock('@/components/vacancies/lazy-dialog', async (load) => {
           return createElement(OpeningProbe, { opening, history });
       }
       return lazyOpening.held ? null : createElement(actual.LazyDialog, props);
+    },
+  };
+});
+
+const historyChunk = vi.hoisted(() => ({ broken: false }));
+vi.mock('@/components/history/history-feed', async (load) => {
+  const actual = await load<typeof historyFeed>();
+  return {
+    HistoryFeed: (props: Parameters<typeof actual.HistoryFeed>[0]) => {
+      if (historyChunk.broken) throw new Error('chunk');
+      return createElement(actual.HistoryFeed, props);
     },
   };
 });
@@ -297,6 +309,7 @@ const NAME = 'Ігор Бондаренко';
 beforeEach(() => {
   lazyOpening.held = false;
   lazyOpening.probe = false;
+  historyChunk.broken = false;
   cards.clear();
   heldCards.length = 0;
   requests.length = 0;
@@ -390,6 +403,16 @@ describe('cancellation text on the full card [PIPE-05]', () => {
 });
 
 describe('candidate card view [CAND-04-2]', () => {
+  it('keeps the card when the lazy history feed fails [PERF-04]', async () => {
+    historyChunk.broken = true;
+    const silent = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mount();
+    await ready(NAME);
+    expect(await screen.findByText(copy.history.error)).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: NAME })).toBeTruthy();
+    silent.mockRestore();
+  });
+
   it('offers «Редагувати» only with canEdit and follows a refetch [D159]', async () => {
     const card = (canEdit: boolean) =>
       ok({ ...buildCard(ID, NAME, twoApps), canEdit });
