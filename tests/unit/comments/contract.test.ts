@@ -1,3 +1,7 @@
+import {
+  openCommentCursor,
+  sealCommentCursor,
+} from '../../../server/security/candidate-cursor';
 import { describe, expect, it } from 'vitest';
 import { COMMENT_BODY_MAX, PRIVATE_NOTE_BODY_MAX } from '@/lib/comment-options';
 import { AUDIT_ACTION_GROUPS } from '@/lib/audit-constants';
@@ -99,5 +103,21 @@ describe('comment and private note contract [CAND-04, CAND-07, ADR-027]', () => 
         }),
       ).rejects.toThrow('candidateId is required');
     }
+  });
+});
+
+describe('comment cursor [CAND-04, ADR-027 §9]', () => {
+  const secret = 'unit-comment-cursor-secret-0123456789';
+  const position = {
+    createdAt: new Date('2026-11-16T08:00:00.123Z'),
+    id: '7b9c6f0e-3d1a-4c55-9a43-2d0f1f6a9b21',
+  };
+  const other = '11111111-1111-4111-8111-111111111111';
+
+  it('round-trips only for the application it was sealed for', () => {
+    const token = sealCommentCursor(position, position.id, secret);
+    expect(openCommentCursor(token, position.id, secret)).toEqual(position);
+    expect(openCommentCursor(token, other, secret)).toBeNull();
+    expect(openCommentCursor(`${token}x`, position.id, secret)).toBeNull();
   });
 });

@@ -163,13 +163,14 @@ Parallel: K1 → K0 → (K2, N1) → (K3, H1) → (V1, V3) → V2 → T1 → Q1.
 
 ## 11. Deviations from the stories
 
-| Story                                             | This ADR                                                         |
-| ------------------------------------------------- | ---------------------------------------------------------------- |
-| «Closed application shows all comments»           | Not for a cut viewer (D235)                                      |
-| D228 «old text is not shown»                      | One exception: a cut viewer sees the text as it was at the close |
-| «Comments of a closed application» for every Lead | A Team Lead keeps comments of a passed probation                 |
-| Mention list: all matching readers                | At most 10, narrowed by typing                                   |
-| Slice plan: K1 → K2                               | A contract slice K0 keeps shared files in one place              |
+| Story                                             | This ADR                                                          |
+| ------------------------------------------------- | ----------------------------------------------------------------- |
+| «Closed application shows all comments»           | Not for a cut viewer (D235)                                       |
+| D228 «old text is not shown»                      | One exception: a cut viewer sees the text as it was at the close  |
+| «Comments of a closed application» for every Lead | A Team Lead keeps comments of a passed probation                  |
+| Mention list: all matching readers                | At most 10, narrowed by typing                                    |
+| Every edit makes a revision (§3)                  | A save with unchanged text writes nothing: no «змінено», no event |
+| Slice plan: K1 → K2                               | A contract slice K0 keeps shared files in one place               |
 
 ## 12. Risks
 
