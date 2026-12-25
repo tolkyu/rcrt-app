@@ -52,7 +52,10 @@ import { consumeCandidateWriteLimit } from './candidate-write';
 import { lockAuthors } from './lock-authors';
 
 export type PolygraphOperation =
-  'polygraph.assign' | 'polygraph.schedule' | 'polygraph.no_show';
+  | 'polygraph.assign'
+  | 'polygraph.schedule'
+  | 'polygraph.no_show'
+  | 'polygraph.result';
 
 export interface PolygraphStep {
   readonly tx: DbExecutor;
@@ -71,6 +74,7 @@ type PolygraphEventType = Extract<
   | 'polygraph.scheduled'
   | 'polygraph.rescheduled'
   | 'polygraph.no_show'
+  | 'polygraph.result_recorded'
 >;
 
 export type PolygraphWritten = {
@@ -78,6 +82,7 @@ export type PolygraphWritten = {
     readonly type: T;
     readonly payload: EventDraft<T>['payload'];
     readonly fields: readonly string[];
+    readonly revisionNo?: number;
   };
 }[PolygraphEventType];
 
@@ -93,8 +98,11 @@ function refuse(code: PolygraphRefusal): never {
       throw new ValidationError([
         { path: 'body.scheduledAt', code: 'nothing_changed' },
       ]);
-    case 'INPUT_REQUIRED':
     case 'FILE_REQUIRED':
+      throw new ValidationError([
+        { path: 'body.fileId', code: 'FILE_REQUIRED' },
+      ]);
+    case 'INPUT_REQUIRED':
       throw new Error(`Schema let through ${code}`);
     default:
       throw new ConflictError(code);
@@ -222,7 +230,11 @@ export async function writePolygraph(
       entityType: 'polygraph',
       entityId: attempt.id,
       candidateId: locked.candidateId,
-      details: { attemptNo: attempt.attemptNo, fields: [...written.fields] },
+      details: {
+        attemptNo: attempt.attemptNo,
+        ...(written.revisionNo ? { revisionNo: written.revisionNo } : {}),
+        fields: [...written.fields],
+      },
     });
     await emitChange(tx, at, {
       entityType: 'application',
