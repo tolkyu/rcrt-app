@@ -27,6 +27,7 @@ import { CloneHeaderAction } from './clone-header-action';
 import { DraftHeaderActions } from './draft-header-actions';
 import { formatVacancyMoney } from './money';
 import { PriorityOverrideSlot } from './priority-override-slot';
+import { RoutingGroupSlot } from './routing-group-slot';
 import { isUrgentHighlighted } from '@/lib/vacancy-urgency';
 import { StatusBanner, useStatusNote } from './status-banner';
 import { StatusHeaderActions } from './status-header-actions';
@@ -294,6 +295,12 @@ function VacancyOverviewContent({
               onLost={onClaimLost}
             />
           </section>
+          {!preview &&
+            vacancy.canReadRoutingGroup &&
+            vacancy.position &&
+            (vacancy.status === 'OPEN' || vacancy.status === 'ON_HOLD') && (
+              <RoutingGroupSlot key={vacancy.id} vacancyId={vacancy.id} />
+            )}
         </div>
         <section
           aria-labelledby={`vacancy-terms-${preview ? 'preview' : 'detail'}`}
