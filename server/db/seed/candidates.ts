@@ -14,6 +14,7 @@ import { toolErrorSummary } from '../tool-error';
 import { seedDemoComments } from './comments';
 import { DEMO_VERTICALS, demoId, kyiv } from './index';
 import { pipelineSeed } from './pipeline';
+import { seedOpenAttempts } from './polygraph';
 import { demoVacancyId } from './vacancies';
 
 export type Stage = (typeof schema.applicationStages)[number];
@@ -1020,6 +1021,7 @@ export async function seedDemoCandidates(
         }
       }
       await recountStageCounts(tx);
+      await seedOpenAttempts(tx);
       await seedDemoComments(tx, {
         user: need,
         candidate: demoCandidateId,

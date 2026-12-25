@@ -22,6 +22,7 @@ import { demoId } from './index';
 import { seedPerfComments } from './perf-comments';
 import { interviewFollowUps } from './perf-interviews';
 import { pipelineSeed } from './pipeline';
+import { seedOpenAttempts } from './polygraph';
 
 type Insert<T extends { $inferInsert: unknown }> = T['$inferInsert'];
 
@@ -456,6 +457,7 @@ export async function seedPerf(
         }
       }
       await recountStageCounts(tx);
+      await seedOpenAttempts(tx);
       await seedPerfComments(
         tx,
         Array.from({ length: PERF.verticals }, (_, v) => perfVerticalId(v)),
@@ -464,7 +466,7 @@ export async function seedPerf(
     await client`vacuum (analyze) app.vertical, app.app_user, app.user_role, app.position, app.vacancy,
       app.vacancy_recruiter, app.candidate, app.application, app.interview, app.reschedule_request,
       app.candidate_vertical_transfer, app.entity_event, app.comment,
-      app.comment_revision, app.comment_mention, app.private_note`;
+      app.comment_revision, app.comment_mention, app.private_note, app.polygraph`;
   } finally {
     await client.end();
   }
