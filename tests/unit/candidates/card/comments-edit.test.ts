@@ -1,4 +1,10 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { queryKeys } from '@/lib/query-keys';
 import {
@@ -341,6 +347,102 @@ describe('editing a comment [STORY-CAND-04-5]', () => {
   });
 });
 
+describe('editing beside other work [CAND-04]', () => {
+  it('offers no delete for the comment in the editor and keeps the draft when another goes', async () => {
+    serve([own(2), own(1)]);
+    api.onWrite = () => {
+      list = [marker(2), own(1)];
+      return Response.json(marker(2));
+    };
+    mount();
+    await choose(1, copy.edit);
+    await change(1, 'Незбережене');
+    expect(
+      within(row(1)).queryByRole('button', { name: copy.menu }),
+    ).toBeNull();
+    await choose(2, copy.delete);
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: copy.delete,
+      }),
+    );
+    await waitFor(() => expect(row(2).textContent).toContain(copy.deleted));
+    expect((await editor(1)).value).toBe('Незбережене');
+  });
+
+  it('keeps the composer draft and the edit draft apart', async () => {
+    serve([own(1)]);
+    api.onWrite = (write) => {
+      if (write.method === 'PATCH') {
+        list = [own(1, { body: 'Правка', version: 2 })];
+        return Response.json(list[0]);
+      }
+      return problem(500, 'INTERNAL');
+    };
+    mount();
+    await choose(1, copy.edit);
+    await change(1, 'Правка');
+    await typeAt('Чернетка');
+    save(1);
+    await waitFor(() => expect(row(1).getAttribute('aria-busy')).toBeNull());
+    expect((await field()).value).toBe('Чернетка');
+    expect(patches()[0]!.body.body).toBe('Правка');
+    await choose(1, copy.edit);
+    await change(1, 'Ще правка');
+    fireEvent.click(screen.getByRole('button', { name: copy.send }));
+    expect(await screen.findByText(copy.saveError)).toBeTruthy();
+    expect((await editor(1)).value).toBe('Ще правка');
+  });
+
+  it('keeps a mention of a person without access next to a new one', async () => {
+    const before = own(1, {
+      body: '@Василь Мороз глянь',
+      mentions: [VASYL],
+    });
+    api.onGet = (url) =>
+      url.pathname.endsWith('/mentionable')
+        ? Response.json({
+            items: [
+              { userId: uid(902), fullName: 'Олена Мельник', role: 'HR' },
+            ],
+          })
+        : page([before]);
+    api.onWrite = () => Response.json(before);
+    mount();
+    await choose(1, copy.edit);
+    const input = await editor(1);
+    await typeAt('@Василь Мороз глянь @', undefined, input);
+    fireEvent.click(await screen.findByRole('option'));
+    save(1);
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    expect(patches()[0]!.body.mentionIds).toEqual([VASYL.userId, uid(902)]);
+  });
+
+  it('does not insert an eleventh person in an edit', async () => {
+    const mentions = Array.from({ length: 10 }, (_, index) => ({
+      userId: uid(100 + index),
+      fullName: `Людина ${String.fromCharCode(1040 + index)}`,
+    }));
+    const body = mentions.map((item) => `@${item.fullName}`).join(' ');
+    const before = own(1, { body, mentions });
+    api.onGet = (url) =>
+      url.pathname.endsWith('/mentionable')
+        ? Response.json({
+            items: [{ userId: uid(200), fullName: 'Зайва', role: 'HR' }],
+          })
+        : page([before]);
+    mount();
+    await choose(1, copy.edit);
+    const input = await editor(1);
+    await typeAt(`${body} @`, undefined, input);
+    fireEvent.click(await screen.findByRole('option'));
+    expect(input.value).toBe(`${body} @`);
+    expect(within(row(1)).getByRole('alert').textContent).toBe(
+      copy.mentionLimit.replace('{max}', '10'),
+    );
+  });
+});
+
 const openDelete = async (n: number) => {
   await choose(n, copy.delete);
   return screen.findByRole('alertdialog', { name: copy.deleteTitle });
@@ -369,6 +471,20 @@ describe('deleting a comment [STORY-CAND-04-5]', () => {
     expect(api.invalidated).toContainEqual(
       queryKeys.candidateHistoryAll(CANDIDATE),
     );
+  });
+
+  it('sends one delete for two presses before the next render', async () => {
+    serve([own(1)]);
+    api.onWrite = () => new Promise<Response>(() => undefined);
+    mount();
+    const dialog = await openDelete(1);
+    const button = within(dialog).getByRole('button', { name: copy.delete });
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await waitFor(() => expect(removals().length).toBeGreaterThan(0));
+    expect(removals()).toHaveLength(1);
   });
 
   it('returns focus to the menu after cancel', async () => {

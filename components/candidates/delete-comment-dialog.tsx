@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
+import { useRef } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ApiError } from '@/lib/api-client';
 import {
@@ -39,9 +40,13 @@ export default function DeleteCommentDialog({
     });
     onDeleted();
   };
+  const sending = useRef(false);
   const remove = useMutation({
     networkMode: 'always',
     mutationFn: () => deleteCommentRequest(comment.id, comment.version ?? 0),
+    onSettled: () => {
+      sending.current = false;
+    },
     onSuccess: (deleted) => {
       client.setQueryData<CommentsData>(
         queryKey,
@@ -83,7 +88,9 @@ export default function DeleteCommentDialog({
         remove.isError ? t(conflict ? 'conflict' : 'deleteFailed') : undefined
       }
       onConfirm={() => {
-        if (!remove.isPending) remove.mutate();
+        if (sending.current) return;
+        sending.current = true;
+        remove.mutate();
       }}
       onCloseAutoFocus={onCloseAutoFocus}
     />

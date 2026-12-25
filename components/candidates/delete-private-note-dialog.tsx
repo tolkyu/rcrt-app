@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
+import { useRef } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ApiError } from '@/lib/api-client';
 import {
@@ -35,9 +36,13 @@ export default function DeletePrivateNoteDialog({
     void client.invalidateQueries({ queryKey: options.queryKey });
     onDeleted();
   };
+  const sending = useRef(false);
   const remove = useMutation({
     networkMode: 'always',
     mutationFn: () => deletePrivateNote(note.id, note.version),
+    onSettled: () => {
+      sending.current = false;
+    },
     onSuccess: drop,
     onError: async (error) => {
       if (!(error instanceof ApiError) || error.code !== 'STALE_STATE') return;
@@ -68,7 +73,9 @@ export default function DeletePrivateNoteDialog({
         remove.isError ? t(conflict ? 'conflict' : 'deleteFailed') : undefined
       }
       onConfirm={() => {
-        if (!remove.isPending) remove.mutate();
+        if (sending.current) return;
+        sending.current = true;
+        remove.mutate();
       }}
       onCloseAutoFocus={onCloseAutoFocus}
     />

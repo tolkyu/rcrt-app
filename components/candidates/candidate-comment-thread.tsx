@@ -364,11 +364,7 @@ export function CommentThread({
             applicationId={applicationId}
             comment={deleting}
             onClose={() => setDeleting(null)}
-            onDeleted={() => {
-              setDeleting(null);
-              if (draft?.comment.id === deleting.id)
-                editor.close(applicationId);
-            }}
+            onDeleted={() => setDeleting(null)}
             onLost={() => {
               setDeleting(null);
               recheck();
