@@ -80,6 +80,7 @@ const vacancy: VacancyDetail = {
   statusActions: [],
   canDelete: false,
   canProposeFromPool: false,
+  canReadRoutingGroup: false,
   needsMfa: false,
 };
 const noop = () => {};

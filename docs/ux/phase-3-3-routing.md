@@ -258,17 +258,18 @@ SUGGEST                                      PICK (PICK_HEAD: without the senten
    Тімлід неактивний
 ```
 
-| Item          | Spec                                                                                                                                  |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Where         | Left column of `vacancy-overview`, under «Команда». Not in the preview drawer                                                         |
-| When          | `canReadRoutingGroup`, vacancy has a position, status `OPEN` or `ON_HOLD`. Otherwise not rendered, no request                         |
-| Chunk         | New `vacancies/routing-group-panel.tsx`, lazy, own query (`vacancyRoutingGroup(id)`, under the keys that `vacancy-refresh` reloads)   |
-| Markup        | `<h2>` + `<ol>`; the same stacked rows on desktop and phone. No table, no drag, no actions                                            |
-| Row           | number; title link only if the user can open it; Team Lead; `Badge`; hint; skip reason (`text-warning-text`, `TriangleAlert`)         |
-| Priority hint | «Задано для цієї вакансії» or «Загальний пріоритет тімліда у вертикалі»; none when «Пріоритет не задано». Visible text on every width |
-| Skip reasons  | «Заповнена» · «Вакансія від рекрутера» · «Тімлід неактивний»                                                                          |
-| Switch off    | muted note under the heading: «Автоматичний розподіл у цій вертикалі вимкнено. Наступного тімліда обирає рекрутер.»                   |
-| Keyboard      | only the links are focusable                                                                                                          |
+| Item          | Spec                                                                                                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Where         | Left column of `vacancy-overview`, under «Команда». Not in the preview drawer                                                                                                        |
+| When          | `canReadRoutingGroup`, vacancy has a position, status `OPEN` or `ON_HOLD`. Otherwise not rendered, no request                                                                        |
+| Chunk         | `vacancies/routing-group-panel.tsx`, in the server HTML with prefetched data (no layout shift), own query (`vacancyRoutingGroup(id)`, under the keys that `vacancy-refresh` reloads) |
+| Markup        | `<h2>` + `<ol>`; the same stacked rows on desktop and phone. No table, no drag, no actions                                                                                           |
+| Row           | number; title link only if the user can open it (never on the present row); Team Lead; `Badge`; hint; skip reason (`text-warning-text`, `TriangleAlert`)                             |
+| Present row   | «Ця вакансія» only while this vacancy is `OPEN`; an `ON_HOLD` card shows the other open vacancies                                                                                    |
+| Priority hint | «Задано для цієї вакансії» or «Загальний пріоритет тімліда у вертикалі»; none when «Пріоритет не задано». Visible text on every width                                                |
+| Skip reasons  | «Заповнена» · «Вакансія від рекрутера» · «Тімлід неактивний»                                                                                                                         |
+| Switch off    | muted note under the heading: «Автоматичний розподіл у цій вертикалі вимкнено. Наступного тімліда обирає рекрутер.»                                                                  |
+| Keyboard      | only the links are focusable                                                                                                                                                         |
 
 | State       | Content                                                       |
 | ----------- | ------------------------------------------------------------- |

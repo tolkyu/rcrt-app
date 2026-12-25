@@ -1,17 +1,23 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   addToVacancyRequest,
   classifyAddFailure,
   type AddFailure,
 } from '@/lib/application-add';
 import { queryKeys } from '@/lib/query-keys';
+import {
+  mergeWarnings,
+  warningsOfError,
+  type PendingWarnings,
+} from '@/lib/routing-warning-errors';
 import { toast } from '@/lib/toast';
 import { useSubmissionLock } from './use-submission-lock';
 
-export type AddResult = 'added' | 'refresh' | 'closed' | 'owner' | 'stay';
+export type AddResult =
+  'added' | 'refresh' | 'closed' | 'owner' | 'warning' | 'stay';
 
 const REFRESH: readonly AddFailure[] = [
   'inGroup',
@@ -22,7 +28,9 @@ const CLOSED: readonly AddFailure[] = ['notOpen', 'forbidden', 'gone'];
 
 export interface AddApplicationTexts {
   readonly added: string;
-  readonly failure: (failure: Exclude<AddFailure, 'ownerRequired'>) => string;
+  readonly failure: (
+    failure: Exclude<AddFailure, 'ownerRequired' | 'warning'>,
+  ) => string;
 }
 
 export interface AddTarget {
@@ -44,6 +52,10 @@ export function useAddApplication({
   const keys = useRef(new Map<string, string>());
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<AddTarget | null>(null);
+  const [warning, setWarning] = useState<
+    (PendingWarnings & { target: AddTarget }) | null
+  >(null);
+  const clearWarning = useCallback(() => setWarning(null), []);
 
   const add = async (
     target: AddTarget,
@@ -51,7 +63,13 @@ export function useAddApplication({
   ): Promise<AddResult | null> => {
     if (!tryLock()) return null;
     setPending(target);
-    const slot = `${target.vacancyId}:${target.candidateId}:${target.ownerId ?? ''}`;
+    const known =
+      warning?.target.vacancyId === target.vacancyId &&
+      warning.target.candidateId === target.candidateId
+        ? warning
+        : null;
+    if (!known) setWarning(null);
+    const slot = `${target.vacancyId}:${target.candidateId}:${target.ownerId ?? ''}:${known?.codes.join() ?? ''}`;
     const key = keys.current.get(slot) ?? crypto.randomUUID();
     keys.current.set(slot, key);
     try {
@@ -60,6 +78,7 @@ export function useAddApplication({
         target.candidateId,
         key,
         target.ownerId,
+        known?.codes,
       );
       keys.current.delete(slot);
       if (mountedRef.current)
@@ -70,6 +89,11 @@ export function useAddApplication({
       const failure = classifyAddFailure(error);
       if (failure !== 'network') keys.current.delete(slot);
       if (failure === 'ownerRequired') return 'owner';
+      if (failure === 'warning') {
+        const next = warningsOfError(error);
+        if (next) setWarning({ ...mergeWarnings(known, next), target });
+        return 'warning';
+      }
       if (mountedRef.current)
         toast.error(texts.failure(failure), { id: toastId });
       if (failure === 'ownerNotEligible') {
@@ -89,5 +113,5 @@ export function useAddApplication({
     }
   };
 
-  return { pending, add };
+  return { pending, warning, clearWarning, add };
 }

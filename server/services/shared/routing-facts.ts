@@ -59,11 +59,12 @@ export async function warningsFor(
 export async function assertWarningsAcknowledged(
   ...args: Parameters<typeof warningsFor>
 ) {
-  const [warning] = await warningsFor(...args);
-  if (!warning) return;
-  throw new ConflictError(
-    warning.code,
-    [],
-    'rejectedOn' in warning ? { rejectedOn: warning.rejectedOn } : {},
-  );
+  const warnings = await warningsFor(...args);
+  const [first] = warnings;
+  if (!first) return;
+  const rejected = warnings.find((warning) => 'rejectedOn' in warning);
+  throw new ConflictError(first.code, [], {
+    pending: warnings.map((warning) => warning.code).join(','),
+    ...(rejected ? { rejectedOn: rejected.rejectedOn } : {}),
+  });
 }

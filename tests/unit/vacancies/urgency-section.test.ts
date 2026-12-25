@@ -57,6 +57,7 @@ const detail = (overrides: Partial<VacancyDetail> = {}): VacancyDetail => ({
   statusActions: [],
   canDelete: false,
   canProposeFromPool: false,
+  canReadRoutingGroup: false,
   needsMfa: false,
   ...overrides,
 });

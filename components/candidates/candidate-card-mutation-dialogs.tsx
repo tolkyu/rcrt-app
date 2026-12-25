@@ -15,12 +15,24 @@ const AddToVacancyDialog = lazy(
   () => import('@/components/applications/add-to-vacancy-dialog'),
 );
 
+const SubmitPositionDialog = lazy(
+  () => import('@/components/applications/submit-position-dialog'),
+);
+
 type MutationDialogProps = { root: RefObject<HTMLDivElement | null> } & (
   | {
       kind: 'add';
       dialog: Omit<
         ComponentProps<typeof AddToVacancyDialog>,
         'onCloseAutoFocus' | 'onAdded'
+      >;
+    }
+  | {
+      kind: 'position';
+      takeCompleted: () => boolean;
+      dialog: Omit<
+        ComponentProps<typeof SubmitPositionDialog>,
+        'onCloseAutoFocus'
       >;
     }
   | {
@@ -58,10 +70,20 @@ export default function CandidateCardMutationDialogs(
   props: MutationDialogProps,
 ) {
   const t = useTranslations(
-    props.kind === 'add' ? 'applications.add' : `candidates.${props.kind}`,
+    props.kind === 'add'
+      ? 'applications.add'
+      : props.kind === 'position'
+        ? 'applications.pipeline.error'
+        : `candidates.${props.kind}`,
   );
   const onCloseAutoFocus = (event: Event) => {
     event.preventDefault();
+    if (props.kind === 'position' && props.takeCompleted()) {
+      props.root.current
+        ?.querySelector<HTMLElement>('[data-pipeline-status]')
+        ?.focus();
+      return;
+    }
     focusCardAction(
       props.root.current,
       props.kind === 'former' ? props.flagOpener.current : props.kind,
@@ -74,6 +96,14 @@ export default function CandidateCardMutationDialogs(
         <AddToVacancyDialog
           {...props.dialog}
           onAdded={props.dialog.onClose}
+          onCloseAutoFocus={onCloseAutoFocus}
+        />
+      );
+      break;
+    case 'position':
+      dialog = (
+        <SubmitPositionDialog
+          {...props.dialog}
           onCloseAutoFocus={onCloseAutoFocus}
         />
       );

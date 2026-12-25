@@ -22,9 +22,10 @@ const event = (
 
 describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
   const keysOf = (...events: ChangeEvent[]) =>
-    invalidationFilters(events).map(({ queryKey, predicate }) =>
-      predicate ? [...queryKey!, 'candidate-lists'] : queryKey,
-    );
+    invalidationFilters(events).map(({ queryKey, predicate }) => {
+      if (!queryKey) return ['routing-groups'];
+      return predicate ? [...queryKey, 'candidate-lists'] : queryKey;
+    });
   const card = [['candidate', ID]];
   const candidate = [
     ['candidate', ID],
@@ -35,7 +36,7 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
     ['calendar'],
     ['vacancy', 'candidate-lists'],
   ];
-  const own = [['vacancy', ID], ['vacancies']];
+  const own = [['vacancy', ID], ['vacancies'], ['routing-groups']];
   const counted = [...own, ['dashboard', 'kpi'], ['global-search']];
   const opened = [...counted, ['positions']];
   const vacancy = [
@@ -123,6 +124,20 @@ describe('change feed key mapping [ADR-007, ADR-024 §12]', () => {
       client.getQueryState(key)?.isInvalidated;
     expect(lists.map(stale)).toEqual([true, true, true, true]);
     expect(rest.map(stale)).toEqual([false, false, false]);
+  });
+
+  it('refetches the routing group of one vacancy when another one changes', async () => {
+    const client = new QueryClient();
+    client.setQueryData(queryKeys.vacancyRoutingGroup(ID), {});
+    client.setQueryData(queryKeys.vacancy(ID), {});
+    for (const filter of invalidationFilters([
+      event('vacancy', OTHER, 'updated'),
+    ]))
+      await client.invalidateQueries(filter);
+    const stale = (key: readonly unknown[]) =>
+      client.getQueryState(key)?.isInvalidated;
+    expect(stale(queryKeys.vacancyRoutingGroup(ID))).toBe(true);
+    expect(stale(queryKeys.vacancy(ID))).toBe(false);
   });
 
   it('lowercases ids the same way the shared key factory does', () => {

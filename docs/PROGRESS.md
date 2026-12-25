@@ -5,6 +5,12 @@
 - CAND-04, CAND-07, D225-D237: closed-application read scopes, comment and note contracts, and six audit actions. The event-access check now accounts for the scope predicate and seed writer. OpenAPI regenerated with the 57-action filter limit; Postman regenerated without a diff.
 - The focused event-access suite passed 52 tests. The prior K0 run passed 57 comment integration tests. K2/K3 still need to wire the scopes into live readers and enforce recipient and mention limits.
 
+## Part 3.3 R11 · Submit to a position — 2026-12-25
+
+- [PR 130](https://github.com/tolkyu/rcrt-app/pull/130) adds «Подати на посаду» to the candidate card (ROUTE-02, ROUTE-06, D216). The recruiter previews the vacancy and Team Lead chosen by the routing group and confirms the applicable warnings. The add-to-vacancy and pool dialogs display the same warnings when relevant. The server work is in [PR 128](https://github.com/tolkyu/rcrt-app/pull/128).
+- D255 labels the stage menu «Дії з кандидатурою». Its mobile loading placeholder reserves 44 px, matching the rendered icon button.
+- Demo with `recruiter1.gambling@demo`. Open a candidate card, choose «Подати на посаду», then choose «Медіабаєр — Facebook» and review the vacancy and Team Lead before submitting. Find captures 362–367 and 373 in [the Phase 3 gallery](../screenshots/phase-3/index.html).
+
 ## Part 3.2 finished - 2026-12-25
 
 | Role              | What the user can do now                                                                                                                                                                                                                             |

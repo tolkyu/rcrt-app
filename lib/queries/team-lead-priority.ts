@@ -2,6 +2,7 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
 import { teamLeadKeys } from '@/lib/queries/team-leads';
 import { retryServerErrors } from '@/lib/queries/vacancy-detail';
+import { routingGroupQueries } from '@/lib/query-keys';
 import type { UpdateTeamLeadPrioritiesInput } from '@/lib/schemas/team-lead-priority';
 
 /** Route-local keys: `lib/query-keys.ts` ships with every route, these only with «Пріоритети тімлідів» (PERF-04). */
@@ -46,6 +47,7 @@ export function invalidateAfterPrioritySave(queryClient: QueryClient) {
     teamLeadKeys.all,
   ])
     void queryClient.invalidateQueries({ queryKey });
+  void queryClient.invalidateQueries(routingGroupQueries);
 }
 
 export const saveTeamLeadPriorities = (

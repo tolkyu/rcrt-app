@@ -15,6 +15,7 @@ import { queryKeys } from '@/lib/query-keys';
 const mocks = vi.hoisted(() => ({
   vacancy: vi.fn<(id: string) => Promise<unknown>>(),
   content: vi.fn<(id: string) => Promise<unknown>>(),
+  routingGroup: vi.fn<(id: string) => Promise<unknown>>(),
   logError: vi.fn(),
 }));
 vi.mock('@/app/(app)/vacancies/_lib/vacancy', () => ({
@@ -22,6 +23,9 @@ vi.mock('@/app/(app)/vacancies/_lib/vacancy', () => ({
 }));
 vi.mock('@/app/(app)/vacancies/_lib/vacancy-content', () => ({
   loadVacancyContent: mocks.content,
+}));
+vi.mock('@/app/(app)/vacancies/_lib/vacancy-routing-group', () => ({
+  loadRoutingGroup: mocks.routingGroup,
 }));
 vi.mock('@/server/observability/logger', () => ({
   logger: { error: mocks.logError },
@@ -77,6 +81,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.vacancy.mockResolvedValue(vacancy);
   mocks.content.mockResolvedValue(content);
+  mocks.routingGroup.mockResolvedValue(undefined);
 });
 
 describe('card layout content seeding [ADR-020]', () => {
@@ -88,6 +93,24 @@ describe('card layout content seeding [ADR-020]', () => {
       [JSON.stringify(queryKeys.vacancy(ID))]: vacancy,
       [JSON.stringify(queryKeys.vacancyContent(ID))]: content,
     });
+  });
+
+  it('seeds the routing group so the panel is in the first HTML', async () => {
+    const group = { autoRouting: true, items: [] };
+    mocks.routingGroup.mockResolvedValue(group);
+    await render();
+    expect(seeded()[JSON.stringify(queryKeys.vacancyRoutingGroup(ID))]).toEqual(
+      group,
+    );
+  });
+
+  it('keeps the card when the routing group read fails', async () => {
+    mocks.routingGroup.mockRejectedValue(new Error('secret@example.com'));
+    expect(await render()).toContain('PAGE');
+    expect(mocks.logError).toHaveBeenCalledExactlyOnceWith(
+      { err: { name: 'Error' } },
+      'vacancy card routing group read failed',
+    );
   });
 
   it('a content 404 makes the whole card a real 404', async () => {
