@@ -1,7 +1,10 @@
-import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import type { DbExecutor } from '../db';
 import {
   appSetting,
+  appUser,
+  application,
   candidate,
   entityEvent,
   entityEventPii,
@@ -44,20 +47,60 @@ export async function lockRoutingVacancies(
     .for('share');
 }
 
-export async function lockRoutingCandidate(
-  db: DbExecutor,
-  candidateId: string,
-) {
-  const [row] = await db
+function routingCandidate(db: DbExecutor, candidateId: string) {
+  return db
     .select({
       verticalId: candidate.verticalId,
       deletedAt: candidate.deletedAt,
       mergedIntoId: candidate.mergedIntoId,
+      sourcerId: candidate.sourcerId,
+      ownerId: candidate.ownerId,
     })
     .from(candidate)
-    .where(eq(candidate.id, candidateId))
-    .for('no key update');
+    .where(eq(candidate.id, candidateId));
+}
+
+export async function findRoutingCandidate(
+  db: DbExecutor,
+  candidateId: string,
+) {
+  const [row] = await routingCandidate(db, candidateId);
   return row ?? null;
+}
+
+export async function lockRoutingCandidate(
+  db: DbExecutor,
+  candidateId: string,
+) {
+  const [row] = await routingCandidate(db, candidateId).for('no key update');
+  return row ?? null;
+}
+
+export const groupTakenSql = sql<boolean>`exists (select 1 from ${application} ag where ag.candidate_id = ${application}.candidate_id and ag.position_id = ${application}.position_id and ag.id <> ${application}.id and ag.deleted_at is null and (${inArray(sql`ag.stage`, [...ACTIVE_APPLICATION_STAGES])} or (ag.created_at, ag.id) > (${application}.created_at, ${application}.id)))`;
+
+export async function isGroupTaken(db: DbExecutor, applicationId: string) {
+  const [row] = await db
+    .select({ taken: groupTakenSql })
+    .from(application)
+    .where(eq(application.id, applicationId));
+  return row?.taken ?? true;
+}
+
+export async function listVacancyLabels(
+  db: DbExecutor,
+  vacancyIds: readonly string[],
+) {
+  if (vacancyIds.length === 0) return [];
+  return db
+    .select({
+      id: vacancy.id,
+      publicNo: vacancy.publicNo,
+      title: vacancy.title,
+      teamLeadName: appUser.fullName,
+    })
+    .from(vacancy)
+    .leftJoin(appUser, eq(appUser.id, vacancy.teamLeadId))
+    .where(inArray(vacancy.id, [...vacancyIds]));
 }
 
 export async function findRoutingSettings(db: DbExecutor, verticalId: string) {

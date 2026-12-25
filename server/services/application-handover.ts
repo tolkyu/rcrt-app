@@ -42,9 +42,11 @@ export const systemContextOf = (
   mutationId: ctx.mutationId,
 });
 
-type HandoverRefs = NonNullable<Awaited<ReturnType<typeof findHandoverRefs>>>;
+export type HandoverRefs = NonNullable<
+  Awaited<ReturnType<typeof findHandoverRefs>>
+>;
 
-async function peekParties(tx: DbExecutor, refs: HandoverRefs) {
+export async function peekParties(tx: DbExecutor, refs: HandoverRefs) {
   const group = refs.positionId
     ? { positionId: refs.positionId, verticalId: refs.verticalId }
     : null;
@@ -52,7 +54,7 @@ async function peekParties(tx: DbExecutor, refs: HandoverRefs) {
   return { group, userIds: [refs.ownerId, ...teamLeadIds] };
 }
 
-async function lockHandoverTargets(
+export async function lockHandoverTargets(
   tx: DbExecutor,
   refs: HandoverRefs,
   group: Awaited<ReturnType<typeof peekParties>>['group'],
@@ -62,6 +64,32 @@ async function lockHandoverTargets(
   const vacancies = await lockRoutingVacancies(tx, refs.vacancyId, group);
   if (!vacancies.some(({ id }) => id === refs.vacancyId)) return null;
   return { candidate, vacancies };
+}
+
+export function assertLockedRefs(
+  row: HandoverRow,
+  locked: {
+    readonly refs: HandoverRefs;
+    readonly userIds: readonly string[];
+    readonly targets: NonNullable<
+      Awaited<ReturnType<typeof lockHandoverTargets>>
+    >;
+  },
+) {
+  const { refs, userIds, targets } = locked;
+  if (
+    row.candidateId !== refs.candidateId ||
+    row.vacancyId !== refs.vacancyId ||
+    row.positionId !== refs.positionId ||
+    row.ownerId !== refs.ownerId ||
+    targets.vacancies.some(
+      ({ id, teamLeadId }) =>
+        id !== row.vacancyId &&
+        teamLeadId !== null &&
+        !userIds.includes(teamLeadId),
+    )
+  )
+    throw new ConflictError('STALE_STATE');
 }
 
 async function completeHandover(
@@ -89,20 +117,8 @@ async function completeHandover(
     row.handoverDueAt.getTime() > now.getTime()
   )
     return false;
-  const { refs, userIds, parties, targets } = locked;
-  if (
-    row.candidateId !== refs.candidateId ||
-    row.vacancyId !== refs.vacancyId ||
-    row.positionId !== refs.positionId ||
-    row.ownerId !== refs.ownerId ||
-    targets.vacancies.some(
-      ({ id, teamLeadId }) =>
-        id !== row.vacancyId &&
-        teamLeadId !== null &&
-        !userIds.includes(teamLeadId),
-    )
-  )
-    throw new ConflictError('STALE_STATE');
+  const { parties, targets } = locked;
+  assertLockedRefs(row, locked);
   const plan = await planRouting(
     tx,
     row,

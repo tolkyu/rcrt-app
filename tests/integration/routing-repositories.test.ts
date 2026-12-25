@@ -103,6 +103,7 @@ describe('routing group repository [ROUTE-01, ROUTE-07]', () => {
         headcount: 3,
         committedCount: 3,
         createdAt: expect.any(Date),
+        openedAt: expect.any(Date),
       });
       expect(row(held)).toMatchObject({
         status: 'ON_HOLD',

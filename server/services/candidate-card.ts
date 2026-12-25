@@ -62,7 +62,7 @@ const chainSchema = candidateCardApplicationSchema.shape.chain.unwrap();
 function presentRouting(app: CardApplicationRow) {
   return {
     ...(app.chain ? { chain: chainSchema.parse(JSON.parse(app.chain)) } : {}),
-    ...(app.routed && app.canRoute ? { passedOn: true as const } : {}),
+    ...(app.routed && app.can.route ? { passedOn: true as const } : {}),
   };
 }
 

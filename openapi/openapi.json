@@ -117,6 +117,11 @@
             "type": "boolean",
             "description": "The caller manages the interviews of this application: Admin, Head Recruiter of the vertical or the owning Recruiter. Never a sourcer only, Team Lead or HR."
           },
+          "offer": {
+            "type": "string",
+            "enum": ["SUGGEST", "PICK", "PICK_HEAD"],
+            "description": "Open offer to pass this rejected candidate to the next Team Lead. Present only for a caller who may act on it (`PICK_HEAD`: Admin and Head Recruiter) while the group is free."
+          },
           "stage": {
             "type": "string",
             "enum": [
@@ -1307,6 +1312,11 @@
           "canManageInterview": {
             "type": "boolean",
             "description": "The caller manages the interviews of this application: Admin, Head Recruiter of the vertical or the owning Recruiter. Never a sourcer only, Team Lead or HR."
+          },
+          "offer": {
+            "type": "string",
+            "enum": ["SUGGEST", "PICK", "PICK_HEAD"],
+            "description": "Open offer to pass this rejected candidate to the next Team Lead. Present only for a caller who may act on it (`PICK_HEAD`: Admin and Head Recruiter) while the group is free."
           },
           "stage": {
             "type": "string",
@@ -8641,6 +8651,191 @@
         }
       }
     },
+    "/applications/{applicationId}/route-next": {
+      "post": {
+        "operationId": "routeToNextTeamLead",
+        "summary": "«Передати»: pass a rejected candidate to the chosen next Team Lead (ROUTE-08, ROUTE-09). Creates the successor application at `SUBMITTED_TO_TL` with the copied screening data and returns it. Same access as `listRoutingOptions`. 409 `ALREADY_PASSED_ON`, `ROUTING_OFFER_UNAVAILABLE`, `VACANCY_NOT_ELIGIBLE` (not in the group or skipped, also for a Team Lead who rejected the candidate less than 180 days ago), `STALE_STATE`, `ACTIVE_APPLICATION_IN_GROUP`, `IDEMPOTENCY_KEY_REUSED`; 400 `OWNER_NOT_ELIGIBLE` or an `ownerId` that is not expected; 429 `RATE_LIMITED`. An idempotent replay answers 200 with the stored successor",
+        "tags": ["Applications"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  "vacancyId": { "type": "string", "format": "uuid" },
+                  "ownerId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "New responsible recruiter. Only when the offer needs one: the owner is no longer eligible and neither the sourcer nor the candidate owner is"
+                  }
+                },
+                "required": ["expectedVersion", "vacancyId"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/applications/{applicationId}": {
       "get": {
         "operationId": "getApplication",
@@ -8681,6 +8876,148 @@
           },
           "404": {
             "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{applicationId}/routing-options": {
+      "get": {
+        "operationId": "listRoutingOptions",
+        "summary": "Open offer to pass a rejected candidate to the next Team Lead (ROUTE-08, ROUTE-09, D215, D217, D219): the offer kind and the published vacancies of the group in routing order, each with the reason it is skipped. For Admin, Head Recruiter of the vertical and the owning Recruiter; a `PICK_HEAD` offer, or one whose owner is no longer an eligible sourcer, only for Head Recruiter and Admin, with the new responsible recruiter in `owner`. 404 for everyone else; 409 `ROUTING_OFFER_UNAVAILABLE` (no open offer, the group is occupied or the candidate is deleted) or `ALREADY_PASSED_ON`",
+        "tags": ["Applications"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "offer": {
+                      "type": "string",
+                      "enum": ["SUGGEST", "PICK", "PICK_HEAD"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "vacancyId": { "type": "string", "format": "uuid" },
+                          "publicNo": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "title": { "type": "string" },
+                          "teamLeadName": { "type": ["string", "null"] },
+                          "priority": { "type": ["integer", "null"] },
+                          "skip": {
+                            "type": ["string", "null"],
+                            "enum": [
+                              "DELETED",
+                              "NOT_OPEN",
+                              "NO_TEAM_LEAD",
+                              "FULL",
+                              "SOURCE_VACANCY",
+                              "REJECTED_RECENTLY",
+                              null
+                            ]
+                          },
+                          "rejectedOn": {
+                            "type": ["string", "null"],
+                            "format": "date",
+                            "description": "Kyiv date of the latest rejection by this Team Lead, only for `REJECTED_RECENTLY`"
+                          }
+                        },
+                        "required": [
+                          "vacancyId",
+                          "publicNo",
+                          "title",
+                          "teamLeadName",
+                          "priority",
+                          "skip",
+                          "rejectedOn"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "owner": {
+                      "type": ["object", "null"],
+                      "properties": {
+                        "defaultOwnerId": {
+                          "type": ["string", "null"],
+                          "format": "uuid"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": { "type": "string", "format": "uuid" },
+                              "fullName": { "type": "string" }
+                            },
+                            "required": ["id", "fullName"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["defaultOwnerId", "items"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["offer", "version", "items", "owner"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

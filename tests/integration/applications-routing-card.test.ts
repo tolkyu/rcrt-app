@@ -6,12 +6,14 @@ import type { UserId } from '../../server/authz/types';
 import type { RequestContext } from '../../server/context/request-context';
 import * as schema from '../../server/db/schema';
 import { listApplicationBoard } from '../../server/services/application-board';
+import { moveApplicationBack } from '../../server/services/application-move-back';
 import { getApplication } from '../../server/services/application-read';
 import {
   getCandidateCard,
   getCandidateHistory,
 } from '../../server/services/candidate-card';
 import { listMyTasks } from '../../server/services/tasks';
+import { setVacancyTeamLead } from '../../server/services/vacancy-team-lead-set';
 import {
   adminDb,
   closeCommitted,
@@ -216,6 +218,28 @@ describe('chain of a routed application on the card [ROUTE-03, D188, ADR-026 §9
     expect(
       await read(teamLeadContext(world, source.teamLeadId, DUE)),
     ).not.toContain('application.handed_over');
+  });
+
+  it('keeps the name the candidate was passed to after a move back and a new Team Lead', async () => {
+    const { world, target, old, next, chain } = await routedCase();
+    const head = roleContext(world, world.headId, 'HEAD_RECRUITER');
+    await moveApplicationBack(
+      head,
+      next.id,
+      { expectedVersion: next.version, comment: 'Потрібне уточнення' },
+      randomUUID(),
+    );
+    const replacement = await addUser('TEAM_LEAD', world.verticalId);
+    const [vacancy] = await adminDb
+      .select({ version: schema.vacancy.version })
+      .from(schema.vacancy)
+      .where(eq(schema.vacancy.id, target.vacancyId));
+    await setVacancyTeamLead(head, target.vacancyId, {
+      teamLeadId: replacement,
+      expectedVersion: vacancy!.version,
+    });
+    const seen = await card(ownerContext(world, DUE), old.candidateId);
+    expect(seen.get(next.id)).toMatchObject({ stage: 'IN_WORK', chain });
   });
 
   it.each(['HR', 'HEAD_HR'] as const)(

@@ -14,6 +14,7 @@ import {
   vacancy,
 } from '../db/schema';
 import { SCREENING_DATA_EVENT_TYPES } from '../events';
+import { groupTakenSql } from './application-routing';
 import { cardInterviewColumn } from './candidate-card-interview';
 
 export const CARD_APPLICATIONS_MAX = 100;
@@ -38,10 +39,9 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       sourcerId: application.sourcerId,
       canReject: can(scopes.reject),
       canWithdraw: can(scopes.withdraw),
-      canRoute: can(scopes.route),
       chain: sql<
         string | null
-      >`case when ${application.routedFromApplicationId} is not null then (select json_build_object('fromName', pf.full_name, 'toName', pt.full_name)::text from ${application} pa join ${appUser} pf on pf.id = pa.team_lead_id join ${appUser} pt on pt.id = coalesce(${application.teamLeadId}, ${vacancy.teamLeadId}) where pa.id = ${application.routedFromApplicationId}) end`,
+      >`case when ${application.routedFromApplicationId} is not null then (select json_build_object('fromName', pf.full_name, 'toName', pt.full_name)::text from ${application} pa join ${appUser} pf on pf.id = pa.team_lead_id join ${appUser} pt on pt.id = coalesce((select (e.payload->>'toTeamLeadId')::uuid from ${entityEvent} e where e.application_id = ${application.id} and e.type = 'application.routed' order by e.occurred_at desc, e.id desc limit 1), ${application.teamLeadId}, ${vacancy.teamLeadId}) where pa.id = ${application.routedFromApplicationId}) end`,
       stage: application.stage,
       maxStageReached: application.maxStageReached,
       stageEnteredAt: application.stageEnteredAt,
@@ -70,6 +70,9 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
       handoverDueAt: application.handoverDueAt,
       handoverAt: application.handoverAt,
       routed: application.routed,
+      handoverOffer: sql<
+        (typeof application.$inferSelect)['handoverOffer']
+      >`case when ${application.handoverOffer} is not null and ${application.verticalId} = (select c.vertical_id from ${candidate} c where c.id = ${application.candidateId}) and not ${groupTakenSql} then ${application.handoverOffer} end`,
       systemRejection: sql<boolean>`coalesce(not ${rejectionReason.offeredInForm}, false)`,
       vacancyStatus: vacancy.status,
       vacancyTeamLeadId: vacancy.teamLeadId,
@@ -104,6 +107,7 @@ function cardApplicationQuery(db: DbExecutor, scopes: CardApplicationScopes) {
         rescheduleRequest: can(pipeline.rescheduleRequest),
         interviewManage: can(pipeline.interviewManage),
         undoReject: can(pipeline.undoReject),
+        route: can(pipeline.route),
       },
       candidateNoShows: sql<
         number | null

@@ -124,9 +124,9 @@ As the **next Team Lead**, I want to know that the candidate was passed on, so t
 
 As a **Recruiter** (owner), I want the system to offer, not force, the next Team Lead for a candidate I submitted directly or in a vertical without auto-routing.
 
-- Given a direct application was declined, Then after the hand-over the card shows «Запропонувати наступному тімліду: {імʼя} · {вакансія}» with «Передати» (D215).
+- Given a direct application was declined, Then after the hand-over the card shows «Запропонувати наступному тімліду: {імʼя} · {вакансія}» with «Передати» (D215). The suggested vacancy is the first item of the routing options with `skip === null`.
 - Given auto-routing is off, Then «Оберіть наступного тімліда» with the eligible vacancies sorted by priority.
-- Given the owner was unavailable, Then the Head Recruiter or Admin picks the vacancy and the new owner; the owner has no control.
+- Given the owner was unavailable (`PICK_HEAD`), Then the Head Recruiter or Admin picks the vacancy; the owner has no control. A new owner is asked for only when there is no eligible default owner (the previous owner, the sourcer or the candidate owner).
 - When I confirm, Then the successor is created as in ROUTE-03-1 and undo of the rejection is closed.
 - Given the group became occupied or the candidate is deleted, Then the offer disappears. It has no time limit (D217).
 - Given the list is empty when opened, Then «Немає відкритої вакансії з тімлідом на цю посаду.»

@@ -291,6 +291,19 @@ export function readsWholeVacancyApplications(
   );
 }
 
+export function routesForAnyOwner(
+  ctx: AuthContext,
+  verticalId: string,
+): boolean {
+  return (ctx.grants.get('application.route') ?? []).some(
+    ({ scope, verticalIds }) =>
+      scope.kind === 'GLOBAL' ||
+      (scope.kind === 'VERTICAL' &&
+        verticalIds !== 'ALL' &&
+        verticalIds.some((id) => id === verticalId)),
+  );
+}
+
 export type ApplicationWritePermission =
   | 'application.reject.recruiting'
   | 'application.withdraw'
@@ -376,6 +389,7 @@ export interface ApplicationPipelineScopes {
   readonly movePolygraph: SQL;
   readonly rescheduleRequest: SQL;
   readonly interviewManage: SQL;
+  readonly route: SQL;
   readonly undoReject: SQL;
 }
 
@@ -417,6 +431,7 @@ export function applicationPipelineScopes(
       'application.interview.reschedule_request',
     ),
     interviewManage: applicationWriteWhere(ctx, 'application.interview.manage'),
+    route: applicationWriteWhere(ctx, 'application.route'),
   };
 }
 
@@ -432,7 +447,6 @@ export interface CandidateCardScopes {
   readonly merge: SQL;
   readonly reject: SQL;
   readonly withdraw: SQL;
-  readonly route: SQL;
   readonly pipeline: ApplicationPipelineScopes;
   readonly screening: boolean;
   readonly feedback: SQL;
@@ -452,7 +466,6 @@ export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
     merge: candidateMergeWhere(ctx),
     reject: rejectScope(ctx),
     withdraw: applicationWriteWhere(ctx, 'application.withdraw'),
-    route: applicationWriteWhere(ctx, 'application.route'),
     pipeline: applicationPipelineScopes(ctx),
     screening: readsScreening(ctx),
     feedback: interviewFeedbackReadWhere(ctx),
@@ -465,7 +478,6 @@ export type CardApplicationScopes = Pick<
   | 'application'
   | 'reject'
   | 'withdraw'
-  | 'route'
   | 'pipeline'
   | 'screening'
   | 'feedback'
@@ -479,7 +491,6 @@ export function applicationDetailScopes(
     application: applicationReadWhere(ctx),
     reject: rejectScope(ctx),
     withdraw: applicationWriteWhere(ctx, 'application.withdraw'),
-    route: applicationWriteWhere(ctx, 'application.route'),
     pipeline: applicationPipelineScopes(ctx),
     screening: readsScreening(ctx),
     feedback: interviewFeedbackReadWhere(ctx),

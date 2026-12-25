@@ -3677,5 +3677,164 @@
     },
     "status": 403,
     "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listRoutingOptions",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "listRoutingOptions",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listRoutingOptions",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR does not pass candidates on",
+    "as": "hr",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listRoutingOptions",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a Team Lead does not pass candidates on",
+    "as": "tl_vasyl",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listRoutingOptions",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for the Head Recruiter",
+    "as": "head_recruiter_gambling",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "routeToNextTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED",
+    "headers": {
+      "Idempotency-Key": "newman-route-next-0001"
+    },
+    "body": {
+      "expectedVersion": 2,
+      "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781"
+    }
+  },
+  {
+    "operation": "routeToNextTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "Finance has no application access",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND",
+    "headers": {
+      "Idempotency-Key": "newman-route-next-0002"
+    },
+    "body": {
+      "expectedVersion": 2,
+      "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781"
+    }
+  },
+  {
+    "operation": "routeToNextTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "HR does not pass candidates on",
+    "as": "hr",
+    "status": 404,
+    "code": "NOT_FOUND",
+    "headers": {
+      "Idempotency-Key": "newman-route-next-0003"
+    },
+    "body": {
+      "expectedVersion": 2,
+      "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781"
+    }
+  },
+  {
+    "operation": "routeToNextTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a Team Lead does not pass candidates on",
+    "as": "tl_vasyl",
+    "status": 404,
+    "code": "NOT_FOUND",
+    "headers": {
+      "Idempotency-Key": "newman-route-next-0004"
+    },
+    "body": {
+      "expectedVersion": 2,
+      "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781"
+    }
+  },
+  {
+    "operation": "routeToNextTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "an unknown application is 404 for the Head Recruiter",
+    "as": "head_recruiter_gambling",
+    "status": 404,
+    "code": "NOT_FOUND",
+    "headers": {
+      "Idempotency-Key": "newman-route-next-0005"
+    },
+    "body": {
+      "expectedVersion": 2,
+      "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781"
+    }
+  },
+  {
+    "operation": "routeToNextTeamLead",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "a client-set stage is refused",
+    "as": "head_recruiter_gambling",
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "headers": {
+      "Idempotency-Key": "newman-route-next-0006"
+    },
+    "body": {
+      "expectedVersion": 2,
+      "vacancyId": "ad9c8c99-c7b9-43cb-ae53-60a9fe6f4781",
+      "stage": "SUBMITTED_TO_TL"
+    },
+    "errors": [
+      {
+        "path": "body",
+        "code": "unrecognized_keys"
+      }
+    ]
   }
 ]
