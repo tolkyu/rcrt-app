@@ -129,7 +129,7 @@ export default function CandidatePrivateNotes({
           <p className="text-error-text text-sm">{t('loadError')}</p>
           <Button
             type="button"
-            variant="secondary"
+            variant="outline"
             className="min-h-11"
             aria-disabled={notes.isFetching || undefined}
             onClick={() => {
