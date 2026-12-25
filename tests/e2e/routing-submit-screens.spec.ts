@@ -216,6 +216,9 @@ test('asks to confirm work on another position in «Додати до вакан
     await (await headerAction(page, action.addToVacancy, info)).click();
     const dialog = page.getByRole('dialog', { name: add.title });
     await dialog.getByRole('searchbox').fill(other.number);
+    await expect(
+      dialog.getByRole('button', { name: add.addLabel.split('{number}')[0] }),
+    ).toHaveCount(1);
     await row().click();
     await expect(dialog.getByRole('alert')).toContainText(
       routing.activeElsewhere,

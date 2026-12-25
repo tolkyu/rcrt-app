@@ -5,9 +5,9 @@ import { queryKeys } from '@/lib/query-keys';
 import { describeError, logger } from '@/server/observability/logger';
 import { getQueryClient } from '@/server/query/query-client';
 import { loadVacancyContent } from '../../_lib/vacancy-content';
+import { loadRoutingGroup } from '../../_lib/vacancy-routing-group';
 import { loadVacancy } from '../../_lib/vacancy';
 
-/** Seeds the card's cache with metadata and content, loaded together; a content 404 is a real 404, any other failure is logged and left to the client's section retry (ADR-020). */
 export default async function VacancyCardLayout({
   children,
   params,
@@ -16,16 +16,19 @@ export default async function VacancyCardLayout({
   params: Promise<{ vacancyId: string }>;
 }) {
   const { vacancyId } = await params;
-  const [vacancy, content] = await Promise.all([
+  const logged = (message: string) => (error: unknown) => {
+    unstable_rethrow(error);
+    logger.error({ err: describeError(error) }, message);
+    return undefined;
+  };
+  const [vacancy, content, routingGroup] = await Promise.all([
     loadVacancy(vacancyId),
-    loadVacancyContent(vacancyId).catch((error: unknown) => {
-      unstable_rethrow(error);
-      logger.error(
-        { err: describeError(error) },
-        'vacancy card content read failed',
-      );
-      return undefined;
-    }),
+    loadVacancyContent(vacancyId).catch(
+      logged('vacancy card content read failed'),
+    ),
+    loadRoutingGroup(vacancyId).catch(
+      logged('vacancy card routing group read failed'),
+    ),
   ]);
   if (!vacancy) return children;
   if (content === null) notFound();
@@ -33,6 +36,11 @@ export default async function VacancyCardLayout({
   queryClient.setQueryData(queryKeys.vacancy(vacancy.id), vacancy);
   if (content)
     queryClient.setQueryData(queryKeys.vacancyContent(vacancy.id), content);
+  if (routingGroup)
+    queryClient.setQueryData(
+      queryKeys.vacancyRoutingGroup(vacancy.id),
+      routingGroup,
+    );
   return (
     <HydrationBoundary
       state={dehydrate(queryClient, {

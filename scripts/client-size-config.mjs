@@ -15,6 +15,11 @@ const extendedBudgetRoutes = new Set([
 ]);
 if (!entries.length)
   throw new Error('No page entries in the Next.js build manifest');
+const boundaryChunks = ['/global-error', '/not-found'].flatMap((key) => {
+  if (!pages[key])
+    throw new Error(`No ${key} entry in the Next.js build manifest`);
+  return pages[key];
+});
 
 /** size-limit treats paths as globs (relative to the config's folder, hence absolute): `[vacancyId]` would match one character and silently drop the file. */
 const toGlob = (chunk) =>
@@ -23,7 +28,7 @@ const toGlob = (chunk) =>
     .replace(/[[\]]/g, (char) => (char === '[' ? '[[]' : '[]]'));
 
 const checks = entries.map(([route, files]) => {
-  const chunks = new Set(files);
+  const chunks = new Set([...files, ...boundaryChunks]);
   const segments = route.split('/').slice(1, -1);
   for (let depth = 0; depth <= segments.length; depth++) {
     const parent = segments.slice(0, depth).join('/');

@@ -3,7 +3,7 @@ import {
   retrySessionLoss,
   vacancyDetailQuery,
 } from '@/lib/queries/vacancy-detail';
-import { queryKeys } from '@/lib/query-keys';
+import { queryKeys, routingGroupQueries } from '@/lib/query-keys';
 import type { VacancyDetail } from '@/lib/schemas/vacancy';
 
 /** Every list and the card read again after a write (rows move between chips, teams and counts change). */
@@ -11,6 +11,7 @@ export const refreshVacancy = (queryClient: QueryClient, id: string) =>
   Promise.all([
     queryClient.invalidateQueries({ queryKey: queryKeys.vacanciesAll() }),
     queryClient.invalidateQueries({ queryKey: queryKeys.vacancy(id) }),
+    queryClient.invalidateQueries(routingGroupQueries),
   ]).then(
     () => undefined,
     () => undefined,

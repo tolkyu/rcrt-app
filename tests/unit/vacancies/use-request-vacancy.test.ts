@@ -64,6 +64,7 @@ const created = (): VacancyDetail => ({
   statusActions: [],
   canDelete: false,
   canProposeFromPool: false,
+  canReadRoutingGroup: false,
   needsMfa: false,
 });
 const json = (status: number, body: unknown) =>

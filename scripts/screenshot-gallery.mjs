@@ -3147,6 +3147,23 @@ const groups3 = [
     ],
   },
   {
+    screen: 'Картка вакансії: група розподілу',
+    role: 'Head Recruiter, рекрутер',
+    roles: ['Head Recruiter', 'Рекрутер'],
+    states: [
+      {
+        file: '371-head-vacancy-routing-group',
+        dir: 'phase-3',
+        heading: 'Порядок тімлідів і причини пропуску',
+      },
+      {
+        file: '372-recruiter-vacancy-routing-group-off',
+        dir: 'phase-3',
+        heading: 'Розподіл вимкнено, рядок без посилання',
+      },
+    ],
+  },
+  {
     screen: 'Вертикалі: автоматичний розподіл',
     role: 'Адміністратор',
     roles: ['Адміністратор'],

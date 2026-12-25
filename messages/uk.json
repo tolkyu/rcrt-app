@@ -297,6 +297,13 @@
     },
     "urgent": "Термінова",
     "urgentClosed": "Вакансію закрито — червоне виділення вимкнено.",
+    "routingGroup": {
+      "title": "Група розподілу",
+      "current": "Ця вакансія",
+      "full": "Заповнена",
+      "recruiterVacancy": "Вакансія від рекрутера",
+      "inactiveLead": "Тімлід неактивний"
+    },
     "priorityOverride": {
       "title": "Пріоритет тімліда для цієї вакансії",
       "value": "П{priority}",

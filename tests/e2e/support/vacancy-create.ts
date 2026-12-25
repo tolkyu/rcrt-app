@@ -127,6 +127,7 @@ export function stubbedVacancy(
     statusActions: [],
     canDelete: false,
     canProposeFromPool: false,
+    canReadRoutingGroup: false,
     needsMfa: false,
   };
 }

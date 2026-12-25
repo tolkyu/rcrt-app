@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
+import messages from './messages/uk.json';
 
 const development = process.env.NODE_ENV === 'development';
 
@@ -32,7 +33,12 @@ const config: NextConfig = {
     ? ['dev.tsx', 'dev.ts', 'tsx', 'ts']
     : ['tsx', 'ts'],
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
-  env: { PERF_BUILD: process.env.PERF_BUILD === '1' ? '1' : '' },
+  env: {
+    PERF_BUILD: process.env.PERF_BUILD === '1' ? '1' : '',
+    APP_ERROR_TITLE: messages.errors.appErrorTitle,
+    APP_ERROR_DESCRIPTION: messages.errors.appErrorDescription,
+    APP_ERROR_RELOAD: messages.errors.appErrorReload,
+  },
   reactStrictMode: true,
   experimental: {
     optimizePackageImports: ['radix-ui', '@tanstack/react-query'],
