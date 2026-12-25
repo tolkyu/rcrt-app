@@ -307,6 +307,35 @@ describe('candidate history feed [CAND-04-2]', () => {
     expect(ids()).toEqual(['21', '22']);
   });
 
+  it('offers «Коментарі» last and asks the server for that filter [D232]', async () => {
+    reply = (filter) =>
+      json(
+        filter === 'comments'
+          ? pageOf(
+              [
+                {
+                  id: '31',
+                  at: '2026-12-05T09:00:00.000Z',
+                  type: 'comment.added',
+                },
+              ],
+              null,
+            )
+          : FIRST,
+      );
+    mount();
+    await rowsReady(3);
+    expect(screen.getAllByRole('radio').at(-1)!.textContent).toBe(
+      copy.history.filters.comments,
+    );
+    fireEvent.click(
+      screen.getByRole('radio', { name: copy.history.filters.comments }),
+    );
+    await screen.findByText(copy.history.events.commentAdded);
+    expect(ids()).toEqual(['31']);
+    expect(requests.at(-1)).toEqual({ filter: 'comments', cursor: null });
+  });
+
   it('shows a skeleton while loading and no rows', async () => {
     reply = () => 'hold';
     mount();

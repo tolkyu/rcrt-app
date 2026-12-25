@@ -2165,6 +2165,7 @@
               "type": {
                 "type": "string",
                 "enum": [
+                  "comment.added",
                   "candidate.created",
                   "candidate.merged",
                   "candidate.vertical_transferred",
@@ -14415,7 +14416,7 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["all", "stages", "fields", "files"],
+              "enum": ["all", "stages", "fields", "files", "comments"],
               "default": "all"
             },
             "required": false,

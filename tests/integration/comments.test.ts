@@ -12,14 +12,12 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../server/http/errors';
-import { getCandidateHistory } from '../../server/services/candidate-card';
 import {
   createComment,
   deleteComment,
   listComments,
   updateComment,
 } from '../../server/services/comment';
-import { listVacancyHistoryPage } from '../../server/services/vacancy-history';
 import { candidateContextFactory } from './candidate-context';
 import {
   addUser,
@@ -332,25 +330,6 @@ describe('comment commands by role [CAND-04, D178]', () => {
     await expect(post(author, open, 'ще')).rejects.toBeInstanceOf(
       ForbiddenError,
     );
-  });
-
-  it('stays out of the candidate and vacancy history', async () => {
-    const target = await post(users.owner, open, 'без історії');
-    await updateComment(as(users.owner), target.id, {
-      expectedVersion: 1,
-      body: 'без історії 2',
-    });
-    await deleteComment(as(users.owner), target.id, 2);
-    const [events] = await db.admin<{ n: number }[]>`
-      select count(*)::int as n from app.entity_event where subject_id = ${target.id}`;
-    expect(events!.n).toBe(3);
-    const [history, vacancyHistory] = [
-      await getCandidateHistory(as(users.owner), open.candidateId, {
-        filter: 'all',
-      }),
-      await listVacancyHistoryPage(as(users.head), open.vacancyId, {}),
-    ];
-    expect(JSON.stringify([history, vacancyHistory])).not.toContain('comment.');
   });
 });
 

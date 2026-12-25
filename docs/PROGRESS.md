@@ -1,5 +1,12 @@
 # PROGRESS
 
+## History row and filter H1 - 2026-12-25
+
+- CAND-04, HIST-01, D232, D235: an added comment shows in the candidate history as «Додано коментар» (who and when, no text). Edit and delete add no row. New filter «Коментарі» in the API and the screen. Card bundle 182.34 kB (limit 185 kB).
+- A Team Lead of a closed application does not get rows of comments added by others after the close, also across pages. A row stays after its comment is deleted.
+- The filter wraps to two rows at 320 px; the lazy-load skeleton there is one row. Screenshot 389. Newman not run.
+- Open: comment edit/delete and mention picker (V2), task and deep link (T1).
+
 ## Comments and notes screens V1 + V3 - 2026-12-25
 
 - CAND-04, CAND-07, D225-D237: the candidate card shows the comments of the selected application (list, older pages, composer, mention highlight, closed-application hint, phone tab «Коментарі») and the reader's own private notes (add, edit, delete, 50 limit). Card bundle 181.88 kB before, 182.34 kB after (limit 185 kB).

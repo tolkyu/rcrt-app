@@ -21,6 +21,7 @@ import {
   findVisibleCandidateOrThrow,
   seesCandidatePool,
 } from '../../server/authz/candidate-scope';
+import { commentScopes } from '../../server/authz/comment-scope';
 import { readsScreening } from '../../server/authz/application-screening';
 import { buildAuthContext } from '../../server/authz/context';
 import { vacancyListWhere } from '../../server/authz/vacancy-scope';
@@ -973,7 +974,11 @@ describe('C1-API-2 card and history at PERF-01 volume [ADR-021 gate: card < 100 
           candidateEventsQuery(ctx.db, {
             vacancyReadable: vacancyReadWhere(ctx.auth),
             declineReasonReadable: declineReasonReadWhere(ctx.auth),
-            scope: candidateEventReadWhere(ctx.auth, visible),
+            scope: candidateEventReadWhere(
+              ctx.auth,
+              visible,
+              commentScopes(ctx.auth).event,
+            ),
             types: historyTypes('all', seesCandidatePool(ctx.auth, visible)),
             cursor: null,
             limit: 31,
