@@ -322,7 +322,11 @@ export type ApplicationWritePermission =
   | 'application.reject.hr'
   | 'application.move_back.hr'
   | 'application.reject.undo'
-  | 'comment.delete_any';
+  | 'comment.delete_any'
+  | 'polygraph.assign'
+  | 'polygraph.assign.self'
+  | 'polygraph.schedule'
+  | 'polygraph.no_show.record';
 
 export function applicationWriteWhere(
   ctx: AuthContext,

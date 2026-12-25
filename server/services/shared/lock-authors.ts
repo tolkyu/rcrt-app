@@ -3,6 +3,7 @@ import type { UserId, VerticalId } from '../../authz/types';
 import type { RequestContext } from '../../context/request-context';
 import type { DbExecutor } from '../../db';
 import { ForbiddenError } from '../../http/errors';
+import { isEligiblePolygraphHrRow } from '../../repositories/polygraph-eligibility';
 import { isEligibleRecruiterRow } from '../../repositories/recruiter-eligibility';
 import { isEligibleSourcerRow } from '../../repositories/sourcer-eligibility';
 import { isEligibleTeamLeadRow } from '../../repositories/team-lead-eligibility';
@@ -32,6 +33,7 @@ export async function lockParties(tx: DbExecutor, userIds: readonly string[]) {
     isEligibleTeamLead: eligibleIn(isEligibleTeamLeadRow),
     isEligibleRecruiter: eligibleIn(isEligibleRecruiterRow),
     isEligibleSourcer: eligibleIn(isEligibleSourcerRow),
+    isEligiblePolygraphHr: eligibleIn(isEligiblePolygraphHrRow),
   };
 }
 

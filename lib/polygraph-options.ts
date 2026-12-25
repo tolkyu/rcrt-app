@@ -51,3 +51,8 @@ export const POLYGRAPH_FIELD_CODES = [
   'FILE_REQUIRED',
   'FILE_CONTENT_MISMATCH',
 ] as const;
+
+export const POLYGRAPH_CITY_MAX = 100;
+export const POLYGRAPH_ADDRESS_MAX = 200;
+export const POLYGRAPH_NO_SHOW_COMMENT_MAX = 2000;
+export const POLYGRAPH_HR_ROLES = ['HEAD_HR', 'HR'] as const;
