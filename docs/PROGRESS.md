@@ -4,6 +4,7 @@
 
 - CAND-04, CAND-07, D225-D237: closed-application read scopes, comment and note contracts, and six audit actions. The event-access check now accounts for the scope predicate and seed writer. OpenAPI regenerated with the 57-action filter limit; Postman regenerated without a diff.
 - The focused event-access suite passed 52 tests. The prior K0 run passed 57 comment integration tests. K2/K3 still need to wire the scopes into live readers and enforce recipient and mention limits.
+- Security review: comments of a deleted or merged candidate were still readable through the old application. The read scope now checks the candidate; 60 comment integration tests pass. Requirements for K2 are at the end of ADR-027.
 
 ## Part 3.3 R11 · Submit to a position — 2026-12-25
 

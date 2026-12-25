@@ -279,6 +279,49 @@ describe('comment read scope: role × vertical [CAND-04, D225, D227, D235]', () 
     ).toEqual(['early']);
   });
 
+  it.each([
+    [
+      'deleted candidate',
+      () => db.admin`update app.candidate
+        set deleted_at = now(), deleted_by = ${open.ownerId}, delete_reason = 'test'
+        where id = ${open.candidateId}`,
+      () => db.admin`update app.candidate
+        set deleted_at = null, deleted_by = null, delete_reason = null
+        where id = ${open.candidateId}`,
+    ],
+    [
+      'merged candidate',
+      () => db.admin`update app.candidate set merged_into_id = ${closed.candidateId}
+        where id = ${open.candidateId}`,
+      () => db.admin`update app.candidate set merged_into_id = null
+        where id = ${open.candidateId}`,
+    ],
+    [
+      'deleted application',
+      () => db.admin`update app.application
+        set deleted_at = now(), deleted_by = ${open.ownerId}, delete_reason = 'test'
+        where id = ${open.id}`,
+      () => db.admin`update app.application
+        set deleted_at = null, deleted_by = null, delete_reason = null
+        where id = ${open.id}`,
+    ],
+  ])('hides everything of a %s from every role', async (_name, hide, show) => {
+    const readers = [
+      context(stranger(), ['ADMIN', null]),
+      ...actors.map(([, role, user]) =>
+        context(user(open), [role, open.verticalId]),
+      ),
+    ];
+    await hide();
+    try {
+      for (const reader of readers)
+        expect(await read(reader, open)).toEqual(NONE);
+    } finally {
+      await show();
+    }
+    expect((await read(readers[0]!, open)).bodies).toEqual(FULL.bodies);
+  });
+
   it('lets deletion win over the cut for the cut Team Lead, a full reader and the author', async () => {
     for (const [userId, role] of [
       [closed.teamLeadId, 'TEAM_LEAD'],

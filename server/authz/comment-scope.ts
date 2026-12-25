@@ -5,12 +5,14 @@ import {
   lte,
   notInArray,
   or,
+  sql,
   type AnyColumn,
   type SQL,
 } from 'drizzle-orm';
 import { CLOSED_APPLICATION_STAGES } from '../../lib/interview-options';
 import {
   application,
+  candidate,
   comment,
   commentMention,
   commentRevision,
@@ -20,6 +22,7 @@ import {
   applicationBeyondSubmittedWhere,
   applicationReadWhere,
   applicationWriteWhere,
+  candidateRowReadWhere,
 } from './candidate-scope';
 import type { AuthContext } from './context';
 
@@ -30,9 +33,10 @@ export function commentScopes(ctx: AuthContext) {
   )!;
   const asAtClose = (at: AnyColumn, author: AnyColumn): SQL =>
     or(uncut, lte(at, application.closedAt), eq(author, ctx.userId))!;
+  const readableCandidate = sql`exists (select 1 from ${candidate} where ${candidate.id} = ${application.candidateId} and ${candidateRowReadWhere(ctx)})`;
   const live = isNull(comment.deletedAt);
   return {
-    application: applicationReadWhere(ctx),
+    application: and(applicationReadWhere(ctx), readableCandidate)!,
     comment: asAtClose(comment.createdAt, comment.authorId),
     revision: and(
       live,

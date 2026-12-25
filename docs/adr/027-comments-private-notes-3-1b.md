@@ -181,3 +181,15 @@ Parallel: K1 → K0 → (K2, N1) → (K3, H1) → (V1, V3) → V2 → T1 → Q1.
 | Text leaks through error reporting or request logging                                         | Marker-string test; security review                                     |
 | Card bundle headroom                                                                          | Lazy chunks, measure before mounting                                    |
 | Eligibility loop over vertical staff                                                          | Staff is tens of people; revisit above 500                              |
+
+## 13. Requirements from the K0 security review (2026-12-25)
+
+`commentScopes().application` hides comments of a deleted, merged or purged candidate. The service slices must also:
+
+| #   | Requirement                                                                                                                                                            |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Use the `application`, `comment`, `revision` and `mention` scopes together in lists and counts. Writes check again after the locks, then take `now`                    |
+| 2   | Do not authorize with `can('comment.create', application)`: it denies the sourcer. Edit needs a visible comment and its author; delete needs the author or `deleteAny` |
+| 3   | For a cut viewer, take «edited» from the shown revision. Send `version` only with `canEdit` or `canDelete`. A deleted comment returns no text and no mentions          |
+| 4   | Apply the same cut and candidate check to history, tasks and the mention list. Add `comment.added` to history only together with `scopes.event`                        |
+| 5   | Allow at most 10 mentions and check the users again after the lock. Test that comment text and the search text never reach logs, events or audit                       |
