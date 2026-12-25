@@ -24,11 +24,14 @@ export interface PipelineFormDialogProps {
   confirmBlocked: boolean;
   blockedReason: string | null;
   blockedBy?: string | undefined;
+  describedBy?: string | undefined;
+  confirmHidden?: boolean;
   initialFocus?: RefObject<HTMLElement | null>;
   onConfirm: () => void;
   onClose: () => void;
   onCloseAutoFocus?: (event: Event) => void;
   children: ReactNode;
+  takeover?: ReactNode;
 }
 
 const actionClass =
@@ -45,11 +48,14 @@ export function PipelineFormDialog({
   confirmBlocked,
   blockedReason,
   blockedBy,
+  describedBy,
+  confirmHidden = false,
   initialFocus,
   onConfirm,
   onClose,
   onCloseAutoFocus,
   children,
+  takeover,
 }: PipelineFormDialogProps) {
   const t = useTranslations('common');
   const blockerId = useId();
@@ -83,7 +89,17 @@ export function PipelineFormDialog({
             {description}
           </DialogDescription>
         </div>
-        <div className="-m-1 flex min-h-0 flex-col gap-4 overflow-y-auto p-1">
+        {takeover ? (
+          <div className="-m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1">
+            {takeover}
+          </div>
+        ) : null}
+        <div
+          className={cn(
+            '-m-1 flex min-h-0 flex-col gap-4 overflow-y-auto p-1',
+            takeover && 'hidden',
+          )}
+        >
           {consequence.length > 0 && (
             <ul className="text-foreground list-disc space-y-1 pl-5 text-sm [overflow-wrap:anywhere]">
               {consequence.map((item, index) => (
@@ -117,7 +133,7 @@ export function PipelineFormDialog({
         <span role="status" className="sr-only">
           {pending ? t('confirmPending') : ''}
         </span>
-        <DialogFooter>
+        <DialogFooter className={cn(takeover && 'hidden')}>
           <Button
             variant="outline"
             aria-disabled={pending || undefined}
@@ -128,7 +144,13 @@ export function PipelineFormDialog({
           >
             {t('cancel')}
           </Button>
-          <span className="inline-flex max-w-full flex-col items-start gap-1.5 max-md:w-full">
+          <span
+            hidden={confirmHidden}
+            className={cn(
+              'inline-flex max-w-full flex-col items-start gap-1.5 max-md:w-full',
+              confirmHidden && 'hidden',
+            )}
+          >
             <Button
               ref={confirmRef}
               variant={tone === 'destructive' ? 'destructive' : 'default'}
@@ -138,7 +160,7 @@ export function PipelineFormDialog({
                   ? blockerId
                   : confirmBlocked
                     ? (blockedBy ?? (error ? errorId : undefined))
-                    : undefined
+                    : describedBy
               }
               aria-busy={pending || undefined}
               className={cn(

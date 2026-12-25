@@ -20,6 +20,8 @@ export interface ApplicationTaskScopes {
   readonly result: SQL | null;
   readonly request: SQL | null;
   readonly oversee: SQL | null;
+  readonly route: SQL | null;
+  readonly routeForAny: SQL | null;
 }
 
 function onlyScopes(
@@ -63,5 +65,7 @@ export function applicationTaskScopes(ctx: AuthContext): ApplicationTaskScopes {
       'SUBMITTED_TO_ME',
     ]),
     oversee: armWhere(ctx, 'application.interview.manage', ['VERTICAL']),
+    route: armWhere(ctx, 'application.route', ['OWN', 'VERTICAL', 'GLOBAL']),
+    routeForAny: armWhere(ctx, 'application.route', ['VERTICAL', 'GLOBAL']),
   };
 }

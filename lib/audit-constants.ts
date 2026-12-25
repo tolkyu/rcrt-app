@@ -55,11 +55,18 @@ export const AUDIT_ACTION_GROUPS = {
     'application.team_lead_changed',
     'application.vacancy_changed',
     'application.routed',
+    'application.reactivated',
     'application.interview_updated',
     'application.interview_details_updated',
     'application.reschedule_requested',
     'application.reschedule_answered',
     'application.no_show',
+  ],
+  comments: ['comment.added', 'comment.edited', 'comment.deleted'],
+  privateNotes: [
+    'private_note.added',
+    'private_note.edited',
+    'private_note.deleted',
   ],
 } as const;
 export type AuditActionGroup = keyof typeof AUDIT_ACTION_GROUPS;

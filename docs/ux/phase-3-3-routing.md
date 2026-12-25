@@ -88,14 +88,15 @@ SUGGEST                                      PICK (PICK_HEAD: without the senten
                                             └──────────────────────────────────────┘
 ```
 
-| Item                     | Spec                                                                                                                                          |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Where                    | Under the status line (closed branch: first in the box; that box renders when `offer` is set). Same chunk as the chain line                   |
-| Look                     | `rounded-lg bg-surface-muted p-3 text-sm flex flex-col gap-2`. Heading `font-medium`                                                          |
-| Button                   | «Передати», `default`, `h-11`; phone `w-full`. Not in `StickyActionBar`. `data-card-action="route-next"`                                      |
-| SUGGEST                  | The name is the first item of `routing-options` with `skip === null`. «Передати» sends at once (no dialog), `aria-busy`, second press ignored |
-| PICK*                    | «Передати» opens the dialog; options load only then                                                                                           |
-| Order with other actions | Offer block, then screening, then the row «Скасувати відмову» · «Повернути в роботу»                                                          |
+| Item                     | Spec                                                                                                                                                                       |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where                    | Under the status line (closed branch: first in the box; that box renders when `offer` is set). Same chunk as the chain line                                                |
+| Look                     | `rounded-lg bg-surface-muted p-3 text-sm flex flex-col gap-2`. Heading `font-medium`                                                                                       |
+| Button                   | «Передати», `default`, `h-11`; phone `w-full`. Not in `StickyActionBar`. `data-card-action="route-next"`                                                                   |
+| SUGGEST                  | The name is the first item of `routing-options` with `skip === null`. «Передати» sends at once (no dialog), `aria-busy`, second press ignored                              |
+| PICK*                    | «Передати» opens the dialog; options load only then                                                                                                                        |
+| Order with other actions | Offer block, then screening, then the row «Скасувати відмову» · «Повернути в роботу»                                                                                       |
+| Built (R9)               | Texts are `applications.pipeline.offer.*`. SUGGEST that needs a new owner opens the dialog. A closed vacancy answers `VACANCY_NOT_ELIGIBLE`, so R9 adds no `vacancyClosed` |
 
 | SUGGEST state   | Content                                                              |
 | --------------- | -------------------------------------------------------------------- |
@@ -258,17 +259,18 @@ SUGGEST                                      PICK (PICK_HEAD: without the senten
    Тімлід неактивний
 ```
 
-| Item          | Spec                                                                                                                                  |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Where         | Left column of `vacancy-overview`, under «Команда». Not in the preview drawer                                                         |
-| When          | `canReadRoutingGroup`, vacancy has a position, status `OPEN` or `ON_HOLD`. Otherwise not rendered, no request                         |
-| Chunk         | New `vacancies/routing-group-panel.tsx`, lazy, own query (`vacancyRoutingGroup(id)`, under the keys that `vacancy-refresh` reloads)   |
-| Markup        | `<h2>` + `<ol>`; the same stacked rows on desktop and phone. No table, no drag, no actions                                            |
-| Row           | number; title link only if the user can open it; Team Lead; `Badge`; hint; skip reason (`text-warning-text`, `TriangleAlert`)         |
-| Priority hint | «Задано для цієї вакансії» or «Загальний пріоритет тімліда у вертикалі»; none when «Пріоритет не задано». Visible text on every width |
-| Skip reasons  | «Заповнена» · «Вакансія від рекрутера» · «Тімлід неактивний»                                                                          |
-| Switch off    | muted note under the heading: «Автоматичний розподіл у цій вертикалі вимкнено. Наступного тімліда обирає рекрутер.»                   |
-| Keyboard      | only the links are focusable                                                                                                          |
+| Item          | Spec                                                                                                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Where         | Left column of `vacancy-overview`, under «Команда». Not in the preview drawer                                                                                                        |
+| When          | `canReadRoutingGroup`, vacancy has a position, status `OPEN` or `ON_HOLD`. Otherwise not rendered, no request                                                                        |
+| Chunk         | `vacancies/routing-group-panel.tsx`, in the server HTML with prefetched data (no layout shift), own query (`vacancyRoutingGroup(id)`, under the keys that `vacancy-refresh` reloads) |
+| Markup        | `<h2>` + `<ol>`; the same stacked rows on desktop and phone. No table, no drag, no actions                                                                                           |
+| Row           | number; title link only if the user can open it (never on the present row); Team Lead; `Badge`; hint; skip reason (`text-warning-text`, `TriangleAlert`)                             |
+| Present row   | «Ця вакансія» only while this vacancy is `OPEN`; an `ON_HOLD` card shows the other open vacancies                                                                                    |
+| Priority hint | «Задано для цієї вакансії» or «Загальний пріоритет тімліда у вертикалі»; none when «Пріоритет не задано». Visible text on every width                                                |
+| Skip reasons  | «Заповнена» · «Вакансія від рекрутера» · «Тімлід неактивний»                                                                                                                         |
+| Switch off    | muted note under the heading: «Автоматичний розподіл у цій вертикалі вимкнено. Наступного тімліда обирає рекрутер.»                                                                  |
+| Keyboard      | only the links are focusable                                                                                                                                                         |
 
 | State       | Content                                                       |
 | ----------- | ------------------------------------------------------------- |

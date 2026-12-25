@@ -10,7 +10,7 @@ import { lazy, useState, type Ref, type ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
 export type CardDialog =
-  'add' | 'transfer' | 'former' | 'unflag' | 'merge' | 'delete';
+  'position' | 'add' | 'transfer' | 'former' | 'unflag' | 'merge' | 'delete';
 
 interface DialogAction {
   id: CardDialog;
@@ -38,6 +38,11 @@ export function CandidateCardActions({
     label: string,
     variant: DialogAction['variant'] = 'outline',
   ): DialogAction | null => (allowed ? { id, label, variant } : null);
+  const position = action(
+    card.canSubmitToPosition,
+    'position',
+    t('submitToPosition'),
+  );
   const add = action(card.canAddToVacancy, 'add', t('addToVacancy'));
   const transfer = action(card.canTransfer, 'transfer', t('transfer'));
   const remove = action(
@@ -52,7 +57,9 @@ export function CandidateCardActions({
   if (card.canClearFormerEmployee)
     rare.push({ id: 'unflag', variant: 'outline' });
   if (card.canMerge) rare.push({ id: 'merge', variant: 'outline' });
-  const inline = [add, transfer, remove].filter((item) => item !== null);
+  const inline = [position, add, transfer, remove].filter(
+    (item) => item !== null,
+  );
   const primary = card.canEdit ? null : (inline[0]?.id ?? null);
   const collapsed =
     inline.length + rare.length + Number(card.canEdit) > 2
@@ -93,6 +100,7 @@ export function CandidateCardActions({
     );
   return (
     <>
+      {button(position)}
       {button(add)}
       {card.canEdit && (
         <Button asChild variant="outline" className="h-11">

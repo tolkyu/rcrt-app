@@ -315,12 +315,14 @@ export type ApplicationWritePermission =
   | 'application.move.tl_interview'
   | 'application.interview.manage'
   | 'application.route'
+  | 'application.reactivate'
   | 'application.interview.reschedule_request'
   | 'application.move.polygraph'
   | 'application.interview.reject'
   | 'application.reject.hr'
   | 'application.move_back.hr'
-  | 'application.reject.undo';
+  | 'application.reject.undo'
+  | 'comment.delete_any';
 
 export function applicationWriteWhere(
   ctx: AuthContext,
@@ -447,6 +449,7 @@ export interface CandidateCardScopes {
   readonly merge: SQL;
   readonly reject: SQL;
   readonly withdraw: SQL;
+  readonly reactivate: SQL;
   readonly pipeline: ApplicationPipelineScopes;
   readonly screening: boolean;
   readonly feedback: SQL;
@@ -466,6 +469,7 @@ export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
     merge: candidateMergeWhere(ctx),
     reject: rejectScope(ctx),
     withdraw: applicationWriteWhere(ctx, 'application.withdraw'),
+    reactivate: applicationWriteWhere(ctx, 'application.reactivate'),
     pipeline: applicationPipelineScopes(ctx),
     screening: readsScreening(ctx),
     feedback: interviewFeedbackReadWhere(ctx),
@@ -478,6 +482,7 @@ export type CardApplicationScopes = Pick<
   | 'application'
   | 'reject'
   | 'withdraw'
+  | 'reactivate'
   | 'pipeline'
   | 'screening'
   | 'feedback'
@@ -491,6 +496,7 @@ export function applicationDetailScopes(
     application: applicationReadWhere(ctx),
     reject: rejectScope(ctx),
     withdraw: applicationWriteWhere(ctx, 'application.withdraw'),
+    reactivate: applicationWriteWhere(ctx, 'application.reactivate'),
     pipeline: applicationPipelineScopes(ctx),
     screening: readsScreening(ctx),
     feedback: interviewFeedbackReadWhere(ctx),
@@ -569,17 +575,21 @@ const beyondSubmittedScope = {
   SUBMITTED_TO_ME: () => sql`false`,
 } satisfies ScopeAdapter<'application'>;
 
+export function applicationBeyondSubmittedWhere(ctx: AuthContext): SQL {
+  return scopeWhere(ctx, 'application.read', beyondSubmittedScope);
+}
+
 export function interviewFeedbackReadWhere(ctx: AuthContext): SQL {
   return sql`coalesce(${or(
     sql`i.result_recorded_for = ${ctx.userId}`,
-    scopeWhere(ctx, 'application.read', beyondSubmittedScope),
+    applicationBeyondSubmittedWhere(ctx),
   )}, false)`;
 }
 
 const eventApplicationBeyondSubmitted = (ctx: AuthContext): SQL =>
   sql`exists (select 1 from ${application} where ${application.id} = ${entityEvent.applicationId} and ${and(
     isNull(application.deletedAt),
-    scopeWhere(ctx, 'application.read', beyondSubmittedScope),
+    applicationBeyondSubmittedWhere(ctx),
   )})`;
 
 export function declineReasonReadWhere(ctx: AuthContext): SQL {
@@ -606,6 +616,10 @@ export function candidateEventReadWhere(
       inArray(sql`${entityEvent.payload}->>'outcome'`, [
         ...SHOWN_RESCHEDULE_OUTCOMES,
       ]),
+    ),
+    or(
+      ne(entityEvent.type, 'application.reactivated'),
+      sql`${entityEvent.payload}->>'side' = 'TO'`,
     ),
     or(
       ne(entityEvent.type, 'application.handed_over'),

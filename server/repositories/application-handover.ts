@@ -58,6 +58,7 @@ export async function findHandoverRefs(
       verticalId: application.verticalId,
       positionId: application.positionId,
       ownerId: application.ownerId,
+      stage: application.stage,
     })
     .from(application)
     .where(and(eq(application.id, applicationId), scope ?? undefined))
@@ -142,6 +143,21 @@ export async function markHandedOver(
     )
     .returning({ id: application.id });
   return row !== undefined;
+}
+
+export async function clearHandoverOffer(
+  db: DbExecutor,
+  applicationId: string,
+) {
+  await db
+    .update(application)
+    .set({ handoverOffer: null })
+    .where(
+      and(
+        eq(application.id, applicationId),
+        isNotNull(application.handoverOffer),
+      ),
+    );
 }
 
 export async function listDueHandovers(

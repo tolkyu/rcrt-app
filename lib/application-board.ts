@@ -10,6 +10,7 @@ import type {
   BoardStage,
 } from './schemas/application-board';
 import { BOARD_COUNT_CAP } from './application-board-options';
+import { formatBoardVacancyNumber } from './vacancy-number';
 
 export const BOARD_STAGES = ACTIVE_APPLICATION_STAGES;
 export const BOARD_BUILT_STAGES = [
@@ -355,8 +356,7 @@ export function canFilterMine(grants: Me['grants']): boolean {
   );
 }
 
-export const formatBoardVacancyNumber = (digits: string): string =>
-  `V-${digits.padStart(4, '0')}`;
+export { formatBoardVacancyNumber };
 
 export function daysInStage(enteredAt: string, now: Date): number {
   return Math.max(

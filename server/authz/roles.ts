@@ -60,6 +60,7 @@ export const BUILTIN_ROLES: Readonly<Record<BuiltinRole, readonly Grant[]>> = {
     'archive.deleted.read',
     'archive.restore',
     'comment.create',
+    'comment.delete_any',
     'application.read',
     'application.create',
     'application.reactivate',

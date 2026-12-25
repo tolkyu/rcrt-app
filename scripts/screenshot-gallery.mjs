@@ -2637,6 +2637,19 @@ groups2.push(
 
 const groups3 = [
   {
+    screen: 'Картка кандидата: вибір наступного тімліда',
+    role: 'Рекрутер',
+    roles: ['Рекрутер', 'Керівник рекрутингу'],
+    states: [
+      ['356-recruiter-candidate-offer-suggest', 'Пропозиція тімліда'],
+      ['357-recruiter-candidate-offer-pick', 'Розподіл вимкнено'],
+      ['358-head-recruiter-candidate-pick', 'Діалог вибору'],
+      ['359-head-recruiter-candidate-pick-owner', 'Крок відповідального'],
+      ['360-head-recruiter-candidate-pick-empty', 'Немає вакансії'],
+      ['361-recruiter-home-tasks-pick-task', 'Задача в «Мої задачі»'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
+  {
     screen: 'Картка кандидата: передано далі',
     role: 'Рекрутер',
     roles: ['Рекрутер', 'Тімлід'],
@@ -2644,6 +2657,20 @@ const groups3 = [
       ['353-recruiter-candidate-chain', 'Ланцюжок на новій кандидатурі'],
       ['354-recruiter-candidate-passed-on', 'Попередня кандидатура'],
       ['355-team-lead-candidate-chain', 'Наступний тімлід'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
+  {
+    screen: 'Подати на посаду та попередження',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      ['362-recruiter-candidate-submit-entry', 'Дія в картці кандидата'],
+      ['363-recruiter-submit-preview', 'Обрана вакансія'],
+      ['364-recruiter-submit-warnings', 'Обидва попередження'],
+      ['365-recruiter-submit-no-vacancy', 'Немає відкритої вакансії'],
+      ['366-recruiter-submit-choice-changed', 'Порядок тімлідів змінився'],
+      ['367-recruiter-add-to-vacancy-warning', '«Додати до вакансії»'],
+      ['373-recruiter-vacancy-pool-warning', '«Запропонувати з резерву»'],
     ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
   },
   {
@@ -3129,6 +3156,23 @@ const groups3 = [
         file: '351-admin-vacancy-priority-closed',
         dir: 'phase-3',
         heading: 'Закрита вакансія: кнопка з причиною',
+      },
+    ],
+  },
+  {
+    screen: 'Картка вакансії: група розподілу',
+    role: 'Head Recruiter, рекрутер',
+    roles: ['Head Recruiter', 'Рекрутер'],
+    states: [
+      {
+        file: '371-head-vacancy-routing-group',
+        dir: 'phase-3',
+        heading: 'Порядок тімлідів і причини пропуску',
+      },
+      {
+        file: '372-recruiter-vacancy-routing-group-off',
+        dir: 'phase-3',
+        heading: 'Розподіл вимкнено, рядок без посилання',
       },
     ],
   },

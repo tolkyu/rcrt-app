@@ -5,6 +5,8 @@ import { VACANCY_STATUSES } from '../../lib/vacancy-filters';
 import type { ApplicationTaskScopes } from '../authz/task-scope';
 import type { DbExecutor } from '../db';
 import { SCREENING_DATA_EVENT_TYPES } from '../events';
+import { groupTakenSql } from './application-routing';
+import { hasEligibleSourcerSql } from './sourcer-eligibility';
 import {
   appUser,
   application,
@@ -43,6 +45,7 @@ const taskRowSchema = z.object({
     'REVIEW_TIME',
     'REPEAT_RESCHEDULE',
     'RESULT_RECORDED',
+    'CHOOSE_NEXT_TL',
   ]),
   application_id: z.uuid(),
   candidate_id: z.uuid(),
@@ -238,6 +241,29 @@ function requestArms(
   ];
 }
 
+function offerArm(scopes: ApplicationTaskScopes, me: string): SQL | null {
+  const offeredToOwner = sql`${application.handoverOffer} in ('SUGGEST', 'PICK')`;
+  const ownerEligible = hasEligibleSourcerSql(
+    application.ownerId,
+    application.verticalId,
+  );
+  const own = scopes.route
+    ? sql`${offeredToOwner} and ${application.ownerId} = ${me} and ${ownerEligible} and ${scopes.route}`
+    : null;
+  const head = scopes.routeForAny
+    ? sql`(${application.handoverOffer} = 'PICK_HEAD' or (${offeredToOwner} and not ${ownerEligible})) and ${scopes.routeForAny}`
+    : null;
+  const addressed = [own, head].filter((part) => part !== null);
+  if (addressed.length === 0) return null;
+  return armSql(scopes, sql`(${sql.join(addressed, sql` or `)})`, {
+    kind: 'CHOOSE_NEXT_TL',
+    at: sql`${application.closedAt}`,
+    where: sql`${application.handoverOffer} is not null
+      and ${application.verticalId} = ${candidate.verticalId}
+      and not ${groupTakenSql}`,
+  });
+}
+
 export function taskArms(
   scopes: ApplicationTaskScopes,
   me: string,
@@ -310,6 +336,8 @@ export function taskArms(
   if (scopes.manage) arms.push(...ownerArms(scopes, scopes.manage, me, dates));
   if (scopes.result) arms.push(...resultArms(scopes, scopes.result, me, dates));
   if (scopes.request) arms.push(...requestArms(scopes, scopes.request, dates));
+  const offered = offerArm(scopes, me);
+  if (offered) arms.push(offered);
   if (scopes.oversee) {
     arms.push(
       armSql(scopes, scopes.oversee, {

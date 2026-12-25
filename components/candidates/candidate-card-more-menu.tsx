@@ -2,6 +2,7 @@
 
 import {
   ArrowRightLeft,
+  Briefcase,
   Merge,
   Trash2,
   UserCheck,
@@ -14,6 +15,7 @@ import type { MenuOpenedBy } from '@/components/ui/deferred-menu';
 import RowActionsMenuContent from '@/components/ui/row-actions-menu-content';
 import type { CardDialog, CardMenuAction } from './candidate-card-actions';
 const details = {
+  position: { label: 'submitToPosition', icon: Briefcase },
   add: { label: 'addToVacancy', icon: UserPlus },
   transfer: { label: 'transfer', icon: ArrowRightLeft },
   delete: { label: 'delete', icon: Trash2 },

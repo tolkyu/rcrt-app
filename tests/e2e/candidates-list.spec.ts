@@ -591,6 +591,45 @@ test.describe('admin@demo', () => {
     expect(cursors.at(-1)).toBeNull();
   });
 
+  test('windows a list longer than 100 rows after its on-demand chunk loads [PERF-02, PERF-04]', async ({
+    page,
+    isMobile,
+  }) => {
+    await openHydrated(page, '/candidates');
+    const [sample] = await apiCandidates(page, 'stage=NEW');
+    const items = Array.from({ length: 150 }, (_, index) => ({
+      ...sample!,
+      id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+    }));
+    await page.route('**/api/v1/candidates?*', async (route) => {
+      const from = Number(
+        new URL(route.request().url()).searchParams.get('cursor') ?? 0,
+      );
+      await route.fulfill({
+        json: {
+          items: items.slice(from, from + 50),
+          nextCursor: from + 50 < items.length ? String(from + 50) : null,
+        },
+      });
+    });
+    await chooseFilter(
+      page,
+      isMobile,
+      text.filterStage,
+      messages.candidates.stages.NEW,
+    );
+    const rows = candidateRows(page, isMobile);
+    await expect(rows).toHaveCount(50);
+    await page.getByRole('button', { name: text.loadMore }).click();
+    await expect(rows).toHaveCount(100);
+    await page.getByRole('button', { name: text.loadMore }).click();
+    await expect(page.getByRole('button', { name: text.loadMore })).toHaveCount(
+      0,
+    );
+    await expect.poll(() => rows.count()).toBeLessThan(items.length);
+    expect(await rows.count()).toBeGreaterThan(0);
+  });
+
   test('offers the vertical filter for two verticals and narrows to the chosen one', async ({
     page,
     isMobile,

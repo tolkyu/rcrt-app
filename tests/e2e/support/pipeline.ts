@@ -35,7 +35,7 @@ export const as = (email: E2EUser) =>
     storageState: sessionFile(email),
   });
 
-const write = async (
+export const write = async (
   api: APIRequestContext,
   path: string,
   data: object,

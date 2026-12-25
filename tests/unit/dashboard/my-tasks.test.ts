@@ -232,6 +232,18 @@ describe('My tasks block [STORY-UI-01-3, D196]', () => {
     ).toContain(base(1).vacancyTitle);
   });
 
+  it('links the pick task to the card without a date or buttons [ROUTE-08]', async () => {
+    serve([{ ...base(1), kind: 'CHOOSE_NEXT_TL' }]);
+    show();
+    const row = await screen.findByRole('listitem');
+    expect(row.textContent).toContain(t.kind.CHOOSE_NEXT_TL);
+    expect(row.textContent).not.toMatch(/\d{2}\.\d{2}\.\d{4}/);
+    expect(within(row).getByRole('link').getAttribute('href')).toContain(
+      '?app=',
+    );
+    expect(within(row).queryByRole('button')).toBeNull();
+  });
+
   it('shows no date for a handover without a screening time', async () => {
     serve([{ ...base(1), at: null, kind: 'HAND_OVER', meetMissing: true }]);
     show();

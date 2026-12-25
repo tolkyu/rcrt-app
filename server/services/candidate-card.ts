@@ -79,6 +79,7 @@ export function presentApplication(
       app.canReject && releasedTransitionFor('REJECT', app.stage) !== null,
     canWithdraw:
       app.canWithdraw && releasedTransitionFor('WITHDRAW', app.stage) !== null,
+    canReactivate: app.canReactivate,
     reachedStage: reachedStage(app.maxStageReached),
     stageEnteredAt: app.stageEnteredAt.toISOString(),
     closedAt: app.closedAt?.toISOString() ?? null,
@@ -93,6 +94,10 @@ export function presentApplication(
     ...(app.routedFromApplicationId &&
     visibleIds.has(app.routedFromApplicationId)
       ? { routedFromApplicationId: app.routedFromApplicationId }
+      : {}),
+    ...(app.reactivatedFromApplicationId &&
+    visibleIds.has(app.reactivatedFromApplicationId)
+      ? { reactivatedFromApplicationId: app.reactivatedFromApplicationId }
       : {}),
     ...(app.stage === 'PROBATION'
       ? {
@@ -153,6 +158,8 @@ function presentCard(
       : {}),
     verticalId: row.verticalId,
     canAddToVacancy: addsApplicationsIn(ctx.auth, row.verticalId),
+    canSubmitToPosition:
+      row.status !== null && addsApplicationsIn(ctx.auth, row.verticalId),
     canEdit: row.canEdit,
     canDelete: row.canDelete,
     canTransfer: row.canTransfer,
@@ -367,6 +374,7 @@ function presentEvent(
     case 'application.owner_reassigned':
     case 'application.handed_over':
     case 'application.handover_revoked':
+    case 'application.reactivated':
     case 'interview.reschedule_requested':
     case 'interview.reschedule_escalated':
       return { ...base, type };

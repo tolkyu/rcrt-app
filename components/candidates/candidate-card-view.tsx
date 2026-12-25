@@ -167,11 +167,17 @@ function CandidateCardBody({
     screening: string | null;
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [routing, setRouting] = useState<string | null>(null);
+  const routed = useRef<string | null>(null);
+  const routeCompleted = useRef(false);
   const flagOpener = useRef<'former' | 'unflag'>('former');
   const [left, setLeft] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const submitted = useRef(false);
   const [transferring, setTransferring] = useState(false);
   const openDialog = {
+    position: setSubmitting,
     add: setAdding,
     transfer: setTransferring,
     former: () => openAction('set'),
@@ -203,10 +209,13 @@ function CandidateCardBody({
       setKept(null);
       setDeleting(false);
       setAdding(false);
+      setSubmitting(false);
       setTransferring(false);
       disposeOpening();
       setClosing(null);
       setPipelining(null);
+      setRouting(null);
+      routed.current = null;
       retireShare();
     },
     refresh,
@@ -293,6 +302,11 @@ function CandidateCardBody({
   )
     setPipelining(null);
   useEffect(() => {
+    if (!routed.current || selected?.id !== routed.current) return;
+    routed.current = null;
+    root.current?.querySelector<HTMLElement>('[data-pipeline-status]')?.focus();
+  });
+  useEffect(() => {
     if (!data || !refocus.current) return;
     refocus.current = false;
     root.current?.querySelector<HTMLElement>('h1')?.focus();
@@ -348,6 +362,12 @@ function CandidateCardBody({
     disposeOpening();
     setChosen(id);
     onApplicationChange?.(id);
+  };
+  const showRouted = (id: string) => {
+    routeCompleted.current = true;
+    setRouting(null);
+    routed.current = id;
+    select(id);
   };
   const closingApplication =
     closing &&
@@ -458,6 +478,53 @@ function CandidateCardBody({
           }}
         />
       </LazyDialog>
+      {routing !== null && selected?.id === routing && (
+        <LazyDialog
+          open
+          failedMessage={tPipelineError('loadFailed')}
+          onFailed={() => setRouting(null)}
+        >
+          <CandidateCardMutationDialogs
+            key={routing}
+            kind="route"
+            root={root}
+            completed={routeCompleted}
+            dialog={{
+              candidateId,
+              candidateName: data.fullName,
+              applicationId: routing,
+              vacancyId: selected.vacancy.id,
+              capture: access.capture,
+              onRouted: showRouted,
+              onClose: () => setRouting(null),
+            }}
+          />
+        </LazyDialog>
+      )}
+      <LazyDialog
+        open={submitting}
+        failedMessage={tPipelineError('loadFailed')}
+        onFailed={() => setSubmitting(false)}
+      >
+        <CandidateCardMutationDialogs
+          kind="position"
+          root={root}
+          takeCompleted={() => {
+            const completed = submitted.current;
+            submitted.current = false;
+            return completed;
+          }}
+          dialog={{
+            candidate: data,
+            onClose: () => setSubmitting(false),
+            onSubmitted: (applicationId) => {
+              submitted.current = true;
+              setSubmitting(false);
+              select(applicationId);
+            },
+          }}
+        />
+      </LazyDialog>
       <LazyDialog
         open={transferring}
         failedMessage={tTransfer('loadFailed')}
@@ -565,6 +632,15 @@ function CandidateCardBody({
               <CandidatePipelinePanel
                 candidateId={candidateId}
                 application={selected}
+                routing={{
+                  capture: access.capture,
+                  onRouted: showRouted,
+                  onPick: () => {
+                    if (!access.enabled()) return;
+                    routeCompleted.current = false;
+                    setRouting(selected.id);
+                  },
+                }}
                 grants={grants}
                 telegram={data.contacts?.telegram}
                 messageOpen={messageOpen}

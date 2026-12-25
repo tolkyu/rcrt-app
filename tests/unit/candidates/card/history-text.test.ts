@@ -51,6 +51,7 @@ const sentences = [
   ['application.vacancy_changed', 'Переведено на іншу вакансію'],
   ['application.handed_over', 'Відмову тімліда передано далі'],
   ['application.handover_revoked', 'Передачу відмови скасовано'],
+  ['application.reactivated', 'Повернено в роботу'],
   ['interview.updated', 'Дані зустрічі змінено'],
   [
     'interview.reschedule_answered',

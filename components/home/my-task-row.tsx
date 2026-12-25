@@ -1,5 +1,6 @@
 import {
   AlarmClock,
+  ArrowRightLeft,
   CalendarClock,
   CalendarPlus,
   CalendarX,
@@ -85,6 +86,8 @@ function look(item: TaskItem): { icon: LucideIcon; tint: string } {
       return { icon: Phone, tint: TINT.new };
     case 'HAND_OVER':
       return { icon: Send, tint: TINT.inWork };
+    case 'CHOOSE_NEXT_TL':
+      return { icon: ArrowRightLeft, tint: TINT.submitted };
     case 'TL_SILENT':
       return { icon: AlarmClock, tint: TINT.rejected };
     default:

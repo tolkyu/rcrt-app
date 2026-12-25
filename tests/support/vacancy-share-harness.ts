@@ -40,6 +40,7 @@ export const shareVacancy = (
   statusActions: [],
   canDelete: false,
   canProposeFromPool: false,
+  canReadRoutingGroup: false,
   needsMfa: false,
   ...overrides,
 });

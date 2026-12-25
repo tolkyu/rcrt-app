@@ -133,6 +133,7 @@ export const vacancyDetailSchema = vacancySummarySchema
     statusActions: z.array(z.enum(VACANCY_STATUS_ACTIONS)),
     canDelete: z.boolean(),
     canProposeFromPool: z.boolean(),
+    canReadRoutingGroup: z.boolean(),
     needsMfa: z.boolean(),
     teamLeadPriority: z
       .strictObject({

@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { UserPlus, Users } from 'lucide-react';
+import { LoaderCircle, UserPlus, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 import { EmptyState } from '@/components/states/empty-state';
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { applicationOwnersQuery } from '@/lib/queries/application-owners';
+import type { ApplicationOwners } from '@/lib/schemas/application';
 
 export function OwnerPicker({
   candidateId,
@@ -17,8 +18,12 @@ export function OwnerPicker({
   locked,
   onPick,
   onBack,
+  pickLabel,
+  supplied,
 }: {
   candidateId: string;
+  pickLabel?: string;
+  supplied?: ApplicationOwners;
   pending: boolean;
   locked: boolean;
   onPick: (ownerId: string) => void;
@@ -26,17 +31,20 @@ export function OwnerPicker({
 }) {
   const t = useTranslations('applications.owner');
   const heading = useRef<HTMLHeadingElement>(null);
-  const owners = useQuery(applicationOwnersQuery(candidateId));
+  const owners = useQuery({
+    ...applicationOwnersQuery(candidateId),
+    enabled: supplied === undefined,
+  });
+  const data = supplied ?? owners.data;
   useEffect(() => heading.current?.focus(), []);
   const idPrefix = useId();
   const [chosen, setChosen] = useState<string | null>(null);
   const eligible = (id: string | null) =>
-    owners.data?.items.some((owner) => owner.id === id) ? id : null;
-  const selected =
-    eligible(chosen) ?? eligible(owners.data?.defaultOwnerId ?? null);
+    data?.items.some((owner) => owner.id === id) ? id : null;
+  const selected = eligible(chosen) ?? eligible(data?.defaultOwnerId ?? null);
 
   let body;
-  if (!owners.data)
+  if (!data)
     body = owners.isError ? (
       <SectionError
         onRetry={() => void owners.refetch()}
@@ -49,7 +57,7 @@ export function OwnerPicker({
         <Skeleton className="h-15 w-full rounded-lg" />
       </div>
     );
-  else if (owners.data.items.length === 0)
+  else if (data.items.length === 0)
     body = (
       <EmptyState
         icon={Users}
@@ -66,7 +74,7 @@ export function OwnerPicker({
           onValueChange={setChosen}
           disabled={locked}
         >
-          {owners.data.items.map((owner) => (
+          {data.items.map((owner) => (
             <RadioGroupItem
               key={owner.id}
               id={`${idPrefix}-${owner.id}`}
@@ -82,8 +90,15 @@ export function OwnerPicker({
             if (selected) onPick(selected);
           }}
         >
-          <UserPlus aria-hidden="true" />
-          {pending ? t('picking') : t('pick')}
+          {pending ? (
+            <LoaderCircle
+              aria-hidden="true"
+              className="animate-[spin_600ms_linear_infinite]"
+            />
+          ) : (
+            <UserPlus aria-hidden="true" />
+          )}
+          {pickLabel ?? (pending ? t('picking') : t('pick'))}
         </Button>
       </>
     );

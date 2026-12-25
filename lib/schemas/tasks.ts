@@ -29,6 +29,7 @@ export const taskItemSchema = z
       actorName: z.string().nullable(),
     }),
     z.strictObject({ ...base, ...at, kind: z.literal('START_SCREENING') }),
+    z.strictObject({ ...base, ...at, kind: z.literal('CHOOSE_NEXT_TL') }),
     z.strictObject({
       ...base,
       at: z.iso.datetime().nullable(),

@@ -216,7 +216,11 @@ describe('add to vacancy dialog [STORY-CAND-03-1, CAND-03, D81, D97]', () => {
     expect(addCalls()).toHaveLength(1);
     expect(addCalls()[0]).toMatchObject({
       method: 'POST',
-      body: { candidateId: CANDIDATE.id, vacancyId: uuid(1) },
+      body: {
+        candidateId: CANDIDATE.id,
+        vacancyId: uuid(1),
+        acknowledged: [],
+      },
     });
     expect(addCalls()[0]?.key).toMatch(/^[0-9a-f-]{36}$/);
     await userEvent.click(addButton('V-1002', 'Дизайнер'));
@@ -321,6 +325,7 @@ describe('owner choice in the add dialog [STORY-CAND-03-1, D142, D148]', () => {
       candidateId: CANDIDATE.id,
       vacancyId: uuid(1),
       ownerId: uuid(902),
+      acknowledged: [],
     });
     expect(addCalls()[1]?.key).not.toBe(addCalls()[0]?.key);
   });
@@ -417,5 +422,33 @@ describe('owner choice in the add dialog [STORY-CAND-03-1, D142, D148]', () => {
       screen.getByRole('button', { name: messages.common.retry }),
     );
     await screen.findByText(ownerText.empty);
+  });
+});
+
+describe('warnings before a direct add [D216]', () => {
+  it('shows the warning in the row and acknowledges it on the second press', async () => {
+    onAdd = () => problem(409, 'ACTIVE_IN_OTHER_GROUP');
+    mount();
+    await userEvent.type(screen.getByRole('searchbox'), 'Медіа');
+    const row = await screen.findByRole('button', {
+      name: t.addLabel
+        .replace('{number}', 'V-1001')
+        .replace('{title}', 'Медіабаєр — Facebook'),
+    });
+    await userEvent.click(row);
+    const warning = await screen.findByRole('alert');
+    expect(warning.textContent).toContain(
+      messages.applications.routing.activeElsewhere,
+    );
+    expect(row.getAttribute('aria-describedby')).toBe(warning.id);
+    expect(document.activeElement).toBe(row);
+    expect(row.hasAttribute('disabled')).toBe(false);
+    expect(toast.error).not.toHaveBeenCalled();
+    onAdd = () => json(created, 201);
+    await userEvent.click(row);
+    await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
+    expect(addCalls()[1]?.body).toMatchObject({
+      acknowledged: ['ACTIVE_IN_OTHER_GROUP'],
+    });
   });
 });

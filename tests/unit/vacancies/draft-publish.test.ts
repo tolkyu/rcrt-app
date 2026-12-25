@@ -55,6 +55,7 @@ const draft = (changes: Partial<VacancyDetail> = {}): VacancyDetail => ({
   statusActions: [],
   canDelete: false,
   canProposeFromPool: false,
+  canReadRoutingGroup: false,
   needsMfa: false,
   ...changes,
 });

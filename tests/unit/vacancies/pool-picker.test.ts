@@ -269,7 +269,12 @@ describe('pool picker on the vacancy card [STORY-CAND-03-3, CAND-03]', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     expect(
       sent.filter((call) => call.path === '/applications')[1]?.body,
-    ).toEqual({ candidateId: uuid(1), vacancyId: ID, ownerId: uuid(902) });
+    ).toEqual({
+      candidateId: uuid(1),
+      vacancyId: ID,
+      ownerId: uuid(902),
+      acknowledged: [],
+    });
   });
 
   it.each([

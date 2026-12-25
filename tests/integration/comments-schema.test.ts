@@ -236,10 +236,26 @@ describe('comment demo seed [CAND-04, CAND-07, D56]', () => {
     expect(early).toEqual([]);
   });
 
+  it('writes one added event per comment with its mentions', async () => {
+    const events = await db.admin<
+      { recipients: number }[]
+    >`select coalesce(jsonb_array_length(e.payload->'recipientUserIds'), 0) as recipients
+      from app.entity_event e join app.comment c on c.id::text = e.subject_id
+      where e.type = 'comment.added' and e.application_id = c.application_id
+        and e.actor_id = c.author_id and e.occurred_at = c.created_at`;
+    expect(events).toHaveLength(DEMO_COMMENTS.length);
+    expect(events.reduce((sum, e) => sum + e.recipients, 0)).toBe(
+      DEMO_COMMENTS.reduce((sum, c) => sum + (c.mentions?.length ?? 0), 0),
+    );
+  });
+
   it('adds nothing on a second run', async () => {
-    const before = await rows();
+    const added = () =>
+      db.admin`select count(*)::int as n from app.entity_event
+        where type = 'comment.added'`;
+    const before = [await rows(), await added()];
     await seedDemoCandidates(db.source);
-    expect(await rows()).toEqual(before);
+    expect([await rows(), await added()]).toEqual(before);
   });
 });
 

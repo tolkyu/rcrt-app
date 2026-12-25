@@ -189,7 +189,7 @@ All three use steps 2–4 of §5, the same ranking, and one shared `insertPipeli
 | Group panel                    | vacancy readable and `application.create` in its vertical                        | Admin, Head Recruiter, Recruiter                 | TL, HR, Head HR, Finance → 404 (D188)                                               |
 | Hand-over route                | `application.read` (as now); routing itself is system                            | any reader of the old application                | response is the old application only                                                |
 
-The preview and panel show a Recruiter the number, title and Team Lead name of group vacancies that are not assigned to them. Nothing else from those vacancies.
+The preview and panel show a Recruiter the number, title and Team Lead name of group vacancies that are not assigned to them. The panel also shows the effective priority, its source and the skip reason. Nothing else from those vacancies.
 
 ## 8. API (`/api/v1`, Zod `.strict()`, `Idempotency-Key` on POST)
 
@@ -226,15 +226,15 @@ A test asserts that no card, history, task or board response of the next Team Le
 
 ## 10. Interviews, tasks, D208/D209
 
-| Item                                | Effect                                                                                                                                                                                                        |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Open interviews                     | None move. T07/T10 already close them on the old application                                                                                                                                                  |
-| Next Team Lead                      | Existing `TL_DECISION` task from stage and `PENDING`; nothing new                                                                                                                                             |
-| New task `CHOOSE_NEXT_TL` (D217)    | Owner for `SUGGEST`/`PICK`; Head Recruiter and Admin for `PICK_HEAD`. Hidden when the group has a later application or the candidate is deleted; «list empty» is checked when opened (the card block says so) |
-| D208 «Призначте співбесіду»         | Unchanged: successor starts before the interview and only on an `OPEN` vacancy                                                                                                                                |
-| D209                                | No delivery rows, no message to the candidate                                                                                                                                                                 |
-| D189 Team Lead change on the target | Blocked by the existing rule while the successor is `SUBMITTED_TO_TL`                                                                                                                                         |
-| Old result tasks                    | Unchanged (3 days)                                                                                                                                                                                            |
+| Item                                | Effect                                                                                                                                                                                                                                                                                                     |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open interviews                     | None move. T07/T10 already close them on the old application                                                                                                                                                                                                                                               |
+| Next Team Lead                      | Existing `TL_DECISION` task from stage and `PENDING`; nothing new                                                                                                                                                                                                                                          |
+| New task `CHOOSE_NEXT_TL` (D217)    | Owner for `SUGGEST`/`PICK` while an eligible Recruiter or Head Recruiter of the vertical, else Head Recruiter and Admin; Head Recruiter and Admin for `PICK_HEAD`. Hidden when the group has a later application or the candidate is deleted; «list empty» is checked when opened (the card block says so) |
+| D208 «Призначте співбесіду»         | Unchanged: successor starts before the interview and only on an `OPEN` vacancy                                                                                                                                                                                                                             |
+| D209                                | No delivery rows, no message to the candidate                                                                                                                                                                                                                                                              |
+| D189 Team Lead change on the target | Blocked by the existing rule while the successor is `SUBMITTED_TO_TL`                                                                                                                                                                                                                                      |
+| Old result tasks                    | Unchanged (3 days)                                                                                                                                                                                                                                                                                         |
 
 ## 11. Performance
 
