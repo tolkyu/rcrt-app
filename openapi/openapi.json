@@ -3696,6 +3696,30 @@
               "vacancyId": { "type": "string", "format": "uuid" },
               "vacancyTitle": { "type": "string" },
               "source": { "type": "string", "enum": ["SYSTEM"] },
+              "at": { "type": "string", "format": "date-time" },
+              "kind": { "type": "string", "enum": ["MENTION"] }
+            },
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "vacancyId",
+              "vacancyTitle",
+              "source",
+              "at",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": ["string", "null"] },
+              "vacancyId": { "type": "string", "format": "uuid" },
+              "vacancyTitle": { "type": "string" },
+              "source": { "type": "string", "enum": ["SYSTEM"] },
               "at": { "type": ["string", "null"], "format": "date-time" },
               "kind": { "type": "string", "enum": ["HAND_OVER"] },
               "meetMissing": { "type": "boolean" }
@@ -16839,7 +16863,7 @@
     "/me/tasks": {
       "get": {
         "operationId": "listMyTasks",
-        "summary": "Open tasks derived from application state for the caller: Team Lead decisions and recorded decisions, own screenings and handovers, silent Team Leads for Head Recruiter and Admin (D196); Team Lead interview tasks for the owner, the Team Lead and the Head Recruiter of repeated reschedule requests (D200)",
+        "summary": "Open tasks derived from application state for the caller: Team Lead decisions and recorded decisions, own screenings and handovers, silent Team Leads for Head Recruiter and Admin (D196); Team Lead interview tasks for the owner, the Team Lead and the Head Recruiter of repeated reschedule requests (D200); applications with a mention of the caller in a comment within 3 Kyiv days (D233)",
         "tags": ["Tasks"],
         "responses": {
           "200": {

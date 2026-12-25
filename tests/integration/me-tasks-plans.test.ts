@@ -22,6 +22,8 @@ const SCANNED_BY_INDEX = [
   'interview',
   'reschedule_request',
   'entity_event',
+  'comment',
+  'comment_mention',
 ];
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
 let captured: { query: string; params: unknown[] } | null = null;
@@ -48,6 +50,11 @@ beforeAll(async () => {
         'scheduledAt', i.scheduled_at)
     from app.interview i join app.application a on a.id = i.application_id
     where i.kind = 'TL_INTERVIEW'`;
+  await db.admin`update app.comment_mention
+    set added_at = ${NOW.toISOString()}::timestamptz - interval '1 day'
+    where user_id in (${perfUserId(0, 'TEAM_LEAD', 0)}, ${perfUserId(0, 'RECRUITER', 0)})`;
+  await db.admin`vacuum (analyze) app.comment`;
+  await db.admin`vacuum (analyze) app.comment_mention`;
   await db.admin`vacuum (analyze) app.entity_event`;
   await db.admin`vacuum (analyze) app.application`;
   await db.admin`vacuum (analyze) app.interview`;
@@ -156,6 +163,9 @@ describe('my tasks plan at PERF-01 volume [UI-01, PIPE-09, PERF-02]', () => {
           .map((node) => node['Relation Name']),
       ).toEqual([]);
       expect(ms).toBeLessThan(BUDGET_MS);
+      expect(nodes.map((node) => node['Index Name'])).toContain(
+        'comment_mention_user_idx',
+      );
       if (subject.role === 'TEAM_LEAD')
         for (const index of [
           'application_tl_recorded_idx',

@@ -65,7 +65,7 @@ Phone 390
 | Tab            | Third value of `CardTab`, `lg:hidden` control as now. No count                                                |
 | Selector       | On the phone tab «Коментарі» the application selector is repeated above the thread when there are two or more |
 | Who            | Block only when the server allows the thread. Below the needed stage: not rendered, no placeholder            |
-| Deep link      | `?application={id}&tab=comments`: opens the tab, focuses the heading, scrolls to the newest comment           |
+| Deep link      | `?app={id}&tab=comments`: opens the tab, focuses the heading, scrolls to the newest comment                   |
 | Vacancy drawer | Nothing new                                                                                                   |
 
 ## 2. Comments block

@@ -30,6 +30,7 @@ export const taskItemSchema = z
     }),
     z.strictObject({ ...base, ...at, kind: z.literal('START_SCREENING') }),
     z.strictObject({ ...base, ...at, kind: z.literal('CHOOSE_NEXT_TL') }),
+    z.strictObject({ ...base, ...at, kind: z.literal('MENTION') }),
     z.strictObject({
       ...base,
       at: z.iso.datetime().nullable(),
