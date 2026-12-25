@@ -34,7 +34,7 @@ export async function listGroupTeamLeadIds(
 
 export async function lockRoutingVacancies(
   db: DbExecutor,
-  sourceVacancyId: string,
+  sourceVacancyId: string | null,
   group: RoutingGroupKey | null,
   targetVacancyId?: string,
 ) {
@@ -45,7 +45,7 @@ export async function lockRoutingVacancies(
       or(
         inArray(
           vacancy.id,
-          [sourceVacancyId, targetVacancyId].filter((id) => id !== undefined),
+          [sourceVacancyId, targetVacancyId].filter((id) => id != null),
         ),
         group ? inGroup(group) : undefined,
       ),

@@ -55,6 +55,7 @@ import { claimIdempotencyKey } from '../repositories/idempotency';
 import { requestHash } from '../security/idempotency';
 import { refusalError } from './application-create';
 import { assertPositionUsable } from './position';
+import { consumeCandidateWriteLimit } from './shared/candidate-write';
 import { toApplicationDto } from './shared/application-dto';
 import { choiceView, chooseVacancy } from './shared/choose-vacancy';
 import { insertPipelineApplication } from './shared/insert-pipeline-application';
@@ -113,6 +114,7 @@ export async function reactivateApplication(
   const hash = requestHash({ sourceId, ...body });
   const now = ctx.clock.now();
   const successorId = randomUUID();
+  await consumeCandidateWriteLimit(ctx, now);
   return ctx.db.transaction(async (tx) => {
     const claim = await claimIdempotencyKey(tx, {
       userId: ctx.auth.userId,
@@ -235,11 +237,12 @@ export async function reactivateApplication(
         : await positionDestination(tx, ctx, body, {
             candidateRow,
             sourceVacancyId: source.vacancyId,
-            lockedIds: new Set(locked.map((row) => row.id)),
+            lockedIds: locked.map((row) => row.id),
           });
     await assertWarningsAcknowledged(tx, ctx.clock, {
       candidateId: candidateRow.id,
       positionId: destination.positionId,
+      verticalId: destination.verticalId,
       teamLeadId: destination.teamLeadId,
       acknowledged: body.acknowledged ?? [],
     });
@@ -336,7 +339,7 @@ async function positionDestination(
   facts: {
     readonly candidateRow: LockedCandidate;
     readonly sourceVacancyId: string;
-    readonly lockedIds: ReadonlySet<string>;
+    readonly lockedIds: readonly string[];
   },
 ) {
   const { candidateRow } = facts;
@@ -356,12 +359,16 @@ async function positionDestination(
       'ACTIVE_APPLICATION_IN_GROUP',
       existing.vacancyId,
     );
-  const choice = await chooseVacancy(tx, ctx.clock, {
-    group,
-    candidateId: candidateRow.id,
-    sourceVacancyId: facts.sourceVacancyId,
-    lockedIds: facts.lockedIds,
-  });
+  const { choice } = await chooseVacancy(
+    tx,
+    ctx.clock,
+    {
+      ...group,
+      candidateId: candidateRow.id,
+      vacancyId: facts.sourceVacancyId,
+    },
+    facts.lockedIds,
+  );
   if (!choice) throw new ConflictError('ROUTING_NO_VACANCY');
   if (choice.id !== body.expectedVacancyId)
     throw new ConflictError('ROUTING_CHOICE_CHANGED', [], choiceView(choice));

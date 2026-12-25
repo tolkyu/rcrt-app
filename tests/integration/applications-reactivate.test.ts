@@ -23,6 +23,7 @@ import {
 } from '../support/application-world';
 import { createAuthFixture } from '../support/auth-fixture';
 import { reactivateRoute } from '../support/reactivate-route';
+import { submitRoutes } from '../support/submit-routes';
 import { startJwksFixture } from '../unit/auth/jwks-fixture';
 
 let jwks: Awaited<ReturnType<typeof startJwksFixture>>;
@@ -590,6 +591,32 @@ describe('«Повернути в роботу» [ROUTE-11, ADR-026 §6, T03]', 
       const api = reactivateRoute(args, admin.identity);
       const response = await api(old.id, toVacancy(w.second.vacancyId));
       expect(response.status).toBe(201);
+    });
+  });
+
+  it('counts the return, the add and the submit against one limit of 30 candidate writes a minute', async () => {
+    await fixture.run(async (args) => {
+      const w = await returnWorld(args);
+      const back = reactivateRoute(args, args.identity);
+      const add = createRoute(args, args.identity);
+      const submit = submitRoutes(args, args.identity).submit;
+      const unknown = () => back(randomUUID(), toVacancy(randomUUID()));
+      for (let call = 0; call < 30; call += 1)
+        expect((await unknown()).status).toBe(404);
+      for (const response of [
+        await unknown(),
+        await add({
+          candidateId: w.candidateId,
+          vacancyId: w.second.vacancyId,
+        }),
+        await submit({
+          candidateId: w.candidateId,
+          positionId: w.positionId,
+          expectedVacancyId: w.first.vacancyId,
+        }),
+      ])
+        expect(await code(response)).toEqual([429, 'RATE_LIMITED']);
+      expect(await applicationsOf(args, w.candidateId)).toHaveLength(0);
     });
   });
 
