@@ -175,6 +175,22 @@ test.describe('team lead', () => {
     await capture(page, testInfo, 'team-lead', 'empty', []);
   });
 
+  test('screens: a mention in a comment [CAND-04, D233]', async ({
+    page,
+  }, testInfo) => {
+    await capture(
+      page,
+      testInfo,
+      'team-lead',
+      'mention',
+      [
+        { ...base(1), kind: 'MENTION', at: '2026-11-16T06:00:00.000Z' },
+        ...LEAD.slice(1),
+      ],
+      '390',
+    );
+  });
+
   test('the block links each row to the candidate card and shows overdue as text with an icon [UI-01]', async ({
     page,
   }) => {
