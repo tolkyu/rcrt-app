@@ -4,11 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { MyTasks } from '../../lib/schemas/tasks';
 import * as schema from '../../server/db/schema';
 import { appendEvent } from '../../server/events';
-import {
-  addCandidate,
-  addUser,
-  addVacancy,
-} from '../support/application-world';
+import { addCandidate, addUser } from '../support/application-world';
 import { createAuthFixture } from '../support/auth-fixture';
 import {
   at,
@@ -18,6 +14,7 @@ import {
   tasksRoute,
   tasksWorld,
 } from '../support/tasks-world';
+import { VACANCY_STATUSES } from '../../lib/vacancy-filters';
 import { startJwksFixture } from '../unit/auth/jwks-fixture';
 
 let jwks: Awaited<ReturnType<typeof startJwksFixture>>;
@@ -426,7 +423,7 @@ describe('GET /api/v1/me/tasks: review fixes [UI-01, PIPE-09, D196]', () => {
     });
   });
 
-  it('leaves out a merged candidate and keeps tasks of a vacancy on hold', async () => {
+  it('leaves out a merged candidate', async () => {
     await fixture.run(async (args) => {
       const w = await tasksWorld(args);
       const survivor = await addCandidate(args, {
@@ -438,23 +435,57 @@ describe('GET /api/v1/me/tasks: review fixes [UI-01, PIPE-09, D196]', () => {
         .update(schema.candidate)
         .set({ mergedIntoId: survivor })
         .where(eq(schema.candidate.id, merged.candidateId));
-      const held = await addVacancy(args, {
-        verticalId: w.verticalId,
-        positionId: (
-          await args.ctx.db
-            .select()
-            .from(schema.position)
-            .where(eq(schema.position.verticalId, w.verticalId))
-            .limit(1)
-        )[0]!.id,
-        createdBy: w.head.id,
-        teamLeadId: w.teamLead.id,
-        status: 'ON_HOLD',
-      });
-      const onHold = await w.place('NEW', { vacancyId: held });
+      const fresh = await w.place('NEW');
       await at(args, TUE);
       const { body } = await tasksRoute(args, args.identity)();
-      expect(kinds(body)).toEqual([['START_SCREENING', onHold.id]]);
+      expect(kinds(body)).toEqual([['START_SCREENING', fresh.id]]);
+    });
+  });
+
+  it('shows the screening and hand-over tasks only while the vacancy is open [D222]', async () => {
+    await fixture.run(async (args) => {
+      const w = await tasksWorld(args);
+      const fresh = await w.place('NEW');
+      const inWork = await w.place('IN_WORK', {
+        application: { maxStageReached: 2 },
+      });
+      await at(args, TUE);
+      const path = [
+        'OPEN',
+        'ON_HOLD',
+        'OPEN',
+        'FILLED',
+        'OPEN',
+        'CANCELLED',
+      ] as const;
+      expect(new Set<string>([...path, 'DRAFT'])).toEqual(
+        new Set(VACANCY_STATUSES),
+      );
+      for (const status of path) {
+        await args.ctx.db
+          .update(schema.vacancy)
+          .set({
+            status,
+            closedAt:
+              status === 'FILLED' || status === 'CANCELLED'
+                ? new Date(TUE)
+                : null,
+            cancelledAt: status === 'CANCELLED' ? new Date(TUE) : null,
+          })
+          .where(eq(schema.vacancy.id, w.ownVacancy));
+        const { body } = await tasksRoute(args, args.identity)();
+        const shown = status === 'OPEN';
+        expect([status, body?.total, kinds(body)?.sort()]).toEqual([
+          status,
+          shown ? 2 : 0,
+          shown
+            ? [
+                ['HAND_OVER', inWork.id],
+                ['START_SCREENING', fresh.id],
+              ]
+            : [],
+        ]);
+      }
     });
   });
 
