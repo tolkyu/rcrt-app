@@ -52,6 +52,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     candidates: { stages: messages.candidates?.stages },
     applications: {
       owner: messages.applications?.owner,
+      routing: { noVacancy: messages.applications?.routing?.noVacancy },
       pipeline: {
         interview: {
           noShowCandidate:

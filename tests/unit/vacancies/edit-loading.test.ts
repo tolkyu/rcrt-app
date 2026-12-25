@@ -56,6 +56,7 @@ const draft = (): VacancyDetail => ({
   statusActions: [],
   canDelete: false,
   canProposeFromPool: false,
+  canReadRoutingGroup: false,
   needsMfa: false,
 });
 

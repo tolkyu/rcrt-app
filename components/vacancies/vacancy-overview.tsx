@@ -62,6 +62,7 @@ function VacancyOverviewContent({
   applications,
   content,
   history,
+  routingGroup,
 }: {
   vacancy: VacancyDetail;
   preview?: boolean;
@@ -71,6 +72,7 @@ function VacancyOverviewContent({
   applications?: ReactNode;
   content?: ReactNode;
   history?: ReactNode;
+  routingGroup?: ReactNode;
 }) {
   const t = useTranslations('vacancies');
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -294,6 +296,10 @@ function VacancyOverviewContent({
               onLost={onClaimLost}
             />
           </section>
+          {vacancy.canReadRoutingGroup &&
+            vacancy.position &&
+            (vacancy.status === 'OPEN' || vacancy.status === 'ON_HOLD') &&
+            routingGroup}
         </div>
         <section
           aria-labelledby={`vacancy-terms-${preview ? 'preview' : 'detail'}`}

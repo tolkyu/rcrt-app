@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import type { DbExecutor } from '../db';
 import { teamLeadPriority, vacancy, vacancyStageCount } from '../db/schema';
 import { holdsEligibleTeamLeadSql } from './team-lead-eligibility';
@@ -60,3 +60,31 @@ export async function listRoutingGroup(
 export const onlyPublished = <T extends { readonly openedAt: Date | null }>(
   vacancies: readonly T[],
 ) => vacancies.filter(({ openedAt }) => openedAt !== null);
+
+export async function findRoutingGroupKey(
+  db: Pick<DbExecutor, 'select'>,
+  scope: SQL,
+  vacancyId: string,
+) {
+  const [row] = await db
+    .select({
+      positionId: vacancy.positionId,
+      verticalId: vacancy.verticalId,
+    })
+    .from(vacancy)
+    .where(and(eq(vacancy.id, vacancyId), isNull(vacancy.deletedAt), scope));
+  return row ?? null;
+}
+
+export async function listReadableVacancyIds(
+  db: Pick<DbExecutor, 'select'>,
+  scope: SQL,
+  vacancyIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (vacancyIds.length === 0) return new Set();
+  const rows = await db
+    .select({ id: vacancy.id })
+    .from(vacancy)
+    .where(and(inArray(vacancy.id, [...vacancyIds]), scope));
+  return new Set(rows.map(({ id }) => id));
+}

@@ -5,6 +5,7 @@ import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server.browser';
 import {
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -17,6 +18,7 @@ import {
   candidateListItemSchema,
   type CandidateListItem,
 } from '@/lib/schemas/candidate';
+import { loadWindowVirtualizer } from '@/components/candidates/use-candidates-list-layout';
 import messages from '../../../messages/uk.json' with { type: 'json' };
 
 const VIEWPORT_HEIGHT = 800;
@@ -291,6 +293,7 @@ describe('candidate list virtualization: bootstrap [CAND-04, PERF-02/03/05]', ()
     await act(async () => {
       hydrated = hydrateRoot(host!, view(items));
     });
+    await act(async () => void (await loadWindowVirtualizer()));
     await tick();
     expect(errors).not.toHaveBeenCalled();
     const after = [...host.querySelectorAll('tbody > tr[data-index]')];
@@ -315,6 +318,8 @@ describe('candidate list virtualization: bootstrap [CAND-04, PERF-02/03/05]', ()
 });
 
 describe('candidate list virtualization: window [CAND-04, PERF-02/03/05]', () => {
+  beforeAll(async () => void (await loadWindowVirtualizer()));
+
   it('never caches a hidden or zero-size row and keeps its known size', async () => {
     const hidden = range(1, 150)
       .slice(3, 6)
@@ -437,6 +442,8 @@ describe('candidate list virtualization: window [CAND-04, PERF-02/03/05]', () =>
 });
 
 describe('candidate list virtualization: reconciliation [CAND-04, PERF-02/03/05]', () => {
+  beforeAll(async () => void (await loadWindowVirtualizer()));
+
   async function windowedList(count = 150) {
     const result = render(view(range(1, 50)));
     await tick();
@@ -564,6 +571,8 @@ describe('candidate list virtualization: reconciliation [CAND-04, PERF-02/03/05]
 });
 
 describe('candidate list virtualization: semantics [CAND-04]', () => {
+  beforeAll(async () => void (await loadWindowVirtualizer()));
+
   async function windowed() {
     const view150 = range(1, 150);
     const result = render(view(range(1, 50)));
