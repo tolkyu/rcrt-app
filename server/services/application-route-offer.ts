@@ -4,6 +4,7 @@ import {
   IDEMPOTENCY_TTL_MS,
   idempotencyKeySchema,
 } from '../../lib/idempotency';
+import { kyivDate } from '../../lib/kyiv-date';
 import type { ApplicationDto } from '../../lib/schemas/application';
 import type {
   RouteToNextTeamLeadInput,
@@ -24,7 +25,6 @@ import { rankGroup } from '../domain/routing/rank';
 import { emitChange } from '../events';
 import { ConflictError, NotFoundError, ValidationError } from '../http/errors';
 import {
-  findActiveInGroup,
   findApplicationCreatedBy,
   findCandidateParties,
 } from '../repositories/application';
@@ -36,7 +36,7 @@ import {
 } from '../repositories/application-handover';
 import {
   findRoutingCandidate,
-  hasLaterInGroup,
+  isGroupTaken,
   listVacancyLabels,
 } from '../repositories/application-routing';
 import { claimIdempotencyKey } from '../repositories/idempotency';
@@ -82,7 +82,6 @@ function openOffer(auth: AuthContext, row: OfferRow, ownerEligible: boolean) {
 async function assertGroupFree(
   db: DbExecutor,
   row: OfferRow,
-  positionId: string,
   candidate: Awaited<ReturnType<typeof findRoutingCandidate>>,
 ) {
   if (
@@ -90,8 +89,7 @@ async function assertGroupFree(
     candidate.deletedAt !== null ||
     candidate.mergedIntoId !== null ||
     candidate.verticalId !== row.verticalId ||
-    (await findActiveInGroup(db, row.candidateId, positionId)) !== null ||
-    (await hasLaterInGroup(db, { ...row, positionId }))
+    (await isGroupTaken(db, row.id))
   )
     throw new ConflictError('ROUTING_OFFER_UNAVAILABLE');
   return candidate;
@@ -118,7 +116,6 @@ export async function listRoutingOptions(
   const candidate = await assertGroupFree(
     ctx.db,
     row,
-    positionId,
     await findRoutingCandidate(ctx.db, row.candidateId),
   );
   const { input } = await loadRouting(ctx.db, { ...row, positionId });
@@ -134,6 +131,13 @@ export async function listRoutingOptions(
   const fallback = eligible(row.ownerId)
     ? row.ownerId
     : ([candidate.sourcerId, candidate.ownerId].find(eligible) ?? null);
+  const rejectedOn = (vacancyId: string) => {
+    const lead = input.vacancies.find(({ id }) => id === vacancyId)?.teamLeadId;
+    const dates = input.rejections
+      .filter(({ teamLeadId }) => teamLeadId === lead)
+      .map(({ rejectedAt }) => kyivDate(rejectedAt));
+    return dates.sort().at(-1) ?? null;
+  };
   return {
     offer,
     version: row.version,
@@ -146,6 +150,7 @@ export async function listRoutingOptions(
         teamLeadName: label.teamLeadName,
         priority,
         skip,
+        rejectedOn: skip === 'REJECTED_RECENTLY' ? rejectedOn(id) : null,
       };
     }),
     owner: forHead
@@ -228,12 +233,7 @@ export async function routeToNextTeamLead(
     });
     if (row.version !== body.expectedVersion)
       throw new ConflictError('STALE_STATE');
-    const candidate = await assertGroupFree(
-      tx,
-      row,
-      positionId,
-      targets.candidate,
-    );
+    const candidate = await assertGroupFree(tx, row, targets.candidate);
     if (
       candidate.sourcerId !== parties.sourcerId ||
       candidate.ownerId !== parties.ownerId

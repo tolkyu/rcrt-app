@@ -288,15 +288,17 @@ A test asserts that no card, history, task or board response of the next Team Le
 
 ## 13. Deviations from the stories
 
-| Story                                | This ADR                                                          |
-| ------------------------------------ | ----------------------------------------------------------------- |
-| R5 builds D53 access                 | Already built                                                     |
-| «Both vacancies' counters move»      | Only the target's at hand-over                                    |
-| `application.routed` has vacancy ids | Team Lead ids only (N-6); vacancies derive from the rows          |
-| Priorities read «at the rejection»   | Read when the hand-over runs                                      |
-| Return from `REJECTED`/`WITHDRAWN`   | Also `PROBATION_FAILED`, per state machine T03                    |
-| Manual pick keeps the owner          | With an ineligible owner the Head Recruiter chooses the new owner |
-| 180-day rejections                   | Counted inside the routing group only (ROUTE-07 wording)          |
+| Story                                  | This ADR                                                           |
+| -------------------------------------- | ------------------------------------------------------------------ |
+| R5 builds D53 access                   | Already built                                                      |
+| «Both vacancies' counters move»        | Only the target's at hand-over                                     |
+| `application.routed` has vacancy ids   | Team Lead ids only (N-6); vacancies derive from the rows           |
+| Priorities read «at the rejection»     | Read when the hand-over runs                                       |
+| Return from `REJECTED`/`WITHDRAWN`     | Also `PROBATION_FAILED`, per state machine T03                     |
+| Manual pick keeps the owner            | With an ineligible owner the Head Recruiter chooses the new owner  |
+| 180-day rejections                     | Counted inside the routing group only (ROUTE-07 wording)           |
+| `listRoutingOptions` returns unskipped | Returns every published group vacancy with its skip reason (R8)    |
+| Manual pick keeps the owner            | Also `PICK_HEAD` with an eligible default owner: no `ownerId` (R8) |
 
 ## 14. Risks
 

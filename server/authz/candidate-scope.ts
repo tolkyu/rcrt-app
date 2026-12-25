@@ -389,6 +389,7 @@ export interface ApplicationPipelineScopes {
   readonly movePolygraph: SQL;
   readonly rescheduleRequest: SQL;
   readonly interviewManage: SQL;
+  readonly route: SQL;
   readonly undoReject: SQL;
 }
 
@@ -430,6 +431,7 @@ export function applicationPipelineScopes(
       'application.interview.reschedule_request',
     ),
     interviewManage: applicationWriteWhere(ctx, 'application.interview.manage'),
+    route: applicationWriteWhere(ctx, 'application.route'),
   };
 }
 

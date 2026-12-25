@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import type { DbExecutor } from '../db';
 import {
   appSetting,
@@ -75,28 +76,14 @@ export async function lockRoutingCandidate(
   return row ?? null;
 }
 
-export async function hasLaterInGroup(
-  db: DbExecutor,
-  source: {
-    readonly id: string;
-    readonly candidateId: string;
-    readonly positionId: string;
-    readonly createdAt: Date;
-  },
-) {
+export const groupTakenSql = sql<boolean>`exists (select 1 from ${application} ag where ag.candidate_id = ${application}.candidate_id and ag.position_id = ${application}.position_id and ag.id <> ${application}.id and ag.deleted_at is null and (${inArray(sql`ag.stage`, [...ACTIVE_APPLICATION_STAGES])} or (ag.created_at, ag.id) > (${application}.created_at, ${application}.id)))`;
+
+export async function isGroupTaken(db: DbExecutor, applicationId: string) {
   const [row] = await db
-    .select({ id: application.id })
+    .select({ taken: groupTakenSql })
     .from(application)
-    .where(
-      and(
-        eq(application.candidateId, source.candidateId),
-        eq(application.positionId, source.positionId),
-        isNull(application.deletedAt),
-        sql`(${application.createdAt}, ${application.id}) > (${source.createdAt.toISOString()}::timestamptz, ${source.id}::uuid)`,
-      ),
-    )
-    .limit(1);
-  return row !== undefined;
+    .where(eq(application.id, applicationId));
+  return row?.taken ?? true;
 }
 
 export async function listVacancyLabels(

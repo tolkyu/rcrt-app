@@ -117,6 +117,11 @@
             "type": "boolean",
             "description": "The caller manages the interviews of this application: Admin, Head Recruiter of the vertical or the owning Recruiter. Never a sourcer only, Team Lead or HR."
           },
+          "offer": {
+            "type": "string",
+            "enum": ["SUGGEST", "PICK", "PICK_HEAD"],
+            "description": "Open offer to pass this rejected candidate to the next Team Lead. Present only for a caller who may act on it (`PICK_HEAD`: Admin and Head Recruiter) while the group is free."
+          },
           "stage": {
             "type": "string",
             "enum": [
@@ -1293,6 +1298,11 @@
           "canManageInterview": {
             "type": "boolean",
             "description": "The caller manages the interviews of this application: Admin, Head Recruiter of the vertical or the owning Recruiter. Never a sourcer only, Team Lead or HR."
+          },
+          "offer": {
+            "type": "string",
+            "enum": ["SUGGEST", "PICK", "PICK_HEAD"],
+            "description": "Open offer to pass this rejected candidate to the next Team Lead. Present only for a caller who may act on it (`PICK_HEAD`: Admin and Head Recruiter) while the group is free."
           },
           "stage": {
             "type": "string",
@@ -8905,6 +8915,11 @@
                               "REJECTED_RECENTLY",
                               null
                             ]
+                          },
+                          "rejectedOn": {
+                            "type": ["string", "null"],
+                            "format": "date",
+                            "description": "Kyiv date of the latest rejection by this Team Lead, only for `REJECTED_RECENTLY`"
                           }
                         },
                         "required": [
@@ -8913,7 +8928,8 @@
                           "title",
                           "teamLeadName",
                           "priority",
-                          "skip"
+                          "skip",
+                          "rejectedOn"
                         ],
                         "additionalProperties": false
                       }

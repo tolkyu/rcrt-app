@@ -8,6 +8,7 @@ import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import { kyivDate } from '../../lib/kyiv-date';
 import type { CandidateCardApplication } from '../../lib/schemas/candidate-card';
 import { readsScreening } from '../authz/application-screening';
+import { routesForAnyOwner } from '../authz/candidate-scope';
 import { can } from '../authz/can';
 import type { AuthContext } from '../authz/context';
 import type { Stage, UserId, VerticalId } from '../authz/types';
@@ -266,7 +267,15 @@ export function presentPipeline(
           ]
         : [],
   );
+  const offer =
+    app.handoverOffer !== null &&
+    app.can.route &&
+    (app.handoverOffer !== 'PICK_HEAD' ||
+      routesForAnyOwner(ctx.auth, app.verticalId))
+      ? app.handoverOffer
+      : null;
   return {
+    ...(offer ? { offer } : {}),
     subState,
     meetLinkStored: app.meetLinkStored,
     decidedAt: app.tlDecidedAt?.toISOString() ?? null,

@@ -1,8 +1,7 @@
 import { z } from 'zod';
+import { HANDOVER_OFFERS } from '../routing-offers';
 
 const uuid = z.uuid();
-
-export const HANDOVER_OFFERS = ['SUGGEST', 'PICK', 'PICK_HEAD'] as const;
 
 export const ROUTING_SKIP_REASONS = [
   'DELETED',
@@ -26,6 +25,10 @@ export const routingOptionsSchema = z
           teamLeadName: z.string().nullable(),
           priority: z.number().int().nullable(),
           skip: z.enum(ROUTING_SKIP_REASONS).nullable(),
+          rejectedOn: z.iso.date().nullable().meta({
+            description:
+              'Kyiv date of the latest rejection by this Team Lead, only for `REJECTED_RECENTLY`',
+          }),
         })
         .strict(),
     ),
