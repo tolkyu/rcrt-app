@@ -24,7 +24,10 @@ describe('the mention chunk [CAND-04]', () => {
     mount();
     await typeAt('Текст @Ва');
     expect(await screen.findByText(copy.mentionLoadError)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: copy.retry }));
+    const retry = screen.getByRole('button', { name: copy.retry });
+    fireEvent.keyDown(await field(), { key: 'Tab' });
+    expect(document.activeElement).toBe(retry);
+    fireEvent.click(retry);
     await waitFor(() =>
       expect(screen.getByText(copy.mentionLoadError)).toBeTruthy(),
     );

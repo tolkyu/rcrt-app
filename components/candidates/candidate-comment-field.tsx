@@ -52,9 +52,23 @@ function MentionPopup({
   onChoose: (person: MentionPerson) => void;
   onActive: (optionId: string | null, announcement: string) => void;
   onLost: () => void;
+  onRetry: () => void;
   failed: { message: string; retry: string };
 }) {
   const list = useLoadedComponent(loadMentionList);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const { keysRef } = props;
+  useLayoutEffect(() => {
+    if (!list.failed) return;
+    keysRef.current = (key) => {
+      if (key !== 'Tab') return false;
+      retryButton.current?.focus();
+      return true;
+    };
+    return () => {
+      keysRef.current = null;
+    };
+  }, [list.failed, keysRef]);
   if (list.Component) return <list.Component {...props} />;
   if (!list.failed) return <MentionRowsSkeleton />;
   return (
@@ -63,10 +77,14 @@ function MentionPopup({
         {failed.message}
       </p>
       <Button
+        ref={retryButton}
         type="button"
         variant="outline"
         className="min-h-11"
-        onClick={list.retry}
+        onClick={() => {
+          props.onRetry();
+          list.retry();
+        }}
       >
         {failed.retry}
       </Button>
@@ -100,7 +118,14 @@ export function CommentField({
   const [focused, setFocused] = useState(false);
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [overLimit, setOverLimit] = useState(false);
+  const [known, setKnown] = useState(value);
   const [active, setActive] = useState({ id: null as string | null, text: '' });
+
+  if (known !== value) {
+    setKnown(value);
+    setDismissed(null);
+    setOverLimit(false);
+  }
 
   const present = presentMentions(value, picks);
   const chips = uniqueMentions(present);
@@ -140,6 +165,7 @@ export function CommentField({
     }
     moveCaret.current = next.caret;
     setCaret(next.caret);
+    setKnown(next.text);
     onChange(next.text, next.picks);
   };
 
@@ -183,6 +209,14 @@ export function CommentField({
             className="border-input bg-popover absolute bottom-full left-0 z-20 mb-1 w-full max-w-sm overflow-hidden rounded-lg border shadow-md"
             onPointerDown={(event) => event.preventDefault()}
             onMouseDown={(event) => event.preventDefault()}
+            onKeyDown={(event) => {
+              const leaving = event.key === 'Tab' && !event.shiftKey;
+              if (!leaving && event.key !== 'Escape') return;
+              event.preventDefault();
+              event.stopPropagation();
+              setDismissed(term.anchor);
+              field.current?.focus();
+            }}
           >
             <MentionPopup
               applicationId={source.applicationId}
@@ -192,6 +226,7 @@ export function CommentField({
               onChoose={choose}
               onActive={onActive}
               onLost={source.onLost}
+              onRetry={() => field.current?.focus()}
               failed={{
                 message: t('mentionLoadError'),
                 retry: t('retry'),
@@ -215,6 +250,7 @@ export function CommentField({
             setOverLimit(false);
             setCaret(position);
             setFocused(true);
+            setKnown(next);
             onChange(next, shiftPicks(value, next, picks, position));
           }}
           onSelect={(event) => setCaret(event.currentTarget.selectionEnd)}

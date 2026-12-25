@@ -2,7 +2,13 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-client';
@@ -17,6 +23,9 @@ export type MentionKeys = (key: string) => boolean;
 
 const DEBOUNCE_MS = 200;
 
+const foldName = (name: string) =>
+  name.normalize('NFC').toLocaleLowerCase('uk');
+
 export default function CandidateMentionList({
   applicationId,
   term,
@@ -25,6 +34,7 @@ export default function CandidateMentionList({
   onChoose,
   onActive,
   onLost,
+  onRetry,
 }: {
   applicationId: string;
   term: string;
@@ -33,7 +43,9 @@ export default function CandidateMentionList({
   onChoose: (person: MentionPerson) => void;
   onActive: (optionId: string | null, announcement: string) => void;
   onLost: () => void;
+  onRetry: () => void;
 }) {
+  const retryButton = useRef<HTMLButtonElement>(null);
   const t = useTranslations('candidates.comments');
   const common = useTranslations('common');
   const wanted = term.slice(0, MENTION_QUERY_MAX);
@@ -68,11 +80,19 @@ export default function CandidateMentionList({
   }, [optionId, announcement, onActive]);
   useLayoutEffect(() => {
     keysRef.current = (key) => {
+      if (found.isError && key === 'Tab') {
+        retryButton.current?.focus();
+        return true;
+      }
       if (!active) return false;
       if (key === 'ArrowDown' || key === 'ArrowUp') {
         const step = key === 'ArrowDown' ? 1 : items.length - 1;
         setCursor({ query, index: (index + step) % items.length });
-      } else if (key === 'Enter' || key === 'Tab') onChoose(active);
+      } else if (
+        (key === 'Enter' || key === 'Tab') &&
+        foldName(active.fullName).includes(foldName(wanted))
+      )
+        onChoose(active);
       else return false;
       return true;
     };
@@ -92,11 +112,15 @@ export default function CandidateMentionList({
           {t('mentionLoadError')}
         </p>
         <Button
+          ref={retryButton}
           type="button"
           variant="outline"
           className="min-h-11"
           aria-disabled={found.isFetching || undefined}
-          onClick={() => void found.refetch()}
+          onClick={() => {
+            onRetry();
+            void found.refetch();
+          }}
         >
           {t('retry')}
         </Button>
