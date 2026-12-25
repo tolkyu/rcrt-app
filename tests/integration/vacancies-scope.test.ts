@@ -345,6 +345,8 @@ describe('vacancy ownership through a readable application [STORY-VIS-03-1, D53,
           closedAt: WORLD_OPENED_AT,
           closedReasonCode: 'TL_DECLINED_PROFILE',
           routed: true,
+          handoverDueAt: WORLD_OPENED_AT,
+          handoverAt: WORLD_OPENED_AT,
         });
       await writer.insert(schema.application).values({
         ...values,

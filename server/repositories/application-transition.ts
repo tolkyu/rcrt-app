@@ -22,6 +22,7 @@ export type ApplicationTransitionColumns = Partial<
     | 'closedReasonCode'
     | 'handoverDueAt'
     | 'handoverAt'
+    | 'handoverOffer'
   >
 >;
 

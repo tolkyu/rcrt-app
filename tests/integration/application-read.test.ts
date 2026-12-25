@@ -433,7 +433,11 @@ beforeAll(async () => {
     ...REJECTED,
     closedReasonCode: 'VACANCY_DELETED',
   });
-  await fixture('rejectedRouted', { ...REJECTED, routed: true });
+  await fixture('rejectedRouted', {
+    ...REJECTED,
+    routed: true,
+    handoverAt: ago(500),
+  });
   await fixture('rejectedNoStage', { ...REJECTED, closedFromStage: null });
   const occupied = await fixture('rejectedOccupied', REJECTED);
   await newApplication(occupied.candidate, { vacancyKey: 'taras-facebook' });
