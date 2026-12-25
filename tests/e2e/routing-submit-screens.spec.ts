@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import type { CandidateCard } from '../../lib/schemas/candidate-card';
 import { demoVacancyId } from '../../server/db/seed/vacancies';
+import { resetRateLimits } from '../support/candidate-db';
 import { sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
 import {
@@ -123,6 +124,7 @@ const refuse = (page: Page, code: string, details: object = {}) =>
   );
 
 async function seedCandidate(info: TestInfo, label: string) {
+  await resetRateLimits();
   const item = await seedApplication(RECRUITER, candidateName(info, label));
   seeded.push(item);
   return item;
