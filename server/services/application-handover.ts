@@ -4,21 +4,23 @@ import { applicationReadWhere } from '../authz/candidate-scope';
 import type { RequestContext, SystemContext } from '../context/request-context';
 import type { DbExecutor } from '../db';
 import { appendEvent, emitChange } from '../events';
-import { NotFoundError } from '../http/errors';
+import { ConflictError, NotFoundError } from '../http/errors';
 import {
   findHandoverRefs,
   lockApplicationForHandover,
   markHandedOver,
 } from '../repositories/application-handover';
+import { findReadableApplication } from '../repositories/application';
 import {
-  findReadableApplication,
-  lockCandidateRow,
-  lockVacancyForTransition,
-} from '../repositories/application';
+  listGroupTeamLeadIds,
+  lockRoutingCandidate,
+  lockRoutingVacancies,
+} from '../repositories/application-routing';
+import { planRouting, routeToSuccessor } from './application-routing';
 import { addressees } from './shared/addressees';
 import { toApplicationDto } from './shared/application-dto';
 import { consumeCandidateWriteLimit } from './shared/candidate-write';
-import { lockAuthors } from './shared/lock-authors';
+import { lockAuthors, lockParties } from './shared/lock-authors';
 
 type HandoverRow = NonNullable<
   Awaited<ReturnType<typeof lockApplicationForHandover>>
@@ -40,10 +42,43 @@ export const systemContextOf = (
   mutationId: ctx.mutationId,
 });
 
+type HandoverRefs = NonNullable<Awaited<ReturnType<typeof findHandoverRefs>>>;
+
+async function peekParties(tx: DbExecutor, refs: HandoverRefs) {
+  const group = refs.positionId
+    ? { positionId: refs.positionId, verticalId: refs.verticalId }
+    : null;
+  const teamLeadIds = group ? await listGroupTeamLeadIds(tx, group) : [];
+  return { group, userIds: [refs.ownerId, ...teamLeadIds] };
+}
+
+async function lockHandoverTargets(
+  tx: DbExecutor,
+  refs: HandoverRefs,
+  group: Awaited<ReturnType<typeof peekParties>>['group'],
+) {
+  const candidate = await lockRoutingCandidate(tx, refs.candidateId);
+  if (!candidate) return null;
+  const vacancies = await lockRoutingVacancies(tx, refs.vacancyId, group);
+  if (!vacancies.some(({ id }) => id === refs.vacancyId)) return null;
+  return { candidate, vacancies };
+}
+
 async function completeHandover(
   tx: DbExecutor,
   system: SystemContext,
   row: HandoverRow,
+  locked: {
+    readonly refs: HandoverRefs;
+    readonly userIds: readonly string[];
+    readonly parties: Pick<
+      Awaited<ReturnType<typeof lockParties>>,
+      'isEligibleSourcer'
+    >;
+    readonly targets: NonNullable<
+      Awaited<ReturnType<typeof lockHandoverTargets>>
+    >;
+  },
   now: Date,
 ): Promise<boolean> {
   if (
@@ -54,7 +89,35 @@ async function completeHandover(
     row.handoverDueAt.getTime() > now.getTime()
   )
     return false;
-  if (!(await markHandedOver(tx, row.id, now))) return false;
+  const { refs, userIds, parties, targets } = locked;
+  if (
+    row.candidateId !== refs.candidateId ||
+    row.vacancyId !== refs.vacancyId ||
+    row.positionId !== refs.positionId ||
+    row.ownerId !== refs.ownerId ||
+    targets.vacancies.some(
+      ({ id, teamLeadId }) =>
+        id !== row.vacancyId &&
+        teamLeadId !== null &&
+        !userIds.includes(teamLeadId),
+    )
+  )
+    throw new ConflictError('STALE_STATE');
+  const plan = await planRouting(
+    tx,
+    row,
+    {
+      candidate: targets.candidate,
+      lockedVacancyIds: targets.vacancies.map(({ id }) => id),
+      isEligibleSourcer: parties.isEligibleSourcer,
+    },
+    now,
+  );
+  const marked = await markHandedOver(tx, row.id, now, {
+    routed: plan.target !== null,
+    handoverOffer: plan.offer,
+  });
+  if (!marked) return false;
   const recipients = await addressees(tx, {
     verticalId: row.verticalId,
     actorId: row.closedBy,
@@ -76,6 +139,7 @@ async function completeHandover(
     kind: 'handed_over',
     topic: { verticalId: row.verticalId },
   });
+  if (plan.target) await routeToSuccessor(tx, system, row, plan.target, now);
   return true;
 }
 
@@ -87,20 +151,34 @@ export async function finalizeHandover(
   const now = ctx.clock.now();
   await consumeCandidateWriteLimit(ctx, now);
   return ctx.db.transaction(async (tx) => {
-    const { auth } = await lockAuthors(ctx, tx, []);
-    const readable = applicationReadWhere(auth);
-    const refs = await findHandoverRefs(tx, applicationId, readable);
+    const refs = await findHandoverRefs(
+      tx,
+      applicationId,
+      applicationReadWhere(ctx.auth),
+    );
     if (!refs) throw new NotFoundError();
-    if (!(await lockCandidateRow(tx, refs.candidateId)))
-      throw new NotFoundError();
-    if (!(await lockVacancyForTransition(tx, refs.vacancyId)))
-      throw new NotFoundError();
+    const { group, userIds } = await peekParties(tx, refs);
+    const { auth, ...eligibility } = await lockAuthors(ctx, tx, userIds);
+    const readable = applicationReadWhere(auth);
+    const targets = await lockHandoverTargets(tx, refs, group);
+    if (!targets) throw new NotFoundError();
     const row = await lockApplicationForHandover(tx, applicationId, {
       scope: readable,
       skipLocked: false,
     });
     if (!row) throw new NotFoundError();
-    await completeHandover(tx, systemContextOf(ctx, tx), row, now);
+    await completeHandover(
+      tx,
+      systemContextOf(ctx, tx),
+      row,
+      {
+        refs,
+        userIds: [ctx.auth.userId, ...userIds],
+        parties: eligibility,
+        targets,
+      },
+      now,
+    );
     const stored = await findReadableApplication(tx, readable, applicationId);
     if (!stored) throw new NotFoundError();
     return toApplicationDto(stored);
@@ -115,13 +193,21 @@ export async function finalizeDueHandover(
   return system.db.transaction(async (tx) => {
     const refs = await findHandoverRefs(tx, applicationId, null);
     if (!refs) return false;
-    if (!(await lockCandidateRow(tx, refs.candidateId))) return false;
-    if (!(await lockVacancyForTransition(tx, refs.vacancyId))) return false;
+    const { group, userIds } = await peekParties(tx, refs);
+    const parties = await lockParties(tx, userIds);
+    const targets = await lockHandoverTargets(tx, refs, group);
+    if (!targets) return false;
     const row = await lockApplicationForHandover(tx, applicationId, {
       scope: null,
       skipLocked: true,
     });
     if (!row) return false;
-    return completeHandover(tx, { ...system, db: tx }, row, now);
+    return completeHandover(
+      tx,
+      { ...system, db: tx },
+      row,
+      { refs, userIds, parties, targets },
+      now,
+    );
   });
 }
