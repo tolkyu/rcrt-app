@@ -72,6 +72,8 @@ Desktop, panel                               Phone, tab «Інфо»
 
 Test: the next Team Lead's card, history, tasks and board contain no old reason, comment or feedback. Copied screening data is the recruiter's only.
 
+History (D225): the line «Відмову тімліда передано далі» is not sent to a reader whose only right on the application is that of a Team Lead. The owner, the Head Recruiter and Admin get it.
+
 ## 2. R9 — offer block, pick dialog, task
 
 ### 2.1 Block

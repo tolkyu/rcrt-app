@@ -2637,6 +2637,16 @@ groups2.push(
 
 const groups3 = [
   {
+    screen: 'Картка кандидата: передано далі',
+    role: 'Рекрутер',
+    roles: ['Рекрутер', 'Тімлід'],
+    states: [
+      ['353-recruiter-candidate-chain', 'Ланцюжок на новій кандидатурі'],
+      ['354-recruiter-candidate-passed-on', 'Попередня кандидатура'],
+      ['355-team-lead-candidate-chain', 'Наступний тімлід'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
+  {
     screen: 'Делеговані запрошення: картка користувача',
     role: 'Адміністратор',
     roles: ['Адміністратор'],

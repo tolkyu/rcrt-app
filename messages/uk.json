@@ -2311,6 +2311,7 @@
       "application": "Кандидатура",
       "applicationOption": "{number} · {title}",
       "applicationWithStage": "{number} · {title} · {stage}",
+      "passedOn": "Передано далі",
       "noApplications": "Немає доступних кандидатур",
       "pool": {
         "empty": "Без вакансії (резерв)"
@@ -3427,6 +3428,7 @@
         "onBehalfOfLead": "від імені тімліда",
         "rejectedWindow": "Відмову зафіксовано",
         "rejectedUntil": "Відмова · можна скасувати до {date}",
+        "passedOn": "Відмова · передано наступному тімліду",
         "interviewAt": "Співбесіду призначено на {at}",
         "interviewNoTime": "Час співбесіди не призначено"
       },
@@ -3461,6 +3463,7 @@
         "done": "Кандидата передано тімліду",
         "doneDescription": "{name} · очікує рішення"
       },
+      "chain": "Передано далі: {from} → {to}",
       "meet": {
         "invalid": "Вставте посилання у форматі https://meet.google.com/abc-defg-hij",
         "open": "Відкрити"
