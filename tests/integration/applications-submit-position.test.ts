@@ -349,9 +349,9 @@ describe('«Подати на посаду» [ROUTE-02, ROUTE-06, ADR-026 §6]',
         candidateId: w.candidateId,
         vacancyId: w.first.vacancyId,
       };
-      expect((await problem(await add(direct))).code).toBe(
-        'ACTIVE_IN_OTHER_GROUP',
-      );
+      expect(
+        (await problem(await add({ ...direct, acknowledged: [] }))).code,
+      ).toBe('ACTIVE_IN_OTHER_GROUP');
       expect(
         (await api.submit(body(w, { acknowledged: ['ACTIVE_IN_OTHER_GROUP'] })))
           .status,
@@ -368,7 +368,7 @@ describe('«Подати на посаду» [ROUTE-02, ROUTE-06, ADR-026 §6]',
         candidateId: w.candidateId,
         vacancyId: w.first.vacancyId,
       };
-      const refused = await add(direct);
+      const refused = await add({ ...direct, acknowledged: [] });
       expect(refused.status).toBe(409);
       expect(await problem(refused)).toMatchObject({
         code: 'TL_REJECTED_RECENTLY',
