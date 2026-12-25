@@ -39,7 +39,7 @@ Precedence: owner decisions → architect docs → perf plan. Every conflict is 
 | ------------------------ | ------------------------------------------------------------------------------------ |
 | `ACTIVE_STAGES`          | `('NEW','IN_WORK','SUBMITTED_TO_TL','TL_INTERVIEW','POLYGRAPH','OFFER','PROBATION')` |
 | `ARCHIVE_STAGES`         | `('REJECTED','WITHDRAWN','PROBATION_FAILED')`                                        |
-| `OPEN_POLYGRAPH`         | `('UNASSIGNED','ASSIGNED','SCHEDULED','NO_SHOW','PENDING_REVIEW')`                   |
+| `OPEN_POLYGRAPH`         | `('UNASSIGNED','ASSIGNED','SCHEDULED','NO_SHOW','PENDING_REVIEW','RESULT_RETURNED')` |
 | **ACTIVE** (application) | `deleted_at IS NULL AND stage IN ACTIVE_STAGES`                                      |
 | **LIVE**                 | `deleted_at IS NULL`                                                                 |
 
@@ -220,7 +220,8 @@ erDiagram
     interview ||--o{ reschedule_request : "RESCH-01..03"
     application ||--o{ polygraph : "attempts, 1 open"
     polygraph_location |o--o{ polygraph : "room"
-    file_object |o--o| polygraph : "result PDF"
+    polygraph ||--o{ polygraph_result : "revisions"
+    file_object |o--o{ polygraph_result : "result PDF"
     application ||--o{ offer : "versions"
     offer_template ||--o{ offer : "template"
     file_object |o--o| offer : "letter PDF"
@@ -246,10 +247,18 @@ erDiagram
         smallint attempt_no
         text status
         uuid hr_user_id FK
-        uuid result_file_id FK
-        text hr_outcome
-        text review_status
+        uuid location_id FK
+        timestamptz scheduled_at
         uuid reviewed_by FK
+    }
+    polygraph_result {
+        uuid id PK
+        uuid polygraph_id FK
+        smallint revision_no
+        text outcome
+        uuid file_id FK
+        uuid recorded_by FK
+        uuid returned_by FK
     }
     offer {
         uuid id PK
@@ -852,47 +861,61 @@ NN = NOT NULL. Defaults left blank = none.
 - `closed_reason` text null: `SUPERSEDED`, `TIME_CHANGED`, `NO_SHOW`, `CLOSED`; set exactly when `status = 'CANCELLED'`. FKs RESTRICT.
 - Indexes: `(application_id)` pending, `(application_id, created_at)`. `app_rw`: SELECT, INSERT, UPDATE of `status, counter_slots, confirmed_slot_at, answered_by, answered_at, closed_reason, updated_at`.
 
-#### `polygraph` (one row per attempt, owner 2026-10-31)
+#### `polygraph` (one row per attempt; ADR-028, migration `0046_polygraph`)
 
-| Column                                  | Type               | Null | Default           | Notes                                                                                                                |
-| --------------------------------------- | ------------------ | ---- | ----------------- | -------------------------------------------------------------------------------------------------------------------- |
-| id                                      | uuid               | NN   | gen_random_uuid() |                                                                                                                      |
-| application_id                          | uuid               | NN   |                   | FK                                                                                                                   |
-| attempt_no                              | smallint           | NN   |                   | 1, 2, … per application; CHECK ≥ 1. A retake = new row                                                               |
-| status                                  | text               | NN   | 'UNASSIGNED'      | `UNASSIGNED`, `ASSIGNED`, `SCHEDULED`, `NO_SHOW`, `PENDING_REVIEW`, `PASSED`, `FAILED`, `NOT_CONFIRMED`, `CANCELLED` |
-| hr_user_id                              | uuid               | null |                   | FK (POLY-01)                                                                                                         |
-| location_id                             | uuid               | null |                   | FK `polygraph_location`; optional shortcut that pre-fills `city` and `address` (D184)                                |
-| address                                 | text               | null |                   | mandatory to schedule (D184)                                                                                         |
-| city                                    | text               | null |                   | mandatory to schedule (D184); no online polygraph                                                                    |
-| scheduled_at                            | timestamptz        | null |                   |                                                                                                                      |
-| result_file_id                          | uuid               | null |                   | FK `file_object` (bucket `polygraph`)                                                                                |
-| hr_outcome                              | text               | null |                   | `PASS`, `FAIL` (HR result)                                                                                           |
-| result_recorded_at / result_recorded_by |                    | null |                   |                                                                                                                      |
-| review_status                           | text               | null |                   | `PENDING`, `CONFIRMED`, `NOT_CONFIRMED` — mandatory Head HR review                                                   |
-| reviewed_by / reviewed_at               | uuid / timestamptz | null |                   |                                                                                                                      |
-| review_comment                          | text               | null |                   | Head HR comment (owner requirement); nulled on purge                                                                 |
-| cancelled_at                            | timestamptz        | null |                   |                                                                                                                      |
-| [ts]                                    |                    |      |                   |                                                                                                                      |
+| Column                        | Type        | Null | Default           | Notes                                                                                                                                   |
+| ----------------------------- | ----------- | ---- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| id                            | uuid        | NN   | gen_random_uuid() |                                                                                                                                         |
+| application_id                | uuid        | NN   |                   | FK                                                                                                                                      |
+| attempt_no                    | smallint    | NN   |                   | 1, 2, … per application; CHECK ≥ 1. A retake = new row                                                                                  |
+| status                        | text        | NN   | 'UNASSIGNED'      | `UNASSIGNED`, `ASSIGNED`, `SCHEDULED`, `NO_SHOW`, `PENDING_REVIEW`, `RESULT_RETURNED`, `PASSED`, `FAILED`, `NOT_CONFIRMED`, `CANCELLED` |
+| hr_user_id                    | uuid        | null |                   | FK (POLY-01)                                                                                                                            |
+| location_id                   | uuid        | null |                   | FK `polygraph_location`; optional shortcut that pre-fills city and address (D184)                                                       |
+| city / address                | text        | null |                   | mandatory to schedule (D184); nulled on purge                                                                                           |
+| directions                    | text        | null |                   | copied from the place only while city and address equal it; nulled on purge                                                             |
+| scheduled_at / rescheduled_at | timestamptz | null |                   |                                                                                                                                         |
+| no_show_comment               | text        | null |                   | nulled on purge                                                                                                                         |
+| reviewed_by / reviewed_at     | uuid / ts   | null |                   | mandatory Head HR review                                                                                                                |
+| review_comment                | text        | null |                   | nulled on purge                                                                                                                         |
+| cancelled_at                  | timestamptz | null |                   |                                                                                                                                         |
+| [ts]                          |             |      |                   |                                                                                                                                         |
 
-- Lifecycle: `UNASSIGNED → ASSIGNED → SCHEDULED → PENDING_REVIEW` (HR outcome + PDF) → review `CONFIRMED` ⇒ `PASSED`/`FAILED` (= `hr_outcome`) or `NOT_CONFIRMED` ⇒ `NOT_CONFIRMED`; `SCHEDULED → NO_SHOW → SCHEDULED` (new date, D184); any open status → `CANCELLED`. After `NOT_CONFIRMED` **or a confirmed `FAILED`** the application stays at POLYGRAPH and Head HR chooses a retake (new attempt) or a rejection (`REJECTED`, `POLYGRAPH_FAILED`, no routing); retakes are unlimited and every attempt keeps its PDF (D183, Q-136).
-- CHECK `polygraph_assignee_chk`: status ∉ (`UNASSIGNED`, `CANCELLED`) ⇒ `hr_user_id` NN. CHECK `polygraph_place_time_chk` (POLY-02): status ∈ (`SCHEDULED`, `NO_SHOW`, `PENDING_REVIEW`, `PASSED`, `FAILED`, `NOT_CONFIRMED`) ⇒ `scheduled_at`, `city` and `address` NN (D184). CHECK `polygraph_pdf_required_chk` (POLY-03): status ∈ (`PENDING_REVIEW`, `PASSED`, `FAILED`, `NOT_CONFIRMED`) ⇒ `result_file_id`, `hr_outcome`, `result_recorded_at` NN. CHECK `polygraph_review_chk`: `(status = 'PENDING_REVIEW') = (review_status = 'PENDING')`; `PASSED`/`FAILED` ⇒ `review_status = 'CONFIRMED'` and `hr_outcome` = `PASS`/`FAIL`; `NOT_CONFIRMED` ⇒ `review_status = 'NOT_CONFIRMED'`; `review_status` ∈ (`CONFIRMED`, `NOT_CONFIRMED`) ⇒ `reviewed_by`, `reviewed_at` NN.
-- UQ `(application_id, attempt_no)`; partial UQ `polygraph_one_open_attempt_uq (application_id) WHERE status IN OPEN_POLYGRAPH`.
-- Trigger `polygraph_closed_immutable`: `UPDATE`/`DELETE` of a row whose `OLD.status` ∈ (`PASSED`, `FAILED`, `NOT_CONFIRMED`, `CANCELLED`) raises `POLYGRAPH_ATTEMPT_CLOSED`. Only `app_purge` may null `review_comment`. A move-back OFFER → POLYGRAPH therefore opens a new attempt (§6 C24).
-- "The result file is a READY PDF" is a cross-table rule → service guard (T13) + the bucket MIME CHECK on `file_object`. PIPE-03 force move ≥ OFFER requires a `PASSED` attempt (service).
+- `OPEN_POLYGRAPH` = `UNASSIGNED`, `ASSIGNED`, `SCHEDULED`, `NO_SHOW`, `PENDING_REVIEW`, `RESULT_RETURNED`. Lifecycle: state machine §9.1.
+- CHECK: assigned statuses need `hr_user_id`; scheduled and later statuses need `scheduled_at`, `city`, `address`.
+- UQ `(application_id, attempt_no)`; partial UQ `polygraph_one_open_attempt_uq (application_id) WHERE status IN OPEN_POLYGRAPH`; partial `(hr_user_id)` and `(status)` on open rows; `(scheduled_at) WHERE scheduled_at IS NOT NULL AND status <> 'CANCELLED'`.
+- Trigger `polygraph_closed_immutable`: a `PASSED`, `FAILED`, `NOT_CONFIRMED`, `CANCELLED` row accepts only nulling of its comments (purge). No DELETE grant.
+- Backfill: one `UNASSIGNED` attempt 1 for every non-deleted application at `POLYGRAPH`; no events.
+
+#### `polygraph_result` (one row per saved result; D254)
+
+| Column                    | Type      | Null | Default           | Notes                                                          |
+| ------------------------- | --------- | ---- | ----------------- | -------------------------------------------------------------- |
+| id                        | uuid      | NN   | gen_random_uuid() |                                                                |
+| polygraph_id              | uuid      | NN   |                   | FK                                                             |
+| revision_no               | smallint  | NN   |                   | the latest is current                                          |
+| outcome                   | text      | NN   |                   | `PASS`, `FAIL`; the only place of the HR outcome               |
+| comment                   | text      | null |                   | nulled on purge                                                |
+| file_id                   | uuid      | NN   |                   | FK `file_object` (bucket `polygraph`); revisions may share one |
+| recorded_by / recorded_at | uuid / ts | NN   |                   |                                                                |
+| returned_by / returned_at | uuid / ts | null |                   | set together with `return_comment`                             |
+| return_comment            | text      | null |                   | nulled on purge                                                |
+
+- UQ `(polygraph_id, revision_no)`; index `(file_id)`.
 
 #### `polygraph_location`
 
-| Column     | Type     | Null | Default           | Notes                                                                      |
-| ---------- | -------- | ---- | ----------------- | -------------------------------------------------------------------------- |
-| id         | uuid     | NN   | gen_random_uuid() |                                                                            |
-| name       | text     | NN   |                   |                                                                            |
-| city       | text     | NN   |                   | pre-fills the polygraph city (D184); Admin-managed list, no «online» place |
-| address    | text     | NN   |                   | pre-fills the polygraph address                                            |
-| is_active  | boolean  | NN   | true              |                                                                            |
-| sort_order | smallint | NN   | 0                 |                                                                            |
-| [ts]       |          |      |                   |                                                                            |
+| Column     | Type    | Null | Default           | Notes                      |
+| ---------- | ------- | ---- | ----------------- | -------------------------- |
+| id         | uuid    | NN   | gen_random_uuid() |                            |
+| name       | text    | NN   |                   |                            |
+| city       | text    | NN   |                   | Admin-managed, no «online» |
+| address    | text    | NN   |                   |                            |
+| directions | text    | null |                   | «Як знайти»                |
+| is_active  | boolean | NN   | true              |                            |
+| version    | integer | NN   | 1                 |                            |
+| [ts]       |         |      |                   |                            |
 
-- UQ `lower(name)`. ⚠ OPEN: global or per vertical.
+- UQ `lower(name)`; global, not per vertical (D250).
 
 #### `offer` (versioned, OFFER-04)
 
@@ -1469,7 +1492,7 @@ ACTIVE / LIVE per §0. `N..` = added here. "Merge" = one index serves several pr
 | IDX-36        | interview                   | `(application_id, scheduled_at DESC)`                                                                                                                                                                                                                                                                                        | keep, modified          | no `cancelled_at` predicate (C6)                                                                          |
 | IDX-36b       | interview                   | `(scheduled_at) WHERE status IN ('SCHEDULED','RESCHEDULE_PENDING')`                                                                                                                                                                                                                                                          | keep + merge            | ADR-004 reminders `WHERE status='SCHEDULED'`; calendar                                                    |
 | N08           | interview                   | partial UQ `(application_id)` open                                                                                                                                                                                                                                                                                           | add                     | integrity                                                                                                 |
-| IDX-37        | polygraph                   | `(scheduled_at NULLS FIRST, application_id) WHERE status IN OPEN_POLYGRAPH`                                                                                                                                                                                                                                                  | keep, modified          | HR tasks + Head HR review queue; status, not `outcome IS NULL` (C6)                                       |
+| IDX-37        | polygraph                   | `(hr_user_id) WHERE status IN OPEN_POLYGRAPH`; `(status) WHERE status IN OPEN_POLYGRAPH`; `(scheduled_at) WHERE scheduled_at IS NOT NULL AND status <> 'CANCELLED'`                                                                                                                                                          | keep, modified          | HR tasks + Head HR review queue; status, not `outcome IS NULL` (C6)                                       |
 | N09           | polygraph                   | UQ `(application_id, attempt_no)` + `polygraph_one_open_attempt_uq`                                                                                                                                                                                                                                                          | add                     | attempts (owner 2026-10-31)                                                                               |
 | IDX-38a       | offer                       | UQ `(application_id, version)`                                                                                                                                                                                                                                                                                               | keep, made unique       | OFFER-04                                                                                                  |
 | IDX-38b       | offer                       | `(valid_until) WHERE status = 'SENT'`                                                                                                                                                                                                                                                                                        | keep, modified          | `valid_until`, not `expires_at` (C6)                                                                      |
