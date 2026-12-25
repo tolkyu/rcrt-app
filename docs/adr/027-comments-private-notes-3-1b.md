@@ -172,6 +172,9 @@ Parallel: K1 → K0 → (K2, N1) → (K3, H1) → (V1, V3) → V2 → T1 → Q1.
 | Every edit makes a revision (§3)                  | A save with unchanged text writes nothing: no «змінено», no event                                                                 |
 | A cut viewer sees nothing after the close         | One exception: a comment deleted later shows him the marker «Коментар видалено», without the text, time or person of the deletion |
 | Slice plan: K1 → K2                               | A contract slice K0 keeps shared files in one place                                                                               |
+| Note list «capped at 50» after a merge above 50   | Newest 50 are listed; older ones return as notes are deleted. Nothing is lost                                                     |
+| DELETE and an unchanged PATCH of a note (§8)      | DELETE answers with the deleted note; an unchanged text writes nothing                                                            |
+| Replay of a create whose note was deleted since   | 409 `STALE_STATE`                                                                                                                 |
 
 ## 12. Risks
 
