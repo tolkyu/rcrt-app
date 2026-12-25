@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 
 const SETTLE_MS = 2000;
-const INPUT_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
 
-export function useCommentsArrival(arrival: string | null) {
+export interface CommentsArrival {
+  readonly id: string | null;
+  readonly handled: RefObject<string | null>;
+}
+
+export function useCommentsArrival({ id, handled }: CommentsArrival) {
   const [section, setSection] = useState<HTMLElement | null>(null);
-  const handled = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!section || arrival === null || handled.current === arrival) return;
+    if (!section || id === null || handled.current === id) return;
     let arrived = false;
     let timer: number | undefined;
     const heading = () => section.querySelector('h2');
@@ -18,35 +21,32 @@ export function useCommentsArrival(arrival: string | null) {
       else heading()?.scrollIntoView({ block: 'start' });
     };
     const resized = new ResizeObserver(() => {
-      if (arrived) scroll();
+      if (handled.current === id) stop();
+      else if (arrived) scroll();
     });
     const rendered = new MutationObserver(() => arrive());
     const stop = () => {
       rendered.disconnect();
       resized.disconnect();
       window.clearTimeout(timer);
-      for (const type of INPUT_EVENTS)
-        window.removeEventListener(type, finish, true);
     };
-    function finish() {
-      handled.current = arrival;
-      stop();
-    }
     function arrive() {
+      if (handled.current === id) return stop();
       if (arrived || !section?.querySelector('ol')) return;
       arrived = true;
       rendered.disconnect();
       heading()?.focus({ preventScroll: true });
       scroll();
       resized.observe(document.body);
-      timer = window.setTimeout(finish, SETTLE_MS);
+      timer = window.setTimeout(() => {
+        handled.current = id;
+        stop();
+      }, SETTLE_MS);
     }
-    for (const type of INPUT_EVENTS)
-      window.addEventListener(type, finish, true);
     rendered.observe(section, { childList: true, subtree: true });
     arrive();
     return stop;
-  }, [section, arrival]);
+  }, [section, id, handled]);
 
   return setSection;
 }

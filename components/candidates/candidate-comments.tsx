@@ -4,7 +4,10 @@ import { useTranslations } from 'next-intl';
 import { useId, type ReactNode } from 'react';
 import { CommentThread } from './candidate-comment-thread';
 import type { useCandidateCardAccess } from './use-candidate-card-access';
-import { useCommentsArrival } from './use-comments-arrival';
+import {
+  useCommentsArrival,
+  type CommentsArrival,
+} from './use-comments-arrival';
 import { useSendComment } from './use-send-comment';
 
 type Access = Pick<
@@ -12,18 +15,20 @@ type Access = Pick<
   'state' | 'enabled'
 >;
 
+const NO_ARRIVAL: CommentsArrival = { id: null, handled: { current: null } };
+
 export default function CandidateComments({
   candidateId,
   applicationId,
   canWrite,
   access,
-  arrival = null,
+  arrival = NO_ARRIVAL,
 }: {
   candidateId: string;
   applicationId: string | undefined;
   canWrite: boolean;
   access: Access;
-  arrival?: string | null;
+  arrival?: CommentsArrival;
 }) {
   const t = useTranslations('candidates.comments');
   const headingId = useId();

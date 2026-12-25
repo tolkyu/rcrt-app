@@ -45,9 +45,11 @@ export default async function HomePage() {
       queryFn: () => listMyTasks(ctx),
     }),
   ]);
+  const loaded = queryClient.getQueryState(myTasksQuery().queryKey);
   const showTasks =
     hasRoleTasks ||
-    (queryClient.getQueryData(myTasksQuery().queryKey)?.items.length ?? 0) > 0;
+    loaded?.status === 'error' ||
+    (loaded?.data?.items.length ?? 0) > 0;
   const tasks = <MyTasks />;
   return (
     <>

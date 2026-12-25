@@ -61,6 +61,7 @@ import {
   type CandidateActionOpening,
 } from './candidate-action-opening';
 import { focusTargetAfterClose } from './candidate-card-action-focus';
+import { useArrivalInput } from './use-arrival-input';
 import { useCandidateCardAccess } from './use-candidate-card-access';
 
 const loadPipelinePanel = () => import('./candidate-pipeline-panel');
@@ -281,6 +282,8 @@ function CandidateCardBody({
     requestedApplication,
     openComments,
   ]);
+  const arrivalId = openComments ? requestedIdentity : null;
+  const arrivalHandled = useArrivalInput(arrivalId);
   const [previousRequest, setPreviousRequest] = useState(requestedIdentity);
   if (previousRequest !== requestedIdentity) {
     setPreviousRequest(requestedIdentity);
@@ -735,7 +738,7 @@ function CandidateCardBody({
                 (grant) => grant.permission === 'comment.create',
               )}
               access={access}
-              arrival={openComments ? requestedIdentity : null}
+              arrival={{ id: arrivalId, handled: arrivalHandled }}
             />
           </Suspense>
         </LoadBoundary>
