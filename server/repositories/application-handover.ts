@@ -12,6 +12,10 @@ import type { DbExecutor } from '../db';
 import { application } from '../db/schema';
 import { applicationColumns } from './application';
 
+export type HandoverOffer = NonNullable<
+  (typeof application.$inferInsert)['handoverOffer']
+>;
+
 export interface DueHandoverCursor {
   readonly dueAt: Date;
   readonly id: string;
@@ -51,6 +55,9 @@ export async function findHandoverRefs(
     .select({
       candidateId: application.candidateId,
       vacancyId: application.vacancyId,
+      verticalId: application.verticalId,
+      positionId: application.positionId,
+      ownerId: application.ownerId,
     })
     .from(application)
     .where(and(eq(application.id, applicationId), scope ?? undefined))
@@ -70,6 +77,8 @@ export async function lockApplicationForHandover(
       handoverAt: application.handoverAt,
       closedBy: application.closedBy,
       deletedAt: application.deletedAt,
+      teamLeadId: application.teamLeadId,
+      tlRejectedAt: application.tlRejectedAt,
     })
     .from(application)
     .where(and(eq(application.id, applicationId), options.scope ?? undefined));
@@ -83,10 +92,14 @@ export async function markHandedOver(
   db: DbExecutor,
   applicationId: string,
   now: Date,
+  outcome: {
+    readonly routed: boolean;
+    readonly handoverOffer: HandoverOffer | null;
+  },
 ) {
   const [row] = await db
     .update(application)
-    .set({ handoverAt: now })
+    .set({ handoverAt: now, ...outcome })
     .where(
       and(
         eq(application.id, applicationId),
