@@ -2,7 +2,7 @@
 
 > **Status: confirmed by the owner on 2026-12-24 (D210),** with the recommended answers G1–G5. The texts of §4 are shown to the owner for approval before merge.
 > Criteria marked **(G1)…(G5)** follow the decided answers in §5.
-> Replaces, once approved: the "non-Admin → 404" criteria of STORY-ROLE-05-1 and -05-3 (`docs/stories/phase-1.md`), only for the cases below.
+> Replaces: the "non-Admin → 404" criteria of STORY-ROLE-05-1 and -05-3 (`docs/stories/phase-1.md`), only for the cases below.
 
 ## 1. Who may invite whom
 

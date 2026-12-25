@@ -138,7 +138,7 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | --------------------------------- |
 | Schedule                                                           | `application.move.tl_interview`                                                            | SUBMITTED_TO_TL                   |
 | Change screening call; change interview; confirm, counter; no-show | `application.interview.manage`                                                             | IN_WORK; TL_INTERVIEW             |
-| Manual mark, ready text, resend                                    | `application.interview.manage`                                                             | any with a letter                 |
+| Ready message, cancellation text (no letters, D209)                | `application.interview.manage`                                                             | IN_WORK; TL_INTERVIEW; cancelled  |
 | Request another time; accept a counter-proposal                    | `application.interview.reschedule_request`                                                 | TL_INTERVIEW                      |
 | «Пройдено» / «Не пройдено»                                         | `application.move.polygraph` / `application.interview.reject`                              | TL_INTERVIEW                      |
 | Reject; move back                                                  | `.reject.recruiting`, `.move_back.recruiting`; at «Поліграф» `.reject.hr`, `.move_back.hr` | TL_INTERVIEW, POLYGRAPH           |
@@ -146,7 +146,7 @@ Clone (VAC-05) = `vacancy.read` on source **and** `vacancy.create` in the vertic
 | Calendar, `.ics`                                                   | `application.read`                                                                         | —                                 |
 
 - Every write code has the same scoped predicate as `can()` (`applicationWriteWhere`); Recruiter `own` is the owner only.
-- `candidate_email.*` and `interview.*` events are history rows of the application only; they need `application.read` on it. The Team Lead feedback and the reschedule comment live in the purgeable side row and are never in the history feed (D200-14).
+- `interview.*` events are history rows of the application only; they need `application.read` on it. The Team Lead feedback and the reschedule comment live in the purgeable side row and are never in the history feed (D200-14).
 
 Interview/polygraph/offer/probation sub-objects are always read through `application.read` (calendar = interviews and polygraphs of readable applications).
 
