@@ -1016,3 +1016,34 @@ describe('interview panel after review [PIPE-08, D202]', () => {
     ).toBeTruthy();
   });
 });
+
+describe('hand-over chain [ROUTE-03, D188]', () => {
+  const chain = { fromName: 'Василь Мороз', toName: 'Тарас Лисенко' };
+  const line = messages.applications.pipeline.chain
+    .replace('{from}', chain.fromName)
+    .replace('{to}', chain.toName);
+
+  it.each([
+    ['an active application', { stage: 'SUBMITTED_TO_TL', chain }],
+    [
+      'a polygraph application',
+      { stage: 'POLYGRAPH', reachedStage: 'POLYGRAPH', chain },
+    ],
+    ['a closed application', { stage: 'WITHDRAWN', chain }],
+  ])('shows the chain line on %s', async (_name, overrides) => {
+    mount(application(overrides));
+    expect(await screen.findByText(line)).toBeTruthy();
+  });
+
+  it('tells the reader of the old application that it was passed on', () => {
+    mount(application({ stage: 'REJECTED', passedOn: true }));
+    expect(screen.getByRole('status').textContent).toBe(copy.status.passedOn);
+    expect(names()).toEqual([]);
+  });
+
+  it('renders nothing extra without a chain or a hand-over', () => {
+    const { container } = mount(application({ stage: 'REJECTED' }));
+    expect(container.querySelector('[data-card-panel]')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+});

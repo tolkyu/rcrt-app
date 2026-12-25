@@ -118,6 +118,25 @@ describe('application selector [CAND-04-2]', () => {
     expect(select.value).toBe(SECOND);
   });
 
+  it('labels an application passed to the next Team Lead [ROUTE-03, D188]', () => {
+    render(
+      tree(
+        createElement(CandidateApplicationSelector, {
+          applications: [
+            application(FIRST, { stage: 'REJECTED', passedOn: true }),
+            two[1]!,
+          ],
+          onSelect: vi.fn(),
+        }),
+      ),
+    );
+    expect(
+      screen.getByRole<HTMLSelectElement>('combobox', {
+        name: copy.card.application,
+      }).options[0]!.text,
+    ).toBe(`V-0001 · Перша вакансія · ${copy.card.passedOn}`);
+  });
+
   it.each([
     ['a hidden id', HIDDEN],
     ['a malformed id', 'not-a-uuid'],

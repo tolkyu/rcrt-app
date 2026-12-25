@@ -11,11 +11,12 @@ import {
   INTERVIEW_KINDS,
   INTERVIEW_RESULTS,
 } from '../../lib/interview-options';
-import type {
-  CandidateCard,
-  CandidateHistoryEvent,
-  CandidateHistoryPage,
-  CandidateHistoryQuery,
+import {
+  candidateCardApplicationSchema,
+  type CandidateCard,
+  type CandidateHistoryEvent,
+  type CandidateHistoryPage,
+  type CandidateHistoryQuery,
 } from '../../lib/schemas/candidate-card';
 import { formatVacancyNumber } from '../../lib/schemas/vacancy';
 import { canActOn, hasAnyGrant, requirePermission } from '../authz/can';
@@ -56,6 +57,15 @@ import { releasedTransitionFor } from './shared/pipeline-release';
 const reachedStage = (rank: number) =>
   STAGES[Math.min(Math.max(rank, 1), 8) - 1]!;
 
+const chainSchema = candidateCardApplicationSchema.shape.chain.unwrap();
+
+function presentRouting(app: CardApplicationRow) {
+  return {
+    ...(app.chain ? { chain: chainSchema.parse(JSON.parse(app.chain)) } : {}),
+    ...(app.routed && app.can.route ? { passedOn: true as const } : {}),
+  };
+}
+
 export function presentApplication(
   ctx: RequestContext,
   app: CardApplicationRow,
@@ -80,6 +90,7 @@ export function presentApplication(
     },
     owner: app.owner,
     ...presentPipeline(ctx, app),
+    ...presentRouting(app),
     ...(app.routedFromApplicationId &&
     visibleIds.has(app.routedFromApplicationId)
       ? { routedFromApplicationId: app.routedFromApplicationId }

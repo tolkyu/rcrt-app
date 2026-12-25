@@ -581,14 +581,17 @@ export function interviewFeedbackReadWhere(ctx: AuthContext): SQL {
   )}, false)`;
 }
 
+const eventApplicationBeyondSubmitted = (ctx: AuthContext): SQL =>
+  sql`exists (select 1 from ${application} where ${application.id} = ${entityEvent.applicationId} and ${and(
+    isNull(application.deletedAt),
+    scopeWhere(ctx, 'application.read', beyondSubmittedScope),
+  )})`;
+
 export function declineReasonReadWhere(ctx: AuthContext): SQL {
   return sql`coalesce(${or(
     eq(entityEvent.actorId, ctx.userId),
     sql`${entityEvent.payload}->>'teamLeadId' = ${ctx.userId}`,
-    sql`exists (select 1 from ${application} where ${application.id} = ${entityEvent.applicationId} and ${and(
-      isNull(application.deletedAt),
-      scopeWhere(ctx, 'application.read', beyondSubmittedScope),
-    )})`,
+    eventApplicationBeyondSubmitted(ctx),
   )}, false)`;
 }
 
@@ -612,6 +615,10 @@ export function candidateEventReadWhere(
     or(
       ne(entityEvent.type, 'application.reactivated'),
       sql`${entityEvent.payload}->>'side' = 'TO'`,
+    ),
+    or(
+      ne(entityEvent.type, 'application.handed_over'),
+      eventApplicationBeyondSubmitted(ctx),
     ),
     or(
       ne(entityEvent.type, 'candidate.merged'),

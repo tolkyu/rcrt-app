@@ -342,6 +342,20 @@
             "format": "uuid",
             "description": "The closed application this one returned to work, only when the caller may open it."
           },
+          "chain": {
+            "type": "object",
+            "properties": {
+              "fromName": { "type": "string" },
+              "toName": { "type": "string" }
+            },
+            "required": ["fromName", "toName"],
+            "description": "Only on a routed application: the names of the Team Lead it was passed from and to. No other data of the earlier application."
+          },
+          "passedOn": {
+            "type": "boolean",
+            "enum": [true],
+            "description": "This rejected application was passed to the next Team Lead. Only for the owner, the Head Recruiter of the vertical and Admin."
+          },
           "probation": {
             "type": "object",
             "properties": {
@@ -1563,6 +1577,20 @@
             "type": "string",
             "format": "uuid",
             "description": "The closed application this one returned to work, only when the caller may open it."
+          },
+          "chain": {
+            "type": "object",
+            "properties": {
+              "fromName": { "type": "string" },
+              "toName": { "type": "string" }
+            },
+            "required": ["fromName", "toName"],
+            "description": "Only on a routed application: the names of the Team Lead it was passed from and to. No other data of the earlier application."
+          },
+          "passedOn": {
+            "type": "boolean",
+            "enum": [true],
+            "description": "This rejected application was passed to the next Team Lead. Only for the owner, the Head Recruiter of the vertical and Admin."
           },
           "probation": {
             "type": "object",
