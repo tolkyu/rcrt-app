@@ -441,6 +441,8 @@ describe('warnings before a direct add [D216]', () => {
       messages.applications.routing.activeElsewhere,
     );
     expect(row.getAttribute('aria-describedby')).toBe(warning.id);
+    expect(document.activeElement).toBe(row);
+    expect(row.hasAttribute('disabled')).toBe(false);
     expect(toast.error).not.toHaveBeenCalled();
     onAdd = () => json(created, 201);
     await userEvent.click(row);

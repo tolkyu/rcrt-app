@@ -238,7 +238,10 @@ test('shows the warning in «Запропонувати з резерву» [D21
       body: JSON.stringify({
         code: 'TL_REJECTED_RECENTLY',
         errors: [],
-        details: { rejectedOn: '2026-10-02' },
+        details: {
+          pending: 'TL_REJECTED_RECENTLY',
+          rejectedOn: '2026-10-02',
+        },
       }),
     }),
   );

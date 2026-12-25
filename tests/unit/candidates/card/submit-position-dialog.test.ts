@@ -1,3 +1,4 @@
+import { focusManager } from '@tanstack/react-query';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
@@ -49,18 +50,23 @@ const created = {
 };
 
 let bodies: unknown[];
+let positionReads: number;
+let keys: (string | null)[];
 let onPreview: () => Response;
 let onSubmit: () => Response;
 const onSubmitted = vi.fn();
 
 beforeEach(() => {
   bodies = [];
+  positionReads = 0;
+  keys = [];
   onPreview = () => json({ choice: choice(1), warnings: [] });
   onSubmit = () => json(created, 201);
   vi.stubGlobal(
     'fetch',
     vi.fn<typeof fetch>((input, init) => {
       const path = String(input).replace(/^\/api\/v1/, '');
+      if (path.startsWith('/positions?')) positionReads += 1;
       if (path.startsWith('/positions?'))
         return Promise.resolve(
           json({
@@ -81,7 +87,8 @@ beforeEach(() => {
         return Promise.resolve(onPreview());
       if (path === '/applications/submit-to-position') {
         bodies.push(JSON.parse(String(init?.body)));
-        return Promise.resolve(onSubmit());
+        keys.push(new Headers(init?.headers).get('idempotency-key'));
+        return new Promise<Response>((resolve) => resolve(onSubmit()));
       }
       return Promise.resolve(problem(500, 'INTERNAL'));
     }),
@@ -191,6 +198,75 @@ describe('submit to a position [ROUTE-02, D216]', () => {
     await userEvent.click(confirm());
     await screen.findByText(routing.choiceChanged);
     await screen.findByText(preview(2));
+    expect(confirm().getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('does not carry a confirmation over to another vacancy', async () => {
+    onSubmit = () => problem(409, 'ACTIVE_IN_OTHER_GROUP');
+    await open();
+    await pickPosition();
+    await screen.findByText(preview(1));
+    await userEvent.click(confirm());
+    await screen.findByText(routing.activeElsewhere);
+    onPreview = () => json({ choice: choice(2), warnings: [] });
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await screen.findByText(preview(2));
+    expect(screen.queryByText(routing.activeElsewhere)).toBeNull();
+    onSubmit = () => json(created, 201);
+    await userEvent.click(confirm());
+    await waitFor(() => expect(onSubmitted).toHaveBeenCalled());
+    expect(bodies[1]).not.toHaveProperty('acknowledged');
+    expect(bodies[1]).toMatchObject({ expectedVacancyId: uuid(2) });
+  });
+
+  it('retries a lost response with the same key and the same choice', async () => {
+    onSubmit = () => {
+      throw new TypeError('network');
+    };
+    await open();
+    await pickPosition();
+    await screen.findByText(preview(1));
+    onPreview = () => problem(409, 'ACTIVE_APPLICATION_IN_GROUP');
+    await userEvent.click(confirm());
+    await screen.findByText(messages.applications.errors.network);
+    expect(confirm().getAttribute('aria-disabled')).toBeNull();
+    onSubmit = () => json(created, 201);
+    await userEvent.click(confirm());
+    await waitFor(() => expect(onSubmitted).toHaveBeenCalled());
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it.each(['preview', 'submit'] as const)(
+    'clears a position that is gone, found by the %s',
+    async (source) => {
+      const gone = () =>
+        problem(400, 'VALIDATION_FAILED', [
+          { path: 'body.positionId', code: 'invalid_position' },
+        ]);
+      if (source === 'preview') onPreview = gone;
+      else onSubmit = gone;
+      await open();
+      await pickPosition();
+      if (source === 'submit') {
+        await screen.findByText(preview(1));
+        await userEvent.click(confirm());
+      }
+      await screen.findByText(t.positionUnavailable);
+      expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('');
+      expect(screen.queryByText(preview(1))).toBeNull();
+      await waitFor(() => expect(positionReads).toBeGreaterThan(1));
+    },
+  );
+
+  it('says that the data changed and reads again', async () => {
+    onSubmit = () => problem(409, 'STALE_STATE');
+    await open();
+    await pickPosition();
+    await screen.findByText(preview(1));
+    await userEvent.click(confirm());
+    await screen.findByText(t.stale);
     expect(confirm().getAttribute('aria-disabled')).toBeNull();
   });
 });

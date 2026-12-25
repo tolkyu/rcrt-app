@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { UserPlus, Users } from 'lucide-react';
+import { LoaderCircle, UserPlus, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 import { EmptyState } from '@/components/states/empty-state';
@@ -90,7 +90,14 @@ export function OwnerPicker({
             if (selected) onPick(selected);
           }}
         >
-          <UserPlus aria-hidden="true" />
+          {pending ? (
+            <LoaderCircle
+              aria-hidden="true"
+              className="animate-[spin_600ms_linear_infinite]"
+            />
+          ) : (
+            <UserPlus aria-hidden="true" />
+          )}
           {pickLabel ?? (pending ? t('picking') : t('pick'))}
         </Button>
       </>

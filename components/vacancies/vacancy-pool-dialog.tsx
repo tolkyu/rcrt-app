@@ -56,10 +56,12 @@ function PoolRow({
       <Button
         variant="outline"
         className="h-11 shrink-0"
-        disabled={locked}
+        aria-disabled={locked || undefined}
         aria-label={t('addLabel', { name: item.fullName })}
         aria-describedby={warnings ? warningId : undefined}
-        onClick={onAdd}
+        onClick={() => {
+          if (!locked) onAdd();
+        }}
       >
         <UserPlus aria-hidden="true" />
         {pending ? t('adding') : t('add')}

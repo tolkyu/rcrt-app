@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { SectionError } from '@/components/states/section-error';
 import { Combobox } from '@/components/ui/combobox';
 import { FormField } from '@/components/ui/form-field';
@@ -26,6 +26,12 @@ import { RoutingWarnings } from './routing-warnings';
 const inGroup = (error: unknown) =>
   error instanceof ApiError && error.code === 'ACTIVE_APPLICATION_IN_GROUP';
 
+const positionGone = (error: unknown) =>
+  error instanceof ApiError &&
+  error.fieldErrors.some(
+    ({ code }) => code === 'invalid_position' || code === 'position_inactive',
+  );
+
 export default function SubmitPositionDialog({
   candidate,
   onClose,
@@ -47,9 +53,13 @@ export default function SubmitPositionDialog({
   const queryClient = useQueryClient();
   const fieldId = useId();
   const warningId = useId();
+  const previewId = useId();
+  const [lostPositions, setLostPositions] = useState(0);
   const [positionId, setPositionId] = useState('');
   const [choosingOwner, setChoosingOwner] = useState(false);
-  const [warnings, setWarnings] = useState<PendingWarnings | null>(null);
+  const [warnings, setWarnings] = useState<
+    (PendingWarnings & { vacancyId: string }) | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const { mountedRef, busyRef, tryLock } = useSubmissionLock();
@@ -77,6 +87,30 @@ export default function SubmitPositionDialog({
   );
   const taken = inGroup(preview.error);
   const choice = preview.isError ? null : preview.data?.choice;
+  const shown = warnings?.vacancyId === choice?.vacancyId ? warnings : null;
+
+  const dropPosition = () => {
+    setPositionId('');
+    setWarnings(null);
+    setChoosingOwner(false);
+    setError(t('positionUnavailable'));
+    setLostPositions((count) => count + 1);
+  };
+  if (positionId && positionGone(preview.error)) dropPosition();
+
+  useEffect(() => {
+    if (lostPositions)
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.positionsAll(),
+      });
+  }, [lostPositions, queryClient]);
+
+  useEffect(() => {
+    if (taken)
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.candidate(candidate.id),
+      });
+  }, [taken, candidate.id, queryClient]);
 
   const choosePosition = (next: string) => {
     setPositionId(next);
@@ -93,7 +127,7 @@ export default function SubmitPositionDialog({
       positionId,
       expectedVacancyId: choice.vacancyId,
       ...(ownerId ? { ownerId } : {}),
-      ...(warnings ? { acknowledged: [...warnings.codes] } : {}),
+      ...(shown ? { acknowledged: [...shown.codes] } : {}),
     };
     const slot = JSON.stringify(body);
     const key = keys.current.get(slot) ?? crypto.randomUUID();
@@ -117,8 +151,23 @@ export default function SubmitPositionDialog({
       const code = failed instanceof ApiError ? failed.code : null;
       const next = warningsOfError(failed);
       if (!mountedRef.current) return;
-      if (next) setWarnings(mergeWarnings(warnings, next));
-      else if (failure === 'ownerRequired') setChoosingOwner(true);
+      if (next)
+        setWarnings({
+          ...mergeWarnings(shown, next),
+          vacancyId: choice.vacancyId,
+        });
+      else if (positionGone(failed)) dropPosition();
+      else if (code === 'STALE_STATE') {
+        setWarnings(null);
+        setChoosingOwner(false);
+        setError(t('stale'));
+        await Promise.all([
+          preview.refetch(),
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.candidate(candidate.id),
+          }),
+        ]);
+      } else if (failure === 'ownerRequired') setChoosingOwner(true);
       else if (code === 'ROUTING_CHOICE_CHANGED') {
         setWarnings(null);
         setChoosingOwner(false);
@@ -126,19 +175,14 @@ export default function SubmitPositionDialog({
         await preview.refetch();
       } else if (code === 'ROUTING_NO_VACANCY' || inGroup(failed)) {
         setChoosingOwner(false);
-        await Promise.all([
-          preview.refetch(),
-          queryClient.invalidateQueries({
-            queryKey: queryKeys.candidate(candidate.id),
-          }),
-        ]);
+        await preview.refetch();
       } else if (failure === 'ownerNotEligible') {
         setError(tFailure(failure));
         await queryClient.invalidateQueries({
           queryKey: queryKeys.applicationOwners(candidate.id),
         });
       } else {
-        const shown =
+        const text =
           failure === 'network' ||
           failure === 'rateLimited' ||
           failure === 'forbidden' ||
@@ -147,9 +191,9 @@ export default function SubmitPositionDialog({
             : failure === 'gone'
               ? 'forbidden'
               : 'failed';
-        if (shown === 'ownerNotAllowed') setChoosingOwner(false);
-        setError(tFailure(shown));
-        void preview.refetch();
+        if (text === 'ownerNotAllowed') setChoosingOwner(false);
+        setError(tFailure(text));
+        if (failure !== 'network') void preview.refetch();
       }
     } finally {
       busyRef.current = false;
@@ -168,8 +212,8 @@ export default function SubmitPositionDialog({
       error={error}
       confirmBlocked={!choice}
       blockedReason={null}
-      blockedBy={positionId ? undefined : fieldId}
-      describedBy={warnings ? warningId : undefined}
+      blockedBy={positionId ? previewId : fieldId}
+      describedBy={shown ? warningId : undefined}
       initialFocus={initialFocus}
       onConfirm={() => void submit()}
       onClose={onClose}
@@ -177,7 +221,7 @@ export default function SubmitPositionDialog({
     >
       {choosingOwner ? (
         <>
-          {warnings && <RoutingWarnings id={warningId} warnings={warnings} />}
+          {shown && <RoutingWarnings id={warningId} warnings={shown} />}
           <OwnerPicker
             candidateId={candidate.id}
             pickLabel={t('title')}
@@ -210,20 +254,22 @@ export default function SubmitPositionDialog({
               retrying={positions.isFetching}
             />
           )}
-          {positionId &&
-            (taken ? (
-              <p role="status" className="text-sm">
-                {t('inGroup')}
-              </p>
-            ) : preview.isError ? (
-              <SectionError
-                onRetry={() => void preview.refetch()}
-                retrying={preview.isFetching}
-              />
-            ) : (
-              <RoutingPreviewLine choice={choice} />
-            ))}
-          {warnings && <RoutingWarnings id={warningId} warnings={warnings} />}
+          <div id={previewId}>
+            {positionId &&
+              (taken ? (
+                <p role="status" className="text-sm">
+                  {t('inGroup')}
+                </p>
+              ) : preview.isError ? (
+                <SectionError
+                  onRetry={() => void preview.refetch()}
+                  retrying={preview.isFetching}
+                />
+              ) : (
+                <RoutingPreviewLine choice={choice} />
+              ))}
+          </div>
+          {shown && <RoutingWarnings id={warningId} warnings={shown} />}
         </>
       )}
     </PipelineFormDialog>
