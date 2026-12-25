@@ -47,6 +47,10 @@ import {
   RESCHEDULE_SLOTS_MIN,
   RESCHEDULE_STATUSES,
 } from '../../lib/interview-options';
+import {
+  POLYGRAPH_OUTCOMES,
+  POLYGRAPH_STATUSES,
+} from '../../lib/polygraph-options';
 
 export const app = pgSchema('app');
 const instant = (name: string) =>
@@ -1812,3 +1816,140 @@ export const privateNote = app
 export const privateNotePiiColumns = [
   'body',
 ] as const satisfies readonly (keyof typeof privateNote.$inferSelect)[];
+
+export const polygraphLocation = app
+  .table(
+    'polygraph_location',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      name: text('name').notNull(),
+      city: text('city').notNull(),
+      address: text('address').notNull(),
+      directions: text('directions'),
+      isActive: boolean('is_active').notNull().default(true),
+      version: version(),
+      ...timestamps(),
+    },
+    (t) => [
+      uniqueIndex('polygraph_location_name_uq').on(sql`lower(${t.name})`),
+      check('polygraph_location_version_chk', sql`${t.version} > 0`),
+    ],
+  )
+  .enableRLS();
+
+const openPolygraph = (status: AnyPgColumn) =>
+  sql`${status} IN ('UNASSIGNED','ASSIGNED','SCHEDULED','NO_SHOW','PENDING_REVIEW','RESULT_RETURNED')`;
+
+export const polygraph = app
+  .table(
+    'polygraph',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      applicationId: uuid('application_id')
+        .notNull()
+        .references(() => application.id, { onDelete: 'restrict' }),
+      attemptNo: smallint('attempt_no').notNull(),
+      status: text('status', { enum: POLYGRAPH_STATUSES })
+        .notNull()
+        .default('UNASSIGNED'),
+      hrUserId: userRef('hr_user_id'),
+      locationId: uuid('location_id').references(() => polygraphLocation.id, {
+        onDelete: 'restrict',
+      }),
+      city: text('city'),
+      address: text('address'),
+      directions: text('directions'),
+      scheduledAt: instant('scheduled_at'),
+      rescheduledAt: instant('rescheduled_at'),
+      noShowComment: text('no_show_comment'),
+      reviewedBy: userRef('reviewed_by'),
+      reviewedAt: instant('reviewed_at'),
+      reviewComment: text('review_comment'),
+      cancelledAt: instant('cancelled_at'),
+      ...timestamps(),
+    },
+    (t) => [
+      unique('polygraph_attempt_uq').on(t.applicationId, t.attemptNo),
+      check('polygraph_attempt_chk', sql`${t.attemptNo} > 0`),
+      check(
+        'polygraph_status_chk',
+        sql`${t.status} IN ('UNASSIGNED','ASSIGNED','SCHEDULED','NO_SHOW','PENDING_REVIEW','RESULT_RETURNED','PASSED','FAILED','NOT_CONFIRMED','CANCELLED')`,
+      ),
+      check(
+        'polygraph_hr_chk',
+        sql`${t.status} IN ('UNASSIGNED','CANCELLED') OR ${t.hrUserId} IS NOT NULL`,
+      ),
+      check(
+        'polygraph_scheduled_chk',
+        sql`${t.status} IN ('UNASSIGNED','ASSIGNED','CANCELLED') OR ${t.scheduledAt} IS NOT NULL`,
+      ),
+      check(
+        'polygraph_place_chk',
+        sql`${t.status} NOT IN ('SCHEDULED','NO_SHOW','PENDING_REVIEW','RESULT_RETURNED') OR (${t.city} IS NOT NULL AND ${t.address} IS NOT NULL)`,
+      ),
+      uniqueIndex('polygraph_one_open_attempt_uq')
+        .on(t.applicationId)
+        .where(openPolygraph(t.status)),
+      index('polygraph_open_hr_idx')
+        .on(t.hrUserId)
+        .where(openPolygraph(t.status)),
+      index('polygraph_open_status_idx')
+        .on(t.status)
+        .where(openPolygraph(t.status)),
+      index('polygraph_scheduled_idx')
+        .on(t.scheduledAt)
+        .where(
+          sql`${t.scheduledAt} IS NOT NULL AND ${t.status} <> 'CANCELLED'`,
+        ),
+    ],
+  )
+  .enableRLS();
+
+export const polygraphPiiColumns = [
+  'city',
+  'address',
+  'directions',
+  'noShowComment',
+  'reviewComment',
+] as const satisfies readonly (keyof typeof polygraph.$inferSelect)[];
+
+export const polygraphResult = app
+  .table(
+    'polygraph_result',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      polygraphId: uuid('polygraph_id')
+        .notNull()
+        .references(() => polygraph.id, { onDelete: 'restrict' }),
+      revisionNo: smallint('revision_no').notNull(),
+      outcome: text('outcome', { enum: POLYGRAPH_OUTCOMES }).notNull(),
+      comment: text('comment'),
+      fileId: uuid('file_id')
+        .notNull()
+        .references(() => fileObject.id, { onDelete: 'restrict' }),
+      recordedBy: userRef('recorded_by').notNull(),
+      recordedAt: instant('recorded_at').notNull(),
+      returnedBy: userRef('returned_by'),
+      returnedAt: instant('returned_at'),
+      returnComment: text('return_comment'),
+    },
+    (t) => [
+      unique('polygraph_result_revision_uq').on(t.polygraphId, t.revisionNo),
+      check('polygraph_result_revision_chk', sql`${t.revisionNo} > 0`),
+      check(
+        'polygraph_result_outcome_chk',
+        sql`${t.outcome} IN ('PASS','FAIL')`,
+      ),
+      check(
+        'polygraph_result_returned_chk',
+        sql`(${t.returnedAt} IS NULL) = (${t.returnedBy} IS NULL) AND (${t.returnComment} IS NULL OR ${t.returnedAt} IS NOT NULL)`,
+      ),
+      index('polygraph_result_file_idx').on(t.fileId),
+    ],
+  )
+  .enableRLS();
+
+export const polygraphResultPiiColumns = [
+  'comment',
+  'returnComment',
+] as const satisfies readonly (keyof typeof polygraphResult.$inferSelect)[];

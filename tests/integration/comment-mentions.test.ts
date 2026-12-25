@@ -401,9 +401,6 @@ describe('mentions on edit [CAND-04, D228]', () => {
     expect(names(changed.mentions)).toEqual(idsOf(['head', 'lead']).sort());
     const omitted = await edit('owner', created.id, 2, 'три');
     expect(names(omitted.mentions)).toEqual(names(changed.mentions));
-    const same = await edit('owner', created.id, 3, 'три', idsOf(['hr']));
-    expect(names(same.mentions)).toEqual(names(changed.mentions));
-    expect(same.version).toBe(3);
     const cleared = await edit('owner', created.id, 3, 'чотири', []);
     expect(cleared.mentions).toEqual([]);
     const again = await edit('owner', created.id, 4, 'пʼять', idsOf(['hr']));
@@ -415,6 +412,33 @@ describe('mentions on edit [CAND-04, D228]', () => {
       ['comment.edited', null],
       ['comment.edited', idsOf(['hr'])],
     ]);
+  });
+
+  it('saves a change of mentions when the text stays the same', async () => {
+    const created = await post('owner', idsOf(['lead']), 'Без змін');
+    const changed = await edit(
+      'owner',
+      created.id,
+      1,
+      'Без змін',
+      idsOf(['hr']),
+    );
+    expect(changed).toMatchObject({ version: 2, edited: false });
+    expect(changed.mentions.map((mention) => mention.userId)).toEqual(
+      idsOf(['hr']),
+    );
+    expect(await recipients(created.id)).toEqual([
+      ['comment.added', idsOf(['lead'])],
+      ['comment.edited', idsOf(['hr'])],
+    ]);
+    const before = await written();
+    expect(
+      await edit('owner', created.id, 2, 'Без змін', idsOf(['hr'])),
+    ).toMatchObject({ version: 2, edited: false });
+    expect(await written()).toEqual(before);
+    const cleared = await edit('owner', created.id, 2, 'Без змін', []);
+    expect(cleared).toMatchObject({ version: 3, edited: false, mentions: [] });
+    expect((await written())?.revisions).toBe(before?.revisions);
   });
 
   it('keeps a person who lost access, but checks every new one', async () => {

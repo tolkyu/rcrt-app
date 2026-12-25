@@ -1,5 +1,5 @@
 {
-  "id": "b8e470f0-07a6-40b0-ae7d-4c26eeebf3d8",
+  "id": "9ef05f76-856d-48fd-a834-7519563abe6f",
   "prevId": "d6296077-3e1c-4dbd-b319-9a30603491e9",
   "version": "7",
   "dialect": "postgresql",
@@ -2759,12 +2759,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
-        },
-        "removed_at": {
-          "name": "removed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -4313,6 +4307,513 @@
         "delivery_attempts_chk": {
           "name": "delivery_attempts_chk",
           "value": "\"app\".\"notification_delivery\".\"attempts\" BETWEEN 0 AND 8"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "app.polygraph": {
+      "name": "polygraph",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "application_id": {
+          "name": "application_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempt_no": {
+          "name": "attempt_no",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'UNASSIGNED'"
+        },
+        "hr_user_id": {
+          "name": "hr_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "location_id": {
+          "name": "location_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "city": {
+          "name": "city",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "directions": {
+          "name": "directions",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scheduled_at": {
+          "name": "scheduled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rescheduled_at": {
+          "name": "rescheduled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "no_show_comment": {
+          "name": "no_show_comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewed_by": {
+          "name": "reviewed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "review_comment": {
+          "name": "review_comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "polygraph_one_open_attempt_uq": {
+          "name": "polygraph_one_open_attempt_uq",
+          "columns": [
+            {
+              "expression": "application_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"app\".\"polygraph\".\"status\" IN ('UNASSIGNED','ASSIGNED','SCHEDULED','NO_SHOW','PENDING_REVIEW','RESULT_RETURNED')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "polygraph_open_hr_idx": {
+          "name": "polygraph_open_hr_idx",
+          "columns": [
+            {
+              "expression": "hr_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"app\".\"polygraph\".\"status\" IN ('UNASSIGNED','ASSIGNED','SCHEDULED','NO_SHOW','PENDING_REVIEW','RESULT_RETURNED')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "polygraph_open_status_idx": {
+          "name": "polygraph_open_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"app\".\"polygraph\".\"status\" IN ('UNASSIGNED','ASSIGNED','SCHEDULED','NO_SHOW','PENDING_REVIEW','RESULT_RETURNED')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "polygraph_scheduled_idx": {
+          "name": "polygraph_scheduled_idx",
+          "columns": [
+            {
+              "expression": "scheduled_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"app\".\"polygraph\".\"scheduled_at\" IS NOT NULL AND \"app\".\"polygraph\".\"status\" <> 'CANCELLED'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "polygraph_application_id_application_id_fk": {
+          "name": "polygraph_application_id_application_id_fk",
+          "tableFrom": "polygraph",
+          "tableTo": "application",
+          "schemaTo": "app",
+          "columnsFrom": ["application_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "polygraph_hr_user_id_app_user_id_fk": {
+          "name": "polygraph_hr_user_id_app_user_id_fk",
+          "tableFrom": "polygraph",
+          "tableTo": "app_user",
+          "schemaTo": "app",
+          "columnsFrom": ["hr_user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "polygraph_location_id_polygraph_location_id_fk": {
+          "name": "polygraph_location_id_polygraph_location_id_fk",
+          "tableFrom": "polygraph",
+          "tableTo": "polygraph_location",
+          "schemaTo": "app",
+          "columnsFrom": ["location_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "polygraph_reviewed_by_app_user_id_fk": {
+          "name": "polygraph_reviewed_by_app_user_id_fk",
+          "tableFrom": "polygraph",
+          "tableTo": "app_user",
+          "schemaTo": "app",
+          "columnsFrom": ["reviewed_by"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "polygraph_attempt_uq": {
+          "name": "polygraph_attempt_uq",
+          "nullsNotDistinct": false,
+          "columns": ["application_id", "attempt_no"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "polygraph_attempt_chk": {
+          "name": "polygraph_attempt_chk",
+          "value": "\"app\".\"polygraph\".\"attempt_no\" > 0"
+        },
+        "polygraph_status_chk": {
+          "name": "polygraph_status_chk",
+          "value": "\"app\".\"polygraph\".\"status\" IN ('UNASSIGNED','ASSIGNED','SCHEDULED','NO_SHOW','PENDING_REVIEW','RESULT_RETURNED','PASSED','FAILED','NOT_CONFIRMED','CANCELLED')"
+        },
+        "polygraph_hr_chk": {
+          "name": "polygraph_hr_chk",
+          "value": "\"app\".\"polygraph\".\"status\" IN ('UNASSIGNED','CANCELLED') OR \"app\".\"polygraph\".\"hr_user_id\" IS NOT NULL"
+        },
+        "polygraph_scheduled_chk": {
+          "name": "polygraph_scheduled_chk",
+          "value": "\"app\".\"polygraph\".\"status\" IN ('UNASSIGNED','ASSIGNED','CANCELLED') OR \"app\".\"polygraph\".\"scheduled_at\" IS NOT NULL"
+        },
+        "polygraph_place_chk": {
+          "name": "polygraph_place_chk",
+          "value": "\"app\".\"polygraph\".\"status\" NOT IN ('SCHEDULED','NO_SHOW','PENDING_REVIEW','RESULT_RETURNED') OR (\"app\".\"polygraph\".\"city\" IS NOT NULL AND \"app\".\"polygraph\".\"address\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "app.polygraph_location": {
+      "name": "polygraph_location",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "city": {
+          "name": "city",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "directions": {
+          "name": "directions",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "polygraph_location_name_uq": {
+          "name": "polygraph_location_name_uq",
+          "columns": [
+            {
+              "expression": "lower(\"name\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "polygraph_location_version_chk": {
+          "name": "polygraph_location_version_chk",
+          "value": "\"app\".\"polygraph_location\".\"version\" > 0"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "app.polygraph_result": {
+      "name": "polygraph_result",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "polygraph_id": {
+          "name": "polygraph_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision_no": {
+          "name": "revision_no",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "comment": {
+          "name": "comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recorded_by": {
+          "name": "recorded_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recorded_at": {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "returned_by": {
+          "name": "returned_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "returned_at": {
+          "name": "returned_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "return_comment": {
+          "name": "return_comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "polygraph_result_file_idx": {
+          "name": "polygraph_result_file_idx",
+          "columns": [
+            {
+              "expression": "file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "polygraph_result_polygraph_id_polygraph_id_fk": {
+          "name": "polygraph_result_polygraph_id_polygraph_id_fk",
+          "tableFrom": "polygraph_result",
+          "tableTo": "polygraph",
+          "schemaTo": "app",
+          "columnsFrom": ["polygraph_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "polygraph_result_file_id_file_object_id_fk": {
+          "name": "polygraph_result_file_id_file_object_id_fk",
+          "tableFrom": "polygraph_result",
+          "tableTo": "file_object",
+          "schemaTo": "app",
+          "columnsFrom": ["file_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "polygraph_result_recorded_by_app_user_id_fk": {
+          "name": "polygraph_result_recorded_by_app_user_id_fk",
+          "tableFrom": "polygraph_result",
+          "tableTo": "app_user",
+          "schemaTo": "app",
+          "columnsFrom": ["recorded_by"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "polygraph_result_returned_by_app_user_id_fk": {
+          "name": "polygraph_result_returned_by_app_user_id_fk",
+          "tableFrom": "polygraph_result",
+          "tableTo": "app_user",
+          "schemaTo": "app",
+          "columnsFrom": ["returned_by"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "polygraph_result_revision_uq": {
+          "name": "polygraph_result_revision_uq",
+          "nullsNotDistinct": false,
+          "columns": ["polygraph_id", "revision_no"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "polygraph_result_revision_chk": {
+          "name": "polygraph_result_revision_chk",
+          "value": "\"app\".\"polygraph_result\".\"revision_no\" > 0"
+        },
+        "polygraph_result_outcome_chk": {
+          "name": "polygraph_result_outcome_chk",
+          "value": "\"app\".\"polygraph_result\".\"outcome\" IN ('PASS','FAIL')"
+        },
+        "polygraph_result_returned_chk": {
+          "name": "polygraph_result_returned_chk",
+          "value": "(\"app\".\"polygraph_result\".\"returned_at\" IS NULL) = (\"app\".\"polygraph_result\".\"returned_by\" IS NULL) AND (\"app\".\"polygraph_result\".\"return_comment\" IS NULL OR \"app\".\"polygraph_result\".\"returned_at\" IS NOT NULL)"
         }
       },
       "isRLSEnabled": true

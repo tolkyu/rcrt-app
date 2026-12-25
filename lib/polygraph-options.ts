@@ -1,0 +1,18 @@
+export const OPEN_POLYGRAPH_STATUSES = [
+  'UNASSIGNED',
+  'ASSIGNED',
+  'SCHEDULED',
+  'NO_SHOW',
+  'PENDING_REVIEW',
+  'RESULT_RETURNED',
+] as const;
+
+export const POLYGRAPH_STATUSES = [
+  ...OPEN_POLYGRAPH_STATUSES,
+  'PASSED',
+  'FAILED',
+  'NOT_CONFIRMED',
+  'CANCELLED',
+] as const;
+
+export const POLYGRAPH_OUTCOMES = ['PASS', 'FAIL'] as const;

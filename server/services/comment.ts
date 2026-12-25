@@ -298,10 +298,13 @@ export const updateComment = (
       assertMentionLimit(input.mentionIds ?? []);
       if (row.deleted || row.version !== input.expectedVersion)
         throw new ConflictError('STALE_STATE');
-      if (row.body === input.body) return row;
+      const textChanged = row.body !== input.body;
       const kept = row.mentions.map((mention) => mention.userId);
       const wanted = input.mentionIds ?? kept;
       const added = wanted.filter((userId) => !kept.includes(userId));
+      const removed = kept.filter((userId) => !wanted.includes(userId));
+      if (!textChanged && added.length === 0 && removed.length === 0)
+        return row;
       assertMentionable(authors, target, added);
       const now = ctx.clock.now();
       if (
@@ -311,17 +314,13 @@ export const updateComment = (
         }))
       )
         throw new ConflictError('STALE_STATE');
-      await appendCommentRevision(tx, {
-        commentId: row.id,
-        body: input.body,
-        now,
-      });
-      await removeCommentMentions(
-        tx,
-        row.id,
-        kept.filter((userId) => !wanted.includes(userId)),
-        now,
-      );
+      if (textChanged)
+        await appendCommentRevision(tx, {
+          commentId: row.id,
+          body: input.body,
+          now,
+        });
+      await removeCommentMentions(tx, row.id, removed, now);
       await addCommentMentions(tx, row.id, added, {
         now,
         closedAt: closedAt(target),

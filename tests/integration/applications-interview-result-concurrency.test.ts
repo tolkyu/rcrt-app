@@ -495,3 +495,68 @@ describe('scheduling against a vacancy delete [PIPE-08, ADR-025 §8]', () => {
     }
   });
 });
+
+const attemptsOf = (id: string) =>
+  adminDb
+    .select({
+      attemptNo: schema.polygraph.attemptNo,
+      status: schema.polygraph.status,
+      createdAt: schema.polygraph.createdAt,
+    })
+    .from(schema.polygraph)
+    .where(eq(schema.polygraph.applicationId, id))
+    .orderBy(asc(schema.polygraph.attemptNo));
+const firstAttempt = { attemptNo: 1, status: 'UNASSIGNED', createdAt: now };
+
+describe('polygraph attempt on «Pass» [POLY-01, ADR-028 §4]', () => {
+  it('creates one attempt when «Pass» is pressed twice at once', async () => {
+    const world = await committedWorld();
+    const vacancy = await teamLeadVacancy(world);
+    for (let round = 0; round < ROUNDS; round++) {
+      const app = await placeAt(world, vacancy, 'TL_INTERVIEW');
+      await oneWinner(
+        () => pass(head(world), app.id),
+        () => pass(head(world), app.id),
+        false,
+      );
+      expect(await attemptsOf(app.id)).toEqual([firstAttempt]);
+    }
+  });
+
+  it('creates one attempt when one request is sent twice with one key', async () => {
+    const world = await committedWorld();
+    const vacancy = await teamLeadVacancy(world);
+    const app = await placeAt(world, vacancy, 'TL_INTERVIEW');
+    const key = randomUUID();
+    const send = () =>
+      passTlInterview(
+        head(world),
+        app.id,
+        { expectedVersion: 1, feedback: FEEDBACK },
+        key,
+      );
+    await Promise.all([send(), send()]);
+    expect(await attemptsOf(app.id)).toEqual([firstAttempt]);
+  });
+
+  it.each([
+    ['keeps an open attempt', 'UNASSIGNED', ['UNASSIGNED']],
+    ['adds the next number', 'CANCELLED', ['CANCELLED', 'UNASSIGNED']],
+  ] as const)(
+    '%s when the application comes to «Polygraph» again',
+    async (_name, status, expected) => {
+      const world = await committedWorld();
+      const vacancy = await teamLeadVacancy(world);
+      const app = await placeAt(world, vacancy, 'TL_INTERVIEW');
+      await adminDb
+        .insert(schema.polygraph)
+        .values({ applicationId: app.id, attemptNo: 1, status });
+      await pass(head(world), app.id);
+      const attempts = await attemptsOf(app.id);
+      expect(attempts.map((a) => a.status)).toEqual(expected);
+      expect(attempts.map((a) => a.attemptNo)).toEqual(
+        expected.map((_, i) => i + 1),
+      );
+    },
+  );
+});
