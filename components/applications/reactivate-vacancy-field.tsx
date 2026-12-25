@@ -1,6 +1,6 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Combobox } from '@/components/ui/combobox';
 import { filterOptions } from '@/components/ui/combobox-shared';
@@ -24,6 +24,9 @@ export function ReactivateVacancyField({
   const t = useTranslations('applications.reactivate');
   const tAdd = useTranslations('applications.add');
   const queryClient = useQueryClient();
+  const { hasNextPage } = useInfiniteQuery(
+    vacancyPickerQuery(verticalId, null),
+  );
   const search = async (query: string) => {
     const state = classifyVacancyPickerSearch(query);
     const data = await queryClient.fetchInfiniteQuery({
@@ -49,13 +52,18 @@ export function ReactivateVacancyField({
     return state.kind === 'TOO_SHORT' ? filterOptions(options, query) : options;
   };
   return (
-    <FormField id={fieldId} label={t('vacancy')} required>
+    <FormField
+      id={fieldId}
+      label={t('vacancy')}
+      required
+      hint={hasNextPage ? t('moreVacancies') : undefined}
+    >
       {(control) => (
         <Combobox
           {...control}
           value={vacancyId}
           onSearch={search}
-          emptyText={tAdd('empty')}
+          emptyText={hasNextPage ? t('moreVacancies') : tAdd('empty')}
           readOnly={readOnly}
           onValueChange={onValueChange}
         />

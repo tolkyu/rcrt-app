@@ -73,16 +73,16 @@ export default function ReactivateDialog({
   >(null);
   const [error, setError] = useState<string | null>(null);
   const [unsent, setUnsent] = useState<Attempt | null>(null);
-  const [conflicted, setConflicted] = useState(false);
   const [pending, setPending] = useState(false);
   const { mountedRef, busyRef, tryLock } = useSubmissionLock();
   const switchRef = useRef<HTMLDivElement>(null);
+  const unknownVacancies = useRef(new Set<string>());
+  const wasChoosingOwner = useRef(false);
 
   const reset = () => {
     setWarnings(null);
     setError(null);
     setUnsent(null);
-    setConflicted(false);
     setChoosingOwner(false);
   };
   const routing = usePositionRouting({
@@ -98,12 +98,33 @@ export default function ReactivateDialog({
   const { preview, choice, markGone } = routing;
   const targetVacancyId = side === 'vacancy' ? vacancyId : choice?.vacancyId;
   const shown = warnings?.vacancyId === targetVacancyId ? warnings : null;
-  const lost = !application.canReactivate && !unsent && !conflicted;
+  const lost = !application.canReactivate && !unsent && !error;
   const blocked = !unsent && (!application.canReactivate || !targetVacancyId);
 
+  const refreshUnknown = () => {
+    if (unknownVacancies.current.size === 0) return;
+    refreshApplicationCaches(
+      queryClient,
+      candidate.id,
+      application.vacancyId,
+      ...unknownVacancies.current,
+    );
+    unknownVacancies.current.clear();
+  };
+  const close = () => {
+    refreshUnknown();
+    onClose();
+  };
+
   useEffect(() => {
-    if (lost && !pending) onClose();
-  }, [lost, pending, onClose]);
+    if (lost && !pending) close();
+  });
+
+  useEffect(() => {
+    if (wasChoosingOwner.current && !choosingOwner)
+      document.getElementById(fieldId)?.focus();
+    wasChoosingOwner.current = choosingOwner;
+  }, [choosingOwner, fieldId]);
 
   const bodyFor = (ownerId?: string): ReactivateApplicationInput | null => {
     if (unsent && unsent.body.ownerId === ownerId) return unsent.body;
@@ -124,11 +145,18 @@ export default function ReactivateDialog({
     });
 
   const explain = async (failed: unknown, sent: ReactivateApplicationInput) => {
+    const sentVacancyId =
+      'vacancyId' in sent ? sent.vacancyId : sent.expectedVacancyId;
+    if (!(failed instanceof ApiError) || failed.status >= 500) {
+      unknownVacancies.current.add(sentVacancyId);
+      if (!mountedRef.current) refreshUnknown();
+      else setError(t('unconfirmed'));
+      return;
+    }
+    if (!mountedRef.current) return;
     const failure = classifyAddFailure(failed);
     const code = codeOf(failed);
     const next = warningsOfError(failed);
-    const sentVacancyId =
-      'vacancyId' in sent ? sent.vacancyId : sent.expectedVacancyId;
     if (next) {
       setWarnings({
         ...mergeWarnings(shown, next),
@@ -145,7 +173,6 @@ export default function ReactivateDialog({
       return;
     }
     if (code === 'STALE_STATE' || code === 'INVALID_TRANSITION') {
-      setConflicted(true);
       setWarnings(null);
       setChoosingOwner(false);
       setError(tSubmit('stale'));
@@ -154,7 +181,6 @@ export default function ReactivateDialog({
         refreshCard(),
       ]);
     } else if (isActiveInGroup(failed)) {
-      setConflicted(true);
       setChoosingOwner(false);
       setError(tSubmit('inGroup'));
       await refreshCard();
@@ -188,7 +214,7 @@ export default function ReactivateDialog({
             : plainAddFailure(failure),
         ),
       );
-      if (failure !== 'network') await refreshCard();
+      await refreshCard();
     }
   };
 
@@ -199,7 +225,6 @@ export default function ReactivateDialog({
       unsent?.body === body ? unsent : { body, key: crypto.randomUUID() };
     setPending(true);
     setError(null);
-    setConflicted(false);
     try {
       const { applicationSchema } = await import('@/lib/schemas/application');
       const created = await apiRequest(
@@ -223,9 +248,8 @@ export default function ReactivateDialog({
       );
       if (mountedRef.current) onReactivated(created.id);
     } catch (failed) {
-      if (!mountedRef.current) return;
       const answered = failed instanceof ApiError && failed.status < 500;
-      setUnsent(answered ? null : attempt);
+      if (mountedRef.current) setUnsent(answered ? null : attempt);
       await explain(failed, body);
     } finally {
       busyRef.current = false;
@@ -246,11 +270,10 @@ export default function ReactivateDialog({
     <PipelineFormDialog
       title={t('title')}
       description={candidate.fullName}
-      consequence={[t('consequence')]}
+      consequence={[]}
       confirmLabel={t('title')}
-      confirmHidden={choosingOwner}
       pending={pending}
-      error={error}
+      error={choosingOwner ? null : error}
       confirmBlocked={blocked}
       blockedReason={null}
       blockedBy={
@@ -263,61 +286,68 @@ export default function ReactivateDialog({
       describedBy={shown ? warningId : undefined}
       initialFocus={switchRef}
       onConfirm={() => void submit()}
-      onClose={onClose}
+      onClose={close}
       {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
+      takeover={
+        choosingOwner ? (
+          <>
+            {error && (
+              <p role="alert" className="text-error-text text-sm">
+                {error}
+              </p>
+            )}
+            {shown && <RoutingWarnings id={warningId} warnings={shown} />}
+            <OwnerPicker
+              candidateId={candidate.id}
+              pickLabel={t('title')}
+              pending={pending}
+              locked={pending}
+              onPick={(ownerId) => void submit(ownerId)}
+              onBack={() => {
+                setWarnings(null);
+                setError(null);
+                setChoosingOwner(false);
+              }}
+            />
+          </>
+        ) : null
+      }
     >
-      {choosingOwner ? (
-        <>
-          {shown && <RoutingWarnings id={warningId} warnings={shown} />}
-          <OwnerPicker
-            candidateId={candidate.id}
-            pickLabel={t('title')}
-            pending={pending}
-            locked={pending}
-            onPick={(ownerId) => void submit(ownerId)}
-            onBack={() => {
-              setWarnings(null);
-              setError(null);
-              setChoosingOwner(false);
-            }}
-          />
-        </>
+      <p className="text-sm">{t('consequence')}</p>
+      <SegmentedControl
+        ref={switchRef}
+        aria-label={t('title')}
+        value={side}
+        disabled={pending}
+        onValueChange={changeSide}
+        options={SIDES.map((value) => ({ value, label: t(value) }))}
+      />
+      {side === 'vacancy' ? (
+        <ReactivateVacancyField
+          fieldId={fieldId}
+          verticalId={candidate.verticalId}
+          vacancyId={vacancyId}
+          readOnly={pending}
+          onValueChange={(value) => {
+            reset();
+            setVacancyId(value);
+          }}
+        />
       ) : (
-        <>
-          <SegmentedControl
-            ref={switchRef}
-            aria-label={t('title')}
-            value={side}
-            disabled={pending}
-            onValueChange={changeSide}
-            options={SIDES.map((value) => ({ value, label: t(value) }))}
-          />
-          {side === 'vacancy' ? (
-            <ReactivateVacancyField
-              fieldId={fieldId}
-              verticalId={candidate.verticalId}
-              vacancyId={vacancyId}
-              readOnly={pending}
-              onValueChange={(value) => {
-                reset();
-                setVacancyId(value);
-              }}
-            />
-          ) : (
-            <PositionRoutingFields
-              fieldId={fieldId}
-              previewId={previewId}
-              positionId={positionId}
-              routing={routing}
-              readOnly={pending}
-              onValueChange={(value) => {
-                reset();
-                setPositionId(value);
-              }}
-            />
-          )}
-          {shown && <RoutingWarnings id={warningId} warnings={shown} />}
-        </>
+        <PositionRoutingFields
+          fieldId={fieldId}
+          previewId={previewId}
+          positionId={positionId}
+          routing={routing}
+          readOnly={pending}
+          onValueChange={(value) => {
+            reset();
+            setPositionId(value);
+          }}
+        />
+      )}
+      {shown && !choosingOwner && (
+        <RoutingWarnings id={warningId} warnings={shown} />
       )}
     </PipelineFormDialog>
   );

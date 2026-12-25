@@ -198,7 +198,7 @@ test.describe('owner', () => {
     });
     await confirmOf(page).click();
     await expect(dialogOf(page).getByRole('alert')).toContainText(
-      messages.applications.errors.network,
+      s.unconfirmed,
     );
     await confirmOf(page).click();
     await expect(dialogOf(page)).toHaveCount(0);
