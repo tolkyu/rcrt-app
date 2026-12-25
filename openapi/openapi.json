@@ -4020,6 +4020,34 @@
         },
         "required": ["items"]
       },
+      "SettingsVertical": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "usersCount": { "type": "integer", "minimum": 0 },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "version": { "type": "integer", "exclusiveMinimum": 0 },
+          "autoRoutingEnabled": { "type": "boolean" }
+        },
+        "required": [
+          "id",
+          "name",
+          "usersCount",
+          "createdAt",
+          "version",
+          "autoRoutingEnabled"
+        ]
+      },
+      "SetVerticalAutoRouting": {
+        "type": "object",
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "expectedVersion": { "type": "integer", "exclusiveMinimum": 0 }
+        },
+        "required": ["enabled", "expectedVersion"],
+        "additionalProperties": false
+      },
       "SettingsVerticalList": {
         "type": "object",
         "properties": {
@@ -4029,17 +4057,6 @@
           }
         },
         "required": ["items"]
-      },
-      "SettingsVertical": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "name": { "type": "string" },
-          "usersCount": { "type": "integer", "minimum": 0 },
-          "createdAt": { "type": "string", "format": "date-time" },
-          "version": { "type": "integer", "exclusiveMinimum": 0 }
-        },
-        "required": ["id", "name", "usersCount", "createdAt", "version"]
       },
       "UserActivationUpdated": {
         "type": "object",
@@ -4744,6 +4761,28 @@
           "canDelete": { "type": "boolean" },
           "canProposeFromPool": { "type": "boolean" },
           "needsMfa": { "type": "boolean" },
+          "teamLeadPriority": {
+            "type": "object",
+            "properties": {
+              "override": {
+                "type": ["integer", "null"],
+                "minimum": 0,
+                "maximum": 99
+              },
+              "leadPriority": {
+                "type": ["integer", "null"],
+                "minimum": 0,
+                "maximum": 99
+              },
+              "state": {
+                "type": "string",
+                "enum": ["EDITABLE", "NO_TEAM_LEAD", "CLOSED", "MFA"]
+              }
+            },
+            "required": ["override", "leadPriority", "state"],
+            "additionalProperties": false,
+            "description": "Team Lead priority of this vacancy. Present only when the caller may override it (Admin, also before the second factor) and the vacancy is not a draft."
+          },
           "cancelReason": { "type": "string" }
         },
         "required": [
@@ -5474,6 +5513,35 @@
               },
               "type": {
                 "type": "string",
+                "enum": ["vacancy.priority_override_changed"]
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "from": { "type": ["integer", "null"] },
+                  "to": { "type": ["integer", "null"] }
+                },
+                "required": ["from", "to"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"]
+              },
+              "type": {
+                "type": "string",
                 "enum": [
                   "vacancy.team_lead_assigned",
                   "vacancy.recruiter_unassigned"
@@ -5980,6 +6048,23 @@
         ],
         "description": "HOLD (OPEN to ON_HOLD), RESUME (ON_HOLD to OPEN), CANCEL (OPEN or ON_HOLD to CANCELLED, with a required reason kept only in the purgeable side row) and REOPEN (FILLED to OPEN, optional new headcount). There is no action that fills or reopens a cancelled vacancy; unknown keys answer 400."
       },
+      "SetVacancyTeamLeadPriority": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 99
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          }
+        },
+        "required": ["priority", "expectedVersion"],
+        "additionalProperties": false
+      },
       "SetVacancyTeamLead": {
         "type": "object",
         "properties": {
@@ -6252,6 +6337,7 @@
             },
             "required": ["id", "name"]
           },
+          "autoRoutingEnabled": { "type": "boolean" },
           "items": {
             "type": "array",
             "items": {
@@ -6275,7 +6361,12 @@
             "description": "Team Leads in this vertical who have not accepted their invite yet."
           }
         },
-        "required": ["vertical", "items", "pendingInvites"]
+        "required": [
+          "vertical",
+          "autoRoutingEnabled",
+          "items",
+          "pendingInvites"
+        ]
       },
       "UpdateTeamLeadPriorities": {
         "type": "object",
@@ -10984,10 +11075,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated known action codes (maximum 48 before deduplication), ORed together. Cannot be combined with `action`."
+              "description": "Comma-separated known action codes (maximum 50 before deduplication), ORed together. Cannot be combined with `action`."
             },
             "required": false,
-            "description": "Comma-separated known action codes (maximum 48 before deduplication), ORed together. Cannot be combined with `action`.",
+            "description": "Comma-separated known action codes (maximum 50 before deduplication), ORed together. Cannot be combined with `action`.",
             "name": "actions",
             "in": "query"
           },
@@ -15234,6 +15325,103 @@
         }
       }
     },
+    "/settings/verticals/{verticalId}/auto-routing": {
+      "put": {
+        "operationId": "setVerticalAutoRouting",
+        "summary": "Switch automatic routing of a vertical on or off (Admin with aal2, audited, `vertical.auto_routing_changed`); the value already stored writes nothing",
+        "tags": ["Verticals"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "verticalId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetVerticalAutoRouting"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SettingsVertical" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/settings/verticals": {
       "get": {
         "operationId": "listSettingsVerticals",
@@ -18481,6 +18669,111 @@
           "content": {
             "application/json": {
               "schema": { "$ref": "#/components/schemas/ChangeVacancyStatus" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VacancyDetail" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vacancies/{vacancyId}/team-lead-priority": {
+      "put": {
+        "operationId": "setVacancyTeamLeadPriority",
+        "summary": "Set or clear (`null`) the Team Lead priority of one vacancy, 0 is first, at the `expectedVersion` the caller last saw. Admin with aal2 only: other callers get 403, an Admin without the second factor gets 401 `MFA_REQUIRED`, an unreadable vacancy is 404. 409 `VACANCY_NOT_OPEN` for a draft, `VACANCY_CLOSED` for a filled or cancelled vacancy, `VACANCY_WITHOUT_TEAM_LEAD` without a Team Lead, `STALE_STATE` on a stale version; the value already stored writes nothing and answers 200",
+        "tags": ["Vacancies"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "vacancyId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetVacancyTeamLeadPriority"
+              }
             }
           }
         },

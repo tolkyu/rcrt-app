@@ -28,6 +28,7 @@ export const AUDIT_ACTION_GROUPS = {
     'vertical.created',
     'vertical.renamed',
     'vertical.tl_priority_changed',
+    'vertical.auto_routing_changed',
   ],
   positions: [
     'position.created',
@@ -45,6 +46,7 @@ export const AUDIT_ACTION_GROUPS = {
     'vacancy.team_lead_changed',
     'vacancy.updated',
     'vacancy.urgency_changed',
+    'vacancy.priority_override_changed',
   ],
   applications: [
     'application.created',

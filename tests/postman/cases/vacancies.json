@@ -5407,5 +5407,95 @@
     "body": {},
     "status": 404,
     "code": "NOT_FOUND"
+  },
+  {
+    "operation": "setVacancyTeamLeadPriority",
+    "name": "no token",
+    "as": null,
+    "params": { "vacancyId": "{{vacancy_gambling_id}}" },
+    "body": "{\"priority\":0,\"expectedVersion\":1}",
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "setVacancyTeamLeadPriority",
+    "name": "Finance has no vacancy access",
+    "as": "finance",
+    "params": { "vacancyId": "{{vacancy_gambling_id}}" },
+    "body": "{\"priority\":0,\"expectedVersion\":1}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "setVacancyTeamLeadPriority",
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "params": { "vacancyId": "{{vacancy_gambling_id}}" },
+    "body": "{\"priority\":0,\"expectedVersion\":1}",
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "setVacancyTeamLeadPriority",
+    "name": "Head Recruiter holds no override grant",
+    "as": "head_recruiter_gambling",
+    "params": { "vacancyId": "{{vacancy_gambling_id}}" },
+    "body": "{\"priority\":0,\"expectedVersion\":1}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "setVacancyTeamLeadPriority",
+    "name": "Recruiter holds no override grant",
+    "as": "recruiter_crypto",
+    "params": { "vacancyId": "{{vacancy_gambling_id}}" },
+    "body": "{\"priority\":0,\"expectedVersion\":1}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "setVacancyTeamLeadPriority",
+    "name": "HR holds no override grant",
+    "as": "hr",
+    "params": { "vacancyId": "{{vacancy_gambling_id}}" },
+    "body": "{\"priority\":0,\"expectedVersion\":1}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "setVacancyTeamLeadPriority",
+    "name": "Team Lead holds no override grant",
+    "as": "tl_vasyl",
+    "params": { "vacancyId": "{{vacancy_gambling_id}}" },
+    "body": "{\"priority\":0,\"expectedVersion\":1}",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "setVacancyTeamLeadPriority",
+    "name": "an unknown vacancy is 404",
+    "as": "admin",
+    "params": { "vacancyId": "00000000-0000-4000-8000-000000000000" },
+    "body": "{\"priority\":0,\"expectedVersion\":1}",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "setVacancyTeamLeadPriority",
+    "name": "priority above 99 is refused",
+    "as": "admin",
+    "params": { "vacancyId": "{{vacancy_gambling_id}}" },
+    "body": "{\"priority\":100,\"expectedVersion\":1}",
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "setVacancyTeamLeadPriority",
+    "name": "a stale version is refused",
+    "as": "admin",
+    "params": { "vacancyId": "{{vacancy_gambling_id}}" },
+    "body": "{\"priority\":0,\"expectedVersion\":2147483647}",
+    "status": 409,
+    "code": "STALE_STATE"
   }
 ]
