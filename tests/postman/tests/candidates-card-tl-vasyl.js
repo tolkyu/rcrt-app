@@ -10,6 +10,7 @@ pm.test(
       'canEdit',
       'canMerge',
       'canSetFormerEmployee',
+      'canSubmitToPosition',
       'canTransfer',
       'currentCompany',
       'currentTitle',

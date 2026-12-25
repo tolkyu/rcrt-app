@@ -1,9 +1,19 @@
 import { z } from 'zod';
 import { APPLICATION_STAGES } from '../candidate-options';
+import { ROUTING_WARNINGS } from '../routing-warnings';
 import { MEET_URL_PATTERN } from '../interview-options';
 import { multilineReason, multilineText } from './reason';
 import { uuid } from './uuid';
 import { expectedVersion } from './vacancy';
+
+export const acknowledgedWarnings = z
+  .array(z.enum(ROUTING_WARNINGS))
+  .max(ROUTING_WARNINGS.length)
+  .optional()
+  .meta({
+    description:
+      'Warnings the caller already confirmed: `TL_REJECTED_RECENTLY`, `ACTIVE_IN_OTHER_GROUP`',
+  });
 
 export const createApplicationSchema = z
   .object({
@@ -13,6 +23,7 @@ export const createApplicationSchema = z
       description:
         'Responsible recruiter. Allowed only when the candidate has no eligible default owner (the sourcer, else the candidate owner); then it must be an active, activated Recruiter or Head Recruiter of the candidate vertical',
     }),
+    acknowledged: acknowledgedWarnings,
   })
   .strict();
 export type CreateApplicationInput = z.output<typeof createApplicationSchema>;

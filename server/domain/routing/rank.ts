@@ -53,16 +53,21 @@ const compare = (a: RoutingVacancy, b: RoutingVacancy) =>
   a.createdAt.getTime() - b.createdAt.getTime() ||
   Number(a.id > b.id) - Number(a.id < b.id);
 
+export const rejectionIsRecent = (
+  rejectedAt: Date,
+  cooldownDays: number,
+  clock: Clock,
+) =>
+  kyivDate(clock.now()) < kyivDayAfter(rejectedAt.toISOString(), cooldownDays);
+
 function recentlyRejecting(
   { rejections, cooldownDays }: RoutingInput,
   clock: Clock,
 ): ReadonlySet<string> {
-  const today = kyivDate(clock.now());
   return new Set(
     rejections
-      .filter(
-        ({ rejectedAt }) =>
-          today < kyivDayAfter(rejectedAt.toISOString(), cooldownDays),
+      .filter(({ rejectedAt }) =>
+        rejectionIsRecent(rejectedAt, cooldownDays, clock),
       )
       .map(({ teamLeadId }) => teamLeadId),
   );

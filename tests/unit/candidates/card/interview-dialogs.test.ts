@@ -92,12 +92,14 @@ const card = (
     canMerge: false,
     verticalId: VACANCY,
     canAddToVacancy: false,
+    canSubmitToPosition: false,
     applications: [
       {
         id: APPLICATION,
         version: 4,
         canReject: true,
         canWithdraw: true,
+        canReactivate: false,
         subState: null,
         canManageInterview: false,
         meetLinkStored: true,

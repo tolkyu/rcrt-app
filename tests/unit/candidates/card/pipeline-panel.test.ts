@@ -57,6 +57,7 @@ const application = (overrides: Record<string, unknown> = {}) =>
     version: 3,
     canReject: false,
     canWithdraw: false,
+    canReactivate: false,
     canManageInterview: false,
     subState: null,
     meetLinkStored: true,
@@ -139,6 +140,7 @@ describe('NEW', () => {
         actions: [action('START_SCREENING')],
         canReject: true,
         canWithdraw: true,
+        canReactivate: false,
       }),
     );
     expect(screen.getByRole('status').textContent).toBe(copy.status.new);
@@ -309,6 +311,7 @@ describe('interview and polygraph [PIPE-05, PIPE-06]', () => {
         stage: 'TL_INTERVIEW',
         canReject: true,
         canWithdraw: true,
+        canReactivate: false,
       }),
     );
     fireEvent.click(
@@ -655,6 +658,7 @@ describe('Team Lead interview [PIPE-08]', () => {
         actions: [action],
         canReject: true,
         canWithdraw: true,
+        canReactivate: false,
       }),
     );
     const buttons = screen.getAllByRole('button', {
@@ -939,6 +943,7 @@ describe('interview panel after review [PIPE-08, D202]', () => {
         stage: 'TL_INTERVIEW',
         canReject: true,
         canWithdraw: true,
+        canReactivate: false,
         actions: offered('TL_INTERVIEW_PASS', 'TL_INTERVIEW_REJECT'),
       }),
     );
