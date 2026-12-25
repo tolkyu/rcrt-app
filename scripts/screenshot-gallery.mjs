@@ -2674,6 +2674,33 @@ const groups3 = [
     ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
   },
   {
+    screen: 'Коментарі та приватні нотатки на картці',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      ['380-recruiter-comments-thread', 'Коментарі кандидатури'],
+      ['382-recruiter-comments-too-long', 'Задовгий коментар'],
+      ['384-recruiter-private-note-delete', 'Видалення нотатки'],
+      ['386-recruiter-pool-candidate', 'Кандидат у резерві'],
+      ['387-recruiter-private-notes-add', 'Нова приватна нотатка'],
+      ['388-recruiter-blocks-load-error', 'Помилка завантаження'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
+  {
+    screen: 'Коментарі на телефоні тімліда',
+    role: 'Тімлід',
+    roles: ['Тімлід'],
+    states: [
+      { file: '381-lead-comments', dir: 'phase-3', heading: 'Коментарі' },
+      {
+        file: '388-recruiter-notes-load-error',
+        dir: 'phase-3',
+        heading: 'Помилка завантаження нотаток (телефон рекрутера)',
+        variants: ['mobile-light', 'mobile-dark'],
+      },
+    ],
+  },
+  {
     screen: 'Делеговані запрошення: картка користувача',
     role: 'Адміністратор',
     roles: ['Адміністратор'],
