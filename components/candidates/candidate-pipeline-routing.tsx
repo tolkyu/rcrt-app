@@ -7,11 +7,13 @@ import { useId, type ReactNode } from 'react';
 import { SectionError } from '@/components/states/section-error';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ApiError } from '@/lib/api-client';
 import { routingOptionsQuery } from '@/lib/queries/routing-options';
 import type { CandidateCardApplication } from '@/lib/schemas/candidate-card';
 import { formatBoardVacancyNumber } from '@/lib/vacancy-number';
-import { RouteNextError } from './route-next-error';
+import {
+  isTerminalRoutingOptionsError,
+  RouteNextError,
+} from './route-next-error';
 import { useRouteNext, type RouteNextTarget } from './use-route-next';
 
 export type RoutingActions = Pick<RouteNextTarget, 'capture' | 'onRouted'> & {
@@ -104,7 +106,7 @@ function Suggestion({
     capture: actions.capture,
     onRouted: actions.onRouted,
   });
-  if (options.error instanceof ApiError && options.error.status === 409)
+  if (isTerminalRoutingOptionsError(options.error))
     return (
       <Block>
         <p role="alert">
@@ -112,16 +114,15 @@ function Suggestion({
         </p>
       </Block>
     );
-  if (!options.data)
-    return options.isError ? (
+  if (options.isError)
+    return (
       <SectionError
         onRetry={() => void options.refetch()}
         retrying={options.isFetching}
         className="py-4"
       />
-    ) : (
-      <Skeleton className="h-24 w-full rounded-lg" />
     );
+  if (!options.data) return <Skeleton className="h-24 w-full rounded-lg" />;
   const { owner, version, items } = options.data;
   const next = items.find(({ skip }) => skip === null);
   return (

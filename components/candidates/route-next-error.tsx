@@ -12,6 +12,14 @@ import {
 const isRoutingCode = (code: string): code is RoutingConflictCode =>
   code in ROUTING_CONFLICT_TEXT;
 
+export function isTerminalRoutingOptionsError(
+  error: unknown,
+): error is ApiError {
+  return (
+    error instanceof ApiError && [401, 403, 404, 409].includes(error.status)
+  );
+}
+
 export function RouteNextError({ error }: { error: unknown }) {
   const t = useTranslations('applications');
   if (error instanceof ApiError) {

@@ -125,7 +125,7 @@ afterEach(() => {
 
 const mount = (children: ReactElement) => {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    defaultOptions: { queries: { retry: false, retryDelay: 0 } },
   });
   const view = render(
     createElement(QueryClientProvider, {
@@ -141,21 +141,27 @@ const mount = (children: ReactElement) => {
   return { ...view, client };
 };
 
-async function expireOptions(client: QueryClient) {
-  readAnswer = () => json({ code: 'ROUTING_OFFER_UNAVAILABLE' }, 409);
-  await act(() =>
+const refetchOptions = (client: QueryClient) =>
+  act(() =>
     client.refetchQueries({ queryKey: queryKeys.routingOptions(APPLICATION) }),
   );
+
+function expireOptions(client: QueryClient) {
+  readAnswer = () => json({ code: 'ROUTING_OFFER_UNAVAILABLE' }, 409);
+  return refetchOptions(client);
 }
 
 const capture = () => ({ isCurrent: () => true });
 
-const block = (offer: 'SUGGEST' | 'PICK' | 'PICK_HEAD') =>
+const block = (
+  offer: 'SUGGEST' | 'PICK' | 'PICK_HEAD',
+  captureAccess = capture,
+) =>
   mount(
     createElement(CandidatePipelineRouting, {
       candidateId: CANDIDATE,
       application: application(offer),
-      actions: { capture, onRouted, onPick },
+      actions: { capture: captureAccess, onRouted, onPick },
     }),
   );
 
@@ -196,6 +202,30 @@ describe('offer block [ROUTE-08, D215]', () => {
         });
     });
     invalidate.mockRestore();
+  });
+
+  it('retires a submission when access changes before the POST', async () => {
+    let current = true;
+    const { client } = block('SUGGEST', () => ({ isCurrent: () => current }));
+    let finishCancel = () => {};
+    const cancellation = new Promise<void>((resolve) => {
+      finishCancel = resolve;
+    });
+    const cancel = vi
+      .spyOn(client, 'cancelQueries')
+      .mockReturnValueOnce(cancellation);
+    await userEvent.click(
+      await screen.findByRole('button', { name: copy.send }),
+    );
+    await waitFor(() => expect(cancel).toHaveBeenCalledOnce());
+    current = false;
+    await act(async () => finishCancel());
+    await waitFor(() => expect(send().hasAttribute('aria-busy')).toBe(false));
+    expect(posts).toHaveLength(0);
+    expect(screen.queryByRole('alert')).toBeNull();
+    current = true;
+    await userEvent.click(send());
+    await waitFor(() => expect(posts).toHaveLength(1));
   });
 
   it('opens the dialog instead when the new owner has to be chosen', async () => {
@@ -243,16 +273,27 @@ describe('offer block [ROUTE-08, D215]', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('removes the cached suggestion when the offer expires', async () => {
-    const { client } = block('SUGGEST');
-    await screen.findByRole('button', { name: copy.send });
-    await expireOptions(client);
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      errors.offerUnavailable,
-    );
-    expect(screen.queryByRole('button', { name: copy.send })).toBeNull();
-    expect(posts).toHaveLength(0);
-  });
+  it.each([
+    [409, 'ROUTING_OFFER_UNAVAILABLE', errors.offerUnavailable],
+    [404, 'NOT_FOUND', messages.applications.pipeline.error.gone],
+  ])(
+    'hides the cached suggestion after a %s, including on retry failure',
+    async (status, code, message) => {
+      const { client } = block('SUGGEST');
+      await screen.findByRole('button', { name: copy.send });
+      readAnswer = () => json({ code }, status);
+      await refetchOptions(client);
+      expect((await screen.findByRole('alert')).textContent).toContain(message);
+      expect(screen.queryByRole('button', { name: copy.send })).toBeNull();
+      readAnswer = () => json({ code: 'INTERNAL' }, 500);
+      await refetchOptions(client);
+      expect(
+        await screen.findByRole('button', { name: messages.common.retry }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: copy.send })).toBeNull();
+      expect(posts).toHaveLength(0);
+    },
+  );
 
   it('offers a retry after a failed read', async () => {
     readAnswer = () => json({ code: 'INTERNAL' }, 500);

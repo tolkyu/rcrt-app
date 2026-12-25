@@ -157,6 +157,16 @@ describe('task «Оберіть наступного тімліда» [ROUTE-08,
     },
   );
 
+  it('does not list or count a task for a Head Recruiter in another vertical', async () => {
+    const { world, old } = await offered('PICK_HEAD');
+    const { head } = await readers(world);
+    const other = await routingWorld();
+    expect(await picksFor(head, old.id)).toHaveLength(1);
+    await expect(
+      listMyTasks(roleContext(other, other.headId, 'HEAD_RECRUITER')),
+    ).resolves.toEqual({ items: [], total: 0 });
+  });
+
   it('is never given to HR, and Finance gets no task list', async () => {
     const { world, old } = await offered('PICK');
     const reader = await addUser('RECRUITER', world.verticalId);

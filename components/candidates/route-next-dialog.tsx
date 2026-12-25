@@ -9,10 +9,12 @@ import { SectionError } from '@/components/states/section-error';
 import { Badge } from '@/components/ui/badge';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ApiError } from '@/lib/api-client';
 import { routingOptionsQuery } from '@/lib/queries/routing-options';
 import { formatBoardVacancyNumber } from '@/lib/vacancy-number';
-import { RouteNextError } from './route-next-error';
+import {
+  isTerminalRoutingOptionsError,
+  RouteNextError,
+} from './route-next-error';
 import { useRouteNext, type RouteNextTarget } from './use-route-next';
 
 export default function RouteNextDialog({
@@ -32,16 +34,16 @@ export default function RouteNextDialog({
   const [choosingOwner, setChoosingOwner] = useState(false);
   const options = useQuery(routingOptionsQuery(target.applicationId));
   const { pending, error, submit } = useRouteNext(target);
-  const gone =
-    options.error instanceof ApiError && options.error.status === 409
-      ? options.error
-      : null;
-  const data = gone ? undefined : options.data;
+  const gone = isTerminalRoutingOptionsError(options.error)
+    ? options.error
+    : null;
+  const data = options.isError ? undefined : options.data;
   const items = data?.items.filter(({ skip }) => skip === null) ?? [];
   const selected = items.find(({ vacancyId }) => vacancyId === chosen);
   const ownerNeeded = data?.owner?.defaultOwnerId === null;
 
-  if (choosingOwner && (gone || (data && !selected))) setChoosingOwner(false);
+  if (choosingOwner && (options.isError || (data && !selected)))
+    setChoosingOwner(false);
 
   const ready = items.length > 0;
   useEffect(() => {

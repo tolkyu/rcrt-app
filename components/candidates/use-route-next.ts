@@ -24,11 +24,15 @@ export function useRouteNext({
   onRouted,
 }: RouteNextTarget) {
   const queryClient = useQueryClient();
-  const { busyRef, tryLock, release } = useSubmissionLock();
+  const { mountedRef, busyRef, tryLock, release } = useSubmissionLock();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const attempt = useRef<{ signature: string; key: string } | null>(null);
   const card = { queryKey: queryKeys.candidate(candidateId) };
+  const finish = () => {
+    release();
+    if (mountedRef.current) setPending(false);
+  };
 
   const run = async (body: RouteToNextTeamLeadInput) => {
     const signature = JSON.stringify(body);
@@ -36,10 +40,16 @@ export function useRouteNext({
       attempt.current = { signature, key: crypto.randomUUID() };
     const { key } = attempt.current;
     const access = capture();
+    const current = () => mountedRef.current && access.isCurrent();
     let routed: { id: string; vacancyId: string };
     try {
       const { applicationSchema } = await import('@/lib/schemas/application');
-      await queryClient.cancelQueries(card);
+      if (current()) await queryClient.cancelQueries(card);
+      if (!current()) {
+        attempt.current = null;
+        finish();
+        return;
+      }
       routed = await apiRequest(
         `/applications/${encodeURIComponent(applicationId)}/route-next`,
         {
@@ -50,18 +60,19 @@ export function useRouteNext({
         },
       );
     } catch (failure) {
-      if (failure instanceof ApiError) attempt.current = null;
-      if (isSessionLoss(failure) || access.isCurrent())
+      const active = current();
+      if (!active || failure instanceof ApiError) attempt.current = null;
+      if (isSessionLoss(failure) || active)
         refreshApplicationCaches(queryClient, candidateId, vacancyId);
-      setError(failure);
-      setPending(false);
-      release();
+      if (active) setError(failure);
+      finish();
       return;
     }
     attempt.current = null;
     try {
       await queryClient.refetchQueries(card);
-      if (access.isCurrent()) onRouted(routed.id);
+      if (current()) onRouted(routed.id);
+      else finish();
     } finally {
       refreshApplicationCaches(
         queryClient,
@@ -76,11 +87,7 @@ export function useRouteNext({
     if (busyRef.current || !tryLock()) return;
     setPending(true);
     setError(null);
-    run(body).catch((failure: unknown) => {
-      setError(failure);
-      setPending(false);
-      release();
-    });
+    run(body).catch(finish);
   };
 
   return { pending, error, submit };
