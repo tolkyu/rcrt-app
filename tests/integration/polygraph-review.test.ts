@@ -68,6 +68,7 @@ const ACTORS = [
   'head',
   'owner',
   'sourcer',
+  'bystander',
   'lead',
   'headHr',
   'hr',
@@ -83,6 +84,7 @@ const ROLE_OF: Record<Actor, BuiltinRole> = {
   head: 'HEAD_RECRUITER',
   owner: 'RECRUITER',
   sourcer: 'RECRUITER',
+  bystander: 'RECRUITER',
   lead: 'TEAM_LEAD',
   headHr: 'HEAD_HR',
   hr: 'HR',
@@ -97,6 +99,7 @@ const forbidden: readonly Actor[] = [
   'head',
   'owner',
   'sourcer',
+  'bystander',
   'lead',
   'hr',
   'foreignHr',
@@ -430,6 +433,16 @@ describe('review [POLY-05, T14, D183, D247]', () => {
     ).toEqual([{ kind: 'stage_changed' }]);
   });
 
+  it('audits the comment field only when a comment is set', async () => {
+    await reset();
+    await review(users.headHr);
+    const [audit] = await db.admin`select details from app.audit_log
+      where action = 'polygraph.reviewed' order by id desc limit 1`;
+    expect(audit).toEqual({
+      details: { attemptNo: 1, fields: ['reviewed_by', 'reviewed_at'] },
+    });
+  });
+
   it('keeps a confirmed fail and a refusal at «Поліграф» under one operation', async () => {
     await db.admin`delete from app.idempotency_key where operation like 'polygraph.%'`;
     for (const [seed, decision, status] of [
@@ -544,6 +557,19 @@ describe('retake [POLY-05, T14c]', () => {
     ).rejects.toBeInstanceOf(InvalidTransitionError);
   });
 
+  it('replays by key without a second attempt and refuses a reused key', async () => {
+    await reset({ status: 'FAILED' });
+    const key = randomUUID();
+    const first = await retake(users.headHr, {}, key);
+    const from = await watermark();
+    expect(await retake(users.headHr, {}, key)).toEqual(first);
+    await expect(
+      retake(users.headHr, { hrUserId: users.hr2.id }, key),
+    ).rejects.toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+    expect(await eventsSince(from)).toEqual([]);
+    expect(await attempts()).toHaveLength(2);
+  });
+
   it('gives one answer for every person who cannot be chosen', async () => {
     await reset({ status: 'NOT_CONFIRMED' });
     for (const hrUserId of [
@@ -622,6 +648,28 @@ describe('reject after review [POLY-05, T14d, D243, D245, ROUTE-05]', () => {
         },
       },
     ]);
+  });
+
+  it.each(['ON_HOLD', 'CANCELLED'])('works on a %s vacancy', async (status) => {
+    await reset({ status: 'FAILED' });
+    await vacancy(status);
+    await expect(reject(users.headHr)).resolves.toMatchObject({
+      stage: 'REJECTED',
+      version: 2,
+    });
+  });
+
+  it('replays by key and refuses a reused key', async () => {
+    await reset({ status: 'FAILED' });
+    const key = randomUUID();
+    const first = await reject(users.headHr, {}, key);
+    const from = await watermark();
+    expect(await reject(users.headHr, {}, key)).toEqual(first);
+    await expect(
+      reject(users.headHr, { reasonCode: 'OTHER' }, key),
+    ).rejects.toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+    expect(await eventsSince(from)).toEqual([]);
+    expect(await applicationRow()).toMatchObject({ version: 2 });
   });
 
   it('accepts another reason and refuses an unknown one', async () => {
@@ -765,6 +813,7 @@ describe('no trace for other readers [D242, D243]', () => {
   ] as const;
   const everyone = [
     ...readers,
+    'bystander',
     'hr',
     'hr2',
     'foreignHeadHr',

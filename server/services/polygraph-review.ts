@@ -49,7 +49,11 @@ export const reviewPolygraph = (
               : {}),
           })),
         },
-        fields: ['reviewed_by', 'reviewed_at', 'review_comment'],
+        fields: [
+          'reviewed_by',
+          'reviewed_at',
+          ...(body.comment ? ['review_comment'] : []),
+        ],
         ...(passed
           ? {
               move: {
