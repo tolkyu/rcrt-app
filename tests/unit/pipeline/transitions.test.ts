@@ -14,6 +14,7 @@ import {
   isOnBehalf,
   type ApplicationState,
   type InterviewFacts,
+  type PolygraphReviewFacts,
   type MachineContext,
   type PipelineCall,
 } from '../../../server/domain/pipeline/machine';
@@ -39,6 +40,8 @@ const sources = {
   COUNTER_PROPOSE: ['TL_INTERVIEW'],
   TL_CONFIRM_COUNTER: ['TL_INTERVIEW'],
   MARK_NO_SHOW: ['TL_INTERVIEW'],
+  POLYGRAPH_CONFIRM: ['POLYGRAPH'],
+  POLYGRAPH_REJECT: ['POLYGRAPH'],
 } satisfies Record<PipelineAction, readonly (Stage | null)[]>;
 const permissionFor = {
   ADD_TO_VACANCY: 'application.create',
@@ -60,6 +63,8 @@ const permissionFor = {
   COUNTER_PROPOSE: 'application.interview.manage',
   TL_CONFIRM_COUNTER: 'application.interview.reschedule_request',
   MARK_NO_SHOW: 'application.interview.manage',
+  POLYGRAPH_CONFIRM: 'polygraph.review',
+  POLYGRAPH_REJECT: 'polygraph.review',
 } satisfies Record<PipelineAction, PipelinePermission>;
 const destinations = {
   ADD_TO_VACANCY: 'NEW',
@@ -81,6 +86,8 @@ const destinations = {
   COUNTER_PROPOSE: 'TL_INTERVIEW',
   TL_CONFIRM_COUNTER: 'TL_INTERVIEW',
   MARK_NO_SHOW: 'TL_INTERVIEW',
+  POLYGRAPH_CONFIRM: 'OFFER',
+  POLYGRAPH_REJECT: 'REJECTED',
 } satisfies Record<PipelineAction, Stage>;
 const sourcePermissions: Partial<
   Record<PipelineAction, Partial<Record<Stage, PipelinePermission>>>
@@ -123,6 +130,10 @@ const facts: Partial<Record<PipelineAction, InterviewFacts>> = {
     pending: 'PENDING_TL',
   }),
   MARK_NO_SHOW: interview(held),
+};
+const reviews: Partial<Record<PipelineAction, PolygraphReviewFacts>> = {
+  POLYGRAPH_CONFIRM: { status: 'PENDING_REVIEW', outcome: 'PASS' },
+  POLYGRAPH_REJECT: { status: 'FAILED', outcome: null },
 };
 const future = new Date(now.getTime() + 86_400_000);
 function callOf(action: PipelineAction): PipelineCall {
@@ -215,6 +226,7 @@ describe('transition table [PIPE-01, PIPE-06, PIPE-08, RESCH-01..04]', () => {
               ? ('ACCEPTED' as const)
               : ('PENDING' as const),
           interview: facts[action] ?? null,
+          polygraph: reviews[action] ?? null,
         };
         for (const actorId of ['tl', 'rec']) {
           const needed =
@@ -549,5 +561,72 @@ describe('expired undo is a blocked action [PIPE-05, D188]', () => {
       { activeInGroup: true },
     ])
       expect(blockedActions({ ...rejected, ...patch }, context())).toEqual([]);
+  });
+});
+
+describe('polygraph review guards [POLY-05, D183, D240]', () => {
+  const reviewed = (
+    status: PolygraphReviewFacts['status'],
+    outcome: PolygraphReviewFacts['outcome'],
+    vacancyStatus: ApplicationState['vacancyStatus'] = 'OPEN',
+  ): ApplicationState => ({
+    ...state('POLYGRAPH'),
+    vacancyStatus,
+    polygraph: { status, outcome },
+  });
+
+  it('offers nothing without the attempt facts', () => {
+    expect(
+      availableActions(state('POLYGRAPH'), context()).filter(({ action }) =>
+        action.startsWith('POLYGRAPH_'),
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['PENDING_REVIEW', 'FAIL'],
+    ['PENDING_REVIEW', null],
+    ['PASSED', 'PASS'],
+    ['SCHEDULED', null],
+  ] as const)('does not move %s with %s to «Офер»', (status, outcome) => {
+    expect(
+      plan(reviewed(status, outcome), 'POLYGRAPH_CONFIRM', context()),
+    ).toEqual({ ok: false, code: 'INVALID_TRANSITION' });
+  });
+
+  it.each([
+    'UNASSIGNED',
+    'ASSIGNED',
+    'SCHEDULED',
+    'NO_SHOW',
+    'PENDING_REVIEW',
+    'RESULT_RETURNED',
+    'PASSED',
+    'CANCELLED',
+  ] as const)('does not reject from a %s attempt', (status) => {
+    expect(plan(reviewed(status, null), 'POLYGRAPH_REJECT', context())).toEqual(
+      { ok: false, code: 'INVALID_TRANSITION' },
+    );
+  });
+
+  it.each([
+    ['ON_HOLD', 'VACANCY_ON_HOLD'],
+    ['FILLED', 'VACANCY_NOT_OPEN'],
+    ['CANCELLED', 'VACANCY_NOT_OPEN'],
+  ] as const)('on %s refuses a pass and allows a rejection', (status, code) => {
+    expect(
+      plan(
+        reviewed('PENDING_REVIEW', 'PASS', status),
+        'POLYGRAPH_CONFIRM',
+        context(),
+      ),
+    ).toEqual({ ok: false, code });
+    expect(
+      plan(
+        reviewed('NOT_CONFIRMED', null, status),
+        'POLYGRAPH_REJECT',
+        context(),
+      ).ok,
+    ).toBe(true);
   });
 });

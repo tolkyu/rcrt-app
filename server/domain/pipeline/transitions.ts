@@ -21,6 +21,8 @@ export const PIPELINE_ACTIONS = [
   'COUNTER_PROPOSE',
   'TL_CONFIRM_COUNTER',
   'MARK_NO_SHOW',
+  'POLYGRAPH_CONFIRM',
+  'POLYGRAPH_REJECT',
 ] as const;
 export type PipelineAction = (typeof PIPELINE_ACTIONS)[number];
 
@@ -51,6 +53,8 @@ export interface PipelineTransition {
     | 'T08'
     | 'T09'
     | 'T10'
+    | 'T14'
+    | 'T14d'
     | 'T23'
     | 'T24'
     | 'T25'
@@ -159,6 +163,21 @@ export const PIPELINE_TRANSITIONS = {
     to: 'REJECTED',
     permission: 'application.interview.reject',
     requiredData: ['reasonCode', 'feedback'],
+  },
+  POLYGRAPH_CONFIRM: {
+    id: 'T14',
+    from: ['POLYGRAPH'],
+    to: 'OFFER',
+    permission: 'polygraph.review',
+    requiredData: [],
+  },
+  POLYGRAPH_REJECT: {
+    id: 'T14d',
+    from: ['POLYGRAPH'],
+    to: 'REJECTED',
+    permission: 'polygraph.review',
+    requiredData: ['reasonCode', 'comment'],
+    commentRequired: 'REASON',
   },
   CHANGE_SCREENING: {
     id: 'IN_PLACE',
