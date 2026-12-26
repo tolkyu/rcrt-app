@@ -12,7 +12,10 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import { z } from 'zod';
-import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
+import {
+  ACTIVE_APPLICATION_STAGES,
+  HR_APPLICATION_STAGES,
+} from '../../lib/candidate-options';
 import type { VacancyApplicationState } from '../../lib/schemas/vacancy-application';
 import type { ParsedCandidateSearch } from '../../lib/candidate-search';
 import { containsPattern } from '../../lib/candidate-search';
@@ -408,9 +411,9 @@ export interface ApplicationPipelineScopes {
 const bySourceStage = (
   ctx: AuthContext,
   before: ApplicationWritePermission,
-  atPolygraph: ApplicationWritePermission,
+  atHrStage: ApplicationWritePermission,
 ): SQL =>
-  sql`case when ${application.stage} = 'POLYGRAPH' then coalesce(${applicationWriteWhere(ctx, atPolygraph)}, false) else coalesce(${applicationWriteWhere(ctx, before)}, false) end`;
+  sql`case when ${inArray(application.stage, [...HR_APPLICATION_STAGES])} then coalesce(${applicationWriteWhere(ctx, atHrStage)}, false) else coalesce(${applicationWriteWhere(ctx, before)}, false) end`;
 
 const rejectScope = (ctx: AuthContext) =>
   bySourceStage(ctx, 'application.reject.recruiting', 'application.reject.hr');

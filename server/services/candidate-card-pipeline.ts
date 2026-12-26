@@ -4,7 +4,10 @@ import {
   type ApplicationActionCode,
   VACANCY_WARNINGS,
 } from '../../lib/application-actions';
-import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
+import {
+  ACTIVE_APPLICATION_STAGES,
+  isHrStage,
+} from '../../lib/candidate-options';
 import { kyivDate } from '../../lib/kyiv-date';
 import type { CandidateCardApplication } from '../../lib/schemas/candidate-card';
 import { readsScreening } from '../authz/application-screening';
@@ -147,7 +150,7 @@ function machineOf(
   ctx: RequestContext,
   app: CardApplicationRow,
 ): MachineContext {
-  const atPolygraph = app.stage === 'POLYGRAPH';
+  const atHrStage = isHrStage(app.stage);
   const held: readonly [boolean, PipelinePermission][] = [
     [app.can.moveInWork, 'application.move.in_work'],
     [app.can.moveSubmitted, 'application.move.submitted_to_tl'],
@@ -155,14 +158,14 @@ function machineOf(
     [app.can.tlOnBehalf, 'application.tl_decision.on_behalf'],
     [
       app.can.moveBack,
-      atPolygraph
+      atHrStage
         ? 'application.move_back.hr'
         : 'application.move_back.recruiting',
     ],
     [app.can.undoReject, 'application.reject.undo'],
     [
       app.canReject,
-      atPolygraph ? 'application.reject.hr' : 'application.reject.recruiting',
+      atHrStage ? 'application.reject.hr' : 'application.reject.recruiting',
     ],
     [app.can.interviewReject, 'application.interview.reject'],
     [app.can.moveTlInterview, 'application.move.tl_interview'],

@@ -81,16 +81,33 @@ export const PIPELINE_TRANSITIONS = {
   },
   REJECT: {
     id: 'T23',
-    from: ['NEW', 'IN_WORK', 'SUBMITTED_TO_TL', 'TL_INTERVIEW', 'POLYGRAPH'],
+    from: [
+      'NEW',
+      'IN_WORK',
+      'SUBMITTED_TO_TL',
+      'TL_INTERVIEW',
+      'POLYGRAPH',
+      'OFFER',
+    ],
     to: 'REJECTED',
     permission: 'application.reject.recruiting',
-    permissionFrom: { POLYGRAPH: 'application.reject.hr' },
+    permissionFrom: {
+      POLYGRAPH: 'application.reject.hr',
+      OFFER: 'application.reject.hr',
+    },
     requiredData: ['reasonCode'],
     commentRequired: 'REASON',
   },
   WITHDRAW: {
     id: 'T24',
-    from: ['NEW', 'IN_WORK', 'SUBMITTED_TO_TL', 'TL_INTERVIEW', 'POLYGRAPH'],
+    from: [
+      'NEW',
+      'IN_WORK',
+      'SUBMITTED_TO_TL',
+      'TL_INTERVIEW',
+      'POLYGRAPH',
+      'OFFER',
+    ],
     to: 'WITHDRAWN',
     permission: 'application.withdraw',
     requiredData: [],
@@ -128,11 +145,18 @@ export const PIPELINE_TRANSITIONS = {
   },
   MOVE_BACK: {
     id: 'T25',
-    from: ['SUBMITTED_TO_TL', 'TL_INTERVIEW', 'POLYGRAPH'],
+    from: ['SUBMITTED_TO_TL', 'TL_INTERVIEW', 'POLYGRAPH', 'OFFER'],
     to: 'IN_WORK',
-    toFrom: { TL_INTERVIEW: 'SUBMITTED_TO_TL', POLYGRAPH: 'TL_INTERVIEW' },
+    toFrom: {
+      TL_INTERVIEW: 'SUBMITTED_TO_TL',
+      POLYGRAPH: 'TL_INTERVIEW',
+      OFFER: 'POLYGRAPH',
+    },
     permission: 'application.move_back.recruiting',
-    permissionFrom: { POLYGRAPH: 'application.move_back.hr' },
+    permissionFrom: {
+      POLYGRAPH: 'application.move_back.hr',
+      OFFER: 'application.move_back.hr',
+    },
     requiredData: ['comment'],
   },
   UNDO_REJECT: {
