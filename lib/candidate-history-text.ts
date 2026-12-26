@@ -53,6 +53,7 @@ function describeStageChange(data: StageChange, t: Translate): string {
     case 'SCHEDULE_TL_INTERVIEW':
     case 'TL_INTERVIEW_PASS':
     case 'TL_INTERVIEW_REJECT':
+    case 'POLYGRAPH_REVIEW':
     case undefined:
       if (data.via === 'MOVE_BACK' && data.to === 'IN_WORK')
         return t('history.events.stageMovedBack');

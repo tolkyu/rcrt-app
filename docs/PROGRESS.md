@@ -1,5 +1,15 @@
 # PROGRESS
 
+## 2026-12-26 — Polygraph D0 and K0 (branch `tolkyu/p34-d0-k0`, not pushed)
+
+| Item             | State                                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D0               | `server/domain/polygraph/`: attempt plan, entry and exit rules, state codes of ADR-028 §9.1 [POLY-01..05, D240, D251, D254]                                   |
+| K0               | 9 strict events, `via: POLYGRAPH_REVIEW`, `polygraph.no_show.record` and `polygraph.message`, error code lists, `keyedRequestHash`                            |
+| Not wired        | No service, route or UI calls any of it. No migration. No user-visible change                                                                                 |
+| For later slices | B1: pass `facts.stage`; B1–B3b: use `keyedRequestHash` with the server secret; A1: map `polygraph_location_name_uq`; B5: history, redaction, SQL state `case` |
+| Open             | D258: the stories hide the return state and row from recruiters and Team Lead; ADR-028 §9 and §15 do not. Decide before B5                                    |
+
 ## Comment mentions, edit and delete V2 - 2026-12-25
 
 - CAND-04, D225-D237: mention list on the first «@» (own chunk, at most 10 people), own comment edit, delete with confirmation, conflict and deleted-elsewhere states, D236 #1 placeholder restored. Card bundle 182.74 kB after the review fixes (limit 185 kB).

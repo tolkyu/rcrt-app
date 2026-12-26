@@ -63,6 +63,7 @@ export const STAGE_CHANGE_VIA = [
   'SCHEDULE_TL_INTERVIEW',
   'TL_INTERVIEW_PASS',
   'TL_INTERVIEW_REJECT',
+  'POLYGRAPH_REVIEW',
 ] as const;
 
 export const BLOCK_TEXT = {

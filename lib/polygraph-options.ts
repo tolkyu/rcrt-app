@@ -16,3 +16,38 @@ export const POLYGRAPH_STATUSES = [
 ] as const;
 
 export const POLYGRAPH_OUTCOMES = ['PASS', 'FAIL'] as const;
+
+export const POLYGRAPH_STATES = [
+  'UNASSIGNED',
+  'ASSIGNED',
+  'SCHEDULED',
+  'AWAITING_RESULT',
+  'NEEDS_NEW_TIME',
+  'AWAITING_REVIEW',
+  'RETURNED',
+  'DECIDED',
+  'CANCELLED',
+] as const;
+
+export const POLYGRAPH_CONFLICT_CODES = [
+  'INVALID_TRANSITION',
+  'STALE_STATE',
+  'VACANCY_ON_HOLD',
+  'VACANCY_NOT_OPEN',
+  'POLYGRAPH_NOT_STARTED',
+  'POLYGRAPH_STARTED',
+  'POLYGRAPH_NOT_ASSIGNED',
+  'FILE_NOT_READY',
+  'FILE_CHANGED',
+  'LOCATION_NAME_TAKEN',
+  'USER_HAS_OPEN_WORK',
+] as const;
+
+export const POLYGRAPH_FIELD_CODES = [
+  'time_in_past',
+  'nothing_changed',
+  'not_eligible',
+  'unknown_reason',
+  'FILE_REQUIRED',
+  'FILE_CONTENT_MISMATCH',
+] as const;
