@@ -75,6 +75,7 @@ const application = (overrides: Record<string, unknown> = {}) =>
 
 const onPipeline = vi.fn<(open: PipelineOpen) => void>();
 const onClose = vi.fn<(kind: 'reject' | 'withdraw') => void>();
+const onReactivate = vi.fn<() => void>();
 
 const grant = (permission: string, scope: string, verticalId = VERTICAL) => ({
   permission,
@@ -109,6 +110,7 @@ function tree(
         telegram: '@olena_k',
         messageOpen,
         onMessageToggle,
+        onReactivate,
         routing: {
           capture: () => ({ isCurrent: () => true }),
           onPick: () => undefined,
@@ -134,6 +136,7 @@ afterEach(() => {
   vi.useRealTimers();
   onPipeline.mockReset();
   onClose.mockReset();
+  onReactivate.mockReset();
   onMessageToggle.mockReset();
   messageOpen = false;
 });
@@ -791,6 +794,7 @@ describe('focus across the stage change [UX 7]', () => {
             grants: [],
             messageOpen: false,
             onMessageToggle: () => undefined,
+            onReactivate: () => undefined,
             routing: {
               capture: () => ({ isCurrent: () => true }),
               onPick: () => undefined,
@@ -1055,5 +1059,30 @@ describe('hand-over chain [ROUTE-03, D188]', () => {
     const { container } = mount(application({ stage: 'REJECTED' }));
     expect(container.querySelector('[data-card-panel]')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
+  });
+});
+
+describe('return to work entry [ROUTE-11]', () => {
+  const label = messages.applications.reactivate.title;
+  const entry = () => screen.queryByRole('button', { name: label });
+
+  it.each(['REJECTED', 'WITHDRAWN', 'PROBATION_FAILED'])(
+    'offers the action on a %s application only with the server flag',
+    (stage) => {
+      const view = mount(application({ stage, canReactivate: true }));
+      expect(entry()?.getAttribute('data-card-action')).toBe('reactivate');
+      view.unmount();
+      mount(application({ stage, canReactivate: false }));
+      expect(entry()).toBeNull();
+    },
+  );
+
+  it('opens it from the closed branch, where the box holds the button alone', async () => {
+    const { container } = mount(
+      application({ stage: 'WITHDRAWN', canReactivate: true }),
+    );
+    await userEvent.click(entry()!);
+    expect(onReactivate).toHaveBeenCalledOnce();
+    expect(container.querySelector('[data-card-panel] button')).toBe(entry());
   });
 });

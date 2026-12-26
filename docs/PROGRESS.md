@@ -17,6 +17,13 @@
 - Purge (Phase 5): remove the attempt comments and the retake comment.
 - Tech debt: close columns, event and audit in `polygraph-write.ts` repeat `application-transition.ts`.
 
+## Return to work screens R13 - 2026-12-26
+
+- ROUTE-11, D216: a closed candidacy with `canReactivate` shows «Повернути в роботу». The dialog returns it to a vacancy or a position (preview without the source vacancy), with the warnings, the owner step and a safe retry after a lost response. Own lazy chunk; card bundle 182.85 kB (limit 185 kB).
+- «Подати на посаду» and this dialog share the position field, the preview and the failure texts. `VACANCY_CLOSED` now has its text «Вакансію закрито.».
+- The vacancy list in the dialog shows the first page of open vacancies; typing in the field finds the others (no «load more» in the combobox).
+- Screenshots 368-370. Newman not run.
+
 ## 2026-12-26 — Polygraph B2: PDF upload, result, file URL, cleanup (branch `tolkyu/p34-b2-result`, not pushed)
 
 | Item      | State                                                                                                                               |
