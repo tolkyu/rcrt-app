@@ -588,7 +588,10 @@ describe('no trace for other readers [D242, D243]', () => {
     for (const actor of ['head', 'owner', 'lead', 'headHr'] as const) {
       const ctx = as(users[actor]);
       const read = await Promise.all([
-        getApplication(ctx, app.id),
+        getApplication(ctx, app.id).then(({ polygraphDetails, ...detail }) => ({
+          ...detail,
+          ...(actor === 'headHr' ? {} : { polygraphDetails }),
+        })),
         getCandidateCard(ctx, app.candidateId),
         getCandidateHistory(ctx, app.candidateId, { filter: 'all' }),
         listApplicationBoard(ctx, {

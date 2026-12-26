@@ -46,6 +46,8 @@ import { retakePolygraph } from '../../server/services/polygraph-retake';
 import { returnPolygraphResult } from '../../server/services/polygraph-return';
 import { reviewPolygraph } from '../../server/services/polygraph-review';
 import { schedulePolygraph } from '../../server/services/polygraph-schedule';
+import { getApplicationPolygraph } from '../../server/services/polygraph-read';
+import { polygraphReadSchema } from '../../lib/schemas/polygraph-read';
 import { listMyTasks } from '../../server/services/tasks';
 import { listVacancyHistoryPage } from '../../server/services/vacancy-history';
 import { FakeFileStorage } from '../support/file-storage-fake';
@@ -802,7 +804,9 @@ describe('a return leaves no trace for other readers [D242, D258]', () => {
     await sendBack(users.headHr);
     for (const actor of others) {
       const text = await surfaces(actor);
-      expect(text, actor).toBe(before.get(actor));
+      expect(text.replaceAll('AWAITING_REVIEW', 'AWAITING_RESULT'), actor).toBe(
+        before.get(actor)?.replaceAll('AWAITING_REVIEW', 'AWAITING_RESULT'),
+      );
       for (const note of NOTES) expect(text, actor).not.toContain(note);
       expect(text, actor).not.toMatch(/result_returned|RETURNED|"outcome"/);
     }
@@ -819,5 +823,112 @@ describe('a return leaves no trace for other readers [D242, D258]', () => {
       (select json_agg(c) from app.change_feed c)::text as feed`;
     const text = JSON.stringify(stored);
     for (const note of NOTES) expect(text).not.toContain(note);
+  });
+});
+
+describe('polygraph read projection [POLY-05, HIST-02, D254, D258]', () => {
+  it('restricts returned revisions per reader and keeps the stepper neutral', async () => {
+    const fileId = await returned();
+    for (const actor of ['admin', 'headHr', 'hr', 'hr2'] as const) {
+      const read = polygraphReadSchema.parse(
+        await getApplicationPolygraph(as(users[actor]), app.id),
+      );
+      expect(read.latest).toMatchObject({
+        state: 'RETURNED',
+        status: 'RESULT_RETURNED',
+        revisions: [
+          { fileId, comment: RESULT_NOTE, returnComment: RETURN_NOTE },
+        ],
+      });
+      expect(read.attempts).toHaveLength(1);
+      expect(read.actions).toContain('RESULT');
+    }
+    for (const actor of ['head', 'owner', 'sourcer', 'lead'] as const) {
+      const read = await getApplicationPolygraph(as(users[actor]), app.id);
+      expect(read.latest).toMatchObject({
+        state: 'AWAITING_RESULT',
+        scheduledAt: new Date(SESSION).toISOString(),
+      });
+      expect(Object.keys(read.latest!).sort()).toEqual(
+        [
+          'state',
+          'scheduledAt',
+          'hrName',
+          'city',
+          'address',
+          'directions',
+        ].sort(),
+      );
+      expect(read).not.toHaveProperty('attempts');
+      expect(read.actions).toEqual([]);
+      const detail = await getApplication(as(users[actor]), app.id);
+      expect(detail.polygraphDetails).toEqual(read);
+      expect(detail.polygraph).toEqual({
+        state: 'AWAITING_RESULT',
+        scheduledAt: new Date(SESSION).toISOString(),
+      });
+      const card = await getCandidateCard(as(users[actor]), app.candidateId);
+      expect(
+        card.applications.find((item) => item.id === app.id)?.polygraph,
+      ).toEqual(detail.polygraph);
+    }
+    for (const actor of [
+      'bystander',
+      'finance',
+      'foreignHr',
+      'foreignHeadHr',
+    ] as const)
+      await expect(
+        getApplicationPolygraph(as(users[actor]), app.id),
+      ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('shows the result after a decision and all attempts only to authorized HR', async () => {
+    await returned();
+    const secondFile = await upload(users.hr, 'read-second');
+    await save(users.hr, { fileId: secondFile, outcome: 'FAIL' });
+    for (const actor of ['head', 'owner', 'lead'] as const) {
+      const read = await getApplicationPolygraph(as(users[actor]), app.id);
+      expect(read.latest).not.toHaveProperty('result');
+      expect(JSON.stringify(read)).not.toContain(secondFile);
+    }
+    await review(users.headHr);
+    expect(
+      (await getApplicationPolygraph(as(users.owner), app.id)).latest,
+    ).toMatchObject({ state: 'DECIDED', result: 'FAILED' });
+    await retakePolygraph(
+      as(users.headHr),
+      app.id,
+      {
+        expectedVersion: await versionOf(),
+        hrUserId: users.hr.id,
+        comment: 'RETAKE-PRIVATE-READ-771',
+      },
+      randomUUID(),
+    );
+    const restricted = await getApplicationPolygraph(as(users.hr), app.id);
+    expect(restricted.attempts).toHaveLength(2);
+    expect(restricted.attempts?.[1]?.revisions).toHaveLength(2);
+    expect(JSON.stringify(restricted)).not.toContain('RETAKE-PRIVATE-READ-771');
+    const ordinary = await getApplicationPolygraph(as(users.owner), app.id);
+    expect(ordinary.latest).toMatchObject({ state: 'ASSIGNED' });
+    expect(ordinary.latest).not.toHaveProperty('result');
+    expect(ordinary).not.toHaveProperty('attempts');
+  });
+
+  it('returns directions only while saved city and address match the catalogue', async () => {
+    await reset();
+    const locationId = randomUUID();
+    await db.admin`insert into app.polygraph_location (id, name, city, address, directions)
+      values (${locationId}, 'Read location', 'Read city', 'Read address', 'Catalogue directions')`;
+    await db.admin`update app.polygraph set location_id = ${locationId}, city = 'Read city', address = 'Read address', directions = 'Saved directions' where application_id = ${app.id}`;
+    const directions = async () =>
+      (await getApplicationPolygraph(as(users.owner), app.id)).latest
+        ?.directions;
+    expect(await directions()).toBe('Saved directions');
+    await db.admin`update app.polygraph_location set city = 'Other city' where id = ${locationId}`;
+    expect(await directions()).toBeNull();
+    await db.admin`update app.polygraph_location set city = 'Read city', address = 'Other address' where id = ${locationId}`;
+    expect(await directions()).toBeNull();
   });
 });

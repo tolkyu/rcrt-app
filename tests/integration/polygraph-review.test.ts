@@ -824,7 +824,15 @@ describe('no trace for other readers [D242, D243]', () => {
   async function surfaces(actor: Actor) {
     const ctx = () => as(users[actor]);
     const reads = [
-      () => getApplication(ctx(), app.id),
+      () =>
+        getApplication(ctx(), app.id).then(
+          ({ polygraphDetails, ...detail }) => ({
+            ...detail,
+            ...(['admin', 'headHr', 'hr', 'hr2'].includes(actor)
+              ? {}
+              : { polygraphDetails }),
+          }),
+        ),
       () => getCandidateCard(ctx(), app.candidateId),
       ...HISTORY_FILTERS.map(
         (filter) => () =>
@@ -871,7 +879,6 @@ describe('no trace for other readers [D242, D243]', () => {
     return [
       ...NOTES,
       ...results.flatMap((row) => [row.id, row.fileId]),
-      'NOT_CONFIRMED',
       'PENDING_REVIEW',
       '"outcome"',
     ];
@@ -888,7 +895,7 @@ describe('no trace for other readers [D242, D243]', () => {
     }
   };
 
-  it('keeps review and retake data out of every read of every role', async () => {
+  it('keeps protected review and retake data out of ordinary reads', async () => {
     await reset();
     await review(users.headHr, {
       decision: 'NOT_CONFIRM',
