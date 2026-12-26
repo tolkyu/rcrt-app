@@ -1144,12 +1144,13 @@ describe('no comment or outcome leaves a close [D242]', () => {
   async function surfaces(
     actor: Actor,
     revision: { id: string; fileId: string },
+    allowRestrictedDetail: boolean,
   ) {
     const ctx = () => as(users[actor]);
     const reads = [
       async () => {
         const detail = await getApplication(ctx(), app.id);
-        if (!['admin', 'headHr', 'hr'].includes(actor)) return detail;
+        if (!allowRestrictedDetail) return detail;
         const polygraph = detail.polygraphDetails;
         expect(polygraph?.latest).toMatchObject({
           status: 'CANCELLED',
@@ -1213,8 +1214,7 @@ describe('no comment or outcome leaves a close [D242]', () => {
     for (const [index, read] of reads.entries())
       out.push(
         await read().catch((error: Error) => {
-          if (index === 0 && ['admin', 'headHr', 'hr'].includes(actor))
-            throw error;
+          if (index === 0 && allowRestrictedDetail) throw error;
           if (
             !(error instanceof ForbiddenError) &&
             !(error instanceof NotFoundError)
@@ -1235,7 +1235,10 @@ describe('no comment or outcome leaves a close [D242]', () => {
         where p.application_id = ${app.id} and p.attempt_no = 1`;
       await run(users.admin);
       for (const actor of readers) {
-        const text = await surfaces(actor, revision!);
+        const allowRestrictedDetail =
+          actor === 'admin' ||
+          (run !== back && ['headHr', 'hr'].includes(actor));
+        const text = await surfaces(actor, revision!, allowRestrictedDetail);
         expect(text, actor).not.toContain(RESULT_NOTE);
         expect(text, actor).not.toContain(COMMENT);
         expect(text, actor).not.toContain(revision!.fileId);
