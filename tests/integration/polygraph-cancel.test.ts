@@ -4,6 +4,7 @@ import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { HISTORY_FILTERS } from '../../lib/candidate-history';
 import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
+import { declineByTeamLeadSchema } from '../../lib/schemas/application';
 import {
   reviewPolygraphSchema,
   returnPolygraphResultSchema,
@@ -27,6 +28,7 @@ import {
   withdrawApplication,
 } from '../../server/services/application-close';
 import { createApplication } from '../../server/services/application-create';
+import { declineByTeamLead } from '../../server/services/application-tl-decision';
 import { passTlInterview } from '../../server/services/application-interview-result';
 import { moveApplicationBack } from '../../server/services/application-move-back';
 import { getApplication } from '../../server/services/application-read';
@@ -328,7 +330,10 @@ const record = async (user: User, fileId?: string, expectedVersion?: number) =>
     randomUUID(),
   );
 
-async function queued(...calls: (() => Promise<unknown>)[]) {
+async function whileLocked(
+  calls: (() => Promise<unknown>)[],
+  meanwhile: () => void,
+) {
   const settled: Promise<PromiseSettledResult<unknown>>[] = [];
   await db.admin.begin(async (tx) => {
     await tx`select id from app.candidate where id = ${app.candidateId} for update`;
@@ -346,9 +351,13 @@ async function queued(...calls: (() => Promise<unknown>)[]) {
         )
         .toBeGreaterThan(index);
     }
+    meanwhile();
   });
   return Promise.all(settled);
 }
+
+const queued = (...calls: (() => Promise<unknown>)[]) =>
+  whileLocked(calls, () => undefined);
 
 const codeOf = (result: PromiseSettledResult<unknown>) =>
   result.status === 'fulfilled'
@@ -936,6 +945,187 @@ describe('one outcome under races [ADR-028 §5]', () => {
       await expect(open(users[actor])).resolves.toBeDefined();
     for (const actor of ['head', 'owner', 'lead', 'finance'] as const)
       await expect(open(users[actor])).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+type Grant = readonly [BuiltinRole, 'own' | 'other'];
+type Command = 'REJECT' | 'WITHDRAW' | 'MOVE_BACK' | 'UNDO';
+
+const MIXED: readonly {
+  readonly name: string;
+  readonly grants: readonly [Grant, Grant];
+  readonly allowed: readonly Command[];
+  readonly refusal: typeof ForbiddenError | typeof NotFoundError;
+}[] = [
+  {
+    name: 'head of HR here and head of recruiting elsewhere',
+    grants: [
+      ['HEAD_HR', 'own'],
+      ['HEAD_RECRUITER', 'other'],
+    ],
+    allowed: ['REJECT', 'MOVE_BACK'],
+    refusal: ForbiddenError,
+  },
+  {
+    name: 'head of recruiting here and HR elsewhere',
+    grants: [
+      ['HEAD_RECRUITER', 'own'],
+      ['HR', 'other'],
+    ],
+    allowed: ['REJECT', 'WITHDRAW', 'MOVE_BACK', 'UNDO'],
+    refusal: ForbiddenError,
+  },
+  {
+    name: 'recruiter here and head of HR elsewhere',
+    grants: [
+      ['RECRUITER', 'own'],
+      ['HEAD_HR', 'other'],
+    ],
+    allowed: [],
+    refusal: NotFoundError,
+  },
+  {
+    name: 'HR and head of recruiting here',
+    grants: [
+      ['HR', 'own'],
+      ['HEAD_RECRUITER', 'own'],
+    ],
+    allowed: ['REJECT', 'WITHDRAW', 'MOVE_BACK', 'UNDO'],
+    refusal: ForbiddenError,
+  },
+  {
+    name: 'head of HR in both verticals',
+    grants: [
+      ['HEAD_HR', 'own'],
+      ['HEAD_HR', 'other'],
+    ],
+    allowed: ['REJECT', 'MOVE_BACK'],
+    refusal: ForbiddenError,
+  },
+  {
+    name: 'HR and head of recruiting elsewhere only',
+    grants: [
+      ['HR', 'other'],
+      ['HEAD_RECRUITER', 'other'],
+    ],
+    allowed: [],
+    refusal: NotFoundError,
+  },
+];
+
+describe.each(['POLYGRAPH', 'OFFER'] as const)(
+  'users with two roles at %s [PIPE-08, D241]',
+  (stage) => {
+    const seed = {
+      stage,
+      status: stage === 'OFFER' ? 'PASSED' : 'PENDING_REVIEW',
+    } as const;
+
+    it.each(MIXED)('$name', async ({ grants, allowed, refusal }) => {
+      const verticals = { own: app.verticalId, other: otherVerticalId };
+      const [[first, firstAt], [second, secondAt]] = grants;
+      const user = await addUser(db, first, verticals[firstAt]);
+      await db.admin`insert into app.user_role (user_id, role, vertical_id)
+        values (${user.id}, ${second}, ${verticals[secondAt]})`;
+      const mixed: User = {
+        ...user,
+        roles: [
+          ...user.roles,
+          { role: second, verticalId: verticals[secondAt] },
+        ],
+      };
+      const commands: Record<Command, () => Promise<unknown>> = {
+        REJECT: () => reject(mixed),
+        WITHDRAW: () => withdraw(mixed),
+        MOVE_BACK: () => back(mixed),
+        UNDO: () => undo(mixed),
+      };
+      for (const command of Object.keys(commands) as Command[]) {
+        await reset(seed);
+        if (command === 'UNDO') await reject(users.admin);
+        const before = await row();
+        const call = commands[command]();
+        if (allowed.includes(command)) {
+          await expect(call, command).resolves.toMatchObject({
+            version: before.version + 1,
+          });
+        } else {
+          await expect(call, command).rejects.toBeInstanceOf(refusal);
+          expect(await row(), command).toEqual(before);
+        }
+      }
+    });
+  },
+);
+
+describe('an undo that waited for a lock [ADR-028 §5, D251]', () => {
+  const DAY = 24 * HOUR;
+
+  const waited = async (by: number) => {
+    const requested = nextTime();
+    let current = requested;
+    const ctx = { ...as(users.head), clock: { now: () => current } };
+    const [result] = await whileLocked(
+      [
+        () =>
+          undoApplicationClose(
+            ctx,
+            app.id,
+            { expectedVersion: 2, comment: COMMENT },
+            randomUUID(),
+          ),
+      ],
+      () => {
+        current = new Date(by);
+      },
+    );
+    return codeOf(result!);
+  };
+
+  it('keeps no time that passed meanwhile and judges the 7 days at arrival', async () => {
+    await reset({ status: 'SCHEDULED', scheduledAt: FUTURE });
+    await reject(users.headHr);
+    expect(await waited(Date.parse(FUTURE) + 8 * DAY)).toBe('OK');
+    expect((await attempts()).at(-1)).toMatchObject({
+      attemptNo: 2,
+      status: 'ASSIGNED',
+      scheduledAt: null,
+    });
+  });
+
+  it('judges the 5 seconds of the Team Lead at arrival', async () => {
+    await reset({ status: 'UNASSIGNED' });
+    await clear();
+    await db.admin`update app.application set stage = 'SUBMITTED_TO_TL',
+      max_stage_reached = 3, tl_decision = 'PENDING' where id = ${app.id}`;
+    await recountStageCounts(drizzle(db.runtime, { schema }));
+    const declinedAt = nextTime();
+    await declineByTeamLead(
+      as(users.lead, declinedAt),
+      app.id,
+      declineByTeamLeadSchema.parse({
+        expectedVersion: 1,
+        reasonCode: 'TL_DECLINED_PROFILE',
+      }),
+      randomUUID(),
+    );
+    let current = new Date(declinedAt.getTime() + 3000);
+    const ctx = { ...as(users.lead), clock: { now: () => current } };
+    const [result] = await whileLocked(
+      [
+        () =>
+          undoApplicationClose(
+            ctx,
+            app.id,
+            { expectedVersion: 2 },
+            randomUUID(),
+          ),
+      ],
+      () => {
+        current = new Date(declinedAt.getTime() + 60_000);
+      },
+    );
+    expect(codeOf(result!)).toBe('OK');
   });
 });
 

@@ -187,8 +187,8 @@ export async function applyTransition<
     throw new ForbiddenError();
   const key = idempotencyKeySchema.parse(rawKey);
   const hash = requestHash({ applicationId, ...definition.body });
-  const now = ctx.clock.now();
-  await consumeCandidateWriteLimit(ctx, now);
+  const requested = ctx.clock.now();
+  await consumeCandidateWriteLimit(ctx, requested);
 
   return ctx.db.transaction(async (tx) => {
     const claim = await claimIdempotencyKey(tx, {
@@ -197,8 +197,8 @@ export async function applyTransition<
       key,
       requestHash: hash,
       resourceId: applicationId,
-      now,
-      expiredBefore: new Date(now.getTime() - IDEMPOTENCY_TTL_MS),
+      now: requested,
+      expiredBefore: new Date(requested.getTime() - IDEMPOTENCY_TTL_MS),
     });
     const parties = claim.replayed
       ? []
@@ -240,6 +240,8 @@ export async function applyTransition<
     )
       throw new ConflictError('STALE_STATE');
     if (!locked.canWrite) throw new ForbiddenError();
+    const now = ctx.clock.now();
+    const judgedAt = definition.action === 'UNDO_REJECT' ? requested : now;
     const grants =
       definition.grants?.(auth, locked) ??
       new Set(
@@ -270,7 +272,7 @@ export async function applyTransition<
       {
         actorId: ctx.auth.userId,
         permissions: grants,
-        clock: { now: () => now },
+        clock: { now: () => judgedAt },
         undoPolicy: UNDO_POLICY,
         canUndoClose: definition.canUndoClose?.(grants) ?? false,
       },
