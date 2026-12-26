@@ -1,6 +1,6 @@
 # PROGRESS
 
-## 2026-12-26 — Polygraph B4: cancel on close, «Офер», undo (branch `tolkyu/p34-b4-cancel`, not pushed)
+## 2026-12-26 — Polygraph B4: cancel on close, «Офер», undo (`codex/p34-b4-resume`)
 
 | Item                 | State                                                                                                                                                                                                                                                |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -16,6 +16,16 @@
 | Playwright           | Request suites: desktop 91 passed, 2 skipped and one failed screening test; the screening group passed 3/3 on rerun. Mobile 90 passed and 4 skipped. All offer move-back and capture cases passed on desktop and mobile                              |
 | Build and size       | Local production build and configured route size limits passed. Candidate card 183.09 kB of 185 kB, board 176.41 kB of 180 kB                                                                                                                        |
 | Remaining checks     | Hosted CI, Newman and runtime performance. The Newman collection covers refusals; successful transitions are covered by integration tests                                                                                                            |
+
+## 2026-12-26 — Polygraph A1 + A2: places (PR #146, merged)
+
+| Item       | State                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| API        | `GET, POST /settings/polygraph-locations`, `PATCH /{locationId}` (Admin, 2FA); `GET /polygraph-locations` active places (Admin, Head HR, HR) [POLY-02, D250] |
+| Screen     | `/settings/polygraph-places`: list, add, edit, switch off and on. Screenshots 391-393                                                                        |
+| Audit view | «Змінено місця для поліграфа» (D256 wording, not approved), object label = place name. Places add no timeline events                                         |
+| Not wired  | No dialog uses the picker yet (U1). Demo places come with the seed slice (Q1)                                                                                |
+| Gaps       | Admin record sheet has no «open object» link for a place                                                                                                     |
 
 ## 2026-12-26 — Polygraph B3b: return and corrected result (branch `tolkyu/p34-b3b-return`, not pushed)
 

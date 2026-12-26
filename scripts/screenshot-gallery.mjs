@@ -2637,6 +2637,16 @@ groups2.push(
 
 const groups3 = [
   {
+    screen: 'Налаштування: місця для поліграфа',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      ['391-admin-polygraph-places', 'Список місць'],
+      ['392-admin-polygraph-place-dialog', 'Нове місце з помилками полів'],
+      ['393-admin-polygraph-places-empty', 'Порожній список'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
+  {
     screen: 'Картка кандидата: вибір наступного тімліда',
     role: 'Рекрутер',
     roles: ['Рекрутер', 'Керівник рекрутингу'],

@@ -218,7 +218,7 @@ describe('«Запрошення»: only an inviter sees it [D210, ROLE-05]', ()
 });
 
 describe('visibleSettingsSections: only built sections the user may manage [STORY-ROLE-03-1, D28]', () => {
-  it('lists Користувачі та ролі, Вертикалі, Пріоритети тімлідів and Журнал дій for an aal2 Admin and nothing for other roles', () => {
+  it('lists Користувачі та ролі, Вертикалі, Пріоритети тімлідів, Місця для поліграфа and Журнал дій for an aal2 Admin and nothing for other roles', () => {
     expect(
       visibleSettingsSections(permissionsOf(roleContext('ADMIN', 'aal2'))).map(
         (section) => section.href,
@@ -227,6 +227,7 @@ describe('visibleSettingsSections: only built sections the user may manage [STOR
       '/settings/users',
       '/settings/verticals',
       '/settings/priorities',
+      '/settings/polygraph-places',
       '/settings/audit',
     ]);
     for (const role of ['HEAD_RECRUITER', 'HEAD_HR', 'FINANCE'] as const)

@@ -19,13 +19,18 @@ import {
   AUDIT_UNKNOWN_ACTOR_ACTION,
 } from '../../lib/audit-constants';
 import type { AuditDirection } from '../../lib/schemas/audit';
-import { appUser, auditLog, position, vertical } from '../db/schema';
+import {
+  appUser,
+  auditLog,
+  polygraphLocation,
+  position,
+  vertical,
+} from '../db/schema';
 
 export interface AuditFilters {
   readonly view?: 'all' | 'security' | undefined;
   readonly from?: Date | undefined;
   readonly to?: Date | undefined;
-  /** `null` = «Система»: SYSTEM rows minus unknown-user sign-in failures (T4-K02); both forms use `audit_log_actor_idx`. */
   readonly actorId?: string | null | undefined;
   readonly action?: string | undefined;
   readonly actions?: readonly string[] | undefined;
@@ -37,7 +42,6 @@ export interface AuditFilters {
 const actor = alias(appUser, 'actor');
 const entityUser = alias(appUser, 'entity_user');
 
-/** Guard the UUID cast inside CASE: historical entity ids may contain non-UUID text. */
 const entityUuid = sql`case when ${auditLog.entityId} ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then ${auditLog.entityId}::uuid else null::uuid end`;
 
 const entryColumns = {
@@ -54,13 +58,12 @@ const entryColumns = {
   actorActive: actor.isActive,
   entityLabel: sql<
     string | null
-  >`coalesce(${entityUser.fullName}, ${vertical.name}, ${position.name})`,
+  >`coalesce(${entityUser.fullName}, ${vertical.name}, ${position.name}, ${polygraphLocation.name})`,
   fileKind: sql<
     string | null
   >`case when ${auditLog.action} = 'candidate.file_uploaded' then ${auditLog.details}->>'kind' end`,
 };
 
-/** Labels come from current user/vertical/position names only — never from PII side tables (wireframe §3.1). */
 function entryQuery(db: DbExecutor) {
   return db
     .select(entryColumns)
@@ -77,6 +80,13 @@ function entryQuery(db: DbExecutor) {
     .leftJoin(
       position,
       and(eq(auditLog.entityType, 'position'), eq(position.id, entityUuid)),
+    )
+    .leftJoin(
+      polygraphLocation,
+      and(
+        eq(auditLog.entityType, 'polygraph_location'),
+        eq(polygraphLocation.id, entityUuid),
+      ),
     );
 }
 
@@ -86,7 +96,6 @@ export interface AuditKeyset {
   readonly direction: AuditDirection;
 }
 
-/** `newer` reads upward from the cursor (ascending, a backward scan of the same DESC indexes); the caller restores newest-first order. */
 export function listAuditEntries(
   db: DbExecutor,
   filters: AuditFilters,
@@ -139,7 +148,6 @@ export function listAuditEntries(
     .limit(limit + 1);
 }
 
-/** Current names of users referenced from audit details or the «Хто» filter; same source as entity labels (wireframe §3.1). */
 export function findUserNames(db: DbExecutor, ids: readonly string[]) {
   return db
     .select({
