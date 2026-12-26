@@ -5,6 +5,9 @@ import { GET as ASSIGNEES } from '../../app/api/v1/applications/[applicationId]/
 import { POST as ASSIGN } from '../../app/api/v1/applications/[applicationId]/polygraph/assign/route';
 import { POST as NO_SHOW } from '../../app/api/v1/applications/[applicationId]/polygraph/no-show/route';
 import { POST as RESULT } from '../../app/api/v1/applications/[applicationId]/polygraph/result/route';
+import { POST as REJECT } from '../../app/api/v1/applications/[applicationId]/polygraph/reject/route';
+import { POST as RETAKE } from '../../app/api/v1/applications/[applicationId]/polygraph/retake/route';
+import { POST as REVIEW } from '../../app/api/v1/applications/[applicationId]/polygraph/review/route';
 import { GET as FILE_URL } from '../../app/api/v1/applications/[applicationId]/polygraph/results/[resultId]/file-url/route';
 import { POST as COMPLETE } from '../../app/api/v1/files/[fileId]/complete/route';
 import { POST as INTENT } from '../../app/api/v1/files/upload-intents/route';
@@ -227,5 +230,71 @@ describe('polygraph routes [POLY-01, POLY-02, ADR-028 §10]', () => {
     const written = logs.text();
     for (const secret of [NOTE, file!.key, 'read-secret', 'upload-secret'])
       expect(written).not.toContain(secret);
+  });
+
+  it('serves review, retake and reject with the documented errors [POLY-05]', async () => {
+    const version = async () =>
+      (
+        await db.admin<{ version: number }[]>`
+          select version from app.application where id = ${applicationId}`
+      )[0]!.version;
+    const review = {
+      expectedVersion: await version(),
+      decision: 'CONFIRM',
+      comment: NOTE,
+    };
+    holder.identity = null;
+    expect((await post(REVIEW, 'review', review)).status).toBe(401);
+    for (const [email, status] of [
+      ['finance@demo', 404],
+      ['hr@demo', 403],
+      ['head.recruiter.gambling@demo', 403],
+    ] as const) {
+      await signIn(email);
+      expect((await post(REVIEW, 'review', review)).status).toBe(status);
+      expect((await post(RETAKE, 'retake', {})).status).toBe(status);
+      expect((await post(REJECT, 'reject', {})).status).toBe(status);
+    }
+
+    await signIn('head.hr@demo');
+    const missing = await post(REVIEW, 'review', {
+      expectedVersion: review.expectedVersion,
+      decision: 'NOT_CONFIRM',
+    });
+    expect(await missing.json()).toMatchObject({
+      errors: [{ path: 'body.comment', code: 'invalid_type' }],
+    });
+    const key = randomUUID();
+    const reviewed = await post(REVIEW, 'review', review, key);
+    expect(reviewed.status).toBe(200);
+    const text = await reviewed.text();
+    expect(text).not.toContain(NOTE);
+    expect(applicationSchema.parse(JSON.parse(text)).stage).toBe('POLYGRAPH');
+    expect(await (await post(REVIEW, 'review', review, key)).text()).toBe(text);
+
+    const retaken = await post(RETAKE, 'retake', {
+      expectedVersion: await version(),
+      hrUserId: demoId('user:hr@demo'),
+      comment: NOTE,
+    });
+    expect(retaken.status).toBe(200);
+    expect(await retaken.text()).not.toContain(NOTE);
+
+    const rejection = {
+      expectedVersion: await version(),
+      reasonCode: 'POLYGRAPH_FAILED',
+      comment: NOTE,
+    };
+    const open = await post(REJECT, 'reject', rejection);
+    expect(await open.json()).toMatchObject({ code: 'INVALID_TRANSITION' });
+    await db.admin`update app.polygraph set status = 'NOT_CONFIRMED',
+      scheduled_at = now() where application_id = ${applicationId}
+      and status = 'ASSIGNED'`;
+    const rejected = await post(REJECT, 'reject', rejection);
+    expect(rejected.status).toBe(200);
+    expect(applicationSchema.parse(await rejected.json()).stage).toBe(
+      'REJECTED',
+    );
+    expect(logs.text()).not.toContain(NOTE);
   });
 });
