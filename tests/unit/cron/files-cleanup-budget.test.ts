@@ -10,6 +10,7 @@ import {
   listObjectsToRemove,
   markStorageDeleted,
   purgeExpiredPending,
+  purgeUnusedResultFiles,
 } from '../../../server/repositories/file-cleanup';
 import { FakeFileStorage } from '../../support/file-storage-fake';
 
@@ -21,6 +22,7 @@ vi.mock('../../../server/repositories/file-cleanup', () => ({
   listObjectsToRemove: vi.fn(),
   markStorageDeleted: vi.fn(),
   purgeExpiredPending: vi.fn(),
+  purgeUnusedResultFiles: vi.fn(),
 }));
 
 const db = drizzle.mock({ schema });
@@ -36,12 +38,14 @@ beforeEach(() => {
   vi.mocked(claimJobRun).mockResolvedValue(1n);
   vi.mocked(finishJobRun).mockResolvedValue(undefined);
   vi.mocked(purgeExpiredPending).mockResolvedValue(0);
+  vi.mocked(purgeUnusedResultFiles).mockResolvedValue(0);
   vi.mocked(listObjectsToRemove).mockResolvedValue([]);
   vi.mocked(markStorageDeleted).mockResolvedValue(true);
 });
 
 const stats = (expiredPending: number, removedObjects = 0) => ({
   expiredPending,
+  unusedResultFiles: 0,
   removedObjects,
   failedObjects: 0,
 });

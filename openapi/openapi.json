@@ -73,6 +73,97 @@
         "required": ["expectedVersion", "comment"],
         "additionalProperties": false
       },
+      "AssignPolygraph": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          },
+          "hrUserId": { "type": "string", "format": "uuid" }
+        },
+        "required": ["expectedVersion", "hrUserId"],
+        "additionalProperties": false
+      },
+      "PolygraphAssignees": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "fullName": { "type": "string" }
+              },
+              "required": ["id", "fullName"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["items"],
+        "additionalProperties": false
+      },
+      "PolygraphNoShow": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          },
+          "comment": { "type": "string", "minLength": 1, "maxLength": 2000 }
+        },
+        "required": ["expectedVersion", "comment"],
+        "additionalProperties": false
+      },
+      "PolygraphResult": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          },
+          "fileId": { "type": "string", "format": "uuid" },
+          "outcome": { "type": "string", "enum": ["PASS", "FAIL"] },
+          "comment": { "type": "string", "minLength": 1, "maxLength": 2000 }
+        },
+        "required": ["expectedVersion", "outcome", "comment"],
+        "additionalProperties": false
+      },
+      "FileUrl": {
+        "type": "object",
+        "properties": {
+          "url": { "type": "string", "format": "uri" },
+          "expiresAt": { "type": "string", "format": "date-time" },
+          "disposition": { "type": "string", "enum": ["inline", "attachment"] },
+          "scanned": { "type": "boolean", "enum": [false] }
+        },
+        "required": ["url", "expiresAt", "disposition", "scanned"],
+        "description": "Bearer URL valid for 60 seconds, minted on demand. `scanned` is false until antivirus lands (Phase 7)."
+      },
+      "SchedulePolygraph": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          },
+          "locationId": { "type": "string", "format": "uuid" },
+          "city": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "address": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the session as an instant with an offset, years 2000 to 2100."
+          }
+        },
+        "required": ["expectedVersion", "city", "address", "scheduledAt"],
+        "additionalProperties": false
+      },
       "RejectApplication": {
         "type": "object",
         "properties": {
@@ -3305,20 +3396,17 @@
               "candidateVersion": { "type": "integer", "exclusiveMinimum": 0 }
             },
             "required": ["fileId", "kind", "candidateVersion"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "fileId": { "type": "string", "format": "uuid" },
+              "kind": { "type": "string", "enum": ["POLYGRAPH"] }
+            },
+            "required": ["fileId", "kind"]
           }
         ],
-        "description": "A CV or attachment answers with its version number; a photo answers with the new candidate card version it was linked at."
-      },
-      "FileUrl": {
-        "type": "object",
-        "properties": {
-          "url": { "type": "string", "format": "uri" },
-          "expiresAt": { "type": "string", "format": "date-time" },
-          "disposition": { "type": "string", "enum": ["inline", "attachment"] },
-          "scanned": { "type": "boolean", "enum": [false] }
-        },
-        "required": ["url", "expiresAt", "disposition", "scanned"],
-        "description": "Bearer URL valid for 60 seconds, minted on demand. `scanned` is false until antivirus lands (Phase 7)."
+        "description": "A CV or attachment answers with its version number; a photo answers with the new candidate card version it was linked at; a polygraph conclusion answers with its id only."
       },
       "FileUploadIntent": {
         "type": "object",
@@ -3334,14 +3422,16 @@
         "oneOf": [
           { "$ref": "#/components/schemas/FileUploadIntentCv" },
           { "$ref": "#/components/schemas/FileUploadIntentAttachment" },
-          { "$ref": "#/components/schemas/FileUploadIntentPhoto" }
+          { "$ref": "#/components/schemas/FileUploadIntentPhoto" },
+          { "$ref": "#/components/schemas/FileUploadIntentPolygraph" }
         ],
         "discriminator": {
           "propertyName": "purpose",
           "mapping": {
             "cv": "#/components/schemas/FileUploadIntentCv",
             "attachment": "#/components/schemas/FileUploadIntentAttachment",
-            "photo": "#/components/schemas/FileUploadIntentPhoto"
+            "photo": "#/components/schemas/FileUploadIntentPhoto",
+            "polygraph": "#/components/schemas/FileUploadIntentPolygraph"
           }
         }
       },
@@ -3409,6 +3499,27 @@
         ],
         "additionalProperties": false,
         "description": "Declared name, size and type of the candidate photo. JPEG, PNG or WebP up to 2 MiB; the declared type must match the extension. The name is only checked, never stored. `expectedVersion` is the candidate card version the photo is linked against when the upload completes."
+      },
+      "FileUploadIntentPolygraph": {
+        "type": "object",
+        "properties": {
+          "purpose": { "type": "string", "enum": ["polygraph"] },
+          "entityType": { "type": "string", "enum": ["application"] },
+          "entityId": { "type": "string", "format": "uuid" },
+          "filename": { "type": "string", "minLength": 1, "maxLength": 255 },
+          "size": { "type": "integer", "exclusiveMinimum": 0 },
+          "mime": { "type": "string", "minLength": 1, "maxLength": 120 }
+        },
+        "required": [
+          "purpose",
+          "entityType",
+          "entityId",
+          "filename",
+          "size",
+          "mime"
+        ],
+        "additionalProperties": false,
+        "description": "Declared name, size and type of one polygraph conclusion. PDF only, up to 15 MiB. The name is only checked, never stored."
       },
       "OwnInvitePage": {
         "type": "object",
@@ -8396,6 +8507,844 @@
         }
       }
     },
+    "/applications/{applicationId}/polygraph/assign": {
+      "post": {
+        "operationId": "assignPolygraph",
+        "summary": "Assign the open polygraph to an HR (POLY-01, D246). Admin and Head HR of the vertical assign or reassign any active HR or Head HR of the vertical; an HR may only send their own id and only for an unassigned attempt. A first assignment needs a vacancy that is not on hold or cancelled; a reassignment works on every vacancy status. 400 `not_eligible` or `nothing_changed`; 403 without the grant or for an HR naming another person; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+        "tags": ["Polygraph"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AssignPolygraph" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{applicationId}/polygraph/assignees": {
+      "get": {
+        "operationId": "listPolygraphAssignees",
+        "summary": "Active HR and Head HR of the application vertical who may run its polygraph (POLY-01). Admin and Head HR of the vertical. 403 without the grant; 404 for an application the caller cannot read",
+        "tags": ["Polygraph"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PolygraphAssignees" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{applicationId}/polygraph/no-show": {
+      "post": {
+        "operationId": "recordPolygraphNoShow",
+        "summary": "Record that the candidate did not come to a polygraph whose start has passed (POLY-02, T12b). Admin, Head HR and any HR of the vertical; a comment is required. The stage does not change. 400 field errors; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `POLYGRAPH_NOT_STARTED`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+        "tags": ["Polygraph"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PolygraphNoShow" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{applicationId}/polygraph/result": {
+      "post": {
+        "operationId": "recordPolygraphResult",
+        "summary": "Record the polygraph result with its PDF conclusion (POLY-03, T13). Admin, Head HR and any HR of the vertical; the session start has passed; outcome and comment are required; `fileId` is a completed upload of this attempt by the caller. The attempt then waits for review and the stage does not change. 400 field errors (`FILE_REQUIRED`); 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `POLYGRAPH_NOT_STARTED`, `FILE_NOT_READY`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+        "tags": ["Polygraph"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PolygraphResult" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{applicationId}/polygraph/results/{resultId}/file-url": {
+      "get": {
+        "operationId": "getPolygraphFileUrl",
+        "summary": "Mint a 60-second URL for the PDF of one polygraph result (POLY-04). Admin, Head HR and HR of the vertical; everyone else, and any unknown or foreign result, gets 404. `inline` opens the PDF, `attachment` downloads it as `polygraph-{attempt}-{revision}.pdf`. Every issue is audited; 409 `FILE_CHANGED` when the stored object no longer matches; 429 after 60 URLs per user per minute. The URL appears in no other response and in no log",
+        "tags": ["Polygraph"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "resultId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["inline", "attachment"],
+              "default": "attachment"
+            },
+            "required": false,
+            "name": "disposition",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FileUrl" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "503": {
+            "description": "Service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{applicationId}/polygraph/schedule": {
+      "post": {
+        "operationId": "schedulePolygraph",
+        "summary": "Schedule the polygraph or set a new date or place (POLY-02, D248). Admin, Head HR and any HR of the vertical; needs an assigned HR and, before the start, a future time. A first date needs an `OPEN` vacancy; a new date works unless the vacancy is cancelled. 400 field errors, `time_in_past`, `nothing_changed`, or `not_eligible` for an unknown place; 403 without the grant; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `POLYGRAPH_NOT_ASSIGNED`, `POLYGRAPH_STARTED`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+        "tags": ["Polygraph"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SchedulePolygraph" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "candidateId": { "type": "string", "format": "uuid" },
+                    "vacancyId": { "type": "string", "format": "uuid" },
+                    "verticalId": { "type": "string", "format": "uuid" },
+                    "positionId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_WORK",
+                        "SUBMITTED_TO_TL",
+                        "TL_INTERVIEW",
+                        "POLYGRAPH",
+                        "OFFER",
+                        "PROBATION",
+                        "PROBATION_PASSED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "PROBATION_FAILED"
+                      ]
+                    },
+                    "ownerId": { "type": "string", "format": "uuid" },
+                    "sourcerId": { "type": "string", "format": "uuid" },
+                    "sourceType": {
+                      "type": "string",
+                      "enum": ["DIRECT", "POSITION", "ROUTED"]
+                    },
+                    "version": { "type": "integer", "exclusiveMinimum": 0 },
+                    "stageEnteredAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": [
+                    "id",
+                    "candidateId",
+                    "vacancyId",
+                    "verticalId",
+                    "positionId",
+                    "stage",
+                    "ownerId",
+                    "sourcerId",
+                    "sourceType",
+                    "version",
+                    "stageEnteredAt",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/applications/{applicationId}/reactivate": {
       "post": {
         "operationId": "reactivateApplication",
@@ -12555,10 +13504,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated known action codes (maximum 57 before deduplication), ORed together. Cannot be combined with `action`."
+              "description": "Comma-separated known action codes (maximum 64 before deduplication), ORed together. Cannot be combined with `action`."
             },
             "required": false,
-            "description": "Comma-separated known action codes (maximum 57 before deduplication), ORed together. Cannot be combined with `action`.",
+            "description": "Comma-separated known action codes (maximum 64 before deduplication), ORed together. Cannot be combined with `action`.",
             "name": "actions",
             "in": "query"
           },
@@ -16211,7 +17160,7 @@
     "/files/{fileId}/complete": {
       "post": {
         "operationId": "completeFileUpload",
-        "summary": "Finish an upload: only the user who asked for the intent, only for a pending file (409 `FILE_NOT_PENDING` otherwise, 409 `UPLOAD_MISSING` when no object arrived yet; any other id is a 404). The server checks the real size and the file signature and then makes a CV (PDF, DOC, DOCX with its zip structure, no macro project) the next CV version of the candidate, adds an attachment (PDF, DOC, DOCX, PNG or JPEG), or re-encodes a photo (decoded, rotated, at most 1024 px, metadata dropped; JPEG, PNG or WebP) and makes the clean copy the current candidate photo, bumping the card version. A photo whose bound `expectedVersion` no longer matches answers 409 `STALE_STATE` and the upload is removed. 429 after 30 completes per user per minute. A failed check removes the object and answers 400 `FILE_CONTENT_MISMATCH` with `macro_enabled`, `content_mismatch`, `image_invalid` or `too_large`",
+        "summary": "Finish an upload: only the user who asked for the intent, only for a pending file (409 `FILE_NOT_PENDING` otherwise, 409 `UPLOAD_MISSING` when no object arrived yet; any other id is a 404, or a 403 for a caller who may not upload candidate files). The server checks the real size and the file signature and then makes a CV (PDF, DOC, DOCX with its zip structure, no macro project) the next CV version of the candidate, adds an attachment (PDF, DOC, DOCX, PNG or JPEG), or re-encodes a photo (decoded, rotated, at most 1024 px, metadata dropped; JPEG, PNG or WebP) and makes the clean copy the current candidate photo, bumping the card version. A photo whose bound `expectedVersion` no longer matches answers 409 `STALE_STATE` and the upload is removed. 429 after 30 completes per user per minute. A failed check removes the object and answers 400 `FILE_CONTENT_MISMATCH` with `macro_enabled`, `content_mismatch`, `image_invalid` or `too_large`. A polygraph conclusion is checked for the PDF signature and size, adds no history row and answers `kind: POLYGRAPH`; it is stored with a result by `POST /applications/{applicationId}/polygraph/result`, otherwise it is removed after 24 hours",
         "tags": ["Files"],
         "parameters": [
           {
@@ -16405,7 +17354,7 @@
     "/files/upload-intents": {
       "post": {
         "operationId": "createFileUploadIntent",
-        "summary": "Ask for a signed upload URL for one CV, attachment or photo of a candidate (CAND-01, D57, D158). Admin, Head Recruiter and Recruiter who may edit the candidate (D159); 403 for anyone else who can open it, 404 for a candidate the caller cannot open. A CV is PDF, DOC or DOCX up to 10 MiB; an attachment is PDF, DOC, DOCX, PNG or JPEG up to 10 MiB; a photo is JPEG, PNG or WebP up to 2 MiB and carries the candidate card `expectedVersion` (a different current version answers 409 `STALE_STATE`). The declared type must match the extension, otherwise 400 with a field error (`type_not_allowed`, `mime_mismatch`, `too_large`). The object key is server-generated and never contains the name; 429 after 20 intents per user per minute",
+        "summary": "Ask for a signed upload URL for one CV, attachment or photo of a candidate (CAND-01, D57, D158). Admin, Head Recruiter and Recruiter who may edit the candidate (D159); 403 for anyone else who can open it, 404 for a candidate the caller cannot open. A CV is PDF, DOC or DOCX up to 10 MiB; an attachment is PDF, DOC, DOCX, PNG or JPEG up to 10 MiB; a photo is JPEG, PNG or WebP up to 2 MiB and carries the candidate card `expectedVersion` (a different current version answers 409 `STALE_STATE`). The declared type must match the extension, otherwise 400 with a field error (`type_not_allowed`, `mime_mismatch`, `too_large`). The object key is server-generated and never contains the name; 429 after 20 intents per user per minute. `purpose: polygraph` with `entityType: application` is for one polygraph conclusion (POLY-03): Admin, Head HR and HR of the vertical only, PDF up to 15 MiB, the current attempt must be ready for a result (409 `INVALID_TRANSITION`, `POLYGRAPH_NOT_STARTED`); 403 without the grant, 404 for an application the caller cannot read",
         "tags": ["Files"],
         "parameters": [
           {

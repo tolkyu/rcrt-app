@@ -1,6 +1,12 @@
-import { sql } from 'drizzle-orm';
+import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { DbExecutor } from '../db';
-import { polygraph } from '../db/schema';
+import {
+  application,
+  candidate,
+  polygraph,
+  polygraphLocation,
+  vacancy,
+} from '../db/schema';
 
 export async function insertUnassignedAttempt(
   db: DbExecutor,
@@ -16,4 +22,88 @@ export async function insertUnassignedAttempt(
       updatedAt: now,
     })
     .onConflictDoNothing();
+}
+
+export const liveApplicationWhere = (): SQL =>
+  sql`exists (select 1 from ${candidate} where ${candidate.id} = ${application.candidateId} and ${candidate.deletedAt} is null and ${candidate.mergedIntoId} is null and ${candidate.purgedAt} is null) and exists (select 1 from ${vacancy} where ${vacancy.id} = ${application.vacancyId} and ${vacancy.deletedAt} is null)`;
+
+export async function lockLatestAttempt(db: DbExecutor, applicationId: string) {
+  const [row] = await db
+    .select({
+      id: polygraph.id,
+      attemptNo: polygraph.attemptNo,
+      status: polygraph.status,
+      hrUserId: polygraph.hrUserId,
+      locationId: polygraph.locationId,
+      city: polygraph.city,
+      address: polygraph.address,
+      directions: polygraph.directions,
+      scheduledAt: polygraph.scheduledAt,
+      cancelledAt: polygraph.cancelledAt,
+    })
+    .from(polygraph)
+    .where(eq(polygraph.applicationId, applicationId))
+    .orderBy(desc(polygraph.attemptNo))
+    .limit(1)
+    .for('update');
+  return row ?? null;
+}
+
+export type LockedAttempt = NonNullable<
+  Awaited<ReturnType<typeof lockLatestAttempt>>
+>;
+
+export async function updateAttempt(
+  db: DbExecutor,
+  id: string,
+  values: Partial<
+    Pick<
+      typeof polygraph.$inferInsert,
+      | 'status'
+      | 'hrUserId'
+      | 'locationId'
+      | 'city'
+      | 'address'
+      | 'directions'
+      | 'scheduledAt'
+      | 'rescheduledAt'
+      | 'noShowComment'
+    >
+  >,
+  now: Date,
+) {
+  await db
+    .update(polygraph)
+    .set({ ...values, updatedAt: now })
+    .where(eq(polygraph.id, id));
+}
+
+export async function findLocation(db: DbExecutor, id: string) {
+  const [row] = await db
+    .select({
+      city: polygraphLocation.city,
+      address: polygraphLocation.address,
+      directions: polygraphLocation.directions,
+      isActive: polygraphLocation.isActive,
+    })
+    .from(polygraphLocation)
+    .where(eq(polygraphLocation.id, id))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function findApplicationVertical(
+  db: DbExecutor,
+  applicationId: string,
+  scopes: { readonly read: SQL; readonly write: SQL },
+) {
+  const [row] = await db
+    .select({
+      verticalId: application.verticalId,
+      canWrite: sql<boolean>`coalesce(${scopes.write}, false)`,
+    })
+    .from(application)
+    .where(and(eq(application.id, applicationId), scopes.read))
+    .limit(1);
+  return row ?? null;
 }

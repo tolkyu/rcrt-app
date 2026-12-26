@@ -53,17 +53,32 @@ const photoIntentSchema = z
       'Declared name, size and type of the candidate photo. JPEG, PNG or WebP up to 2 MiB; the declared type must match the extension. The name is only checked, never stored. `expectedVersion` is the candidate card version the photo is linked against when the upload completes.',
   });
 
+const polygraphIntentSchema = z
+  .object({
+    purpose: z.literal('polygraph'),
+    ...intentFields,
+    entityType: z.literal('application'),
+  })
+  .strict()
+  .meta({
+    id: 'FileUploadIntentPolygraph',
+    description:
+      'Declared name, size and type of one polygraph conclusion. PDF only, up to 15 MiB. The name is only checked, never stored.',
+  });
+
 export const uploadIntentSchema = z
   .discriminatedUnion('purpose', [
     cvIntentSchema,
     attachmentIntentSchema,
     photoIntentSchema,
+    polygraphIntentSchema,
   ])
   .meta({ id: 'FileUploadIntentInput' });
 export type UploadIntentInput = z.output<typeof uploadIntentSchema>;
 export type CvIntentInput = z.output<typeof cvIntentSchema>;
 export type AttachmentIntentInput = z.output<typeof attachmentIntentSchema>;
 export type PhotoIntentInput = z.output<typeof photoIntentSchema>;
+export type PolygraphIntentInput = z.output<typeof polygraphIntentSchema>;
 
 export const uploadIntentResponseSchema = z
   .object({
@@ -92,11 +107,12 @@ export const fileCompleteResponseSchema = z
       kind: z.literal('PHOTO'),
       candidateVersion: z.int().positive(),
     }),
+    z.object({ fileId: z.uuid(), kind: z.literal('POLYGRAPH') }),
   ])
   .meta({
     id: 'FileComplete',
     description:
-      'A CV or attachment answers with its version number; a photo answers with the new candidate card version it was linked at.',
+      'A CV or attachment answers with its version number; a photo answers with the new candidate card version it was linked at; a polygraph conclusion answers with its id only.',
   });
 
 export const photoRemoveQuerySchema = z

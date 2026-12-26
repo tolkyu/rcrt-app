@@ -65,6 +65,22 @@ export const hrOfVertical = (
       ),
     );
 
+export const headHrOfVertical = (
+  db: DbExecutor,
+  verticalId: string,
+  exceptUserId: string,
+) =>
+  db
+    .select({ userId: userRole.userId })
+    .from(userRole)
+    .where(
+      and(
+        eq(userRole.verticalId, verticalId),
+        eq(userRole.role, 'HEAD_HR'),
+        ne(userRole.userId, exceptUserId),
+      ),
+    );
+
 export async function findHandedOverPayload(
   db: DbExecutor,
   applicationId: string,
