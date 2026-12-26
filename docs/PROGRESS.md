@@ -3,7 +3,9 @@
 ## 2026-12-26: Polygraph B5 board read model [POLY-05, HIST-02, D258]
 
 - Board reads the latest numbered attempt only for picked cards in the polygraph column and emits its neutral state and scheduled time. In-scope HR, Head HR and Admin see `RETURNED`; other readers see `AWAITING_RESULT`.
-- Unit and board UI tests passed (137). The PostgreSQL integration test and query plan await a running test database. Card and history projections are tracked in the remaining B5 work.
+- Unit and board UI tests passed (137). Pending PostgreSQL integration, EXPLAIN verification of the backward `polygraph_attempt_uq` lookup after the page limit, Newman, and the dedicated 50k board P95 check.
+- After deployment, refresh already open board tabs. Their older browser bundle validates the response with a strict schema that predates the new field.
+- Card and history projections are tracked in the remaining B5 work.
 
 ## 2026-12-26 — Polygraph B4: cancel on close, «Офер», undo (`codex/p34-b4-resume`)
 
