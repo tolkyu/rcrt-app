@@ -54,6 +54,7 @@ import {
 import { presentPipeline } from './candidate-card-pipeline';
 import { flagClearTarget } from './shared/flag-clear-target';
 import { releasedTransitionFor } from './shared/pipeline-release';
+import { presentPolygraphStepper } from './polygraph-read';
 
 const reachedStage = (rank: number) =>
   STAGES[Math.min(Math.max(rank, 1), 8) - 1]!;
@@ -91,6 +92,7 @@ export function presentApplication(
     },
     owner: app.owner,
     ...presentPipeline(ctx, app),
+    ...presentPolygraphStepper(ctx, app.polygraph),
     ...presentRouting(app),
     ...(app.routedFromApplicationId &&
     visibleIds.has(app.routedFromApplicationId)

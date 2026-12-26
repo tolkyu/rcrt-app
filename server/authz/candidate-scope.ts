@@ -467,6 +467,7 @@ export interface CandidateCardScopes {
   readonly screening: boolean;
   readonly feedback: SQL;
   readonly calendar: SQL;
+  readonly polygraph: SQL;
 }
 
 export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
@@ -487,6 +488,7 @@ export function candidateCardScopes(ctx: AuthContext): CandidateCardScopes {
     screening: readsScreening(ctx),
     feedback: interviewFeedbackReadWhere(ctx),
     calendar: candidateRowReadWhere(ctx),
+    polygraph: polygraphFileReadWhere(ctx),
   };
 }
 
@@ -500,6 +502,7 @@ export type CardApplicationScopes = Pick<
   | 'screening'
   | 'feedback'
   | 'calendar'
+  | 'polygraph'
 >;
 
 export function applicationDetailScopes(
@@ -514,6 +517,7 @@ export function applicationDetailScopes(
     screening: readsScreening(ctx),
     feedback: interviewFeedbackReadWhere(ctx),
     calendar: candidateRowReadWhere(ctx),
+    polygraph: polygraphFileReadWhere(ctx),
   };
 }
 

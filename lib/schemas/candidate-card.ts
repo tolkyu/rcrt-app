@@ -28,6 +28,7 @@ import {
   CANDIDATE_SOURCE_CHANNELS,
 } from '../candidate-options';
 import { uuid } from './uuid';
+import { polygraphStepperSchema, polygraphReadSchema } from './polygraph-read';
 
 export const candidateIdParamsSchema = z.object({ candidateId: uuid });
 
@@ -143,6 +144,7 @@ export const cardInterviewSchema = z
 
 export const candidateCardApplicationSchema = z
   .object({
+    polygraph: polygraphStepperSchema.optional(),
     id: z.uuid(),
     version: z.number().int().positive().meta({
       description:
@@ -367,7 +369,10 @@ export type CandidateCard = z.infer<typeof candidateCardSchema>;
 export type CandidateCardApplication = CandidateCard['applications'][number];
 
 export const applicationDetailSchema = candidateCardApplicationSchema
-  .extend({ candidateId: z.uuid() })
+  .extend({
+    candidateId: z.uuid(),
+    polygraphDetails: polygraphReadSchema.optional(),
+  })
   .meta({ id: 'ApplicationDetail' });
 export type ApplicationDetail = z.infer<typeof applicationDetailSchema>;
 
