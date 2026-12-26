@@ -4224,7 +4224,7 @@
     },
     "body": {
       "expectedVersion": 99,
-      "reasonCode": "POLYGRAPH_FAILED",
+      "reasonCode": "OTHER",
       "comment": "Потрібне уточнення"
     },
     "code": "STALE_STATE"
