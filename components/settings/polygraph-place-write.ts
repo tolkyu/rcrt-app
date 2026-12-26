@@ -46,8 +46,21 @@ export function refreshPlaces(queryClient: QueryClient) {
   ]);
 }
 
+export const isOutcomeUnknown = (error: unknown) =>
+  !(error instanceof ApiError) || error.status >= 500;
+
 export async function fetchFreshPlace(queryClient: QueryClient, id: string) {
-  await refreshPlaces(queryClient);
+  try {
+    await queryClient.refetchQueries(
+      { queryKey: queryKeys.settingsPolygraphLocations() },
+      { throwOnError: true },
+    );
+  } catch {
+    return undefined;
+  }
+  void queryClient.invalidateQueries({
+    queryKey: queryKeys.polygraphLocations(),
+  });
   return queryClient
     .getQueryData<PolygraphLocationList>(queryKeys.settingsPolygraphLocations())
     ?.items.find((item) => item.id === id);
@@ -102,10 +115,15 @@ export function usePlaceToggle(onMfaRequired: () => void) {
       const code = error instanceof ApiError ? error.code : null;
       if (code === 'MFA_REQUIRED') return onMfaRequired();
       if (code === 'RATE_LIMITED') return void toast.error(t('rateLimited'));
+      if (isOutcomeUnknown(error)) {
+        void refreshPlaces(queryClient);
+        return void toast.error(t('unconfirmed'));
+      }
       if (code !== 'STALE_STATE')
         return void toast.error(tCommon('saveFailed'));
       const fresh = await fetchFreshPlace(queryClient, place.id);
-      if (fresh?.isActive === isActive) done(fresh);
+      if (!fresh) toast.error(tCommon('saveFailed'));
+      else if (fresh.isActive === isActive) done(fresh);
       else toast.error(tCommon('conflict'));
     },
     onSettled: (_data, _error, { place }) => locks.current.delete(place.id),

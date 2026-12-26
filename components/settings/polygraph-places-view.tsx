@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/shell/page-header';
 import { EmptyState } from '@/components/states/empty-state';
 import { MfaRequiredAlert } from '@/components/states/mfa-required-alert';
 import { SectionError } from '@/components/states/section-error';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { LoadBoundary } from '@/components/ui/load-boundary';
@@ -93,7 +94,7 @@ export function PolygraphPlacesView() {
         <Button
           variant="ghost"
           size="sm"
-          className="h-11 md:h-8"
+          className="h-11 justify-start md:h-8"
           data-focus-key={`edit:${place.id}`}
           aria-label={t('actionLabel', {
             action: t('edit'),
@@ -108,7 +109,7 @@ export function PolygraphPlacesView() {
         <Button
           variant="ghost"
           size="sm"
-          className="h-11 md:h-8"
+          className="h-11 justify-start md:h-8"
           aria-label={t('actionLabel', {
             action: toggleLabel,
             name: place.name,
@@ -123,6 +124,12 @@ export function PolygraphPlacesView() {
       </div>
     );
   };
+
+  const offBadge = (
+    <Badge dashed size="sm" className="bg-surface mt-1 flex w-fit">
+      {t('disabledState')}
+    </Badge>
+  );
 
   let body;
   if (!data) {
@@ -171,6 +178,7 @@ export function PolygraphPlacesView() {
               >
                 <th scope="row" className="px-4 py-2 text-left font-semibold">
                   {place.name}
+                  {!place.shownActive && offBadge}
                 </th>
                 <td className="px-4 py-2">{place.city}</td>
                 <td className="px-4 py-2">{place.address}</td>
@@ -178,7 +186,11 @@ export function PolygraphPlacesView() {
                   {place.directions ?? t('noDirections')}
                 </td>
                 <td className="px-2 py-1">
-                  {actions(place, place.shownActive, 'flex-col items-end')}
+                  {actions(
+                    place,
+                    place.shownActive,
+                    'ml-auto w-fit flex-col items-stretch',
+                  )}
                 </td>
               </tr>
             ))}
@@ -194,7 +206,10 @@ export function PolygraphPlacesView() {
                 !place.shownActive && 'text-muted-foreground bg-surface-muted',
               )}
             >
-              <p className="text-base font-semibold">{place.name}</p>
+              <p className="text-base font-semibold">
+                {place.name}
+                {!place.shownActive && offBadge}
+              </p>
               <p>
                 {t('placeLine', { city: place.city, address: place.address })}
               </p>

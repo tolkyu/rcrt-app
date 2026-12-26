@@ -29,12 +29,13 @@ import type { PolygraphLocation } from '@/lib/schemas/polygraph-location';
 import { toast } from '@/lib/toast';
 import {
   fetchFreshPlace,
+  isOutcomeUnknown,
   loadPlaceSchema,
   refreshPlaces,
   storePlace,
 } from './polygraph-place-write';
 
-type Banner = 'conflict' | 'failed' | 'rateLimited' | 'mfa';
+type Banner = 'conflict' | 'failed' | 'unconfirmed' | 'rateLimited' | 'mfa';
 
 interface SaveInput {
   readonly path: string;
@@ -80,6 +81,7 @@ export function PolygraphPlaceDialog({
     const code = error instanceof ApiError ? error.code : null;
     if (code === 'LOCATION_NAME_TAKEN') {
       setProblems({ name: 'duplicate' });
+      void refreshPlaces(queryClient);
       return focusField('name');
     }
     if (code === 'STALE_STATE' && base) {
@@ -93,6 +95,10 @@ export function PolygraphPlaceDialog({
       return setBanner(fresh ? 'conflict' : 'failed');
     }
     if (code === 'MFA_REQUIRED') return setBanner('mfa');
+    if (isOutcomeUnknown(error)) {
+      void refreshPlaces(queryClient);
+      return setBanner('unconfirmed');
+    }
     setBanner(code === 'RATE_LIMITED' ? 'rateLimited' : 'failed');
   };
 
@@ -122,6 +128,8 @@ export function PolygraphPlaceDialog({
   const changes = base ? changedPlaceFields(placeValues(base), values) : null;
   const unchanged = changes !== null && Object.keys(changes).length === 0;
   const pending = save.isPending;
+  const initial = placeValues(base);
+  const dirty = PLACE_FIELDS.some((field) => values[field] !== initial[field]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -169,6 +177,7 @@ export function PolygraphPlaceDialog({
   const bannerText = {
     conflict: tCommon('conflict'),
     failed: tCommon('saveFailed'),
+    unconfirmed: t('unconfirmed'),
     rateLimited: t('rateLimited'),
   };
 
@@ -179,6 +188,9 @@ export function PolygraphPlaceDialog({
         closeLabel={tClose('close')}
         aria-describedby={undefined}
         onCloseAutoFocus={onCloseAutoFocus}
+        onInteractOutside={(event) => {
+          if (dirty) event.preventDefault();
+        }}
       >
         <DialogTitle>
           {t(target ? 'dialog.editTitle' : 'dialog.createTitle')}

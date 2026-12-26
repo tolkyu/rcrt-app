@@ -38,6 +38,7 @@ const office: PolygraphLocation = {
 };
 
 let server: PolygraphLocation[];
+let listFailure: ApiError | null;
 type Write = (
   path: string,
   body: Record<string, unknown>,
@@ -47,6 +48,7 @@ const write = vi.fn<Write>();
 
 beforeEach(() => {
   server = [office];
+  listFailure = null;
   write.mockReset();
   vi.mocked(apiRequest).mockImplementation((async (
     path: string,
@@ -55,10 +57,12 @@ beforeEach(() => {
       body?: Record<string, unknown>;
       headers?: Record<string, string>;
     },
-  ) =>
-    options.method
-      ? write(path, options.body!, options.headers!['Idempotency-Key']!)
-      : { items: server }) as unknown as typeof apiRequest);
+  ) => {
+    if (options.method)
+      return write(path, options.body!, options.headers!['Idempotency-Key']!);
+    if (listFailure) throw listFailure;
+    return { items: server };
+  }) as unknown as typeof apiRequest);
 });
 afterEach(() => {
   cleanup();
@@ -158,7 +162,8 @@ describe('places dialog [POLY-02, D250]', () => {
   });
 
   it.each([
-    [500, 'INTERNAL', common.saveFailed],
+    [500, 'INTERNAL', t.unconfirmed],
+    [503, 'STORAGE_UNAVAILABLE', t.unconfirmed],
     [429, 'RATE_LIMITED', t.rateLimited],
     [403, 'FORBIDDEN', common.saveFailed],
     [404, 'NOT_FOUND', common.saveFailed],
@@ -182,7 +187,7 @@ describe('places dialog [POLY-02, D250]', () => {
     await fill();
     for (let attempt = 0; attempt < 2; attempt += 1) {
       await submit(t.dialog.createSubmit);
-      await screen.findByText(common.saveFailed);
+      await screen.findByText(t.unconfirmed);
     }
     await userEvent.type(input(t.columns.city), 'а');
     await submit(t.dialog.createSubmit);
@@ -190,6 +195,78 @@ describe('places dialog [POLY-02, D250]', () => {
     const keys = write.mock.calls.map((call) => call[2]);
     expect(keys[1]).toBe(keys[0]);
     expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it('after a lost create answer shows the stored place, also on a changed retry', async () => {
+    const saved = { ...office, id: office.id.replace('1', '2') };
+    write
+      .mockImplementationOnce(async (_path, body) => {
+        server = [office, { ...saved, name: String(body.name) }];
+        throw new TypeError('network');
+      })
+      .mockRejectedValue(new ApiError(409, 'LOCATION_NAME_TAKEN'));
+    renderView();
+    await openCreate();
+    await fill();
+    await submit(t.dialog.createSubmit);
+    expect(await screen.findByText(t.unconfirmed)).toBeTruthy();
+    await userEvent.type(input(t.columns.city), 'а');
+    await submit(t.dialog.createSubmit);
+    expect(await screen.findByText(t.dialog.errors.duplicate)).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(rowButton(t.edit, 'Нове місце')).toBeTruthy());
+  });
+
+  it('after a lost edit answer refreshes the list and repeats the same request', async () => {
+    write.mockImplementationOnce(async () => {
+      server = [{ ...office, city: 'Одеса', version: 2 }];
+      throw new TypeError('network');
+    });
+    write.mockResolvedValue({ ...office, city: 'Одеса', version: 2 });
+    renderView();
+    await openEdit();
+    await userEvent.clear(input(t.columns.city));
+    await userEvent.type(input(t.columns.city), 'Одеса');
+    await submit(t.dialog.editSubmit);
+    expect(await screen.findByText(t.unconfirmed)).toBeTruthy();
+    expect(
+      within(screen.getByRole('table', { hidden: true })).getByText('Одеса'),
+    ).toBeTruthy();
+    await submit(t.dialog.editSubmit);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(write.mock.calls[1]).toEqual(write.mock.calls[0]);
+  });
+
+  it('does not claim a refresh when the read after a conflict fails', async () => {
+    write.mockRejectedValue(new ApiError(409, 'STALE_STATE'));
+    renderView();
+    await openEdit();
+    await userEvent.type(input(t.columns.city), 'а');
+    listFailure = new ApiError(403, 'FORBIDDEN');
+    await submit(t.dialog.editSubmit);
+    expect(await screen.findByText(common.saveFailed)).toBeTruthy();
+    expect(screen.queryByText(common.conflict)).toBeNull();
+  });
+
+  it('stays open on an outside click only while the form is dirty', async () => {
+    renderView();
+    const outside = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const overlay = document.querySelector(
+        '[data-slot="dialog-content"]',
+      )!.previousElementSibling!;
+      fireEvent.pointerDown(overlay, { button: 0, pointerType: 'mouse' });
+      fireEvent.click(overlay);
+    };
+    await openCreate();
+    await userEvent.type(input(t.columns.name), 'Чернетка');
+    await outside();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await openEdit();
+    await outside();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('marks a duplicate name on the field', async () => {
@@ -230,6 +307,37 @@ describe('places dialog [POLY-02, D250]', () => {
 });
 
 describe('switching a place off and on [POLY-02, D250]', () => {
+  it('after a lost answer reports it unconfirmed, shows the stored state and keeps the key on a repeat', async () => {
+    write.mockRejectedValue(new TypeError('network'));
+    renderView();
+    fireEvent.click(rowButton(t.disable));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(t.unconfirmed),
+    );
+    await waitFor(() => expect(rowButton(t.disable)).toBeTruthy());
+    fireEvent.click(rowButton(t.disable));
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(2));
+    expect(write.mock.calls[1]).toEqual(write.mock.calls[0]);
+    await waitFor(() => expect(rowButton(t.disable)).toBeTruthy());
+    server = [{ ...office, isActive: false, version: 2 }];
+    fireEvent.click(rowButton(t.disable));
+    await waitFor(() => expect(rowButton(t.enable)).toBeTruthy());
+    expect(
+      within(screen.getByRole('table')).getByText(t.disabledState),
+    ).toBeTruthy();
+  });
+
+  it('does not claim a refresh when the read after a conflict fails', async () => {
+    write.mockRejectedValue(new ApiError(409, 'STALE_STATE'));
+    renderView();
+    listFailure = new ApiError(403, 'FORBIDDEN');
+    fireEvent.click(rowButton(t.disable));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(common.saveFailed),
+    );
+    expect(toast.error).not.toHaveBeenCalledWith(common.conflict);
+  });
+
   it('shows the new state at once, sends one request and returns on failure', async () => {
     let fail!: (error: Error) => void;
     write.mockImplementation(
@@ -244,7 +352,7 @@ describe('switching a place off and on [POLY-02, D250]', () => {
       expectedVersion: 1,
       isActive: false,
     });
-    fail(new ApiError(500, 'INTERNAL'));
+    fail(new ApiError(403, 'FORBIDDEN'));
     await waitFor(() => expect(rowButton(t.disable)).toBeTruthy());
     expect(toast.error).toHaveBeenCalledWith(common.saveFailed);
   });

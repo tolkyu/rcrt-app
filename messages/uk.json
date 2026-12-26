@@ -1859,6 +1859,8 @@
         "actions": "Дії"
       },
       "noDirections": "—",
+      "disabledState": "Вимкнене",
+      "unconfirmed": "Не вдалося підтвердити збереження. Перевірте список місць.",
       "placeLine": "{city}, {address}",
       "directionsLine": "Як знайти: {text}",
       "edit": "Редагувати",
