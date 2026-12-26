@@ -23,27 +23,33 @@
 | Build and size       | Local production build and configured route size limits passed. Candidate card 183.09 kB of 185 kB, board 176.41 kB of 180 kB                                                                                                                        |
 | Remaining checks     | Hosted CI, Newman and runtime performance. The Newman collection covers refusals; successful transitions are covered by integration tests                                                                                                            |
 
+## 2026-12-26 — Polygraph decisions and places
+
+- PR #146 merged after all 15 checks passed. Admin manages the shared polygraph places catalogue in Settings.
+- Owner approved D256 copy and D258 visibility. The PRD, stories, UX and ADR record the decisions.
+- ROLE-06 / D246: during review, Admin can hand over an attempt from user settings before deactivation or role removal. Head HR retains the scoped reassignment API. The R1 implementation follows B4.
+
 ## 2026-12-26 — Polygraph A1 + A2: places (PR #146, merged)
 
 | Item       | State                                                                                                                                                        |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | API        | `GET, POST /settings/polygraph-locations`, `PATCH /{locationId}` (Admin, 2FA); `GET /polygraph-locations` active places (Admin, Head HR, HR) [POLY-02, D250] |
 | Screen     | `/settings/polygraph-places`: list, add, edit, switch off and on. Screenshots 391-393                                                                        |
-| Audit view | «Змінено місця для поліграфа» (D256 wording, not approved), object label = place name. Places add no timeline events                                         |
+| Audit view | «Змінено місця для поліграфа» (D256 wording, approved), object label = place name. Places add no timeline events                                             |
 | Not wired  | No dialog uses the picker yet (U1). Demo places come with the seed slice (Q1)                                                                                |
 | Gaps       | Admin record sheet has no «open object» link for a place                                                                                                     |
 
 ## 2026-12-26 — Polygraph B3b: return and corrected result (branch `tolkyu/p34-b3b-return`, not pushed)
 
-| Item      | State                                                                                                                                                               |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API       | `POST .../polygraph/return` for Admin and Head HR; `POST .../polygraph/result` saves a corrected revision, `fileId` optional [POLY-03, POLY-05, D254]               |
-| Files     | Every revision keeps its file. Cleanup already skips referenced files; now tested                                                                                   |
-| D258      | Not decided. Recruiter, Head Recruiter and Team Lead read the same as before the return (tested)                                                                    |
-| Not wired | No UI. HR cannot read the return comment, result or result id in the app before B5                                                                                  |
-| Gaps      | No Ukrainian audit label for `polygraph.result_returned` (D256). If the assigned HR is inactive, the return event has no addressee                                  |
-| History   | The slice that adds polygraph rows to history must filter the return and the second file row for recruiters, head recruiters and Team Leads (D258, not decided yet) |
-| Not run   | Newman, build, perf size, Playwright                                                                                                                                |
+| Item      | State                                                                                                                                                 |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API       | `POST .../polygraph/return` for Admin and Head HR; `POST .../polygraph/result` saves a corrected revision, `fileId` optional [POLY-03, POLY-05, D254] |
+| Files     | Every revision keeps its file. Cleanup already skips referenced files; now tested                                                                     |
+| D258      | Approved. Recruiter, Head Recruiter and Team Lead read the same as before the return (tested)                                                         |
+| Not wired | No UI. HR cannot read the return comment, result or result id in the app before B5                                                                    |
+| Gaps      | No Ukrainian audit label for `polygraph.result_returned` (D256). If the assigned HR is inactive, the return event has no addressee                    |
+| History   | The slice that adds polygraph rows to history must filter the return and the second file row for recruiters, head recruiters and Team Leads (D258)    |
+| Not run   | Newman, build, perf size, Playwright                                                                                                                  |
 
 ## 2026-12-26 — Polygraph B3a: review, retake, reject (branch `tolkyu/p34-b3a-review`, not pushed)
 
@@ -54,7 +60,7 @@
 | Not wired | No UI. No result, return or retake in card, board or history (B5). Return is B3b                                                          |
 | Deploy    | Do not release before B4: a confirmed pass reaches «Офер», where reject, withdraw and move back do not work yet (D241)                    |
 | Gaps      | Ordinary reject, withdraw and move back still leave the attempt open (B4). The retake comment is stored but no screen or API reads it yet |
-| Open      | Who reads the retake comment (decide in B5). D256 and D258 are not used                                                                   |
+| Open      | Who reads the retake comment (decide in B5). D256 copy and D258 visibility are approved for later slices                                  |
 | Not run   | Newman, build, perf size, Playwright                                                                                                      |
 
 - B4: close and move back must cancel open attempts. Test: `PENDING_REVIEW` → move back → Team Lead interview passed again → the old result cannot be confirmed.

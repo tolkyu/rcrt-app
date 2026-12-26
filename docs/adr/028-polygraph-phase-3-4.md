@@ -353,18 +353,17 @@ The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`,
 
 ## 15. Differences from `docs/ux/phase-3-4-polygraph.md`
 
-| UX                                                        | This ADR                                                                |
-| --------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Stepper shows the outcome by role                         | No result in stepper or board; the card block shows it                  |
-| Recruiter and Team Lead see «Очікує висновку» on a return | They see the returned state (stories, STORY-POLY-05-3)                  |
-| A return has no history text of its own                   | Own event `polygraph.result_returned`; its history text comes with D256 |
+| UX                                      | This ADR                                                                |
+| --------------------------------------- | ----------------------------------------------------------------------- |
+| Stepper shows the outcome by role       | No result in stepper or board; the card block shows it                  |
+| A return has no history text of its own | Own event `polygraph.result_returned`; its history text comes with D256 |
 
 ## 16. Risks
 
-| Risk                                                            | Mitigation                                                 |
-| --------------------------------------------------------------- | ---------------------------------------------------------- |
-| Outcome leaks through one of many readers                       | One `visibleAttempt` and one SQL predicate; snapshot tests |
-| History shows to every reader that a result was returned        | No outcome in the row; follows the stories                 |
-| A PDF opened in a new tab is outside the pdf.js rule of ADR-005 | 60 s URL on the storage origin; security review in B2      |
-| `0046` merged before `0045`                                     | Renumber at merge                                          |
-| «Офер» is reachable but has no offer screen until 3.5           | Close and move back work (D241)                            |
+| Risk                                                            | Mitigation                                                                         |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Outcome leaks through one of many readers                       | One `visibleAttempt` and one SQL predicate; snapshot tests                         |
+| History reveals a return or correction to ordinary readers      | Apply the scoped exclusion of return and second-file rows before pagination (D258) |
+| A PDF opened in a new tab is outside the pdf.js rule of ADR-005 | 60 s URL on the storage origin; security review in B2                              |
+| `0046` merged before `0045`                                     | Renumber at merge                                                                  |
+| «Офер» is reachable but has no offer screen until 3.5           | Close and move back work (D241)                                                    |
