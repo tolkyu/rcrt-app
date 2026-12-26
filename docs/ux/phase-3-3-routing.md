@@ -243,6 +243,8 @@ SUGGEST                                      PICK (PICK_HEAD: without the senten
 | Vacancy no longer open | «Вакансію закрито.»; field cleared, list reloads |
 | Position states        | as §3.2                                          |
 
+Built (R13), differences from the table above: the lead sentence is a plain paragraph; a network failure or a 5xx shows «Не вдалося підтвердити повернення. Натисніть ще раз: дубля не буде.»; when more open vacancies exist than the first page, the field hint says «Показано не всі вакансії. Шукайте за номером або назвою (щонайменше 3 символи).»; the dialog stays open while it shows an error.
+
 ## 5. R14 — «Група розподілу»
 
 ```

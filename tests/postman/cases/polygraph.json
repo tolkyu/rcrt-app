@@ -388,6 +388,241 @@
     "code": "NOT_FOUND"
   },
   {
+    "operation": "reviewPolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-review-0001"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "decision": "CONFIRM"
+    },
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "reviewPolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "Finance has no access",
+    "as": "finance",
+    "status": 404,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-review-0002"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "decision": "CONFIRM"
+    },
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "reviewPolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "HR may not decide",
+    "as": "hr",
+    "status": 403,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-review-0003"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "decision": "CONFIRM"
+    },
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "retakePolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-retake-0001"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "hrUserId": "13edb8c8-47d3-4530-ae87-55b9624212d0",
+      "comment": "Потрібна повторна перевірка"
+    },
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "retakePolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "Finance has no access",
+    "as": "finance",
+    "status": 404,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-retake-0002"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "hrUserId": "13edb8c8-47d3-4530-ae87-55b9624212d0",
+      "comment": "Потрібна повторна перевірка"
+    },
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "retakePolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "HR may not decide",
+    "as": "hr",
+    "status": 403,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-retake-0003"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "hrUserId": "13edb8c8-47d3-4530-ae87-55b9624212d0",
+      "comment": "Потрібна повторна перевірка"
+    },
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "rejectAfterPolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-reject-0001"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "reasonCode": "POLYGRAPH_FAILED",
+      "comment": "Відмова після перевірки"
+    },
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "rejectAfterPolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "Finance has no access",
+    "as": "finance",
+    "status": 404,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-reject-0002"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "reasonCode": "POLYGRAPH_FAILED",
+      "comment": "Відмова після перевірки"
+    },
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "rejectAfterPolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "HR may not decide",
+    "as": "hr",
+    "status": 403,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-reject-0003"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "reasonCode": "POLYGRAPH_FAILED",
+      "comment": "Відмова після перевірки"
+    },
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "reviewPolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "a refusal needs a comment",
+    "as": "head_hr",
+    "status": 400,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-review-0004"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "decision": "NOT_CONFIRM"
+    },
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.comment",
+        "code": "invalid_type"
+      }
+    ]
+  },
+  {
+    "operation": "reviewPolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "refused before a result",
+    "as": "head_hr",
+    "status": 409,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-review-0005"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "decision": "CONFIRM"
+    },
+    "code": "INVALID_TRANSITION"
+  },
+  {
+    "operation": "retakePolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "refused while the session is planned",
+    "as": "head_hr",
+    "status": 409,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-retake-0004"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "hrUserId": "13edb8c8-47d3-4530-ae87-55b9624212d0",
+      "comment": "Потрібна повторна перевірка"
+    },
+    "code": "INVALID_TRANSITION"
+  },
+  {
+    "operation": "rejectAfterPolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "refused before a decision",
+    "as": "head_hr",
+    "status": 409,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-reject-0004"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "reasonCode": "POLYGRAPH_FAILED",
+      "comment": "Відмова після перевірки"
+    },
+    "code": "INVALID_TRANSITION"
+  },
+  {
     "operation": "listSettingsPolygraphLocations",
     "name": "places need a session",
     "as": null,

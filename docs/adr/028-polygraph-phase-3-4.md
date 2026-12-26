@@ -336,6 +336,11 @@ The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`,
 | §8 intent (B2)                           | An attempt not ready answers 409 `INVALID_TRANSITION` or `POLYGRAPH_NOT_STARTED`; bucket `polygraph` is created by `storage:ensure`                                                    |
 | §10 places (A1)                          | One audit action `polygraph_location.changed` for add, edit, off and on (`isActive` is stored as `enabled`); no entity event. Writes are limited to 30 per user per minute             |
 | UX §11 captures (A2)                     | Places are captures 391–393 (next free numbers), not 416–417                                                                                                                           |
+| §4 stage moves (B3a)                     | Pipeline actions `POLYGRAPH_CONFIRM` (T14) and `POLYGRAPH_REJECT` (T14d), permission `polygraph.review`, guarded by the attempt facts; they are not card actions                       |
+| §7 retake comment (B3a)                  | No column holds it, so it is the purgeable side row (`entity_event_pii`) of `polygraph.retake_requested`, the only polygraph event with `pii`; no reader selects it                    |
+| §7 addressees (B3a)                      | A pass is addressed by `polygraph.reviewed` only; a rejection has no such event, so its `application.stage_changed` names owner, Team Lead and HR of the attempt                       |
+| §10 comments (B3a)                       | Review and retake ≤ 2000, rejection ≤ 500 as other rejections. A missing «Не підтверджено» comment is the schema error on `body.comment`                                               |
+| §11 retake (B3a)                         | Event and audit subject is the new attempt                                                                                                                                             |
 
 ## 15. Differences from `docs/ux/phase-3-4-polygraph.md`
 

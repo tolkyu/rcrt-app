@@ -2684,6 +2684,16 @@ const groups3 = [
     ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
   },
   {
+    screen: 'Повернення кандидата в роботу',
+    role: 'Рекрутер, керівник рекрутингу',
+    roles: ['Рекрутер', 'Керівник рекрутингу'],
+    states: [
+      ['368-recruiter-candidate-reactivate-entry', 'Закрита кандидатура'],
+      ['369-recruiter-reactivate-warning', 'Вакансія з попередженням'],
+      ['370-head-recruiter-reactivate-position', 'Посада з вибором вакансії'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
+  {
     screen: 'Коментарі та приватні нотатки на картці',
     role: 'Рекрутер',
     roles: ['Рекрутер'],

@@ -1,5 +1,6 @@
-import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
+import { POLYGRAPH_FAILED_REASON } from '../../lib/polygraph-options';
 import { TL_INTERVIEW_REASON_CODES } from '../../lib/schemas/interview';
 import type { DbExecutor } from '../db';
 import { pgErrorInfo } from '../db/errors';
@@ -247,7 +248,13 @@ export async function lockCandidateRow(db: DbExecutor, candidateId: string) {
   return row ?? null;
 }
 
-export async function findOfferedRejectionReason(db: DbExecutor, code: string) {
+const notReservedForReview = ne(rejectionReason.code, POLYGRAPH_FAILED_REASON);
+
+export async function findOfferedRejectionReason(
+  db: DbExecutor,
+  code: string,
+  options: { readonly afterPolygraphReview?: boolean } = {},
+) {
   const [row] = await db
     .select({
       isActive: rejectionReason.isActive,
@@ -258,6 +265,7 @@ export async function findOfferedRejectionReason(db: DbExecutor, code: string) {
       and(
         eq(rejectionReason.code, code),
         eq(rejectionReason.offeredInForm, true),
+        options.afterPolygraphReview ? undefined : notReservedForReview,
       ),
     )
     .limit(1);
@@ -282,7 +290,13 @@ export function listOfferedRejectionReasons(
       requiresComment: rejectionReason.requiresComment,
     })
     .from(rejectionReason)
-    .where(and(OFFERED[audience], eq(rejectionReason.isActive, true)))
+    .where(
+      and(
+        OFFERED[audience],
+        eq(rejectionReason.isActive, true),
+        notReservedForReview,
+      ),
+    )
     .orderBy(asc(rejectionReason.sortOrder), asc(rejectionReason.code));
 }
 

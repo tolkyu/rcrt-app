@@ -58,6 +58,10 @@ export const POLYGRAPH_PLACE_WRITE_RATE_LIMIT = {
   perUser: 30,
   windowSeconds: 60,
 } as const;
+export const POLYGRAPH_REVIEW_DECISIONS = ['CONFIRM', 'NOT_CONFIRM'] as const;
+export const POLYGRAPH_FAILED_REASON = 'POLYGRAPH_FAILED';
+export const POLYGRAPH_REVIEW_COMMENT_MAX = 2000;
+export const POLYGRAPH_RETAKE_COMMENT_MAX = 2000;
 export const POLYGRAPH_CITY_MAX = 100;
 export const POLYGRAPH_ADDRESS_MAX = 200;
 export const POLYGRAPH_NO_SHOW_COMMENT_MAX = 2000;
