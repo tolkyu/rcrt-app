@@ -1,22 +1,23 @@
 # PROGRESS
 
-## 2026-12-26: Polygraph B5 board read model [POLY-05, HIST-02, D258]
+## 2026-12-26 — Polygraph B5 board read model [POLY-05, HIST-02, D258]
 
 - Board reads the latest numbered attempt only for picked cards in the polygraph column and emits its neutral state and scheduled time. In-scope HR, Head HR and Admin see `RETURNED`; other readers see `AWAITING_RESULT`.
-- Unit and board UI tests passed (137). Pending PostgreSQL integration, EXPLAIN verification of the backward `polygraph_attempt_uq` lookup after the page limit, Newman, and the dedicated 50k board P95 check.
+- Unit and board UI tests passed (137). PostgreSQL board and plan tests passed (37). At 50k, the latest-attempt index scan used `polygraph_attempt_uq` with 21 loops at about 0.002 ms each.
+- Dedicated 50k board route P95 passed in all five role/filter cases (13.35–75.95 ms; 30 samples each, limit 150 ms). One cold Head Recruiter EXPLAIN reported 262.51 ms including 64.05 ms of JIT, distinct from the route P95. Newman remains pending.
 - After deployment, refresh already open board tabs. Their older browser bundle validates the response with a strict schema that predates the new field.
 - Card and history projections are tracked in the remaining B5 work.
 
 ## 2026-12-26 — Polygraph R1: deactivation and role removal (PR #148, merged)
 
-| Item             | State                                                                                                                                |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Block            | Deactivation and HR or Head HR role removal answer `USER_HAS_OPEN_WORK` while open attempts exist in that vertical [ROLE-06, D43]    |
-| Handover         | `GET /users/{userId}/open-polygraphs` (Admin, Head HR); `POST .../polygraph/assign` with `handover: true`. Screenshots 394-395       |
-| Pending review   | Admin can hand over the attempt in Settings. Head HR can use the API in their vertical (owner confirmed 2026-12-26).                 |
-| B4 regression    | Close or move back from Polygraph, deactivate the assigned HR, then undo or pass the interview again. The new attempt is unassigned. |
-| Tech debt        | `open-polygraphs-section.tsx` repeats the loading, error and picker rows of `open-applications-section.tsx`                          |
-| CI               | All 15 checks passed, including desktop/mobile Playwright, integration tests and Newman.                                                      |
+| Item           | State                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Block          | Deactivation and HR or Head HR role removal answer `USER_HAS_OPEN_WORK` while open attempts exist in that vertical [ROLE-06, D43]    |
+| Handover       | `GET /users/{userId}/open-polygraphs` (Admin, Head HR); `POST .../polygraph/assign` with `handover: true`. Screenshots 394-395       |
+| Pending review | Admin can hand over the attempt in Settings. Head HR can use the API in their vertical (owner confirmed 2026-12-26).                 |
+| B4 regression  | Close or move back from Polygraph, deactivate the assigned HR, then undo or pass the interview again. The new attempt is unassigned. |
+| Tech debt      | `open-polygraphs-section.tsx` repeats the loading, error and picker rows of `open-applications-section.tsx`                          |
+| CI             | All 15 checks passed, including desktop/mobile Playwright, integration tests and Newman.                                             |
 
 ## 2026-12-26 — Polygraph B4: cancel on close, «Офер», undo (PR #147, merged)
 
@@ -34,7 +35,7 @@
 | Unit and integration | 10,201 unit and 2,409 focused integration tests passed on `d3ba36b9`                                                                                                                                                                                 |
 | Playwright           | Request suites: desktop 91 passed, 2 skipped and one failed screening test; the screening group passed 3/3 on rerun. Mobile 90 passed and 4 skipped. All offer move-back and capture cases passed on desktop and mobile                              |
 | Build and size       | Local production build and configured route size limits passed. Candidate card 183.09 kB of 185 kB, board 176.41 kB of 180 kB                                                                                                                        |
-| Remaining checks     | All 15 CI checks passed after fixing the Newman stale-version fixture. The Newman collection covers refusals; integration tests cover successful transitions                                                                                                            |
+| CI                   | All 15 CI checks passed after fixing the Newman stale-version fixture. The Newman collection covers refusals; integration tests cover successful transitions                                                                                         |
 
 ## 2026-12-26 — Polygraph decisions and places
 
