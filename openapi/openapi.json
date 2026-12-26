@@ -4184,6 +4184,28 @@
           }
         ]
       },
+      "PolygraphLocationOptions": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "name": { "type": "string" },
+                "city": { "type": "string" },
+                "address": { "type": "string" },
+                "directions": { "type": ["string", "null"] }
+              },
+              "required": ["id", "name", "city", "address", "directions"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["items"],
+        "additionalProperties": false
+      },
       "Position": {
         "type": "object",
         "properties": {
@@ -4328,6 +4350,79 @@
           }
         },
         "required": ["q"],
+        "additionalProperties": false
+      },
+      "PolygraphLocation": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "city": { "type": "string" },
+          "address": { "type": "string" },
+          "directions": { "type": ["string", "null"] },
+          "isActive": { "type": "boolean" },
+          "version": { "type": "integer", "exclusiveMinimum": 0 }
+        },
+        "required": [
+          "id",
+          "name",
+          "city",
+          "address",
+          "directions",
+          "isActive",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "PatchPolygraphLocation": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
+          },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "city": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "address": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "directions": {
+            "type": ["string", "null"],
+            "maxLength": 500,
+            "description": "Optional; an empty string is stored as null."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "false switches the place off, true switches it on."
+          }
+        },
+        "required": ["expectedVersion"],
+        "additionalProperties": false,
+        "description": "At least one field besides `expectedVersion` is required. A request that changes nothing is a no-op: 200, no version bump, no audit row."
+      },
+      "PolygraphLocationList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PolygraphLocation" }
+          }
+        },
+        "required": ["items"],
+        "additionalProperties": false
+      },
+      "CreatePolygraphLocation": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "city": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "address": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "directions": {
+            "type": ["string", "null"],
+            "maxLength": 500,
+            "description": "Optional; an empty string is stored as null."
+          }
+        },
+        "required": ["name", "city", "address"],
         "additionalProperties": false
       },
       "TeamLeadPriorityVerticals": {
@@ -14257,17 +14352,17 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated known action codes (maximum 66 before deduplication), ORed together. Cannot be combined with `action`."
+              "description": "Comma-separated known action codes (maximum 67 before deduplication), ORed together. Cannot be combined with `action`."
             },
             "required": false,
-            "description": "Comma-separated known action codes (maximum 66 before deduplication), ORed together. Cannot be combined with `action`.",
+            "description": "Comma-separated known action codes (maximum 67 before deduplication), ORed together. Cannot be combined with `action`.",
             "name": "actions",
             "in": "query"
           },
           {
             "schema": {
               "type": "string",
-              "enum": ["user", "vertical", "position"]
+              "enum": ["user", "vertical", "position", "polygraph_location"]
             },
             "required": false,
             "name": "entityType",
@@ -18604,6 +18699,57 @@
         }
       }
     },
+    "/polygraph-locations": {
+      "get": {
+        "operationId": "listPolygraphLocations",
+        "summary": "Active polygraph places for the schedule dialog (Admin, Head HR, HR)",
+        "tags": ["Polygraph"],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolygraphLocationOptions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/positions/{positionId}": {
       "patch": {
         "operationId": "patchPosition",
@@ -19257,6 +19403,281 @@
           },
           "404": {
             "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/polygraph-locations/{locationId}": {
+      "patch": {
+        "operationId": "patchPolygraphLocation",
+        "summary": "Edit, switch off or switch on a polygraph place (Admin with 2FA; audited; no-op when nothing changes). 409 `LOCATION_NAME_TAKEN`, `STALE_STATE` or `IDEMPOTENCY_KEY_REUSED`; 429 after 30 writes per user per minute",
+        "tags": ["Polygraph"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "locationId",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchPolygraphLocation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PolygraphLocation" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 1 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/polygraph-locations": {
+      "get": {
+        "operationId": "listSettingsPolygraphLocations",
+        "summary": "All polygraph places, switched off included (Admin with 2FA)",
+        "tags": ["Polygraph"],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolygraphLocationList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createPolygraphLocation",
+        "summary": "Add a polygraph place (Admin with 2FA; audited). 409 `LOCATION_NAME_TAKEN` or `IDEMPOTENCY_KEY_REUSED`; 429 after 30 writes per user per minute",
+        "tags": ["Polygraph"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "enum": ["1"] },
+            "required": true,
+            "name": "X-CSRF-Protection",
+            "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED."
+            },
+            "required": true,
+            "description": "Client-generated unique key (16–64 of A–Z a–z 0–9 _ -, a UUID fits). The same key with the same body inside 24 hours returns the original result; the same key with a different body answers 409 IDEMPOTENCY_KEY_REUSED.",
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePolygraphLocation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PolygraphLocation" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

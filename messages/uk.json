@@ -1502,6 +1502,7 @@
       "users": "Користувачі та ролі",
       "verticals": "Вертикалі",
       "priorities": "Пріоритети тімлідів",
+      "polygraphPlaces": "Місця для поліграфа",
       "audit": "Журнал дій",
       "back": "Налаштування"
     },
@@ -1846,6 +1847,50 @@
       "toastRenamed": "Вертикаль перейменовано: «{from}» → «{to}»",
       "history": "Історія змін"
     },
+    "polygraphPlaces": {
+      "metaTitle": "Місця для поліграфа",
+      "title": "Місця для поліграфа",
+      "create": "Додати місце",
+      "columns": {
+        "name": "Назва",
+        "city": "Місто",
+        "address": "Адреса",
+        "directions": "Як знайти",
+        "actions": "Дії"
+      },
+      "noDirections": "—",
+      "disabledState": "Вимкнене",
+      "unconfirmed": "Не вдалося підтвердити збереження. Перевірте список місць.",
+      "placeLine": "{city}, {address}",
+      "directionsLine": "Як знайти: {text}",
+      "edit": "Редагувати",
+      "disable": "Вимкнути",
+      "enable": "Увімкнути",
+      "actionLabel": "{action}: {name}",
+      "empty": "Ще немає місць",
+      "rateLimited": "Забагато змін за короткий час. Зачекайте хвилину й повторіть.",
+      "dialog": {
+        "createTitle": "Додати місце",
+        "editTitle": "Редагувати місце",
+        "createSubmit": "Додати",
+        "editSubmit": "Зберегти",
+        "unchanged": "Змін немає.",
+        "errors": {
+          "nameRequired": "Введіть назву.",
+          "cityRequired": "Вкажіть місто.",
+          "addressRequired": "Вкажіть адресу.",
+          "tooLong": "Не більше {max} символів.",
+          "invalid": "Текст містить недопустимі символи. Приберіть їх.",
+          "duplicate": "Місце з такою назвою вже є."
+        }
+      },
+      "toast": {
+        "created": "Місце «{name}» додано",
+        "saved": "Місце «{name}» збережено",
+        "disabled": "Місце «{name}» вимкнено",
+        "enabled": "Місце «{name}» увімкнено"
+      }
+    },
     "audit": {
       "views": {
         "label": "Вигляд журналу",
@@ -1909,6 +1954,7 @@
         "user_invite": "Запрошення",
         "vertical": "Вертикаль",
         "position": "Посада",
+        "polygraph_location": "Місце для поліграфа",
         "vacancy": "Вакансія",
         "candidate": "Кандидат",
         "application": "Кандидатура",
@@ -1936,6 +1982,9 @@
           "retake_requested": "Призначено новий поліграф",
           "file_rejected": "Файл висновку поліграфа відхилено",
           "file_url_issued": "Видано посилання на висновок поліграфа"
+        },
+        "polygraph_location": {
+          "changed": "Змінено місця для поліграфа"
         },
         "comment": {
           "added": "Додано коментар",
@@ -2057,6 +2106,10 @@
         "method": "Спосіб входу",
         "email": "Електронна пошта",
         "timezone": "Часовий пояс",
+        "city": "Місто",
+        "address": "Адреса",
+        "directions": "Як знайти",
+        "enabled": "Увімкнене",
         "autoRouting": "Автоматичний розподіл",
         "priority": "Пріоритет",
         "teamLead": "Тімлід"

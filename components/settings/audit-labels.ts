@@ -36,6 +36,7 @@ export function useAuditLabels() {
     return type === 'user' ||
       type === 'vertical' ||
       type === 'position' ||
+      type === 'polygraph_location' ||
       type === 'vacancy' ||
       type === 'candidate' ||
       type === 'application'

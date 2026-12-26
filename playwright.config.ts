@@ -108,6 +108,7 @@ export default defineConfig({
         'e2e/settings-states.spec.ts',
         'e2e/settings-audit-states.spec.ts',
         'e2e/settings-audit-detail.spec.ts',
+        'e2e/settings-polygraph-places.spec.ts',
       ],
       workers: 1,
       dependencies: ['e2e-admin-desktop'],

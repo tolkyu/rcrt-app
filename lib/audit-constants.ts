@@ -72,6 +72,7 @@ export const AUDIT_ACTION_GROUPS = {
     'polygraph.retake_requested',
     'polygraph.file_rejected',
     'polygraph.file_url_issued',
+    'polygraph_location.changed',
   ],
   comments: ['comment.added', 'comment.edited', 'comment.deleted'],
   privateNotes: [
@@ -81,7 +82,12 @@ export const AUDIT_ACTION_GROUPS = {
   ],
 } as const;
 export type AuditActionGroup = keyof typeof AUDIT_ACTION_GROUPS;
-export const AUDIT_ENTITY_TYPES = ['user', 'vertical', 'position'] as const;
+export const AUDIT_ENTITY_TYPES = [
+  'user',
+  'vertical',
+  'position',
+  'polygraph_location',
+] as const;
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
 export const AUDIT_PERIOD_MAX_DAYS = 366;
 export const AUDIT_PAGE = 50;
