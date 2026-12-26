@@ -346,6 +346,8 @@ The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`,
 | §2.4 undo, switched-off place (B4)       | The ADR was silent: a future session keeps its place, because the session holds its own copy (D250)                                                                                    |
 | §7 addressees of a close (B4)            | `application.stage_changed` from «Поліграф» or «Офер» names owner, Team Lead and, when an attempt was cancelled, its HR                                                                |
 | §5 lock order (B4)                       | Move back and undo read the previous attempt HR before the user locks, to lock that user with the actor                                                                                |
+| §5 `now` after the locks (B4)            | All transitions take `now` after the locks. The 5-second and 7-day undo windows are judged when the request arrives, so a lock wait does not expire an undo                            |
+| §5 loser without read access (B4)        | A command that loses to a write which also removes the caller’s read access answers `STALE_STATE`, as §5 says for confirm against move back; the next request answers 404              |
 
 ## 15. Differences from `docs/ux/phase-3-4-polygraph.md`
 
