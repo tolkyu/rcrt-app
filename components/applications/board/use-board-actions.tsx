@@ -14,7 +14,7 @@ import { LazyDialog } from '@/components/vacancies/lazy-dialog';
 import type { ApplicationActionCode } from '@/lib/application-actions';
 import {
   acceptCardInBoard,
-  BOARD_STAGES,
+  isBoardStage,
   moveCardInBoard,
   removeCardFromBoard,
   type BoardFilters,
@@ -32,6 +32,7 @@ import type {
 } from '@/lib/schemas/application-board';
 import type { ApplicationDetail } from '@/lib/schemas/candidate-card';
 import { toast } from '@/lib/toast';
+import { moveBackTarget } from '@/server/domain/pipeline/transitions';
 import { focusBoardCard } from './board-focus';
 import type { BoardInterviewButton } from '@/lib/application-board';
 import type { ColumnGhost } from './board-column';
@@ -89,8 +90,10 @@ function targetOf({ kind, card }: BoardOpening): BoardStage | undefined {
       return 'TL_INTERVIEW';
     case 'pass':
       return 'POLYGRAPH';
-    case 'moveBack':
-      return BOARD_STAGES[BOARD_STAGES.indexOf(card.stage) - 1];
+    case 'moveBack': {
+      const target = moveBackTarget(card.stage);
+      return target && isBoardStage(target) ? target : undefined;
+    }
     default:
       return undefined;
   }

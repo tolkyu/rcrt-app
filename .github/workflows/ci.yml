@@ -71,6 +71,13 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { group: unit, command: 'test:unit' }
+          - { group: integration-1, command: 'test:integration --shard=1/2' }
+          - { group: integration-2, command: 'test:integration --shard=2/2' }
     env:
       TEST_DATABASE_URL: postgresql://recruiting_test:local_test_only@127.0.0.1:55332/recruiting_test
       TEST_DATABASE_RUNTIME_URL: postgresql://app_rw:local_app_only@127.0.0.1:55332/recruiting_test
@@ -100,16 +107,20 @@ jobs:
           exit 1
       - uses: ./.github/actions/install
       - uses: ./.github/actions/local-stack
-      - run: pnpm test
+      - run: pnpm ${{ matrix.command }}
       - run: pnpm test:storage
+        if: matrix.group == 'unit'
         env:
           APP_ENV: local
       - name: Check generated API contracts
+        if: matrix.group == 'unit'
         run: |
           pnpm api:postman
           git diff --exit-code -- openapi/openapi.json tests/postman/collection.json
       - run: pnpm build && pnpm perf:size
+        if: matrix.group == 'unit'
       - run: pnpm security:check
+        if: matrix.group == 'unit'
       - name: Stop disposable Supabase
         if: always()
         run: pnpm exec supabase stop

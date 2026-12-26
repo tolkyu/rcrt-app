@@ -18,6 +18,9 @@ describe('actions the board offers', () => {
     ['REJECT', 'POLYGRAPH', ['application.reject.recruiting'], true],
     ['REJECT', 'TL_INTERVIEW', [], true],
     ['WITHDRAW', 'POLYGRAPH', [], true],
+    ['REJECT', 'OFFER', ['application.reject.hr'], false],
+    ['REJECT', 'OFFER', ['application.reject.recruiting'], true],
+    ['MOVE_BACK', 'OFFER', [], true],
   ] as const)('%s at %s with %j is %s', (action, stage, grants, offered) => {
     expect(offeredOnBoard(auth(...grants), action, stage)).toBe(offered);
   });

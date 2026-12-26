@@ -347,6 +347,12 @@ The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`,
 | §10 assign body (R1)                     | `handover?: true` marks the ROLE-06 handover; only with it may an attempt in `PENDING_REVIEW` move. Admin and Head HR only                                                             |
 | §10, §11 open work (R1)                  | Own route `GET /users/{id}/open-polygraphs` (`polygraph.assign`), so that the applications list and its grants stay unchanged. First 50 by age                                         |
 | §11 ROLE-06 scope (R1)                   | Only attempts of a live application at «Поліграф» block; an attempt left open on a closed application cannot be assigned and does not block (B4 cancels it)                            |
+| §2.4 recreated attempt (B4)              | Emits `polygraph.assigned` (to the HR) and, with a kept time, `polygraph.scheduled` (to the owner); nothing for `UNASSIGNED`                                                           |
+| §2.4 undo, switched-off place (B4)       | The ADR was silent: a future session keeps its place, because the session holds its own copy (D250)                                                                                    |
+| §7 addressees of a close (B4)            | `application.stage_changed` from «Поліграф» or «Офер» names owner, Team Lead and, when an attempt was cancelled, its HR                                                                |
+| §5 lock order (B4)                       | Move back and undo read the previous attempt HR before the user locks, to lock that user with the actor                                                                                |
+| §5 `now` after the locks (B4)            | All transitions take `now` after the locks. The 5-second and 7-day undo windows are judged when the request arrives, so a lock wait does not expire an undo                            |
+| §5 loser without read access (B4)        | A command that loses to a write which also removes the caller’s read access answers `STALE_STATE`, as §5 says for confirm against move back; the next request answers 404              |
 
 ## 15. Differences from `docs/ux/phase-3-4-polygraph.md`
 

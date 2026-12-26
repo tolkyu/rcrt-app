@@ -1,6 +1,9 @@
 import type { SQLWrapper } from 'drizzle-orm';
 import { z } from 'zod';
-import type { APPLICATION_STAGES } from '../../../lib/candidate-options';
+import {
+  isHrStage,
+  type APPLICATION_STAGES,
+} from '../../../lib/candidate-options';
 import type { DbExecutor } from '../../db';
 import {
   findHandedOverPayload,
@@ -70,6 +73,7 @@ export function stageAddressees(
     readonly teamLeadId: string | null;
     readonly submittedToId: string | null;
     readonly onBehalf: boolean;
+    readonly cancelledHrId?: string | null;
   },
   find?: ActiveLookup,
 ): Promise<Addressed> {
@@ -83,9 +87,9 @@ export function stageAddressees(
         ? [change.teamLeadId]
         : change.via === 'TL_DECLINE'
           ? [change.onBehalf ? change.teamLeadId : null]
-          : change.from === 'POLYGRAPH' &&
+          : isHrStage(change.from) &&
               (change.via === null || change.via === 'MOVE_BACK')
-            ? [change.ownerId, change.teamLeadId]
+            ? [change.ownerId, change.teamLeadId, change.cancelledHrId ?? null]
             : change.via !== null
               ? []
               : change.to === 'REJECTED'

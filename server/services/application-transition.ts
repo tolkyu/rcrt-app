@@ -53,6 +53,7 @@ import { moveStageCount } from '../repositories/vacancy-stage-count';
 import { requestHash } from '../security/idempotency';
 import { toApplicationDto } from './shared/application-dto';
 import { consumeCandidateWriteLimit } from './shared/candidate-write';
+import { cancelOpenAttempt } from './shared/polygraph-attempts';
 import { stageAddressees } from './shared/addressees';
 import { releasedPlan } from './shared/pipeline-release';
 import { lockAuthors } from './shared/lock-authors';
@@ -75,6 +76,7 @@ export interface TransitionStep<P> {
   readonly to: Stage;
   readonly now: Date;
   readonly undo: Extract<TransitionPlan, { ok: true }>['undo'];
+  readonly isEligibleHr: (userId: string) => boolean;
 }
 
 export interface TransitionPreparation {
@@ -116,6 +118,10 @@ export interface TransitionDefinition<
   readonly recomputesMaxStage?: boolean;
   readonly pastTimePath?: 'body.slots';
   readonly writeWhere?: (auth: AuthContext) => SQL;
+  readonly parties?: (
+    tx: DbExecutor,
+    applicationId: string,
+  ) => Promise<readonly (string | null)[]>;
   readonly grants?: (
     auth: AuthContext,
     locked: LockedApplication,
@@ -181,8 +187,8 @@ export async function applyTransition<
     throw new ForbiddenError();
   const key = idempotencyKeySchema.parse(rawKey);
   const hash = requestHash({ applicationId, ...definition.body });
-  const now = ctx.clock.now();
-  await consumeCandidateWriteLimit(ctx, now);
+  const requested = ctx.clock.now();
+  await consumeCandidateWriteLimit(ctx, requested);
 
   return ctx.db.transaction(async (tx) => {
     const claim = await claimIdempotencyKey(tx, {
@@ -191,10 +197,17 @@ export async function applyTransition<
       key,
       requestHash: hash,
       resourceId: applicationId,
-      now,
-      expiredBefore: new Date(now.getTime() - IDEMPOTENCY_TTL_MS),
+      now: requested,
+      expiredBefore: new Date(requested.getTime() - IDEMPOTENCY_TTL_MS),
     });
-    const { auth } = await lockAuthors(ctx, tx, []);
+    const parties = claim.replayed
+      ? []
+      : ((await definition.parties?.(tx, applicationId)) ?? []);
+    const { auth, isEligiblePolygraphHr } = await lockAuthors(
+      ctx,
+      tx,
+      parties.filter((id) => id !== null),
+    );
     const readable = applicationReadWhere(auth);
     if (claim.replayed) {
       if (claim.requestHash !== hash)
@@ -227,6 +240,8 @@ export async function applyTransition<
     )
       throw new ConflictError('STALE_STATE');
     if (!locked.canWrite) throw new ForbiddenError();
+    const now = ctx.clock.now();
+    const judgedAt = definition.action === 'UNDO_REJECT' ? requested : now;
     const grants =
       definition.grants?.(auth, locked) ??
       new Set(
@@ -257,7 +272,7 @@ export async function applyTransition<
       {
         actorId: ctx.auth.userId,
         permissions: grants,
-        clock: { now: () => now },
+        clock: { now: () => judgedAt },
         undoPolicy: UNDO_POLICY,
         canUndoClose: definition.canUndoClose?.(grants) ?? false,
       },
@@ -272,6 +287,8 @@ export async function applyTransition<
       to,
       now,
       undo: planned.undo,
+      isEligibleHr: (userId) =>
+        isEligiblePolygraphHr(userId, locked.verticalId as VerticalId),
     };
 
     const applied = await transitionApplicationRow(tx, {
@@ -297,6 +314,10 @@ export async function applyTransition<
       ...(window === undefined ? {} : { window }),
     };
     const stageChanged = to !== locked.stage;
+    const cancelledHrId =
+      stageChanged && locked.stage === 'POLYGRAPH'
+        ? await cancelOpenAttempt(tx, ctx, locked, now)
+        : null;
     if (stageChanged) {
       const recipients = await stageAddressees(tx, {
         via: definition.via,
@@ -308,6 +329,7 @@ export async function applyTransition<
         teamLeadId: locked.teamLeadId,
         submittedToId: vacancy.teamLeadId,
         onBehalf: onBehalf ?? false,
+        cancelledHrId,
       });
       await appendEvent(tx, ctx, {
         type: 'application.stage_changed',

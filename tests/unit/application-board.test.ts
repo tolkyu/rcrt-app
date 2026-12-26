@@ -355,6 +355,18 @@ describe('dropVerdict', () => {
       'backPolygraph',
     ],
     [
+      'OFFER back for a recruiter names both heads',
+      card({ stage: 'OFFER' }),
+      'POLYGRAPH',
+      'backPolygraph',
+    ],
+    [
+      'OFFER back to POLYGRAPH with MOVE_BACK',
+      card({ stage: 'OFFER', actions: [action('MOVE_BACK', 'POLYGRAPH')] }),
+      'POLYGRAPH',
+      'allowed',
+    ],
+    [
       'the offer belongs to a later part',
       card({ stage: 'POLYGRAPH' }),
       'OFFER',

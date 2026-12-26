@@ -276,7 +276,7 @@ describe('reject and withdraw at NEW, IN_WORK and SUBMITTED_TO_TL [PIPE-02, D178
     },
   );
 
-  it.each(['OFFER', 'PROBATION'] as const)(
+  it.each(['PROBATION'] as const)(
     'keeps 409 INVALID_TRANSITION at %s and 409 STALE_STATE for another version',
     async (stage) => {
       await fixture.run(async (args) => {

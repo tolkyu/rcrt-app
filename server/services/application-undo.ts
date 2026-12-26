@@ -22,9 +22,11 @@ import {
   reopenCompletedInterview,
   restoreCancelledInterview,
 } from '../repositories/interview';
+import { findLatestAttemptHr } from '../repositories/polygraph';
 import { tlDecisionGrants, tlDecisionWhere } from './application-tl-decision';
 import { applicationRefOf, applyTransition } from './application-transition';
 import { handedOverAddressees } from './shared/addressees';
+import { reenterAttempt } from './shared/polygraph-attempts';
 
 export const undoApplicationClose = (
   ctx: RequestContext,
@@ -63,6 +65,7 @@ export const undoApplicationClose = (
     canUndoClose: (grants) =>
       [...grants].some((code) => code !== 'application.reject.undo'),
     body,
+    parties: async (tx, id) => [await findLatestAttemptHr(tx, id)],
     prepare: async (tx, locked) => {
       if (
         locked.stage !== 'REJECTED' ||
@@ -122,7 +125,13 @@ export const undoApplicationClose = (
       ...(undo ? { window: undo.window } : {}),
       ...(body.comment ? { comment: body.comment } : {}),
     }),
-    afterWrite: async (tx, actor, { locked, vacancy, to, now }) => {
+    afterWrite: async (tx, actor, step) => {
+      const { locked, vacancy, to, now } = step;
+      if (to === 'POLYGRAPH' && locked.closedAt)
+        await reenterAttempt(tx, actor, step, {
+          type: 'undoReject',
+          closedAt: locked.closedAt,
+        });
       if (locked.closedAt) {
         const change = {
           applicationId: locked.id,

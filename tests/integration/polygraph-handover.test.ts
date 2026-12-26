@@ -19,6 +19,10 @@ import {
   NotFoundError,
 } from '../../server/http/errors';
 import { recountStageCounts } from '../../server/repositories/vacancy-stage-count';
+import { rejectApplication } from '../../server/services/application-close';
+import { passTlInterview } from '../../server/services/application-interview-result';
+import { moveApplicationBack } from '../../server/services/application-move-back';
+import { undoApplicationClose } from '../../server/services/application-undo';
 import type { AuthDependencies } from '../../server/services/auth/deps';
 import {
   completeUpload,
@@ -568,4 +572,50 @@ describe('races have one outcome [ADR-028 §5]', () => {
       });
     }
   });
+});
+
+describe('reopening after the assigned HR leaves [ROLE-06, D251]', () => {
+  it.each(['reject', 'move back'] as const)(
+    'creates an unassigned attempt after %s and HR deactivation',
+    async (path) => {
+      await seedAttempt(app, 'ASSIGNED');
+      const input = {
+        expectedVersion: await applicationVersion(),
+        comment: '????????? ?????????? ?????????',
+      };
+      if (path === 'reject')
+        await rejectApplication(
+          as(headHr),
+          app.id,
+          { ...input, reasonCode: 'OTHER' },
+          randomUUID(),
+        );
+      else await moveApplicationBack(as(headHr), app.id, input, randomUUID());
+      expect(await deactivate(hr)).toMatchObject({ status: 'DEACTIVATED' });
+
+      const expectedVersion = await applicationVersion();
+      if (path === 'reject')
+        await undoApplicationClose(
+          as(admin),
+          app.id,
+          { expectedVersion },
+          randomUUID(),
+        );
+      else
+        await passTlInterview(
+          as(admin),
+          app.id,
+          { expectedVersion, feedback: '?????????? ????????' },
+          randomUUID(),
+        );
+
+      const attempts = await db.admin`
+        select attempt_no as "attemptNo", status, hr_user_id as "hrUserId"
+        from app.polygraph where application_id = ${app.id} order by attempt_no`;
+      expect(attempts).toEqual([
+        { attemptNo: 1, status: 'CANCELLED', hrUserId: hr.id },
+        { attemptNo: 2, status: 'UNASSIGNED', hrUserId: null },
+      ]);
+    },
+  );
 });

@@ -1,4 +1,5 @@
 import { BOARD_ACTIONS } from '../../../lib/application-actions';
+import { isHrStage } from '../../../lib/candidate-options';
 import { hasAnyGrant } from '../../authz/can';
 import type { AuthContext } from '../../authz/context';
 import type { Stage } from '../../authz/types';
@@ -30,7 +31,7 @@ export function offeredOnBoard(
 ) {
   return (
     action !== 'REJECT' ||
-    stage !== 'POLYGRAPH' ||
+    !isHrStage(stage) ||
     hasAnyGrant(auth, 'application.reject.recruiting')
   );
 }
