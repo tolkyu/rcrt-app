@@ -7,6 +7,7 @@ import { POST as NO_SHOW } from '../../app/api/v1/applications/[applicationId]/p
 import { POST as RESULT } from '../../app/api/v1/applications/[applicationId]/polygraph/result/route';
 import { POST as REJECT } from '../../app/api/v1/applications/[applicationId]/polygraph/reject/route';
 import { POST as RETAKE } from '../../app/api/v1/applications/[applicationId]/polygraph/retake/route';
+import { POST as RETURN } from '../../app/api/v1/applications/[applicationId]/polygraph/return/route';
 import { POST as REVIEW } from '../../app/api/v1/applications/[applicationId]/polygraph/review/route';
 import { GET as FILE_URL } from '../../app/api/v1/applications/[applicationId]/polygraph/results/[resultId]/file-url/route';
 import { POST as COMPLETE } from '../../app/api/v1/files/[fileId]/complete/route';
@@ -254,8 +255,32 @@ describe('polygraph routes [POLY-01, POLY-02, ADR-028 §10]', () => {
       expect((await post(REVIEW, 'review', review)).status).toBe(status);
       expect((await post(RETAKE, 'retake', {})).status).toBe(status);
       expect((await post(REJECT, 'reject', {})).status).toBe(status);
+      expect((await post(RETURN, 'return', {})).status).toBe(status);
     }
 
+    await signIn('head.hr@demo');
+    const empty = await post(RETURN, 'return', {
+      expectedVersion: review.expectedVersion,
+      comment: ' ',
+    });
+    expect(await empty.json()).toMatchObject({
+      errors: [{ path: 'body.comment' }],
+    });
+    const sentBack = await post(RETURN, 'return', {
+      expectedVersion: review.expectedVersion,
+      comment: NOTE,
+    });
+    expect(sentBack.status).toBe(200);
+    expect(await sentBack.text()).not.toContain(NOTE);
+    await signIn('hr@demo');
+    const corrected = await post(RESULT, 'result', {
+      expectedVersion: await version(),
+      outcome: 'FAIL',
+      comment: NOTE,
+    });
+    expect(corrected.status).toBe(200);
+    expect(await corrected.text()).not.toContain(NOTE);
+    review.expectedVersion = await version();
     await signIn('head.hr@demo');
     const missing = await post(REVIEW, 'review', {
       expectedVersion: review.expectedVersion,
