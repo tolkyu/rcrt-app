@@ -1,5 +1,17 @@
 # PROGRESS
 
+## 2026-12-26 — Polygraph B4: cancel on close, «Офер», undo (branch `tolkyu/p34-b4-cancel`, not pushed)
+
+| Item              | State                                                                                                                                                                                                                               |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API               | Reject, withdraw and move back from «Поліграф» cancel the open attempt in the same transaction. They also work at «Офер»; move back to «Поліграф» and undo of a rejection create a new attempt [PIPE-02, PIPE-08, D240, D241, D251] |
+| Deploy            | Closes the B3a release block on the API level                                                                                                                                                                                       |
+| No attempt change | Vacancy deletion closes only «Новий» and «В роботі». Vacancy status, routing and hand-over do not close applications                                                                                                                |
+| UI gaps (U3)      | The card at «Офер» has reject and withdraw but no move-back button. The board drag «Офер» to «Поліграф» shows the generic consequence texts, not «Буде створено нову спробу поліграфа.»                                             |
+| Read access       | Head HR and HR read from «Поліграф» by the highest stage, so after a move back to «Співбесіда» they get 404                                                                                                                         |
+| Audit             | «Поліграф скасовано» is the label of `polygraph.cancelled` (D257 line)                                                                                                                                                              |
+| Not run           | Newman, build, perf size, Playwright. Newman has refusal cases only: no demo application is at «Офер»                                                                                                                               |
+
 ## 2026-12-26 — Polygraph B3b: return and corrected result (branch `tolkyu/p34-b3b-return`, not pushed)
 
 | Item      | State                                                                                                                                                               |

@@ -342,6 +342,10 @@ The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`,
 | §7 audit label of a return (B3b)         | `polygraph.result_returned` is audited, but it is not in the action catalogue of the audit screen and has no label until D256. The screen shows its unknown-action text                |
 | §7 audit of a corrected result (B3b)     | `fields` names `file_id` only when the revision has a new file                                                                                                                         |
 | §13 files of B3b                         | `transitions.ts` and `machine.ts` are unchanged: return is an in-place write, as the result is                                                                                         |
+| §2.4 recreated attempt (B4)              | Emits `polygraph.assigned` (to the HR) and, with a kept time, `polygraph.scheduled` (to the owner); nothing for `UNASSIGNED`                                                           |
+| §2.4 undo, switched-off place (B4)       | The ADR was silent: a future session keeps its place, because the session holds its own copy (D250)                                                                                    |
+| §7 addressees of a close (B4)            | `application.stage_changed` from «Поліграф» or «Офер» names owner, Team Lead and, when an attempt was cancelled, its HR                                                                |
+| §5 lock order (B4)                       | Move back and undo read the previous attempt HR before the user locks, to lock that user with the actor                                                                                |
 
 ## 15. Differences from `docs/ux/phase-3-4-polygraph.md`
 
