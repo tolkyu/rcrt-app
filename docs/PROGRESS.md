@@ -1,5 +1,22 @@
 # PROGRESS
 
+## 2026-12-26 — Polygraph B3a: review, retake, reject (branch `tolkyu/p34-b3a-review`, not pushed)
+
+| Item      | State                                                                                                                                     |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| API       | `POST .../polygraph/review`, `/retake`, `/reject` for Admin and Head HR [POLY-05, D183, D243, D245, D247]                                 |
+| Reason    | «Поліграф не пройдено» is out of the ordinary reject, its list and vacancy deletion. Only the after-review reject accepts it              |
+| Not wired | No UI. No result, return or retake in card, board or history (B5). Return is B3b                                                          |
+| Deploy    | Do not release before B4: a confirmed pass reaches «Офер», where reject, withdraw and move back do not work yet (D241)                    |
+| Gaps      | Ordinary reject, withdraw and move back still leave the attempt open (B4). The retake comment is stored but no screen or API reads it yet |
+| Open      | Who reads the retake comment (decide in B5). D256 and D258 are not used                                                                   |
+| Not run   | Newman, build, perf size, Playwright                                                                                                      |
+
+- B4: close and move back must cancel open attempts. Test: `PENDING_REVIEW` → move back → Team Lead interview passed again → the old result cannot be confirmed.
+- B4: give Head HR the writes at «Офер» (D241). The race "confirm against move back" must then return `STALE_STATE` for Head HR.
+- Purge (Phase 5): remove the attempt comments and the retake comment.
+- Tech debt: close columns, event and audit in `polygraph-write.ts` repeat `application-transition.ts`.
+
 ## Return to work screens R13 - 2026-12-26
 
 - ROUTE-11, D216: a closed candidacy with `canReactivate` shows «Повернути в роботу». The dialog returns it to a vacancy or a position (preview without the source vacancy), with the warnings, the owner step and a safe retry after a lost response. Own lazy chunk; card bundle 182.85 kB (limit 185 kB).

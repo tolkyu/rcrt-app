@@ -162,7 +162,7 @@ export const applicationRefOf = (locked: LockedApplication) =>
 
 const PROGRESS_STAGES = 8;
 
-const rank = (stage: Stage) => {
+export const stageRank = (stage: Stage) => {
   const index = APPLICATION_STAGES.indexOf(stage);
   return index < PROGRESS_STAGES ? index + 1 : 0;
 };
@@ -280,8 +280,8 @@ export async function applyTransition<
       from: locked.stage,
       to,
       maxStageReached: definition.recomputesMaxStage
-        ? rank(to)
-        : Math.max(locked.maxStageReached, rank(to)),
+        ? stageRank(to)
+        : Math.max(locked.maxStageReached, stageRank(to)),
       columns: definition.columns(step),
       now,
     });

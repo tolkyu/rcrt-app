@@ -6,7 +6,12 @@ import {
   APPLICATION_SUBJECT_EVENT_TYPES,
   VACANCY_SUBJECT_EVENT_TYPES,
 } from '@/lib/vacancy-history-types';
-import { appendEvent, EVENT_PAYLOADS, STAGE_CHANGE_VIA } from '@/server/events';
+import {
+  appendEvent,
+  EVENT_PAYLOADS,
+  STAGE_CHANGE_VIA,
+  type EventDraft,
+} from '@/server/events';
 import { keyedRequestHash, requestHash } from '@/server/security/idempotency';
 
 const ref = { polygraphId: randomUUID(), attemptNo: 1 };
@@ -83,6 +88,21 @@ describe('polygraph events [HIST-01, D242]', () => {
       await expect(append).rejects.toThrow('is GENERAL');
     },
   );
+
+  it.each<Pick<EventDraft, 'pii' | 'sensitivity'>>([
+    { pii: { comment: '' } },
+    { pii: { comment: 'x', outcome: 'PASS' } },
+    { pii: { comment: 'x' }, sensitivity: 'POLYGRAPH' as const },
+  ])('keeps only the retake comment aside, not %o', async (extra) => {
+    const append = appendEvent(undefined as never, undefined as never, {
+      type: 'polygraph.retake_requested',
+      subjectType: 'polygraph',
+      subjectId: ref.polygraphId,
+      payload: ref,
+      ...extra,
+    });
+    await expect(append).rejects.toThrow('is GENERAL');
+  });
 
   it('stays out of the candidate and vacancy history type lists', () => {
     for (const list of [

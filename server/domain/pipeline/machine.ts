@@ -3,6 +3,7 @@ import {
   type BlockReasonCode,
 } from '../../../lib/application-actions';
 import type { Stage, VacancyStatus } from '../../authz/types';
+import type { PolygraphOutcome, PolygraphStatus } from '../polygraph/attempt';
 import {
   PIPELINE_ACTIONS,
   PIPELINE_TRANSITIONS,
@@ -85,7 +86,13 @@ function inputMissing(
   return REQUIRED_INPUT[action] === 'slotsAt' && !input?.slotsAt?.length;
 }
 
+export interface PolygraphReviewFacts {
+  readonly status: PolygraphStatus;
+  readonly outcome: PolygraphOutcome | null;
+}
+
 export interface ApplicationState {
+  readonly polygraph?: PolygraphReviewFacts | null;
   readonly interview?: InterviewFacts | null;
   readonly stage: Stage | null;
   readonly version: number;
@@ -195,6 +202,7 @@ const ADVANCING: readonly PipelineAction[] = [
   'TL_ACCEPT',
   'SCHEDULE_TL_INTERVIEW',
   'TL_INTERVIEW_PASS',
+  'POLYGRAPH_CONFIRM',
 ];
 
 const TEAM_LEAD_ACTIONS: readonly PipelineAction[] = [
@@ -293,6 +301,17 @@ function stageRefusal(
 ): TransitionRefusal | null {
   if (isInterviewAction(action))
     return interviewRefusal(action, state.interview ?? null, now, input);
+  if (action === 'POLYGRAPH_CONFIRM') {
+    const passed =
+      state.polygraph?.status === 'PENDING_REVIEW' &&
+      state.polygraph.outcome === 'PASS';
+    if (!passed) return 'INVALID_TRANSITION';
+  }
+  if (action === 'POLYGRAPH_REJECT') {
+    const status = state.polygraph?.status;
+    if (status !== 'FAILED' && status !== 'NOT_CONFIRMED')
+      return 'INVALID_TRANSITION';
+  }
   if (action === 'SCHEDULE_TL_INTERVIEW') {
     if (state.tlDecision !== 'ACCEPTED') return 'TL_NOT_ACCEPTED';
     if (state.teamLeadId === null) return 'VACANCY_HAS_NO_TEAM_LEAD';

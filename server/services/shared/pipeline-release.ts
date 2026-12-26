@@ -57,6 +57,13 @@ export function releasedPlan(
   );
 }
 
+export const polygraphStagePlan = (
+  state: ApplicationState,
+  action: Extract<PipelineAction, 'POLYGRAPH_CONFIRM' | 'POLYGRAPH_REJECT'>,
+  context: MachineContext,
+  expectedVersion: number,
+): TransitionPlan => plan(state, action, context, expectedVersion);
+
 export function releasedActions(
   state: ApplicationState,
   context: MachineContext,

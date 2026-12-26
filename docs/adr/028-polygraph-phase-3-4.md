@@ -334,6 +334,11 @@ The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`,
 | §7 audit (B2)                            | Adds `polygraph.file_rejected` `{attemptNo}` for refused content; a completed upload has no audit row                                                                                  |
 | §8 save (B2)                             | A `fileId` that a revision already uses is `FILE_NOT_READY`; B3b reuses the previous file when `fileId` is absent and must pass the latest revision to `polygraphPlan`                 |
 | §8 intent (B2)                           | An attempt not ready answers 409 `INVALID_TRANSITION` or `POLYGRAPH_NOT_STARTED`; bucket `polygraph` is created by `storage:ensure`                                                    |
+| §4 stage moves (B3a)                     | Pipeline actions `POLYGRAPH_CONFIRM` (T14) and `POLYGRAPH_REJECT` (T14d), permission `polygraph.review`, guarded by the attempt facts; they are not card actions                       |
+| §7 retake comment (B3a)                  | No column holds it, so it is the purgeable side row (`entity_event_pii`) of `polygraph.retake_requested`, the only polygraph event with `pii`; no reader selects it                    |
+| §7 addressees (B3a)                      | A pass is addressed by `polygraph.reviewed` only; a rejection has no such event, so its `application.stage_changed` names owner, Team Lead and HR of the attempt                       |
+| §10 comments (B3a)                       | Review and retake ≤ 2000, rejection ≤ 500 as other rejections. A missing «Не підтверджено» comment is the schema error on `body.comment`                                               |
+| §11 retake (B3a)                         | Event and audit subject is the new attempt                                                                                                                                             |
 
 ## 15. Differences from `docs/ux/phase-3-4-polygraph.md`
 

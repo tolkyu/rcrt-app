@@ -433,8 +433,9 @@ describe('POST /api/v1/vacancies/{id}/delete over HTTP [STORY-ARCH-03-1, ARCH-03
       const reasons = (
         body as unknown as { rejectionReasons: { code: string }[] }
       ).rejectionReasons.map(({ code }) => code);
-      expect(reasons).toHaveLength(8);
+      expect(reasons).toHaveLength(7);
       expect(reasons).not.toContain('VACANCY_DELETED');
+      expect(reasons).not.toContain('POLYGRAPH_FAILED');
 
       for (const attempt of [
         {

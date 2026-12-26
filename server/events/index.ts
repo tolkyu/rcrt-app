@@ -352,6 +352,8 @@ export type EventType = keyof typeof EVENT_PAYLOADS;
 export const EVENT_TYPES = Object.keys(EVENT_PAYLOADS) as EventType[];
 
 const json = z.json();
+const retakePii = z.strictObject({ comment: z.string().min(1) });
+
 const envelopeSchema = z
   .object({
     type: z.enum(EVENT_TYPES as [EventType, ...EventType[]]),
@@ -384,11 +386,14 @@ export async function appendEvent<T extends EventType>(
   draft: EventDraft<T>,
 ): Promise<bigint> {
   const data = envelopeSchema.parse(draft);
-  if (
-    data.type in POLYGRAPH_EVENT_PAYLOADS &&
-    (data.pii !== null || data.sensitivity !== 'GENERAL')
-  )
-    throw new Error(`${data.type} holds no PII and is GENERAL`);
+  if (data.type in POLYGRAPH_EVENT_PAYLOADS) {
+    const allowedPii =
+      data.pii === null ||
+      (data.type === 'polygraph.retake_requested' &&
+        retakePii.safeParse(data.pii).success);
+    if (!allowedPii || data.sensitivity !== 'GENERAL')
+      throw new Error(`${data.type} holds no PII and is GENERAL`);
+  }
   const payload = EVENT_PAYLOADS[data.type].parse(data.payload);
   const pii =
     data.type === 'vacancy.updated' && data.pii !== null
