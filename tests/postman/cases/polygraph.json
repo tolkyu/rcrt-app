@@ -621,5 +621,95 @@
       "comment": "Відмова після перевірки"
     },
     "code": "INVALID_TRANSITION"
+  },
+  {
+    "operation": "returnPolygraphResult",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-return-0001"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "comment": "Перевірте файл висновку"
+    },
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "returnPolygraphResult",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "Finance has no access",
+    "as": "finance",
+    "status": 404,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-return-0002"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "comment": "Перевірте файл висновку"
+    },
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "returnPolygraphResult",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "HR may not return",
+    "as": "hr",
+    "status": 403,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-return-0003"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "comment": "Перевірте файл висновку"
+    },
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "returnPolygraphResult",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "a return needs a comment",
+    "as": "head_hr",
+    "status": 400,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-return-0004"
+    },
+    "body": {
+      "expectedVersion": 3
+    },
+    "code": "VALIDATION_FAILED",
+    "errors": [
+      {
+        "path": "body.comment",
+        "code": "invalid_type"
+      }
+    ]
+  },
+  {
+    "operation": "returnPolygraphResult",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "refused before a result",
+    "as": "head_hr",
+    "status": 409,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-return-0005"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "comment": "Перевірте файл висновку"
+    },
+    "code": "INVALID_TRANSITION"
   }
 ]
