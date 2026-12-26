@@ -1,5 +1,17 @@
 # PROGRESS
 
+## 2026-12-26 — Polygraph B3a: review, retake, reject (branch `tolkyu/p34-b3a-review`, not pushed)
+
+| Item      | State                                                                                                                                     |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| API       | `POST .../polygraph/review`, `/retake`, `/reject` for Admin and Head HR [POLY-05, D183, D243, D245, D247]                                 |
+| Reason    | «Поліграф не пройдено» is out of the ordinary reject, its list and vacancy deletion. Only the after-review reject accepts it              |
+| Not wired | No UI. No result, return or retake in card, board or history (B5). Return is B3b                                                          |
+| Deploy    | Do not release before B4: a confirmed pass reaches «Офер», where reject, withdraw and move back do not work yet (D241)                    |
+| Gaps      | Ordinary reject, withdraw and move back still leave the attempt open (B4). The retake comment is stored but no screen or API reads it yet |
+| Open      | Who reads the retake comment (decide in B5). D256 and D258 are not used                                                                   |
+| Not run   | Newman, build, perf size, Playwright                                                                                                      |
+
 ## 2026-12-26 — Polygraph B2: PDF upload, result, file URL, cleanup (branch `tolkyu/p34-b2-result`, not pushed)
 
 | Item      | State                                                                                                                               |
