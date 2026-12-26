@@ -883,6 +883,25 @@ describe('polygraph read projection [POLY-05, HIST-02, D254, D258]', () => {
       ).rejects.toBeInstanceOf(NotFoundError);
   });
 
+  it('uses the protected permission on this row for mixed roles', async () => {
+    await returned();
+    const elsewhere = await multi(
+      ['HEAD_RECRUITER', app.verticalId],
+      ['HR', otherVerticalId],
+    );
+    const ordinary = await getApplicationPolygraph(as(elsewhere), app.id);
+    expect(ordinary.latest).toMatchObject({ state: 'AWAITING_RESULT' });
+    expect(ordinary.latest).not.toHaveProperty('revisions');
+    expect(ordinary).not.toHaveProperty('attempts');
+    const here = await multi(
+      ['HEAD_RECRUITER', otherVerticalId],
+      ['HR', app.verticalId],
+    );
+    expect(
+      (await getApplicationPolygraph(as(here), app.id)).latest,
+    ).toMatchObject({ state: 'RETURNED', status: 'RESULT_RETURNED' });
+  });
+
   it('shows the result after a decision and all attempts only to authorized HR', async () => {
     await returned();
     const secondFile = await upload(users.hr, 'read-second');
