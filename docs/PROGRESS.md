@@ -1,5 +1,14 @@
 # PROGRESS
 
+## 2026-12-26 — Polygraph R1: deactivation and role removal (branch `tolkyu/p34-r1-deactivation`, not pushed)
+
+| Item       | State                                                                                                                                                                         |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Block      | Deactivation and HR or Head HR role removal answer `USER_HAS_OPEN_WORK` while open attempts exist in that vertical [ROLE-06, D43]                                             |
+| Handover   | `GET /users/{userId}/open-polygraphs` (Admin, Head HR); `POST .../polygraph/assign` with `handover: true`. Screenshots 394-395                                                |
+| Gap for B4 | Undo of a rejection and move back must not return an open attempt to an inactive or ineligible HR (D251). Until then an attempt left on a rejected application does not block |
+| Not run    | Newman (CI)                                                                                                                                                                   |
+
 ## 2026-12-26 — Polygraph A1 + A2: places (branch `tolkyu/p34-a1-places`, not pushed)
 
 | Item       | State                                                                                                                                                        |

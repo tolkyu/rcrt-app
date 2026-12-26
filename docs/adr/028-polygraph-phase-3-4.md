@@ -344,6 +344,9 @@ The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`,
 | §7 audit label of a return (B3b)         | `polygraph.result_returned` is audited, but it is not in the action catalogue of the audit screen and has no label until D256. The screen shows its unknown-action text                |
 | §7 audit of a corrected result (B3b)     | `fields` names `file_id` only when the revision has a new file                                                                                                                         |
 | §13 files of B3b                         | `transitions.ts` and `machine.ts` are unchanged: return is an in-place write, as the result is                                                                                         |
+| §10 assign body (R1)                     | `handover?: true` marks the ROLE-06 handover; only with it may an attempt in `PENDING_REVIEW` move. Admin and Head HR only                                                             |
+| §10, §11 open work (R1)                  | Own route `GET /users/{id}/open-polygraphs` (`polygraph.assign`), so that the applications list and its grants stay unchanged. First 50 by age                                         |
+| §11 ROLE-06 scope (R1)                   | Only attempts of a live application at «Поліграф» block; an attempt left open on a closed application cannot be assigned and does not block (B4 cancels it)                            |
 
 ## 15. Differences from `docs/ux/phase-3-4-polygraph.md`
 
