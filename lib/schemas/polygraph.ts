@@ -6,6 +6,7 @@ import {
   POLYGRAPH_OUTCOMES,
   POLYGRAPH_RESULT_COMMENT_MAX,
   POLYGRAPH_RETAKE_COMMENT_MAX,
+  POLYGRAPH_RETURN_COMMENT_MAX,
   POLYGRAPH_REVIEW_COMMENT_MAX,
   POLYGRAPH_REVIEW_DECISIONS,
 } from '../polygraph-options';
@@ -79,6 +80,16 @@ export const reviewPolygraphSchema = z
   ])
   .meta({ id: 'ReviewPolygraph' });
 export type ReviewPolygraphInput = z.output<typeof reviewPolygraphSchema>;
+
+export const returnPolygraphResultSchema = z
+  .strictObject({
+    expectedVersion,
+    comment: multilineReason(POLYGRAPH_RETURN_COMMENT_MAX),
+  })
+  .meta({ id: 'ReturnPolygraphResult' });
+export type ReturnPolygraphResultInput = z.output<
+  typeof returnPolygraphResultSchema
+>;
 
 export const retakePolygraphSchema = z
   .strictObject({

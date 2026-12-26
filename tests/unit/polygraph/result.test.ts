@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { uploadIntentSchema } from '../../../lib/schemas/candidate-file';
-import { polygraphResultSchema } from '../../../lib/schemas/polygraph';
+import {
+  polygraphResultSchema,
+  returnPolygraphResultSchema,
+} from '../../../lib/schemas/polygraph';
 import { resultRefusal } from '../../../server/domain/polygraph/plan';
 
 const body = { expectedVersion: 1, outcome: 'PASS', comment: 'Без зауважень' };
@@ -41,6 +44,26 @@ describe('result body [POLY-03, ADR-028 §10]', () => {
     expect(
       uploadIntentSchema.safeParse({ ...intent, entityType: 'candidate' })
         .success,
+    ).toBe(false);
+  });
+});
+
+describe('return body [POLY-05, D254]', () => {
+  const returned = { expectedVersion: 1, comment: 'Не той файл' };
+
+  it('accepts a comment', () => {
+    expect(returnPolygraphResultSchema.safeParse(returned).success).toBe(true);
+  });
+
+  it.each([
+    ['no comment', { comment: undefined }],
+    ['an empty comment', { comment: '  ' }],
+    ['a long comment', { comment: 'а'.repeat(2001) }],
+    ['an unknown field', { outcome: 'PASS' }],
+    ['no version', { expectedVersion: undefined }],
+  ])('refuses %s', (_, over) => {
+    expect(
+      returnPolygraphResultSchema.safeParse({ ...returned, ...over }).success,
     ).toBe(false);
   });
 });

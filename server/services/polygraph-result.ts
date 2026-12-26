@@ -21,7 +21,7 @@ export const recordPolygraphResult = (
     operation: 'polygraph.result',
     permissions: ['polygraph.result.record'],
     body,
-    apply: async ({ tx, authors, locked, attempt, plan, now }) => {
+    apply: async ({ tx, authors, locked, attempt, result, plan, now }) => {
       const { fileId, outcome, comment } = body;
       const { to } = plan({
         type: 'result',
@@ -30,7 +30,7 @@ export const recordPolygraphResult = (
       });
       const { userId } = authors.auth;
       if (
-        !fileId ||
+        fileId &&
         !(await lockUnusedResultFile(tx, {
           fileId,
           attemptId: attempt.id,
@@ -38,11 +38,13 @@ export const recordPolygraphResult = (
         }))
       )
         throw new ConflictError('FILE_NOT_READY');
+      const revisionFileId = fileId ?? result?.fileId;
+      if (!revisionFileId) throw new ConflictError('FILE_NOT_READY');
       const revisionNo = await appendResultRevision(tx, {
         polygraphId: attempt.id,
         outcome,
         comment,
-        fileId,
+        fileId: revisionFileId,
         recordedBy: userId,
         recordedAt: now,
       });
@@ -59,7 +61,7 @@ export const recordPolygraphResult = (
             among: headHrOfVertical(tx, locked.verticalId, userId),
           })),
         },
-        fields: ['outcome', 'comment', 'file_id'],
+        fields: ['outcome', 'comment', ...(fileId ? ['file_id'] : [])],
         revisionNo,
       };
     },

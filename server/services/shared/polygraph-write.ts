@@ -47,6 +47,7 @@ import {
   findLatestResult,
   liveApplicationWhere,
   lockLatestAttempt,
+  type LatestResult,
   type LockedAttempt,
 } from '../../repositories/polygraph';
 import { moveStageCount } from '../../repositories/vacancy-stage-count';
@@ -67,6 +68,7 @@ export type PolygraphOperation =
   | 'polygraph.schedule'
   | 'polygraph.no_show'
   | 'polygraph.result'
+  | 'polygraph.return'
   | 'polygraph.review'
   | 'polygraph.retake'
   | 'polygraph.reject';
@@ -76,6 +78,7 @@ export interface PolygraphStep {
   readonly authors: Awaited<ReturnType<typeof lockAuthors>>;
   readonly locked: LockedApplication;
   readonly attempt: LockedAttempt;
+  readonly result: LatestResult | null;
   readonly now: Date;
   readonly plan: (command: PolygraphCommand) => PolygraphPlanned;
 }
@@ -98,6 +101,7 @@ type PolygraphEventType = Extract<
   | 'polygraph.rescheduled'
   | 'polygraph.no_show'
   | 'polygraph.result_recorded'
+  | 'polygraph.result_returned'
   | 'polygraph.reviewed'
   | 'polygraph.retake_requested'
 >;
@@ -213,7 +217,8 @@ export async function writePolygraph(
       throw new ConflictError('STALE_STATE');
     if (!attempt) throw new InvalidTransitionError('INVALID_TRANSITION');
     const result =
-      attempt.status === 'PENDING_REVIEW'
+      attempt.status === 'PENDING_REVIEW' ||
+      attempt.status === 'RESULT_RETURNED'
         ? await findLatestResult(tx, attempt.id)
         : null;
     const now = ctx.clock.now();
@@ -222,6 +227,7 @@ export async function writePolygraph(
       authors,
       locked,
       attempt,
+      result,
       now,
       plan: (command) => {
         const planned = polygraphPlan(
