@@ -12,6 +12,11 @@
 | Open      | Who reads the retake comment (decide in B5). D256 and D258 are not used                                                                   |
 | Not run   | Newman, build, perf size, Playwright                                                                                                      |
 
+- B4: close and move back must cancel open attempts. Test: `PENDING_REVIEW` → move back → Team Lead interview passed again → the old result cannot be confirmed.
+- B4: give Head HR the writes at «Офер» (D241). The race "confirm against move back" must then return `STALE_STATE` for Head HR.
+- Purge (Phase 5): remove the attempt comments and the retake comment.
+- Tech debt: close columns, event and audit in `polygraph-write.ts` repeat `application-transition.ts`.
+
 ## 2026-12-26 — Polygraph B2: PDF upload, result, file URL, cleanup (branch `tolkyu/p34-b2-result`, not pushed)
 
 | Item      | State                                                                                                                               |
