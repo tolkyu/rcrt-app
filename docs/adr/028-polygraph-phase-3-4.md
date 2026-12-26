@@ -339,6 +339,9 @@ The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`,
 | §7 addressees (B3a)                      | A pass is addressed by `polygraph.reviewed` only; a rejection has no such event, so its `application.stage_changed` names owner, Team Lead and HR of the attempt                       |
 | §10 comments (B3a)                       | Review and retake ≤ 2000, rejection ≤ 500 as other rejections. A missing «Не підтверджено» comment is the schema error on `body.comment`                                               |
 | §11 retake (B3a)                         | Event and audit subject is the new attempt                                                                                                                                             |
+| §7 audit label of a return (B3b)         | `polygraph.result_returned` is audited, but it is not in the action catalogue of the audit screen and has no label until D256. The screen shows its unknown-action text                |
+| §7 audit of a corrected result (B3b)     | `fields` names `file_id` only when the revision has a new file                                                                                                                         |
+| §13 files of B3b                         | `transitions.ts` and `machine.ts` are unchanged: return is an in-place write, as the result is                                                                                         |
 
 ## 15. Differences from `docs/ux/phase-3-4-polygraph.md`
 
