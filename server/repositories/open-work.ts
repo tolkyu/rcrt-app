@@ -12,6 +12,10 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
+import {
+  isPolygraphHrAssignment,
+  OPEN_POLYGRAPH_STATUSES,
+} from '../../lib/polygraph-options';
 import type { RoleAssignmentRef } from '../../lib/role-diff';
 import {
   isSourcerAssignment,
@@ -23,11 +27,13 @@ import {
   application,
   appUser,
   candidate,
+  polygraph,
   userRole,
   vacancy,
   vacancyRecruiter,
   vertical,
 } from '../db/schema';
+import { liveApplicationWhere } from './polygraph';
 
 export function sourcerVerticals(roles: readonly RoleAssignmentRef[]) {
   return roles.flatMap((assignment) =>
@@ -87,6 +93,30 @@ function openApplicationWhere(
   )!;
 }
 
+export function polygraphHrVerticals(roles: readonly RoleAssignmentRef[]) {
+  return roles.flatMap((assignment) =>
+    assignment.verticalId && isPolygraphHrAssignment(assignment)
+      ? [assignment.verticalId]
+      : [],
+  );
+}
+
+function openPolygraphWhere(
+  userId: string,
+  keptVerticalIds: readonly string[],
+) {
+  return and(
+    eq(polygraph.hrUserId, userId),
+    inArray(polygraph.status, [...OPEN_POLYGRAPH_STATUSES]),
+    eq(application.stage, 'POLYGRAPH'),
+    isNull(application.deletedAt),
+    liveApplicationWhere(),
+    keptVerticalIds.length
+      ? notInArray(application.verticalId, [...keptVerticalIds])
+      : undefined,
+  )!;
+}
+
 export async function userHasOpenWork(
   db: DbExecutor,
   userId: string,
@@ -98,7 +128,62 @@ export async function userHasOpenWork(
     .from(application)
     .where(openApplicationWhere(userId, sourcerVerticals(remainingRoles)))
     .limit(1);
-  return !!row;
+  if (row) return true;
+  const [attempt] = await db
+    .select({ id: polygraph.id })
+    .from(polygraph)
+    .innerJoin(application, eq(application.id, polygraph.applicationId))
+    .where(openPolygraphWhere(userId, polygraphHrVerticals(remainingRoles)))
+    .limit(1);
+  return !!attempt;
+}
+
+export async function listOpenPolygraphs(
+  db: DbExecutor,
+  query: {
+    readonly userId: string;
+    readonly scope: SQL;
+    readonly assignScope: SQL;
+    readonly candidateRead: SQL;
+    readonly keptVerticalIds: readonly string[];
+    readonly limit: number;
+  },
+) {
+  const where = and(
+    openPolygraphWhere(query.userId, query.keptVerticalIds),
+    query.scope,
+    query.assignScope,
+  )!;
+  const [items, [total]] = await Promise.all([
+    db
+      .select({
+        applicationId: application.id,
+        version: application.version,
+        candidateId: application.candidateId,
+        candidateName: sql<
+          string | null
+        >`case when ${query.candidateRead} then ${candidate.fullName} end`,
+        vacancyId: application.vacancyId,
+        vacancyNumber: vacancy.publicNo,
+        vacancyTitle: vacancy.title,
+        verticalId: application.verticalId,
+        verticalName: vertical.name,
+      })
+      .from(polygraph)
+      .innerJoin(application, eq(application.id, polygraph.applicationId))
+      .innerJoin(candidate, eq(candidate.id, application.candidateId))
+      .innerJoin(vacancy, eq(vacancy.id, application.vacancyId))
+      .innerJoin(vertical, eq(vertical.id, application.verticalId))
+      .where(where)
+      .orderBy(asc(polygraph.createdAt), asc(polygraph.id))
+      .limit(query.limit),
+    db
+      .select({ value: count() })
+      .from(polygraph)
+      .innerJoin(application, eq(application.id, polygraph.applicationId))
+      .where(where),
+  ]);
+  return { items, total: total!.value };
 }
 
 export async function listOpenApplications(

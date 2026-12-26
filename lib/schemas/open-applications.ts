@@ -60,6 +60,24 @@ export const openApplicationsSchema = z
   .strict();
 export type OpenApplications = z.output<typeof openApplicationsSchema>;
 
+export const openPolygraphsQuerySchema = openApplicationsQuerySchema.extend({
+  keepVerticalIds: openApplicationsQuerySchema.shape.keepVerticalIds.meta({
+    description:
+      'Comma-separated verticals in which the user keeps an HR or Head HR role; their polygraphs are left out. Omit for deactivation',
+  }),
+});
+export type OpenPolygraphsQuery = z.output<typeof openPolygraphsQuerySchema>;
+
+export const openPolygraphsSchema = openApplicationsSchema
+  .pick({ total: true })
+  .extend({
+    items: z
+      .array(openApplicationsSchema.shape.items.element.omit({ stage: true }))
+      .max(OPEN_APPLICATIONS_LIMIT),
+    assignees: openApplicationsSchema.shape.replacements,
+  });
+export type OpenPolygraphs = z.output<typeof openPolygraphsSchema>;
+
 export const reassignApplicationOwnersSchema = z
   .object({
     reason: multilineReason(REASSIGN_REASON_MAX).meta({

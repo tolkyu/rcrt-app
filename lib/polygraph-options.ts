@@ -71,3 +71,7 @@ export const POLYGRAPH_FILE_MAX_BYTES = 15 * 1024 * 1024;
 export const POLYGRAPH_FILE_MIME = 'application/pdf';
 export const POLYGRAPH_FILE_NAME = 'result.pdf';
 export const POLYGRAPH_HR_ROLES = ['HEAD_HR', 'HR'] as const;
+
+export const isPolygraphHrAssignment = (assignment: {
+  readonly role: string;
+}) => POLYGRAPH_HR_ROLES.some((role) => role === assignment.role);

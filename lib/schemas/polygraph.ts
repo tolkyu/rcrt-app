@@ -25,7 +25,14 @@ export const line = (max: number) =>
     .max(max);
 
 export const assignPolygraphSchema = z
-  .strictObject({ expectedVersion, hrUserId: uuid })
+  .strictObject({
+    expectedVersion,
+    hrUserId: uuid,
+    handover: z.literal(true).optional().meta({
+      description:
+        'Handover before a deactivation or role removal (ROLE-06); only it may reassign an attempt that waits for review.',
+    }),
+  })
   .meta({ id: 'AssignPolygraph' });
 export type AssignPolygraphInput = z.output<typeof assignPolygraphSchema>;
 
