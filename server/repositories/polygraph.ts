@@ -51,7 +51,10 @@ export async function insertRetakeAttempt(
 export async function findLatestResult(db: DbExecutor, polygraphId: string) {
   const [row] = await db
     .select({
+      id: polygraphResult.id,
       outcome: polygraphResult.outcome,
+      fileId: polygraphResult.fileId,
+      recordedBy: polygraphResult.recordedBy,
       returnedAt: polygraphResult.returnedAt,
     })
     .from(polygraphResult)
@@ -59,6 +62,25 @@ export async function findLatestResult(db: DbExecutor, polygraphId: string) {
     .orderBy(desc(polygraphResult.revisionNo))
     .limit(1);
   return row ?? null;
+}
+
+export type LatestResult = NonNullable<
+  Awaited<ReturnType<typeof findLatestResult>>
+>;
+
+export async function markResultReturned(
+  db: DbExecutor,
+  resultId: string,
+  values: {
+    readonly returnedBy: string;
+    readonly returnedAt: Date;
+    readonly returnComment: string;
+  },
+) {
+  await db
+    .update(polygraphResult)
+    .set(values)
+    .where(eq(polygraphResult.id, resultId));
 }
 
 export const liveApplicationWhere = (): SQL =>
