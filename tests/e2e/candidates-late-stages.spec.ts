@@ -14,9 +14,10 @@ import {
   cleanup,
   copy,
   dialogOf,
-  MEET,
   openCard,
   pickMenuItem,
+  placeLate,
+  type Late,
   VACANCY,
   pipelineTrigger,
   seedApplication,
@@ -54,38 +55,6 @@ test.afterEach(async () => {
     );
 });
 
-async function place(applicationId: string, stage: Late) {
-  const passed = stage === 'POLYGRAPH';
-  await withOwner(async (sql) => {
-    const [row] = await sql<{ vacancy: string }[]>`
-      update app.application
-      set stage = ${stage}, max_stage_reached = ${passed ? 5 : 4},
-        stage_entered_at = '2026-11-16T09:00:00.000Z'
-      where id = ${applicationId}
-      returning vacancy_id as vacancy`;
-    await sql`
-      insert into app.interview (application_id, kind, status, meet_url, scheduled_at,
-        interviewer_id, created_by, result, result_recorded_by, completed_at)
-      select a.id, 'TL_INTERVIEW', ${passed ? 'COMPLETED' : 'SCHEDULED'}, ${MEET},
-        ${passed ? '2026-11-16T09:00:00.000Z' : '2027-03-01T09:00:00.000Z'}::timestamptz,
-        v.team_lead_id, v.team_lead_id, ${passed ? 'PASS' : null},
-        ${passed ? sql`v.team_lead_id` : null},
-        ${passed ? '2026-11-16T10:00:00.000Z' : null}::timestamptz
-      from app.application a join app.vacancy v on v.id = a.vacancy_id
-      where a.id = ${applicationId}`;
-    await sql`
-      insert into app.vacancy_stage_count (vacancy_id, stage, count)
-      select ${row!.vacancy}, s.stage, count(a.id)::integer
-      from (values ('SUBMITTED_TO_TL'), (${stage})) as s(stage)
-      left join app.application a on a.vacancy_id = ${row!.vacancy}
-        and a.stage = s.stage and a.deleted_at is null
-      group by s.stage
-      on conflict (vacancy_id, stage) do update set count = excluded.count`;
-  });
-}
-
-type Late = 'TL_INTERVIEW' | 'POLYGRAPH';
-
 async function seedAt(
   info: TestInfo,
   label: string,
@@ -95,7 +64,7 @@ async function seedAt(
   const name = candidateName(info, label);
   seeded = await seedApplication(RECRUITER, name, vacancyId);
   await advance(RECRUITER, seeded.applicationId, 'SUBMITTED_TO_TL');
-  await place(seeded.applicationId, stage);
+  await placeLate(seeded.applicationId, stage);
   return name;
 }
 
@@ -432,5 +401,62 @@ test.describe('sourcer of an application of another recruiter [PIPE-05]', () => 
       copy.status.pending.split(':')[0]!,
     );
     await expect(notice(page)).toHaveCount(0);
+  });
+});
+
+test.describe('Head Recruiter at the offer [PIPE-06, D241]', () => {
+  test.use({ storageState: sessionFile(HEAD) });
+
+  test('moves the application back to the polygraph', async ({
+    page,
+  }, info) => {
+    const name = await seedAt(info, 'назад з офера', 'OFFER');
+    await openCard(page, seeded!, name);
+    await openMoveBack(page, stages.POLYGRAPH)();
+    const dialog = dialogOf(page);
+    await expect(dialog).toContainText(copy.moveBack.consequenceAttempt);
+    await expect(dialog).not.toContainText(copy.moveBack.consequenceDecision);
+    await expect(dialog).not.toContainText(copy.moveBack.consequenceAccess);
+    await checkAccessibility(page, info);
+    await dialog
+      .getByRole('button', { name: messages.common.cancel, exact: true })
+      .click();
+    await expect(pipelineTrigger(page)).toBeFocused();
+    await openMoveBack(page, stages.POLYGRAPH)();
+    await dialog.getByRole('textbox').fill('Потрібна нова перевірка');
+    await dialog
+      .getByRole('button', { name: moveBackTo(stages.POLYGRAPH) })
+      .click();
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      toast(
+        page,
+        messages.candidates.history.events.stageChanged
+          .replace('{from}', stages.OFFER)
+          .replace('{to}', stages.POLYGRAPH),
+      ),
+    ).toBeVisible();
+    await expect(status(page).first()).toContainText(
+      copy.status.interviewPassed,
+    );
+  });
+
+  test('captures the card at the offer', async ({ page }, info) => {
+    test.setTimeout(60_000);
+    const name = await seedAt(info, 'картка на офері', 'OFFER');
+    await freezeGalleryClock(page, { wallClock: true });
+    await openCard(page, seeded!, name);
+    await expect(pipelineTrigger(page)).toBeVisible();
+    await checkAccessibility(page, info);
+    await capture(
+      page,
+      info,
+      'head-recruiter',
+      'pipeline-offer',
+      seeded!,
+      undefined,
+      undefined,
+      '402',
+    );
   });
 });

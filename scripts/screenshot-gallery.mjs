@@ -2743,6 +2743,23 @@ const groups3 = [
     ],
   },
   {
+    screen: 'Повернення з «Офер»',
+    role: 'Керівник рекрутингу',
+    roles: ['Керівник рекрутингу'],
+    states: [
+      {
+        file: '401-head-recruiter-board-move-back-offer-dialog',
+        dir: 'phase-3',
+        heading: 'Дошка: вікно повернення на «Поліграф»',
+      },
+      {
+        file: '402-head-recruiter-candidate-pipeline-offer',
+        dir: 'phase-3',
+        heading: 'Картка кандидата на етапі «Офер»',
+      },
+    ],
+  },
+  {
     screen: 'Делеговані запрошення: картка користувача',
     role: 'Адміністратор',
     roles: ['Адміністратор'],
