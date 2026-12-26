@@ -81,7 +81,12 @@
             "exclusiveMinimum": 0,
             "description": "Version the client last read; a different current version answers 409 STALE_STATE and nothing is saved."
           },
-          "hrUserId": { "type": "string", "format": "uuid" }
+          "hrUserId": { "type": "string", "format": "uuid" },
+          "handover": {
+            "type": "boolean",
+            "enum": [true],
+            "description": "Handover before a deactivation or role removal (ROLE-06); only it may reassign an attempt that waits for review."
+          }
         },
         "required": ["expectedVersion", "hrUserId"],
         "additionalProperties": false
@@ -8682,7 +8687,7 @@
     "/applications/{applicationId}/polygraph/assign": {
       "post": {
         "operationId": "assignPolygraph",
-        "summary": "Assign the open polygraph to an HR (POLY-01, D246). Admin and Head HR of the vertical assign or reassign any active HR or Head HR of the vertical; an HR may only send their own id and only for an unassigned attempt. A first assignment needs a vacancy that is not on hold or cancelled; a reassignment works on every vacancy status. 400 `not_eligible` or `nothing_changed`; 403 without the grant or for an HR naming another person; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
+        "summary": "Assign the open polygraph to an HR (POLY-01, D246). Admin and Head HR of the vertical assign or reassign any active HR or Head HR of the vertical; an HR may only send their own id and only for an unassigned attempt. A first assignment needs a vacancy that is not on hold or cancelled; a reassignment works on every vacancy status. An attempt waiting for review moves only with `handover: true`, the ROLE-06 handover. 400 `not_eligible` or `nothing_changed`; 403 without the grant or for an HR naming another person; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`",
         "tags": ["Polygraph"],
         "parameters": [
           {
@@ -20848,6 +20853,143 @@
                     }
                   },
                   "required": ["total", "items", "replacements"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{userId}/open-polygraphs": {
+      "get": {
+        "operationId": "listOpenPolygraphsOfUser",
+        "summary": "Open polygraphs assigned to the user, as open work for deactivation and role removal (ROLE-06, D43): the first 50 by age with the total, plus the active HR and Head HR of their verticals. Admin sees all verticals, a Head HR only their own",
+        "tags": ["Polygraph"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "User id (uuid)."
+            },
+            "required": true,
+            "description": "User id (uuid).",
+            "name": "userId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 2000,
+              "description": "Comma-separated verticals in which the user keeps an HR or Head HR role; their polygraphs are left out. Omit for deactivation"
+            },
+            "required": false,
+            "description": "Comma-separated verticals in which the user keeps an HR or Head HR role; their polygraphs are left out. Omit for deactivation",
+            "name": "keepVerticalIds",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": { "type": "integer", "minimum": 0 },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "applicationId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "version": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "candidateId": { "type": "string", "format": "uuid" },
+                          "candidateName": { "type": ["string", "null"] },
+                          "vacancyId": { "type": "string", "format": "uuid" },
+                          "vacancyNumber": { "type": "string" },
+                          "vacancyTitle": { "type": "string" },
+                          "verticalId": { "type": "string", "format": "uuid" },
+                          "verticalName": { "type": "string" }
+                        },
+                        "required": [
+                          "applicationId",
+                          "version",
+                          "candidateId",
+                          "candidateName",
+                          "vacancyId",
+                          "vacancyNumber",
+                          "vacancyTitle",
+                          "verticalId",
+                          "verticalName"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 50
+                    },
+                    "assignees": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "verticalId": { "type": "string", "format": "uuid" },
+                          "userId": { "type": "string", "format": "uuid" },
+                          "fullName": { "type": "string" }
+                        },
+                        "required": ["verticalId", "userId", "fullName"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["total", "items", "assignees"],
                   "additionalProperties": false
                 }
               }

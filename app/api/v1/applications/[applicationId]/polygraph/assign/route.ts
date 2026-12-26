@@ -16,7 +16,7 @@ export const POST = defineRoute(
     requireGrant: ['polygraph.assign', 'polygraph.assign.self'],
     idempotent: true,
     summary:
-      'Assign the open polygraph to an HR (POLY-01, D246). Admin and Head HR of the vertical assign or reassign any active HR or Head HR of the vertical; an HR may only send their own id and only for an unassigned attempt. A first assignment needs a vacancy that is not on hold or cancelled; a reassignment works on every vacancy status. 400 `not_eligible` or `nothing_changed`; 403 without the grant or for an HR naming another person; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`',
+      'Assign the open polygraph to an HR (POLY-01, D246). Admin and Head HR of the vertical assign or reassign any active HR or Head HR of the vertical; an HR may only send their own id and only for an unassigned attempt. A first assignment needs a vacancy that is not on hold or cancelled; a reassignment works on every vacancy status. An attempt waiting for review moves only with `handover: true`, the ROLE-06 handover. 400 `not_eligible` or `nothing_changed`; 403 without the grant or for an HR naming another person; 404 for an application the caller cannot read; 409 `STALE_STATE`, `INVALID_TRANSITION`, `VACANCY_ON_HOLD`, `VACANCY_NOT_OPEN`, `IDEMPOTENCY_KEY_REUSED`; 429 `RATE_LIMITED`',
     tags: ['Polygraph'],
     params: applicationIdParamsSchema,
     body: assignPolygraphSchema,

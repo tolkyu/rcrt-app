@@ -30,12 +30,15 @@ import { ApiError } from '@/lib/api-client';
 import { settingsVerticalsQuery } from '@/lib/queries/settings';
 import {
   openApplicationsQuery,
+  openPolygraphsQuery,
   settingsUsersKey as usersKey,
   updateUserRolesRequest,
   useAdoptUserVersion,
   useRefreshUserCard,
+  userReassignMutationKey,
   userRolesMutationKey,
 } from '@/lib/queries/user-detail';
+import { isPolygraphHrAssignment } from '@/lib/polygraph-options';
 import { queryKeys } from '@/lib/query-keys';
 import {
   diffRoleAssignments,
@@ -56,6 +59,7 @@ import {
   useInviteRightCheck,
 } from './invite-right-check';
 import { OpenApplicationsSection } from './open-applications-section';
+import { OpenPolygraphsSection } from './open-polygraphs-section';
 import { RoleChips } from './role-chips';
 import { RoleMatrix, parseRoleKey, roleKey } from './role-matrix';
 
@@ -127,7 +131,9 @@ export function EditRolesDialog({
   const [error, setError] = useState<InlineError | null>(null);
   const [confirming, setConfirming] = useState(false);
   const mutationKey = userRolesMutationKey(detail.id);
-  const busy = useIsMutating({ mutationKey }) > 0;
+  const handingOver =
+    useIsMutating({ mutationKey: userReassignMutationKey(detail.id) }) > 0;
+  const busy = useIsMutating({ mutationKey }) > 0 || handingOver;
 
   const close = () => {
     if (busy) return;
@@ -184,9 +190,20 @@ export function EditRolesDialog({
     ),
     enabled: losesSourcing,
   });
-  const blocked =
-    losesSourcing &&
-    (openApplications.isLoading || (openApplications.data?.total ?? 0) > 0);
+  const losesPolygraphs = removed.some(isPolygraphHrAssignment);
+  const openPolygraphs = useQuery({
+    ...openPolygraphsQuery(
+      detail.id,
+      next
+        .filter(isPolygraphHrAssignment)
+        .flatMap(({ verticalId }) => (verticalId ? [verticalId] : [])),
+    ),
+    enabled: losesPolygraphs,
+  });
+  const blocked = [
+    losesSourcing && openApplications,
+    losesPolygraphs && openPolygraphs,
+  ].some((work) => work && (work.isLoading || (work.data?.total ?? 0) > 0));
   const holdsAdmin = initial.some(isAdminAssignment);
   const adminLock = !holdsAdmin
     ? null
@@ -406,13 +423,19 @@ export function EditRolesDialog({
                 query={openApplications}
               />
             )}
+            {losesPolygraphs && (
+              <OpenPolygraphsSection
+                userId={detail.id}
+                query={openPolygraphs}
+              />
+            )}
             <div className="border-border bg-surface sticky -bottom-[max(1.5rem,env(safe-area-inset-bottom))] -mx-6 -mb-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-col gap-2 border-t px-6 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end md:static md:m-0 md:border-t-0 md:p-0">
               <Button
                 type="button"
                 variant="outline"
                 className="h-12 sm:h-10"
                 onClick={close}
-                disabled={pending}
+                disabled={pending || handingOver}
               >
                 {tCommon('cancel')}
               </Button>

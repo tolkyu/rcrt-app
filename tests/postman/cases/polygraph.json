@@ -938,5 +938,131 @@
     "as": "finance",
     "status": 404,
     "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listOpenPolygraphsOfUser",
+    "params": {
+      "userId": "13edb8c8-47d3-4530-ae87-55b9624212d0"
+    },
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "listOpenPolygraphsOfUser",
+    "params": {
+      "userId": "13edb8c8-47d3-4530-ae87-55b9624212d0"
+    },
+    "name": "Finance has no access",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listOpenPolygraphsOfUser",
+    "params": {
+      "userId": "13edb8c8-47d3-4530-ae87-55b9624212d0"
+    },
+    "name": "Admin without TOTP",
+    "as": "admin_aal1",
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "listOpenPolygraphsOfUser",
+    "params": {
+      "userId": "13edb8c8-47d3-4530-ae87-55b9624212d0"
+    },
+    "name": "HR cannot list open polygraphs",
+    "as": "hr",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listOpenPolygraphsOfUser",
+    "params": {
+      "userId": "13edb8c8-47d3-4530-ae87-55b9624212d0"
+    },
+    "name": "Head Recruiter cannot list open polygraphs",
+    "as": "head_recruiter_gambling",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listOpenPolygraphsOfUser",
+    "params": {
+      "userId": "00000000-0000-4000-8000-000000000000"
+    },
+    "name": "an unknown user is 404",
+    "as": "admin",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listOpenPolygraphsOfUser",
+    "params": {
+      "userId": "13edb8c8-47d3-4530-ae87-55b9624212d0"
+    },
+    "query": {
+      "keepVerticalIds": "x"
+    },
+    "name": "junk kept verticals are a field error",
+    "as": "admin",
+    "status": 400,
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "listOpenPolygraphsOfUser",
+    "params": {
+      "userId": "13edb8c8-47d3-4530-ae87-55b9624212d0"
+    },
+    "name": "Admin lists the open polygraphs of an HR",
+    "as": "admin",
+    "status": 200
+  },
+  {
+    "operation": "listOpenPolygraphsOfUser",
+    "params": {
+      "userId": "13edb8c8-47d3-4530-ae87-55b9624212d0"
+    },
+    "name": "Head HR lists them in advance",
+    "as": "head_hr",
+    "status": 200
+  },
+  {
+    "operation": "assignPolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "a handover flag is only ever true",
+    "as": "admin",
+    "status": 400,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-handover-0001"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "hrUserId": "13edb8c8-47d3-4530-ae87-55b9624212d0",
+      "handover": false
+    },
+    "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "assignPolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "Admin hands the session over before a deactivation",
+    "as": "admin",
+    "status": 200,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-handover-0002"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "hrUserId": "cf57ca0d-4fbc-4295-afe3-c1bff77168a5",
+      "handover": true
+    }
   }
 ]
