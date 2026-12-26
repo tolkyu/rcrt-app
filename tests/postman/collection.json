@@ -72316,7 +72316,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"expectedVersion\":99,\"reasonCode\":\"POLYGRAPH_FAILED\",\"comment\":\"Потрібне уточнення\"}",
+              "raw": "{\"expectedVersion\":99,\"reasonCode\":\"OTHER\",\"comment\":\"Потрібне уточнення\"}",
               "options": { "raw": { "language": "json" } }
             }
           },
