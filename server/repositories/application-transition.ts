@@ -46,6 +46,18 @@ export async function findApplicationRefs(
   return row ?? null;
 }
 
+export async function findApplicationVersion(
+  db: DbExecutor,
+  applicationId: string,
+): Promise<number | null> {
+  const [row] = await db
+    .select({ version: application.version })
+    .from(application)
+    .where(eq(application.id, applicationId))
+    .limit(1);
+  return row?.version ?? null;
+}
+
 export async function lockApplicationForTransition(
   db: DbExecutor,
   applicationId: string,
