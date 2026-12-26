@@ -7,7 +7,18 @@
 - After deployment, refresh already open board tabs. Their older browser bundle validates the response with a strict schema that predates the new field.
 - Card and history projections are tracked in the remaining B5 work.
 
-## 2026-12-26 — Polygraph B4: cancel on close, «Офер», undo (`codex/p34-b4-resume`)
+## 2026-12-26 — Polygraph R1: deactivation and role removal (PR #148, merged)
+
+| Item             | State                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Block            | Deactivation and HR or Head HR role removal answer `USER_HAS_OPEN_WORK` while open attempts exist in that vertical [ROLE-06, D43]    |
+| Handover         | `GET /users/{userId}/open-polygraphs` (Admin, Head HR); `POST .../polygraph/assign` with `handover: true`. Screenshots 394-395       |
+| Pending review   | Admin can hand over the attempt in Settings. Head HR can use the API in their vertical (owner confirmed 2026-12-26).                 |
+| B4 regression    | Close or move back from Polygraph, deactivate the assigned HR, then undo or pass the interview again. The new attempt is unassigned. |
+| Tech debt        | `open-polygraphs-section.tsx` repeats the loading, error and picker rows of `open-applications-section.tsx`                          |
+| CI               | All 15 checks passed, including desktop/mobile Playwright, integration tests and Newman.                                                      |
+
+## 2026-12-26 — Polygraph B4: cancel on close, «Офер», undo (PR #147, merged)
 
 | Item                 | State                                                                                                                                                                                                                                                |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -23,7 +34,7 @@
 | Unit and integration | 10,201 unit and 2,409 focused integration tests passed on `d3ba36b9`                                                                                                                                                                                 |
 | Playwright           | Request suites: desktop 91 passed, 2 skipped and one failed screening test; the screening group passed 3/3 on rerun. Mobile 90 passed and 4 skipped. All offer move-back and capture cases passed on desktop and mobile                              |
 | Build and size       | Local production build and configured route size limits passed. Candidate card 183.09 kB of 185 kB, board 176.41 kB of 180 kB                                                                                                                        |
-| Remaining checks     | Hosted CI, Newman and runtime performance. The Newman collection covers refusals; successful transitions are covered by integration tests                                                                                                            |
+| Remaining checks     | All 15 CI checks passed after fixing the Newman stale-version fixture. The Newman collection covers refusals; integration tests cover successful transitions                                                                                                            |
 
 ## 2026-12-26 — Polygraph decisions and places
 

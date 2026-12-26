@@ -39,7 +39,9 @@ export const assignPolygraph = (
       const manages = can(auth, 'polygraph.assign', applicationRefOf(locked));
       if (!manages && body.hrUserId !== auth.userId) throw new ForbiddenError();
       const { to } = plan(
-        manages ? { type: 'assign', handover: false } : { type: 'take' },
+        manages
+          ? { type: 'assign', handover: body.handover === true }
+          : { type: 'take' },
       );
       const vertical = locked.verticalId as VerticalId;
       if (!authors.isEligiblePolygraphHr(body.hrUserId, vertical))

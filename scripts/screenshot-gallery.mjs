@@ -2647,6 +2647,15 @@ const groups3 = [
     ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
   },
   {
+    screen: 'Деактивація та зняття ролі: незавершені поліграфи',
+    role: 'Адміністратор',
+    roles: ['Адміністратор'],
+    states: [
+      ['394-admin-user-deactivate-polygraphs', 'Деактивація HR-менеджера'],
+      ['395-admin-user-roles-polygraphs', 'Зняття ролі HR-менеджера'],
+    ].map(([file, heading]) => ({ file, dir: 'phase-3', heading })),
+  },
+  {
     screen: 'Картка кандидата: вибір наступного тімліда',
     role: 'Рекрутер',
     roles: ['Рекрутер', 'Керівник рекрутингу'],

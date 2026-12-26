@@ -61,6 +61,40 @@ export const openApplicationsQuery = (
   });
 };
 
+export const openPolygraphsQuery = (
+  id: string,
+  keepVerticalIds: readonly string[],
+) => {
+  const keep = [...keepVerticalIds].sort().join(',');
+  return queryOptions({
+    queryKey: [...queryKeys.settingsUser(id), 'open-polygraphs', keep],
+    staleTime: 0,
+    retry: retryServerErrors,
+    queryFn: ({ signal }) =>
+      apiRequest(
+        `/users/${id}/open-polygraphs${keep ? `?keepVerticalIds=${keep}` : ''}`,
+        {
+          schema: async () =>
+            (await openApplicationSchemas()).openPolygraphsSchema,
+          signal,
+        },
+      ),
+  });
+};
+
+export const handOverPolygraphRequest = (
+  applicationId: string,
+  body: { expectedVersion: number; hrUserId: string; handover: true },
+  key: string,
+) =>
+  apiRequest(`/applications/${applicationId}/polygraph/assign`, {
+    method: 'POST',
+    body,
+    headers: { 'Idempotency-Key': key },
+    schema: async () =>
+      (await import('@/lib/schemas/application')).applicationSchema,
+  });
+
 export const reassignApplicationsRequest = (
   body: {
     reason: string;
