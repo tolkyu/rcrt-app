@@ -386,5 +386,232 @@
     "as": "hr",
     "status": 404,
     "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listSettingsPolygraphLocations",
+    "name": "places need a session",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "listSettingsPolygraphLocations",
+    "name": "Admin lists places and starts the places run",
+    "as": "admin",
+    "status": 200,
+    "script": "polygraph-places-run-start"
+  },
+  {
+    "operation": "listSettingsPolygraphLocations",
+    "name": "places are hidden from Finance",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "listSettingsPolygraphLocations",
+    "name": "places need the Admin second factor",
+    "as": "admin_aal1",
+    "status": 401,
+    "code": "MFA_REQUIRED"
+  },
+  {
+    "operation": "listSettingsPolygraphLocations",
+    "name": "HR may not manage places",
+    "as": "hr",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listSettingsPolygraphLocations",
+    "name": "Head Recruiter may not manage places",
+    "as": "head_recruiter_gambling",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "createPolygraphLocation",
+    "name": "Head Recruiter may not add a place",
+    "as": "head_recruiter_gambling",
+    "status": 403,
+    "code": "FORBIDDEN",
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-place-{{place_run}}-01"
+    },
+    "body": {
+      "name": "Тест API {{place_run}}",
+      "city": "Демо-місто",
+      "address": "вул. Демонстраційна, 1"
+    }
+  },
+  {
+    "operation": "createPolygraphLocation",
+    "name": "Admin adds a place",
+    "as": "admin",
+    "status": 201,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-place-{{place_run}}-02"
+    },
+    "body": {
+      "name": "Тест API {{place_run}}",
+      "city": "Демо-місто",
+      "address": "вул. Демонстраційна, 1"
+    },
+    "script": "polygraph-place-created"
+  },
+  {
+    "operation": "createPolygraphLocation",
+    "name": "the same key returns the same place",
+    "as": "admin",
+    "status": 201,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-place-{{place_run}}-02"
+    },
+    "body": {
+      "name": "Тест API {{place_run}}",
+      "city": "Демо-місто",
+      "address": "вул. Демонстраційна, 1"
+    },
+    "script": "polygraph-place-replayed"
+  },
+  {
+    "operation": "createPolygraphLocation",
+    "name": "a reused key with another body is refused",
+    "as": "admin",
+    "status": 409,
+    "code": "IDEMPOTENCY_KEY_REUSED",
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-place-{{place_run}}-02"
+    },
+    "body": {
+      "name": "Тест API {{place_run}}",
+      "city": "Львів",
+      "address": "вул. Демонстраційна, 1"
+    }
+  },
+  {
+    "operation": "createPolygraphLocation",
+    "name": "the same name in another letter case is refused",
+    "as": "admin",
+    "status": 409,
+    "code": "LOCATION_NAME_TAKEN",
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-place-{{place_run}}-03"
+    },
+    "body": {
+      "name": "тест api {{place_run}}",
+      "city": "Демо-місто",
+      "address": "вул. Демонстраційна, 1"
+    }
+  },
+  {
+    "operation": "createPolygraphLocation",
+    "name": "a place needs a city",
+    "as": "admin",
+    "status": 400,
+    "code": "VALIDATION_FAILED",
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-place-{{place_run}}-04"
+    },
+    "body": {
+      "name": "Тест API {{place_run}} Б",
+      "city": "",
+      "address": "вул. Демонстраційна, 2"
+    },
+    "errors": [
+      {
+        "path": "body.city",
+        "code": "too_small"
+      }
+    ]
+  },
+  {
+    "operation": "patchPolygraphLocation",
+    "name": "Admin switches the place off",
+    "as": "admin",
+    "status": 200,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-place-{{place_run}}-05"
+    },
+    "params": {
+      "locationId": "{{place_id}}"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "isActive": false
+    },
+    "script": "polygraph-place-off"
+  },
+  {
+    "operation": "patchPolygraphLocation",
+    "name": "a stale place version is refused",
+    "as": "admin",
+    "status": 409,
+    "code": "STALE_STATE",
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-place-{{place_run}}-06"
+    },
+    "params": {
+      "locationId": "{{place_id}}"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "isActive": true
+    }
+  },
+  {
+    "operation": "patchPolygraphLocation",
+    "name": "an unknown place is not found",
+    "as": "admin",
+    "status": 404,
+    "code": "NOT_FOUND",
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-place-{{place_run}}-07"
+    },
+    "params": {
+      "locationId": "00000000-0000-4000-8000-000000000000"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "isActive": true
+    }
+  },
+  {
+    "operation": "patchPolygraphLocation",
+    "name": "Recruiter may not edit a place",
+    "as": "recruiter_crypto",
+    "status": 403,
+    "code": "FORBIDDEN",
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-place-{{place_run}}-08"
+    },
+    "params": {
+      "locationId": "{{place_id}}"
+    },
+    "body": {
+      "expectedVersion": 2,
+      "isActive": true
+    }
+  },
+  {
+    "operation": "listPolygraphLocations",
+    "name": "HR reads the picker without switched off places",
+    "as": "hr",
+    "status": 200,
+    "script": "polygraph-places-picker"
+  },
+  {
+    "operation": "listPolygraphLocations",
+    "name": "Recruiter has no picker",
+    "as": "recruiter_crypto",
+    "status": 403,
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "listPolygraphLocations",
+    "name": "Finance has no picker",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
   }
 ]

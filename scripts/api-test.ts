@@ -6,7 +6,10 @@ import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import newman, { type NewmanRunSummary } from 'newman';
 import { requireLoopbackUrl } from '../tests/support/loopback';
-import { removeThrowawayPositions } from '../tests/postman/cleanup';
+import {
+  removeThrowawayPlaces,
+  removeThrowawayPositions,
+} from '../tests/postman/cleanup';
 import { signInForApi, type ApiSession } from '../tests/postman/sessions';
 import { API_USERS } from '../tests/postman/users';
 import { testedFolders, type PmCollection } from './postman-cases';
@@ -23,7 +26,6 @@ type LoadEnvConfig = (
   log: { info: () => void; error: (...args: unknown[]) => void },
 ) => unknown;
 
-/** Same files and precedence as `next start` (@next/env ships with next; resolved through it, no extra dependency). */
 function loadLocalEnv() {
   const fromNext = createRequire(
     createRequire(import.meta.url).resolve('next/package.json'),
@@ -97,7 +99,6 @@ function startServer(env: Record<string, string>) {
         ...env,
         APP_ENV: 'test',
         APP_URL: ORIGIN,
-        // The Auth folder asserts the «Google not configured» refusals; never call out to Google.
         AUTH_GOOGLE_ENABLED: 'false',
         NEXT_TELEMETRY_DISABLED: '1',
       },
@@ -125,10 +126,6 @@ async function waitForServer(server: Server) {
   throw new Error(`${ORIGIN}/api/health did not answer within 60 s`);
 }
 
-/**
- * Tokens stay in memory: Newman receives them as environment values, never through a file. Different
- * users sign in in parallel; sessions of the same email in sequence, as a new link replaces the previous one.
- */
 async function signInAll(sessions: Map<string, ApiSession>) {
   const byEmail = new Map<string, [string, (typeof API_USERS)[string]][]>();
   for (const entry of Object.entries(API_USERS))
@@ -178,7 +175,6 @@ function runNewman(
   envVar: { key: string; value: string }[],
 ) {
   return new Promise<NewmanRunSummary>((done, fail) => {
-    // Never enable the cli `verbose` option or htmlextra: both record request headers (Authorization).
     newman.run(
       {
         collection: COLLECTION,
@@ -194,7 +190,6 @@ function runNewman(
   });
 }
 
-/** A skipped request (missing chained value) or one without a response must fail the run, not pass silently. */
 function verdict(summary: NewmanRunSummary, items: string[]): boolean {
   const answered = new Set(
     summary.run.executions.filter((e) => e.response).map((e) => e.item.name),
@@ -215,7 +210,6 @@ async function main() {
   const server = startServer(env);
   const sessions = new Map<string, ApiSession>();
   let cleaned: Promise<boolean> | undefined;
-  /** Logs every session out (and checks its tokens are dead), stops the server, then removes the run's throwaway positions; runs once, also on SIGINT/SIGTERM. */
   const cleanup = () =>
     (cleaned ??= (async () => {
       const closed = await Promise.allSettled(
@@ -225,14 +219,19 @@ async function main() {
       const revoked = closed.every((r) => r.status === 'fulfilled' && r.value);
       if (!revoked)
         console.error('Warning: a test session was not revoked after logout.');
-      const removed = await removeThrowawayPositions(process.env).then(
-        (count) => {
-          console.info(`Removed ${count} throwaway positions.`);
+      const removed = await Promise.all([
+        removeThrowawayPositions(process.env),
+        removeThrowawayPlaces(process.env),
+      ]).then(
+        ([positions, places]) => {
+          console.info(
+            `Removed ${positions} throwaway positions and ${places} places.`,
+          );
           return true;
         },
         (error: unknown) => {
           console.error(
-            `Throwaway positions were not removed: ${error instanceof Error ? error.message : String(error)}`,
+            `Throwaway rows were not removed: ${error instanceof Error ? error.message : String(error)}`,
           );
           return false;
         },

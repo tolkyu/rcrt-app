@@ -1909,6 +1909,7 @@
         "user_invite": "Запрошення",
         "vertical": "Вертикаль",
         "position": "Посада",
+        "polygraph_location": "Місце для поліграфа",
         "vacancy": "Вакансія",
         "candidate": "Кандидат",
         "application": "Кандидатура",
@@ -1934,6 +1935,9 @@
           "result_recorded": "Внесено результат поліграфа",
           "file_rejected": "Файл висновку поліграфа відхилено",
           "file_url_issued": "Видано посилання на висновок поліграфа"
+        },
+        "polygraph_location": {
+          "changed": "Змінено місця для поліграфа"
         },
         "comment": {
           "added": "Додано коментар",
@@ -2055,6 +2059,10 @@
         "method": "Спосіб входу",
         "email": "Електронна пошта",
         "timezone": "Часовий пояс",
+        "city": "Місто",
+        "address": "Адреса",
+        "directions": "Як знайти",
+        "enabled": "Увімкнене",
         "autoRouting": "Автоматичний розподіл",
         "priority": "Пріоритет",
         "teamLead": "Тімлід"

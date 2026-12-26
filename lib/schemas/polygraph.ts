@@ -12,7 +12,7 @@ import { multilineReason } from './reason';
 import { uuid } from './uuid';
 import { expectedVersion } from './vacancy';
 
-const line = (max: number) =>
+export const line = (max: number) =>
   z
     .string()
     .refine(hasOnlyVisibleChars, 'invalid_chars')

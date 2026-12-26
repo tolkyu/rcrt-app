@@ -52,6 +52,12 @@ export const POLYGRAPH_FIELD_CODES = [
   'FILE_CONTENT_MISMATCH',
 ] as const;
 
+export const POLYGRAPH_PLACE_NAME_MAX = 100;
+export const POLYGRAPH_DIRECTIONS_MAX = 500;
+export const POLYGRAPH_PLACE_WRITE_RATE_LIMIT = {
+  perUser: 30,
+  windowSeconds: 60,
+} as const;
 export const POLYGRAPH_CITY_MAX = 100;
 export const POLYGRAPH_ADDRESS_MAX = 200;
 export const POLYGRAPH_NO_SHOW_COMMENT_MAX = 2000;
