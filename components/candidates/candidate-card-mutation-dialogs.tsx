@@ -19,6 +19,9 @@ const RouteNextDialog = lazy(() => import('./route-next-dialog'));
 const SubmitPositionDialog = lazy(
   () => import('@/components/applications/submit-position-dialog'),
 );
+const ReactivateDialog = lazy(
+  () => import('@/components/applications/reactivate-dialog'),
+);
 
 type MutationDialogProps = { root: RefObject<HTMLDivElement | null> } & (
   | {
@@ -32,6 +35,11 @@ type MutationDialogProps = { root: RefObject<HTMLDivElement | null> } & (
       kind: 'route';
       completed: RefObject<boolean>;
       dialog: Omit<ComponentProps<typeof RouteNextDialog>, 'onCloseAutoFocus'>;
+    }
+  | {
+      kind: 'reactivate';
+      completed: RefObject<boolean>;
+      dialog: Omit<ComponentProps<typeof ReactivateDialog>, 'onCloseAutoFocus'>;
     }
   | {
       kind: 'position';
@@ -78,7 +86,9 @@ export default function CandidateCardMutationDialogs(
   const t = useTranslations(
     props.kind === 'add'
       ? 'applications.add'
-      : props.kind === 'route' || props.kind === 'position'
+      : props.kind === 'route' ||
+          props.kind === 'position' ||
+          props.kind === 'reactivate'
         ? 'applications.pipeline.error'
         : `candidates.${props.kind}`,
   );
@@ -89,6 +99,19 @@ export default function CandidateCardMutationDialogs(
         props.root.current
           ?.querySelector<HTMLElement>('[data-card-action="route-next"]')
           ?.focus();
+      return;
+    }
+    if (props.kind === 'reactivate') {
+      if (!props.completed.current)
+        (
+          props.root.current?.querySelector<HTMLElement>(
+            '[data-card-action="reactivate"]',
+          ) ??
+          props.root.current?.querySelector<HTMLElement>(
+            '[data-pipeline-status]',
+          ) ??
+          props.root.current?.querySelector<HTMLElement>('h1')
+        )?.focus();
       return;
     }
     if (props.kind === 'position' && props.takeCompleted()) {
@@ -116,6 +139,14 @@ export default function CandidateCardMutationDialogs(
     case 'route':
       dialog = (
         <RouteNextDialog
+          {...props.dialog}
+          onCloseAutoFocus={onCloseAutoFocus}
+        />
+      );
+      break;
+    case 'reactivate':
+      dialog = (
+        <ReactivateDialog
           {...props.dialog}
           onCloseAutoFocus={onCloseAutoFocus}
         />

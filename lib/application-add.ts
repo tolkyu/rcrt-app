@@ -57,3 +57,13 @@ export function classifyAddFailure(error: unknown): AddFailure {
   if (error.status === 404) return 'gone';
   return 'failed';
 }
+
+export const plainAddFailure = (failure: AddFailure) =>
+  failure === 'network' ||
+  failure === 'rateLimited' ||
+  failure === 'forbidden' ||
+  failure === 'ownerNotAllowed'
+    ? failure
+    : failure === 'gone'
+      ? 'forbidden'
+      : 'failed';

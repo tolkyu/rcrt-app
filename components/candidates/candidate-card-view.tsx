@@ -192,6 +192,7 @@ function CandidateCardBody({
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [routing, setRouting] = useState<string | null>(null);
+  const [reactivating, setReactivating] = useState<string | null>(null);
   const routed = useRef<string | null>(null);
   const routeCompleted = useRef(false);
   const flagOpener = useRef<'former' | 'unflag'>('former');
@@ -239,6 +240,7 @@ function CandidateCardBody({
       setClosing(null);
       setPipelining(null);
       setRouting(null);
+      setReactivating(null);
       routed.current = null;
       retireShare();
     },
@@ -291,6 +293,7 @@ function CandidateCardBody({
     if (chosen !== null) setChosen(null);
     if (closing !== null) setClosing(null);
     if (pipelining !== null) setPipelining(null);
+    if (reactivating !== null) setReactivating(null);
     if (openingHistory !== null) {
       openingHistory.dispose();
       setOpeningHistory(null);
@@ -393,6 +396,9 @@ function CandidateCardBody({
     setChosen(id);
     onApplicationChange?.(id);
   };
+  const reactivatingApplication = visible.find(
+    (item) => item.id === reactivating,
+  );
   const showRouted = (id: string) => {
     routeCompleted.current = true;
     setRouting(null);
@@ -527,6 +533,34 @@ function CandidateCardBody({
               capture: access.capture,
               onRouted: showRouted,
               onClose: () => setRouting(null),
+            }}
+          />
+        </LazyDialog>
+      )}
+      {reactivatingApplication && (
+        <LazyDialog
+          open
+          failedMessage={tPipelineError('loadFailed')}
+          onFailed={() => setReactivating(null)}
+        >
+          <CandidateCardMutationDialogs
+            key={reactivatingApplication.id}
+            kind="reactivate"
+            root={root}
+            completed={routeCompleted}
+            dialog={{
+              candidate: data,
+              application: {
+                id: reactivatingApplication.id,
+                version: reactivatingApplication.version,
+                vacancyId: reactivatingApplication.vacancy.id,
+                canReactivate: reactivatingApplication.canReactivate,
+              },
+              onClose: () => setReactivating(null),
+              onReactivated: (applicationId) => {
+                setReactivating(null);
+                showRouted(applicationId);
+              },
             }}
           />
         </LazyDialog>
@@ -687,6 +721,11 @@ function CandidateCardBody({
                         },
                   )
                 }
+                onReactivate={() => {
+                  if (!access.enabled()) return;
+                  routeCompleted.current = false;
+                  setReactivating(selected.id);
+                }}
                 onPipeline={({ kind, onBehalf }) => {
                   if (!access.enabled()) return;
                   setClosing(null);

@@ -1,36 +1,27 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { SectionError } from '@/components/states/section-error';
-import { Combobox } from '@/components/ui/combobox';
-import { FormField } from '@/components/ui/form-field';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useSubmissionLock } from '@/components/vacancies/use-submission-lock';
 import { ApiError } from '@/lib/api-client';
-import { classifyAddFailure } from '@/lib/application-add';
-import { activePositionsQuery } from '@/lib/queries/positions';
-import { routingPreviewQuery } from '@/lib/queries/routing-preview';
+import { classifyAddFailure, plainAddFailure } from '@/lib/application-add';
 import { queryKeys } from '@/lib/query-keys';
 import {
   mergeWarnings,
   warningsOfError,
   type PendingWarnings,
 } from '@/lib/routing-warning-errors';
-import { submitToPositionRequest } from '@/lib/submit-position';
+import {
+  isActiveInGroup,
+  isPositionGone,
+  submitToPositionRequest,
+} from '@/lib/submit-position';
 import { OwnerPicker } from './owner-picker';
 import { PipelineFormDialog } from './pipeline-form-dialog';
-import { RoutingPreviewLine } from './routing-preview-line';
+import { PositionRoutingFields } from './position-routing-fields';
 import { RoutingWarnings } from './routing-warnings';
-
-const inGroup = (error: unknown) =>
-  error instanceof ApiError && error.code === 'ACTIVE_APPLICATION_IN_GROUP';
-
-const positionGone = (error: unknown) =>
-  error instanceof ApiError &&
-  error.fieldErrors.some(
-    ({ code }) => code === 'invalid_position' || code === 'position_inactive',
-  );
+import { usePositionRouting } from './use-position-routing';
 
 export default function SubmitPositionDialog({
   candidate,
@@ -54,7 +45,6 @@ export default function SubmitPositionDialog({
   const fieldId = useId();
   const warningId = useId();
   const previewId = useId();
-  const [lostPositions, setLostPositions] = useState(0);
   const [positionId, setPositionId] = useState('');
   const [choosingOwner, setChoosingOwner] = useState(false);
   const [warnings, setWarnings] = useState<
@@ -64,19 +54,6 @@ export default function SubmitPositionDialog({
   const [pending, setPending] = useState(false);
   const { mountedRef, busyRef, tryLock } = useSubmissionLock();
   const keys = useRef(new Map<string, string>());
-  const positions = useQuery(activePositionsQuery(candidate.verticalId));
-  const preview = useQuery({
-    ...routingPreviewQuery(candidate.id, positionId),
-    enabled: positionId !== '',
-  });
-  const options = useMemo(
-    () =>
-      (positions.data?.items ?? []).map((item) => ({
-        value: item.id,
-        label: item.name,
-      })),
-    [positions.data],
-  );
   const initialFocus = useMemo(
     () => ({
       get current() {
@@ -85,32 +62,18 @@ export default function SubmitPositionDialog({
     }),
     [fieldId],
   );
-  const taken = inGroup(preview.error);
-  const choice = preview.isError ? null : preview.data?.choice;
+  const routing = usePositionRouting({
+    candidate,
+    positionId,
+    onGone: () => {
+      setPositionId('');
+      setWarnings(null);
+      setChoosingOwner(false);
+      setError(t('positionUnavailable'));
+    },
+  });
+  const { preview, choice, markGone } = routing;
   const shown = warnings?.vacancyId === choice?.vacancyId ? warnings : null;
-
-  const dropPosition = () => {
-    setPositionId('');
-    setWarnings(null);
-    setChoosingOwner(false);
-    setError(t('positionUnavailable'));
-    setLostPositions((count) => count + 1);
-  };
-  if (positionId && positionGone(preview.error)) dropPosition();
-
-  useEffect(() => {
-    if (lostPositions)
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.positionsAll(),
-      });
-  }, [lostPositions, queryClient]);
-
-  useEffect(() => {
-    if (taken)
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.candidate(candidate.id),
-      });
-  }, [taken, candidate.id, queryClient]);
 
   const choosePosition = (next: string) => {
     setPositionId(next);
@@ -156,7 +119,7 @@ export default function SubmitPositionDialog({
           ...mergeWarnings(shown, next),
           vacancyId: choice.vacancyId,
         });
-      else if (positionGone(failed)) dropPosition();
+      else if (isPositionGone(failed)) markGone();
       else if (code === 'STALE_STATE') {
         setWarnings(null);
         setChoosingOwner(false);
@@ -173,7 +136,7 @@ export default function SubmitPositionDialog({
         setChoosingOwner(false);
         setError(tRouting('choiceChanged'));
         await preview.refetch();
-      } else if (code === 'ROUTING_NO_VACANCY' || inGroup(failed)) {
+      } else if (code === 'ROUTING_NO_VACANCY' || isActiveInGroup(failed)) {
         setChoosingOwner(false);
         await preview.refetch();
       } else if (failure === 'ownerNotEligible') {
@@ -182,15 +145,7 @@ export default function SubmitPositionDialog({
           queryKey: queryKeys.applicationOwners(candidate.id),
         });
       } else {
-        const text =
-          failure === 'network' ||
-          failure === 'rateLimited' ||
-          failure === 'forbidden' ||
-          failure === 'ownerNotAllowed'
-            ? failure
-            : failure === 'gone'
-              ? 'forbidden'
-              : 'failed';
+        const text = plainAddFailure(failure);
         if (text === 'ownerNotAllowed') setChoosingOwner(false);
         setError(tFailure(text));
         if (failure !== 'network') void preview.refetch();
@@ -237,38 +192,14 @@ export default function SubmitPositionDialog({
         </>
       ) : (
         <>
-          <FormField id={fieldId} label={t('position')} required>
-            {(control) => (
-              <Combobox
-                {...control}
-                value={positionId}
-                options={options}
-                readOnly={pending}
-                onValueChange={choosePosition}
-              />
-            )}
-          </FormField>
-          {positions.isError && (
-            <SectionError
-              onRetry={() => void positions.refetch()}
-              retrying={positions.isFetching}
-            />
-          )}
-          <div id={previewId}>
-            {positionId &&
-              (taken ? (
-                <p role="status" className="text-sm">
-                  {t('inGroup')}
-                </p>
-              ) : preview.isError ? (
-                <SectionError
-                  onRetry={() => void preview.refetch()}
-                  retrying={preview.isFetching}
-                />
-              ) : (
-                <RoutingPreviewLine choice={choice} />
-              ))}
-          </div>
+          <PositionRoutingFields
+            fieldId={fieldId}
+            previewId={previewId}
+            positionId={positionId}
+            routing={routing}
+            readOnly={pending}
+            onValueChange={choosePosition}
+          />
           {shown && <RoutingWarnings id={warningId} warnings={shown} />}
         </>
       )}
