@@ -1,16 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { HISTORY_FILTERS } from '../../lib/candidate-history';
-import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
-import type { BuiltinRole } from '../../server/authz/types';
+import { POLYGRAPH_HISTORY_TYPES } from '../../lib/candidate-history';
+import type { CandidateHistoryPage } from '../../lib/schemas/candidate-card';
 import { seedDemoCandidates } from '../../server/db/seed/candidates';
 import { seedDemo } from '../../server/db/seed/index';
 import { seedDemoVacancies } from '../../server/db/seed/vacancies';
-import { fixedClock } from '../../server/domain/clock';
-import { appendEvent, EVENT_TYPES } from '../../server/events';
-import { listUserEvents } from '../../server/repositories/user';
 import { getCandidateHistory } from '../../server/services/candidate-card';
-import { listVacancyHistoryPage } from '../../server/services/vacancy-history';
 import { candidateContextFactory } from './candidate-context';
 import {
   addUser,
@@ -23,41 +18,63 @@ import { createTemporaryDatabase } from './temporary-database';
 let db: Awaited<ReturnType<typeof createTemporaryDatabase>>;
 let context: ReturnType<typeof candidateContextFactory>;
 let app: App;
+let other: App;
+let admin: User;
+let hr: User;
+let headHr: User;
+let head: User;
+let owner: User;
+let lead: User;
+let mixed: User;
+let finance: User;
+const at = '2027-03-01T10:00:00.000Z';
+const firstResultIds: string[] = [];
+const protectedIds: string[] = [];
+const neutralIds: string[] = [];
 
-const ROLES = [
-  'ADMIN',
-  'HEAD_RECRUITER',
-  'HEAD_HR',
-  'HR',
-] as const satisfies readonly BuiltinRole[];
-const users = {} as Record<(typeof ROLES)[number], User>;
-const polygraphTypes = EVENT_TYPES.filter((type) =>
-  type.startsWith('polygraph.'),
-);
+async function event(
+  target: App,
+  type: string,
+  polygraphId: string,
+  attemptNo: number,
+  applicationId: string | null = target.id,
+) {
+  const payload = {
+    v: 1,
+    polygraphId,
+    attemptNo,
+    fileId: 'sensitive-file',
+    outcome: 'PASS',
+    comment: 'sensitive-comment',
+    address: 'sensitive-address',
+    recipientUserIds: [hr.id],
+    scheduledAt: at,
+  };
+  const [row] = await db.admin<{ id: string }[]>`
+    insert into app.entity_event
+      (occurred_at, actor_id, actor_kind, type, vertical_id, vacancy_id,
+       candidate_id, application_id, subject_type, subject_id, payload)
+    values (${at}, ${hr.id}, 'USER', ${type}, ${target.verticalId},
+      ${target.vacancyId}, ${target.candidateId}, ${applicationId},
+      'polygraph', ${polygraphId}, ${db.admin.json(payload)}) returning id::text`;
+  return row!.id;
+}
 
-const as = (user: User) => ({
-  ...context('unused@demo', { as: user.id, roles: user.roles }),
-  clock: fixedClock(new Date(FIXED_CLOCK_ISO)),
-});
-
-async function histories() {
-  const pages = [];
-  for (const role of ROLES) {
-    for (const filter of HISTORY_FILTERS)
-      pages.push(
-        await getCandidateHistory(as(users[role]), app.candidateId, { filter }),
-      );
-    pages.push(
-      await listUserEvents(as(users.ADMIN).db, users[role].id, null, 50),
+async function pages(user: User, target = app) {
+  const items: CandidateHistoryPage['items'] = [];
+  const sizes: number[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await getCandidateHistory(
+      context('unused@demo', { as: user.id, roles: user.roles }),
+      target.candidateId,
+      { filter: 'stages', ...(cursor ? { cursor } : {}) },
     );
-  }
-  for (const role of ['ADMIN', 'HEAD_RECRUITER'] as const)
-    pages.push(
-      await listVacancyHistoryPage(as(users[role]), app.vacancyId, {}),
-    );
-  return pages.map((page) =>
-    'items' in page ? page.items.map((item) => item.id) : page,
-  );
+    items.push(...page.items);
+    sizes.push(page.items.length);
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return { items, sizes };
 }
 
 beforeAll(async () => {
@@ -66,46 +83,125 @@ beforeAll(async () => {
   await seedDemoVacancies(db.source);
   await seedDemoCandidates(db.source);
   context = candidateContextFactory(() => db.runtime);
-  app = await pickApplication(db, 'PROBATION');
-  for (const role of ROLES)
-    users[role] = await addUser(
-      db,
-      role,
-      role === 'ADMIN' ? null : app.verticalId,
+  app = await pickApplication(db, 'POLYGRAPH');
+  other = await pickApplication(db, 'POLYGRAPH', [app.id]);
+  if (other.verticalId === app.verticalId)
+    other = await pickApplication(db, 'PROBATION', [app.id, other.id]);
+  expect(other.verticalId).not.toBe(app.verticalId);
+  admin = await addUser(db, 'ADMIN', null);
+  finance = await addUser(db, 'FINANCE', null);
+  hr = await addUser(db, 'HR', app.verticalId);
+  headHr = await addUser(db, 'HEAD_HR', app.verticalId);
+  head = await addUser(db, 'HEAD_RECRUITER', app.verticalId);
+  owner = await addUser(db, 'RECRUITER', app.verticalId);
+  lead = await addUser(db, 'TEAM_LEAD', app.verticalId);
+  mixed = await addUser(db, 'HEAD_RECRUITER', other.verticalId);
+  mixed.roles.push({ role: 'HR', verticalId: app.verticalId });
+  await db.admin`insert into app.user_role (user_id, role, vertical_id)
+    values (${mixed.id}, 'HR', ${app.verticalId})`;
+  for (const target of [app, other])
+    await db.admin`update app.application set owner_id = ${owner.id},
+      team_lead_id = ${lead.id} where id = ${target.id}`;
+  const sharedAttempt = randomUUID();
+  await event(other, 'polygraph.result_recorded', sharedAttempt, 1);
+  firstResultIds.push(
+    await event(app, 'polygraph.result_recorded', sharedAttempt, 36),
+  );
+  for (const type of POLYGRAPH_HISTORY_TYPES.filter(
+    (type) =>
+      type !== 'polygraph.result_recorded' &&
+      type !== 'polygraph.result_returned',
+  ))
+    neutralIds.push(await event(app, type, randomUUID(), 37));
+  for (let attemptNo = 1; attemptNo <= 35; attemptNo++) {
+    const polygraphId = randomUUID();
+    firstResultIds.push(
+      await event(app, 'polygraph.result_recorded', polygraphId, attemptNo),
     );
+    protectedIds.push(
+      await event(app, 'polygraph.result_returned', polygraphId, attemptNo),
+    );
+    protectedIds.push(
+      await event(app, 'polygraph.result_recorded', polygraphId, attemptNo),
+    );
+    protectedIds.push(
+      await event(app, 'polygraph.result_returned', polygraphId, attemptNo),
+    );
+    protectedIds.push(
+      await event(app, 'polygraph.result_recorded', polygraphId, attemptNo),
+    );
+  }
+  for (const type of POLYGRAPH_HISTORY_TYPES)
+    await event(app, type, randomUUID(), 99, null);
+  const id = randomUUID();
+  await event(other, 'polygraph.result_recorded', id, 1);
+  await event(other, 'polygraph.result_returned', id, 1);
+  await event(other, 'polygraph.result_recorded', id, 1);
 }, 300_000);
 afterAll(() => db.drop());
 
-describe('polygraph events before their display slices [HIST-02, D242]', () => {
-  it('adds no row to candidate, vacancy or user history', async () => {
-    const before = await histories();
-    const ref = { polygraphId: randomUUID(), attemptNo: 1 };
-    const instant = FIXED_CLOCK_ISO;
-    const extra: Partial<Record<string, object>> = {
-      'polygraph.assigned': { hrUserId: users.HR.id },
-      'polygraph.scheduled': { scheduledAt: instant },
-      'polygraph.rescheduled': { scheduledAt: instant, previousAt: instant },
-    };
-    const ids: bigint[] = [];
-    await as(users.HR).db.transaction(async (tx) => {
-      for (const type of polygraphTypes)
-        for (const subject of [
-          { subjectType: 'polygraph', subjectId: ref.polygraphId },
-          { subjectType: 'app_user', subjectId: users.HR.id },
-        ])
-          ids.push(
-            await appendEvent(tx, as(users.HR), {
-              type,
-              ...subject,
-              verticalId: app.verticalId,
-              vacancyId: app.vacancyId,
-              candidateId: app.candidateId,
-              applicationId: app.id,
-              payload: { ...ref, ...extra[type] } as never,
-            }),
-          );
-    });
-    expect(ids).toHaveLength(polygraphTypes.length * 2);
-    expect(await histories()).toEqual(before);
+describe('polygraph history [D258, HIST-02, POLY-05]', () => {
+  it('filters corrected results before paging even with identical clocks and file references', async () => {
+    for (const user of [head, owner, lead]) {
+      const { items, sizes } = await pages(user);
+      const results = items.filter((row) => row.type.startsWith('polygraph.'));
+      expect(results.map((row) => row.id).sort()).toEqual(
+        [...firstResultIds, ...neutralIds].sort(),
+      );
+      expect(sizes[0]).toBe(30);
+      expect(sizes.slice(0, -1).every((size) => size === 30)).toBe(true);
+      expect(new Set(items.map((row) => row.id)).size).toBe(items.length);
+    }
+  });
+
+  it('shows authorized HR, Head HR, Admin and mixed-role readers every safe revision row', async () => {
+    for (const user of [admin, hr, headHr, mixed]) {
+      const { items } = await pages(user);
+      const rows = items.filter((row) => row.type.startsWith('polygraph.'));
+      expect(rows.map((row) => row.id).sort()).toEqual(
+        [...firstResultIds, ...protectedIds, ...neutralIds].sort(),
+      );
+      for (const row of rows) {
+        expect(row).toHaveProperty('data.attemptNo');
+        expect(Object.keys(row)).toEqual([
+          'id',
+          'occurredAt',
+          'actor',
+          'applicationId',
+          'type',
+          'data',
+        ]);
+        expect(Object.keys('data' in row ? (row.data ?? {}) : {})).toEqual(
+          row.type === 'polygraph.scheduled'
+            ? ['attemptNo', 'scheduledAt']
+            : ['attemptNo'],
+        );
+      }
+      const text = JSON.stringify(rows);
+      for (const forbidden of [
+        'sensitive-',
+        'PASS',
+        'polygraphId',
+        'recipientUserIds',
+        'reviewComment',
+      ])
+        expect(text).not.toContain(forbidden);
+    }
+  });
+
+  it('denies Finance candidate history', async () => {
+    await expect(pages(finance)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('keeps a second-vertical recruiter grant separate from the restricted HR grant', async () => {
+    const rows = (await pages(mixed, other)).items.filter((row) =>
+      row.type.startsWith('polygraph.'),
+    );
+    expect(rows.map((row) => row.type)).toEqual([
+      'polygraph.result_recorded',
+      'polygraph.result_recorded',
+    ]);
+    for (const user of [hr, headHr, head, owner, lead])
+      await expect(pages(user, other)).rejects.toMatchObject({ status: 404 });
   });
 });

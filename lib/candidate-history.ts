@@ -8,7 +8,20 @@ export const HISTORY_FILTERS = [
 ] as const;
 export type HistoryFilter = (typeof HISTORY_FILTERS)[number];
 
+export const POLYGRAPH_HISTORY_TYPES = [
+  'polygraph.assigned',
+  'polygraph.scheduled',
+  'polygraph.rescheduled',
+  'polygraph.no_show',
+  'polygraph.result_recorded',
+  'polygraph.result_returned',
+  'polygraph.reviewed',
+  'polygraph.retake_requested',
+  'polygraph.cancelled',
+] as const;
+
 const STAGE_TYPES = [
+  ...POLYGRAPH_HISTORY_TYPES,
   'application.created',
   'application.stage_changed',
   'application.tl_accepted',

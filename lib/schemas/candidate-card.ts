@@ -20,6 +20,7 @@ import {
   BARE_HISTORY_TYPES,
   CANDIDATE_HISTORY_PAGE_SIZE,
   HISTORY_FILTERS,
+  POLYGRAPH_HISTORY_TYPES,
   SHOWN_RESCHEDULE_OUTCOMES,
 } from '../candidate-history';
 import {
@@ -475,6 +476,16 @@ export const candidateHistoryEventSchema = z
       ...eventBase,
       type: z.enum(['candidate.file_uploaded', 'candidate.file_removed']),
       data: z.object({ kind: z.string().regex(/^[A-Z_]{1,30}$/) }).optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.enum(POLYGRAPH_HISTORY_TYPES),
+      data: z
+        .object({
+          attemptNo: z.int().positive(),
+          scheduledAt: z.iso.datetime().optional(),
+        })
+        .optional(),
     }),
     z.object({ ...eventBase, type: z.enum(BARE_HISTORY_TYPES) }),
   ])

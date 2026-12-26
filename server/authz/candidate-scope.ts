@@ -613,6 +613,29 @@ export function declineReasonReadWhere(ctx: AuthContext): SQL {
   )}, false)`;
 }
 
+export function polygraphHistoryRestrictedWhere(ctx: AuthContext): SQL {
+  return sql`exists (select 1 from ${application}
+    where ${application.id} = ${entityEvent.applicationId}
+      and ${applicationReadWhere(ctx)} and ${polygraphFileReadWhere(ctx)})`;
+}
+
+export function polygraphHistoryEventWhere(ctx: AuthContext): SQL {
+  const restricted = polygraphHistoryRestrictedWhere(ctx);
+  const firstResult = sql`not exists (select 1 from ${entityEvent} previous
+    where previous.application_id = ${entityEvent.applicationId}
+      and previous.type = 'polygraph.result_recorded'
+      and previous.payload->>'polygraphId' = ${entityEvent.payload}->>'polygraphId'
+      and previous.id < ${entityEvent.id})`;
+  return sql`(${entityEvent.type} not like 'polygraph.%' or (
+    ${entityEvent.applicationId} is not null and (
+      ${restricted} or (
+        ${entityEvent.type} <> 'polygraph.result_returned'
+        and (${entityEvent.type} <> 'polygraph.result_recorded' or ${firstResult})
+      )
+    )
+  ))`;
+}
+
 export function candidateEventReadWhere(
   ctx: AuthContext,
   visible: VisibleCandidate,
@@ -625,6 +648,7 @@ export function candidateEventReadWhere(
       historyTypes('all', seesCandidatePool(ctx, visible)),
     ),
     eq(entityEvent.sensitivity, 'GENERAL'),
+    polygraphHistoryEventWhere(ctx),
     or(
       ne(entityEvent.type, 'interview.reschedule_answered'),
       inArray(sql`${entityEvent.payload}->>'outcome'`, [

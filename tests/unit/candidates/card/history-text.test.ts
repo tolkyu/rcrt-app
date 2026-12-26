@@ -30,6 +30,16 @@ const event = (type: HistoryEventType, data?: unknown) =>
   candidateHistoryEventSchema.parse({ ...base, type, data });
 
 const sentences = [
+  ['polygraph.assigned', 'Призначено HR-менеджера на поліграф'],
+  ['polygraph.scheduled', 'Поліграф заплановано'],
+  ['polygraph.rescheduled', 'Час або місце поліграфа змінено'],
+  ['polygraph.no_show', 'Кандидат не зʼявився на поліграф'],
+  ['polygraph.result_recorded', 'Висновок поліграфа завантажено'],
+  ['polygraph.result_returned', 'Результат поліграфа повернуто на виправлення'],
+  ['polygraph.reviewed', 'Результат поліграфа перевірено'],
+  ['polygraph.retake_requested', 'Призначено новий поліграф'],
+  ['polygraph.cancelled', 'Поліграф скасовано'],
+
   ['application.created', 'Створено кандидатуру'],
   ['application.stage_changed', 'Змінено етап кандидатури'],
   ['candidate.updated', 'Оновлено профіль кандидата'],
@@ -96,6 +106,22 @@ describe('projected history sentences with real Ukrainian translations', () => {
       ).toBe(text);
     },
   );
+  it('formats a scheduled polygraph in Kyiv time without protected details', () => {
+    expect(
+      describeHistoryEvent(
+        event('polygraph.scheduled', {
+          attemptNo: 2,
+          scheduledAt: '2026-12-07T10:00:00.000Z',
+          outcome: 'PASS',
+          comment: 'private',
+          fileId: 'private',
+        }),
+        t,
+      ),
+    ).toBe(
+      t('history.events.polygraphScheduled', { time: '07.12.2026, 12:00' }),
+    );
+  });
   it('uses existing stage labels and never discloses a supplied reason', () => {
     expect(
       describeHistoryEvent(
