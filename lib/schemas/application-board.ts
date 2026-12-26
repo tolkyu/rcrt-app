@@ -5,7 +5,7 @@ import {
 } from '../candidate-options';
 import { BOARD_COUNT_CAP, BOARD_PAGE_SIZE } from '../application-board-options';
 import { blockedActionSchema } from './candidate-card';
-import { POLYGRAPH_STATES } from '../polygraph-options';
+import { polygraphStepperSchema } from './polygraph-read';
 import { BOARD_ACTIONS } from '../application-actions';
 import {
   INTERVIEW_STATUSES,
@@ -60,12 +60,7 @@ export const boardCardSchema = z.strictObject({
       reschedule: z.enum(PENDING_RESCHEDULE_STATUSES).nullable(),
     })
     .nullable(),
-  polygraph: z
-    .strictObject({
-      state: z.enum(POLYGRAPH_STATES),
-      scheduledAt: z.iso.datetime().nullable(),
-    })
-    .nullable(),
+  polygraph: polygraphStepperSchema.nullable(),
   blocked: z.array(blockedActionSchema),
   actions: z.array(
     z.strictObject({

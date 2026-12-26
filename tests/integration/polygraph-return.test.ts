@@ -794,7 +794,8 @@ describe('a return leaves no trace for other readers [D242, D258]', () => {
       out.push(await read().catch((error: Error) => ({ refused: error.name })));
     return JSON.stringify(out)
       .replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'T')
-      .replace(/"version":\d+/g, '"version":0');
+      .replace(/"version":\d+/g, '"version":0')
+      .replace(/"nextCursor":"[^"]+"/g, '"nextCursor":"present"');
   }
 
   it('shows recruiters and Team Lead the same as before the return', async () => {

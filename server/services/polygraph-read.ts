@@ -170,6 +170,7 @@ export async function readApplicationPolygraph(
   ctx: RequestContext,
   app: CardApplicationRow,
 ): Promise<PolygraphRead> {
+  if (!app.polygraph) return { latest: null, actions: [] };
   const rows = await readPolygraphAttempts(
     ctx.db,
     app.id,

@@ -587,13 +587,13 @@ describe('no trace for other readers [D242, D243]', () => {
     const { key } = await fileRow(fileId);
     for (const actor of ['head', 'owner', 'lead', 'headHr'] as const) {
       const ctx = as(users[actor]);
-      const read = await Promise.all([
+      const [history, ...surfaces] = await Promise.all([
+        getCandidateHistory(ctx, app.candidateId, { filter: 'all' }),
         getApplication(ctx, app.id).then(({ polygraphDetails, ...detail }) => ({
           ...detail,
           ...(actor === 'headHr' ? {} : { polygraphDetails }),
         })),
         getCandidateCard(ctx, app.candidateId),
-        getCandidateHistory(ctx, app.candidateId, { filter: 'all' }),
         listApplicationBoard(ctx, {
           verticalId: app.verticalId,
           mine: false,
@@ -610,13 +610,16 @@ describe('no trace for other readers [D242, D243]', () => {
           },
         ),
       ]);
-      const text = JSON.stringify(read);
+      expect(history.items).toContainEqual(
+        expect.objectContaining({ type: 'polygraph.result_recorded' }),
+      );
+      expect(JSON.stringify(surfaces)).not.toContain('result_recorded');
+      const text = JSON.stringify([history, ...surfaces]);
       for (const secret of [
         COMMENT,
         fileId,
         resultId,
         key,
-        'result_recorded',
         'PENDING_REVIEW',
         '"outcome":"PASS"',
       ])

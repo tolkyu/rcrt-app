@@ -47,6 +47,6 @@ export async function getApplication(
   return {
     ...presentApplication(ctx, row, visibleIds),
     candidateId: row.candidateId,
-    polygraphDetails: polygraph,
+    ...(polygraph.latest ? { polygraphDetails: polygraph } : {}),
   };
 }
