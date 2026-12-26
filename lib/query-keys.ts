@@ -137,6 +137,9 @@ export const queryKeys = {
     ['candidate', id.toLowerCase(), 'transfer-options'] as const,
   candidatePhoto: (id: string, fileId: string) =>
     ['candidatePhoto', id.toLowerCase(), fileId] as const,
+  polygraphLocations: () => ['polygraph-locations'] as const,
+  settingsPolygraphLocations: () =>
+    ['settings', 'polygraph-locations'] as const,
   settingsVerticals: () => ['settings', 'verticals'] as const,
   settingsAudit: (filters: Readonly<Record<string, string | undefined>>) =>
     ['settings', 'audit', filters] as const,

@@ -15,7 +15,6 @@ import {
 const t = messages.settings.priorities;
 const nav = messages.settings.nav;
 
-/** Admin-only screen with real saves on the shared seed; runs in `e2e-admin-desktop`, mobile by resizing. */
 test.use({ storageState: sessionFile('admin@demo') });
 test.describe.configure({ mode: 'default' });
 test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
@@ -61,7 +60,6 @@ async function verticals(page: Page): Promise<Record<string, Vertical>> {
   return Object.fromEntries(items.map((item) => [item.name, item]));
 }
 
-/** Puts the seeded Гемблінг priorities back (Vasyl 0, Taras 1) whatever a test left behind. */
 async function restoreSeed(page: Page, verticalId: string) {
   const url = `/api/v1/verticals/${verticalId}/team-lead-priorities`;
   const { items } = (await (await page.request.get(url)).json()) as {
@@ -99,7 +97,13 @@ test('Admin sees Team Leads by priority with badges; the tab is in the URL [STOR
   ).toHaveAttribute('aria-current', 'page');
   await expect(
     page.getByRole('navigation', { name: nav.label }).getByRole('link'),
-  ).toHaveText([nav.users, nav.verticals, nav.priorities, nav.audit]);
+  ).toHaveText([
+    nav.users,
+    nav.verticals,
+    nav.priorities,
+    nav.polygraphPlaces,
+    nav.audit,
+  ]);
   const tabs = page.getByRole('tablist', { name: t.tabsLabel });
   await expect(tabs.getByRole('tab')).toHaveText(['Гемблінг', 'Крипто']);
   await expect(tabs.getByRole('tab', { name: 'Гемблінг' })).toHaveAttribute(
@@ -148,7 +152,6 @@ test('typing, arrows and clearing re-sort on commit with ties, summary and Cance
     page.getByText(fill(t.unsavedItem, { name: VASYL, from: 'П0', to: 'П1' })),
   ).toBeVisible();
 
-  // Tied at П1, Vasyl sorts first by name, so his «Вище» is blocked and Taras moves up instead.
   await expect(up(page, VASYL)).toHaveAttribute('aria-disabled', 'true');
   await up(page, TARAS).click();
   await expect(names(page)).toHaveText([TARAS, VASYL]);
@@ -159,7 +162,6 @@ test('typing, arrows and clearing re-sort on commit with ties, summary and Cance
 
   await down(page, TARAS).click();
   await expect(names(page)).toHaveText([VASYL, TARAS]);
-  // The pressed «Нижче» became disabled (last prioritised), so focus moved to «Вище» of the same row.
   await expect(up(page, TARAS)).toBeFocused();
   await expect(
     page.getByRole('status').filter({
@@ -349,7 +351,6 @@ test('Save and Cancel move focus to the card heading once the footer is gone', a
     .getByRole('button', { name: messages.settings.common.cancel })
     .click();
   await expect(heading).toBeFocused();
-  // The save answers with the current list, so the shared seed stays untouched.
   await page.route(
     '**/api/v1/verticals/*/team-lead-priorities',
     async (route) =>
@@ -421,10 +422,6 @@ test('mobile: cards with 44 px controls, no horizontal scroll, footer above the 
   expect(saveBox && bar && saveBox.y + saveBox.height <= bar.y).toBe(true);
 });
 
-/**
- * The empty state needs a vertical without Team Leads, which the seed does not have: «Дейтинг» exists in
- * the browser only, so the seeded Крипто is never shown as empty (UX-G-03).
- */
 const DATING: Vertical = {
   id: '6f1c9b2e-58d4-4a7e-9c3b-2d81f4a6e053',
   name: 'Дейтинг',
@@ -457,7 +454,6 @@ test('captures the seeded priorities, a tie, «Без пріоритету», co
         ]);
         const page = await context.newPage();
         await installFixedClock(page);
-        // Saves are refused so the shared seed never changes; reads are the live seed.
         await page.route(
           `**/api/v1/verticals/${gambling!.id}/team-lead-priorities`,
           (route) =>

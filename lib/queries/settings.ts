@@ -20,11 +20,24 @@ export const settingsVerticalsQuery = () =>
       }),
   });
 
+export const settingsPolygraphLocationsQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.settingsPolygraphLocations(),
+    queryFn: ({ signal }) =>
+      apiRequest('/settings/polygraph-locations', {
+        schema: async () =>
+          (await import('@/lib/schemas/polygraph-location'))
+            .polygraphLocationListSchema,
+        signal,
+        background: true,
+      }),
+    retry: retryServerErrors,
+  });
+
 export type AuditFilterValues = Readonly<
   Omit<AuditQuery, 'cursor' | 'direction' | 'limit'>
 >;
 
-/** `null` = newest page; otherwise one side of a row's keyset cursor (STORY-AUD-4). */
 export type AuditPageParam = {
   readonly cursor: string;
   readonly direction: AuditDirection;
@@ -36,7 +49,6 @@ export const nextAuditPageParam = (page: AuditPage): AuditPageParam =>
 export const previousAuditPageParam = (page: AuditPage): AuditPageParam =>
   page.prevCursor ? { cursor: page.prevCursor, direction: 'newer' } : null;
 
-/** A window that is not just the newest page must restart there when its filters are chosen again. */
 export const auditWindowMoved = (data: {
   readonly pageParams: readonly unknown[];
 }): boolean => data.pageParams.length > 1 || data.pageParams[0] != null;
@@ -55,7 +67,6 @@ export function auditPageSearch(
   return params;
 }
 
-/** Expects canonical filters from `auditApiFilters`; the RSC prefetch takes its key from here too, so SSR and client keys match. */
 export const auditQuery = (filters: AuditFilterValues) =>
   infiniteQueryOptions({
     queryKey: queryKeys.settingsAudit(filters),

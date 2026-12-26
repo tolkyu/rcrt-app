@@ -1502,6 +1502,7 @@
       "users": "Користувачі та ролі",
       "verticals": "Вертикалі",
       "priorities": "Пріоритети тімлідів",
+      "polygraphPlaces": "Місця для поліграфа",
       "audit": "Журнал дій",
       "back": "Налаштування"
     },
@@ -1845,6 +1846,48 @@
       "toastCreated": "Вертикаль «{name}» створено",
       "toastRenamed": "Вертикаль перейменовано: «{from}» → «{to}»",
       "history": "Історія змін"
+    },
+    "polygraphPlaces": {
+      "metaTitle": "Місця для поліграфа",
+      "title": "Місця для поліграфа",
+      "create": "Додати місце",
+      "columns": {
+        "name": "Назва",
+        "city": "Місто",
+        "address": "Адреса",
+        "directions": "Як знайти",
+        "actions": "Дії"
+      },
+      "noDirections": "—",
+      "placeLine": "{city}, {address}",
+      "directionsLine": "Як знайти: {text}",
+      "edit": "Редагувати",
+      "disable": "Вимкнути",
+      "enable": "Увімкнути",
+      "actionLabel": "{action}: {name}",
+      "empty": "Ще немає місць",
+      "rateLimited": "Забагато змін за короткий час. Зачекайте хвилину й повторіть.",
+      "dialog": {
+        "createTitle": "Додати місце",
+        "editTitle": "Редагувати місце",
+        "createSubmit": "Додати",
+        "editSubmit": "Зберегти",
+        "unchanged": "Змін немає.",
+        "errors": {
+          "nameRequired": "Введіть назву.",
+          "cityRequired": "Вкажіть місто.",
+          "addressRequired": "Вкажіть адресу.",
+          "tooLong": "Не більше {max} символів.",
+          "invalid": "Текст містить недопустимі символи. Приберіть їх.",
+          "duplicate": "Місце з такою назвою вже є."
+        }
+      },
+      "toast": {
+        "created": "Місце «{name}» додано",
+        "saved": "Місце «{name}» збережено",
+        "disabled": "Місце «{name}» вимкнено",
+        "enabled": "Місце «{name}» увімкнено"
+      }
     },
     "audit": {
       "views": {

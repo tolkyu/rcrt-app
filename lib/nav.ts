@@ -31,7 +31,8 @@ export interface NavItem {
   readonly landing?: false;
 }
 
-export type SettingsSectionId = 'users' | 'verticals' | 'priorities' | 'audit';
+export type SettingsSectionId =
+  'users' | 'verticals' | 'priorities' | 'polygraphPlaces' | 'audit';
 
 export const SETTINGS_SECTIONS: readonly {
   readonly id: SettingsSectionId;
@@ -52,6 +53,11 @@ export const SETTINGS_SECTIONS: readonly {
     id: 'priorities',
     href: '/settings/priorities',
     permission: 'settings.priorities.manage',
+  },
+  {
+    id: 'polygraphPlaces',
+    href: '/settings/polygraph-places',
+    permission: 'settings.reference_data.manage',
   },
   { id: 'audit', href: '/settings/audit', permission: 'audit.read' },
 ];
