@@ -35,6 +35,7 @@ import {
   updateUserRolesRequest,
   useAdoptUserVersion,
   useRefreshUserCard,
+  userReassignMutationKey,
   userRolesMutationKey,
 } from '@/lib/queries/user-detail';
 import { isPolygraphHrAssignment } from '@/lib/polygraph-options';
@@ -130,7 +131,9 @@ export function EditRolesDialog({
   const [error, setError] = useState<InlineError | null>(null);
   const [confirming, setConfirming] = useState(false);
   const mutationKey = userRolesMutationKey(detail.id);
-  const busy = useIsMutating({ mutationKey }) > 0;
+  const handingOver =
+    useIsMutating({ mutationKey: userReassignMutationKey(detail.id) }) > 0;
+  const busy = useIsMutating({ mutationKey }) > 0 || handingOver;
 
   const close = () => {
     if (busy) return;
@@ -432,7 +435,7 @@ export function EditRolesDialog({
                 variant="outline"
                 className="h-12 sm:h-10"
                 onClick={close}
-                disabled={pending}
+                disabled={pending || handingOver}
               >
                 {tCommon('cancel')}
               </Button>

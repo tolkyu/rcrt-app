@@ -15,6 +15,7 @@ import { createAttemptKeys } from '@/lib/attempt-keys';
 import {
   handOverPolygraphRequest,
   useRefreshUserCard,
+  userReassignMutationKey,
 } from '@/lib/queries/user-detail';
 import { queryKeys } from '@/lib/query-keys';
 import type { OpenPolygraphs } from '@/lib/schemas/open-applications';
@@ -48,6 +49,7 @@ export function OpenPolygraphsSection({
   const [attempts] = useState(() => createAttemptKeys());
   const sending = useRef(false);
   const mutation = useMutation({
+    mutationKey: userReassignMutationKey(userId),
     mutationFn: async (
       items: readonly {
         applicationId: string;
@@ -210,9 +212,7 @@ export function OpenPolygraphsSection({
       </ul>
       {failure && (
         <p role="alert" className="text-error-text text-sm">
-          {failure === 'notEligible' || failure === 'failed'
-            ? t(failure)
-            : tShared(failure)}
+          {failure === 'stale' ? tShared(failure) : t(failure)}
         </p>
       )}
       <Button

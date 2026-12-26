@@ -78611,6 +78611,69 @@
               }
             }
           ]
+        },
+        {
+          "name": "assignPolygraph — Admin hands the session over before a deactivation",
+          "request": {
+            "name": "assignPolygraph — Admin hands the session over before a deactivation",
+            "description": {},
+            "url": {
+              "path": ["applications", ":applicationId", "polygraph", "assign"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9",
+                  "key": "applicationId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "newman-polygraph-handover-0002"
+              },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "X-CSRF-Protection", "value": "1" }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{token_admin}}", "type": "string" }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"expectedVersion\":3,\"hrUserId\":\"cf57ca0d-4fbc-4295-afe3-c1bff77168a5\",\"handover\":true}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"candidateId\":{\"type\":\"string\",\"format\":\"uuid\"},\"vacancyId\":{\"type\":\"string\",\"format\":\"uuid\"},\"verticalId\":{\"type\":\"string\",\"format\":\"uuid\"},\"positionId\":{\"type\":[\"string\",\"null\"],\"format\":\"uuid\"},\"stage\":{\"type\":\"string\",\"enum\":[\"NEW\",\"IN_WORK\",\"SUBMITTED_TO_TL\",\"TL_INTERVIEW\",\"POLYGRAPH\",\"OFFER\",\"PROBATION\",\"PROBATION_PASSED\",\"REJECTED\",\"WITHDRAWN\",\"PROBATION_FAILED\"]},\"ownerId\":{\"type\":\"string\",\"format\":\"uuid\"},\"sourcerId\":{\"type\":\"string\",\"format\":\"uuid\"},\"sourceType\":{\"type\":\"string\",\"enum\":[\"DIRECT\",\"POSITION\",\"ROUTED\"]},\"version\":{\"type\":\"integer\",\"exclusiveMinimum\":0},\"stageEnteredAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"createdAt\":{\"type\":\"string\",\"format\":\"date-time\"}},\"required\":[\"id\",\"candidateId\",\"vacancyId\",\"verticalId\",\"positionId\",\"stage\",\"ownerId\",\"sourcerId\",\"sourceType\",\"version\",\"stageEnteredAt\",\"createdAt\"],\"additionalProperties\":false}));"
+                ]
+              }
+            }
+          ]
         }
       ],
       "event": []

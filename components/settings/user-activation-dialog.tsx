@@ -34,6 +34,7 @@ import {
   userActivationMutationKey,
   userActivationRequests,
   useRefreshUserCard,
+  userReassignMutationKey,
 } from '@/lib/queries/user-detail';
 import { queryKeys } from '@/lib/query-keys';
 import { roleAssignmentKey } from '@/lib/role-diff';
@@ -83,7 +84,9 @@ export function UserActivationDialog({
   const submitRef = useRef<HTMLButtonElement>(null);
   const hintId = `${reasonId}-hint`;
   const mutationKey = userActivationMutationKey(detail.id);
-  const busy = useIsMutating({ mutationKey }) > 0;
+  const handingOver =
+    useIsMutating({ mutationKey: userReassignMutationKey(detail.id) }) > 0;
+  const busy = useIsMutating({ mutationKey }) > 0 || handingOver;
   const close = () => {
     if (!busy) onClose();
   };
@@ -212,7 +215,7 @@ export function UserActivationDialog({
     <>
       {cancel ? (
         <AlertDialogCancel asChild>
-          <Button variant="outline" disabled={pending}>
+          <Button variant="outline" disabled={pending || handingOver}>
             {dismissLabel}
           </Button>
         </AlertDialogCancel>
@@ -221,7 +224,7 @@ export function UserActivationDialog({
           type="button"
           variant="outline"
           onClick={close}
-          disabled={pending}
+          disabled={pending || handingOver}
         >
           {dismissLabel}
         </Button>

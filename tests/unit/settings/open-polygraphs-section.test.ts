@@ -15,7 +15,10 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OpenPolygraphsSection } from '@/components/settings/open-polygraphs-section';
-import { openPolygraphsQuery } from '@/lib/queries/user-detail';
+import {
+  openPolygraphsQuery,
+  userCardMutationKey,
+} from '@/lib/queries/user-detail';
 import { queryKeys } from '@/lib/query-keys';
 import { toast } from '@/lib/toast';
 import messages from '@/messages/uk.json';
@@ -45,6 +48,21 @@ const listing = {
   total: 2,
   items: [item(first, 'Катерина Бойко'), item(second, 'Ігор Савченко')],
   assignees: [{ verticalId, userId: hrUserId, fullName: 'Ірина Коваль' }],
+};
+
+const application = {
+  id: first,
+  candidateId: '55555555-5555-4555-8555-555555555555',
+  vacancyId: '66666666-6666-4666-8666-666666666666',
+  verticalId,
+  positionId: null,
+  stage: 'POLYGRAPH',
+  ownerId: hrUserId,
+  sourcerId: hrUserId,
+  sourceType: 'DIRECT',
+  version: 4,
+  stageEnteredAt: '2026-01-14T09:00:00.000Z',
+  createdAt: '2026-01-14T09:00:00.000Z',
 };
 
 const json = (body: unknown, status = 200) =>
@@ -87,7 +105,7 @@ function mount(
       }),
     ),
   );
-  return { send, invalidate, view };
+  return { send, invalidate, view, client };
 }
 
 const picker = (name: string) =>
@@ -132,6 +150,44 @@ describe('polygraph handover list [ROLE-06]', () => {
     });
   });
 
+  it('locks the card actions while a handover runs', async () => {
+    const card = mount(() => failure(500, 'INTERNAL'));
+    await choose('Катерина Бойко');
+    const mutationKey = userCardMutationKey(userId);
+    expect(card.client.isMutating({ mutationKey })).toBe(0);
+    fireEvent.click(submit());
+    expect(card.client.isMutating({ mutationKey })).toBe(1);
+    await screen.findByText(t.failed);
+    expect(card.client.isMutating({ mutationKey })).toBe(0);
+  });
+
+  it('keeps the handed-over ones and the other choices after a 429', async () => {
+    let handed = false;
+    const card = mount(
+      (url) => {
+        if (url.includes(second)) return failure(429, 'RATE_LIMITED');
+        handed = true;
+        return json(application);
+      },
+      () =>
+        json(
+          handed
+            ? { ...listing, total: 1, items: [listing.items[1]] }
+            : listing,
+        ),
+    );
+    await choose('Катерина Бойко');
+    await choose('Ігор Савченко');
+    fireEvent.click(submit());
+    expect(await screen.findByText(t.rateLimited)).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getAllByRole('combobox')).toHaveLength(1),
+    );
+    expect(await picker('Ігор Савченко')).toHaveProperty('value', hrUserId);
+    expect(card.send).toHaveBeenCalledTimes(2);
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it('retries a lost request with the same key', async () => {
     const card = mount(() => failure(500, 'INTERNAL'));
     await choose('Катерина Бойко');
@@ -148,7 +204,7 @@ describe('polygraph handover list [ROLE-06]', () => {
   it.each([
     [failure(409, 'STALE_STATE'), shared.stale],
     [failure(404, 'NOT_FOUND'), shared.stale],
-    [failure(429, 'RATE_LIMITED'), shared.rateLimited],
+    [failure(429, 'RATE_LIMITED'), t.rateLimited],
     [
       failure(400, 'VALIDATION_FAILED', [
         { path: 'body.hrUserId', code: 'not_eligible' },

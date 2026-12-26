@@ -1047,5 +1047,22 @@
       "handover": false
     },
     "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "assignPolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "Admin hands the session over before a deactivation",
+    "as": "admin",
+    "status": 200,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-handover-0002"
+    },
+    "body": {
+      "expectedVersion": 3,
+      "hrUserId": "cf57ca0d-4fbc-4295-afe3-c1bff77168a5",
+      "handover": true
+    }
   }
 ]

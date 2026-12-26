@@ -1,6 +1,7 @@
 import {
   QueryClient,
   QueryClientProvider,
+  useMutation,
   useQuery,
 } from '@tanstack/react-query';
 import {
@@ -12,7 +13,7 @@ import {
   within,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { createElement, type ComponentType } from 'react';
+import { createElement, Fragment, type ComponentType } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditRolesDialog } from '@/components/settings/edit-roles-dialog';
 import { UserActivationDialog } from '@/components/settings/user-activation-dialog';
@@ -50,6 +51,7 @@ vi.mock('@/lib/queries/user-detail', () => ({
   useRefreshUserCard: () => () => Promise.resolve(),
   userRolesMutationKey: (id: string) => ['roles', id],
   userActivationMutationKey: (id: string) => ['activation', id],
+  userReassignMutationKey: (id: string) => ['reassign', id],
   userActivationRequests: { deactivate: vi.fn(), reactivate: vi.fn() },
 }));
 vi.mock('@/components/settings/open-applications-section', () => ({
@@ -188,5 +190,53 @@ describe('the revocation count is checked before a destructive confirmation [D21
     await waitFor(() => expect(disabled(button())).toBe(false));
     expect(within(confirm).getByText(/: 2\./)).toBeTruthy();
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe('the dialogs stay open during a handover [ROLE-06]', () => {
+  it.each([
+    ['deactivation', UserActivationDialog, 'alertdialog'],
+    ['role removal', EditRolesDialog, 'dialog'],
+  ] as const)('locks Escape and cancel in the %s dialog', async (...args) => {
+    const [, Dialog, role] = args;
+    const onClose = vi.fn();
+    let release: () => void = () => undefined;
+    function Handover() {
+      const { mutate } = useMutation({
+        mutationKey: ['reassign', id],
+        mutationFn: () =>
+          new Promise<void>((resolve) => {
+            release = resolve;
+          }),
+      });
+      return createElement('button', { onClick: () => mutate() }, 'start');
+    }
+    mount(({ detail }) =>
+      createElement(
+        Fragment,
+        null,
+        createElement(Handover),
+        createElement(Dialog as typeof UserActivationDialog, {
+          detail,
+          reactivate: false,
+          ...shared,
+          onClose,
+          ...{ isSelf: false, canListVerticals: true },
+        }),
+      ),
+    );
+    const dialog = screen.getByRole(role);
+    const cancel = () =>
+      within(dialog).getByRole('button', {
+        name: messages.settings.common.cancel,
+      });
+    fireEvent.click(screen.getByText('start'));
+    await waitFor(() => expect(disabled(cancel())).toBe(true));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    release();
+    await waitFor(() => expect(disabled(cancel())).toBe(false));
+    fireEvent.click(cancel());
+    expect(onClose).toHaveBeenCalled();
   });
 });

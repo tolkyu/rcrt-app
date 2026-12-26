@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import type { OpenPolygraphs } from '../../lib/schemas/open-applications';
 import type { UserDetail, UserPage } from '../../lib/schemas/user';
@@ -5,6 +6,10 @@ import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import { sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
+import {
+  removeHandoverWorld,
+  seedHandoverWorld,
+} from '../support/polygraph-handover-db';
 import {
   captureScreen,
   expectNoWallClock,
@@ -94,6 +99,58 @@ async function prepare(page: Page) {
   );
   return user;
 }
+
+test('hands a real attempt over and deactivates the HR [ROLE-06]', async ({
+  page,
+}, testInfo) => {
+  const suffix = `${viewportOf(testInfo)} ${randomUUID().slice(0, 8)}`;
+  const world = await seedHandoverWorld(suffix);
+  const openOf = async (userId: string) => {
+    const response = await page.request.get(
+      `/api/v1/users/${userId}/open-polygraphs`,
+    );
+    expect(response.status()).toBe(200);
+    return (await response.json()) as OpenPolygraphs;
+  };
+  const holds = async (userId: string) =>
+    (await openOf(userId)).items.some(
+      (item) => item.applicationId === world.applicationId,
+    );
+  try {
+    const leaving = await userByName(page, world.hrName);
+    const successor = await userByName(page, HR);
+    expect(await holds(leaving.id)).toBe(true);
+    const card = await openCard(page, leaving);
+    await card
+      .getByRole('button', { name: drawerT.activation.deactivate })
+      .click();
+    const dialog = page.getByRole('alertdialog');
+    const deactivate = dialog.getByRole('button', {
+      name: drawerT.activation.deactivate,
+      exact: true,
+    });
+    await expect(deactivate).toBeDisabled();
+    await dialog
+      .getByRole('combobox', {
+        name: fill(t.replacementLabel, { name: world.candidateName }),
+      })
+      .selectOption(successor.id);
+    await dialog
+      .getByRole('button', {
+        name: drawerT.openApplications.submit,
+        exact: true,
+      })
+      .click();
+    await expect(deactivate).toBeEnabled();
+    await deactivate.click();
+    await expect(dialog).toHaveCount(0);
+    expect(await holds(successor.id)).toBe(true);
+    expect((await openOf(leaving.id)).total).toBe(0);
+    expect((await userByName(page, world.hrName)).status).toBe('DEACTIVATED');
+  } finally {
+    await removeHandoverWorld(world);
+  }
+});
 
 test('captures the deactivation dialog with open polygraphs [ROLE-06, SHOT-01..03]', async ({
   page,
