@@ -29,6 +29,7 @@ import { Label } from '@/components/ui/label';
 import { ApiError } from '@/lib/api-client';
 import {
   openApplicationsQuery,
+  openPolygraphsQuery,
   useAdoptUserVersion,
   userActivationMutationKey,
   userActivationRequests,
@@ -44,6 +45,7 @@ import {
   useInviteRightCheck,
 } from './invite-right-check';
 import { OpenApplicationsSection } from './open-applications-section';
+import { OpenPolygraphsSection } from './open-polygraphs-section';
 
 export function UserActivationDialog({
   detail,
@@ -102,9 +104,15 @@ export function UserActivationDialog({
     ...openApplicationsQuery(detail.id, []),
     enabled: !reactivate,
   });
+  const openPolygraphs = useQuery({
+    ...openPolygraphsQuery(detail.id, []),
+    enabled: !reactivate,
+  });
   const blocked =
     !reactivate &&
-    (openApplications.isLoading || (openApplications.data?.total ?? 0) > 0);
+    [openApplications, openPolygraphs].some(
+      (work) => work.isLoading || (work.data?.total ?? 0) > 0,
+    );
   const gated = !reactivate && Boolean(detail.inviteRight?.enabled);
   const fresh = useInviteRightCheck(detail.id, gated);
   const unchecked = gated && fresh.state !== 'ready';
@@ -323,6 +331,7 @@ export function UserActivationDialog({
             userId={detail.id}
             query={openApplications}
           />
+          <OpenPolygraphsSection userId={detail.id} query={openPolygraphs} />
           <div className="flex flex-col gap-2">
             <Label htmlFor={reasonId}>{t('reasonLabel')}</Label>
             <textarea

@@ -40,6 +40,10 @@ vi.mock('@/lib/queries/user-detail', () => ({
     queryKey: ['open-applications'],
     queryFn: () => Promise.resolve({ total: 0, items: [] }),
   }),
+  openPolygraphsQuery: () => ({
+    queryKey: ['open-polygraphs'],
+    queryFn: () => Promise.resolve({ total: 0, items: [] }),
+  }),
   settingsUsersKey: ['settings', 'users'],
   updateUserRolesRequest: update,
   useAdoptUserVersion: () => () => undefined,
@@ -50,6 +54,9 @@ vi.mock('@/lib/queries/user-detail', () => ({
 }));
 vi.mock('@/components/settings/open-applications-section', () => ({
   OpenApplicationsSection: () => null,
+}));
+vi.mock('@/components/settings/open-polygraphs-section', () => ({
+  OpenPolygraphsSection: () => null,
 }));
 vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
