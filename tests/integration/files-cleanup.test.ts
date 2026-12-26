@@ -50,6 +50,7 @@ async function insertFile(
       mimeType: bucket === 'photo' ? 'image/jpeg' : 'application/pdf',
       sizeBytes: 3n,
       uploadedBy: uploader,
+      createdAt: NOW,
       completedAt: over.status === 'READY' ? NOW : null,
       purgedAt: purged ? NOW : null,
       ...over,
@@ -117,7 +118,12 @@ describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => 
     });
     expect(await runFilesCleanup(budgetDb, clock, storage)).toEqual({
       status: 'FAILED',
-      stats: { expiredPending: 100, removedObjects: 0, failedObjects: 0 },
+      stats: {
+        expiredPending: 100,
+        unusedResultFiles: 0,
+        removedObjects: 0,
+        failedObjects: 0,
+      },
     });
     expect(expiryBatches).toBe(1);
     const rows = await adminDb()
@@ -136,7 +142,12 @@ describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => 
     expect((await runsOf()).at(-1)).toMatchObject({
       status: 'FAILED',
       errorCode: 'TIME_BUDGET',
-      stats: { expiredPending: 100, removedObjects: 0, failedObjects: 0 },
+      stats: {
+        expiredPending: 100,
+        unusedResultFiles: 0,
+        removedObjects: 0,
+        failedObjects: 0,
+      },
     });
     await expect(
       runFilesCleanup(
@@ -163,7 +174,12 @@ describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => 
     const result = await runFilesCleanup(appDb(), clockAt(at), storage);
     expect(result).toEqual({
       status: 'SUCCEEDED',
-      stats: { expiredPending: 1, removedObjects: 1, failedObjects: 0 },
+      stats: {
+        expiredPending: 1,
+        unusedResultFiles: 0,
+        removedObjects: 1,
+        failedObjects: 0,
+      },
     });
     expect(await rowOf(old.id)).toMatchObject({
       status: 'PURGED',
@@ -188,6 +204,20 @@ describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => 
       status: 'REJECTED',
       storageDeletedAt: at,
     });
+    expect(has(rejected)).toBe(false);
+  });
+
+  it('waits for the upload link of a rejected file to expire', async () => {
+    const at = nextDay();
+    const rejected = await insertFile({
+      status: 'REJECTED',
+      createdAt: new Date(at.getTime() - 60_000),
+    });
+    await runFilesCleanup(appDb(), clockAt(at), storage);
+    expect((await rowOf(rejected.id)).storageDeletedAt).toBeNull();
+    const later = nextDay();
+    await runFilesCleanup(appDb(), clockAt(later), storage);
+    expect((await rowOf(rejected.id)).storageDeletedAt).toEqual(later);
     expect(has(rejected)).toBe(false);
   });
 
@@ -248,7 +278,12 @@ describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => 
       startedAt: at,
       finishedAt: at,
       errorCode: null,
-      stats: { expiredPending: 0, removedObjects: 1, failedObjects: 0 },
+      stats: {
+        expiredPending: 0,
+        unusedResultFiles: 0,
+        removedObjects: 1,
+        failedObjects: 0,
+      },
     });
   });
 
@@ -290,7 +325,12 @@ describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => 
       runFilesCleanup(appDb(), clockAt(at), storage),
     ).resolves.toEqual({
       status: 'FAILED',
-      stats: { expiredPending: 0, removedObjects: 0, failedObjects: 1 },
+      stats: {
+        expiredPending: 0,
+        unusedResultFiles: 0,
+        removedObjects: 0,
+        failedObjects: 1,
+      },
     });
     expect(await rowOf(rejected.id)).toMatchObject({ storageDeletedAt: null });
     expect(await runsOf()).toMatchObject([
@@ -383,7 +423,12 @@ describe('files-cleanup job [ADR-004, STORY-CAND-01-3, STORY-CAND-01-4]', () => 
       runFilesCleanup(appDb(), clockAt(at), storage),
     ).resolves.toEqual({
       status: 'FAILED',
-      stats: { expiredPending: 0, removedObjects: 0, failedObjects: 1 },
+      stats: {
+        expiredPending: 0,
+        unusedResultFiles: 0,
+        removedObjects: 0,
+        failedObjects: 1,
+      },
     });
     expect(await runsOf()).toMatchObject([
       { status: 'FAILED', errorCode: 'STORAGE_UNAVAILABLE' },

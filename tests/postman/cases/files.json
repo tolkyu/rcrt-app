@@ -366,5 +366,35 @@
         "code": "type_not_allowed"
       }
     ]
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "Head Recruiter may not upload a polygraph conclusion",
+    "as": "head_recruiter_gambling",
+    "status": 403,
+    "code": "FORBIDDEN",
+    "body": {
+      "purpose": "polygraph",
+      "entityType": "application",
+      "entityId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9",
+      "filename": "a.pdf",
+      "size": 1024,
+      "mime": "application/pdf"
+    }
+  },
+  {
+    "operation": "createFileUploadIntent",
+    "name": "a conclusion for an unknown application is 404",
+    "as": "hr",
+    "status": 404,
+    "code": "NOT_FOUND",
+    "body": {
+      "purpose": "polygraph",
+      "entityType": "application",
+      "entityId": "00000000-0000-4000-8000-00000000a001",
+      "filename": "a.pdf",
+      "size": 1024,
+      "mime": "application/pdf"
+    }
   }
 ]

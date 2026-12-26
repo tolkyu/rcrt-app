@@ -313,19 +313,27 @@ The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`,
 
 ## 14. Deviations from the stories
 
-| Stories                                  | This ADR                                                                                                            |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| D254 recommendation a                    | Return for correction: status, table of revisions, route, task                                                      |
-| Slices A0–Q1                             | Same ids, plus K0 (contract) and D0 (pure domain) so that three slices can start together                           |
-| §2.2 blocks «assign» on a paused vacancy | Reassignment of an assigned attempt stays possible, else deactivation can block                                     |
-| `polygraph.result_recorded` once         | A corrected result adds a second history row, after the return row                                                  |
-| Events hold no result                    | Except the rejection reason code (D243)                                                                             |
-| §3 CHECK on city and address (A0)        | Open scheduled statuses only, so that purge can null them on a closed attempt                                       |
-| §3 CHECK on return columns (A0)          | `returned_at` and `returned_by` together; comment only with them, so that purge can null                            |
-| §3 trigger (A0)                          | Also lets purge null `city`, `address`, `directions` (§11)                                                          |
-| §4 `polygraphPlan` facts (D0)            | `facts.stage` is required: a decided attempt stays after a rejection, so the plan refuses outside «Поліграф» itself |
-| §6 ready message scopes [G, V, O] (K0)   | [G, V, O, V≥P] as `authz-matrix.md`; declared as a write code so that `O` means owner only, not sourcer             |
-| Stories 05-3 refusal of a late return    | `INVALID_TRANSITION` (§10); `POLYGRAPH_REVIEW_PENDING_REQUIRED` does not exist                                      |
+| Stories                                  | This ADR                                                                                                                                                                               |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D254 recommendation a                    | Return for correction: status, table of revisions, route, task                                                                                                                         |
+| Slices A0–Q1                             | Same ids, plus K0 (contract) and D0 (pure domain) so that three slices can start together                                                                                              |
+| §2.2 blocks «assign» on a paused vacancy | Reassignment of an assigned attempt stays possible, else deactivation can block                                                                                                        |
+| `polygraph.result_recorded` once         | A corrected result adds a second history row, after the return row                                                                                                                     |
+| Events hold no result                    | Except the rejection reason code (D243)                                                                                                                                                |
+| §3 CHECK on city and address (A0)        | Open scheduled statuses only, so that purge can null them on a closed attempt                                                                                                          |
+| §3 CHECK on return columns (A0)          | `returned_at` and `returned_by` together; comment only with them, so that purge can null                                                                                               |
+| §3 trigger (A0)                          | Also lets purge null `city`, `address`, `directions` (§11)                                                                                                                             |
+| §4 `polygraphPlan` facts (D0)            | `facts.stage` is required: a decided attempt stays after a rejection, so the plan refuses outside «Поліграф» itself                                                                    |
+| §6 ready message scopes [G, V, O] (K0)   | [G, V, O, V≥P] as `authz-matrix.md`; declared as a write code so that `O` means owner only, not sourcer                                                                                |
+| Stories 05-3 refusal of a late return    | `INVALID_TRANSITION` (§10); `POLYGRAPH_REVIEW_PENDING_REQUIRED` does not exist                                                                                                         |
+| §1 writes through `applyTransition` (B1) | In-place writes use `writePolygraph`: same locks, CAS and replay; keyed hash, `now` after the locks, audit on the attempt                                                              |
+| §10 assignees route (B1)                 | Ships in B1, for `polygraph.assign` only; an HR takes with their own id                                                                                                                |
+| §10 field errors (B1)                    | Same person again: `nothing_changed`; unknown or switched-off `locationId`: `not_eligible`; a planned session keeps its place                                                          |
+| Stories §2.5 skipped Kyiv time (B1)      | The API takes an instant with an offset; the client refuses a skipped wall time (`kyivInputToIso`)                                                                                     |
+| §10 file URL (B2)                        | Takes `?disposition=inline\|attachment` as `/files/{fileId}/url`: `inline` opens in a tab, `attachment` (default) carries the ADR file name, which the storage sets only on a download |
+| §7 audit (B2)                            | Adds `polygraph.file_rejected` `{attemptNo}` for refused content; a completed upload has no audit row                                                                                  |
+| §8 save (B2)                             | A `fileId` that a revision already uses is `FILE_NOT_READY`; B3b reuses the previous file when `fileId` is absent and must pass the latest revision to `polygraphPlan`                 |
+| §8 intent (B2)                           | An attempt not ready answers 409 `INVALID_TRANSITION` or `POLYGRAPH_NOT_STARTED`; bucket `polygraph` is created by `storage:ensure`                                                    |
 
 ## 15. Differences from `docs/ux/phase-3-4-polygraph.md`
 

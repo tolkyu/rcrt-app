@@ -1,5 +1,28 @@
 # PROGRESS
 
+## 2026-12-26 — Polygraph B2: PDF upload, result, file URL, cleanup (branch `tolkyu/p34-b2-result`, not pushed)
+
+| Item      | State                                                                                                                               |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| API       | Upload intent `purpose: polygraph`, complete, `POST .../polygraph/result`, `GET .../results/{resultId}/file-url` [POLY-03, POLY-04] |
+| Cleanup   | `files-cleanup` also purges ready polygraph files older than 24 h without a revision                                                |
+| Deploy    | Run `pnpm storage:ensure` once per environment: new private bucket `polygraph`                                                      |
+| Not wired | No UI. No result in card, board or history (B5). Return and corrected result are B3b                                                |
+| Gaps      | Cleanup of ready files has no index (sequential scan of `file_object`, once a day). No antivirus (Phase 7)                          |
+| Not run   | Newman, build, perf size, Playwright                                                                                                |
+
+## 2026-12-26 — Polygraph B1: assign, schedule, new date, no-show (branch `tolkyu/p34-b1-assign`, not pushed)
+
+| Item       | State                                                                                                                                  |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| API        | `POST .../polygraph/assign`, `/schedule`, `/no-show`; `GET .../polygraph/assignees` [POLY-01, POLY-02, D240, D246, D248]               |
+| Events     | `polygraph.assigned`, `scheduled`, `rescheduled`, `no_show`, audit without values, change kind `polygraph_changed`. No history row yet |
+| Audit view | Group «Поліграф»; the scheduled label is «Поліграф заплановано» (history line without the time)                                        |
+| Seed fix   | Seeded attempt ids were not valid UUIDs, so every event on them failed. Re-seed local databases                                        |
+| Not wired  | No UI. No polygraph data in card, board, history, calendar or tasks (B5, C1, T1)                                                       |
+| Gaps       | Reject, withdraw, move back do not cancel the attempt yet (B4). Deactivation does not check open polygraphs (R1)                       |
+| Not run    | Newman, build, perf size, Playwright                                                                                                   |
+
 ## 2026-12-26 — Polygraph D0 and K0 (branch `tolkyu/p34-d0-k0`, not pushed)
 
 | Item             | State                                                                                                                                                         |
