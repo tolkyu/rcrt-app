@@ -8,6 +8,7 @@ import { blockTextKey } from '@/lib/application-actions';
 import { DATE_ONLY } from '@/lib/format';
 import { kyivDayAfter, UNDO_DAYS } from '@/lib/pipeline-dates';
 import type { CandidateCard } from '@/lib/schemas/candidate-card';
+import { moveBackTarget } from '@/server/domain/pipeline/transitions';
 
 type Application = CandidateCard['applications'][number];
 
@@ -39,13 +40,11 @@ export default function CandidatePipelineBlocked({
   const t = useTranslations('applications.pipeline');
   const tStages = useTranslations('candidates.stages');
   const label = (action: keyof typeof BUTTON) => {
-    if (action !== 'MOVE_BACK' || application.stage === 'SUBMITTED_TO_TL')
-      return t(BUTTON[action].label);
-    return t('menu.moveBackTo', {
-      stage: tStages(
-        application.stage === 'POLYGRAPH' ? 'TL_INTERVIEW' : 'SUBMITTED_TO_TL',
-      ),
-    });
+    const target =
+      action === 'MOVE_BACK' ? moveBackTarget(application.stage) : null;
+    return target
+      ? t('menu.moveBackTo', { stage: tStages(target) })
+      : t(BUTTON[action].label);
   };
   const format = useFormatter();
   const expiredText = () =>

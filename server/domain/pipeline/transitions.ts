@@ -259,6 +259,13 @@ export const PIPELINE_TRANSITIONS = {
 
 export type CloseAction = Extract<PipelineAction, 'REJECT' | 'WITHDRAW'>;
 
+export const moveBackTarget = (from: Stage): Stage | null =>
+  transitionFor('MOVE_BACK', from)
+    ? ((PIPELINE_TRANSITIONS.MOVE_BACK.toFrom as Partial<Record<Stage, Stage>>)[
+        from
+      ] ?? PIPELINE_TRANSITIONS.MOVE_BACK.to)
+    : null;
+
 export function transitionFor<A extends PipelineAction>(
   action: A,
   from: Stage | null,
