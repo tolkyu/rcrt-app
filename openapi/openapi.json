@@ -272,6 +272,31 @@
       "ApplicationDetail": {
         "type": "object",
         "properties": {
+          "polygraph": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "UNASSIGNED",
+                  "ASSIGNED",
+                  "SCHEDULED",
+                  "AWAITING_RESULT",
+                  "NEEDS_NEW_TIME",
+                  "AWAITING_REVIEW",
+                  "RETURNED",
+                  "DECIDED",
+                  "CANCELLED"
+                ]
+              },
+              "scheduledAt": {
+                "type": ["string", "null"],
+                "format": "date-time"
+              }
+            },
+            "required": ["state", "scheduledAt"],
+            "additionalProperties": false
+          },
           "id": { "type": "string", "format": "uuid" },
           "version": {
             "type": "integer",
@@ -539,7 +564,266 @@
             "required": ["day", "length", "daysLeft"],
             "description": "Only at PROBATION."
           },
-          "candidateId": { "type": "string", "format": "uuid" }
+          "candidateId": { "type": "string", "format": "uuid" },
+          "polygraphDetails": {
+            "type": "object",
+            "properties": {
+              "latest": {
+                "type": ["object", "null"],
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "UNASSIGNED",
+                      "ASSIGNED",
+                      "SCHEDULED",
+                      "AWAITING_RESULT",
+                      "NEEDS_NEW_TIME",
+                      "AWAITING_REVIEW",
+                      "RETURNED",
+                      "DECIDED",
+                      "CANCELLED"
+                    ]
+                  },
+                  "scheduledAt": {
+                    "type": ["string", "null"],
+                    "format": "date-time"
+                  },
+                  "hrName": { "type": ["string", "null"] },
+                  "city": { "type": ["string", "null"] },
+                  "address": { "type": ["string", "null"] },
+                  "directions": { "type": ["string", "null"] },
+                  "result": {
+                    "type": "string",
+                    "enum": ["PASSED", "FAILED", "NOT_CONFIRMED"]
+                  },
+                  "id": { "type": "string", "format": "uuid" },
+                  "attemptNo": { "type": "integer", "exclusiveMinimum": 0 },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "UNASSIGNED",
+                      "ASSIGNED",
+                      "SCHEDULED",
+                      "NO_SHOW",
+                      "PENDING_REVIEW",
+                      "RESULT_RETURNED",
+                      "PASSED",
+                      "FAILED",
+                      "NOT_CONFIRMED",
+                      "CANCELLED"
+                    ]
+                  },
+                  "hrUserId": { "type": ["string", "null"], "format": "uuid" },
+                  "noShowComment": { "type": ["string", "null"] },
+                  "reviewComment": { "type": ["string", "null"] },
+                  "reviewedAt": {
+                    "type": ["string", "null"],
+                    "format": "date-time"
+                  },
+                  "reviewedBy": {
+                    "type": ["string", "null"],
+                    "format": "uuid"
+                  },
+                  "revisions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": { "type": "string", "format": "uuid" },
+                        "revisionNo": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": ["PASS", "FAIL"]
+                        },
+                        "comment": { "type": ["string", "null"] },
+                        "fileId": { "type": "string", "format": "uuid" },
+                        "recordedBy": { "type": "string", "format": "uuid" },
+                        "recordedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "returnedBy": {
+                          "type": ["string", "null"],
+                          "format": "uuid"
+                        },
+                        "returnedAt": {
+                          "type": ["string", "null"],
+                          "format": "date-time"
+                        },
+                        "returnComment": { "type": ["string", "null"] }
+                      },
+                      "required": [
+                        "id",
+                        "revisionNo",
+                        "outcome",
+                        "comment",
+                        "fileId",
+                        "recordedBy",
+                        "recordedAt",
+                        "returnedBy",
+                        "returnedAt",
+                        "returnComment"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "scheduledAt",
+                  "hrName",
+                  "city",
+                  "address",
+                  "directions"
+                ],
+                "additionalProperties": false
+              },
+              "attempts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "UNASSIGNED",
+                        "ASSIGNED",
+                        "SCHEDULED",
+                        "AWAITING_RESULT",
+                        "NEEDS_NEW_TIME",
+                        "AWAITING_REVIEW",
+                        "RETURNED",
+                        "DECIDED",
+                        "CANCELLED"
+                      ]
+                    },
+                    "scheduledAt": {
+                      "type": ["string", "null"],
+                      "format": "date-time"
+                    },
+                    "hrName": { "type": ["string", "null"] },
+                    "city": { "type": ["string", "null"] },
+                    "address": { "type": ["string", "null"] },
+                    "directions": { "type": ["string", "null"] },
+                    "result": {
+                      "type": "string",
+                      "enum": ["PASSED", "FAILED", "NOT_CONFIRMED"]
+                    },
+                    "id": { "type": "string", "format": "uuid" },
+                    "attemptNo": { "type": "integer", "exclusiveMinimum": 0 },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "UNASSIGNED",
+                        "ASSIGNED",
+                        "SCHEDULED",
+                        "NO_SHOW",
+                        "PENDING_REVIEW",
+                        "RESULT_RETURNED",
+                        "PASSED",
+                        "FAILED",
+                        "NOT_CONFIRMED",
+                        "CANCELLED"
+                      ]
+                    },
+                    "hrUserId": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "noShowComment": { "type": ["string", "null"] },
+                    "reviewComment": { "type": ["string", "null"] },
+                    "reviewedAt": {
+                      "type": ["string", "null"],
+                      "format": "date-time"
+                    },
+                    "reviewedBy": {
+                      "type": ["string", "null"],
+                      "format": "uuid"
+                    },
+                    "revisions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string", "format": "uuid" },
+                          "revisionNo": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": ["PASS", "FAIL"]
+                          },
+                          "comment": { "type": ["string", "null"] },
+                          "fileId": { "type": "string", "format": "uuid" },
+                          "recordedBy": { "type": "string", "format": "uuid" },
+                          "recordedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "returnedBy": {
+                            "type": ["string", "null"],
+                            "format": "uuid"
+                          },
+                          "returnedAt": {
+                            "type": ["string", "null"],
+                            "format": "date-time"
+                          },
+                          "returnComment": { "type": ["string", "null"] }
+                        },
+                        "required": [
+                          "id",
+                          "revisionNo",
+                          "outcome",
+                          "comment",
+                          "fileId",
+                          "recordedBy",
+                          "recordedAt",
+                          "returnedBy",
+                          "returnedAt",
+                          "returnComment"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "scheduledAt",
+                    "hrName",
+                    "city",
+                    "address",
+                    "directions"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ASSIGN",
+                    "TAKE",
+                    "SCHEDULE",
+                    "NO_SHOW",
+                    "RESULT",
+                    "RETURN",
+                    "CONFIRM",
+                    "NOT_CONFIRM",
+                    "RETAKE",
+                    "REJECT"
+                  ]
+                }
+              }
+            },
+            "required": ["latest", "actions"],
+            "additionalProperties": false
+          }
         },
         "required": [
           "id",
@@ -1508,6 +1792,31 @@
       "CandidateCardApplication": {
         "type": "object",
         "properties": {
+          "polygraph": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "UNASSIGNED",
+                  "ASSIGNED",
+                  "SCHEDULED",
+                  "AWAITING_RESULT",
+                  "NEEDS_NEW_TIME",
+                  "AWAITING_REVIEW",
+                  "RETURNED",
+                  "DECIDED",
+                  "CANCELLED"
+                ]
+              },
+              "scheduledAt": {
+                "type": ["string", "null"],
+                "format": "date-time"
+              }
+            },
+            "required": ["state", "scheduledAt"],
+            "additionalProperties": false
+          },
           "id": { "type": "string", "format": "uuid" },
           "version": {
             "type": "integer",
@@ -2316,6 +2625,47 @@
                   "kind": { "type": "string", "pattern": "^[A-Z_]{1,30}$" }
                 },
                 "required": ["kind"]
+              }
+            },
+            "required": ["id", "occurredAt", "actor", "applicationId", "type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[1-9]\\d{0,18}$" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "actor": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "fullName": { "type": "string" },
+                  "isActive": { "type": "boolean" }
+                },
+                "required": ["id", "fullName", "isActive"],
+                "description": "`null` for the system."
+              },
+              "applicationId": { "type": ["string", "null"], "format": "uuid" },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "polygraph.assigned",
+                  "polygraph.scheduled",
+                  "polygraph.rescheduled",
+                  "polygraph.no_show",
+                  "polygraph.result_recorded",
+                  "polygraph.result_returned",
+                  "polygraph.reviewed",
+                  "polygraph.retake_requested",
+                  "polygraph.cancelled"
+                ]
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "attemptNo": { "type": "integer", "exclusiveMinimum": 0 },
+                  "scheduledAt": { "type": "string", "format": "date-time" }
+                },
+                "required": ["attemptNo"]
               }
             },
             "required": ["id", "occurredAt", "actor", "applicationId", "type"]
@@ -10012,6 +10362,339 @@
           },
           "429": {
             "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{applicationId}/polygraph": {
+      "get": {
+        "operationId": "getApplicationPolygraph",
+        "summary": "Read the latest polygraph and available actions (POLY-05, D258). Authorized HR, Head HR and Admin also read all attempts and protected revisions. Other application readers receive a neutral state and a result only after review. Inaccessible, unknown or deleted applications return 404",
+        "tags": ["Polygraph"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "applicationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "latest": {
+                      "type": ["object", "null"],
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "UNASSIGNED",
+                            "ASSIGNED",
+                            "SCHEDULED",
+                            "AWAITING_RESULT",
+                            "NEEDS_NEW_TIME",
+                            "AWAITING_REVIEW",
+                            "RETURNED",
+                            "DECIDED",
+                            "CANCELLED"
+                          ]
+                        },
+                        "scheduledAt": {
+                          "type": ["string", "null"],
+                          "format": "date-time"
+                        },
+                        "hrName": { "type": ["string", "null"] },
+                        "city": { "type": ["string", "null"] },
+                        "address": { "type": ["string", "null"] },
+                        "directions": { "type": ["string", "null"] },
+                        "result": {
+                          "type": "string",
+                          "enum": ["PASSED", "FAILED", "NOT_CONFIRMED"]
+                        },
+                        "id": { "type": "string", "format": "uuid" },
+                        "attemptNo": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "UNASSIGNED",
+                            "ASSIGNED",
+                            "SCHEDULED",
+                            "NO_SHOW",
+                            "PENDING_REVIEW",
+                            "RESULT_RETURNED",
+                            "PASSED",
+                            "FAILED",
+                            "NOT_CONFIRMED",
+                            "CANCELLED"
+                          ]
+                        },
+                        "hrUserId": {
+                          "type": ["string", "null"],
+                          "format": "uuid"
+                        },
+                        "noShowComment": { "type": ["string", "null"] },
+                        "reviewComment": { "type": ["string", "null"] },
+                        "reviewedAt": {
+                          "type": ["string", "null"],
+                          "format": "date-time"
+                        },
+                        "reviewedBy": {
+                          "type": ["string", "null"],
+                          "format": "uuid"
+                        },
+                        "revisions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": { "type": "string", "format": "uuid" },
+                              "revisionNo": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0
+                              },
+                              "outcome": {
+                                "type": "string",
+                                "enum": ["PASS", "FAIL"]
+                              },
+                              "comment": { "type": ["string", "null"] },
+                              "fileId": { "type": "string", "format": "uuid" },
+                              "recordedBy": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "recordedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "returnedBy": {
+                                "type": ["string", "null"],
+                                "format": "uuid"
+                              },
+                              "returnedAt": {
+                                "type": ["string", "null"],
+                                "format": "date-time"
+                              },
+                              "returnComment": { "type": ["string", "null"] }
+                            },
+                            "required": [
+                              "id",
+                              "revisionNo",
+                              "outcome",
+                              "comment",
+                              "fileId",
+                              "recordedBy",
+                              "recordedAt",
+                              "returnedBy",
+                              "returnedAt",
+                              "returnComment"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "scheduledAt",
+                        "hrName",
+                        "city",
+                        "address",
+                        "directions"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "attempts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "UNASSIGNED",
+                              "ASSIGNED",
+                              "SCHEDULED",
+                              "AWAITING_RESULT",
+                              "NEEDS_NEW_TIME",
+                              "AWAITING_REVIEW",
+                              "RETURNED",
+                              "DECIDED",
+                              "CANCELLED"
+                            ]
+                          },
+                          "scheduledAt": {
+                            "type": ["string", "null"],
+                            "format": "date-time"
+                          },
+                          "hrName": { "type": ["string", "null"] },
+                          "city": { "type": ["string", "null"] },
+                          "address": { "type": ["string", "null"] },
+                          "directions": { "type": ["string", "null"] },
+                          "result": {
+                            "type": "string",
+                            "enum": ["PASSED", "FAILED", "NOT_CONFIRMED"]
+                          },
+                          "id": { "type": "string", "format": "uuid" },
+                          "attemptNo": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "UNASSIGNED",
+                              "ASSIGNED",
+                              "SCHEDULED",
+                              "NO_SHOW",
+                              "PENDING_REVIEW",
+                              "RESULT_RETURNED",
+                              "PASSED",
+                              "FAILED",
+                              "NOT_CONFIRMED",
+                              "CANCELLED"
+                            ]
+                          },
+                          "hrUserId": {
+                            "type": ["string", "null"],
+                            "format": "uuid"
+                          },
+                          "noShowComment": { "type": ["string", "null"] },
+                          "reviewComment": { "type": ["string", "null"] },
+                          "reviewedAt": {
+                            "type": ["string", "null"],
+                            "format": "date-time"
+                          },
+                          "reviewedBy": {
+                            "type": ["string", "null"],
+                            "format": "uuid"
+                          },
+                          "revisions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": { "type": "string", "format": "uuid" },
+                                "revisionNo": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0
+                                },
+                                "outcome": {
+                                  "type": "string",
+                                  "enum": ["PASS", "FAIL"]
+                                },
+                                "comment": { "type": ["string", "null"] },
+                                "fileId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "recordedBy": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "recordedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "returnedBy": {
+                                  "type": ["string", "null"],
+                                  "format": "uuid"
+                                },
+                                "returnedAt": {
+                                  "type": ["string", "null"],
+                                  "format": "date-time"
+                                },
+                                "returnComment": { "type": ["string", "null"] }
+                              },
+                              "required": [
+                                "id",
+                                "revisionNo",
+                                "outcome",
+                                "comment",
+                                "fileId",
+                                "recordedBy",
+                                "recordedAt",
+                                "returnedBy",
+                                "returnedAt",
+                                "returnComment"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "scheduledAt",
+                          "hrName",
+                          "city",
+                          "address",
+                          "directions"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "actions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "ASSIGN",
+                          "TAKE",
+                          "SCHEDULE",
+                          "NO_SHOW",
+                          "RESULT",
+                          "RETURN",
+                          "CONFIRM",
+                          "NOT_CONFIRM",
+                          "RETAKE",
+                          "REJECT"
+                        ]
+                      }
+                    }
+                  },
+                  "required": ["latest", "actions"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

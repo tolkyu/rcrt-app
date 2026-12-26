@@ -1,5 +1,55 @@
 [
   {
+    "operation": "getApplicationPolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "no token",
+    "as": null,
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  {
+    "operation": "getApplicationPolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "Finance has no access",
+    "as": "finance",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getApplicationPolygraph",
+    "params": {
+      "applicationId": "00000000-0000-4000-8000-00000000a001"
+    },
+    "name": "unknown application",
+    "as": "admin",
+    "status": 404,
+    "code": "NOT_FOUND"
+  },
+  {
+    "operation": "getApplicationPolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "Head Recruiter gets only neutral data",
+    "as": "head_recruiter_gambling",
+    "status": 200,
+    "script": "polygraph-read-ordinary"
+  },
+  {
+    "operation": "getApplicationPolygraph",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "Admin reads the protected attempt list",
+    "as": "admin",
+    "status": 200,
+    "script": "polygraph-read-restricted"
+  },
+  {
     "operation": "listPolygraphAssignees",
     "params": {
       "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
