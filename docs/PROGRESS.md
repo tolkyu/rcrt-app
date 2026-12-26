@@ -1,5 +1,15 @@
 # PROGRESS
 
+## 2026-12-26 — Polygraph A1 + A2: places (branch `tolkyu/p34-a1-places`, not pushed)
+
+| Item       | State                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| API        | `GET, POST /settings/polygraph-locations`, `PATCH /{locationId}` (Admin, 2FA); `GET /polygraph-locations` active places (Admin, Head HR, HR) [POLY-02, D250] |
+| Screen     | `/settings/polygraph-places`: list, add, edit, switch off and on. Screenshots 391-393                                                                        |
+| Audit view | «Змінено місця для поліграфа» (D256 wording, not approved), object label = place name. Places add no timeline events                                         |
+| Not wired  | No dialog uses the picker yet (U1). Demo places come with the seed slice (Q1)                                                                                |
+| Gaps       | Admin record sheet has no «open object» link for a place                                                                                                     |
+
 ## 2026-12-26 — Polygraph B2: PDF upload, result, file URL, cleanup (branch `tolkyu/p34-b2-result`, not pushed)
 
 | Item      | State                                                                                                                               |

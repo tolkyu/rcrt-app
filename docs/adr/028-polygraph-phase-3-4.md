@@ -334,6 +334,8 @@ The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`,
 | §7 audit (B2)                            | Adds `polygraph.file_rejected` `{attemptNo}` for refused content; a completed upload has no audit row                                                                                  |
 | §8 save (B2)                             | A `fileId` that a revision already uses is `FILE_NOT_READY`; B3b reuses the previous file when `fileId` is absent and must pass the latest revision to `polygraphPlan`                 |
 | §8 intent (B2)                           | An attempt not ready answers 409 `INVALID_TRANSITION` or `POLYGRAPH_NOT_STARTED`; bucket `polygraph` is created by `storage:ensure`                                                    |
+| §10 places (A1)                          | One audit action `polygraph_location.changed` for add, edit, off and on (`isActive` is stored as `enabled`); no entity event. Writes are limited to 30 per user per minute             |
+| UX §11 captures (A2)                     | Places are captures 391–393 (next free numbers), not 416–417                                                                                                                           |
 
 ## 15. Differences from `docs/ux/phase-3-4-polygraph.md`
 
