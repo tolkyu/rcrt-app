@@ -1141,15 +1141,61 @@ describe('no comment or outcome leaves a close [D242]', () => {
     'hr',
   ] as const;
 
-  async function surfaces(actor: Actor) {
+  async function surfaces(
+    actor: Actor,
+    revision: { id: string; fileId: string },
+  ) {
     const ctx = () => as(users[actor]);
     const reads = [
-      () => getApplication(ctx(), app.id),
+      async () => {
+        const detail = await getApplication(ctx(), app.id);
+        if (!['admin', 'headHr', 'hr'].includes(actor)) return detail;
+        const polygraph = detail.polygraphDetails;
+        expect(polygraph?.latest).toMatchObject({
+          status: 'CANCELLED',
+          state: 'CANCELLED',
+          attemptNo: 1,
+        });
+        expect(polygraph?.attempts).toHaveLength(1);
+        expect(polygraph?.latest).toEqual(polygraph?.attempts?.[0]);
+        const withoutRevision = (
+          attempt: NonNullable<NonNullable<typeof polygraph>['latest']>,
+        ) => {
+          const { revisions, ...neutral } = attempt;
+          expect(revisions).toEqual([
+            {
+              ...revision,
+              revisionNo: 1,
+              outcome: 'PASS',
+              comment: RESULT_NOTE,
+              recordedBy: users.hr.id,
+              recordedAt: expect.any(String),
+              returnedBy: null,
+              returnedAt: null,
+              returnComment: null,
+            },
+          ]);
+          return neutral;
+        };
+        return {
+          ...detail,
+          polygraphDetails: {
+            ...polygraph,
+            latest: withoutRevision(polygraph!.latest!),
+            attempts: polygraph!.attempts!.map(withoutRevision),
+          },
+        };
+      },
       () => getCandidateCard(ctx(), app.candidateId),
-      ...HISTORY_FILTERS.map(
-        (filter) => () =>
-          getCandidateHistory(ctx(), app.candidateId, { filter }),
-      ),
+      ...HISTORY_FILTERS.map((filter) => async () => {
+        const history = await getCandidateHistory(ctx(), app.candidateId, {
+          filter,
+        });
+        for (const event of history.items)
+          if (event.type === 'polygraph.cancelled')
+            expect(event.data).toEqual({ attemptNo: expect.any(Number) });
+        return history;
+      }),
       () =>
         listApplicationBoard(ctx(), {
           verticalId: app.verticalId,
@@ -1164,19 +1210,37 @@ describe('no comment or outcome leaves a close [D242]', () => {
       () => listVacancyHistoryPage(ctx(), app.vacancyId, {}),
     ];
     const out: unknown[] = [];
-    for (const read of reads)
-      out.push(await read().catch((error: Error) => ({ refused: error.name })));
+    for (const [index, read] of reads.entries())
+      out.push(
+        await read().catch((error: Error) => {
+          if (index === 0 && ['admin', 'headHr', 'hr'].includes(actor))
+            throw error;
+          if (
+            !(error instanceof ForbiddenError) &&
+            !(error instanceof NotFoundError)
+          )
+            throw error;
+          return { refused: error.name };
+        }),
+      );
     return JSON.stringify(out);
   }
 
-  it('shows no result text to any role after a close or an undo', async () => {
+  it('keeps preserved revisions restricted after each close', async () => {
     for (const run of [reject, withdraw, back]) {
       await reset();
+      const [revision] = await db.admin<{ id: string; fileId: string }[]>`
+        select r.id, r.file_id as "fileId" from app.polygraph_result r
+        join app.polygraph p on p.id = r.polygraph_id
+        where p.application_id = ${app.id} and p.attempt_no = 1`;
       await run(users.admin);
       for (const actor of readers) {
-        const text = await surfaces(actor);
+        const text = await surfaces(actor, revision!);
         expect(text, actor).not.toContain(RESULT_NOTE);
-        expect(text, actor).not.toMatch(/"outcome"|polygraph\.cancelled/);
+        expect(text, actor).not.toContain(COMMENT);
+        expect(text, actor).not.toContain(revision!.fileId);
+        expect(text, actor).not.toContain(revision!.id);
+        expect(text, actor).not.toMatch(/"outcome"/);
       }
     }
     const stored = await db.admin`select
