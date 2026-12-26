@@ -38,6 +38,7 @@ import {
 } from '../../repositories/application';
 import {
   findApplicationRefs,
+  findApplicationVersion,
   lockApplicationForTransition,
   transitionApplicationRow,
   type LockedApplication,
@@ -204,7 +205,12 @@ export async function writePolygraph(
         ),
       )!,
     });
-    if (!locked) throw new NotFoundError();
+    if (!locked) {
+      const version = await findApplicationVersion(tx, applicationId);
+      if (version !== null && version !== definition.body.expectedVersion)
+        throw new ConflictError('STALE_STATE');
+      throw new NotFoundError();
+    }
     if (
       locked.candidateId !== refs.candidateId ||
       locked.vacancyId !== refs.vacancyId

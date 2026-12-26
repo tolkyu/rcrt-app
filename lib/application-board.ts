@@ -1,6 +1,6 @@
 import type { BLOCK_TEXT } from './application-actions';
 import type { PipelineKind } from './application-pipeline';
-import { ACTIVE_APPLICATION_STAGES } from './candidate-options';
+import { ACTIVE_APPLICATION_STAGES, isHrStage } from './candidate-options';
 import type { CloseKind } from './candidate-close';
 import type { Me } from './schemas/me';
 import type {
@@ -231,7 +231,7 @@ export function dropVerdict(
   if (to < from) {
     const reason =
       blockedReason(card, 'MOVE_BACK') ??
-      (card.stage === 'POLYGRAPH' ? 'backPolygraph' : 'back');
+      (isHrStage(card.stage) ? 'backPolygraph' : 'back');
     return {
       allowed: false,
       reason: reason === 'VACANCY_CLOSED' ? 'moveBackClosed' : reason,

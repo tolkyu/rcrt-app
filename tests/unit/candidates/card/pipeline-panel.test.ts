@@ -1085,4 +1085,54 @@ describe('return to work entry [ROUTE-11]', () => {
     expect(onReactivate).toHaveBeenCalledOnce();
     expect(container.querySelector('[data-card-panel] button')).toBe(entry());
   });
+
+  it('offers move back from the offer only when the server does', async () => {
+    mount(
+      application({
+        stage: 'OFFER',
+        canReject: true,
+        actions: [action('MOVE_BACK', false, 'POLYGRAPH')],
+      }),
+    );
+    const [trigger] = await screen.findAllByRole('button', {
+      name: copy.actions.more,
+    });
+    await userEvent.click(trigger!);
+    await userEvent.click(
+      await screen.findByText(
+        copy.menu.moveBackTo.replace(
+          '{stage}',
+          messages.candidates.stages.POLYGRAPH,
+        ),
+      ),
+    );
+    expect(onPipeline).toHaveBeenCalledWith({
+      kind: 'moveBack',
+      onBehalf: false,
+    });
+    cleanup();
+    mount(application({ stage: 'OFFER', canReject: true }));
+    expect(
+      screen.queryByRole('button', { name: copy.actions.more }),
+    ).toBeNull();
+  });
+
+  it('names the stage of the refused move back from the offer', async () => {
+    mount(
+      application({
+        stage: 'OFFER',
+        blocked: [{ action: 'MOVE_BACK', reason: 'VACANCY_CLOSED' }],
+      }),
+    );
+    expect(
+      (
+        await screen.findByRole('button', {
+          name: copy.menu.moveBackTo.replace(
+            '{stage}',
+            messages.candidates.stages.POLYGRAPH,
+          ),
+        })
+      ).getAttribute('aria-disabled'),
+    ).toBe('true');
+  });
 });

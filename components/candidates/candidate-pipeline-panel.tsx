@@ -468,6 +468,20 @@ function PipelineActions({
       'focus-visible:ring-ring outline-none focus-visible:ring-2',
     ),
   } as const;
+  const moveBackMenu = moveBackLabel && (
+    <LazyPart initial={Menu} create={createMenu}>
+      {(Part) => (
+        <Part
+          desktop={['moveBack']}
+          phone={['moveBack']}
+          label={t('actions.more')}
+          title={t('actions.moreTitle')}
+          moveBackLabel={moveBackLabel}
+          onSelect={select}
+        />
+      )}
+    </LazyPart>
+  );
   if (application.stage === 'POLYGRAPH')
     return (
       <div {...panelProps} aria-labelledby={statusId}>
@@ -484,28 +498,20 @@ function PipelineActions({
               screening={screening}
               interview={interview}
               blocked={blocked}
-              menu={
-                moveBackLabel && (
-                  <LazyPart initial={Menu} create={createMenu}>
-                    {(MenuPart) => (
-                      <MenuPart
-                        desktop={['moveBack']}
-                        phone={['moveBack']}
-                        label={t('actions.more')}
-                        title={t('actions.moreTitle')}
-                        moveBackLabel={moveBackLabel}
-                        onSelect={select}
-                      />
-                    )}
-                  </LazyPart>
-                )
-              }
+              menu={moveBackMenu}
               onClose={onClose}
             />
           )}
         </LazyPart>
       </div>
     );
+  const closeActions = (
+    <CandidateCloseActions
+      canReject={canReject}
+      canWithdraw={canWithdraw}
+      onSelect={onClose}
+    />
+  );
   if (!PIPELINE_STAGES.includes(application.stage) && !undoPanel)
     return (
       <>
@@ -530,11 +536,18 @@ function PipelineActions({
             {reactivate && <div className="flex">{reactivate}</div>}
           </div>
         )}
-        <CandidateCloseActions
-          canReject={canReject}
-          canWithdraw={canWithdraw}
-          onSelect={onClose}
-        />
+        {moveBackMenu ? (
+          <div
+            data-pipeline-status=""
+            tabIndex={-1}
+            className="focus-visible:ring-ring flex flex-wrap items-center gap-2 rounded-lg outline-none focus-visible:ring-2"
+          >
+            {closeActions}
+            {moveBackMenu}
+          </div>
+        ) : (
+          closeActions
+        )}
       </>
     );
   return (

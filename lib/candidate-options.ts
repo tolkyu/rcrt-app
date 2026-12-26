@@ -7,6 +7,11 @@ export const ACTIVE_APPLICATION_STAGES = [
   'OFFER',
   'PROBATION',
 ] as const;
+export const HR_APPLICATION_STAGES = ['POLYGRAPH', 'OFFER'] as const;
+
+export const isHrStage = (stage: string | null): boolean =>
+  HR_APPLICATION_STAGES.some((value) => value === stage);
+
 export const APPLICATION_STAGES = [
   ...ACTIVE_APPLICATION_STAGES,
   'PROBATION_PASSED',

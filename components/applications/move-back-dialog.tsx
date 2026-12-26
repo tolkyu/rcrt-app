@@ -6,9 +6,16 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { reasonLength } from '@/lib/reason-length';
 import { APPLICATION_CLOSE_COMMENT_MAX } from '@/lib/schemas/application';
 import { toast } from '@/lib/toast';
+import { moveBackTarget } from '@/server/domain/pipeline/transitions';
 import { PipelineError } from './pipeline-error';
 import type { PipelineDialogProps } from './pipeline-dialog-types';
 import { usePipelineAction } from './use-pipeline-action';
+
+const CONSEQUENCE = {
+  TL_INTERVIEW: 'consequenceInterview',
+  POLYGRAPH: 'consequenceResult',
+  OFFER: 'consequenceAttempt',
+} as const;
 
 export default function MoveBackDialog({
   candidate,
@@ -26,12 +33,11 @@ export default function MoveBackDialog({
   const tHistory = useTranslations('candidates.history.events');
   const router = useRouter();
   const { stage } = application;
-  const target =
-    stage === 'TL_INTERVIEW'
-      ? 'SUBMITTED_TO_TL'
-      : stage === 'POLYGRAPH'
-        ? 'TL_INTERVIEW'
-        : null;
+  const target = moveBackTarget(stage);
+  const consequence =
+    stage in CONSEQUENCE
+      ? CONSEQUENCE[stage as keyof typeof CONSEQUENCE]
+      : null;
   const label = target && tMenu('moveBackTo', { stage: tStages(target) });
   const losesAccess = application.actions.some(
     (item) => item.action === 'MOVE_BACK' && item.losesAccess === true,
@@ -46,7 +52,7 @@ export default function MoveBackDialog({
     onDone: () => {
       onDone();
       toast.success(
-        target
+        target && consequence
           ? tHistory('stageChanged', {
               from: tStages(stage),
               to: tStages(target),
@@ -64,15 +70,8 @@ export default function MoveBackDialog({
       description={candidate.fullName}
       clampDescription
       consequence={
-        target
-          ? [
-              t(
-                stage === 'POLYGRAPH'
-                  ? 'consequenceResult'
-                  : 'consequenceInterview',
-              ),
-              ...(losesAccess ? [t('consequenceAccess')] : []),
-            ]
+        consequence
+          ? [t(consequence), ...(losesAccess ? [t('consequenceAccess')] : [])]
           : [t('consequenceStage'), t('consequenceDecision')]
       }
       confirmLabel={label || t('confirm')}

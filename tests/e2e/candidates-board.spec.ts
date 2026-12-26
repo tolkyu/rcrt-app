@@ -16,6 +16,7 @@ import {
   cleanup,
   copy,
   dialogOf,
+  placeLate,
   seedApplication,
   toast,
   VACANCY,
@@ -775,6 +776,72 @@ test.describe('board states', () => {
           .getByRole('alert')
           .filter({ hasText: board.staleBanner.split('.')[0]! }),
       ).toBeVisible({ timeout: 30_000 });
+    });
+  });
+});
+
+test.describe('Head Recruiter board at the offer [PIPE-06, D241]', () => {
+  test.use({ storageState: sessionFile(HEAD) });
+
+  async function atOffer(page: Page, info: TestInfo, label: string) {
+    const item = await seed(info, label);
+    await advance(RECRUITER, item.applicationId, 'SUBMITTED_TO_TL');
+    await placeLate(item.applicationId, 'OFFER');
+    await freezeGalleryClock(page, { wallClock: true });
+    await openBoard(page, `${BOARD}&stage=OFFER`);
+    return item;
+  }
+
+  async function openFromMenu(page: Page, item: Seeded) {
+    await cardOf(page, item).scrollIntoViewIfNeeded();
+    await chooseMenu(page, item, stages.POLYGRAPH);
+    await expect(dialogOf(page)).toContainText(
+      copy.moveBack.consequenceAttempt,
+    );
+  }
+
+  test('moves a card back to the polygraph', async ({ page }, info) => {
+    const item = await atOffer(page, info, 'назад з офера дошка');
+    await openFromMenu(page, item);
+    const dialog = dialogOf(page);
+    await expect(dialog).not.toContainText(copy.moveBack.consequenceDecision);
+    await checkAccessibility(page, info);
+    await dialog.getByRole('textbox').fill('Потрібна нова перевірка');
+    await dialog
+      .getByRole('button', {
+        name: copy.menu.moveBackTo.replace('{stage}', stages.POLYGRAPH),
+      })
+      .click();
+    await expect(
+      toast(
+        page,
+        messages.candidates.history.events.stageChanged
+          .replace('{from}', stages.OFFER)
+          .replace('{to}', stages.POLYGRAPH),
+      ),
+    ).toBeVisible();
+    await expect(
+      columnOf(page, 'POLYGRAPH').locator(
+        `[data-board-card="${item.applicationId}"]`,
+      ),
+    ).toHaveCount(1);
+  });
+
+  test('captures the move back dialog', async ({ page }, info) => {
+    test.setTimeout(60_000);
+    const item = await atOffer(page, info, 'вікно повернення з офера');
+    await forEachTheme(page, async (theme) => {
+      await openBoard(page, `${BOARD}&stage=OFFER`);
+      await openFromMenu(page, item);
+      await expectNoWallClock(page);
+      await captureScreen(
+        page,
+        info,
+        `401-head-recruiter-board-move-back-offer-dialog-${viewportOf(info)}-${theme}.png`,
+        'phase-3',
+        { deviceViewport: true },
+      );
+      await page.keyboard.press('Escape');
     });
   });
 });

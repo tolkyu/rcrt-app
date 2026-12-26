@@ -4210,5 +4210,73 @@
     },
     "status": 400,
     "code": "VALIDATION_FAILED"
+  },
+  {
+    "operation": "rejectApplication",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "Head HR reaches the version check at polygraph",
+    "as": "head_hr",
+    "status": 409,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-close-0001"
+    },
+    "body": {
+      "expectedVersion": 99,
+      "reasonCode": "OTHER",
+      "comment": "Потрібне уточнення"
+    },
+    "code": "STALE_STATE"
+  },
+  {
+    "operation": "withdrawApplication",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "HR may not withdraw at polygraph",
+    "as": "hr",
+    "status": 403,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-close-0002"
+    },
+    "body": {
+      "expectedVersion": 99
+    },
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "moveApplicationBack",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "HR may not move back from polygraph",
+    "as": "hr",
+    "status": 403,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-close-0003"
+    },
+    "body": {
+      "expectedVersion": 99,
+      "comment": "Потрібне уточнення"
+    },
+    "code": "FORBIDDEN"
+  },
+  {
+    "operation": "moveApplicationBack",
+    "params": {
+      "applicationId": "6fbd9fd6-da93-45be-aa1e-7ec4d66243c9"
+    },
+    "name": "Head HR reaches the version check at polygraph",
+    "as": "head_hr",
+    "status": 409,
+    "headers": {
+      "Idempotency-Key": "newman-polygraph-close-0004"
+    },
+    "body": {
+      "expectedVersion": 99,
+      "comment": "Потрібне уточнення"
+    },
+    "code": "STALE_STATE"
   }
 ]

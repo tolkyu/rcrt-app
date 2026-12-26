@@ -1,6 +1,24 @@
 # PROGRESS
 
-## 2026-12-26 — Polygraph A1 + A2: places (branch `tolkyu/p34-a1-places`, not pushed)
+## 2026-12-26 — Polygraph B4: cancel on close, «Офер», undo (`codex/p34-b4-resume`)
+
+| Item                 | State                                                                                                                                                                                                                                                |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API                  | Reject, withdraw and move back from «Поліграф» cancel the open attempt in the same transaction. They also work at «Офер»; move back to «Поліграф» and undo of a rejection create a new attempt [PIPE-02, PIPE-08, D240, D241, D251]                  |
+| Deploy               | Closes the B3a release block on the API level                                                                                                                                                                                                        |
+| No attempt change    | Vacancy deletion closes only «Новий» and «В роботі». Vacancy status, routing and hand-over do not close applications                                                                                                                                 |
+| Screens at «Офер»    | Fixed after review. Before the fix the board dialog from «Офер» said «У тімліда» → «В роботі», that the Team Lead decision is cancelled, and the toast said «В роботі»; the card had no move-back button. The target now comes from `moveBackTarget` |
+| Still open (U3)      | Move back from «Поліграф» does not say «Незавершений поліграф буде скасовано.» (story text, not added)                                                                                                                                               |
+| Notifier             | The future notifier must not show a move-back comment to an HR who lost access to the application                                                                                                                                                    |
+| Read access          | Head HR and HR relying on HR-stage access lose it on return to «Співбесіда». Another role may still grant access                                                                                                                                     |
+| Follow-up            | Narrow the shared polygraph writer's scope-loss response so unrelated role or visibility changes return 404 rather than the concurrent pipeline conflict                                                                                             |
+| Audit                | «Поліграф скасовано» is the label of `polygraph.cancelled` (D257 line)                                                                                                                                                                               |
+| Unit and integration | 10,201 unit and 2,409 focused integration tests passed on `d3ba36b9`                                                                                                                                                                                 |
+| Playwright           | Request suites: desktop 91 passed, 2 skipped and one failed screening test; the screening group passed 3/3 on rerun. Mobile 90 passed and 4 skipped. All offer move-back and capture cases passed on desktop and mobile                              |
+| Build and size       | Local production build and configured route size limits passed. Candidate card 183.09 kB of 185 kB, board 176.41 kB of 180 kB                                                                                                                        |
+| Remaining checks     | Hosted CI, Newman and runtime performance. The Newman collection covers refusals; successful transitions are covered by integration tests                                                                                                            |
+
+## 2026-12-26 — Polygraph A1 + A2: places (PR #146, merged)
 
 | Item       | State                                                                                                                                                        |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |

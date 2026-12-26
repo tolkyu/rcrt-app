@@ -16,6 +16,7 @@ import {
   sessionFile,
   type E2EUser,
 } from '../../support/e2e-session';
+import { withOwner } from '../../support/vacancy-request-db';
 import { openHydrated } from '../../support/hydration';
 import {
   captureScreen,
@@ -208,6 +209,44 @@ export async function cleanup(seeded: Seeded | null) {
     );
   }
   await api.dispose();
+}
+
+export type Late = 'TL_INTERVIEW' | 'POLYGRAPH' | 'OFFER';
+
+const REACHED: Record<Late, number> = {
+  TL_INTERVIEW: 4,
+  POLYGRAPH: 5,
+  OFFER: 6,
+};
+
+export async function placeLate(applicationId: string, stage: Late) {
+  const passed = stage !== 'TL_INTERVIEW';
+  await withOwner(async (sql) => {
+    const [row] = await sql<{ vacancy: string }[]>`
+      update app.application
+      set stage = ${stage}, max_stage_reached = ${REACHED[stage]},
+        stage_entered_at = '2026-11-16T09:00:00.000Z'
+      where id = ${applicationId}
+      returning vacancy_id as vacancy`;
+    await sql`
+      insert into app.interview (application_id, kind, status, meet_url, scheduled_at,
+        interviewer_id, created_by, result, result_recorded_by, completed_at)
+      select a.id, 'TL_INTERVIEW', ${passed ? 'COMPLETED' : 'SCHEDULED'}, ${MEET},
+        ${passed ? '2026-11-16T09:00:00.000Z' : '2027-03-01T09:00:00.000Z'}::timestamptz,
+        v.team_lead_id, v.team_lead_id, ${passed ? 'PASS' : null},
+        ${passed ? sql`v.team_lead_id` : null},
+        ${passed ? '2026-11-16T10:00:00.000Z' : null}::timestamptz
+      from app.application a join app.vacancy v on v.id = a.vacancy_id
+      where a.id = ${applicationId}`;
+    await sql`
+      insert into app.vacancy_stage_count (vacancy_id, stage, count)
+      select ${row!.vacancy}, s.stage, count(a.id)::integer
+      from (values ('SUBMITTED_TO_TL'), (${stage})) as s(stage)
+      left join app.application a on a.vacancy_id = ${row!.vacancy}
+        and a.stage = s.stage and a.deleted_at is null
+      group by s.stage
+      on conflict (vacancy_id, stage) do update set count = excluded.count`;
+  });
 }
 
 const GIVEN_NAMES = [

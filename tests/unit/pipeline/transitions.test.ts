@@ -26,9 +26,23 @@ const sources = {
   SUBMIT_TO_TL: ['IN_WORK'],
   TL_ACCEPT: ['SUBMITTED_TO_TL'],
   TL_DECLINE: ['SUBMITTED_TO_TL'],
-  REJECT: ['NEW', 'IN_WORK', 'SUBMITTED_TO_TL', 'TL_INTERVIEW', 'POLYGRAPH'],
-  WITHDRAW: ['NEW', 'IN_WORK', 'SUBMITTED_TO_TL', 'TL_INTERVIEW', 'POLYGRAPH'],
-  MOVE_BACK: ['SUBMITTED_TO_TL', 'TL_INTERVIEW', 'POLYGRAPH'],
+  REJECT: [
+    'NEW',
+    'IN_WORK',
+    'SUBMITTED_TO_TL',
+    'TL_INTERVIEW',
+    'POLYGRAPH',
+    'OFFER',
+  ],
+  WITHDRAW: [
+    'NEW',
+    'IN_WORK',
+    'SUBMITTED_TO_TL',
+    'TL_INTERVIEW',
+    'POLYGRAPH',
+    'OFFER',
+  ],
+  MOVE_BACK: ['SUBMITTED_TO_TL', 'TL_INTERVIEW', 'POLYGRAPH', 'OFFER'],
   UNDO_REJECT: ['REJECTED'],
   SCHEDULE_TL_INTERVIEW: ['SUBMITTED_TO_TL'],
   TL_INTERVIEW_PASS: ['TL_INTERVIEW'],
@@ -92,8 +106,14 @@ const destinations = {
 const sourcePermissions: Partial<
   Record<PipelineAction, Partial<Record<Stage, PipelinePermission>>>
 > = {
-  REJECT: { POLYGRAPH: 'application.reject.hr' },
-  MOVE_BACK: { POLYGRAPH: 'application.move_back.hr' },
+  REJECT: {
+    POLYGRAPH: 'application.reject.hr',
+    OFFER: 'application.reject.hr',
+  },
+  MOVE_BACK: {
+    POLYGRAPH: 'application.move_back.hr',
+    OFFER: 'application.move_back.hr',
+  },
 };
 const sourceDestinations: Partial<
   Record<PipelineAction, Partial<Record<Stage, Stage>>>
@@ -101,6 +121,7 @@ const sourceDestinations: Partial<
   MOVE_BACK: {
     TL_INTERVIEW: 'SUBMITTED_TO_TL',
     POLYGRAPH: 'TL_INTERVIEW',
+    OFFER: 'POLYGRAPH',
   },
 };
 const interview = (patch: Partial<InterviewFacts> = {}): InterviewFacts => ({

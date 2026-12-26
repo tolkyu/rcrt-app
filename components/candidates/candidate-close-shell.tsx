@@ -12,6 +12,7 @@ import { ApiError, isSessionLoss } from '@/lib/api-client';
 import type { CloseFailure } from '@/lib/candidate-close';
 import { candidateCardSchema } from '@/lib/schemas/candidate-card';
 import { queryKeys } from '@/lib/query-keys';
+import { isHrStage } from '@/lib/candidate-options';
 import { rejectionReasonsQuery } from '@/lib/queries/rejection-reasons';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import CloseApplicationDialog, {
@@ -19,7 +20,7 @@ import CloseApplicationDialog, {
 } from './close-application-dialog';
 
 const audienceOf = (stage: string) =>
-  stage === 'POLYGRAPH' ? ('HR' as const) : undefined;
+  isHrStage(stage) ? ('HR' as const) : undefined;
 
 class CloseLifetime {
   private failure: CloseFailure | null = null;

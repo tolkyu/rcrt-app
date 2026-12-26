@@ -378,14 +378,7 @@ describe('POST /api/v1/applications/{id}/move-back [PIPE-06, T25, D181]', () => 
     },
   );
 
-  it.each([
-    'NEW',
-    'IN_WORK',
-    'OFFER',
-    'PROBATION',
-    'REJECTED',
-    'WITHDRAWN',
-  ] as const)(
+  it.each(['NEW', 'IN_WORK', 'PROBATION', 'REJECTED', 'WITHDRAWN'] as const)(
     'answers 409 INVALID_TRANSITION at %s (IN_WORK to NEW is not offered, Q7)',
     async (stage) => {
       await fixture.run(async (args) => {

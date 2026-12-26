@@ -1,5 +1,6 @@
 import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { DbExecutor } from '../db';
+import type { NewAttempt } from '../domain/polygraph/entry';
 import {
   application,
   candidate,
@@ -8,6 +9,41 @@ import {
   polygraphResult,
   vacancy,
 } from '../db/schema';
+
+const nextAttemptNo = (applicationId: string) =>
+  sql`(select coalesce(max(${polygraph.attemptNo}), 0) + 1 from ${polygraph} where ${polygraph.applicationId} = ${applicationId})`;
+
+export async function insertEnteredAttempt(
+  db: DbExecutor,
+  applicationId: string,
+  attempt: NewAttempt,
+  now: Date,
+) {
+  const [inserted] = await db
+    .insert(polygraph)
+    .values({
+      ...attempt,
+      applicationId,
+      attemptNo: nextAttemptNo(applicationId),
+      createdAt: now,
+      updatedAt: now,
+    })
+    .returning({ id: polygraph.id, attemptNo: polygraph.attemptNo });
+  return inserted!;
+}
+
+export async function findLatestAttemptHr(
+  db: DbExecutor,
+  applicationId: string,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ hrUserId: polygraph.hrUserId })
+    .from(polygraph)
+    .where(eq(polygraph.applicationId, applicationId))
+    .orderBy(desc(polygraph.attemptNo))
+    .limit(1);
+  return row?.hrUserId ?? null;
+}
 
 export async function insertUnassignedAttempt(
   db: DbExecutor,
@@ -18,7 +54,7 @@ export async function insertUnassignedAttempt(
     .insert(polygraph)
     .values({
       applicationId,
-      attemptNo: sql`(select coalesce(max(${polygraph.attemptNo}), 0) + 1 from ${polygraph} where ${polygraph.applicationId} = ${applicationId})`,
+      attemptNo: nextAttemptNo(applicationId),
       createdAt: now,
       updatedAt: now,
     })
@@ -129,6 +165,7 @@ export async function updateAttempt(
       | 'reviewedBy'
       | 'reviewedAt'
       | 'reviewComment'
+      | 'cancelledAt'
     >
   >,
   now: Date,

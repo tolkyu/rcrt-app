@@ -119,18 +119,16 @@ describe('board role scope and VIS-02 counts', () => {
           ['id', 'fullName', 'initials'].sort(),
         );
         const movesBack =
-          email === 'head.hr@demo' && card.stage === 'POLYGRAPH';
-        if (
-          (kind === 'hr' && !movesBack) ||
-          ['OFFER', 'PROBATION'].includes(card.stage)
-        )
+          email === 'head.hr@demo' &&
+          ['POLYGRAPH', 'OFFER'].includes(card.stage);
+        if ((kind === 'hr' && !movesBack) || card.stage === 'PROBATION')
           expect(card.actions).toEqual([]);
         if (movesBack)
           expect(card.actions.map((entry) => entry.action)).toEqual([
             'MOVE_BACK',
           ]);
         if (kind === 'recruiter' || kind === 'tl')
-          if (['TL_INTERVIEW', 'POLYGRAPH'].includes(card.stage))
+          if (['TL_INTERVIEW', 'POLYGRAPH', 'OFFER'].includes(card.stage))
             expect(card.actions.map((entry) => entry.action)).not.toContain(
               'MOVE_BACK',
             );
