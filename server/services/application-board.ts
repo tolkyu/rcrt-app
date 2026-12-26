@@ -13,6 +13,7 @@ import { requirePermission } from '../authz/can';
 import {
   applicationReadWhere,
   applicationWriteWhere,
+  polygraphFileReadWhere,
 } from '../authz/candidate-scope';
 import { rateLimitSecret } from '../config/runtime';
 import type { RequestContext } from '../context/request-context';
@@ -20,6 +21,7 @@ import {
   type ApplicationState,
   type MachineContext,
 } from '../domain/pipeline/machine';
+import { polygraphState } from '../domain/polygraph/state';
 import { readsScreening } from '../authz/application-screening';
 import { stageOrdinal } from '../authz/types';
 import { NotFoundError, ValidationError } from '../http/errors';
@@ -115,6 +117,19 @@ function present(
     teamLeadName: recruiting ? row.teamLeadName : null,
     screeningAt: screening ? row.screeningAt : null,
     interview: row.interview,
+    polygraph: row.polygraph && {
+      state: polygraphState(
+        {
+          status: row.polygraph.status,
+          scheduledAt: row.polygraph.scheduledAt
+            ? new Date(row.polygraph.scheduledAt)
+            : null,
+        },
+        ctx.clock,
+        row.polygraph.canReadReturn,
+      ),
+      scheduledAt: row.polygraph.scheduledAt,
+    },
     blocked: releasedBlocked(state, machine).filter(({ action }) =>
       offeredOnBoard(ctx.auth, action, row.stage),
     ),
@@ -155,6 +170,7 @@ async function list(
     filters: query,
     stages,
     read: applicationReadWhere(ctx.auth),
+    polygraphFileRead: polygraphFileReadWhere(ctx.auth),
     writes: new Map(
       BOARD_WRITE_PERMISSIONS.map((permission) => [
         permission,

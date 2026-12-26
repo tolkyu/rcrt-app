@@ -112,6 +112,7 @@ describe('board role scope and VIS-02 counts', () => {
             'teamLeadName',
             'screeningAt',
             'interview',
+            'polygraph',
             'blocked',
           ].sort(),
         );
@@ -134,6 +135,7 @@ describe('board role scope and VIS-02 counts', () => {
             );
         if (kind === 'tl' || kind === 'hr')
           expect(card.teamLeadName).toBeNull();
+        if (card.stage !== 'POLYGRAPH') expect(card.polygraph).toBeNull();
         if (card.stage !== 'IN_WORK') expect(card.screeningAt).toBeNull();
       }
     },
@@ -590,4 +592,41 @@ describe('board card facts per role', () => {
       await setVacancy('OPEN', user('vasyl.tl@demo'));
     }
   });
+});
+
+it('returns only the latest neutral polygraph summary in the application scope [POLY-05, D258]', async () => {
+  const [{ id }] = z.tuple([z.object({ id: z.uuid() })]).parse(
+    await db.admin`select a.id from app.application a
+      join app.candidate c on c.id = a.candidate_id and c.vertical_id = a.vertical_id
+      join app.vacancy v on v.id = a.vacancy_id
+      where a.vertical_id = ${G} and a.stage = 'POLYGRAPH'
+        and a.max_stage_reached >= app.stage_rank('POLYGRAPH')
+        and a.deleted_at is null and c.deleted_at is null and c.merged_into_id is null
+        and v.deleted_at is null and v.opened_at is not null
+        and not exists (select 1 from app.polygraph p where p.application_id = a.id)
+      order by a.stage_entered_at desc, a.id desc limit 1`,
+  );
+  const time = '2026-12-01T12:00:00.000Z';
+  await db.admin`insert into app.polygraph
+    (application_id, attempt_no, status, scheduled_at, hr_user_id, city, address, review_comment)
+    values
+    (${id}, 1, 'CANCELLED', '2026-11-01', null, null, null, null),
+    (${id}, 2, 'RESULT_RETURNED', ${time}, ${user('hr@demo')}, 'Київ', 'Закрита адреса', 'Закрита примітка')`;
+
+  const recruiter = { role: 'HEAD_RECRUITER', verticalId: G };
+  for (const [roles, state] of [
+    [[recruiter, { role: 'HR', verticalId: C }], 'AWAITING_RESULT'],
+    [[recruiter, { role: 'HR', verticalId: G }], 'RETURNED'],
+    [[{ role: 'ADMIN', verticalId: null }], 'RETURNED'],
+  ] as const) {
+    const result = await listBoardColumn(
+      context('admin@demo', { roles }),
+      'POLYGRAPH',
+      query(),
+    );
+    expect(
+      boardColumnSchema.parse(result).items.find((card) => card.id === id)
+        ?.polygraph,
+    ).toEqual({ state, scheduledAt: time });
+  }
 });

@@ -7,6 +7,7 @@ import { boardQuerySchema } from '../../lib/schemas/application-board';
 import {
   applicationReadWhere,
   applicationWriteWhere,
+  polygraphFileReadWhere,
 } from '../../server/authz/candidate-scope';
 import {
   PERF,
@@ -61,6 +62,7 @@ for (const size of [10000, 50000]) {
           }),
           stages: ACTIVE_APPLICATION_STAGES,
           read: applicationReadWhere(ctx.auth),
+          polygraphFileRead: polygraphFileReadWhere(ctx.auth),
           writes: new Map(
             BOARD_WRITE_PERMISSIONS.map((permission) => [
               permission,
