@@ -5,10 +5,13 @@ import {
   POLYGRAPH_NO_SHOW_COMMENT_MAX,
   POLYGRAPH_OUTCOMES,
   POLYGRAPH_RESULT_COMMENT_MAX,
+  POLYGRAPH_RETAKE_COMMENT_MAX,
+  POLYGRAPH_REVIEW_COMMENT_MAX,
+  POLYGRAPH_REVIEW_DECISIONS,
 } from '../polygraph-options';
 import { hasOnlyVisibleChars } from '../visible-text';
-import { scheduleInstant } from './application';
-import { multilineReason } from './reason';
+import { APPLICATION_CLOSE_COMMENT_MAX, scheduleInstant } from './application';
+import { multilineReason, multilineText } from './reason';
 import { uuid } from './uuid';
 import { expectedVersion } from './vacancy';
 
@@ -56,6 +59,49 @@ export const polygraphResultSchema = z
   })
   .meta({ id: 'PolygraphResult' });
 export type PolygraphResultInput = z.output<typeof polygraphResultSchema>;
+
+const [confirm, notConfirm] = POLYGRAPH_REVIEW_DECISIONS;
+
+export const reviewPolygraphSchema = z
+  .discriminatedUnion('decision', [
+    z.strictObject({
+      expectedVersion,
+      decision: z.literal(confirm),
+      comment: multilineText(POLYGRAPH_REVIEW_COMMENT_MAX)
+        .transform((value) => value || undefined)
+        .optional(),
+    }),
+    z.strictObject({
+      expectedVersion,
+      decision: z.literal(notConfirm),
+      comment: multilineReason(POLYGRAPH_REVIEW_COMMENT_MAX),
+    }),
+  ])
+  .meta({ id: 'ReviewPolygraph' });
+export type ReviewPolygraphInput = z.output<typeof reviewPolygraphSchema>;
+
+export const retakePolygraphSchema = z
+  .strictObject({
+    expectedVersion,
+    hrUserId: uuid,
+    comment: multilineReason(POLYGRAPH_RETAKE_COMMENT_MAX),
+  })
+  .meta({ id: 'RetakePolygraph' });
+export type RetakePolygraphInput = z.output<typeof retakePolygraphSchema>;
+
+export const rejectAfterPolygraphSchema = z
+  .strictObject({
+    expectedVersion,
+    reasonCode: z
+      .string()
+      .regex(/^[A-Z][A-Z0-9_]*$/)
+      .max(60),
+    comment: multilineReason(APPLICATION_CLOSE_COMMENT_MAX),
+  })
+  .meta({ id: 'RejectAfterPolygraph' });
+export type RejectAfterPolygraphInput = z.output<
+  typeof rejectAfterPolygraphSchema
+>;
 
 export const polygraphResultParamsSchema = z.object({
   applicationId: uuid,

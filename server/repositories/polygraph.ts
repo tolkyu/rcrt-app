@@ -5,6 +5,7 @@ import {
   candidate,
   polygraph,
   polygraphLocation,
+  polygraphResult,
   vacancy,
 } from '../db/schema';
 
@@ -22,6 +23,42 @@ export async function insertUnassignedAttempt(
       updatedAt: now,
     })
     .onConflictDoNothing();
+}
+
+export async function insertRetakeAttempt(
+  db: DbExecutor,
+  row: {
+    readonly applicationId: string;
+    readonly attemptNo: number;
+    readonly hrUserId: string;
+    readonly now: Date;
+  },
+): Promise<string> {
+  const [inserted] = await db
+    .insert(polygraph)
+    .values({
+      applicationId: row.applicationId,
+      attemptNo: row.attemptNo,
+      status: 'ASSIGNED',
+      hrUserId: row.hrUserId,
+      createdAt: row.now,
+      updatedAt: row.now,
+    })
+    .returning({ id: polygraph.id });
+  return inserted!.id;
+}
+
+export async function findLatestResult(db: DbExecutor, polygraphId: string) {
+  const [row] = await db
+    .select({
+      outcome: polygraphResult.outcome,
+      returnedAt: polygraphResult.returnedAt,
+    })
+    .from(polygraphResult)
+    .where(eq(polygraphResult.polygraphId, polygraphId))
+    .orderBy(desc(polygraphResult.revisionNo))
+    .limit(1);
+  return row ?? null;
 }
 
 export const liveApplicationWhere = (): SQL =>
@@ -68,6 +105,9 @@ export async function updateAttempt(
       | 'scheduledAt'
       | 'rescheduledAt'
       | 'noShowComment'
+      | 'reviewedBy'
+      | 'reviewedAt'
+      | 'reviewComment'
     >
   >,
   now: Date,
