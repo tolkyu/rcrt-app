@@ -340,7 +340,21 @@ describe('open polygraph blocks leaving [ROLE-06, D43]', () => {
     );
     await seedAttempt(app, 'ASSIGNED', both);
     await seedAttempt(foreign, 'SCHEDULED', both);
-    expect((await list(admin, both)).total).toBe(2);
+    const replacement = await person(
+      ['HR', app.verticalId],
+      ['HEAD_HR', app.verticalId],
+      ['HR', foreign.verticalId],
+    );
+    const work = await list(admin, both);
+    expect(work.total).toBe(2);
+    expect(
+      work.assignees
+        .filter((person) => person.userId === replacement.id)
+        .map(({ verticalId }) => verticalId),
+    ).toEqual(work.items.map(({ verticalId }) => verticalId));
+    expect(work.assignees.some((person) => person.userId === both.id)).toBe(
+      false,
+    );
     expect((await list(admin, both, [foreign.verticalId])).items).toMatchObject(
       [{ applicationId: app.id }],
     );

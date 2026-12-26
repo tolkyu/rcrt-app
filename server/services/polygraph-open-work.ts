@@ -14,7 +14,7 @@ import type { RequestContext } from '../context/request-context';
 import { ForbiddenError, NotFoundError } from '../http/errors';
 import { uuidOf } from '../http/params';
 import { listOpenPolygraphs, userExists } from '../repositories/open-work';
-import { listEligiblePolygraphHr } from '../repositories/polygraph-eligibility';
+import { listEligiblePolygraphHrByVertical } from '../repositories/polygraph-eligibility';
 
 export async function listOpenPolygraphsOfUser(
   ctx: RequestContext,
@@ -34,19 +34,26 @@ export async function listOpenPolygraphsOfUser(
     limit: OPEN_APPLICATIONS_LIMIT,
   });
   const verticalIds = [...new Set(items.map((item) => item.verticalId))];
-  const assignees = await Promise.all(
-    verticalIds.map(async (verticalId) =>
-      (await listEligiblePolygraphHr(ctx.db, verticalId))
-        .filter((person) => person.id !== userId)
-        .map(({ id, fullName }) => ({ verticalId, userId: id, fullName })),
-    ),
-  );
+  const verticalOrder = new Map(verticalIds.map((id, index) => [id, index]));
+  const assignees = (
+    await listEligiblePolygraphHrByVertical(ctx.db, verticalIds)
+  )
+    .filter((person) => person.id !== userId)
+    .sort(
+      (a, b) =>
+        verticalOrder.get(a.verticalId)! - verticalOrder.get(b.verticalId)!,
+    )
+    .map(({ verticalId, id, fullName }) => ({
+      verticalId,
+      userId: id,
+      fullName,
+    }));
   return {
     total,
     items: items.map((item) => ({
       ...item,
       vacancyNumber: formatVacancyNumber(BigInt(item.vacancyNumber)),
     })),
-    assignees: assignees.flat(),
+    assignees,
   };
 }
