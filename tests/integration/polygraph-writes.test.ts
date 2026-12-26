@@ -780,10 +780,10 @@ const stable = (value: unknown) =>
   );
 
 describe('no new exposure outside the command [D242, HIST-02]', () => {
-  it('changes nothing that card, application, board, history, calendar or tasks show', async () => {
+  it('changes only the approved board projection across existing read surfaces', async () => {
     const at = new Date(START + 86_400_000);
     const readers = ['admin', 'head', 'owner', 'lead', 'headHr', 'hr'] as const;
-    const snapshot = async () => {
+    const snapshot = async (changed: boolean) => {
       const seen: string[] = [];
       for (const actor of readers) {
         const user = users[actor];
@@ -800,31 +800,58 @@ describe('no new exposure outside the command [D242, HIST-02]', () => {
         const reads = [
           () => getCandidateCard(ctx(), app.candidateId),
           () => getApplication(ctx(), app.id),
-          () =>
-            listApplicationBoard(ctx(), {
+          async () => {
+            const board = await listApplicationBoard(ctx(), {
               verticalId: app.verticalId,
               mine: false,
-            }),
+            });
+            const card = board.columns
+              .flatMap((column) => column.items)
+              .find((item) => item.id === app.id);
+            expect(card?.polygraph).toEqual({
+              state: changed ? 'NEEDS_NEW_TIME' : 'UNASSIGNED',
+              scheduledAt: changed ? new Date(FUTURE).toISOString() : null,
+            });
+            return {
+              ...board,
+              columns: board.columns.map((column) => ({
+                ...column,
+                items: column.items.map((item) => {
+                  if (item.id !== app.id) return item;
+                  const { polygraph, ...unchanged } = item;
+                  void polygraph;
+                  return unchanged;
+                }),
+              })),
+            };
+          },
           () => getCandidateHistory(ctx(), app.candidateId, { filter: 'all' }),
           () => listCalendar(ctx(), { from: '2027-01-01', to: '2027-01-31' }),
           () => listMyTasks(ctx()),
         ];
         for (const read of reads)
           seen.push(
-            await read().then(stable, (error: Error) => error.constructor.name),
+            await read().then(stable, (error: Error) => {
+              if (
+                !(error instanceof ForbiddenError) &&
+                !(error instanceof NotFoundError)
+              )
+                throw error;
+              return error.constructor.name;
+            }),
           );
       }
       return seen;
     };
     await db.admin`update app.application set stage_entered_at = ${FIXED_CLOCK_ISO},
       last_activity_at = ${FIXED_CLOCK_ISO} where id = ${app.id}`;
-    const before = await snapshot();
+    const before = await snapshot(false);
     const adminReads = before.slice(0, before.length / readers.length);
     for (const page of adminReads) expect(page.startsWith('{')).toBe(true);
     await take(users.headHr, { hrUserId: users.hr.id });
     await plan(users.hr, { expectedVersion: 2 });
     await missed(users.hr, 3);
-    const after = await snapshot();
+    const after = await snapshot(true);
     expect(after.join()).not.toContain(ADDRESS);
     expect(after.join()).not.toContain(CITY);
     expect(after.join()).not.toContain(NOTE);
