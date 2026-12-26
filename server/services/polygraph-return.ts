@@ -34,7 +34,7 @@ export const returnPolygraphResult = (
           ...(await addressees(tx, {
             verticalId: locked.verticalId,
             actorId: userId,
-            userIds: [result.recordedBy],
+            userIds: [attempt.hrUserId],
           })),
         },
         fields: ['returned_by', 'returned_at', 'return_comment'],

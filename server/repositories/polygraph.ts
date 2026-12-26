@@ -54,7 +54,6 @@ export async function findLatestResult(db: DbExecutor, polygraphId: string) {
       id: polygraphResult.id,
       outcome: polygraphResult.outcome,
       fileId: polygraphResult.fileId,
-      recordedBy: polygraphResult.recordedBy,
       returnedAt: polygraphResult.returnedAt,
     })
     .from(polygraphResult)

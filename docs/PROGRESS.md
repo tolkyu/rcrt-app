@@ -2,15 +2,15 @@
 
 ## 2026-12-26 — Polygraph B3b: return and corrected result (branch `tolkyu/p34-b3b-return`, not pushed)
 
-| Item      | State                                                                                                                                                 |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API       | `POST .../polygraph/return` for Admin and Head HR; `POST .../polygraph/result` saves a corrected revision, `fileId` optional [POLY-03, POLY-05, D254] |
-| Files     | Every revision keeps its file. Cleanup already skips referenced files; now tested                                                                     |
-| D258      | Not decided. Recruiter, Head Recruiter and Team Lead read the same as before the return (tested)                                                      |
-| Not wired | No UI. HR cannot read the return comment, result or result id in the app before B5                                                                    |
-| Gaps      | No Ukrainian audit label for `polygraph.result_returned` (D256). If the person who recorded the result is inactive, the return event has no addressee |
-| Open      | Return notice: ADR-028 §7 names the HR who recorded, the stories name the assigned HR. Built as the ADR                                               |
-| Not run   | Newman, build, perf size, Playwright                                                                                                                  |
+| Item      | State                                                                                                                                                               |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API       | `POST .../polygraph/return` for Admin and Head HR; `POST .../polygraph/result` saves a corrected revision, `fileId` optional [POLY-03, POLY-05, D254]               |
+| Files     | Every revision keeps its file. Cleanup already skips referenced files; now tested                                                                                   |
+| D258      | Not decided. Recruiter, Head Recruiter and Team Lead read the same as before the return (tested)                                                                    |
+| Not wired | No UI. HR cannot read the return comment, result or result id in the app before B5                                                                                  |
+| Gaps      | No Ukrainian audit label for `polygraph.result_returned` (D256). If the assigned HR is inactive, the return event has no addressee                                  |
+| History   | The slice that adds polygraph rows to history must filter the return and the second file row for recruiters, head recruiters and Team Leads (D258, not decided yet) |
+| Not run   | Newman, build, perf size, Playwright                                                                                                                                |
 
 ## 2026-12-26 — Polygraph B3a: review, retake, reject (branch `tolkyu/p34-b3a-review`, not pushed)
 

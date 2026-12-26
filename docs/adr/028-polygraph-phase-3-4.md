@@ -151,7 +151,7 @@ All events: `sensitivity GENERAL`, `pii = null`. `R` = `recipientUserIds?`.
 | `polygraph.rescheduled`      | `{polygraphId, attemptNo, scheduledAt, previousAt, R}` | owner                                         |
 | `polygraph.no_show`          | `{polygraphId, attemptNo, R}`                          | owner, Head HR                                |
 | `polygraph.result_recorded`  | `{polygraphId, attemptNo, R}`                          | Head HR                                       |
-| `polygraph.result_returned`  | `{polygraphId, attemptNo, R}`                          | HR who recorded                               |
+| `polygraph.result_returned`  | `{polygraphId, attemptNo, R}`                          | assigned HR                                   |
 | `polygraph.reviewed`         | `{polygraphId, attemptNo, R}`                          | owner, Team Lead, assignee; Head HR on a pass |
 | `polygraph.retake_requested` | `{polygraphId, attemptNo, R}`                          | assignee, owner                               |
 | `polygraph.cancelled`        | `{polygraphId, attemptNo}`                             | —                                             |

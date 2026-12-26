@@ -407,6 +407,38 @@ describe('return [POLY-05, T14e]', () => {
     ).toHaveLength(1);
   });
 
+  const addresseesOfReturn = async () => {
+    const [event] = await db.admin<
+      { payload: { recipientUserIds?: string[] } }[]
+    >`select payload from app.entity_event
+      where application_id = ${app.id} and type = 'polygraph.result_returned'
+      order by id desc limit 1`;
+    return event!.payload.recipientUserIds;
+  };
+
+  const recordedBy = async (recorder: User) => {
+    await reset();
+    await save(recorder, { fileId: await upload(recorder) });
+  };
+
+  it.each(['hr2', 'headHr'] as const)(
+    'tells the assigned HR when %s recorded',
+    async (actor) => {
+      await recordedBy(users[actor]);
+      await sendBack(users.headHr);
+      expect(await addresseesOfReturn()).toEqual([users.hr.id]);
+    },
+  );
+
+  it('still tells the assigned HR when the recorder is inactive', async () => {
+    const recorder = await addUser(db, 'HR', app.verticalId);
+    await recordedBy(recorder);
+    await db.admin`update app.app_user set is_active = false, deactivated_at = now()
+      where id = ${recorder.id}`;
+    await sendBack(users.headHr);
+    expect(await addresseesOfReturn()).toEqual([users.hr.id]);
+  });
+
   it.each(['ON_HOLD', 'FILLED', 'CANCELLED'])(
     'works on a %s vacancy',
     async (status) => {
