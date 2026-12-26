@@ -5,7 +5,10 @@ import type { CandidateHistoryPage } from '../../lib/schemas/candidate-card';
 import { seedDemoCandidates } from '../../server/db/seed/candidates';
 import { seedDemo } from '../../server/db/seed/index';
 import { seedDemoVacancies } from '../../server/db/seed/vacancies';
+import { appendEvent } from '../../server/events';
+import { listUserEvents } from '../../server/repositories/user';
 import { getCandidateHistory } from '../../server/services/candidate-card';
+import { listVacancyHistoryPage } from '../../server/services/vacancy-history';
 import { candidateContextFactory } from './candidate-context';
 import {
   addUser,
@@ -187,6 +190,34 @@ describe('polygraph history [D258, HIST-02, POLY-05]', () => {
       ])
         expect(text).not.toContain(forbidden);
     }
+  });
+
+  it('keeps polygraph events out of vacancy and user history', async () => {
+    const ctx = context('unused@demo', { as: admin.id, roles: admin.roles });
+    const histories = () =>
+      Promise.all([
+        listVacancyHistoryPage(ctx, app.vacancyId, {}),
+        listUserEvents(ctx.db, hr.id, null, 50),
+      ]);
+    const before = await histories();
+    const polygraphId = randomUUID();
+    await ctx.db.transaction(async (tx) => {
+      for (const subject of [
+        { subjectType: 'polygraph', subjectId: polygraphId },
+        { subjectType: 'app_user', subjectId: hr.id },
+      ]) {
+        await appendEvent(tx, ctx, {
+          type: 'polygraph.cancelled',
+          ...subject,
+          verticalId: app.verticalId,
+          vacancyId: app.vacancyId,
+          candidateId: app.candidateId,
+          applicationId: app.id,
+          payload: { polygraphId, attemptNo: 100 },
+        });
+      }
+    });
+    expect(await histories()).toEqual(before);
   });
 
   it('denies Finance candidate history', async () => {
