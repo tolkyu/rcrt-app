@@ -69,6 +69,7 @@ function mount(data: PolygraphRead = read) {
     candidateId: id,
     applicationId: id,
     vacancyId: id,
+    candidateName: 'Кандидат',
     version: 3,
     access: {
       state: { kind: 'readable' as const },
@@ -149,7 +150,7 @@ describe('candidate polygraph panel [POLY-01, POLY-02, D244, D258]', () => {
         revisions: [],
         directions: 'Вхід праворуч',
       },
-      actions: ['ASSIGN', 'SCHEDULE', 'RESULT'],
+      actions: ['ASSIGN', 'SCHEDULE'],
     });
     expect(
       await screen.findByRole('region', { name: copy.title }),

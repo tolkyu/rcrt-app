@@ -16,10 +16,18 @@ export interface PolygraphWriteTarget<Failure extends string> {
   onDone: () => void;
   onStale?: (() => void) | undefined;
   fieldFailures?: Readonly<Record<string, Failure>>;
+  codeFailures?: Readonly<Record<string, Failure>>;
 }
 
 export function usePolygraphWrite<Failure extends string = never>(
-  command: 'assign' | 'schedule' | 'no-show',
+  command:
+    | 'assign'
+    | 'schedule'
+    | 'no-show'
+    | 'result'
+    | 'return'
+    | 'review'
+    | 'retake',
   {
     candidateId,
     applicationId,
@@ -28,6 +36,7 @@ export function usePolygraphWrite<Failure extends string = never>(
     onDone,
     onStale,
     fieldFailures,
+    codeFailures,
   }: PolygraphWriteTarget<Failure>,
 ) {
   const client = useQueryClient();
@@ -63,9 +72,10 @@ export function usePolygraphWrite<Failure extends string = never>(
       if (!current()) return;
       const field =
         error instanceof ApiError
-          ? error.fieldErrors
+          ? (codeFailures?.[error.code] ??
+            error.fieldErrors
               .map(({ code }) => fieldFailures?.[code])
-              .find((value) => value !== undefined)
+              .find((value) => value !== undefined))
           : undefined;
       if (field !== undefined) setFailure(field);
       else if (
