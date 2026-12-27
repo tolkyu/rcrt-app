@@ -1,5 +1,11 @@
 # PROGRESS
 
+## 2026-12-27 — U1 no-show and ready message [POLY-02, T12b, D244, D255, D258]
+
+- Card: «Кандидат не зʼявився» in the block and in «Дії з кандидатурою» (lazy dialog, comment 1–2000, counted like the server); ready invitation or new-time message from the planning read; take, schedule and no-show share one write hook.
+- Validation: targeted card and i18n units, ESLint and `tsc --noEmit` passed. New E2E `candidate-polygraph-noshow-message.spec.ts` (series 407, 408) is written, not run. Build, `perf:size`, browser checks and screenshots are not done.
+- Gap: the cancellation text «Повідомте кандидата» after reject, withdraw or move back (STORY-POLY-02-4) is a separate slice.
+
 ## 2026-12-27 — U1 scheduling UI slice [POLY-02, D244, D255, D258]
 
 - Baseline `2ccc9b31` merges tested assignment `995a34bf` and planning read through `0190c19e`, preserving both progress entries.

@@ -101,7 +101,7 @@ New `candidates/candidate-pipeline-polygraph.tsx`, lazy, mounted in `candidate-p
 | Focus      | Place, else city. On submit error: first bad field                                                                               |
 | Phone      | One column; the sheet scrolls, footer stays; long address wraps                                                                  |
 
-**No-show:** `PipelineFormDialog`, title and confirm «Кандидат не зʼявився», «Коментар» required («Додайте коментар»).
+**No-show:** `PipelineFormDialog`, title and confirm «Кандидат не зʼявився», «Коментар» required («Додайте коментар»). Opened from an outline button in the block (not the phone sticky action) and from «Дії з кандидатурою».
 
 ## 4. Result with PDF
 
