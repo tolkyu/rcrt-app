@@ -22,12 +22,14 @@ export default function CandidatePolygraph({
   vacancyId,
   version,
   access,
+  onSchedule,
 }: {
   candidateId: string;
   applicationId: string;
   vacancyId: string;
   version: number;
   access: PolygraphAccess;
+  onSchedule?: (() => void) | undefined;
 }) {
   const t = useTranslations('applications.polygraph');
   const common = useTranslations('common');
@@ -69,6 +71,17 @@ export default function CandidatePolygraph({
   const at = latest.scheduledAt
     ? format.dateTime(new Date(latest.scheduledAt), DATE_TIME)
     : null;
+  const scheduleButton = onSchedule &&
+    query.data.actions.includes('SCHEDULE') && (
+      <Button
+        type="button"
+        className="min-h-11"
+        disabled={query.isFetching}
+        onClick={onSchedule}
+      >
+        {t(latest.state === 'SCHEDULED' ? 'changeTime' : 'schedule')}
+      </Button>
+    );
   const takeButton = query.data.actions.includes('TAKE') && (
     <Button
       type="button"
@@ -114,10 +127,12 @@ export default function CandidatePolygraph({
           {t(take.failure)}
         </p>
       )}
-      {takeButton && (
+      {(takeButton || scheduleButton) && (
         <>
-          <div className="hidden md:block">{takeButton}</div>
-          <StickyActionBar label={t('title')}>{takeButton}</StickyActionBar>
+          <div className="hidden md:block">{takeButton || scheduleButton}</div>
+          <StickyActionBar label={t('title')}>
+            {takeButton || scheduleButton}
+          </StickyActionBar>
         </>
       )}
     </section>

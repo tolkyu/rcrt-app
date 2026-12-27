@@ -694,6 +694,7 @@ function CandidateCardBody({
           >
             <Suspense fallback={null}>
               <CandidatePipelinePanel
+                key={selected.id}
                 candidateName={data.fullName}
                 access={access}
                 candidateId={candidateId}

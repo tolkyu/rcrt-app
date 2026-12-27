@@ -5,6 +5,8 @@ import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { RowActionsSheet } from '@/components/ui/row-actions-sheet';
 
 export type PipelineMenuItem =
+  | 'schedulePolygraph'
+  | 'reschedulePolygraph'
   | 'assignPolygraph'
   | 'onBehalfAccept'
   | 'onBehalfDecline'
@@ -35,6 +37,8 @@ export default function CandidatePipelineMenu({
   const tPolygraph = useTranslations('applications.polygraph');
   const tClose = useTranslations('candidates.close');
   const itemLabel = (item: PipelineMenuItem) => {
+    if (item === 'schedulePolygraph') return tPolygraph('schedule');
+    if (item === 'reschedulePolygraph') return tPolygraph('changeTime');
     if (item === 'assignPolygraph') return tPolygraph('assign');
     if (item === 'reject' || item === 'withdraw') return tClose(item);
     if (

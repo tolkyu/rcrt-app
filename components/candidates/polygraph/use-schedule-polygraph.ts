@@ -53,7 +53,7 @@ export function useSchedulePolygraph(
         setFailure('placeUnavailable');
       else if (field.some(({ code }) => code === 'nothing_changed'))
         setFailure('unchanged');
-      else if (error instanceof ApiError && error.code === 'TIME_IN_PAST')
+      else if (field.some(({ code }) => code === 'time_in_past'))
         setFailure('timeInPast');
       else if (
         error instanceof ApiError &&
