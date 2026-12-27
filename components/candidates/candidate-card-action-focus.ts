@@ -30,3 +30,15 @@ export function focusTargetAfterClose(
   ];
   return candidates.find((element) => element && shown(element)) ?? null;
 }
+
+export function focusTargetAfterSuccess(
+  root: HTMLElement | null,
+  reasonCode?: string,
+) {
+  const status = reasonCode
+    ? root?.querySelector<HTMLElement>(
+        '[data-polygraph-panel] > [role="status"]',
+      )
+    : null;
+  return status ?? root?.querySelector<HTMLElement>('h1') ?? null;
+}

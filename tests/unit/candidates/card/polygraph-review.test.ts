@@ -6,7 +6,10 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { focusTargetAfterClose } from '@/components/candidates/candidate-card-action-focus';
+import {
+  focusTargetAfterClose,
+  focusTargetAfterSuccess,
+} from '@/components/candidates/candidate-card-action-focus';
 import type { PolygraphPlanningRead } from '@/lib/schemas/polygraph-read';
 import messages from '@/messages/uk.json';
 import {
@@ -240,6 +243,16 @@ describe('retake and rejection [POLY-05, T14b-T14d, D183]', () => {
       focusTargetAfterClose(document.body, 'reject', 'POLYGRAPH_FAILED'),
     ).toBe(button);
     expect(focusTargetAfterClose(document.body, 'reject')).toBeNull();
+  });
+
+  it('returns focus to the block status after a saved rejection', () => {
+    mountBlock(failed, vi.fn());
+    const heading = document.body.appendChild(document.createElement('h1'));
+    expect(focusTargetAfterSuccess(document.body, 'POLYGRAPH_FAILED')).toBe(
+      screen.getByRole('status'),
+    );
+    expect(focusTargetAfterSuccess(document.body)).toBe(heading);
+    heading.remove();
   });
 
   it('offers no action the server did not list', () => {
