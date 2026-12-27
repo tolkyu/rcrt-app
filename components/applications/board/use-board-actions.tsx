@@ -6,6 +6,7 @@ import {
   lazy,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -133,6 +134,7 @@ export function useBoardActions(
   filters: BoardFilters,
   onMoved: () => void,
   reveal: (stage: BoardStage) => void,
+  closed: boolean,
 ): {
   open: OpenBoardAction;
   dialog: ReactNode;
@@ -172,7 +174,6 @@ export function useBoardActions(
             ? loadInterviewHost
             : loadPipelineDialog;
       chunk().catch(() => undefined);
-      const cancellation = readCancellation(opening);
       let detail: ApplicationDetail;
       try {
         detail = await client.fetchQuery(
@@ -205,7 +206,7 @@ export function useBoardActions(
         opening,
         detail,
         token: counter.current,
-        cancellation,
+        cancellation: readCancellation(opening, detail),
       });
       return true;
     },
@@ -232,7 +233,15 @@ export function useBoardActions(
     notice: cancelled,
     commit,
     dismiss,
-  } = useBoardCancellation(client.getQueryData<ApplicationBoard>(key));
+  } = useBoardCancellation(client.getQueryData<ApplicationBoard>(key), closed);
+  const latestReveal = useRef(reveal);
+  useLayoutEffect(() => {
+    latestReveal.current = reveal;
+  });
+  const revealNow = useCallback(
+    (stage: BoardStage) => latestReveal.current(stage),
+    [],
+  );
   const close = () => setActive(null);
   const finish = (current: Active) => {
     completed.current = true;
@@ -263,7 +272,7 @@ export function useBoardActions(
     commit(current.cancellation, {
       applicationId: current.detail.id,
       version: current.detail.version + 1,
-      restoreFocus: () => focusAfter(reveal, current, true),
+      restoreFocus: () => focusAfter(revealNow, current, true),
     });
 
   const retired = () => {
@@ -331,7 +340,7 @@ export function useBoardActions(
     );
   }
   const opening = active?.opening ?? pending;
-  const notice = !active && cancelled && (
+  const notice = !active && !pending && cancelled && (
     <cancelled.Notice
       key={`${cancelled.applicationId}:${cancelled.version}`}
       scheduledAt={cancelled.scheduledAt}

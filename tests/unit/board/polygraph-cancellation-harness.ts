@@ -27,6 +27,7 @@ import {
   APPLICATION,
   applicationResponse,
   AT,
+  candidateCard,
   close,
   ID,
   moveLabel,
@@ -52,7 +53,7 @@ export const boardCard = (
     polygraph: scheduledAt ? { state: 'SCHEDULED', scheduledAt } : null,
   });
 
-const detailOf = (id: string, losesAccess: boolean) => ({
+const detailOf = (id: string, losesAccess: boolean, stored: string | null) => ({
   id,
   candidateId: id === APPLICATION ? ID : OTHER_CANDIDATE,
   stage: 'POLYGRAPH',
@@ -85,13 +86,15 @@ const detailOf = (id: string, losesAccess: boolean) => ({
   closedAt: null,
   vacancy: { id: VACANCY, number: 'V-0001', title: 'Вакансія' },
   owner: { id: PERSON, fullName: 'Відповідальний', isActive: true },
-  polygraph: { state: 'SCHEDULED', scheduledAt: AT },
+  ...(stored ? { polygraph: { state: 'SCHEDULED', scheduledAt: stored } } : {}),
 });
 
 export interface Options {
   losesAccess?: boolean;
   session?: string | null;
+  stored?: string | null;
   permitted?: string | null;
+  candidate?: boolean;
   planning?: () => Promise<Response>;
   write?: () => Promise<Response>;
 }
@@ -127,6 +130,7 @@ function Harness({
     filters,
     () => undefined,
     () => undefined,
+    false,
   );
   return createElement(
     'div',
@@ -162,7 +166,9 @@ function Harness({
 export function mount({
   losesAccess = false,
   session = AT,
-  permitted = session,
+  stored = session,
+  permitted = stored,
+  candidate = false,
   planning,
   write,
 }: Options = {}) {
@@ -190,8 +196,12 @@ export function mount({
           ],
         });
       if (path.includes('/candidates/'))
-        return Response.json({ code: 'NOT_FOUND' }, { status: 404 });
-      return Response.json(detailOf(path.split('/').at(-1)!, losesAccess));
+        return candidate
+          ? Response.json(candidateCard(4, 'POLYGRAPH', losesAccess))
+          : Response.json({ code: 'NOT_FOUND' }, { status: 404 });
+      return Response.json(
+        detailOf(path.split('/').at(-1)!, losesAccess, stored),
+      );
     }),
   );
   client = makeQueryClient(null);

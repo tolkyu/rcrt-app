@@ -137,6 +137,7 @@ export function BoardView({
     filters,
     () => setAnnouncement(t('moved')),
     reveal,
+    closed !== null,
   );
   const dnd = useBoardDnd({
     board,
@@ -184,7 +185,6 @@ export function BoardView({
       <>
         <PageHeader title={tList('title')} subtitle={tList('subtitle')} />
         {closed.reason === 'session' ? <BoardSkeleton /> : <CandidatesClosed />}
-        {notice}
       </>
     );
 

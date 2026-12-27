@@ -74,10 +74,15 @@ describe('board polygraph cancellation text [POLY-02, D244]', () => {
   it.each(KINDS)(
     'offers the text after %s and returns the focus',
     async (kind) => {
-      mount();
+      mount({ candidate: true });
       fireEvent.click(await open(kind));
       const box = await notice();
       expect(within(box).getByText(TEXT)).toBeTruthy();
+      expect(
+        within(box)
+          .getByRole('link', { name: share.openTelegram })
+          .getAttribute('href'),
+      ).toBe('https://t.me/test_handle');
       expect(
         within(box).getByRole('button', { name: share.copy }),
       ).toBeTruthy();
@@ -107,6 +112,12 @@ describe('board polygraph cancellation text [POLY-02, D244]', () => {
     },
     30_000,
   );
+
+  it('offers the text of the stored time when the board card lags', async () => {
+    mount({ session: '2099-01-10T09:00:00.000Z', stored: AT });
+    fireEvent.click(await open('withdraw'));
+    expect(within(await notice()).getByText(TEXT)).toBeTruthy();
+  }, 30_000);
 
   it.each(KINDS)(
     'shows nothing after %s without the permission',
@@ -223,6 +234,20 @@ describe('board polygraph cancellation text [POLY-02, D244]', () => {
     expect(within(await notice()).getByText(TEXT)).toBeTruthy();
   }, 30_000);
 
+  it('does not open a late text while another dialog loads', async () => {
+    const { answer, request } = held();
+    mount({ planning: request });
+    fireEvent.click(await open('reject'));
+    await settled();
+    vi.mocked(fetch).mockImplementation(() => new Promise(() => undefined));
+    fireEvent.click(screen.getByText('second withdraw'));
+    await act(async () => {
+      answer.resolve?.(planningAnswer(AT));
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+    noNotice();
+  }, 30_000);
+
   it('keeps the text when the move back removes the access and the card', async () => {
     mount({ losesAccess: true });
     fireEvent.click(await open('moveBack'));
@@ -258,6 +283,30 @@ describe('board polygraph cancellation text [POLY-02, D244]', () => {
       );
     });
     await waitFor(() => expect(screen.queryByText(TEXT)).toBeNull());
+  }, 30_000);
+
+  it('forgets a text that an undo made stale', async () => {
+    mount();
+    const key = queryKeys.applicationBoard(filters);
+    const before = client.getQueryData<ApplicationBoard>(key)!;
+    fireEvent.click(await open('reject'));
+    await notice();
+    act(() => {
+      client.setQueryData<ApplicationBoard>(key, {
+        columns: before.columns.map((item) => ({
+          ...item,
+          items: item.items.map((entry) => ({ ...entry, version: 6 })),
+        })),
+      });
+    });
+    await waitFor(() => expect(screen.queryByText(TEXT)).toBeNull());
+    act(() => {
+      client.setQueryData<ApplicationBoard>(key, {
+        columns: before.columns.map((item) => ({ ...item, items: [] })),
+      });
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    noNotice();
   }, 30_000);
 
   it('holds a second text while the first is open', async () => {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { findBoardCard } from '@/lib/application-board';
 import { isStillAhead } from '@/lib/polygraph-cancellation';
 import type { ApplicationBoard } from '@/lib/schemas/application-board';
+import type { ApplicationDetail } from '@/lib/schemas/candidate-card';
 import type { readBoardCancellation } from './board-cancellation';
 import type { BoardOpening } from './board-types';
 
@@ -20,12 +21,12 @@ export type BoardCancellation = NonNullable<Found> & {
   readonly restoreFocus: () => void;
 };
 
-export function readCancellation({
-  kind,
-  card,
-}: BoardOpening): CancellationTicket | undefined {
+export function readCancellation(
+  { kind, card }: BoardOpening,
+  detail: Pick<ApplicationDetail, 'stage' | 'polygraph'>,
+): CancellationTicket | undefined {
   const scheduledAt =
-    card.stage === 'POLYGRAPH' ? card.polygraph?.scheduledAt : null;
+    detail.stage === 'POLYGRAPH' ? detail.polygraph?.scheduledAt : null;
   if (
     (kind !== 'reject' && kind !== 'withdraw' && kind !== 'moveBack') ||
     !scheduledAt ||
@@ -45,14 +46,20 @@ export function readCancellation({
   return ticket;
 }
 
-export function useBoardCancellation(board: ApplicationBoard | undefined) {
+export function useBoardCancellation(
+  board: ApplicationBoard | undefined,
+  closed: boolean,
+) {
   const [queue, setQueue] = useState<readonly BoardCancellation[]>([]);
-  const notice = queue.find((item) => {
+  const kept = queue.filter((item) => {
     const card = findBoardCard(board, item.applicationId);
-    return !(card?.stage === 'POLYGRAPH' && card.version > item.version);
+    return (
+      !closed && !(card?.stage === 'POLYGRAPH' && card.version > item.version)
+    );
   });
+  if (kept.length !== queue.length) setQueue(kept);
   return {
-    notice,
+    notice: kept[0],
     commit(
       ticket: CancellationTicket | undefined,
       written: Pick<

@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useRef } from 'react';
 import { PolygraphCancellationFallback } from '@/components/candidates/polygraph-cancellation-fallback';
 import { LoadBoundary } from '@/components/ui/load-boundary';
 import { isPermittedSession } from '@/lib/polygraph-cancellation';
@@ -23,6 +23,7 @@ function BoardCancellationNotice({
   onClose: () => void;
   restoreFocus: () => void;
 }) {
+  const closedByUser = useRef(false);
   return (
     <LoadBoundary
       fallback={
@@ -41,10 +42,13 @@ function BoardCancellationNotice({
         <CancellationDialog
           scheduledAt={scheduledAt}
           telegram={telegram}
-          onClose={onClose}
+          onClose={() => {
+            closedByUser.current = true;
+            onClose();
+          }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            restoreFocus();
+            if (closedByUser.current) restoreFocus();
           }}
         />
       </Suspense>
