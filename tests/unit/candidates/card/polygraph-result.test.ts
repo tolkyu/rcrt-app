@@ -465,7 +465,9 @@ describe('corrected result [POLY-03, D254]', () => {
   it('shows the return comment, saved outcome, comment and file', async () => {
     mountBlock(returned);
     expect(
-      screen.getByText(copy.commentLine.replace('{comment}', 'Не той файл')),
+      screen.getByText(
+        copy.headHrCommentLine.replace('{comment}', 'Не той файл'),
+      ),
     ).toBeTruthy();
     expect(
       screen.getByText(
@@ -474,7 +476,7 @@ describe('corrected result [POLY-03, D254]', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        copy.commentLine.replace('{comment}', revision.comment!),
+        copy.hrCommentLine.replace('{comment}', revision.comment!),
       ),
     ).toBeTruthy();
     expect(

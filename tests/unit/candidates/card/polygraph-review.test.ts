@@ -285,7 +285,11 @@ describe('attempts and files [POLY-04, D242, D243]', () => {
     );
     const details = summary.closest('details')!;
     expect(details.open).toBe(false);
-    for (const text of ['Сумнівно', 'Не той файл', 'Виправлено'])
+    for (const text of [
+      copy.headHrCommentLine.replace('{comment}', 'Сумнівно'),
+      copy.headHrCommentLine.replace('{comment}', 'Не той файл'),
+      copy.hrCommentLine.replace('{comment}', 'Виправлено'),
+    ])
       expect(details.textContent).toContain(text);
     expect(
       within(details).getAllByRole('button', {

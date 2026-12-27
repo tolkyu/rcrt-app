@@ -43,7 +43,7 @@ function AttemptResult({
           <p>{[t('states.RETURNED'), at(revision.returnedAt)].join(' · ')}</p>
           {revision.returnComment && (
             <p className="whitespace-pre-line">
-              {t('commentLine', { comment: revision.returnComment })}
+              {t('headHrCommentLine', { comment: revision.returnComment })}
             </p>
           )}
         </>
@@ -55,7 +55,7 @@ function AttemptResult({
       </p>
       {revision.comment && (
         <p className="whitespace-pre-line">
-          {t('commentLine', { comment: revision.comment })}
+          {t('hrCommentLine', { comment: revision.comment })}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
@@ -101,7 +101,7 @@ export function AttemptResults({
         attempt.revisions &&
         attempt.reviewComment && (
           <p className="whitespace-pre-line">
-            {t('commentLine', { comment: attempt.reviewComment })}
+            {t('headHrCommentLine', { comment: attempt.reviewComment })}
           </p>
         )}
       {attempt.revisions?.toReversed().map((revision) => (

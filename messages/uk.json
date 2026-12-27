@@ -3585,6 +3585,8 @@
       "stale": "Кандидатуру вже змінили. Ми оновили картку — перевірте її стадію.",
       "failed": "Не вдалося зберегти зміни. Спробуйте ще раз.",
       "commentLine": "Коментар: {comment}",
+      "hrCommentLine": "Коментар HR: {comment}",
+      "headHrCommentLine": "Коментар Head HR: {comment}",
       "states": {
         "UNASSIGNED": "Не призначено",
         "ASSIGNED": "Не призначено",
