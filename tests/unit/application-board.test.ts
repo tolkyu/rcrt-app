@@ -8,6 +8,7 @@ import {
   cardCloseKinds,
   cardDecisions,
   cardInterviewButtons,
+  cardMenuPlan,
   cardMoves,
   daysInStage,
   dropVerdict,
@@ -368,10 +369,10 @@ describe('dropVerdict', () => {
       'allowed',
     ],
     [
-      'the offer belongs to a later part',
+      'the offer follows the confirmed result, not a drag',
       card({ stage: 'POLYGRAPH' }),
       'OFFER',
-      'builtLater',
+      'offerNeedsReview',
     ],
     [
       'team lead card to any column',
@@ -491,6 +492,34 @@ describe('small helpers', () => {
     expect(resolveBoardVertical(verticals, [null, ID])).toBe(ID);
     expect(resolveBoardVertical(verticals, ['gone', 'all'])).toBe(ID);
     expect(resolveBoardVertical([], [ID])).toBeNull();
+  });
+});
+
+describe('polygraph card menu [POLY-05, PIPE-06]', () => {
+  const value = card({
+    stage: 'POLYGRAPH',
+    actions: [
+      action('MOVE_BACK', 'TL_INTERVIEW'),
+      action('REJECT', 'REJECTED'),
+    ],
+  });
+
+  it('shows why the offer is not a move and keeps the way back', () => {
+    expect(cardMenuPlan(value).targets).toEqual([
+      {
+        stage: 'TL_INTERVIEW',
+        move: { kind: 'moveBack', to: 'TL_INTERVIEW' },
+      },
+      { stage: 'OFFER', reason: 'offerNeedsReview' },
+    ]);
+  });
+
+  it('does not add the offer to the menu of an earlier stage', () => {
+    expect(
+      cardMenuPlan(card({ stage: 'TL_INTERVIEW' })).targets.map(
+        (target) => target.stage,
+      ),
+    ).not.toContain('OFFER');
   });
 });
 
