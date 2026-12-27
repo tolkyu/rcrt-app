@@ -39,6 +39,7 @@ export interface CloseApplicationDialogProps {
   retire: (failure: CloseFailure) => void;
   onClose: () => void;
   onClosed: () => void;
+  onCommitted?: (() => void) | undefined;
   onCloseAutoFocus: (event: Event) => void;
 }
 
@@ -52,6 +53,7 @@ export default function CloseApplicationDialog({
   retire,
   onClose,
   onClosed,
+  onCommitted,
   onCloseAutoFocus,
 }: CloseApplicationDialogProps) {
   const t = useTranslations('candidates.close');
@@ -161,6 +163,7 @@ export default function CloseApplicationDialog({
       return;
     }
     attempt.current = null;
+    onCommitted?.();
     let showSuccess = false;
     try {
       await queryClient.cancelQueries({

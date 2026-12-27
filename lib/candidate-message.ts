@@ -56,3 +56,52 @@ export function candidateMessage(
     url: meetUrl,
   });
 }
+
+export type PolygraphMessageInput =
+  | {
+      readonly kind: 'INVITATION' | 'RESCHEDULED';
+      readonly scheduledAt: string;
+      readonly city: string;
+      readonly address: string;
+      readonly directions: string | null;
+    }
+  | { readonly kind: 'CANCELLED'; readonly scheduledAt: string };
+
+export function polygraphMessage(
+  t: (
+    key:
+      | 'text.polygraphInvite'
+      | 'text.polygraphMoved'
+      | 'text.polygraphCancelled',
+    values: {
+      at: Date;
+      city: string;
+      address: string;
+      directions: string;
+      hasDirections: 'yes' | 'no';
+    },
+  ) => string,
+  input: PolygraphMessageInput,
+  now: Date,
+): string | null {
+  const at = new Date(input.scheduledAt);
+  if (!(at.getTime() > now.getTime())) return null;
+  const place =
+    input.kind === 'CANCELLED'
+      ? { city: '', address: '', directions: null }
+      : input;
+  return t(
+    input.kind === 'CANCELLED'
+      ? 'text.polygraphCancelled'
+      : input.kind === 'RESCHEDULED'
+        ? 'text.polygraphMoved'
+        : 'text.polygraphInvite',
+    {
+      at,
+      city: place.city,
+      address: place.address,
+      directions: place.directions ?? '',
+      hasDirections: place.directions ? 'yes' : 'no',
+    },
+  );
+}

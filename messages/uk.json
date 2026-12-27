@@ -3590,6 +3590,7 @@
       "loadError": "Не вдалося завантажити дані",
       "stale": "Кандидатуру вже змінили. Ми оновили картку — перевірте її стадію.",
       "failed": "Не вдалося зберегти зміни. Спробуйте ще раз.",
+      "noShowComment": "Коментар: {comment}",
       "states": {
         "UNASSIGNED": "Не призначено",
         "ASSIGNED": "Не призначено",
@@ -3615,7 +3616,10 @@
           "interviewLink": "Добрий день! Для співбесіди {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом) змінилося посилання, час той самий. Нове посилання: {url}",
           "screeningInvite": "Добрий день! Запрошуємо на скринінг-дзвінок {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом). Посилання: {url}\nЯкщо час не підходить, напишіть мені.",
           "screeningMoved": "Добрий день! Скринінг-дзвінок перенесено на {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом). Посилання: {url}\nЯкщо час не підходить, напишіть мені.",
-          "screeningLink": "Добрий день! Для скринінг-дзвінка {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом) змінилося посилання, час той самий. Нове посилання: {url}"
+          "screeningLink": "Добрий день! Для скринінг-дзвінка {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом) змінилося посилання, час той самий. Нове посилання: {url}",
+          "polygraphInvite": "Добрий день! Запрошуємо на поліграф {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом). Місце: {city}, {address}{hasDirections, select, yes {\nЯк знайти: {directions}} other {}}\nЯкщо час не підходить, напишіть мені.",
+          "polygraphMoved": "Добрий день! Поліграф перенесено. Новий час: {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом). Місце: {city}, {address}{hasDirections, select, yes {\nЯк знайти: {directions}} other {}}\nЯкщо час не підходить, напишіть мені.",
+          "polygraphCancelled": "Добрий день! Поліграф {at, date, ::dd.MM.yyyy} о {at, time, ::HH:mm} (за Києвом) скасовано."
         }
       },
       "panel": "Дії з кандидатурою",

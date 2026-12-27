@@ -13,6 +13,24 @@
 - Gaps: at 1440x900 the page still scrolls 38 px (bottom padding, same as before); at 320x700, in the 360x780 day view and at 1024x768 with a wrapped toolbar the grid minimum or offset goes below the fold; at 1280 px and wider the skeleton grid has no side-panel column.
 - A browser tab loaded before this change rejects a period that holds a session until it is reloaded.
 
+## 2026-12-27 — U1 polygraph cancellation text [POLY-02, D244]
+
+- Card: after reject, withdraw or move back of a future session, the actor gets «Повідомте кандидата» (approved §7 text). State is in memory only. A move back that removes access shows it in a dialog that outlives the card; closing it opens the candidate list.
+- Planning read: new `cancellation.scheduledAt` under the `message` rule, also on a cancelled vacancy. OpenAPI and ADR-028 updated.
+- Review fixes: the closed application stays selected; the route refresh is held only during the write and the open dialog; the text uses the card session time with the planning read as the permission; a failed dialog chunk falls back to inline text.
+- Validation: card, polygraph, pipeline and board units (78 files, 2069 tests), ESLint, Prettier and `tsc --noEmit` passed.
+- QA after the U3 merge: candidate card 184.27 kB of 185, board 178.02 kB of 180; integration `polygraph-routes` and `polygraph-return` 57/57 on PostgreSQL 17; card and polygraph units 1635/1635; polygraph E2E 11/11 desktop and 11/11 mobile; the pipeline-panel set (with the polygraph specs) 65/66 on each, the one failure being the recruiter screening walk (below).
+- QA fixes: the stage toast covered the text on a phone, so it is not shown when the dialog takes over; «Не знайдено» showed between closing the dialog and the list, so the dialog now stays until the route changes. Tests: rejection at «Поліграф» is done by HR and the owner recruiter records a withdrawal; the recruiter capture 412 uses a real write.
+- QA browser checks, both viewports: focus stays in the dialog after access loss; focus returns after the no-show dialog from the button and the menu; the sticky bar does not cover the no-show button; the invitation disappears at the start time. Captures 407, 408, 412 are new and 406 is refreshed.
+- Flaky (not from this slice): `candidates-pipeline.spec.ts` screening walk gets 429 (`candidate:write:user`, 30 per minute) when neighbouring specs seed as the same recruiter; it passes alone.
+- Gap: the board dialogs show no cancellation text, the same as for interviews there. STORY-POLY-02-4 needs it on the board too.
+
+## 2026-12-27 — U1 no-show and ready message [POLY-02, T12b, D244, D255, D258]
+
+- Card: «Кандидат не зʼявився» in the block and in «Дії з кандидатурою» (lazy dialog, comment 1–2000, counted like the server); ready invitation or new-time message from the planning read; take, schedule and no-show share one write hook.
+- Validation: targeted card and i18n units, ESLint and `tsc --noEmit` passed. E2E `candidate-polygraph-noshow-message.spec.ts` (series 407, 408) ran later, see the entry above.
+- Gap: the cancellation text «Повідомте кандидата» after reject, withdraw or move back (STORY-POLY-02-4) is a separate slice.
+
 ## 2026-12-27 — Polygraph U3: board and close texts [POLY-05, HIST-02, PIPE-06, D242, D258]
 
 - Board cards in «Поліграф» show the neutral state or the Kyiv date and time; no chip after the decision; no result.

@@ -186,8 +186,34 @@ describe('polygraph routes [POLY-01, POLY-02, ADR-028 §10]', () => {
     ).toMatchObject({
       schedule: { locationId: null, city: session.city, address: ADDRESS },
       message: { kind: 'INVITATION', address: ADDRESS },
+      cancellation: { scheduledAt: '2090-01-14T09:00:00.000Z' },
     });
     expect((await read('?includePlanning=invalid')).status).toBe(400);
+
+    const [subject] = await db.admin<{ vacancyId: string; lead: string }[]>`
+      select a.vacancy_id as "vacancyId", u.email as lead
+      from app.application a join app.app_user u on u.id = a.team_lead_id
+      where a.id = ${applicationId}`;
+    await signIn(subject!.lead);
+    const lead = polygraphPlanningReadSchema.parse(
+      await (await read('?includePlanning=true')).json(),
+    );
+    expect(lead).not.toHaveProperty('cancellation');
+    expect(lead).not.toHaveProperty('message');
+    await db.admin`update app.vacancy set status = 'CANCELLED', closed_at = now(), cancelled_at = now()
+      where id = ${subject!.vacancyId}`;
+    await signIn('hr@demo');
+    const cancelled = polygraphPlanningReadSchema.parse(
+      await (await read('?includePlanning=true')).json(),
+    );
+    expect(cancelled).not.toHaveProperty('message');
+    expect(cancelled.cancellation).toEqual({
+      scheduledAt: '2090-01-14T09:00:00.000Z',
+    });
+    await db.admin`alter table app.vacancy disable trigger user`;
+    await db.admin`update app.vacancy set status = 'OPEN', closed_at = null, cancelled_at = null
+      where id = ${subject!.vacancyId}`;
+    await db.admin`alter table app.vacancy enable trigger user`;
 
     const early = await post(NO_SHOW, 'no-show', {
       expectedVersion: 3,

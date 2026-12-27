@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useRef } from 'react';
 import type { VACANCY_WARNINGS } from '@/lib/application-actions';
 import {
   candidateMessage,
@@ -17,8 +17,12 @@ export type InterviewMessageProps = CandidateMessageInput & {
 
 const MAX_TIMER_MS = 2_147_483_647;
 
-function useRenderAt(instant: string) {
+export function useRenderAt(instant: string, onReached?: () => void) {
   const [, rerender] = useReducer((count: number) => count + 1, 0);
+  const reached = useRef(onReached);
+  useEffect(() => {
+    reached.current = onReached;
+  });
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const arm = () => {
@@ -27,6 +31,7 @@ function useRenderAt(instant: string) {
       timer = setTimeout(
         () => {
           rerender();
+          if (Date.parse(instant) <= Date.now()) reached.current?.();
           arm();
         },
         Math.min(left, MAX_TIMER_MS),
