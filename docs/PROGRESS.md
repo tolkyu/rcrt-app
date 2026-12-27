@@ -6,7 +6,9 @@
 - Every control follows the server actions; ordinary readers get no outcome before the decision, no comment and no file row. The signed URL is requested on click and opens in a new tab.
 - The CV upload and the polygraph upload share `lib/signed-upload.ts`. No server change.
 - Validation: units of candidates, i18n, polygraph and authz (122 files, 4636 tests), ESLint, Prettier, `tsc --noEmit`. E2E `candidate-polygraph-result.spec.ts` (series 413–415) is written, not run. Build and `perf:size` not run.
-- Gaps: the projection holds no author name for a saved file, so a file row shows the time only; the label of the reserved rejection reason comes from `messages/uk.json`, not from the reason directory.
+- Review fixes: a stale upload refreshes the card; a failed or wrong replacement blocks save; a saved file shows date and author (`recordedByName`, restricted readers only; OpenAPI, Postman, ADR-028); a dialog closes when the read no longer grants its action; comment labels and the rejection toast follow D261.
+- Review validation: polygraph integration on a disposable PostgreSQL 17 (10 files, 391 tests); two cancellation assertions in `polygraph-routes.test.ts` of the earlier slice were repaired.
+- Gap: the label of the reserved rejection reason comes from `messages/uk.json`, not from the reason directory.
 
 ## 2026-12-27 — U1 polygraph cancellation text [POLY-02, D244]
 
