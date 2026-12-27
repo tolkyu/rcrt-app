@@ -4,7 +4,7 @@ import type { Calendar } from '../../lib/schemas/calendar';
 import { checkAccessibility } from '../support/accessibility';
 import { sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
-import { calendarEvent, IDS } from '../unit/calendar/fixtures';
+import { calendarEvent, IDS, polygraphEvent } from '../unit/calendar/fixtures';
 import {
   captureScreen,
   expectNoWallClock,
@@ -93,6 +93,7 @@ async function shot(
   role: string,
   state: string,
   prepare: () => Promise<void>,
+  series = '313',
 ) {
   await forEachTheme(page, async (theme) => {
     await prepare();
@@ -101,7 +102,7 @@ async function shot(
     await captureScreen(
       page,
       info,
-      `313-${role}-calendar-${state}-${viewportOf(info)}-${theme}.png`,
+      `${series}-${role}-calendar-${state}-${viewportOf(info)}-${theme}.png`,
       'phase-3',
       { deviceViewport: true },
     );
@@ -225,6 +226,53 @@ for (const [role, email] of [
             .getByRole('alert')
             .filter({ hasText: messages.states.errorTitle }),
         ).toBeVisible({ timeout: 20_000 });
+      });
+    });
+  });
+}
+
+const SESSIONS: Calendar['items'] = [
+  polygraphEvent({
+    polygraphId: IDS.second,
+    candidateName: 'Ірина Мельник',
+    status: 'COMPLETED',
+    startsAt: '2026-11-18T07:00:00.000Z',
+  }),
+  polygraphEvent({ candidateName: NAME }),
+  polygraphEvent({
+    polygraphId: IDS.candidate,
+    candidateName: 'Тарас Шевчук',
+    status: 'NO_SHOW_CANDIDATE',
+    startsAt: '2026-11-19T09:00:00.000Z',
+    place: 'Львів, проспект Вʼячеслава Чорновола, 45, корпус 2, поверх 3',
+  }),
+];
+
+for (const [role, email] of [
+  ['hr', 'hr@demo'],
+  ['recruiter', 'recruiter1.gambling@demo'],
+] as const) {
+  test.describe(`${role} polygraph`, () => {
+    test.use({ storageState: sessionFile(email) });
+    test.beforeEach(async ({ page }) => {
+      test.setTimeout(240_000);
+      await installFixedClock(page);
+    });
+
+    test(`captures the sessions for ${role} [UI-04, SHOT-01..03]`, async ({
+      page,
+    }, info) => {
+      await mock(page, 200, { items: SESSIONS, truncated: false });
+      const capture = (state: string, prepare: () => Promise<void>) =>
+        shot(page, info, role, `polygraph-${state}`, prepare, '409');
+      await capture('list', () => openList(page));
+      await capture('week', () => openList(page, GRID));
+      await capture('day', () => openList(page, GRID.replace('week', 'day')));
+      await capture('panel', async () => {
+        await openList(page, `${WEEK}&event=${IDS.head}`);
+        await expect(
+          page.getByRole('dialog', { name: t.panel.title }),
+        ).toContainText(t.panel.hr);
       });
     });
   });

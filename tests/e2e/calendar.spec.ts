@@ -4,15 +4,19 @@ import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import { sessionFile } from '../support/e2e-session';
 import { openHydrated } from '../support/hydration';
+import { withOwner } from '../support/vacancy-request-db';
 import { blockChunksContaining } from '../support/lazy-chunks';
 import type { Calendar } from '../../lib/schemas/calendar';
+import { eventIdOf } from '../../components/calendar/calendar-model';
 import { kyivDate } from '../../lib/kyiv-date';
 import { viewportOf } from './screens';
 import {
   advance,
+  as,
   candidateName,
   cleanup,
   MEET,
+  placeLate,
   seedApplication,
   type Seeded,
 } from './support/pipeline';
@@ -93,7 +97,7 @@ async function expectWeekMatchesApi(
           rows.map((row) => row.getAttribute('data-calendar-event')).sort(),
         ),
     )
-    .toEqual(items.map((item) => item.interviewId).sort());
+    .toEqual(items.map(eventIdOf).sort());
 }
 
 test.describe('recruiter', () => {
@@ -368,7 +372,7 @@ test.describe('hour grid', () => {
     const day = kyivDate(new Date(event!.startsAt));
     await openHydrated(page, `/calendar?view=day&date=${day}`);
     await expect(
-      page.locator(`button[data-calendar-event="${event!.interviewId}"]`),
+      page.locator(`button[data-calendar-event="${eventIdOf(event!)}"]`),
     ).toBeVisible();
     await context.close();
   });
@@ -441,5 +445,45 @@ test.describe('finance', () => {
     await expect(
       page.getByRole('link', { name: messages.nav.calendar, exact: true }),
     ).toHaveCount(0);
+  });
+});
+
+test.describe('polygraph session', () => {
+  test.use({ storageState: sessionFile('hr@demo') });
+
+  test('shows the session with its place and gives the file only to a reader [UI-04, D249, D253]', async ({
+    page,
+  }, info) => {
+    const item = await seed(info, 'календар поліграф', 'SUBMITTED_TO_TL');
+    await placeLate(item.applicationId, 'POLYGRAPH');
+    const [session] = await withOwner(
+      (sql) => sql<{ id: string }[]>`
+        insert into app.polygraph (application_id, attempt_no, status,
+          hr_user_id, city, address, scheduled_at)
+        select ${item.applicationId}, 1, 'SCHEDULED', u.id, 'Київ',
+          'вул. Хрещатик, 1', '2026-11-18T09:00:00.000Z'
+        from app.app_user u where u.email = 'hr@demo'
+        returning id`,
+    );
+    await page.clock.install({ time: new Date(FIXED_CLOCK_ISO) });
+    await openHydrated(page, `${WEEK}&type=POLYGRAPH`);
+    await expect(rowOf(page, item.name)).toContainText('11:00–12:00');
+    await checkAccessibility(page, info);
+    await openButton(page, item.name).click();
+    const panel = panelOf(page);
+    await expect(panel).toContainText(t.kindFull.POLYGRAPH);
+    await expect(panel).toContainText('Київ, вул. Хрещатик, 1');
+    await expect(panel).toContainText(t.panel.hr);
+    await expect(panel.getByRole('link', { name: t.panel.join })).toHaveCount(
+      0,
+    );
+    await checkAccessibility(page, info);
+    const download = page.waitForEvent('download');
+    await panel.getByRole('button', { name: t.panel.addToCalendar }).click();
+    expect((await download).suggestedFilename()).toBe('interview.ics');
+    const other = await as('recruiter2.gambling@demo');
+    const refused = await other.get(`/api/v1/polygraphs/${session!.id}/ics`);
+    expect(refused.status()).toBe(404);
+    await other.dispose();
   });
 });
