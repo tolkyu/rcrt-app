@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import {
@@ -23,6 +23,7 @@ import {
   POLYGRAPH_BUCKET,
   type FileStorage,
 } from '../../integrations/storage';
+import { withdrawApplication } from '../../services/application-close';
 import { completeUpload } from '../../services/candidate-file';
 import { assignPolygraph } from '../../services/polygraph-assign';
 import { createPolygraphIntent } from '../../services/polygraph-file';
@@ -60,6 +61,7 @@ const REC1 = 'recruiter1.gambling@demo';
 const REC2 = 'recruiter2.gambling@demo';
 const VACANCY = 'polygraph-demo';
 
+const ENTERED_AT = kyiv('2026-11-11T16:00:00');
 const ASSIGNED_AT = kyiv('2026-11-11T17:00:00');
 const SCHEDULED_AT = kyiv('2026-11-11T17:30:00');
 const SESSION_AT = kyiv('2026-11-12T11:00:00');
@@ -68,6 +70,7 @@ const REVIEWED_AT = kyiv('2026-11-13T10:00:00');
 const CORRECTED_AT = kyiv('2026-11-13T12:00:00');
 const RETURNED_AGAIN_AT = kyiv('2026-11-13T15:00:00');
 const RETAKEN_AT = kyiv('2026-11-13T16:00:00');
+const WITHDRAWN_AT = kyiv('2026-11-13T17:00:00');
 const FUTURE_SESSION_AT = new Date('2027-06-15T11:00:00+03:00');
 
 const DEMO_VACANCY: SeedVacancy = {
@@ -97,7 +100,7 @@ export const DEMO_PLACES = [1, 2].map((n) => ({
 type Actor = typeof HR | typeof HEAD_HR;
 type Outcome = (typeof POLYGRAPH_OUTCOMES)[number];
 type Decision = (typeof POLYGRAPH_REVIEW_DECISIONS)[number];
-type Step = { readonly by: Actor; readonly at: Date } & (
+type Step = { readonly by: Actor | typeof REC1; readonly at: Date } & (
   | { readonly type: 'assign'; readonly hr: Actor }
   | { readonly type: 'schedule'; readonly session: Date; readonly place: 0 | 1 }
   | { readonly type: 'noShow'; readonly comment: string }
@@ -112,6 +115,7 @@ type Step = { readonly by: Actor; readonly at: Date } & (
       readonly decision: Decision;
       readonly comment?: string;
     }
+  | { readonly type: 'withdraw'; readonly comment: string }
   | {
       readonly type: 'retake';
       readonly hr: Actor;
@@ -173,12 +177,7 @@ const candidate = (
     tags: ['Демо поліграфа'],
     createdAt,
     applications: [
-      app(
-        VACANCY,
-        'POLYGRAPH',
-        kyiv(`2026-11-0${day}T09:30:00`),
-        kyiv('2026-11-11T16:00:00'),
-      ),
+      app(VACANCY, 'POLYGRAPH', kyiv(`2026-11-0${day}T09:30:00`), ENTERED_AT),
     ],
     steps,
   } satisfies SeedCandidate & { steps: readonly Step[] };
@@ -251,6 +250,16 @@ export const DEMO_POLYGRAPH_CANDIDATES = [
     ...held(1, 'PASS', 'Демо-висновок: пройдено.'),
     reviewed('CONFIRM'),
   ]),
+  candidate('cancelled', 'Поліна Мартиненко', REC1, 9, [
+    assigned(HR),
+    scheduled(HR, 0, FUTURE_SESSION_AT),
+    {
+      type: 'withdraw',
+      by: REC1,
+      comment: 'Кандидат відмовився від процесу.',
+      at: WITHDRAWN_AT,
+    },
+  ]),
 ];
 
 export function blankPdf(): Uint8Array {
@@ -276,7 +285,7 @@ export function blankPdf(): Uint8Array {
 
 function contextFor(
   db: RequestContext['db'],
-  email: Actor | typeof ADMIN,
+  email: Step['by'] | typeof ADMIN,
   at: Date,
 ): RequestContext {
   const user = DEMO_USERS.find((u) => u.email === email)!;
@@ -415,6 +424,14 @@ async function runStep(
         key,
       );
       return true;
+    case 'withdraw':
+      await withdrawApplication(
+        ctx,
+        applicationId,
+        { expectedVersion, comment: step.comment },
+        key,
+      );
+      return true;
     case 'retake':
       await retakePolygraph(
         ctx,
@@ -478,6 +495,7 @@ export async function seedDemoPolygraph(
     });
 
     const db = drizzle(runtime, { schema });
+    const places: string[] = [];
     for (const place of DEMO_PLACES) {
       const [existing] = await db
         .select({ id: schema.polygraphLocation.id })
@@ -485,28 +503,17 @@ export async function seedDemoPolygraph(
         .where(
           sql`lower(${schema.polygraphLocation.name}) = lower(${place.name})`,
         );
-      if (!existing)
-        await createPolygraphLocation(
-          contextFor(db, ADMIN, kyiv('2026-11-02T10:00:00')),
-          place,
-          demoId(`polygraph-place:${place.name}`),
-        );
-    }
-    const placeRows = await db
-      .select({
-        id: schema.polygraphLocation.id,
-        name: schema.polygraphLocation.name,
-      })
-      .from(schema.polygraphLocation)
-      .where(
-        inArray(
-          schema.polygraphLocation.name,
-          DEMO_PLACES.map((p) => p.name),
-        ),
+      places.push(
+        existing?.id ??
+          (
+            await createPolygraphLocation(
+              contextFor(db, ADMIN, kyiv('2026-11-02T10:00:00')),
+              place,
+              demoId(`polygraph-place:${place.name}`),
+            )
+          ).id,
       );
-    const places = DEMO_PLACES.map(
-      (place) => placeRows.find((row) => row.name === place.name)!.id,
-    );
+    }
 
     const files = storage && (await reachable(storage));
     const pending: string[] = [];
@@ -514,11 +521,16 @@ export async function seedDemoPolygraph(
       const applicationId = demoApplicationId(c.key, 0);
       for (const [index, step] of c.steps.entries()) {
         const [row] = await db
-          .select({ version: schema.application.version })
+          .select({
+            version: schema.application.version,
+            updatedAt: schema.application.updatedAt,
+          })
           .from(schema.application)
           .where(eq(schema.application.id, applicationId));
         const expectedVersion = index + 1;
         if (!row || row.version > expectedVersion) continue;
+        const seededAt = c.steps[index - 1]?.at ?? ENTERED_AT;
+        if (row.updatedAt.getTime() !== seededAt.getTime()) break;
         const done = await runStep(
           contextFor(db, step.by, step.at),
           step,

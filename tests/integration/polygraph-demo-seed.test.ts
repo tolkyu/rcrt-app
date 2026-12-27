@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FIXED_CLOCK_ISO } from '../../lib/fixed-clock';
@@ -15,7 +16,9 @@ import {
 } from '../../server/db/seed/polygraph-demo';
 import { seedDemoVacancies } from '../../server/db/seed/vacancies';
 import { fixedClock } from '../../server/domain/clock';
+import { assignPolygraph } from '../../server/services/polygraph-assign';
 import { issuePolygraphFileUrl } from '../../server/services/polygraph-file';
+import { recordPolygraphNoShow } from '../../server/services/polygraph-no-show';
 import { FakeFileStorage } from '../support/file-storage-fake';
 import { candidateContextFactory } from './candidate-context';
 import { createTemporaryDatabase } from './temporary-database';
@@ -107,7 +110,7 @@ describe('polygraph demo seed [STORY-POLY-02, ADR-028 Q1]', () => {
   it('finishes the result states once storage is reachable', () => {
     expect(withoutStorage.pending).toHaveLength(6);
     expect(unreachable).toEqual(withoutStorage);
-    expect(interrupted).toHaveLength(11);
+    expect(interrupted).toHaveLength(12);
   });
 
   it.each([
@@ -128,6 +131,7 @@ describe('polygraph demo seed [STORY-POLY-02, ADR-028 Q1]', () => {
       ],
     ],
     ['passed', [['OFFER', 1, 'PASSED', 'hr@demo', 1]]],
+    ['cancelled', [['WITHDRAWN', 1, 'CANCELLED', 'hr@demo', 0]]],
   ])('leaves %s in its state', async (key, expected) => {
     expect(await attemptsOf(key)).toEqual(expected);
   });
@@ -168,6 +172,7 @@ describe('polygraph demo seed [STORY-POLY-02, ADR-028 Q1]', () => {
     expect([...rows]).toEqual([
       { stage: 'OFFER', count: 1 },
       { stage: 'POLYGRAPH', count: 10 },
+      { stage: 'WITHDRAWN', count: 1 },
     ]);
   });
 
@@ -199,6 +204,92 @@ describe('polygraph demo seed [STORY-POLY-02, ADR-028 Q1]', () => {
       pending: [],
     });
     expect(await snapshot()).toEqual(first);
+  });
+});
+
+describe('polygraph demo seed over user work', () => {
+  let other: Awaited<ReturnType<typeof createTemporaryDatabase>>;
+
+  beforeAll(async () => {
+    other = await createTemporaryDatabase();
+    await seedDemo(other.source);
+    await seedDemoVacancies(other.source);
+    await seedDemoCandidates(other.source);
+    await other.admin`update app.app_user set activated_at = created_at
+      where email in ('hr@demo', 'head.hr@demo')`;
+  });
+  afterAll(() => other.drop());
+
+  const rowsOf = async (key: string) => ({
+    application:
+      await other.admin`select to_jsonb(a) as row from app.application a
+        where id = ${applicationId(key)}`,
+    attempts: await other.admin`select to_jsonb(p) as row from app.polygraph p
+        where application_id = ${applicationId(key)} order by attempt_no`,
+    results: await other.admin`select r.id from app.polygraph_result r
+        join app.polygraph p on p.id = r.polygraph_id
+        where p.application_id = ${applicationId(key)}`,
+  });
+
+  it('leaves candidates that a user changed untouched and completes the others', async () => {
+    await seedDemoPolygraph(other.source, null);
+    const contextOf = candidateContextFactory(() => other.runtime);
+    const versionOf = async (key: string) =>
+      (
+        await other.admin<{ version: number }[]>`
+          select version from app.application where id = ${applicationId(key)}`
+      )[0]!.version;
+    await assignPolygraph(
+      contextOf('head.hr@demo'),
+      applicationId('review'),
+      {
+        expectedVersion: await versionOf('review'),
+        hrUserId: demoId('user:head.hr@demo'),
+      },
+      randomUUID(),
+    );
+    await recordPolygraphNoShow(
+      contextOf('hr@demo'),
+      applicationId('failed'),
+      {
+        expectedVersion: await versionOf('failed'),
+        comment: 'Не прийшов.',
+      },
+      randomUUID(),
+    );
+    const touched = [await rowsOf('review'), await rowsOf('failed')];
+
+    await expect(seedDemoPolygraph(other.source, storage)).resolves.toEqual({
+      pending: [],
+    });
+
+    expect([await rowsOf('review'), await rowsOf('failed')]).toEqual(touched);
+    const completed = await other.admin<{ status: string }[]>`
+      select p.status from app.polygraph p
+      where p.application_id in (${applicationId('returned')},
+        ${applicationId('not-confirmed')}, ${applicationId('passed')})
+      order by p.status`;
+    expect(completed.map((row) => row.status)).toEqual([
+      'NOT_CONFIRMED',
+      'PASSED',
+      'RESULT_RETURNED',
+    ]);
+  });
+});
+
+describe('polygraph demo places on a second run', () => {
+  it.each([
+    ['differs only in letter case', 'ДЕМО-МІСЦЕ 1'],
+    ['was renamed', 'Інше місце'],
+  ])('finishes when a demo place %s', async (_, name) => {
+    await db.admin`update app.polygraph_location set name = ${name}
+      where address = ${DEMO_PLACES[0]!.address}`;
+    await expect(seedDemoPolygraph(db.source, storage)).resolves.toEqual({
+      pending: [],
+    });
+    const [places] = await db.admin<{ n: number }[]>`
+      select count(*)::int as n from app.polygraph_location`;
+    expect(places!.n).toBe(2);
   });
 });
 
