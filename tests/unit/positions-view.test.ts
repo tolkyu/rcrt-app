@@ -524,6 +524,45 @@ describe('stale writes re-read the row [ADR-013, wireframe §4]', () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
+  it('keeps the focus on the toggle when the browser blurs it while the write leaves it disabled', async () => {
+    const row = position({ name: 'Афілейт', isActive: false });
+    let release!: (value: Position) => void;
+    answer(
+      [row],
+      () => new Promise<Position>((resolve) => (release = resolve)),
+    );
+    mount([row], both, '?inactive=1');
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([
+      new DOMRect(),
+    ] as unknown as DOMRectList);
+    const real = HTMLElement.prototype.focus;
+    vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      real.call(this);
+      if (!this.matches(':disabled')) return;
+      queueMicrotask(() => {
+        const elsewhere = document.body.appendChild(
+          document.createElement('input'),
+        );
+        real.call(elsewhere);
+        elsewhere.remove();
+      });
+    });
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: fill(t.reactivateLabel, { name: 'Афілейт' }),
+      }),
+    );
+    const toggle = await screen.findByRole('button', {
+      name: fill(t.deactivateLabel, { name: 'Афілейт' }),
+    });
+    await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(true));
+    release({ ...row, isActive: true, version: 2 });
+    await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false));
+    await waitFor(() => expect(document.activeElement).toBe(toggle));
+  });
+
   it('reactivate: a stale answer for a row that is already active says so', async () => {
     const stored = { ...active, isActive: false };
     answer([{ ...stored, isActive: true, version: 2 }], rejectStale);

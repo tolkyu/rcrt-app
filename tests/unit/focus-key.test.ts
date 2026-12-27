@@ -49,6 +49,19 @@ describe('focusByKey [wireframe §5 focus restore]', () => {
     expect(frames).toHaveLength(0);
   });
 
+  it('keeps trying while the focused target is disabled, so a browser blur cannot lose the focus', () => {
+    const button = mark('toggle:4') as HTMLButtonElement;
+    button.focus();
+    button.disabled = true;
+    focusByKey('toggle:4');
+    expect(frames).toHaveLength(1);
+    button.blur();
+    button.disabled = false;
+    nextFrame();
+    expect(document.activeElement).toBe(button);
+    expect(frames).toHaveLength(0);
+  });
+
   it('retries until a target that renders later appears', () => {
     focusByKey('name:3');
     expect(frames).toHaveLength(1);
