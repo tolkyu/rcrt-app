@@ -4,9 +4,9 @@ import { polygraphReadSchema } from '../../lib/schemas/polygraph-read';
 import messages from '../../messages/uk.json' with { type: 'json' };
 import { checkAccessibility } from '../support/accessibility';
 import { sessionFile } from '../support/e2e-session';
-import { withOwner } from '../support/vacancy-request-db';
 import { freezeGalleryClock } from './support/vacancy-gallery';
 import {
+  addPolygraphAttempt,
   advance,
   candidateName,
   capture,
@@ -36,12 +36,7 @@ async function seedUnassigned(info: TestInfo) {
   seeded = await seedApplication(OWNER, name);
   await advance(OWNER, seeded.applicationId, 'SUBMITTED_TO_TL');
   await placeLate(seeded.applicationId, 'POLYGRAPH');
-  await withOwner(
-    (sql) => sql`
-      insert into app.polygraph (application_id, attempt_no, status, created_at, updated_at)
-      values (${seeded!.applicationId}, 1, 'UNASSIGNED',
-        '2026-11-16T09:00:00.000Z', '2026-11-16T09:00:00.000Z')`,
-  );
+  await addPolygraphAttempt(seeded.applicationId);
   return name;
 }
 

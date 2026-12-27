@@ -1,3 +1,4 @@
+import { transitionFor } from '../server/domain/pipeline/transitions';
 import type { BLOCK_TEXT } from './application-actions';
 import type { PipelineKind } from './application-pipeline';
 import { ACTIVE_APPLICATION_STAGES, isHrStage } from './candidate-options';
@@ -180,6 +181,7 @@ export type DropReason =
   | 'teamLead'
   | 'tlNotAccepted'
   | 'notHeld'
+  | 'offerNeedsReview'
   | keyof typeof BLOCK_TEXT;
 
 export type DropVerdict =
@@ -214,6 +216,9 @@ function blockedReason(
   return blocked.reason;
 }
 
+const reviewTarget = ({ stage }: BoardCard) =>
+  transitionFor('POLYGRAPH_CONFIRM', stage)?.to;
+
 export function dropVerdict(
   card: BoardCard,
   target: BoardStage,
@@ -224,6 +229,8 @@ export function dropVerdict(
   if (isDecisionCard(card)) return { allowed: false, reason: 'teamLead' };
   const from = BOARD_STAGES.indexOf(card.stage);
   const to = BOARD_STAGES.indexOf(target);
+  if (target === reviewTarget(card))
+    return { allowed: false, reason: 'offerNeedsReview' };
   if (!BOARD_BUILT_STAGES.some((stage) => stage === target))
     return { allowed: false, reason: 'builtLater' };
   if (Math.abs(from - to) !== 1)
@@ -407,8 +414,11 @@ export interface CardMenuPlan {
 }
 
 export function cardMenuPlan(card: BoardCard): CardMenuPlan {
-  const targets = BOARD_BUILT_STAGES.filter(
-    (stage) => stage !== card.stage,
+  const review = reviewTarget(card);
+  const targets = BOARD_STAGES.filter(
+    (stage) =>
+      stage !== card.stage &&
+      (stage === review || BOARD_BUILT_STAGES.some((built) => built === stage)),
   ).flatMap((stage): MenuTarget[] => {
     const verdict = dropVerdict(card, stage);
     if (verdict.allowed) return [{ stage, move: verdict.move }];
