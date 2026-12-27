@@ -1609,7 +1609,7 @@
           "name": { "type": "string" },
           "role": {
             "type": ["string", "null"],
-            "enum": ["RECRUITER", "TEAM_LEAD", "HR", null]
+            "enum": ["RECRUITER", "TEAM_LEAD", "HR", "HEAD_HR", null]
           },
           "organiser": { "type": "boolean" }
         },

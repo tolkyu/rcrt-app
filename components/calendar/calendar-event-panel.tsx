@@ -116,20 +116,14 @@ function CalendarEventDetails({
           </p>
         </div>
       </Section>
-      <Section
-        title={t(
-          event.kind === 'POLYGRAPH' ? 'panel.hr' : 'panel.participants',
-        )}
-      >
+      <Section title={t('panel.participants')}>
         <ul className="flex flex-col gap-2 text-sm">
           {event.participants.map((person) => (
             <li key={person.userId} className="flex items-center gap-2">
               <Avatar name={person.name} />
               <span className="text-foreground min-w-0 [overflow-wrap:anywhere]">
                 {person.name}
-                {event.kind !== 'POLYGRAPH' &&
-                  person.role &&
-                  ` · ${tCommon(`roles.${person.role}`)}`}
+                {person.role && ` · ${tCommon(`roles.${person.role}`)}`}
                 {person.organiser && ` (${t('panel.organiser')})`}
               </span>
             </li>

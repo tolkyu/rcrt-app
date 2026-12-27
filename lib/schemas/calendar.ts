@@ -34,7 +34,7 @@ export const calendarParticipantSchema = z
   .strictObject({
     userId: z.uuid(),
     name: z.string(),
-    role: z.enum(['RECRUITER', 'TEAM_LEAD', 'HR']).nullable(),
+    role: z.enum(['RECRUITER', 'TEAM_LEAD', 'HR', 'HEAD_HR']).nullable(),
     organiser: z.boolean(),
   })
   .meta({ id: 'CalendarParticipant' });

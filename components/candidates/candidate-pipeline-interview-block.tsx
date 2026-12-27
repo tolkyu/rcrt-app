@@ -72,7 +72,7 @@ function AddToCalendar({ interviewId }: { interviewId: string }) {
         variant="ghost"
         className="h-11"
         aria-busy={ics.busyId !== null || undefined}
-        onClick={() => void ics.download(interviewId)}
+        onClick={() => void ics.download(interviewId, 'interviews')}
       >
         <CalendarPlus aria-hidden="true" className="size-4" />
         {t('addToCalendar')}

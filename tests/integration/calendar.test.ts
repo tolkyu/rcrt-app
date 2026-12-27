@@ -103,7 +103,7 @@ function routes(args: Args, identity: Identity | null) {
       tags: ['Calendar'],
       params: polygraphParamsSchema,
       response: z.string(),
-      download: { mediaType: 'text/calendar', fileName: 'interview.ics' },
+      download: { mediaType: 'text/calendar', fileName: 'polygraph.ics' },
       errors: [404],
     },
     (ctx, { params }) => polygraphCalendarFile(ctx, params.polygraphId),
@@ -916,6 +916,39 @@ describe('polygraph sessions in the calendar [UI-04, D249, D253, VIS-01]', () =>
     });
   });
 
+  it('lists the active Head HR of the vertical as participants, each person once [D260]', async () => {
+    await fixture.run(async (args) => {
+      const w = await sessions(args);
+      const second = await addUser(args, 'HEAD_HR', w.verticalId);
+      await addUser(args, 'HEAD_HR', w.verticalId, { active: false });
+      await addUser(args, 'HEAD_HR', w.verticalId, { activated: false });
+      await args.ctx.db.insert(schema.userRole).values({
+        userId: w.hr.id,
+        role: 'HEAD_HR',
+        verticalId: w.verticalId,
+      });
+      const id = await w.session((await w.atPolygraph()).id);
+      const meeting = await w.meet((await w.atPolygraph()).id);
+      const { body } = await routes(args, w.admin.identity).list();
+      const people = (eventId: string) =>
+        body?.items
+          .find((item) => eventIdOf(item) === eventId)
+          ?.participants.map(({ userId, role }) => [userId, role]);
+      const [first, ...heads] = people(id)!;
+      expect(first).toEqual([w.hr.id, 'HR']);
+      expect(heads.sort()).toEqual(
+        [
+          [w.headHr.id, 'HEAD_HR'],
+          [second.id, 'HEAD_HR'],
+        ].sort(),
+      );
+      expect(people(meeting)?.map(([, role]) => role)).toEqual([
+        'RECRUITER',
+        'TEAM_LEAD',
+      ]);
+    });
+  });
+
   it('gives the session its field set and moves it with a new date', async () => {
     await fixture.run(async (args) => {
       const w = await sessions(args);
@@ -948,6 +981,12 @@ describe('polygraph sessions in the calendar [UI-04, D249, D253, VIS-01]', () =>
             role: 'HR',
             organiser: false,
           },
+          {
+            userId: w.headHr.id,
+            name: 'Користувач HEAD_HR',
+            role: 'HEAD_HR',
+            organiser: false,
+          },
         ],
       };
       expect((await route.list()).body?.items).toEqual([expected]);
@@ -967,6 +1006,9 @@ describe('polygraph sessions in the calendar [UI-04, D249, D253, VIS-01]', () =>
         'text/calendar; charset=utf-8',
       );
       expect(file.headers.get('cache-control')).toBe('private, no-store');
+      expect(file.headers.get('content-disposition')).toBe(
+        'attachment; filename="polygraph.ics"',
+      );
       const lines = file.text.replaceAll('\r\n ', '').split('\r\n');
       expect(lines).toEqual(
         expect.arrayContaining([

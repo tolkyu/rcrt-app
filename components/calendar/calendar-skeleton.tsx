@@ -1,7 +1,8 @@
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
-export const GRID_HEIGHT = 'h-[max(24rem,calc(100dvh-19rem))]';
+export const GRID_HEIGHT =
+  'h-[max(24rem,calc(100dvh-21.25rem))] md:h-[max(24rem,calc(100dvh-20.5rem))]';
 
 export function CalendarListSkeleton() {
   return (

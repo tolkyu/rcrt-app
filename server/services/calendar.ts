@@ -38,6 +38,10 @@ function scopesOf(ctx: RequestContext): CalendarScopes {
   };
 }
 
+const headHrSchema = z.array(
+  z.strictObject({ userId: z.uuid(), name: z.string() }),
+);
+
 const placeOf = (city: string | null, address: string | null) =>
   [city, address].filter(Boolean).join(', ') || null;
 
@@ -63,6 +67,9 @@ function participantsOf(row: CalendarRow): CalendarParticipant[] {
     row.kind === 'POLYGRAPH' ? 'HR' : 'TEAM_LEAD',
   );
   add(row.creatorId, row.creatorName, null);
+  if (row.headHr)
+    for (const head of headHrSchema.parse(JSON.parse(row.headHr)))
+      add(head.userId, head.name, 'HEAD_HR');
   return [...people.values()];
 }
 

@@ -705,15 +705,33 @@ describe('polygraph session [UI-04, D249, D253]', () => {
   });
 
   it('shows the place and the HR instead of Meet and participants', async () => {
-    show({ data: events(polygraphEvent()), search: open });
+    show({
+      data: events(
+        polygraphEvent({
+          participants: [
+            ...polygraphEvent().participants,
+            {
+              userId: IDS.recruiter,
+              name: 'Наталія Бондар',
+              role: 'HEAD_HR',
+              organiser: false,
+            },
+          ],
+        }),
+      ),
+      search: open,
+    });
     const panel = await screen.findByRole('dialog', { name: t.panel.title });
     expect(panel.textContent).toContain(t.panel.venue);
     expect(panel.textContent).toContain('Київ, вул. Хрещатик, 1');
-    expect(panel.textContent).toContain(t.panel.hr);
-    expect(panel.textContent).toContain('Ганна Савчук');
+    expect(panel.textContent).toContain(t.panel.participants);
+    expect(panel.textContent).toContain(
+      `Ганна Савчук · ${messages.common.roles.HR}`,
+    );
+    expect(panel.textContent).toContain(
+      `Наталія Бондар · ${messages.common.roles.HEAD_HR}`,
+    );
     expect(panel.textContent).not.toContain(t.panel.place);
-    expect(panel.textContent).not.toContain(t.panel.participants);
-    expect(panel.textContent).not.toContain(messages.common.roles.HR + ' ·');
     expect(
       within(panel).queryByRole('link', { name: t.panel.join }),
     ).toBeNull();
@@ -750,5 +768,33 @@ describe('polygraph session [UI-04, D249, D253]', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([t.panel.addToCalendar, t.panel.openCard]);
+  });
+});
+
+describe('calendar file name [D253]', () => {
+  it.each([
+    ['interview.ics', calendarEvent(), IDS.interview],
+    ['polygraph.ics', polygraphEvent(), IDS.head],
+  ])('saves %s', async (fileName, event, id) => {
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: vi.fn(() => 'blob:ics'),
+        revokeObjectURL: vi.fn(),
+      }),
+    );
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    fetchMock.mockImplementation(async () => new Response('BEGIN:VCALENDAR'));
+    show({ data: events(event), search: `?event=${id}` });
+    const panel = await screen.findByRole('dialog');
+    await userEvent.click(
+      within(panel).getByRole('button', { name: t.panel.addToCalendar }),
+    );
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe(
+      fileName,
+    );
   });
 });

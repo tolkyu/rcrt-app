@@ -1,4 +1,4 @@
-import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { CALENDAR_ROW_CAP } from '../../lib/calendar-options';
 import type { INTERVIEW_STATUSES } from '../../lib/interview-options';
 import { POLYGRAPH_DURATION_MINUTES } from '../../lib/polygraph-options';
@@ -16,6 +16,7 @@ import {
   vacancy,
   vertical,
 } from '../db/schema';
+import { headHrByVertical } from './polygraph-eligibility';
 import { latestSummary } from './tasks';
 
 type RowStatus = (typeof INTERVIEW_STATUSES)[number] | PolygraphStatus;
@@ -59,58 +60,19 @@ const inKyivDays = (column: AnyPgColumn, { from, to }: DayRange) =>
 const vacancyColumn = <T>(column: AnyPgColumn) =>
   sql<T>`(select ${column} from ${vacancy} where ${vacancy.id} = ${application.vacancyId})`;
 
-const userName = (id: AnyPgColumn) =>
+const userName = (id: SQLWrapper) =>
   sql<
     string | null
   >`(select ${appUser.fullName} from ${appUser} where ${appUser.id} = ${id})`;
 
-const sharedColumns = {
-  applicationId: application.id,
-  candidateId: application.candidateId,
-  candidateName: candidate.fullName,
-};
-
-const applicationColumns = {
-  vacancyId: application.vacancyId,
-  vacancyTitle: vacancyColumn<string>(vacancy.title),
-  workFormat: vacancyColumn<'REMOTE' | 'OFFICE' | 'HYBRID' | null>(
-    vacancy.workFormat,
-  ),
-  verticalId: application.verticalId,
-  verticalName: sql<string>`(select ${vertical.name} from ${vertical} where ${vertical.id} = ${application.verticalId})`,
-  maxStageReached: application.maxStageReached,
-};
-
-export function calendarRowsQuery(
-  db: DbExecutor,
-  scopes: CalendarScopes,
-  range: DayRange,
-) {
+function calendarPage(db: DbExecutor, scopes: CalendarScopes, range: DayRange) {
   const interviews = db
     .select({
       eventId: sql<string>`${interview.id}`.as('event_id'),
-      ...sharedColumns,
-      kind: sql<CalendarEventItem['kind']>`${interview.kind}`,
-      status: sql<RowStatus>`${interview.status}`,
-      startsAt: interview.scheduledAt,
-      durationMinutes: interview.durationMinutes,
-      meetUrl: interview.meetUrl,
-      city: sql<string | null>`null::text`,
-      address: sql<string | null>`null::text`,
-      ...applicationColumns,
-      ownerId: sql<string | null>`${application.ownerId}`,
-      ownerName: userName(application.ownerId),
-      interviewerId: sql<
-        string | null
-      >`case when ${interview.kind} = 'TL_INTERVIEW' then ${interview.interviewerId} end`,
-      interviewerName: userName(interview.interviewerId),
-      creatorId: sql<string | null>`${interview.createdBy}`,
-      creatorName: userName(interview.createdBy),
-      summary: scopes.summary
-        ? sql<
-            string | null
-          >`case when ${application.maxStageReached} >= ${sql.raw(String(SUMMARY_RANK))} then ${latestSummary} end`
-        : sql<string | null>`null::text`,
+      applicationId: interview.applicationId,
+      startsAt: sql<Date>`${interview.scheduledAt}`
+        .mapWith(interview.scheduledAt)
+        .as('starts_at'),
     })
     .from(interview)
     .innerJoin(application, eq(application.id, interview.applicationId))
@@ -121,22 +83,10 @@ export function calendarRowsQuery(
   const sessions = db
     .select({
       eventId: sql<string>`${polygraph.id}`.as('event_id'),
-      ...sharedColumns,
-      kind: sql<CalendarEventItem['kind']>`'POLYGRAPH'`,
-      status: sql<RowStatus>`${polygraph.status}`,
-      startsAt: sql<Date>`${polygraph.scheduledAt}`,
-      durationMinutes: sql<number>`${sql.raw(String(POLYGRAPH_DURATION_MINUTES))}`,
-      meetUrl: sql<string | null>`null::text`,
-      city: polygraph.city,
-      address: polygraph.address,
-      ...applicationColumns,
-      ownerId: sql<string | null>`null::uuid`,
-      ownerName: sql<string | null>`null::text`,
-      interviewerId: sql<string | null>`${polygraph.hrUserId}`,
-      interviewerName: userName(polygraph.hrUserId),
-      creatorId: sql<string | null>`null::uuid`,
-      creatorName: sql<string | null>`null::text`,
-      summary: sql<string | null>`null::text`,
+      applicationId: polygraph.applicationId,
+      startsAt: sql<Date>`${polygraph.scheduledAt}`
+        .mapWith(polygraph.scheduledAt)
+        .as('starts_at'),
     })
     .from(polygraph)
     .innerJoin(application, eq(application.id, polygraph.applicationId))
@@ -145,8 +95,73 @@ export function calendarRowsQuery(
       and(visiblePolygraph(scopes), inKyivDays(polygraph.scheduledAt, range)),
     );
   return unionAll(interviews, sessions)
-    .orderBy(sql`"scheduled_at"`, sql`"event_id"`)
-    .limit(CALENDAR_ROW_CAP + 1);
+    .orderBy(sql`"starts_at"`, sql`"event_id"`)
+    .limit(CALENDAR_ROW_CAP + 1)
+    .as('page');
+}
+
+export function calendarRowsQuery(
+  db: DbExecutor,
+  scopes: CalendarScopes,
+  range: DayRange,
+) {
+  const page = calendarPage(db, scopes, range);
+  const headHr = headHrByVertical(db);
+  return db
+    .select({
+      eventId: page.eventId,
+      applicationId: application.id,
+      candidateId: application.candidateId,
+      candidateName: candidate.fullName,
+      kind: sql<
+        CalendarEventItem['kind']
+      >`coalesce(${interview.kind}, 'POLYGRAPH')`,
+      status: sql<RowStatus>`coalesce(${interview.status}, ${polygraph.status})`,
+      startsAt: page.startsAt,
+      durationMinutes: sql<number>`coalesce(${interview.durationMinutes}, ${sql.raw(String(POLYGRAPH_DURATION_MINUTES))})`,
+      meetUrl: interview.meetUrl,
+      city: polygraph.city,
+      address: polygraph.address,
+      vacancyId: application.vacancyId,
+      vacancyTitle: vacancyColumn<string>(vacancy.title),
+      workFormat: vacancyColumn<'REMOTE' | 'OFFICE' | 'HYBRID' | null>(
+        vacancy.workFormat,
+      ),
+      verticalId: application.verticalId,
+      verticalName: sql<string>`(select ${vertical.name} from ${vertical} where ${vertical.id} = ${application.verticalId})`,
+      maxStageReached: application.maxStageReached,
+      ownerId: sql<
+        string | null
+      >`case when ${interview.id} is not null then ${application.ownerId} end`,
+      ownerName: userName(application.ownerId),
+      interviewerId: sql<
+        string | null
+      >`case when ${interview.kind} = 'TL_INTERVIEW' then ${interview.interviewerId} else ${polygraph.hrUserId} end`,
+      interviewerName: userName(
+        sql`coalesce(${interview.interviewerId}, ${polygraph.hrUserId})`,
+      ),
+      creatorId: interview.createdBy,
+      creatorName: userName(interview.createdBy),
+      headHr: headHr.people,
+      summary: scopes.summary
+        ? sql<
+            string | null
+          >`case when ${interview.id} is not null and ${application.maxStageReached} >= ${sql.raw(String(SUMMARY_RANK))} then ${latestSummary} end`
+        : sql<string | null>`null::text`,
+    })
+    .from(page)
+    .innerJoin(application, eq(application.id, page.applicationId))
+    .innerJoin(candidate, eq(candidate.id, application.candidateId))
+    .leftJoin(interview, eq(interview.id, page.eventId))
+    .leftJoin(polygraph, eq(polygraph.id, page.eventId))
+    .leftJoin(
+      headHr,
+      and(
+        eq(headHr.verticalId, application.verticalId),
+        sql`${polygraph.id} is not null`,
+      ),
+    )
+    .orderBy(asc(page.startsAt), asc(page.eventId));
 }
 
 export type CalendarRow = Awaited<ReturnType<typeof calendarRowsQuery>>[number];
