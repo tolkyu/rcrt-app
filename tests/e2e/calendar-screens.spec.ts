@@ -49,13 +49,13 @@ const mock = (page: Page, status: number, body: object) =>
     route.fulfill({ status, json: body }),
   );
 
-async function events(page: Page) {
+async function events(page: Page, source: Calendar['items'] = ITEMS) {
   const response = await page.request.get('/api/v1/verticals');
   const { items } = (await response.json()) as {
     items: { id: string; name: string }[];
   };
   const vertical = items.find((item) => item.name === 'Гемблінг')!;
-  return ITEMS.map((item) => ({
+  return source.map((item) => ({
     ...item,
     vertical: { id: vertical.id, name: vertical.name },
   }));
@@ -231,6 +231,16 @@ for (const [role, email] of [
   });
 }
 
+const PEOPLE = [
+  ...polygraphEvent().participants,
+  {
+    userId: IDS.recruiter,
+    name: 'Наталія Бондар',
+    role: 'HEAD_HR' as const,
+    organiser: false,
+  },
+];
+
 const SESSIONS: Calendar['items'] = [
   polygraphEvent({
     polygraphId: IDS.second,
@@ -238,7 +248,7 @@ const SESSIONS: Calendar['items'] = [
     status: 'COMPLETED',
     startsAt: '2026-11-18T07:00:00.000Z',
   }),
-  polygraphEvent({ candidateName: NAME }),
+  polygraphEvent({ candidateName: NAME, participants: PEOPLE }),
   polygraphEvent({
     polygraphId: IDS.candidate,
     candidateName: 'Тарас Шевчук',
@@ -262,7 +272,8 @@ for (const [role, email] of [
     test(`captures the sessions for ${role} [UI-04, SHOT-01..03]`, async ({
       page,
     }, info) => {
-      await mock(page, 200, { items: SESSIONS, truncated: false });
+      const items = await events(page, SESSIONS);
+      await mock(page, 200, { items, truncated: false });
       const capture = (state: string, prepare: () => Promise<void>) =>
         shot(page, info, role, `polygraph-${state}`, prepare, '409');
       await capture('list', () => openList(page));
@@ -272,7 +283,7 @@ for (const [role, email] of [
         await openList(page, `${WEEK}&event=${IDS.head}`);
         await expect(
           page.getByRole('dialog', { name: t.panel.title }),
-        ).toContainText(t.panel.hr);
+        ).toContainText(messages.common.roles.HEAD_HR);
       });
     });
   });

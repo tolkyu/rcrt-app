@@ -466,21 +466,25 @@ test.describe('polygraph session', () => {
         returning id`,
     );
     await page.clock.install({ time: new Date(FIXED_CLOCK_ISO) });
-    await openHydrated(page, `${WEEK}&type=POLYGRAPH`);
+    await openHydrated(
+      page,
+      '/calendar?view=list&date=2026-11-18&type=POLYGRAPH',
+    );
     await expect(rowOf(page, item.name)).toContainText('11:00–12:00');
     await checkAccessibility(page, info);
     await openButton(page, item.name).click();
     const panel = panelOf(page);
     await expect(panel).toContainText(t.kindFull.POLYGRAPH);
     await expect(panel).toContainText('Київ, вул. Хрещатик, 1');
-    await expect(panel).toContainText(t.panel.hr);
+    await expect(panel).toContainText(messages.common.roles.HR);
+    await expect(panel).toContainText(messages.common.roles.HEAD_HR);
     await expect(panel.getByRole('link', { name: t.panel.join })).toHaveCount(
       0,
     );
     await checkAccessibility(page, info);
     const download = page.waitForEvent('download');
     await panel.getByRole('button', { name: t.panel.addToCalendar }).click();
-    expect((await download).suggestedFilename()).toBe('interview.ics');
+    expect((await download).suggestedFilename()).toBe('polygraph.ics');
     const other = await as('recruiter2.gambling@demo');
     const refused = await other.get(`/api/v1/polygraphs/${session!.id}/ics`);
     expect(refused.status()).toBe(404);
