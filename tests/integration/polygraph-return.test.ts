@@ -995,6 +995,37 @@ describe('polygraph read projection [POLY-05, HIST-02, D254, D258]', () => {
       ).rejects.toBeInstanceOf(NotFoundError);
   });
 
+  it('names the author of a saved conclusion only to restricted readers [POLY-05]', async () => {
+    await returned();
+    const author = async (actor: Actor) => {
+      const read = polygraphReadSchema.parse(
+        await getApplicationPolygraph(as(users[actor]), app.id),
+      );
+      return read.latest!.revisions![0]!;
+    };
+    for (const actor of ['admin', 'headHr', 'hr', 'hr2'] as const)
+      expect(await author(actor)).toMatchObject({
+        recordedByName: 'Учасник hr',
+        recordedByActive: true,
+      });
+    for (const actor of ['head', 'owner', 'sourcer', 'lead'] as const) {
+      const detail = await getApplication(as(users[actor]), app.id);
+      expect(JSON.stringify(detail)).not.toContain('recordedBy');
+      expect(
+        JSON.stringify(await getApplicationPolygraph(as(users[actor]), app.id)),
+      ).not.toContain('recordedBy');
+    }
+    await db.admin`update app.app_user set is_active = false, deactivated_at = now() where id = ${users.hr.id}`;
+    try {
+      expect(await author('headHr')).toMatchObject({
+        recordedByName: 'Учасник hr',
+        recordedByActive: false,
+      });
+    } finally {
+      await db.admin`update app.app_user set is_active = true, deactivated_at = null where id = ${users.hr.id}`;
+    }
+  });
+
   it('uses the protected permission on this row for mixed roles', async () => {
     await returned();
     const elsewhere = await multi(
