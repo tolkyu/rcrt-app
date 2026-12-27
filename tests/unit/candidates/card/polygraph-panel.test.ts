@@ -29,6 +29,27 @@ const neutral = {
 const read: PolygraphRead = { latest: neutral, actions: [] };
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status });
+const assigned: PolygraphRead = {
+  latest: { ...neutral, state: 'ASSIGNED', hrName: 'HR' },
+  actions: [],
+};
+const application = {
+  id,
+  candidateId: id,
+  vacancyId: id,
+  verticalId: id,
+  positionId: null,
+  stage: 'POLYGRAPH',
+  ownerId: actor,
+  sourcerId: actor,
+  sourceType: 'DIRECT',
+  version: 4,
+  stageEnteredAt: '2026-12-27T09:00:00.000Z',
+  createdAt: '2026-12-27T09:00:00.000Z',
+};
+const takeButton = () => screen.getAllByRole('button', { name: copy.take })[0]!;
+const readyToTake = () =>
+  waitFor(() => expect(takeButton().hasAttribute('disabled')).toBe(false));
 
 function mount(data: PolygraphRead = read) {
   const client = new QueryClient({
@@ -75,6 +96,7 @@ function mount(data: PolygraphRead = read) {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('candidate polygraph panel [POLY-01, POLY-02, D244, D258]', () => {
@@ -188,6 +210,89 @@ describe('candidate polygraph panel [POLY-01, POLY-02, D244, D258]', () => {
         String(path).endsWith('/assign'),
       ),
     ).toBe(false);
+  });
+
+  it('refreshes application caches after a conflicting TAKE and removes the stale action', async () => {
+    const view = mount({ latest: neutral, actions: ['TAKE'] });
+    await readyToTake();
+    const invalidate = vi.spyOn(view.client, 'invalidateQueries');
+    view.request.mockImplementation((path, init) =>
+      Promise.resolve(
+        init?.method === 'POST'
+          ? json({ code: 'STALE_STATE' }, 409)
+          : json(assigned),
+      ),
+    );
+    fireEvent.click(takeButton());
+    expect(await screen.findByRole('alert')).toHaveProperty(
+      'textContent',
+      copy.stale,
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: copy.take })).toBeNull(),
+    );
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: queryKeys.candidate(id),
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: queryKeys.vacancyApplicationsAll(id),
+    });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.tasksMe() });
+    expect(
+      view.request.mock.calls.some(([path, init]) =>
+        !init?.method || init.method === 'GET'
+          ? String(path).endsWith('/polygraph')
+          : false,
+      ),
+    ).toBe(true);
+  });
+
+  it('retries an uncertain network failure with the same assignment body and replay key', async () => {
+    const view = mount({ latest: neutral, actions: ['TAKE'] });
+    await readyToTake();
+    let writes = 0;
+    view.request.mockImplementation((_path, init) => {
+      if (init?.method !== 'POST')
+        return Promise.resolve(json({ latest: neutral, actions: ['TAKE'] }));
+      writes += 1;
+      return writes === 1
+        ? Promise.reject(new TypeError('Network request failed'))
+        : Promise.resolve(json(application));
+    });
+    fireEvent.click(takeButton());
+    expect(await screen.findByRole('alert')).toHaveProperty(
+      'textContent',
+      copy.failed,
+    );
+    await readyToTake();
+    fireEvent.click(takeButton());
+    await waitFor(() => expect(writes).toBe(2));
+    const posts = view.request.mock.calls.filter(
+      ([, init]) => init?.method === 'POST',
+    );
+    expect(posts[1]?.[1]?.body).toBe(posts[0]?.[1]?.body);
+    const firstHeaders = new Headers(posts[0]?.[1]?.headers);
+    const secondHeaders = new Headers(posts[1]?.[1]?.headers);
+    expect(firstHeaders.get('Idempotency-Key')).toBeTruthy();
+    expect(secondHeaders.get('Idempotency-Key')).toBe(
+      firstHeaders.get('Idempotency-Key'),
+    );
+  });
+
+  it('focuses the status after successful TAKE', async () => {
+    const view = mount({ latest: neutral, actions: ['TAKE'] });
+    await readyToTake();
+    view.request.mockImplementation((_path, init) =>
+      Promise.resolve(json(init?.method === 'POST' ? application : assigned)),
+    );
+    fireEvent.click(takeButton());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('status')),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: copy.take })).toBeNull(),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('scopes its cancellable background read under the candidate cache root', async () => {
