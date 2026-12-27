@@ -45,6 +45,8 @@ const row = (overrides: Partial<AttemptReadRow> = {}): AttemptReadRow => ({
       comment: 'PRIVATE-RESULT',
       fileId: randomUUID(),
       recordedBy: randomUUID(),
+      recordedByName: 'HR',
+      recordedByActive: true,
       recordedAt: PAST.toISOString(),
       returnedBy: randomUUID(),
       returnedAt: PAST.toISOString(),

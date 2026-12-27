@@ -3092,6 +3092,21 @@ const groups3 = [
         heading: 'Повідомлення для кандидата про поліграф',
       },
       {
+        file: '413-hr-candidate-polygraph-result-dialog',
+        dir: 'phase-3',
+        heading: 'Результат поліграфа: PDF, оцінка й коментар',
+      },
+      {
+        file: '414-head-hr-candidate-polygraph-review-dialog',
+        dir: 'phase-3',
+        heading: 'Перевірка результату керівником HR',
+      },
+      {
+        file: '415-head-hr-candidate-polygraph-attempts',
+        dir: 'phase-3',
+        heading: 'Нова спроба й попередні висновки',
+      },
+      {
         file: '412-recruiter-candidate-polygraph-cancelled',
         dir: 'phase-3',
         heading: 'Текст про скасування поліграфа після відмови',

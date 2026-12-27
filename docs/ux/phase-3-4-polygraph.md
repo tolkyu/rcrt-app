@@ -5,19 +5,19 @@
 
 ## 0. Common
 
-| Topic    | Rule                                                                                                 |
-| -------- | ---------------------------------------------------------------------------------------------------- |
-| Actions  | From the server. No right → no control, no request                                                   |
-| Privacy  | Result, comments, PDF and file name: hidden, not disabled. Never in toast, URL, board, calendar      |
-| Lazy     | Every new card part, dialog, queue and settings screen is its own chunk. Card 180.7 of 185 kB        |
-| Dialogs  | `applications/pipeline-form-dialog.tsx`: description = candidate name; bottom sheet below 768        |
-| Targets  | 44 px or more. No hover-only information                                                             |
-| Pending  | Button spinner at once. No optimistic update for polygraph writes                                    |
-| Success  | No toast. Focus goes to the block status                                                             |
-| Conflict | «Кандидатуру вже змінили. Ми оновили картку — перевірте її стадію.»; dialog closes, data reloads     |
-| Errors   | Dialog `error` slot; fields and uploaded file stay                                                   |
-| Look     | Tokens only, so dark theme follows. Stage accent = polygraph stage token; state is always also words |
-| Times    | Europe/Kyiv                                                                                          |
+| Topic    | Rule                                                                                                     |
+| -------- | -------------------------------------------------------------------------------------------------------- |
+| Actions  | From the server. No right → no control, no request                                                       |
+| Privacy  | Result, comments, PDF and file name: hidden, not disabled. Never in toast, URL, board, calendar          |
+| Lazy     | Every new card part, dialog, queue and settings screen is its own chunk. Card 180.7 of 185 kB            |
+| Dialogs  | `applications/pipeline-form-dialog.tsx`: description = candidate name; bottom sheet below 768            |
+| Targets  | 44 px or more. No hover-only information                                                                 |
+| Pending  | Button spinner at once. No optimistic update for polygraph writes                                        |
+| Success  | No toast, except «Відмову зафіксовано» of the reused close dialog (D261). Focus goes to the block status |
+| Conflict | «Кандидатуру вже змінили. Ми оновили картку — перевірте її стадію.»; dialog closes, data reloads         |
+| Errors   | Dialog `error` slot; fields and uploaded file stay                                                       |
+| Look     | Tokens only, so dark theme follows. Stage accent = polygraph stage token; state is always also words     |
+| Times    | Europe/Kyiv                                                                                              |
 
 ## 1. Card block
 
@@ -29,7 +29,7 @@ New `candidates/candidate-pipeline-polygraph.tsx`, lazy, mounted in `candidate-p
 │ 14.01.2027, 11:00 · Київ, вул. …                    │
 │ HR-менеджер: Ірина Коваль                           │
 │ Результат: Не пройдено          ← HR roles only     │
-│ Коментар: …                     ← HR roles only     │
+│ Коментар HR: …                  ← HR roles only     │
 │ [Відкрити висновок] · 14.01, 12:10 · Ірина Коваль   │
 │ [Підтвердити] [Повернути на виправлення]            │
 │ [Не підтверджено]                                   │
@@ -53,6 +53,7 @@ New `candidates/candidate-pipeline-polygraph.tsx`, lazy, mounted in `candidate-p
 
 | Item             | Spec                                                                                                                                                                                                                                                                                                                        |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Comment labels   | Result comment «Коментар HR:»; review and return comments «Коментар Head HR:» (D261)                                                                                                                                                                                                                                        |
 | Outcome hidden   | No «Результат» row, comment, file row or placeholder for other roles                                                                                                                                                                                                                                                        |
 | Later stages     | At «Офер», later and «Відмова» the block stays: status of the last attempt, files and history for HR roles                                                                                                                                                                                                                  |
 | Earlier attempts | `details` per attempt, closed by default: outcome, time, HR, comments, files                                                                                                                                                                                                                                                |

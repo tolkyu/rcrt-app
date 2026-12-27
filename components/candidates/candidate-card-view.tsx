@@ -60,7 +60,10 @@ import {
   CandidateActionHistory,
   type CandidateActionOpening,
 } from './candidate-action-opening';
-import { focusTargetAfterClose } from './candidate-card-action-focus';
+import {
+  focusTargetAfterClose,
+  focusTargetAfterSuccess,
+} from './candidate-card-action-focus';
 import { useArrivalInput } from './use-arrival-input';
 import { useCandidateCardAccess } from './use-candidate-card-access';
 import { PolygraphCancellationFallback } from './polygraph-cancellation-fallback';
@@ -498,11 +501,15 @@ function CandidateCardBody({
             }}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
-              const trigger = justClosed.current
-                ? null
-                : focusTargetAfterClose(root.current, closing.kind);
+              const target = justClosed.current
+                ? focusTargetAfterSuccess(root.current, closing.reasonCode)
+                : (focusTargetAfterClose(
+                    root.current,
+                    closing.kind,
+                    closing.reasonCode,
+                  ) ?? root.current?.querySelector('h1'));
               justClosed.current = false;
-              (trigger ?? root.current?.querySelector('h1'))?.focus();
+              target?.focus();
             }}
           />
         </LazyDialog>

@@ -1,5 +1,21 @@
 # PROGRESS
 
+## 2026-12-27 — U2 polygraph result and review [POLY-03, POLY-04, POLY-05, D183, D245, D254]
+
+- Card: HR enters the result (PDF, outcome, comment) with upload progress, cancel and retry, and corrects a returned one with or without a new file. Head HR and Admin confirm, refuse, return, order a retake and reject with «Поліграф не пройдено» in the existing close dialog. Earlier attempts and PDFs are listed for the roles the server projection allows.
+- Every control follows the server actions; ordinary readers get no outcome before the decision, no comment and no file row. The signed URL is requested on click and opens in a new tab.
+- The CV upload and the polygraph upload share `lib/signed-upload.ts`. No server change.
+- Validation: units of candidates, i18n, polygraph and authz (122 files, 4636 tests), ESLint, Prettier, `tsc --noEmit`. E2E `candidate-polygraph-result.spec.ts` and the build ran in QA, see below.
+- Review fixes: a stale upload refreshes the card; a failed or wrong replacement blocks save; a saved file shows date and author (`recordedByName`, restricted readers only; OpenAPI, Postman, ADR-028); a dialog closes when the read no longer grants its action; comment labels and the rejection toast follow D261.
+- Review validation: polygraph integration on a disposable PostgreSQL 17 (10 files, 391 tests); two cancellation assertions in `polygraph-routes.test.ts` of the earlier slice were repaired.
+- QA (production build, stack `hris-recruiting-u1`): build and all route limits passed; candidate card 184.57 kB of 185, board 178.10 kB of 180.
+- QA E2E: polygraph specs 17/17 mobile and 15 desktop plus the two new tests; card, close, pipeline, late-stage and board set 95 passed and 2 skipped on desktop, 92 passed and 5 skipped on mobile; polygraph settings 16/16; result, close and no-show rerun after the fix 36/36 (both viewports).
+- QA real storage: progress, cancel, offline and retry, renamed non-PDF, file over 15 MB, signed URL returns the same PDF, role reads and file URLs, confirm on on-hold and filled vacancy, return, replaced file, rejection, 320 and 390 px. Newman `Polygraph` folder: 78 requests, 436 assertions, 0 failed. OpenAPI and Postman regenerate without drift.
+- QA fix: after a rejection because of the polygraph the focus went to the candidate name; it now goes to the block status (design §0). Unit and E2E tests added.
+- Captures 413 (result dialog), 414 (confirm dialog), 415 (earlier attempt) on desktop and phone, light and dark; 407 desktop refreshed (new «Внести результат» button).
+- Gap: design §11 also lists captures of the uploading, uploaded, returned and retake states, and uses 414 and 415 for the home queue and calendar; renumber before those slices.
+- Gap: the label of the reserved rejection reason comes from `messages/uk.json`, not from the reason directory.
+
 ## 2026-12-27 — Polygraph T1: HR screen and «Мої задачі» [UI-01, D88, D91, D208, D252, D256]
 
 - HR and Head HR land on «Головна»; six polygraph task types; queue block with `GET /api/v1/polygraph/queue` (30 rows, keyset cursor). Vertical HR and Head HR grants only. No migration.
