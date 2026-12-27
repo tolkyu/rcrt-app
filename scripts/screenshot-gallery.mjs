@@ -2949,6 +2949,23 @@ const groups3 = [
     ],
   },
   {
+    screen: 'Картка кандидата: призначення HR на поліграф',
+    role: 'Керівник HR',
+    roles: ['Керівник HR'],
+    states: [
+      {
+        file: '405-head-hr-candidate-polygraph-assign-dialog',
+        dir: 'phase-3',
+        heading: 'Призначення HR-менеджера',
+      },
+      {
+        file: '405-head-hr-candidate-polygraph-reassign-dialog',
+        dir: 'phase-3',
+        heading: 'Перепризначення: поточного HR позначено',
+      },
+    ],
+  },
+  {
     screen: 'Картка кандидата: поліграф для HR',
     role: 'HR-менеджер',
     roles: ['HR-менеджер'],

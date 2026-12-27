@@ -5,6 +5,9 @@
 - Head HR and Admin open a lazy HR assignment/reassignment dialog from the candidate stage menu when the current projection grants `ASSIGN`. The scoped assignees API supplies the radio list; the current HR is checked.
 - Confirmation captures the application version, uses a stable retry key and the ordinary assignment API without `handover`. Authority loss and duplicate submissions are blocked. Empty, loading, retry and error states use Ukrainian copy; the shared responsive dialog provides keyboard and mobile controls.
 - Focused dialog and existing panel tests, scoped lint and generated Next.js TypeScript checks passed. Independent review, affected-screen E2E, captures and route-size measurement remain with the orchestrator before acceptance.
+- Isolated production-build QA passed: 11 session setups, four polygraph-card/assignment scenarios on desktop and the same four on mobile. Real Head HR assignment and reassignment preserve the current attempt, select the existing HR on reopen, block unchanged confirmation and omit `handover`; pending-review projection hides ordinary reassignment. Existing HR self-assignment and protected Recruiter projection remain green.
+- New captures 405 contain eight assignment/reassignment dialog PNGs (desktop/mobile, light/dark), with Ukrainian gallery entries in `screenshots/phase-3/index.html` and `screenshots/latest/index.html`. Axe passed; visual inspection found no clipping. The disabled unchanged selection has no explanatory reason (nonblocking review note).
+- Production build, scoped ESLint, `tsc --noEmit`, configured route-size checks and `git diff --check` passed. Candidate card: 183.08 kB gzip / 185 kB. The disposable local U1 stack was stopped with backup and the owned integration lock released. Full shared-screen suites and coverage reports were not rerun for this tests-only QA slice.
 
 ## 2026-12-27 — Polygraph U1 candidate card, first slice [POLY-01, POLY-02, D244, D246, D255, D258]
 
