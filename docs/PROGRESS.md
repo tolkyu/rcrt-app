@@ -4,7 +4,7 @@
 
 - Added explicit `includePlanning=true` on the polygraph GET: schedule prefill follows server `SCHEDULE` eligibility; the ready-message descriptor follows the row-scoped `polygraph.message` permission, future scheduled time and vacancy rules. Default GET and application card projections keep the B5 contract.
 - Internal location/reschedule metadata stays out of attempt/stepper DTOs; directions retain D258 filtering. Candidate version, schedule writes, inactive-place behavior and cancellation messages are unchanged.
-- Validation: 193 focused units, focused lint, route type generation and TypeScript passed; OpenAPI/Postman regenerated. Added integration coverage for legacy/opt-in responses, role/vertical isolation, exact start, no-show, stage, vacancy and catalog edits; shared DB execution and independent review remain coordinator gates.
+- Validation: 193 focused units, 57 integration tests (`polygraph-return`, `polygraph-routes`) on owned disposable PostgreSQL 17, focused lint, route type generation and TypeScript passed; OpenAPI/Postman regenerated. Integration covers legacy/opt-in responses, role/vertical isolation, exact start, no-show, stage, vacancy and catalog edits. Independent QA/security review remains a coordinator gate.
 
 ## 2026-12-26 — Polygraph B5 card and history [POLY-05, HIST-02, D258]
 
