@@ -270,11 +270,34 @@ describe('useDraftClose: cancel [ux §6.3, §6.4, D113]', () => {
     await userEvent.click(opener('cancel'));
     fireEvent.change(reasonField(), { target: { value: 'Дубль\u0000' } });
     await userEvent.click(confirmCancel());
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      d.close.error.invalid,
-    );
+    expect(screen.getByText(d.close.error.invalid)).toBeTruthy();
+    expect(reasonField().getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(reasonField());
     expect(requests()).toEqual([]);
     expect((reasonField() as HTMLTextAreaElement).value).toBe('Дубль\u0000');
+  });
+
+  it('puts a refused reason from the server on the field', async () => {
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          code: 'VALIDATION_FAILED',
+          errors: [{ path: 'body.reason', code: 'custom' }],
+        }),
+        { status: 400 },
+      ),
+    );
+    mount(draft());
+    await userEvent.click(opener('cancel'));
+    fireEvent.change(reasonField(), { target: { value: 'Дубль' } });
+    await userEvent.click(confirmCancel());
+    await waitFor(() =>
+      expect(reasonField().getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(d.close.error.invalid)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.activeElement).toBe(reasonField());
+    expect((reasonField() as HTMLTextAreaElement).value).toBe('Дубль');
   });
 
   it.each([

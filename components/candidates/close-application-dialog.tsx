@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormField } from '@/components/ui/form-field';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useReasonChars } from '@/components/ui/use-reason-chars';
 import { isSessionLoss } from '@/lib/api-client';
 import {
   classifyCloseFailure,
@@ -21,7 +22,7 @@ import {
   isUnfinishedPolygraph,
   POLYGRAPH_FAILED_REASON,
 } from '@/lib/polygraph-options';
-import { hasOnlyReasonChars } from '@/lib/reason-text';
+import { refusedTexts, takeRefused } from '@/lib/reason-refusals';
 import { queryKeys } from '@/lib/query-keys';
 import type { RejectionReasonOptions } from '@/lib/schemas/application';
 import { APPLICATION_CLOSE_COMMENT_MAX } from '@/lib/schemas/application';
@@ -74,6 +75,7 @@ export default function CloseApplicationDialog({
   const [failure, setFailure] = useState<CloseFailure | null>(null);
   const [reasonCode, setReasonCode] = useState(initialReason);
   const [comment, setComment] = useState('');
+  const [refused, setRefused] = useState<string | null>(null);
   const attempt = useRef<{ signature: string; key: string } | null>(null);
 
   const generation = useRef(0);
@@ -97,6 +99,11 @@ export default function CloseApplicationDialog({
       : []),
     ...(reasons.data?.items ?? []),
   ];
+  const [charsRef, chars] = useReasonChars(
+    comment,
+    refused,
+    afterPolygraph ? form('invalidChars') : undefined,
+  );
   const reason = offered.find((item) => item.code === reasonCode);
   const length = serverTextLength(comment);
   const tooLong = length > APPLICATION_CLOSE_COMMENT_MAX;
@@ -106,11 +113,9 @@ export default function CloseApplicationDialog({
       ? t('needReason')
       : commentRequired && !hasVisibleChar(comment)
         ? t('needComment')
-        : afterPolygraph && !hasOnlyReasonChars(comment)
-          ? form('invalidChars')
-          : tooLong
-            ? t('commentTooLong', { max: APPLICATION_CLOSE_COMMENT_MAX })
-            : null;
+        : tooLong
+          ? t('commentTooLong', { max: APPLICATION_CLOSE_COMMENT_MAX })
+          : null;
   const allowed = rejecting ? application.canReject : application.canWithdraw;
 
   const release = () => {
@@ -179,7 +184,8 @@ export default function CloseApplicationDialog({
         isSessionLoss(error)
       ) {
         retire(next);
-      } else setFailure(next);
+      } else if (!takeRefused(refusedTexts(error, body).comment, setRefused))
+        setFailure(next);
       release();
       return;
     }
@@ -232,14 +238,16 @@ export default function CloseApplicationDialog({
       error={
         failure ? t(`error.${failure}`) : !allowed ? t('error.stale') : null
       }
-      blockedReason={allowed ? blocker : null}
+      blockedReason={allowed && !chars.invalid ? blocker : null}
       confirmBlocked={
         !allowed ||
-        blocker !== null ||
+        (!chars.invalid && blocker !== null) ||
         failure === 'forbidden' ||
         failure === 'gone'
       }
-      onConfirm={submit}
+      onConfirm={() => {
+        if (!chars.focusIfInvalid()) submit();
+      }}
     >
       {rejecting &&
         (reasons.isError ? (
@@ -277,6 +285,7 @@ export default function CloseApplicationDialog({
         id={commentId}
         label={t('comment')}
         required={commentRequired}
+        error={chars.error}
         counter={{
           count: length,
           max: APPLICATION_CLOSE_COMMENT_MAX,
@@ -286,6 +295,7 @@ export default function CloseApplicationDialog({
         {(control) => (
           <Textarea
             {...control}
+            ref={charsRef}
             value={comment}
             readOnly={pending}
             aria-readonly={pending || undefined}

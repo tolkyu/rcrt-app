@@ -5,9 +5,11 @@ import { useId, useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormField } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
+import { useReasonChars } from '@/components/ui/use-reason-chars';
 import { kyivDayAfter, UNDO_DAYS } from '@/lib/pipeline-dates';
 import { DATE_ONLY } from '@/lib/format';
 import { reasonLength } from '@/lib/reason-length';
+import { takeRefused } from '@/lib/reason-refusals';
 import { APPLICATION_CLOSE_COMMENT_MAX } from '@/lib/schemas/application';
 import { toast } from '@/lib/toast';
 import { hasVisibleChar } from '@/lib/visible-text';
@@ -29,6 +31,8 @@ export default function UndoDialog({
   const format = useFormatter();
   const commentId = useId();
   const [comment, setComment] = useState('');
+  const [refused, setRefused] = useState<string | null>(null);
+  const [charsRef, chars] = useReasonChars(comment, refused);
   const { pending, failure, submit } = usePipelineAction({
     kind: 'undo',
     candidateId: candidate.id,
@@ -36,6 +40,7 @@ export default function UndoDialog({
     vacancyId: application.vacancy.id,
     capture,
     retire,
+    onRefused: (texts) => takeRefused(texts.comment, setRefused),
     onDone: (result) => {
       onDone();
       toast.success(t('undo.done'), {
@@ -69,9 +74,9 @@ export default function UndoDialog({
       confirmLabel={t('undo.confirm')}
       pending={pending}
       error={failure ? <PipelineError failure={failure} undo /> : null}
-      confirmBlocked={tooLong}
+      confirmBlocked={!chars.invalid && tooLong}
       blockedReason={
-        tooLong
+        !chars.invalid && tooLong
           ? t('decline.commentTooLong', { max: APPLICATION_CLOSE_COMMENT_MAX })
           : null
       }
@@ -79,16 +84,18 @@ export default function UndoDialog({
         if (!open) onClose();
       }}
       onCloseAutoFocus={onCloseAutoFocus}
-      onConfirm={() =>
+      onConfirm={() => {
+        if (chars.focusIfInvalid()) return;
         submit({
           expectedVersion: application.version,
           ...(hasVisibleChar(comment) ? { comment: comment.trim() } : {}),
-        })
-      }
+        });
+      }}
     >
       <FormField
         id={commentId}
         label={t('undo.comment')}
+        error={chars.error}
         counter={{
           count: length,
           max: APPLICATION_CLOSE_COMMENT_MAX,
@@ -98,6 +105,7 @@ export default function UndoDialog({
         {(control) => (
           <Textarea
             {...control}
+            ref={charsRef}
             value={comment}
             readOnly={pending}
             aria-readonly={pending || undefined}

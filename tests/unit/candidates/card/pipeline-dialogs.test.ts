@@ -731,3 +731,85 @@ describe('start screening across the clock change [PIPE-02]', () => {
     expect(confirmBlocked(copy.start.confirm)).toBe(true);
   });
 });
+
+describe('refused characters in reasons and comments [D113]', () => {
+  const cases = [
+    ['decline', copy.decline.comment, copy.decline.confirm, 'comment'],
+    ['undo', copy.undo.comment, copy.undo.confirm, 'comment'],
+    ['submit', copy.submit.notes, copy.submit.confirm, 'screeningNotes'],
+    ['submit', copy.submit.summary, copy.submit.confirm, 'tlSummary'],
+  ] as const;
+  const box = (label: string) =>
+    screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: new RegExp(label),
+    });
+  const prepare = async (kind: PipelineFormKind) => {
+    mount(kind, { stored: true });
+    if (kind === 'submit') {
+      type(copy.submit.notes, 'Нотатки');
+      type(copy.submit.summary, 'Підсумок');
+    }
+    if (kind === 'decline')
+      await waitFor(() =>
+        expect(screen.getByRole('combobox').textContent).toContain(
+          'Профіль не підійшов тімліду',
+        ),
+      );
+  };
+
+  it.each(cases)(
+    '%s: %s shows the field error and sends nothing',
+    async (kind, label, action) => {
+      serve(applicationReply);
+      await prepare(kind);
+      type(label, 'a\u200Bb');
+      fireEvent.click(button(action));
+      await waitFor(() =>
+        expect(box(label).getAttribute('aria-invalid')).toBe('true'),
+      );
+      expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+      expect(document.activeElement).toBe(box(label));
+      expect((box(label) as HTMLTextAreaElement).value).toBe('a\u200Bb');
+      expect(posts()).toEqual([]);
+    },
+  );
+
+  it.each(cases)(
+    '%s: a server refusal of %s lands on the field',
+    async (kind, label, action, path) => {
+      serve(() =>
+        Response.json(
+          {
+            code: 'VALIDATION_FAILED',
+            errors: [{ path: `body.${path}`, code: 'custom' }],
+          },
+          { status: 400 },
+        ),
+      );
+      await prepare(kind);
+      type(label, 'Текст');
+      fireEvent.click(button(action));
+      await waitFor(() =>
+        expect(box(label).getAttribute('aria-invalid')).toBe('true'),
+      );
+      expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+      expect(document.activeElement).toBe(box(label));
+      expect((box(label) as HTMLTextAreaElement).value).toBe('Текст');
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
+
+  it('move back keeps the typed comment and sends nothing', () => {
+    mount('moveBack', { overrides: { stage: 'SUBMITTED_TO_TL' } });
+    const field = screen.getByRole<HTMLTextAreaElement>('textbox');
+    fireEvent.change(field, { target: { value: 'a\u200Bb' } });
+    fireEvent.click(
+      screen
+        .getByRole('alertdialog')
+        .querySelectorAll<HTMLButtonElement>('button')[1]!,
+    );
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(field);
+    expect(posts()).toEqual([]);
+  });
+});

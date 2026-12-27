@@ -24,12 +24,15 @@ import {
 import { Button } from './button';
 import { FormField } from './form-field';
 import { Textarea } from './textarea';
+import { useReasonChars } from './use-reason-chars';
 
 export interface ConfirmReason {
   label: string;
   maxLength: number;
   hint?: string;
   countLength?: (value: string) => number;
+  refused?: string | null;
+  invalidMessage?: string;
 }
 
 export interface ConfirmDialogProps {
@@ -95,6 +98,11 @@ function ConfirmBody({
   const explanationId = useId();
   const errorId = useId();
   const [text, setText] = useState('');
+  const [charsRef, chars] = useReasonChars(
+    text,
+    reason?.refused,
+    reason?.invalidMessage,
+  );
   const length = (reason?.countLength ?? trimmedTextLength)(text);
   const tooLong = reason
     ? t('confirmReasonTooLong', { max: reason.maxLength })
@@ -144,6 +152,7 @@ function ConfirmBody({
             id={fieldId}
             label={reason.label}
             required
+            error={chars.error}
             hint={
               <span className="grid">
                 <span
@@ -175,6 +184,7 @@ function ConfirmBody({
             {(control) => (
               <Textarea
                 {...control}
+                ref={charsRef}
                 value={text}
                 readOnly={pending}
                 aria-readonly={pending || undefined}
@@ -239,8 +249,8 @@ function ConfirmBody({
                   : 'aria-disabled:bg-primary aria-disabled:text-primary-foreground'),
             )}
             onClick={() => {
-              if (!pending && blocker === null && !confirmBlocked)
-                onConfirm(text.trim());
+              if (pending || chars.focusIfInvalid()) return;
+              if (blocker === null && !confirmBlocked) onConfirm(text.trim());
             }}
           >
             {pending && (

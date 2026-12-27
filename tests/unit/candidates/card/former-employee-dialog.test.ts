@@ -519,3 +519,40 @@ it.each(['version', 'capability', 'former'])(
     expect(writes()).toEqual([]);
   },
 );
+
+describe('refused characters in the clear reason [D113]', () => {
+  const field = () =>
+    screen.getByRole('textbox', { name: new RegExp(copy.reason) });
+
+  it('sends nothing, then puts a server refusal on the field', async () => {
+    respond([
+      () =>
+        Response.json(
+          {
+            code: 'VALIDATION_FAILED',
+            errors: [{ path: 'body.reason', code: 'custom' }],
+          },
+          { status: 400 },
+        ),
+    ]);
+    mount('clear');
+    fireEvent.change(field(), { target: { value: 'a\u200Bb' } });
+    await press(copy.clear.confirm);
+    await waitFor(() =>
+      expect(field().getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(field());
+    expect((field() as HTMLTextAreaElement).value).toBe('a\u200Bb');
+    expect(writes()).toEqual([]);
+    fireEvent.change(field(), { target: { value: 'Дубль' } });
+    await press(copy.clear.confirm);
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    await waitFor(() =>
+      expect(field().getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(field());
+    expect((field() as HTMLTextAreaElement).value).toBe('Дубль');
+  });
+});

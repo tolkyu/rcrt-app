@@ -586,3 +586,77 @@ describe('typed text [RESCH-01]', () => {
     ).toBe(Infinity);
   });
 });
+
+describe('refused characters in feedback and comments [D113]', () => {
+  const cases = [
+    ['pass', copy.interview.feedback, copy.interview.pass, 'feedback'],
+    ['notPass', copy.interview.feedback, copy.interview.notPass, 'feedback'],
+    [
+      'requestTime',
+      copy.decline.comment,
+      copy.interview.requestTime,
+      'comment',
+    ],
+    [
+      'counterTime',
+      copy.decline.comment,
+      copy.interview.counterTime,
+      'comment',
+    ],
+  ] as const;
+  const prepare = async (kind: Kind) => {
+    await open(kind);
+    if (kind === 'requestTime' || kind === 'counterTime')
+      type(slot(1), '2027-01-14T11:00');
+    if (kind === 'notPass')
+      await waitFor(() =>
+        expect(screen.getByRole('combobox').textContent).toContain(
+          'Співбесіду з тімлідом не пройдено',
+        ),
+      );
+  };
+
+  it.each(cases)(
+    '%s shows the field error and sends nothing',
+    async (kind, label, action) => {
+      serve();
+      await prepare(kind);
+      type(label, 'Довгий текст\u200B з прихованим символом');
+      fireEvent.click(button(action));
+      await waitFor(() =>
+        expect(field(label).getAttribute('aria-invalid')).toBe('true'),
+      );
+      expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+      expect(document.activeElement).toBe(field(label));
+      expect(field(label).value).toBe(
+        'Довгий текст\u200B з прихованим символом',
+      );
+      expect(posts()).toEqual([]);
+    },
+  );
+
+  it.each(cases)(
+    '%s puts a server refusal on the field',
+    async (kind, label, action, path) => {
+      serve(() =>
+        Response.json(
+          {
+            code: 'VALIDATION_FAILED',
+            errors: [{ path: `body.${path}`, code: 'custom' }],
+          },
+          { status: 400 },
+        ),
+      );
+      await prepare(kind);
+      type(label, FEEDBACK);
+      fireEvent.click(button(action));
+      await waitFor(() =>
+        expect(field(label).getAttribute('aria-invalid')).toBe('true'),
+      );
+      expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+      expect(document.activeElement).toBe(field(label));
+      expect(field(label).value).toBe(FEEDBACK);
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
+});

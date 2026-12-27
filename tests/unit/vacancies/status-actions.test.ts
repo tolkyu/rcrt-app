@@ -536,10 +536,39 @@ describe('cancel [STORY-VAC-02-1, D130(4), D113]', () => {
     await userEvent.click(within(dialog).getByRole('textbox'));
     await userEvent.paste('Причина​');
     await userEvent.click(confirm(dialog));
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      messages.vacancies.draft.close.error.invalid,
-    );
+    expect(
+      within(dialog).getByText(messages.vacancies.draft.close.error.invalid),
+    ).toBeTruthy();
+    const field = within(dialog).getByRole('textbox');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(field);
     expect(api.calls).toHaveLength(0);
+  });
+
+  it('puts a refused reason from the server on the field and shows no banner', async () => {
+    stubApi({
+      [PUT]: () =>
+        new Response(
+          JSON.stringify({
+            code: 'VALIDATION_FAILED',
+            errors: [{ path: 'body.reason', code: 'custom' }],
+          }),
+          { status: 400 },
+        ),
+    });
+    mount(open());
+    const dialog = await openDialog();
+    await typeReason(dialog, 'Причина');
+    await userEvent.click(confirm(dialog));
+    const field = within(dialog).getByRole('textbox');
+    await waitFor(() =>
+      expect(field.getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(
+      within(dialog).getByText(messages.vacancies.draft.close.error.invalid),
+    ).toBeTruthy();
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(document.activeElement).toBe(field);
   });
 
   it('a stale version keeps the dialog and the reason, and the next confirm carries the version the refetch brought', async () => {

@@ -24,6 +24,7 @@ import {
   typeAt,
   uid,
 } from './comments-harness';
+import messages from '../../../../messages/uk.json' with { type: 'json' };
 
 setupComments();
 
@@ -533,5 +534,43 @@ describe('deleting a comment [STORY-CAND-04-5]', () => {
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(api.invalidated).toContainEqual(queryKeys.candidate(CANDIDATE));
+  });
+});
+
+describe('refused characters in an edited comment [D113]', () => {
+  it('shows the field error, sends nothing and then maps a server refusal', async () => {
+    serve([own(1)]);
+    api.onWrite = () =>
+      Promise.resolve(
+        Response.json(
+          {
+            code: 'VALIDATION_FAILED',
+            errors: [{ path: 'body.body', code: 'custom' }],
+          },
+          { status: 400 },
+        ),
+      );
+    mount();
+    await choose(1, copy.edit);
+    let input = await change(1, 'a\u200Bb');
+    input.blur();
+    save(1);
+    await waitFor(() =>
+      expect(input.getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(input);
+    expect((input as HTMLTextAreaElement).value).toBe('a\u200Bb');
+    expect(patches()).toEqual([]);
+    await change(1, 'Текст');
+    save(1);
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    input = await editor(1);
+    await waitFor(() =>
+      expect(input.getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
+    expect(document.activeElement).toBe(input);
+    expect((input as HTMLTextAreaElement).value).toBe('Текст');
   });
 });

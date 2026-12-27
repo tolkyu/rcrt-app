@@ -1,5 +1,12 @@
 # PROGRESS
 
+## 2026-12-28 — Refused characters in reasons and comments; position toggle focus [D113]
+
+- Every reason and comment dialog with a multiline schema now shows «Текст містить недопустимі символи. Приберіть їх.» on the field, keeps the text, focuses the field and sends nothing; the server field error (400, `custom`) lands on the same field. Cancel and draft cancel keep their own approved text.
+- Shared: `useReasonChars`, `refusedTexts`, `ConfirmDialog` reason. Polygraph dialogs, polygraph place and vacancy request already had the check.
+- `focusByKey` no longer accepts a disabled element as focused (possible cause of the mobile flake in `positions.spec.ts:187`; the CI failure itself has no trace to confirm it).
+- Gap: browser QA and `perf:size` are not run for this slice.
+
 ## 2026-12-27 — U2 polygraph result and review [POLY-03, POLY-04, POLY-05, D183, D245, D254]
 
 - Card: HR enters the result (PDF, outcome, comment) with upload progress, cancel and retry, and corrects a returned one with or without a new file. Head HR and Admin confirm, refuse, return, order a retake and reject with «Поліграф не пройдено» in the existing close dialog. Earlier attempts and PDFs are listed for the roles the server projection allows.

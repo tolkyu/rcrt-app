@@ -1,5 +1,6 @@
 'use client';
 
+import { refusedTexts, takeRefused } from '@/lib/reason-refusals';
 import { captureCandidateMutation } from './candidate-mutation-capture';
 import {
   useCandidateActionLifetime,
@@ -99,6 +100,7 @@ function FormerEmployeeForm({
   const queryClient = useQueryClient();
   const { mountedRef, busyRef, tryLock } = useSubmissionLock();
   const [leftOn, setLeftOn] = useState('');
+  const [refused, setRefused] = useState<string | null>(null);
   const [today] = useState(() => kyivDate(new Date()));
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<FormerEmployeeFailure | null>(null);
@@ -176,7 +178,11 @@ function FormerEmployeeForm({
           if (OUTDATED.includes(next) || next === 'mfaRequired') {
             retire(next);
             invalidate();
-          } else setFailure(next);
+          } else if (
+            change.method !== 'DELETE' ||
+            !takeRefused(refusedTexts(error, change.body).reason, setRefused)
+          )
+            setFailure(next);
           return;
         }
         card = stored;
@@ -226,6 +232,7 @@ function FormerEmployeeForm({
               label: t('reason'),
               maxLength: CANDIDATE_FLAG_REASON_MAX,
               countLength: serverTextLength,
+              refused,
             },
           }
         : {})}

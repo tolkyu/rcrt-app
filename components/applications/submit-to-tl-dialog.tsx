@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type Ref } from 'react';
+import { useReasonChars } from '@/components/ui/use-reason-chars';
 import { FormField } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -9,6 +10,7 @@ import {
   APPLICATION_TL_SUMMARY_MAX,
 } from '@/lib/schemas/application';
 import { reasonLength } from '@/lib/reason-length';
+import { takeRefused } from '@/lib/reason-refusals';
 import { toast } from '@/lib/toast';
 import { hasVisibleChar } from '@/lib/visible-text';
 import { isMeetUrl, MeetLinkField } from './meet-link-field';
@@ -25,6 +27,7 @@ function TextField({
   hint,
   pending,
   inputRef,
+  error,
   onChange,
 }: {
   id: string;
@@ -34,6 +37,7 @@ function TextField({
   hint: string;
   pending: boolean;
   inputRef?: Ref<HTMLTextAreaElement>;
+  error: string | undefined;
   onChange: (value: string) => void;
 }) {
   const length = reasonLength(value);
@@ -43,6 +47,7 @@ function TextField({
       label={label}
       required
       hint={hint}
+      error={error}
       counter={{ count: length, max, warnFrom: Math.ceil(max * 0.9) }}
     >
       {(control) => (
@@ -72,12 +77,16 @@ export default function SubmitToTeamLeadDialog({
   const tMeet = useTranslations('applications.pipeline.meet');
   const meetId = useId();
   const meetRef = useRef<HTMLInputElement>(null);
-  const notesRef = useRef<HTMLTextAreaElement>(null);
   const notesId = useId();
   const summaryId = useId();
   const [meetUrl, setMeetUrl] = useState('');
   const [notes, setNotes] = useState('');
   const [summary, setSummary] = useState('');
+  const [refusedNotes, setRefusedNotes] = useState<string | null>(null);
+  const [refusedSummary, setRefusedSummary] = useState<string | null>(null);
+  const [notesRef, notesChars] = useReasonChars(notes, refusedNotes);
+  const [summaryRef, summaryChars] = useReasonChars(summary, refusedSummary);
+  const charsInvalid = notesChars.invalid || summaryChars.invalid;
   const { pending, failure, submit } = usePipelineAction({
     kind: 'submit',
     candidateId: candidate.id,
@@ -85,6 +94,10 @@ export default function SubmitToTeamLeadDialog({
     vacancyId: application.vacancy.id,
     capture,
     retire,
+    onRefused: ({ screeningNotes, tlSummary }) => {
+      const first = takeRefused(screeningNotes, setRefusedNotes);
+      return takeRefused(tlSummary, setRefusedSummary) || first;
+    },
     onDone: () => {
       onDone();
       toast.success(t('done'), {
@@ -124,11 +137,13 @@ export default function SubmitToTeamLeadDialog({
           <PipelineError failure={failure} />
         ) : null
       }
-      confirmBlocked={blocker !== null}
-      blockedReason={blocker}
+      confirmBlocked={!charsInvalid && blocker !== null}
+      blockedReason={charsInvalid ? null : blocker}
       onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
       onConfirm={() => {
+        if (notesChars.focusIfInvalid() || summaryChars.focusIfInvalid())
+          return;
         if (blocker !== null) return;
         submit({
           expectedVersion: application.version,
@@ -163,6 +178,7 @@ export default function SubmitToTeamLeadDialog({
         hint={t('visibility')}
         pending={pending}
         inputRef={notesRef}
+        error={notesChars.error}
         onChange={setNotes}
       />
       <TextField
@@ -172,6 +188,8 @@ export default function SubmitToTeamLeadDialog({
         max={APPLICATION_TL_SUMMARY_MAX}
         hint={t('visibility')}
         pending={pending}
+        inputRef={summaryRef}
+        error={summaryChars.error}
         onChange={setSummary}
       />
     </PipelineFormDialog>

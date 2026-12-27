@@ -6,6 +6,7 @@ import { ApiError } from '@/lib/api-client';
 import { createAttemptKeys } from '@/lib/attempt-keys';
 import { COMMENT_ERRORS, PRIVATE_NOTE_BODY_MAX } from '@/lib/comment-options';
 import { textProblem } from '@/lib/comment-view';
+import { refusedTexts } from '@/lib/reason-refusals';
 import { normalizeReason } from '@/lib/reason-text';
 import {
   patchPrivateNote,
@@ -112,12 +113,20 @@ export function usePrivateNoteEditor(
         return;
       }
       if (stale && !sent.note) attempts.current.reset();
+      const chars =
+        refusedTexts(error, { body: sent.value }).body !== undefined;
       setDraft(
         (current) =>
           current && {
             ...current,
             problem:
-              stale && sent.note ? 'conflict' : limit ? 'limit' : 'failed',
+              stale && sent.note
+                ? 'conflict'
+                : limit
+                  ? 'limit'
+                  : chars
+                    ? 'chars'
+                    : 'failed',
           },
       );
     },

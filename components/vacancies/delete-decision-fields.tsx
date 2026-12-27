@@ -1,5 +1,7 @@
 'use client';
 
+import { useReasonChars } from '@/components/ui/use-reason-chars';
+import { hasOnlyReasonChars } from '@/lib/reason-text';
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 import { FormField } from '@/components/ui/form-field';
@@ -31,15 +33,54 @@ const rejectOf = (reasonCode: string, comment: string): DeleteChoice => ({
   comment,
 });
 
+function CommentField({
+  id,
+  value,
+  refused,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  refused: string | null;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  const t = useTranslations('vacancies.deleteDialog');
+  const [charsRef, chars] = useReasonChars(value, refused);
+  return (
+    <FormField
+      id={id}
+      label={t('commentLabel')}
+      required
+      hint={t('commentRequiredHint')}
+      error={chars.error}
+    >
+      {(control) => (
+        <Textarea
+          {...control}
+          ref={charsRef}
+          value={value}
+          maxLength={APPLICATION_CLOSE_COMMENT_MAX}
+          readOnly={disabled}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+    </FormField>
+  );
+}
+
 function ReasonFields({
   idPrefix,
   choice,
   reasons,
   label,
   disabled,
+  refused,
   onChange,
 }: {
   idPrefix: string;
+  refused: string | null;
   choice: Extract<DeleteChoice, { action: 'REJECT' }>;
   reasons: readonly Reason[];
   label: string;
@@ -65,25 +106,14 @@ function ReasonFields({
           />
         )}
       </FormField>
-      {selected?.requiresComment && (
-        <FormField
+      {(selected?.requiresComment || !hasOnlyReasonChars(choice.comment)) && (
+        <CommentField
           id={`${idPrefix}-comment`}
-          label={t('commentLabel')}
-          required
-          hint={t('commentRequiredHint')}
-        >
-          {(control) => (
-            <Textarea
-              {...control}
-              value={choice.comment}
-              maxLength={APPLICATION_CLOSE_COMMENT_MAX}
-              readOnly={disabled}
-              onChange={(event) =>
-                onChange(rejectOf(choice.reasonCode, event.target.value))
-              }
-            />
-          )}
-        </FormField>
+          value={choice.comment}
+          refused={refused}
+          disabled={disabled}
+          onChange={(comment) => onChange(rejectOf(choice.reasonCode, comment))}
+        />
       )}
     </div>
   );
@@ -93,11 +123,13 @@ function Overrides({
   preview,
   draft,
   disabled,
+  refused,
   onChange,
 }: {
   preview: VacancyDeletePreview;
   draft: DeleteDraft;
   disabled: boolean;
+  refused: string | null;
   onChange: (draft: DeleteDraft) => void;
 }) {
   const t = useTranslations('vacancies.deleteDialog');
@@ -173,30 +205,22 @@ function Overrides({
               />
             )}
             {choice.action === 'REJECT' &&
-              preview.rejectionReasons.find(
+              (preview.rejectionReasons.find(
                 ({ code }) => code === choice.reasonCode,
-              )?.requiresComment && (
-                <FormField
+              )?.requiresComment ||
+                !hasOnlyReasonChars(choice.comment)) && (
+                <CommentField
                   id={`${idPrefix}-comment`}
-                  label={t('commentLabel')}
-                  required
-                  hint={t('commentRequiredHint')}
-                >
-                  {(control) => (
-                    <Textarea
-                      {...control}
-                      value={choice.comment}
-                      maxLength={APPLICATION_CLOSE_COMMENT_MAX}
-                      readOnly={disabled}
-                      onChange={(event) =>
-                        setChoice(
-                          application.id,
-                          rejectOf(choice.reasonCode, event.target.value),
-                        )
-                      }
-                    />
-                  )}
-                </FormField>
+                  value={choice.comment}
+                  refused={refused}
+                  disabled={disabled}
+                  onChange={(comment) =>
+                    setChoice(
+                      application.id,
+                      rejectOf(choice.reasonCode, comment),
+                    )
+                  }
+                />
               )}
           </li>
         );
@@ -209,11 +233,13 @@ export function DeleteDecisionFields({
   preview,
   draft,
   disabled,
+  refused,
   onChange,
 }: {
   preview: VacancyDeletePreview;
   draft: DeleteDraft;
   disabled: boolean;
+  refused: string | null;
   onChange: (draft: DeleteDraft) => void;
 }) {
   const t = useTranslations('vacancies.deleteDialog');
@@ -314,6 +340,7 @@ export function DeleteDecisionFields({
               reasons={preview.rejectionReasons}
               label={t('reasonLabel')}
               disabled={disabled}
+              refused={refused}
               onChange={(shared) => onChange({ ...draft, shared })}
             />
           )}
@@ -333,6 +360,7 @@ export function DeleteDecisionFields({
               preview={preview}
               draft={draft}
               disabled={disabled}
+              refused={refused}
               onChange={onChange}
             />
           )}

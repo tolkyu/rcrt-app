@@ -11,8 +11,10 @@ import { useUndoReject } from '@/components/applications/use-undo-reject';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Select } from '@/components/ui/select';
+import { useReasonChars } from '@/components/ui/use-reason-chars';
 import type { ApplicationActionCode } from '@/lib/application-actions';
 import { rejectionReasonsQuery } from '@/lib/queries/rejection-reasons';
+import { takeRefused } from '@/lib/reason-refusals';
 import {
   interviewPassSchema,
   TL_INTERVIEW_REASON_CODES,
@@ -34,7 +36,9 @@ function useFeedback(applicationId: string, kind: 'pass' | 'notPass') {
   const t = useTranslations('applications.pipeline');
   const id = useId();
   const draft = useDraft(applicationId, kind);
-  const valid = feedbackRule.safeParse(draft.text).success;
+  const [refused, setRefused] = useState<string | null>(null);
+  const [charsRef, chars] = useReasonChars(draft.text, refused);
+  const valid = !chars.invalid && feedbackRule.safeParse(draft.text).success;
   const tooLong = draft.text.trim().length > FEEDBACK_MAX;
   const error = valid
     ? null
@@ -53,6 +57,8 @@ function useFeedback(applicationId: string, kind: 'pass' | 'notPass') {
         max={FEEDBACK_MAX}
         error={error}
         readOnly={readOnly}
+        charsError={chars.error}
+        inputRef={charsRef}
         onChange={draft.setText}
       />
     </div>
@@ -62,7 +68,11 @@ function useFeedback(applicationId: string, kind: 'pass' | 'notPass') {
     clear: draft.clear,
     field,
     valid,
-    blockedReason: valid || shown ? null : error,
+    invalid: chars.invalid,
+    focusIfInvalid: chars.focusIfInvalid,
+    takeRefusal: (texts: Partial<Record<string, string>>) =>
+      takeRefused(texts.feedback, setRefused),
+    blockedReason: valid || shown || chars.invalid ? null : error,
     blockedBy: shown ? `${id}-error` : undefined,
   };
 }
@@ -80,6 +90,7 @@ export function PassDialog(props: PipelineDialogProps) {
       toast.success(t('interview.passed'));
     },
     feedback.clear,
+    feedback.takeRefusal,
   );
   return (
     <PipelineFormDialog
@@ -91,17 +102,18 @@ export function PassDialog(props: PipelineDialogProps) {
       confirmLabel={t('interview.pass')}
       pending={pending}
       error={failure ? <PipelineError failure={failure} /> : null}
-      confirmBlocked={!feedback.valid}
+      confirmBlocked={!feedback.invalid && !feedback.valid}
       blockedReason={feedback.blockedReason}
       blockedBy={feedback.blockedBy}
       onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
-      onConfirm={() =>
+      onConfirm={() => {
+        if (feedback.focusIfInvalid()) return;
         submit({
           expectedVersion: application.version,
           feedback: feedback.value,
-        })
-      }
+        });
+      }}
     >
       {onBehalfOf(application, 'TL_INTERVIEW_PASS') && (
         <OnBehalfBanner name={application.teamLeadName} />
@@ -136,6 +148,7 @@ export function NotPassDialog(props: PipelineDialogProps) {
         version: result.version,
       });
     },
+    feedback.takeRefusal,
   );
   return (
     <PipelineFormDialog
@@ -146,13 +159,19 @@ export function NotPassDialog(props: PipelineDialogProps) {
       confirmLabel={t('interview.notPass')}
       pending={pending}
       error={failure ? <PipelineError failure={failure} /> : null}
-      confirmBlocked={!reason || !feedback.valid}
-      blockedReason={reason ? feedback.blockedReason : t('decline.needReason')}
+      confirmBlocked={!feedback.invalid && (!reason || !feedback.valid)}
+      blockedReason={
+        feedback.invalid
+          ? null
+          : reason
+            ? feedback.blockedReason
+            : t('decline.needReason')
+      }
       blockedBy={reason ? feedback.blockedBy : undefined}
       onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
       onConfirm={() => {
-        if (!reason || !reasonCode) return;
+        if (feedback.focusIfInvalid() || !reason || !reasonCode) return;
         submit({
           expectedVersion: application.version,
           reasonCode,
