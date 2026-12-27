@@ -200,7 +200,7 @@ export function presentPolygraphPlanning(
   app: PlanningApplication,
   row: AttemptReadRow,
   available: PolygraphRead['actions'],
-): Pick<PolygraphPlanningRead, 'schedule' | 'message'> {
+): Pick<PolygraphPlanningRead, 'schedule' | 'message' | 'cancellation'> {
   const schedule = available.includes('SCHEDULE')
     ? {
         locationId: row.locationId,
@@ -209,27 +209,32 @@ export function presentPolygraphPlanning(
         scheduledAt: row.scheduledAt,
       }
     : undefined;
-  const message =
+  const cancellation =
     app.stage === 'POLYGRAPH' &&
     !app.vacancyDeleted &&
-    app.vacancyStatus !== 'CANCELLED' &&
     row.status === 'SCHEDULED' &&
     row.scheduledAt &&
-    row.city &&
-    row.address &&
     new Date(row.scheduledAt).getTime() > ctx.clock.now().getTime() &&
     can(ctx.auth, 'polygraph.message', applicationRef(app))
+      ? { scheduledAt: row.scheduledAt }
+      : undefined;
+  const message =
+    cancellation && app.vacancyStatus !== 'CANCELLED' && row.city && row.address
       ? {
           kind: row.rescheduledAt
             ? ('RESCHEDULED' as const)
             : ('INVITATION' as const),
-          scheduledAt: row.scheduledAt,
+          scheduledAt: cancellation.scheduledAt,
           city: row.city,
           address: row.address,
           directions: row.directions,
         }
       : undefined;
-  return { ...(schedule ? { schedule } : {}), ...(message ? { message } : {}) };
+  return {
+    ...(schedule ? { schedule } : {}),
+    ...(message ? { message } : {}),
+    ...(cancellation ? { cancellation } : {}),
+  };
 }
 
 export async function readApplicationPolygraph(

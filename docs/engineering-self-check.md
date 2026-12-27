@@ -33,6 +33,7 @@ Run this list before you hand work to QA or review. Every item comes from a revi
 
 ## Tests
 
+- [ ] A changed API schema regenerates both files: `openapi/openapi.json` and `tests/postman/collection.json`. CI compares both after the unit tests (PR 155).
 - [ ] Every emitted audit action has a Ukrainian viewer label; include its action-scan/label test when checking affected files.
 - [ ] Every failure branch has a test: validation, 400 field errors, 403, 404, 409, 429, 5xx, network failure, key reuse.
 - [ ] Pure helpers (mapping, planning, parsing) have table unit tests.

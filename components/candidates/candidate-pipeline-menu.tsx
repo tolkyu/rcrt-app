@@ -8,6 +8,7 @@ export type PipelineMenuItem =
   | 'schedulePolygraph'
   | 'reschedulePolygraph'
   | 'assignPolygraph'
+  | 'noShowPolygraph'
   | 'onBehalfAccept'
   | 'onBehalfDecline'
   | 'moveBack'
@@ -40,6 +41,7 @@ export default function CandidatePipelineMenu({
     if (item === 'schedulePolygraph') return tPolygraph('schedule');
     if (item === 'reschedulePolygraph') return tPolygraph('changeTime');
     if (item === 'assignPolygraph') return tPolygraph('assign');
+    if (item === 'noShowPolygraph') return t('interview.noShowCandidate');
     if (item === 'reject' || item === 'withdraw') return tClose(item);
     if (
       item === 'changeScreening' ||

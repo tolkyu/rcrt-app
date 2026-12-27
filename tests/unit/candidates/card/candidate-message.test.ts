@@ -2,6 +2,7 @@ import { createTranslator } from 'use-intl/core';
 import { describe, expect, it } from 'vitest';
 import {
   candidateMessage,
+  polygraphMessage,
   type CandidateMessageInput,
 } from '@/lib/candidate-message';
 import messages from '../../../../messages/uk.json' with { type: 'json' };
@@ -78,5 +79,52 @@ describe('ready message for the candidate [D211]', () => {
     ['the time is not a date', { startsAt: 'later' }],
   ])('is absent when %s', (_name, change) => {
     expect(candidateMessage(t, { ...input, ...change }, NOW)).toBeNull();
+  });
+});
+
+describe('polygraph ready message [POLY-02, D244, D258]', () => {
+  const session = {
+    kind: 'INVITATION' as const,
+    scheduledAt: '2026-12-28T13:00:00.000Z',
+    city: 'Київ',
+    address: 'вул. Тестова, 1',
+    directions: null,
+  };
+  const END = '\nЯкщо час не підходить, напишіть мені.';
+  const PLACE = 'Місце: Київ, вул. Тестова, 1';
+
+  it.each([
+    [
+      'INVITATION',
+      null,
+      `Добрий день! Запрошуємо на поліграф ${AT}. ${PLACE}${END}`,
+    ],
+    [
+      'INVITATION',
+      'Вхід праворуч',
+      `Добрий день! Запрошуємо на поліграф ${AT}. ${PLACE}\nЯк знайти: Вхід праворуч${END}`,
+    ],
+    [
+      'RESCHEDULED',
+      null,
+      `Добрий день! Поліграф перенесено. Новий час: ${AT}. ${PLACE}${END}`,
+    ],
+    [
+      'RESCHEDULED',
+      "Ліфт {3}, 'ліве' крило",
+      `Добрий день! Поліграф перенесено. Новий час: ${AT}. ${PLACE}\nЯк знайти: Ліфт {3}, 'ліве' крило${END}`,
+    ],
+  ] as const)('%s with directions %s', (kind, directions, expected) => {
+    expect(polygraphMessage(t, { ...session, kind, directions }, NOW)).toBe(
+      expected,
+    );
+  });
+
+  it.each([
+    ['the start has passed', '2026-12-24T08:59:00.000Z'],
+    ['the session starts now', NOW.toISOString()],
+    ['the time is not a date', 'later'],
+  ])('is absent when %s', (_name, scheduledAt) => {
+    expect(polygraphMessage(t, { ...session, scheduledAt }, NOW)).toBeNull();
   });
 });
