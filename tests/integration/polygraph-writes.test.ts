@@ -925,7 +925,24 @@ describe('no new exposure outside the command [D242, HIST-02]', () => {
             };
           },
           () => listCalendar(ctx(), { from: '2027-01-01', to: '2027-01-31' }),
-          () => listMyTasks(ctx()),
+          async () => {
+            const tasks = await listMyTasks(ctx());
+            const own = tasks.items.filter(
+              (item) =>
+                item.applicationId === app.id &&
+                item.kind.startsWith('POLYGRAPH_'),
+            );
+            const waiting = changed
+              ? actor === 'hr' && 'POLYGRAPH_RESCHEDULE'
+              : actor === 'headHr' && 'POLYGRAPH_ASSIGN';
+            expect(own.map((item) => item.kind)).toEqual(
+              waiting ? [waiting] : [],
+            );
+            return {
+              items: tasks.items.filter((item) => !own.includes(item)),
+              total: tasks.total - own.length,
+            };
+          },
         ];
         for (const read of reads)
           seen.push(

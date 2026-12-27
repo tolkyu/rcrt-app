@@ -83,8 +83,14 @@ interface PlanNode {
   'Node Type': string;
   'Index Name'?: string;
   'Relation Name'?: string;
+  'Actual Rows'?: number;
   Plans?: PlanNode[];
 }
+
+const relationsUnder = (node: PlanNode): (string | undefined)[] => [
+  node['Relation Name'],
+  ...(node.Plans ?? []).flatMap(relationsUnder),
+];
 
 interface Subject {
   readonly label: string;
@@ -202,7 +208,6 @@ describe('my tasks plan at PERF-01 volume [UI-01, PIPE-09, PERF-02]', () => {
           .map((node) => node['Relation Name']),
       ).toEqual([]);
       expect(ms).toBeLessThan(BUDGET_MS);
-      console.info(subject.label, 'tasks ms', ms);
       expect(nodes.map((node) => node['Index Name'])).toContain(
         'comment_mention_user_idx',
       );
@@ -228,7 +233,10 @@ describe('polygraph queue plan at PERF-01 volume [UI-01, D252, PERF-02]', () => 
           polygraphQueueSql(scopes, subject.userId, 31, undefined),
         ),
       );
-      console.info(subject.label, 'queue ms', ms);
+      const limit = nodes.find((node) => node['Node Type'] === 'Limit')!;
+      expect(limit['Actual Rows']).toBe(31);
+      expect(relationsUnder(limit)).not.toContain('app_user');
+      expect(nodes.map((node) => node['Relation Name'])).toContain('app_user');
       expect(
         nodes
           .filter(
