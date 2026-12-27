@@ -53,7 +53,6 @@ export default function CandidatePolygraph({
   const closed = access.state.kind === 'unavailable';
   const query = useQuery({
     ...candidatePolygraphPlanningQuery(candidateId, applicationId),
-    // The stage panel owns mount refreshes, so its lazy block shares the same read.
     refetchOnMount: false,
     enabled: access.enabled,
     subscribed: !closed,
