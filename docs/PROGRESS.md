@@ -5,7 +5,12 @@
 - `GET /calendar` adds polygraph sessions in the same statement (`UNION ALL`); the server scope is the interview scope. New `GET /polygraphs/{polygraphId}/ics`. No migration: `polygraph_scheduled_idx` serves the range.
 - Review round: participants are the HR and the active Head HR of the vertical (D260); the list statement limits a narrow union before it reads the columns; the session file is `polygraph.ics`.
 - Checked: unit tests, calendar and calendar-plan integration tests on PostgreSQL 17, tsc, eslint, prettier.
-- Gaps: production build, route sizes, E2E, captures 409 (the gallery script lists them and fails until they exist), new 313 captures for the subtitle and Newman are not run.
+- QA: production build passed; `/calendar` 164.69 kB of 180 (first load 144 kB).
+- QA: `calendar.spec` 26 passed, 6 skipped by viewport; `calendar-screens` and `shell-navigation` 32 passed; `candidates-interview-dialogs` 16 passed (desktop and mobile). Newman folder Calendar: 11 requests, 63 assertions, 0 failed.
+- QA: browser checks passed for D260 participants, the recruiter filter, neutral muted states, a Crypto-only HR (no rows, `.ics` 404) and the file name `polygraph.ics`.
+- QA fixes: the server skeleton toolbar takes the real toolbar height; the phone week and day grids end above the bottom bar; at 320 px the view switch stays in the header row; the hour column no longer scrolls away on a phone week (older defect). Skeleton and content positions match at 1440, 1024, 768, 390, 360 and 320 px.
+- QA: captures 409 (32) and 313 (132) regenerated and looked at.
+- Gaps: at 1440x900 the page still scrolls 38 px (bottom padding, same as before); at 320x700 and at 1024x768 with a wrapped toolbar the grid minimum or offset goes below the fold (older behaviour).
 - A browser tab loaded before this change rejects a period that holds a session until it is reloaded.
 
 ## 2026-12-27 — Polygraph U3: board and close texts [POLY-05, HIST-02, PIPE-06, D242, D258]
