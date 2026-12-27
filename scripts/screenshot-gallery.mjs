@@ -3835,6 +3835,24 @@ const groups3 = [
       variants,
     })),
   })),
+  ...[
+    ['hr', 'HR'],
+    ['recruiter', 'Рекрутер'],
+  ].map(([role, title]) => ({
+    screen: 'Календар: поліграф',
+    role: title,
+    roles: [title],
+    states: [
+      ['list', 'Список із поліграфами: запланований, завершений, неявка'],
+      ['week', 'Тиждень із поліграфом'],
+      ['day', 'День із поліграфом'],
+      ['panel', 'Деталі поліграфа: місце, HR-менеджер і керівник HR'],
+    ].map(([state, heading]) => ({
+      file: `409-${role}-calendar-polygraph-${state}`,
+      dir: 'phase-3',
+      heading,
+    })),
+  })),
 ];
 
 const listed = {

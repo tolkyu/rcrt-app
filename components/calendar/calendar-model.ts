@@ -1,5 +1,8 @@
-import { CALENDAR_DATE_MAX, CALENDAR_DATE_MIN } from '@/lib/calendar-options';
-import { INTERVIEW_KINDS } from '@/lib/interview-options';
+import {
+  CALENDAR_DATE_MAX,
+  CALENDAR_DATE_MIN,
+  CALENDAR_KINDS,
+} from '@/lib/calendar-options';
 import { kyivDate } from '@/lib/kyiv-date';
 import type { CalendarEventItem } from '@/lib/schemas/calendar';
 
@@ -59,7 +62,7 @@ export function parseCalendarUrl(get: (name: string) => string | null) {
     view: CALENDAR_VIEWS.find((name) => name === view),
     weekends: get('weekends') === '1' ? '1' : undefined,
     date: validDay(get('date')),
-    type: INTERVIEW_KINDS.find((kind) => kind === type),
+    type: CALENDAR_KINDS.find((kind) => kind === type),
     vertical: validId(get('vertical')),
     participant: validId(get('participant')),
     event: validId(get('event')),
@@ -202,6 +205,9 @@ export function eventState(
 
 export const isMuted = (state: EventState | null) =>
   state !== null && state !== 'pending';
+
+export const eventIdOf = (event: CalendarEventItem) =>
+  event.kind === 'POLYGRAPH' ? event.polygraphId : event.interviewId;
 
 export const candidateHref = (
   event: Pick<CalendarEventItem, 'candidateId' | 'applicationId'>,

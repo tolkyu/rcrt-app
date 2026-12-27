@@ -79276,7 +79276,7 @@
                 "exec": [
                   "pm.test('status 200', () => pm.response.to.have.status(200));",
                   "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
-                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"interviewId\":{\"type\":\"string\",\"format\":\"uuid\"},\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"candidateId\":{\"type\":\"string\",\"format\":\"uuid\"},\"candidateName\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\",\"enum\":[\"SCREENING\",\"TL_INTERVIEW\"]},\"status\":{\"type\":\"string\",\"enum\":[\"SCHEDULED\",\"RESCHEDULE_PENDING\",\"COMPLETED\",\"NO_SHOW_CANDIDATE\",\"NO_SHOW_TL\"]},\"reschedulePending\":{\"type\":\"boolean\"},\"startsAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"durationMinutes\":{\"type\":\"integer\"},\"meetUrl\":{\"type\":[\"string\",\"null\"]},\"vacancy\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"title\":{\"type\":\"string\"},\"workFormat\":{\"type\":[\"string\",\"null\"],\"enum\":[\"REMOTE\",\"OFFICE\",\"HYBRID\",null]}},\"required\":[\"id\",\"title\",\"workFormat\"],\"additionalProperties\":false},\"vertical\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"],\"additionalProperties\":false},\"participants\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"userId\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"},\"role\":{\"type\":[\"string\",\"null\"],\"enum\":[\"RECRUITER\",\"TEAM_LEAD\",null]},\"organiser\":{\"type\":\"boolean\"}},\"required\":[\"userId\",\"name\",\"role\",\"organiser\"],\"additionalProperties\":false}},\"recruiterSummary\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"interviewId\",\"applicationId\",\"candidateId\",\"candidateName\",\"kind\",\"status\",\"reschedulePending\",\"startsAt\",\"durationMinutes\",\"meetUrl\",\"vacancy\",\"vertical\",\"participants\",\"recruiterSummary\"],\"additionalProperties\":false},\"maxItems\":500},\"truncated\":{\"type\":\"boolean\"}},\"required\":[\"items\",\"truncated\"],\"additionalProperties\":false}));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"candidateId\":{\"type\":\"string\",\"format\":\"uuid\"},\"candidateName\":{\"type\":\"string\"},\"startsAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"durationMinutes\":{\"type\":\"integer\"},\"vacancy\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"title\":{\"type\":\"string\"},\"workFormat\":{\"type\":[\"string\",\"null\"],\"enum\":[\"REMOTE\",\"OFFICE\",\"HYBRID\",null]}},\"required\":[\"id\",\"title\",\"workFormat\"],\"additionalProperties\":false},\"vertical\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"],\"additionalProperties\":false},\"participants\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"userId\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"},\"role\":{\"type\":[\"string\",\"null\"],\"enum\":[\"RECRUITER\",\"TEAM_LEAD\",\"HR\",\"HEAD_HR\",null]},\"organiser\":{\"type\":\"boolean\"}},\"required\":[\"userId\",\"name\",\"role\",\"organiser\"],\"additionalProperties\":false}},\"interviewId\":{\"type\":\"string\",\"format\":\"uuid\"},\"kind\":{\"type\":\"string\",\"enum\":[\"SCREENING\",\"TL_INTERVIEW\"]},\"status\":{\"type\":\"string\",\"enum\":[\"SCHEDULED\",\"RESCHEDULE_PENDING\",\"COMPLETED\",\"NO_SHOW_CANDIDATE\",\"NO_SHOW_TL\"]},\"reschedulePending\":{\"type\":\"boolean\"},\"meetUrl\":{\"type\":[\"string\",\"null\"]},\"recruiterSummary\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"applicationId\",\"candidateId\",\"candidateName\",\"startsAt\",\"durationMinutes\",\"vacancy\",\"vertical\",\"participants\",\"interviewId\",\"kind\",\"status\",\"reschedulePending\",\"meetUrl\",\"recruiterSummary\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"candidateId\":{\"type\":\"string\",\"format\":\"uuid\"},\"candidateName\":{\"type\":\"string\"},\"startsAt\":{\"type\":\"string\",\"format\":\"date-time\"},\"durationMinutes\":{\"type\":\"integer\"},\"vacancy\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"title\":{\"type\":\"string\"},\"workFormat\":{\"type\":[\"string\",\"null\"],\"enum\":[\"REMOTE\",\"OFFICE\",\"HYBRID\",null]}},\"required\":[\"id\",\"title\",\"workFormat\"],\"additionalProperties\":false},\"vertical\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"],\"additionalProperties\":false},\"participants\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"userId\":{\"type\":\"string\",\"format\":\"uuid\"},\"name\":{\"type\":\"string\"},\"role\":{\"type\":[\"string\",\"null\"],\"enum\":[\"RECRUITER\",\"TEAM_LEAD\",\"HR\",\"HEAD_HR\",null]},\"organiser\":{\"type\":\"boolean\"}},\"required\":[\"userId\",\"name\",\"role\",\"organiser\"],\"additionalProperties\":false}},\"polygraphId\":{\"type\":\"string\",\"format\":\"uuid\"},\"kind\":{\"type\":\"string\",\"enum\":[\"POLYGRAPH\"]},\"status\":{\"type\":\"string\",\"enum\":[\"SCHEDULED\",\"NO_SHOW_CANDIDATE\",\"COMPLETED\"]},\"reschedulePending\":{\"type\":\"boolean\",\"enum\":[false]},\"meetUrl\":{\"type\":\"null\"},\"recruiterSummary\":{\"type\":\"null\"},\"place\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"applicationId\",\"candidateId\",\"candidateName\",\"startsAt\",\"durationMinutes\",\"vacancy\",\"vertical\",\"participants\",\"polygraphId\",\"kind\",\"status\",\"reschedulePending\",\"meetUrl\",\"recruiterSummary\",\"place\"],\"additionalProperties\":false}]},\"maxItems\":500},\"truncated\":{\"type\":\"boolean\"}},\"required\":[\"items\",\"truncated\"],\"additionalProperties\":false}));",
                   "const { items, truncated } = pm.response.json();",
                   "pm.test(",
                   "  'only interviews the Team Lead takes part in, with no contact fields',",
@@ -79687,6 +79687,165 @@
                 ]
               }
             },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem UNAUTHENTICATED\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:unauthenticated\",\"status\":401,\"code\":\"UNAUTHENTICATED\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "downloadPolygraphCalendar — unknown session",
+          "request": {
+            "name": "downloadPolygraphCalendar — unknown session",
+            "description": {},
+            "url": {
+              "path": ["polygraphs", ":polygraphId", "ics"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "00000000-0000-4000-8000-000000000000",
+                  "key": "polygraphId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "text/calendar" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_tl_vasyl}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "downloadPolygraphCalendar — Finance has no calendar file",
+          "request": {
+            "name": "downloadPolygraphCalendar — Finance has no calendar file",
+            "description": {},
+            "url": {
+              "path": ["polygraphs", ":polygraphId", "ics"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "00000000-0000-4000-8000-000000000000",
+                  "key": "polygraphId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "text/calendar" }],
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_finance}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Cache-Control: private, no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('private, no-store'));",
+                  "pm.test('body matches the OpenAPI schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\"},\"status\":{\"type\":\"integer\"},\"code\":{\"type\":\"string\"},\"requestId\":{\"type\":\"string\",\"format\":\"uuid\"},\"errors\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"path\",\"code\"]}},\"details\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}},\"required\":[\"type\",\"status\",\"code\",\"requestId\"]}));",
+                  "pm.test('application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test(\"problem NOT_FOUND\", () => pm.expect(pm.response.json()).to.include({\"type\":\"urn:hris:problem:not-found\",\"status\":404,\"code\":\"NOT_FOUND\"}));",
+                  "pm.test('problem carries no object data', () => pm.expect(Object.keys(pm.response.json()).sort()).to.deep.equal([\"code\",\"requestId\",\"status\",\"type\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "downloadPolygraphCalendar — no token",
+          "request": {
+            "name": "downloadPolygraphCalendar — no token",
+            "description": {},
+            "url": {
+              "path": ["polygraphs", ":polygraphId", "ics"],
+              "host": ["{{baseUrl}}"],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "00000000-0000-4000-8000-000000000000",
+                  "key": "polygraphId",
+                  "description": "(Required) "
+                },
+                {
+                  "description": { "content": "", "type": "text/plain" },
+                  "type": "any",
+                  "value": "{{origin}}",
+                  "key": "origin"
+                }
+              ]
+            },
+            "header": [{ "key": "Accept", "value": "text/calendar" }],
+            "method": "GET",
+            "auth": { "type": "noauth" }
+          },
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
             {
               "listen": "test",
               "script": {

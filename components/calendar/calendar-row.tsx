@@ -8,7 +8,7 @@ import type { CalendarEventItem } from '@/lib/schemas/calendar';
 import { cn } from '@/lib/utils';
 import { dayTitle, timeRange } from './calendar-format';
 import { KIND_STYLE } from './calendar-kind';
-import { endsAt, eventState, isMuted } from './calendar-model';
+import { endsAt, eventIdOf, eventState, isMuted } from './calendar-model';
 import { CalendarStateBadge } from './calendar-state-badge';
 
 export function CalendarRow({
@@ -32,7 +32,7 @@ export function CalendarRow({
   const kindPrefix = `${t(`kind.${event.kind}`)} · `;
   return (
     <li
-      data-calendar-event={event.interviewId}
+      data-calendar-event={eventIdOf(event)}
       data-muted={muted || undefined}
       className={cn(
         'border-border flex items-center rounded-lg border',

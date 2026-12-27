@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { StickyActionBar } from '@/components/ui/sticky-action-bar';
+import { cn } from '@/lib/utils';
 
 /**
  * Page title (`display-xl`, `heading-lg` on mobile) + one-line subtitle; actions on the right in the order
@@ -11,15 +12,17 @@ export function PageHeader({
   subtitle,
   actions,
   primary,
+  inlineActions = false,
 }: {
   title: string;
   subtitle?: string;
   actions?: ReactNode;
   primary?: ReactNode;
+  inlineActions?: boolean;
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4 md:mb-8">
-      <div className="min-w-0">
+      <div className={cn('min-w-0', inlineActions && 'flex-1')}>
         <h1 className="text-heading-lg text-foreground md:text-display-xl [overflow-wrap:anywhere]">
           {title}
         </h1>
