@@ -25,6 +25,7 @@ export interface PipelineActionOptions<K extends PipelineKind> {
   retire: (failure: PipelineFailure) => void;
   onDone: (application: ApplicationDto) => void;
   onCommitted?: (application: ApplicationDto) => void;
+  onWriteFailed?: (() => void) | undefined;
 }
 
 export function usePipelineAction<K extends PipelineKind>({
@@ -36,6 +37,7 @@ export function usePipelineAction<K extends PipelineKind>({
   retire,
   onDone,
   onCommitted,
+  onWriteFailed,
 }: PipelineActionOptions<K>) {
   const queryClient = useQueryClient();
   const { mountedRef, busyRef, tryLock } = useSubmissionLock();
@@ -78,6 +80,7 @@ export function usePipelineAction<K extends PipelineKind>({
       if (current()) await cancelCard();
       if (!current()) {
         attempt.current = null;
+        onWriteFailed?.();
         release();
         return;
       }
@@ -89,6 +92,7 @@ export function usePipelineAction<K extends PipelineKind>({
         current,
       );
     } catch (error) {
+      onWriteFailed?.();
       if (!current()) {
         attempt.current = null;
         release();
@@ -119,7 +123,10 @@ export function usePipelineAction<K extends PipelineKind>({
     if (!tryLock()) return;
     setPending(true);
     setFailure(null);
-    run(body).catch(release);
+    run(body).catch(() => {
+      onWriteFailed?.();
+      release();
+    });
   };
 
   return { pending, failure, submit };

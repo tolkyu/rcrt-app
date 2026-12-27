@@ -65,6 +65,12 @@ const AssignPolygraph = createAssignPolygraph();
 const createSchedulePolygraph = () =>
   lazy(() => import('./polygraph/schedule-polygraph-dialog'));
 const SchedulePolygraph = createSchedulePolygraph();
+const createNoShowPolygraph = () =>
+  lazy(() => import('./polygraph/no-show-polygraph-dialog'));
+const NoShowPolygraph = createNoShowPolygraph();
+const createPolygraphMessage = () =>
+  lazy(() => import('./polygraph/candidate-polygraph-message'));
+const PolygraphCancellationMessage = createPolygraphMessage();
 
 function LazyPart<T>({
   initial,
@@ -228,7 +234,9 @@ function PipelineActions({
   onAssignPolygraph,
   onSchedulePolygraph,
   reschedulePolygraph,
+  onPolygraphNoShow,
 }: {
+  onPolygraphNoShow?: (() => void) | undefined;
   onAssignPolygraph?: (() => void) | undefined;
   onSchedulePolygraph?: (() => void) | undefined;
   reschedulePolygraph?: boolean;
@@ -297,6 +305,7 @@ function PipelineActions({
     if (item === 'schedulePolygraph' || item === 'reschedulePolygraph')
       return onSchedulePolygraph?.();
     if (item === 'assignPolygraph') return onAssignPolygraph?.();
+    if (item === 'noShowPolygraph') return onPolygraphNoShow?.();
     if (item === 'reject' || item === 'withdraw') return onClose(item);
     if (
       item === 'changeScreening' ||
@@ -496,6 +505,7 @@ function PipelineActions({
           reschedulePolygraph ? 'reschedulePolygraph' : 'schedulePolygraph',
         ] as const)
       : []),
+    ...(onPolygraphNoShow ? (['noShowPolygraph'] as const) : []),
     ...(moveBackLabel ? (['moveBack'] as const) : []),
   ];
   const moveBackMenu = lateMenu.length > 0 && (
@@ -708,8 +718,10 @@ export function CandidatePipelinePanel({
   telegram,
   access,
   candidateName,
+  polygraphCancellation,
   ...props
 }: Parameters<typeof PipelineActions>[0] & {
+  polygraphCancellation?: { scheduledAt: string } | undefined;
   telegram?: string | null | undefined;
   access?: PolygraphAccess;
   candidateName?: string;
@@ -724,6 +736,11 @@ export function CandidatePipelinePanel({
     isCurrent: () => boolean;
   } | null>(null);
   const [assignStale, setAssignStale] = useState(false);
+  const [noShowOpen, setNoShowOpen] = useState<{
+    applicationId: string;
+    opener: HTMLElement | null;
+    isCurrent: () => boolean;
+  } | null>(null);
   const polygraph = useQuery({
     ...candidatePolygraphPlanningQuery(props.candidateId, application.id),
     enabled: () => Boolean(application.polygraph && access?.enabled()),
@@ -747,6 +764,22 @@ export function CandidatePipelinePanel({
     setAssignStale(false);
     if (access?.enabled())
       setScheduleOpen({ applicationId: application.id, ...access.capture() });
+  };
+  const canNoShow = Boolean(
+    application.polygraph &&
+    !polygraph.isError &&
+    access?.state.kind === 'readable' &&
+    polygraph.data?.actions.includes('NO_SHOW'),
+  );
+  const openNoShow = (opener: HTMLElement | null) => {
+    statusAfterClose.current = false;
+    setAssignStale(false);
+    if (access?.enabled())
+      setNoShowOpen({
+        applicationId: application.id,
+        opener,
+        ...access.capture(),
+      });
   };
   const focusStatus = () =>
     panel.current
@@ -776,6 +809,7 @@ export function CandidatePipelinePanel({
         telegram={telegram}
         onSchedulePolygraph={canSchedule ? openSchedule : undefined}
         reschedulePolygraph={polygraph.data?.latest?.state === 'SCHEDULED'}
+        onPolygraphNoShow={canNoShow ? () => openNoShow(null) : undefined}
         onAssignPolygraph={
           canAssign
             ? () => {
@@ -817,6 +851,43 @@ export function CandidatePipelinePanel({
                 onStale={() => {
                   statusAfterClose.current = true;
                   setScheduleOpen(null);
+                  setAssignStale(true);
+                  focusStatus();
+                }}
+              />
+            )}
+          </LazyPart>
+        )}
+      {noShowOpen?.applicationId === application.id &&
+        noShowOpen.isCurrent() &&
+        access && (
+          <LazyPart initial={NoShowPolygraph} create={createNoShowPolygraph}>
+            {(Part) => (
+              <Part
+                key={application.id}
+                candidateId={props.candidateId}
+                applicationId={application.id}
+                vacancyId={application.vacancy.id}
+                candidateName={candidateName ?? t('title')}
+                version={application.version}
+                access={access}
+                refreshing={polygraph.isFetching}
+                onCloseAutoFocus={(event) => {
+                  const { opener } = noShowOpen;
+                  if (!statusAfterClose.current && opener?.isConnected) {
+                    event.preventDefault();
+                    opener.focus();
+                  } else restoreFocus(event);
+                }}
+                onClose={() => setNoShowOpen(null)}
+                onDone={() => {
+                  statusAfterClose.current = true;
+                  setNoShowOpen(null);
+                  focusStatus();
+                }}
+                onStale={() => {
+                  statusAfterClose.current = true;
+                  setNoShowOpen(null);
                   setAssignStale(true);
                   focusStatus();
                 }}
@@ -872,8 +943,26 @@ export function CandidatePipelinePanel({
               applicationId={application.id}
               vacancyId={application.vacancy.id}
               version={application.version}
+              telegram={telegram}
               access={access}
               onSchedule={canSchedule ? openSchedule : undefined}
+              onNoShow={canNoShow ? openNoShow : undefined}
+            />
+          )}
+        </LazyPart>
+      )}
+      {polygraphCancellation && (
+        <LazyPart
+          initial={PolygraphCancellationMessage}
+          create={createPolygraphMessage}
+        >
+          {(Part) => (
+            <Part
+              message={{
+                kind: 'CANCELLED',
+                scheduledAt: polygraphCancellation.scheduledAt,
+              }}
+              telegram={telegram}
             />
           )}
         </LazyPart>

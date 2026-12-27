@@ -77,5 +77,6 @@ export const polygraphPlanningReadSchema = polygraphReadSchema.extend({
       directions: z.string().nullable(),
     })
     .optional(),
+  cancellation: z.strictObject({ scheduledAt: z.iso.datetime() }).optional(),
 });
 export type PolygraphPlanningRead = z.infer<typeof polygraphPlanningReadSchema>;
