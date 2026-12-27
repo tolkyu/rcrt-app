@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { GET as READ } from '../../app/api/v1/applications/[applicationId]/polygraph/route';
 import { GET as ASSIGNEES } from '../../app/api/v1/applications/[applicationId]/polygraph/assignees/route';
 import { POST as ASSIGN } from '../../app/api/v1/applications/[applicationId]/polygraph/assign/route';
 import { POST as NO_SHOW } from '../../app/api/v1/applications/[applicationId]/polygraph/no-show/route';
@@ -15,6 +16,7 @@ import { POST as INTENT } from '../../app/api/v1/files/upload-intents/route';
 import { POST as SCHEDULE } from '../../app/api/v1/applications/[applicationId]/polygraph/schedule/route';
 import { applicationSchema } from '../../lib/schemas/application';
 import { polygraphAssigneesSchema } from '../../lib/schemas/polygraph';
+import { polygraphReadSchema } from '../../lib/schemas/polygraph-read';
 import * as schema from '../../server/db/schema';
 import type * as storageModule from '../../server/integrations/storage';
 import { FakeFileStorage } from '../support/file-storage-fake';
@@ -83,6 +85,42 @@ afterAll(async () => {
 });
 
 describe('polygraph routes [POLY-01, POLY-02, ADR-028 §10]', () => {
+  it('returns only the role-scoped polygraph projection [POLY-05, D258]', async () => {
+    const read = () =>
+      READ(request('GET', `/applications/${applicationId}/polygraph`), on());
+    holder.identity = null;
+    expect((await read()).status).toBe(401);
+
+    await signIn('finance@demo');
+    expect((await read()).status).toBe(404);
+
+    await signIn('head.recruiter.gambling@demo');
+    const ordinary = await read();
+    expect(ordinary.status).toBe(200);
+    expect(polygraphReadSchema.parse(await ordinary.json())).toEqual({
+      latest: {
+        state: 'UNASSIGNED',
+        scheduledAt: null,
+        hrName: null,
+        city: null,
+        address: null,
+        directions: null,
+      },
+      actions: [],
+    });
+
+    await signIn('head.hr@demo');
+    const restricted = await read();
+    expect(restricted.status).toBe(200);
+    const body = polygraphReadSchema.parse(await restricted.json());
+    expect(body.attempts).toEqual([body.latest]);
+    expect(body.latest).toMatchObject({
+      status: 'UNASSIGNED',
+      attemptNo: 1,
+      revisions: [],
+    });
+  });
+
   it('serves assignees, assign, schedule and no-show with the documented errors', async () => {
     const hrUserId = demoId('user:hr@demo');
     const assign = { expectedVersion: 1, hrUserId };

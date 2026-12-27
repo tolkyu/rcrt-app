@@ -20,6 +20,7 @@ import {
   BARE_HISTORY_TYPES,
   CANDIDATE_HISTORY_PAGE_SIZE,
   HISTORY_FILTERS,
+  POLYGRAPH_HISTORY_TYPES,
   SHOWN_RESCHEDULE_OUTCOMES,
 } from '../candidate-history';
 import {
@@ -27,6 +28,7 @@ import {
   CANDIDATE_SOURCE_CHANNELS,
 } from '../candidate-options';
 import { uuid } from './uuid';
+import { polygraphStepperSchema, polygraphReadSchema } from './polygraph-read';
 
 export const candidateIdParamsSchema = z.object({ candidateId: uuid });
 
@@ -142,6 +144,7 @@ export const cardInterviewSchema = z
 
 export const candidateCardApplicationSchema = z
   .object({
+    polygraph: polygraphStepperSchema.optional(),
     id: z.uuid(),
     version: z.number().int().positive().meta({
       description:
@@ -366,7 +369,10 @@ export type CandidateCard = z.infer<typeof candidateCardSchema>;
 export type CandidateCardApplication = CandidateCard['applications'][number];
 
 export const applicationDetailSchema = candidateCardApplicationSchema
-  .extend({ candidateId: z.uuid() })
+  .extend({
+    candidateId: z.uuid(),
+    polygraphDetails: polygraphReadSchema.optional(),
+  })
   .meta({ id: 'ApplicationDetail' });
 export type ApplicationDetail = z.infer<typeof applicationDetailSchema>;
 
@@ -475,6 +481,16 @@ export const candidateHistoryEventSchema = z
       ...eventBase,
       type: z.enum(['candidate.file_uploaded', 'candidate.file_removed']),
       data: z.object({ kind: z.string().regex(/^[A-Z_]{1,30}$/) }).optional(),
+    }),
+    z.object({
+      ...eventBase,
+      type: z.enum(POLYGRAPH_HISTORY_TYPES),
+      data: z
+        .object({
+          attemptNo: z.int().positive(),
+          scheduledAt: z.iso.datetime().optional(),
+        })
+        .optional(),
     }),
     z.object({ ...eventBase, type: z.enum(BARE_HISTORY_TYPES) }),
   ])

@@ -780,7 +780,7 @@ const stable = (value: unknown) =>
   );
 
 describe('no new exposure outside the command [D242, HIST-02]', () => {
-  it('changes only the approved board projection across existing read surfaces', async () => {
+  it('changes only approved scoped projections across existing read surfaces', async () => {
     const at = new Date(START + 86_400_000);
     const readers = ['admin', 'head', 'owner', 'lead', 'headHr', 'hr'] as const;
     const snapshot = async (changed: boolean) => {
@@ -797,9 +797,67 @@ describe('no new exposure outside the command [D242, HIST-02]', () => {
           }),
           db: drizzle(db.runtime, { schema }),
         });
+        const neutral = {
+          state: changed ? 'NEEDS_NEW_TIME' : 'UNASSIGNED',
+          scheduledAt: changed ? new Date(FUTURE).toISOString() : null,
+        };
         const reads = [
-          () => getCandidateCard(ctx(), app.candidateId),
-          () => getApplication(ctx(), app.id),
+          async () => {
+            const card = await getCandidateCard(ctx(), app.candidateId);
+            expect(
+              card.applications.find((item) => item.id === app.id)?.polygraph,
+            ).toEqual(neutral);
+            return {
+              ...card,
+              applications: card.applications.map((item) => {
+                if (item.id !== app.id) return item;
+                const { polygraph, ...unchanged } = item;
+                void polygraph;
+                return unchanged;
+              }),
+            };
+          },
+          async () => {
+            const { polygraph, polygraphDetails, ...unchanged } =
+              await getApplication(ctx(), app.id);
+            expect(polygraph).toEqual(neutral);
+            const restricted = ['admin', 'headHr', 'hr'].includes(actor);
+            const latest = {
+              ...neutral,
+              hrName: changed ? 'Учасник hr' : null,
+              city: changed ? CITY : null,
+              address: changed ? ADDRESS : null,
+              directions: null,
+              ...(restricted
+                ? {
+                    id: expect.any(String),
+                    attemptNo: 1,
+                    status: changed ? 'NO_SHOW' : 'UNASSIGNED',
+                    hrUserId: changed ? users.hr.id : null,
+                    noShowComment: changed ? NOTE : null,
+                    reviewComment: null,
+                    reviewedAt: null,
+                    reviewedBy: null,
+                    revisions: [],
+                  }
+                : {}),
+            };
+            expect(polygraphDetails).toEqual({
+              latest,
+              ...(restricted ? { attempts: [latest] } : {}),
+              actions:
+                actor === 'admin' || actor === 'headHr'
+                  ? changed
+                    ? ['ASSIGN', 'SCHEDULE']
+                    : ['ASSIGN']
+                  : actor === 'hr'
+                    ? changed
+                      ? ['SCHEDULE']
+                      : ['TAKE']
+                    : [],
+            });
+            return unchanged;
+          },
           async () => {
             const board = await listApplicationBoard(ctx(), {
               verticalId: app.verticalId,
@@ -825,7 +883,47 @@ describe('no new exposure outside the command [D242, HIST-02]', () => {
               })),
             };
           },
-          () => getCandidateHistory(ctx(), app.candidateId, { filter: 'all' }),
+          async () => {
+            const history = await getCandidateHistory(ctx(), app.candidateId, {
+              filter: 'all',
+            });
+            const expectedTypes = [
+              'polygraph.assigned',
+              'polygraph.scheduled',
+              'polygraph.no_show',
+            ];
+            const isApproved = (item: (typeof history.items)[number]) =>
+              item.applicationId === app.id &&
+              expectedTypes.includes(item.type);
+            const events = history.items.filter(isApproved);
+            expect(events.map((item) => item.type).sort()).toEqual(
+              changed ? [...expectedTypes].sort() : [],
+            );
+            for (const event of events) {
+              const assigned = event.type === 'polygraph.assigned';
+              expect(event).toEqual({
+                id: expect.stringMatching(/^[1-9]\d*$/),
+                occurredAt: expect.any(String),
+                actor: {
+                  id: assigned ? users.headHr.id : users.hr.id,
+                  fullName: assigned ? 'Учасник headHr' : 'Учасник hr',
+                  isActive: true,
+                },
+                applicationId: app.id,
+                type: event.type,
+                data: {
+                  attemptNo: 1,
+                  ...(event.type === 'polygraph.scheduled'
+                    ? { scheduledAt: new Date(FUTURE).toISOString() }
+                    : {}),
+                },
+              });
+            }
+            return {
+              ...history,
+              items: history.items.filter((item) => !isApproved(item)),
+            };
+          },
           () => listCalendar(ctx(), { from: '2027-01-01', to: '2027-01-31' }),
           () => listMyTasks(ctx()),
         ];

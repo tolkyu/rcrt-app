@@ -1,5 +1,13 @@
 # PROGRESS
 
+## 2026-12-26 — Polygraph B5 card and history [POLY-05, HIST-02, D258]
+
+- The board read model is in PR #149. The candidate stepper shares its neutral state and scheduled time.
+- `GET /applications/{id}/polygraph` and application detail use the application visibility scope. Only scoped HR, Head HR and Admin receive protected attempt summaries, revisions, comments and file references. Ordinary viewers see the result after the review decision.
+- Candidate history filters return and correction events before pagination for ordinary viewers. Timeline rows carry safe facts only. Vacancy and user history keep their existing scope.
+- The card and history read model passed 352 focused PostgreSQL integration tests and source/security review. OpenAPI and Newman cases cover the new route. Full GitHub CI is pending.
+- U1–U3 cover the candidate controls, board chips and new screen captures.
+
 ## 2026-12-26 — Polygraph B5 board read model [POLY-05, HIST-02, D258]
 
 - Board reads the latest numbered attempt only for picked cards in the polygraph column and emits its neutral state and scheduled time. In-scope HR, Head HR and Admin see `RETURNED`; other readers see `AWAITING_RESULT`.

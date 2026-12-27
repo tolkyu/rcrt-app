@@ -54,6 +54,7 @@ import {
 import { presentPipeline } from './candidate-card-pipeline';
 import { flagClearTarget } from './shared/flag-clear-target';
 import { releasedTransitionFor } from './shared/pipeline-release';
+import { presentPolygraphStepper } from './polygraph-read';
 
 const reachedStage = (rank: number) =>
   STAGES[Math.min(Math.max(rank, 1), 8) - 1]!;
@@ -91,6 +92,7 @@ export function presentApplication(
     },
     owner: app.owner,
     ...presentPipeline(ctx, app),
+    ...presentPolygraphStepper(ctx, app.polygraph),
     ...presentRouting(app),
     ...(app.routedFromApplicationId &&
     visibleIds.has(app.routedFromApplicationId)
@@ -231,6 +233,11 @@ export async function getCandidateCard(
   return readCandidateCard(ctx, ctx.db, id);
 }
 
+const polygraphHistory = z.object({ attemptNo: z.int().positive() });
+const polygraphScheduledHistory = polygraphHistory.extend({
+  scheduledAt: z.iso.datetime(),
+});
+
 const sourceType = z.object({
   sourceType: z.enum(['DIRECT', 'POSITION', 'ROUTED']),
 });
@@ -311,6 +318,17 @@ function presentEvent(
     applicationId: row.applicationId,
   };
   switch (type) {
+    case 'polygraph.scheduled':
+      return { ...base, type, ...payloadData(polygraphScheduledHistory, row) };
+    case 'polygraph.assigned':
+    case 'polygraph.rescheduled':
+    case 'polygraph.no_show':
+    case 'polygraph.result_recorded':
+    case 'polygraph.result_returned':
+    case 'polygraph.reviewed':
+    case 'polygraph.retake_requested':
+    case 'polygraph.cancelled':
+      return { ...base, type, ...payloadData(polygraphHistory, row) };
     case 'application.created':
       return { ...base, type, ...payloadData(sourceType, row) };
     case 'application.stage_changed':

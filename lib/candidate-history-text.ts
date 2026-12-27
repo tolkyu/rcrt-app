@@ -74,6 +74,28 @@ export function describeHistoryEvent(
 ): string {
   if (!event) return t('history.events.unknown');
   switch (event.type) {
+    case 'polygraph.assigned':
+      return t('history.events.polygraphAssigned');
+    case 'polygraph.scheduled':
+      return event.data?.scheduledAt
+        ? t('history.events.polygraphScheduled', {
+            time: interviewTime.format(new Date(event.data.scheduledAt)),
+          })
+        : t('history.events.polygraphScheduledBare');
+    case 'polygraph.rescheduled':
+      return t('history.events.polygraphRescheduled');
+    case 'polygraph.no_show':
+      return t('history.events.polygraphNoShow');
+    case 'polygraph.result_recorded':
+      return t('history.events.polygraphResultRecorded');
+    case 'polygraph.result_returned':
+      return t('history.events.polygraphResultReturned');
+    case 'polygraph.reviewed':
+      return t('history.events.polygraphReviewed');
+    case 'polygraph.retake_requested':
+      return t('history.events.polygraphRetakeRequested');
+    case 'polygraph.cancelled':
+      return t('history.events.polygraphCancelled');
     case 'application.created':
       return event.data
         ? t(`history.events.applicationCreated${event.data.sourceType}`)

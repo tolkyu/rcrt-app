@@ -104,9 +104,13 @@ describe('polygraph events [HIST-01, D242]', () => {
     await expect(append).rejects.toThrow('is GENERAL');
   });
 
-  it('stays out of the candidate and vacancy history type lists', () => {
+  it('registers candidate timeline events and keeps them out of vacancy history [D258]', () => {
+    expect(
+      HISTORY_EVENT_TYPES.filter((type) =>
+        type.startsWith('polygraph.'),
+      ).sort(),
+    ).toEqual([...types].sort());
     for (const list of [
-      HISTORY_EVENT_TYPES,
       VACANCY_SUBJECT_EVENT_TYPES,
       APPLICATION_SUBJECT_EVENT_TYPES,
     ])
