@@ -96,6 +96,8 @@ export default function SchedulePolygraphDialog(props: {
   useEffect(() => {
     if (mutation.failure === 'placeUnavailable')
       root.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
+    if (mutation.failure === 'timeInPast')
+      root.current?.querySelector<HTMLElement>('[name="scheduledAt"]')?.focus();
   }, [mutation.failure]);
   const handleConfirm = () => {
     setSubmitted(true);

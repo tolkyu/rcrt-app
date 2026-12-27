@@ -1,5 +1,13 @@
 # PROGRESS
 
+## 2026-12-27 — U1 scheduling UI slice [POLY-02, D244, D255, D258]
+
+- Baseline `2ccc9b31` merges tested assignment `995a34bf` and planning read through `0190c19e`, preserving both progress entries.
+- Server `SCHEDULE` grants expose «Призначити поліграф» / «Змінити час» in stage actions and the primary block/mobile CTA. A lazy dialog captures version, preloads saved fields, uses one Kyiv date/time input, optional active places and editable city/address; directions require both fields to match.
+- Retry keys survive server failure; duplicate submissions, application switching and retired authority cannot complete a stale interaction. Success focuses the block status, cancel returns to the menu; no success toast. Both projection keys refresh through the candidate cache prefix.
+- Saved inactive location IDs remain attached. A newly unavailable location produces a field error and preserves fields; manual recovery requires explicitly clearing or replacing it. No write/API changes. Story §POLY-02-1 edge (`phase-3-4.md:159`) says this new selection is accepted; existing service and ADR-028 §16 refuse it unless already saved. Owner reconciliation remains pending.
+- Validation: 27 focused scheduling/assignment/panel units, full ESLint, Next.js type generation and TypeScript passed. Independent QA, real-browser checks, screenshots and production size gate remain coordinator work. Ready message and no-show controls remain later U1 slices.
+
 ## 2026-12-27 — U1 HR assignment slice [POLY-01, D246, D255]
 
 - Head HR and Admin open a lazy HR assignment/reassignment dialog from the candidate stage menu when the current projection grants `ASSIGN`. The scoped assignees API supplies the radio list; the current HR is checked.
