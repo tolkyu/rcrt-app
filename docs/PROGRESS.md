@@ -1,5 +1,13 @@
 # PROGRESS
 
+## 2026-12-27 — U2 polygraph result and review [POLY-03, POLY-04, POLY-05, D183, D245, D254]
+
+- Card: HR enters the result (PDF, outcome, comment) with upload progress, cancel and retry, and corrects a returned one with or without a new file. Head HR and Admin confirm, refuse, return, order a retake and reject with «Поліграф не пройдено» in the existing close dialog. Earlier attempts and PDFs are listed for the roles the server projection allows.
+- Every control follows the server actions; ordinary readers get no outcome before the decision, no comment and no file row. The signed URL is requested on click and opens in a new tab.
+- The CV upload and the polygraph upload share `lib/signed-upload.ts`. No server change.
+- Validation: units of candidates, i18n, polygraph and authz (122 files, 4636 tests), ESLint, Prettier, `tsc --noEmit`. E2E `candidate-polygraph-result.spec.ts` (series 413–415) is written, not run. Build and `perf:size` not run.
+- Gaps: the projection holds no author name for a saved file, so a file row shows the time only; the label of the reserved rejection reason comes from `messages/uk.json`, not from the reason directory.
+
 ## 2026-12-27 — U1 polygraph cancellation text [POLY-02, D244]
 
 - Card: after reject, withdraw or move back of a future session, the actor gets «Повідомте кандидата» (approved §7 text). State is in memory only. A move back that removes access shows it in a dialog that outlives the card; closing it opens the candidate list.
