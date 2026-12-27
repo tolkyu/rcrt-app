@@ -1,5 +1,13 @@
 # PROGRESS
 
+## 2026-12-27 — Polygraph U3: board and close texts [POLY-05, HIST-02, PIPE-06, D242, D258]
+
+- Board cards in «Поліграф» show the neutral state or the Kyiv date and time; no chip after the decision; no result.
+- Drag and «Перемістити в…» from «Поліграф» to «Офер» give the approved reason, derived from `POLYGRAPH_CONFIRM` in the state machine.
+- Reject, withdraw and move-back dialogs on board and card say «Незавершений поліграф буде скасовано.» while an unfinished attempt exists. The candidate panel needs no change.
+- History rows for all nine polygraph events were already present from B5; U3 adds E2E coverage only.
+- Targeted unit tests (1352), ESLint, Prettier and `tsc --noEmit` passed. Not run: build, `perf:size`, Playwright. Captures 410-411 are registered in the gallery but not generated, so the gallery script fails until QA captures them.
+
 ## 2026-12-27 — U1 HR assignment slice [POLY-01, D246, D255]
 
 - Head HR and Admin open a lazy HR assignment/reassignment dialog from the candidate stage menu when the current projection grants `ASSIGN`. The scoped assignees API supplies the radio list; the current HR is checked.
@@ -53,7 +61,7 @@
 | Deploy               | Closes the B3a release block on the API level                                                                                                                                                                                                        |
 | No attempt change    | Vacancy deletion closes only «Новий» and «В роботі». Vacancy status, routing and hand-over do not close applications                                                                                                                                 |
 | Screens at «Офер»    | Fixed after review. Before the fix the board dialog from «Офер» said «У тімліда» → «В роботі», that the Team Lead decision is cancelled, and the toast said «В роботі»; the card had no move-back button. The target now comes from `moveBackTarget` |
-| Still open (U3)      | Move back from «Поліграф» does not say «Незавершений поліграф буде скасовано.» (story text, not added)                                                                                                                                               |
+| Closed in U3         | Move back from «Поліграф» says «Незавершений поліграф буде скасовано.»                                                                                                                                                                               |
 | Notifier             | The future notifier must not show a move-back comment to an HR who lost access to the application                                                                                                                                                    |
 | Read access          | Head HR and HR relying on HR-stage access lose it on return to «Співбесіда». Another role may still grant access                                                                                                                                     |
 | Follow-up            | Narrow the shared polygraph writer's scope-loss response so unrelated role or visibility changes return 404 rather than the concurrent pipeline conflict                                                                                             |
