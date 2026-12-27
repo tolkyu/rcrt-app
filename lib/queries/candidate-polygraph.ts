@@ -1,0 +1,24 @@
+import { queryOptions } from '@tanstack/react-query';
+import { apiRequest } from '@/lib/api-client';
+import { queryKeys } from '@/lib/query-keys';
+import { retryServerErrors } from './vacancy-detail';
+
+export const candidatePolygraphQuery = (
+  candidateId: string,
+  applicationId: string,
+) =>
+  queryOptions({
+    queryKey: queryKeys.candidatePolygraph(candidateId, applicationId),
+    retry: retryServerErrors,
+    staleTime: 0,
+    queryFn: ({ signal }) =>
+      apiRequest(
+        `/applications/${encodeURIComponent(applicationId)}/polygraph`,
+        {
+          schema: async () =>
+            (await import('@/lib/schemas/polygraph-read')).polygraphReadSchema,
+          signal,
+          background: true,
+        },
+      ),
+  });

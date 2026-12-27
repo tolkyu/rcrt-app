@@ -694,6 +694,7 @@ function CandidateCardBody({
           >
             <Suspense fallback={null}>
               <CandidatePipelinePanel
+                access={access}
                 candidateId={candidateId}
                 application={selected}
                 routing={{

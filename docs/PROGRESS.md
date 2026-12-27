@@ -1,11 +1,20 @@
 # PROGRESS
 
+## 2026-12-27 — Polygraph U1 candidate card, first slice [POLY-01, POLY-02, D244, D246, D255, D258]
+
+- Lazy candidate-card panel reads the selected application's B5 projection: state, Kyiv date/time, HR, city, address and permitted directions. Authorized final decisions use the projected result label; protected comments, revisions and files remain for U2.
+- HR can use «Взяти собі» only when B5 supplies `TAKE`. The existing assignment API validates the actor, scope, version and replay key. No optimistic write or success toast; completion focuses the block status and refreshes application caches.
+- Read access and mutation lifetime follow the candidate-card authority; selected applications have separate read keys. The D255 stage-menu label was already correct.
+- Eleven panel and 90 related pipeline/interview tests passed, together with TypeScript, lint and production build. Candidate-card initial JavaScript is 183.04 kB gzip (185 kB cap).
+- Four isolated Playwright tests passed (HR and Recruiter, desktop and mobile), including real self-assignment and accessibility checks. Captures 403–404 provide 12 screenshots across light and dark themes. UX, code and security review found no blockers.
+- Remaining U1 slices: assign/reassign HR, schedule/reschedule, no-show and ready message. U2 retains result/files/review/attempt history.
+
 ## 2026-12-26 — Polygraph B5 card and history [POLY-05, HIST-02, D258]
 
 - The board read model is in PR #149. The candidate stepper shares its neutral state and scheduled time.
 - `GET /applications/{id}/polygraph` and application detail use the application visibility scope. Only scoped HR, Head HR and Admin receive protected attempt summaries, revisions, comments and file references. Ordinary viewers see the result after the review decision.
 - Candidate history filters return and correction events before pagination for ordinary viewers. Timeline rows carry safe facts only. Vacancy and user history keep their existing scope.
-- The card and history read model passed 352 focused PostgreSQL integration tests and source/security review. OpenAPI and Newman cases cover the new route. Full GitHub CI is pending.
+- The card and history read model passed 352 focused PostgreSQL integration tests and source/security review. OpenAPI and Newman cases cover the new route. PR #150 is open with all 15 GitHub checks green.
 - U1–U3 cover the candidate controls, board chips and new screen captures.
 
 ## 2026-12-26 — Polygraph B5 board read model [POLY-05, HIST-02, D258]

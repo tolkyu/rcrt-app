@@ -2954,6 +2954,16 @@ const groups3 = [
     roles: ['HR-менеджер'],
     states: [
       {
+        file: '403-hr-candidate-polygraph-unassigned',
+        dir: 'phase-3',
+        heading: 'Поліграф ще не призначено HR-менеджеру',
+      },
+      {
+        file: '403-hr-candidate-polygraph-assigned',
+        dir: 'phase-3',
+        heading: 'HR-менеджер взяв поліграф собі',
+      },
+      {
         file: '314-hr-candidate-pipeline-polygraph',
         dir: 'phase-3',
         heading: 'Співбесіду пройдено',
@@ -2962,6 +2972,18 @@ const groups3 = [
         file: '314-hr-candidate-reject-polygraph-dialog',
         dir: 'phase-3',
         heading: 'Відмова на етапі «Поліграф»',
+      },
+    ],
+  },
+  {
+    screen: 'Картка кандидата: стан поліграфа для рекрутера',
+    role: 'Рекрутер',
+    roles: ['Рекрутер'],
+    states: [
+      {
+        file: '404-recruiter-candidate-polygraph-unassigned',
+        dir: 'phase-3',
+        heading: 'Стан поліграфа без захищених відомостей і дій HR',
       },
     ],
   },
