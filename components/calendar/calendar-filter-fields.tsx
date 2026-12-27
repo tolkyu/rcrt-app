@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { FilterSelectField } from '@/components/ui/filter-select-field';
-import { INTERVIEW_KINDS } from '@/lib/interview-options';
+import { CALENDAR_KINDS } from '@/lib/calendar-options';
 import type { CalendarFilters, Option } from './calendar-model';
 
 const ALL = 'all';
@@ -35,11 +35,11 @@ export function CalendarFilterFields({
         label={t('type')}
         value={filters.type ?? ALL}
         onChange={(value) =>
-          onChange({ type: INTERVIEW_KINDS.find((kind) => kind === value) })
+          onChange({ type: CALENDAR_KINDS.find((kind) => kind === value) })
         }
         options={options(
           t('allTypes'),
-          INTERVIEW_KINDS.map((kind) => ({
+          CALENDAR_KINDS.map((kind) => ({
             id: kind,
             name: t(`kind.${kind}`),
           })),

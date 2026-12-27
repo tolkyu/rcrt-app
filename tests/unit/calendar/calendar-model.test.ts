@@ -17,8 +17,9 @@ import {
   stripDays,
   verticalOptions,
   weekOf,
+  eventIdOf,
 } from '@/components/calendar/calendar-model';
-import { calendarEvent, IDS } from './fixtures';
+import { calendarEvent, IDS, polygraphEvent } from './fixtures';
 
 const parse = (search: string) => {
   const params = new URLSearchParams(search);
@@ -97,7 +98,7 @@ describe('URL state', () => {
     'date=2026-02-30',
     'date=1999-12-31',
     'date=18.11.2026',
-    'type=POLYGRAPH',
+    'type=OFFER',
     'vertical=abc',
     'participant=1',
     'event=%27',
@@ -131,9 +132,7 @@ describe('filters and options', () => {
     [{ type: 'SCREENING' as const, vertical: IDS.gambling }, []],
     [{}, [IDS.interview, IDS.second]],
   ])('%o', (filters, ids) => {
-    expect(
-      filterEvents(items, filters).map((item) => item.interviewId),
-    ).toEqual(ids);
+    expect(filterEvents(items, filters).map(eventIdOf)).toEqual(ids);
   });
 
   it('offers recruiters and Team Leads of the period only, by name', () => {
@@ -179,5 +178,41 @@ describe('event state and actions', () => {
     expect(length(['2026-11-21'], '2026-11-18', '2026-11-17')).toBe(7);
     expect(length([], '2026-11-22', '2026-11-17')).toBe(7);
     expect(length([], '2026-11-18', '2026-11-21')).toBe(7);
+  });
+});
+
+describe('polygraph events [UI-04, D249]', () => {
+  const items = [calendarEvent(), polygraphEvent()];
+
+  it('keeps the type filter and the attempt id in the URL', () => {
+    const search = `type=POLYGRAPH&event=${IDS.head}`;
+    expect(calendarUrlSearch(parse(search))).toBe(search);
+  });
+
+  it.each([
+    [{ type: 'POLYGRAPH' as const }, [IDS.head]],
+    [{ type: 'TL_INTERVIEW' as const }, [IDS.interview]],
+    [{ participant: IDS.head }, [IDS.head]],
+  ])('%o', (filters, ids) => {
+    expect(filterEvents(items, filters).map(eventIdOf)).toEqual(ids);
+  });
+
+  it('offers the HR of a session as a participant', () => {
+    expect(participantOptions([polygraphEvent()])).toEqual([
+      { id: IDS.head, name: 'Ганна Савчук' },
+    ]);
+  });
+
+  it('never offers to join', () => {
+    expect(canJoin(polygraphEvent(), 0)).toBe(false);
+  });
+
+  it.each([
+    ['2027-03-28T20:30:00.000Z', '2027-03-28'],
+    ['2027-03-28T21:30:00.000Z', '2027-03-29'],
+  ])('groups a session at %s under %s', (startsAt, day) => {
+    expect([...eventsByDay([polygraphEvent({ startsAt })]).keys()]).toEqual([
+      day,
+    ]);
   });
 });

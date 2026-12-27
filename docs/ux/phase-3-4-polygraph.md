@@ -172,7 +172,7 @@ New `home/polygraph-queue.tsx`, imported statically (a lazy chunk moves the rows
 | History | Texts of §7 stories. A return: «Результат поліграфа повернуто на виправлення», for HR, Head HR, Admin only. Recruiter, Head Recruiter and Team Lead see neither that row nor the second-file row (D258) |
 | Audit   | File link: existing «Видано посилання на файл кандидата»; other polygraph actions reuse history texts                                                                                                   |
 
-`calendar/calendar-event-panel.tsx` and `calendar-row.tsx`, `calendar-grid.tsx`: event «Поліграф», 60 min, stage accent; type filter «Поліграф»; subtitle «Усі події: скринінги, співбесіди та поліграфи». Panel: time, «Місце» (city, address, wraps), «HR-менеджер», «Відкрити картку», «Додати в календар». No-show and finished: muted with `calendar-state-badge`; cancelled hidden. No result.
+`calendar/calendar-event-panel.tsx` and `calendar-row.tsx`, `calendar-grid.tsx`: event «Поліграф», 60 min, stage accent; type filter «Поліграф»; subtitle «Усі події: скринінги, співбесіди та поліграфи». Panel: time, «Місце» (city, address, wraps), «Учасники» (HR-менеджер and the Head HR of the vertical, each with the role, D260), «Відкрити картку», «Додати в календар». No-show and finished: muted with `calendar-state-badge`; cancelled hidden. No result.
 
 ## 9. Admin: places
 

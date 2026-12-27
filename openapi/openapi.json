@@ -1464,72 +1464,143 @@
         "additionalProperties": false
       },
       "CalendarEvent": {
-        "type": "object",
-        "properties": {
-          "interviewId": { "type": "string", "format": "uuid" },
-          "applicationId": { "type": "string", "format": "uuid" },
-          "candidateId": { "type": "string", "format": "uuid" },
-          "candidateName": { "type": "string" },
-          "kind": { "type": "string", "enum": ["SCREENING", "TL_INTERVIEW"] },
-          "status": {
-            "type": "string",
-            "enum": [
-              "SCHEDULED",
-              "RESCHEDULE_PENDING",
-              "COMPLETED",
-              "NO_SHOW_CANDIDATE",
-              "NO_SHOW_TL"
-            ]
-          },
-          "reschedulePending": { "type": "boolean" },
-          "startsAt": { "type": "string", "format": "date-time" },
-          "durationMinutes": { "type": "integer" },
-          "meetUrl": { "type": ["string", "null"] },
-          "vacancy": {
+        "oneOf": [
+          {
             "type": "object",
             "properties": {
-              "id": { "type": "string", "format": "uuid" },
-              "title": { "type": "string" },
-              "workFormat": {
-                "type": ["string", "null"],
-                "enum": ["REMOTE", "OFFICE", "HYBRID", null]
-              }
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": "string" },
+              "startsAt": { "type": "string", "format": "date-time" },
+              "durationMinutes": { "type": "integer" },
+              "vacancy": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "title": { "type": "string" },
+                  "workFormat": {
+                    "type": ["string", "null"],
+                    "enum": ["REMOTE", "OFFICE", "HYBRID", null]
+                  }
+                },
+                "required": ["id", "title", "workFormat"],
+                "additionalProperties": false
+              },
+              "vertical": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "name": { "type": "string" }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false
+              },
+              "participants": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/CalendarParticipant" }
+              },
+              "interviewId": { "type": "string", "format": "uuid" },
+              "kind": {
+                "type": "string",
+                "enum": ["SCREENING", "TL_INTERVIEW"]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SCHEDULED",
+                  "RESCHEDULE_PENDING",
+                  "COMPLETED",
+                  "NO_SHOW_CANDIDATE",
+                  "NO_SHOW_TL"
+                ]
+              },
+              "reschedulePending": { "type": "boolean" },
+              "meetUrl": { "type": ["string", "null"] },
+              "recruiterSummary": { "type": ["string", "null"] }
             },
-            "required": ["id", "title", "workFormat"],
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "startsAt",
+              "durationMinutes",
+              "vacancy",
+              "vertical",
+              "participants",
+              "interviewId",
+              "kind",
+              "status",
+              "reschedulePending",
+              "meetUrl",
+              "recruiterSummary"
+            ],
             "additionalProperties": false
           },
-          "vertical": {
+          {
             "type": "object",
             "properties": {
-              "id": { "type": "string", "format": "uuid" },
-              "name": { "type": "string" }
+              "applicationId": { "type": "string", "format": "uuid" },
+              "candidateId": { "type": "string", "format": "uuid" },
+              "candidateName": { "type": "string" },
+              "startsAt": { "type": "string", "format": "date-time" },
+              "durationMinutes": { "type": "integer" },
+              "vacancy": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "title": { "type": "string" },
+                  "workFormat": {
+                    "type": ["string", "null"],
+                    "enum": ["REMOTE", "OFFICE", "HYBRID", null]
+                  }
+                },
+                "required": ["id", "title", "workFormat"],
+                "additionalProperties": false
+              },
+              "vertical": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "name": { "type": "string" }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false
+              },
+              "participants": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/CalendarParticipant" }
+              },
+              "polygraphId": { "type": "string", "format": "uuid" },
+              "kind": { "type": "string", "enum": ["POLYGRAPH"] },
+              "status": {
+                "type": "string",
+                "enum": ["SCHEDULED", "NO_SHOW_CANDIDATE", "COMPLETED"]
+              },
+              "reschedulePending": { "type": "boolean", "enum": [false] },
+              "meetUrl": { "type": "null" },
+              "recruiterSummary": { "type": "null" },
+              "place": { "type": ["string", "null"] }
             },
-            "required": ["id", "name"],
+            "required": [
+              "applicationId",
+              "candidateId",
+              "candidateName",
+              "startsAt",
+              "durationMinutes",
+              "vacancy",
+              "vertical",
+              "participants",
+              "polygraphId",
+              "kind",
+              "status",
+              "reschedulePending",
+              "meetUrl",
+              "recruiterSummary",
+              "place"
+            ],
             "additionalProperties": false
-          },
-          "participants": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/CalendarParticipant" }
-          },
-          "recruiterSummary": { "type": ["string", "null"] }
-        },
-        "required": [
-          "interviewId",
-          "applicationId",
-          "candidateId",
-          "candidateName",
-          "kind",
-          "status",
-          "reschedulePending",
-          "startsAt",
-          "durationMinutes",
-          "meetUrl",
-          "vacancy",
-          "vertical",
-          "participants",
-          "recruiterSummary"
-        ],
-        "additionalProperties": false
+          }
+        ]
       },
       "CalendarParticipant": {
         "type": "object",
@@ -1538,7 +1609,7 @@
           "name": { "type": "string" },
           "role": {
             "type": ["string", "null"],
-            "enum": ["RECRUITER", "TEAM_LEAD", null]
+            "enum": ["RECRUITER", "TEAM_LEAD", "HR", "HEAD_HR", null]
           },
           "organiser": { "type": "boolean" }
         },
@@ -16597,7 +16668,7 @@
     "/calendar": {
       "get": {
         "operationId": "listCalendar",
-        "summary": "Screening calls and Team Lead interviews of the applications the caller may read, for at most 42 Europe/Kyiv days, at most 500 rows ordered by start; cancelled interviews and deleted candidates are not returned; no contacts, salary, feedback or comments",
+        "summary": "Screening calls, Team Lead interviews and polygraph sessions of the applications the caller may read, for at most 42 Europe/Kyiv days, at most 500 rows ordered by start; cancelled events and deleted candidates are not returned; no contacts, salary, feedback or comments",
         "tags": ["Calendar"],
         "parameters": [
           {
@@ -19802,6 +19873,59 @@
           },
           "403": {
             "description": "Forbidden (object visible, action not permitted, or CSRF check failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or out of scope",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/polygraphs/{polygraphId}/ics": {
+      "get": {
+        "operationId": "downloadPolygraphCalendar",
+        "summary": "Calendar file of one scheduled or finished polygraph session the caller may read: candidate name, vacancy title, time, city and address; 404 when the attempt is cancelled, has no session or is outside the caller scope",
+        "tags": ["Calendar"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "required": true,
+            "name": "polygraphId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": { "text/calendar": { "schema": { "type": "string" } } }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, session expired, user deactivated or MFA required",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

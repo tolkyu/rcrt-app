@@ -15,7 +15,7 @@ import { CalendarView } from '@/components/calendar/calendar-view';
 import { queryKeys } from '@/lib/query-keys';
 import type { Calendar } from '@/lib/schemas/calendar';
 import messages from '@/messages/uk.json';
-import { calendarEvent, IDS } from './fixtures';
+import { calendarEvent, IDS, polygraphEvent } from './fixtures';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 vi.mock('next/navigation', () => {
@@ -670,5 +670,131 @@ describe('week, day and docked panel [D64]', () => {
     );
     expect(push).toHaveBeenCalledOnce();
     expect(String(push.mock.calls[0]![2])).toContain('view=day');
+  });
+});
+
+describe('polygraph session [UI-04, D249, D253]', () => {
+  const open = `?event=${IDS.head}`;
+
+  it('shows the list row with its type, one hour and the subtitle', async () => {
+    show({ data: events(polygraphEvent()) });
+    await loaded();
+    const [row] = rows();
+    expect(row!.dataset.calendarEvent).toBe(IDS.head);
+    expect(rowButton(row!).textContent).toContain('13:00–14:00');
+    expect(rowButton(row!).textContent).toContain(t.kind.POLYGRAPH);
+    expect(screen.getByText(t.subtitle)).toBeTruthy();
+    expect(row!.dataset.muted).toBeUndefined();
+  });
+
+  it.each(['COMPLETED', 'NO_SHOW_CANDIDATE'] as const)(
+    'mutes a %s session',
+    async (status) => {
+      show({ data: events(polygraphEvent({ status })) });
+      await loaded();
+      expect(rows()[0]!.dataset.muted).toBe('true');
+    },
+  );
+
+  it.each(['week', 'day'])('draws the block in the %s grid', async (view) => {
+    show({ data: events(polygraphEvent()), search: `?view=${view}` });
+    const block = await screen.findByRole('button', {
+      name: /13:00–14:00, Поліграф, Марія Ткачук/,
+    });
+    expect(block.dataset.calendarEvent).toBe(IDS.head);
+  });
+
+  it('shows the place and the HR instead of Meet and participants', async () => {
+    show({
+      data: events(
+        polygraphEvent({
+          participants: [
+            ...polygraphEvent().participants,
+            {
+              userId: IDS.recruiter,
+              name: 'Наталія Бондар',
+              role: 'HEAD_HR',
+              organiser: false,
+            },
+          ],
+        }),
+      ),
+      search: open,
+    });
+    const panel = await screen.findByRole('dialog', { name: t.panel.title });
+    expect(panel.textContent).toContain(t.panel.venue);
+    expect(panel.textContent).toContain('Київ, вул. Хрещатик, 1');
+    expect(panel.textContent).toContain(t.panel.participants);
+    expect(panel.textContent).toContain(
+      `Ганна Савчук · ${messages.common.roles.HR}`,
+    );
+    expect(panel.textContent).toContain(
+      `Наталія Бондар · ${messages.common.roles.HEAD_HR}`,
+    );
+    expect(panel.textContent).not.toContain(t.panel.place);
+    expect(
+      within(panel).queryByRole('link', { name: t.panel.join }),
+    ).toBeNull();
+    expect(
+      within(panel)
+        .getByRole('link', { name: t.panel.openCard })
+        .getAttribute('href'),
+    ).toBe(`/candidates/${IDS.candidate}?app=${IDS.application}`);
+  });
+
+  it('downloads the file of the session, not of an interview', async () => {
+    fetchMock.mockImplementation(async () => problem(429, 'RATE_LIMITED'));
+    show({ data: events(polygraphEvent()), search: open });
+    const panel = await screen.findByRole('dialog');
+    await userEvent.click(
+      within(panel).getByRole('button', { name: t.panel.addToCalendar }),
+    );
+    expect((await within(panel).findByRole('alert')).textContent).toBe(
+      t.downloadFailed,
+    );
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      `/api/v1/polygraphs/${IDS.head}/ics`,
+    );
+  });
+
+  it('offers two actions from the phone row menu', async () => {
+    show({ data: events(polygraphEvent()) });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Дії: Марія Ткачук' }),
+    );
+    const sheet = await screen.findByRole('dialog', { name: 'Марія Ткачук' });
+    expect(
+      within(sheet)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([t.panel.addToCalendar, t.panel.openCard]);
+  });
+});
+
+describe('calendar file name [D253]', () => {
+  it.each([
+    ['interview.ics', calendarEvent(), IDS.interview],
+    ['polygraph.ics', polygraphEvent(), IDS.head],
+  ])('saves %s', async (fileName, event, id) => {
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: vi.fn(() => 'blob:ics'),
+        revokeObjectURL: vi.fn(),
+      }),
+    );
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    fetchMock.mockImplementation(async () => new Response('BEGIN:VCALENDAR'));
+    show({ data: events(event), search: `?event=${id}` });
+    const panel = await screen.findByRole('dialog');
+    await userEvent.click(
+      within(panel).getByRole('button', { name: t.panel.addToCalendar }),
+    );
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe(
+      fileName,
+    );
   });
 });

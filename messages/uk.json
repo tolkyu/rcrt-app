@@ -2257,6 +2257,7 @@
   "calendar": {
     "metaTitle": "Календар",
     "title": "Календар",
+    "subtitle": "Усі події: скринінги, співбесіди та поліграфи",
     "today": "Сьогодні",
     "previous": "Попередній період",
     "next": "Наступний період",
@@ -2278,11 +2279,13 @@
     "allParticipants": "Усі учасники",
     "kind": {
       "SCREENING": "Скринінг",
-      "TL_INTERVIEW": "Співбесіда"
+      "TL_INTERVIEW": "Співбесіда",
+      "POLYGRAPH": "Поліграф"
     },
     "kindFull": {
       "SCREENING": "Скринінг",
-      "TL_INTERVIEW": "Співбесіда з тімлідом"
+      "TL_INTERVIEW": "Співбесіда з тімлідом",
+      "POLYGRAPH": "Поліграф"
     },
     "state": {
       "completed": "Завершено",
@@ -2305,6 +2308,7 @@
       "organiser": "Організатор",
       "summary": "Підсумок для тімліда",
       "place": "Google Meet",
+      "venue": "Місце",
       "join": "Приєднатися",
       "addToCalendar": "Додати в календар",
       "openCard": "Відкрити картку"
@@ -3934,7 +3938,8 @@
   },
   "email": {
     "calendar": {
-      "staffSummary": "Співбесіда: {candidate}, {vacancy}"
+      "staffSummary": "Співбесіда: {candidate}, {vacancy}",
+      "polygraphSummary": "Поліграф: {candidate}, {vacancy}"
     }
   }
 }

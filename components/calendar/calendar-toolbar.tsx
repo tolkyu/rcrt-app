@@ -5,8 +5,14 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { CALENDAR_VIEWS, type CalendarViewName } from './calendar-model';
+import { toolbarTitle } from './calendar-format';
+import {
+  CALENDAR_VIEWS,
+  weekOf,
+  type CalendarViewName,
+} from './calendar-model';
 
 export function CalendarToolbar({
   title,
@@ -83,6 +89,43 @@ export function CalendarToolbar({
           {t('weekends')}
         </label>
       )}
+    </div>
+  );
+}
+
+const ignore = () => undefined;
+
+export function CalendarToolbarSkeleton({
+  date,
+  view,
+}: {
+  date: string;
+  view: CalendarViewName | undefined;
+}) {
+  const shown = view ?? 'week';
+  const range = toolbarTitle(date, weekOf(date).days, shown === 'day');
+  return (
+    <div aria-hidden="true" className="relative">
+      <div inert className="invisible">
+        <CalendarToolbar
+          title={range.text}
+          year={range.year}
+          view={shown}
+          onView={ignore}
+          weekends={
+            shown === 'week'
+              ? {
+                  checked: false,
+                  className: view ? undefined : 'max-md:hidden',
+                  onChange: ignore,
+                }
+              : undefined
+          }
+          onToday={ignore}
+          onStep={ignore}
+        />
+      </div>
+      <Skeleton className="absolute inset-x-0 top-0 bottom-3 md:max-w-md" />
     </div>
   );
 }

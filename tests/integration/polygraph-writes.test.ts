@@ -924,7 +924,67 @@ describe('no new exposure outside the command [D242, HIST-02]', () => {
               items: history.items.filter((item) => !isApproved(item)),
             };
           },
-          () => listCalendar(ctx(), { from: '2027-01-01', to: '2027-01-31' }),
+          async () => {
+            const calendar = await listCalendar(ctx(), {
+              from: '2027-01-01',
+              to: '2027-01-31',
+            });
+            const isSession = (item: (typeof calendar.items)[number]) =>
+              item.kind === 'POLYGRAPH' && item.applicationId === app.id;
+            const sessions = calendar.items.filter(isSession);
+            expect(sessions).toHaveLength(changed ? 1 : 0);
+            const [facts] = await db.admin`select c.full_name as candidate,
+                v.id as vacancy_id, v.title, v.work_format, x.name as vertical
+              from app.application a
+              join app.candidate c on c.id = a.candidate_id
+              join app.vacancy v on v.id = a.vacancy_id
+              join app.vertical x on x.id = a.vertical_id
+              where a.id = ${app.id}`;
+            const heads = await db.admin`select u.id, u.full_name
+              from app.user_role r join app.app_user u on u.id = r.user_id
+              where r.role = 'HEAD_HR' and r.vertical_id = ${app.verticalId}
+                and u.is_active and u.activated_at is not null
+              order by u.full_name, u.id`;
+            for (const session of sessions)
+              expect(session).toEqual({
+                polygraphId: expect.any(String),
+                applicationId: app.id,
+                candidateId: app.candidateId,
+                candidateName: facts!.candidate,
+                kind: 'POLYGRAPH',
+                status: 'NO_SHOW_CANDIDATE',
+                reschedulePending: false,
+                startsAt: new Date(FUTURE).toISOString(),
+                durationMinutes: 60,
+                meetUrl: null,
+                recruiterSummary: null,
+                place: `${CITY}, ${ADDRESS}`,
+                vacancy: {
+                  id: facts!.vacancy_id,
+                  title: facts!.title,
+                  workFormat: facts!.work_format,
+                },
+                vertical: { id: app.verticalId, name: facts!.vertical },
+                participants: [
+                  {
+                    userId: users.hr.id,
+                    name: 'Учасник hr',
+                    role: 'HR',
+                    organiser: false,
+                  },
+                  ...heads.map((head) => ({
+                    userId: head.id as string,
+                    name: head.full_name as string,
+                    role: 'HEAD_HR',
+                    organiser: false,
+                  })),
+                ],
+              });
+            return {
+              ...calendar,
+              items: calendar.items.filter((item) => !isSession(item)),
+            };
+          },
           async () => {
             const tasks = await listMyTasks(ctx());
             const own = tasks.items.filter(
