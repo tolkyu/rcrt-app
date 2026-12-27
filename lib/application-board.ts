@@ -300,6 +300,7 @@ export function moveCardInBoard(
         ? 'ACCEPTED'
         : null,
     interview: null,
+    polygraph: null,
     blocked: [],
     actions: [],
   };

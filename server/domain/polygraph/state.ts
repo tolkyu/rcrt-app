@@ -25,7 +25,9 @@ export function polygraphState(
     scheduledAt,
   }: Pick<PolygraphAttemptFacts, 'status' | 'scheduledAt'>,
   clock: Clock,
+  canReadReturn: boolean,
 ): PolygraphState {
+  if (status === 'RESULT_RETURNED' && !canReadReturn) return 'AWAITING_RESULT';
   if (status !== 'SCHEDULED') return STATE_OF[status];
   return scheduledAt && scheduledAt.getTime() > clock.now().getTime()
     ? 'SCHEDULED'

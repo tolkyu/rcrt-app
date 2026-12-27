@@ -1,7 +1,7 @@
 # Phase 3.4 — polygraph: design
 
-> Behaviour: `docs/stories/phase-3-4.md`, D240–D255 approved, D254 = b (Head HR returns a result to HR); D258 PROPOSED.
-> Texts: stories §7 and `messages/uk.json`. The texts of §12 are PROPOSED (D256).
+> Behaviour: `docs/stories/phase-3-4.md`, D240–D255 approved, D254 = b (Head HR returns a result to HR); D258 approved.
+> Texts: stories §7 and `messages/uk.json`. The owner approved the texts in §12 (D256).
 
 ## 0. Common
 
@@ -51,20 +51,20 @@ New `candidates/candidate-pipeline-polygraph.tsx`, lazy, mounted in `candidate-p
 | Not confirmed     | «Результат не підтверджено»      | same as failed                                                                       | same line                            |
 | Cancelled         | «Поліграф скасовано»             | earlier attempts and files                                                           | line only                            |
 
-| Item             | Spec                                                                                                                                                                                     |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Outcome hidden   | No «Результат» row, comment, file row or placeholder for other roles                                                                                                                     |
-| Later stages     | At «Офер», later and «Відмова» the block stays: status of the last attempt, files and history for HR roles                                                                               |
-| Earlier attempts | `details` per attempt, closed by default: outcome, time, HR, comments, files                                                                                                             |
-| Several files    | Each file row: «Відкрити висновок» · upload time · who. Accessible name includes the time                                                                                                |
-| Open PDF         | `candidates/use-file-download.ts` pattern: signed URL on click, new tab; failure «Не вдалося завантажити файл»                                                                           |
-| Vacancy block    | Refused by status → server sends no action; present vacancy warning explains                                                                                                             |
-| Phone            | One primary in `ui/sticky-action-bar.tsx`: «Взяти собі», «Призначити поліграф», «Внести результат» or «Підтвердити»                                                                      |
-| Order            | Primary · «Повернути на виправлення» · «Не підтверджено» · «Відмовити». Rejection and withdrawal stay in `candidate-pipeline-menu`                                                       |
-| Take             | «Взяти собі» writes at once, no dialog                                                                                                                                                   |
-| Reassign         | Head HR, Admin (D246): item «Призначити HR-менеджера» in `candidate-pipeline-menu` («Дії з кандидатурою»; sheet on phone), never a main button. Not while waiting for review or finished |
-| Loading          | Skeleton `h-32`. Error (data or chunk): «Не вдалося завантажити дані» + «Спробувати ще раз»                                                                                              |
-| A11y             | `section` + `h3` «Поліграф»; status is `role="status"`; after a dialog focus returns to its button, or the status if it is gone                                                          |
+| Item             | Spec                                                                                                                                                                                                                                                                                                                        |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Outcome hidden   | No «Результат» row, comment, file row or placeholder for other roles                                                                                                                                                                                                                                                        |
+| Later stages     | At «Офер», later and «Відмова» the block stays: status of the last attempt, files and history for HR roles                                                                                                                                                                                                                  |
+| Earlier attempts | `details` per attempt, closed by default: outcome, time, HR, comments, files                                                                                                                                                                                                                                                |
+| Several files    | Each file row: «Відкрити висновок» · upload time · who. Accessible name includes the time                                                                                                                                                                                                                                   |
+| Open PDF         | `candidates/use-file-download.ts` pattern: signed URL on click, new tab; failure «Не вдалося завантажити файл»                                                                                                                                                                                                              |
+| Vacancy block    | Refused by status → server sends no action; present vacancy warning explains                                                                                                                                                                                                                                                |
+| Phone            | One primary in `ui/sticky-action-bar.tsx`: «Взяти собі», «Призначити поліграф», «Внести результат» or «Підтвердити»                                                                                                                                                                                                         |
+| Order            | Primary · «Повернути на виправлення» · «Не підтверджено» · «Відмовити». Rejection and withdrawal stay in `candidate-pipeline-menu`                                                                                                                                                                                          |
+| Take             | «Взяти собі» writes at once, no dialog                                                                                                                                                                                                                                                                                      |
+| Reassign         | Head HR, Admin (D246): item «Призначити HR-менеджера» in `candidate-pipeline-menu` («Дії з кандидатурою»; sheet on phone), never a main button. The menu is unavailable while waiting for review or after completion. During review, Admin uses user settings for handover. Head HR retains the scoped API (ROLE-06, D246). |
+| Loading          | Skeleton `h-32`. Error (data or chunk): «Не вдалося завантажити дані» + «Спробувати ще раз»                                                                                                                                                                                                                                 |
+| A11y             | `section` + `h3` «Поліграф»; status is `role="status"`; after a dialog focus returns to its button, or the status if it is gone                                                                                                                                                                                             |
 
 ## 2. Assign HR
 
@@ -165,12 +165,12 @@ New `home/polygraph-queue.tsx`, lazy, only for HR and Head HR, under «Мої з
 
 ## 8. Board, stepper, history, calendar
 
-| Place   | Spec                                                                                                                                                                                |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Board   | State words on the card; drag to «Офер» refused with «На «Офер» кандидат переходить після підтвердження результату.»; «Перемістити в…» shows the same reason                        |
-| Stepper | «Поліграф»: time, place, outcome by role                                                                                                                                            |
-| History | Texts of §7 stories. A return: «Результат поліграфа повернуто на виправлення», for HR, Head HR, Admin only. Recruiter, Head Recruiter, Team Lead do not get the row (PROPOSED D258) |
-| Audit   | File link: existing «Видано посилання на файл кандидата»; other polygraph actions reuse history texts                                                                               |
+| Place   | Spec                                                                                                                                                                                                    |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Board   | State words on the card; drag to «Офер» refused with «На «Офер» кандидат переходить після підтвердження результату.»; «Перемістити в…» shows the same reason                                            |
+| Stepper | «Поліграф»: time, place, outcome by role                                                                                                                                                                |
+| History | Texts of §7 stories. A return: «Результат поліграфа повернуто на виправлення», for HR, Head HR, Admin only. Recruiter, Head Recruiter and Team Lead see neither that row nor the second-file row (D258) |
+| Audit   | File link: existing «Видано посилання на файл кандидата»; other polygraph actions reuse history texts                                                                                                   |
 
 `calendar/calendar-event-panel.tsx` and `calendar-row.tsx`, `calendar-grid.tsx`: event «Поліграф», 60 min, stage accent; type filter «Поліграф»; subtitle «Усі події: скринінги, співбесіди та поліграфи». Panel: time, «Місце» (city, address, wraps), «HR-менеджер», «Відкрити картку», «Додати в календар». No-show and finished: muted with `calendar-state-badge`; cancelled hidden. No result.
 
@@ -223,7 +223,7 @@ Eager: one `LazyPart` mount and the action ids. Stepper captions are eager: meas
 | 416 | Admin: places list and dialog                                  |
 | 417 | Admin: empty places                                            |
 
-## 12. Further texts (PROPOSED)
+## 12. Further texts (D256)
 
 All are D256.
 
@@ -237,12 +237,12 @@ All are D256.
 
 ## 13. Open points
 
-| #   | Point                                                                                         | Taken here                            |
-| --- | --------------------------------------------------------------------------------------------- | ------------------------------------- |
-| 1   | May HR keep the same PDF after a return (only the outcome or comment was wrong)?              | yes                                   |
-| 2   | «Не призначено» means both no HR and no time                                                  | second line shows the HR              |
-| 3   | Head HR queue can be empty while sessions are scheduled                                       | own empty text (D256)                 |
-| 4   | A return has no history text of its own                                                       | own line (D256)                       |
-| 5   | «Як знайти» after city or address are edited: does the server drop the place?                 | show and send only while equal (D258) |
-| 6   | The board and stepper must get state words without any result                                 | B5                                    |
-| 7   | After a correction others see «Висновок поліграфа завантажено» twice, which hints at a return | both rows stay                        |
+| #   | Point                                                                                         | Taken here                                                      |
+| --- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| 1   | May HR keep the same PDF after a return (only the outcome or comment was wrong)?              | yes                                                             |
+| 2   | «Не призначено» means both no HR and no time                                                  | second line shows the HR                                        |
+| 3   | Head HR queue can be empty while sessions are scheduled                                       | own empty text (D256)                                           |
+| 4   | A return has no history text of its own                                                       | own line (D256)                                                 |
+| 5   | «Як знайти» after city or address are edited: does the server drop the place?                 | show and send only while equal (D258)                           |
+| 6   | The board and stepper must get state words without any result                                 | B5                                                              |
+| 7   | After a correction others see «Висновок поліграфа завантажено» twice, which hints at a return | only authorized HR, Head HR and Admin see the second row (D258) |

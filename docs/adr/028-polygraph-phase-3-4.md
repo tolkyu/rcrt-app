@@ -182,17 +182,17 @@ All events: `sensitivity GENERAL`, `pii = null`. `R` = `recipientUserIds?`.
 
 `restricted` = the SQL predicate of `polygraph.file.read` on the row. Non-restricted queries never select the protected columns (`case when restricted then …`).
 
-| Reader                               | Restricted                                                                                          | Other readers of the application                                                   | Finance |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------- |
-| Card block, `getApplication`         | status, HR, time, place, all attempts, revisions, comments, file refs                               | state code of §9.1, HR name, time, place; `result` only after the Head HR decision | 404     |
-| Ready and cancellation message       | by `polygraph.message`                                                                              | by `polygraph.message`                                                             | 404     |
-| Board chip, card stepper             | state code of §9.1, time; never a result                                                            | same                                                                               | 404     |
-| Candidate list, vacancy applications | stage only                                                                                          | stage only                                                                         | 404     |
-| Candidate history                    | all polygraph rows, without comments                                                                | same; rejection reason visible                                                     | 404     |
-| Vacancy history                      | stage changes only (`from`, `to`)                                                                   | same                                                                               | 404     |
-| Calendar, `.ics`                     | time, place, HR, state `SCHEDULED \| NO_SHOW \| COMPLETED`; title and place only in the file (D253) | same                                                                               | 404     |
-| Tasks, queue                         | ids, name, vacancy, time                                                                            | none                                                                               | 404     |
-| Statistics, export                   | not in 3.4                                                                                          | not in 3.4                                                                         | —       |
+| Reader                               | Restricted                                                                                          | Other readers of the application                                                                                          | Finance |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------- |
+| Card block, `getApplication`         | status, HR, time, place, all attempts, revisions, comments, file refs                               | state code of §9.1, HR name, time, place; `result` only after the Head HR decision                                        | 404     |
+| Ready and cancellation message       | by `polygraph.message`                                                                              | by `polygraph.message`                                                                                                    | 404     |
+| Board chip, card stepper             | state code of §9.1, time; never a result                                                            | same                                                                                                                      | 404     |
+| Candidate list, vacancy applications | stage only                                                                                          | stage only                                                                                                                | 404     |
+| Candidate history                    | all polygraph rows, without comments                                                                | first recorded result per attempt; return and later corrections hidden before pagination; rejection reason visible (D258) | 404     |
+| Vacancy history                      | stage changes only (`from`, `to`)                                                                   | same                                                                                                                      | 404     |
+| Calendar, `.ics`                     | time, place, HR, state `SCHEDULED \| NO_SHOW \| COMPLETED`; title and place only in the file (D253) | same                                                                                                                      | 404     |
+| Tasks, queue                         | ids, name, vacancy, time                                                                            | none                                                                                                                      | 404     |
+| Statistics, export                   | not in 3.4                                                                                          | not in 3.4                                                                                                                | —       |
 
 A per-role snapshot test of card, board, history, calendar and task responses asserts that no outcome, comment, file id or address field appears where this table forbids it.
 
@@ -200,17 +200,17 @@ A per-role snapshot test of card, board, history, calendar and task responses as
 
 `PolygraphState`, one mapping function and one SQL `case`, used by board, stepper and card. Board and stepper receive no other polygraph status.
 
-| Code              | From                                | Words                               |
-| ----------------- | ----------------------------------- | ----------------------------------- |
-| `UNASSIGNED`      | `UNASSIGNED`                        | «Не призначено»                     |
-| `ASSIGNED`        | `ASSIGNED`                          | «Не призначено», HR on the card     |
-| `SCHEDULED`       | `SCHEDULED`, start in the future    | «Заплановано на {time}»             |
-| `AWAITING_RESULT` | `SCHEDULED`, start passed           | «Очікує висновку»                   |
-| `NEEDS_NEW_TIME`  | `NO_SHOW`                           | «Потрібно перепризначити»           |
-| `AWAITING_REVIEW` | `PENDING_REVIEW`                    | «Очікує перевірки керівником HR»    |
-| `RETURNED`        | `RESULT_RETURNED`                   | «Повернуто на виправлення» (D256)   |
-| `DECIDED`         | `PASSED`, `FAILED`, `NOT_CONFIRMED` | no board chip; stepper: time, place |
-| `CANCELLED`       | `CANCELLED`                         | «Поліграф скасовано»                |
+| Code              | From                                                            | Words                             |
+| ----------------- | --------------------------------------------------------------- | --------------------------------- |
+| `UNASSIGNED`      | `UNASSIGNED`                                                    | «Не призначено»                   |
+| `ASSIGNED`        | `ASSIGNED`                                                      | «Не призначено», HR on the card   |
+| `SCHEDULED`       | `SCHEDULED`, start in the future                                | «Заплановано на {time}»           |
+| `AWAITING_RESULT` | `SCHEDULED` after start; `RESULT_RETURNED` for ordinary readers | «Очікує висновку»                 |
+| `NEEDS_NEW_TIME`  | `NO_SHOW`                                                       | «Потрібно перепризначити»         |
+| `AWAITING_REVIEW` | `PENDING_REVIEW`                                                | «Очікує перевірки керівником HR»  |
+| `RETURNED`        | `RESULT_RETURNED` for restricted readers                        | «Повернуто на виправлення» (D256) |
+| `DECIDED`         | `PASSED`, `FAILED`, `NOT_CONFIRMED`                             | no board chip; stepper: time      |
+| `CANCELLED`       | `CANCELLED`                                                     | «Поліграф скасовано»              |
 
 The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`, present only in the card block and `getApplication` after the decision (D243), or before it as `outcome` for restricted readers. Board and stepper DTOs have neither field.
 
@@ -356,18 +356,17 @@ The result is a separate field, `result: 'PASSED' | 'FAILED' | 'NOT_CONFIRMED'`,
 
 ## 15. Differences from `docs/ux/phase-3-4-polygraph.md`
 
-| UX                                                        | This ADR                                                                |
-| --------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Stepper shows the outcome by role                         | No result in stepper or board; the card block shows it                  |
-| Recruiter and Team Lead see «Очікує висновку» on a return | They see the returned state (stories, STORY-POLY-05-3)                  |
-| A return has no history text of its own                   | Own event `polygraph.result_returned`; its history text comes with D256 |
+| UX                                      | This ADR                                                                |
+| --------------------------------------- | ----------------------------------------------------------------------- |
+| Stepper shows the outcome by role       | No result in stepper or board; the card block shows it                  |
+| A return has no history text of its own | Own event `polygraph.result_returned`; its history text comes with D256 |
 
 ## 16. Risks
 
-| Risk                                                            | Mitigation                                                 |
-| --------------------------------------------------------------- | ---------------------------------------------------------- |
-| Outcome leaks through one of many readers                       | One `visibleAttempt` and one SQL predicate; snapshot tests |
-| History shows to every reader that a result was returned        | No outcome in the row; follows the stories                 |
-| A PDF opened in a new tab is outside the pdf.js rule of ADR-005 | 60 s URL on the storage origin; security review in B2      |
-| `0046` merged before `0045`                                     | Renumber at merge                                          |
-| «Офер» is reachable but has no offer screen until 3.5           | Close and move back work (D241)                            |
+| Risk                                                            | Mitigation                                                                         |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Outcome leaks through one of many readers                       | One `visibleAttempt` and one SQL predicate; snapshot tests                         |
+| History reveals a return or correction to ordinary readers      | Apply the scoped exclusion of return and second-file rows before pagination (D258) |
+| A PDF opened in a new tab is outside the pdf.js rule of ADR-005 | 60 s URL on the storage origin; security review in B2                              |
+| `0046` merged before `0045`                                     | Renumber at merge                                                                  |
+| «Офер» is reachable but has no offer screen until 3.5           | Close and move back work (D241)                                                    |

@@ -1,6 +1,7 @@
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { POLYGRAPH_STATUSES } from '../../lib/polygraph-options';
 import { ACTIVE_APPLICATION_STAGES } from '../../lib/candidate-options';
 import {
   INTERVIEW_STATUSES,
@@ -22,6 +23,7 @@ import {
   appUser,
   interview,
   rescheduleRequest,
+  polygraph,
 } from '../db/schema';
 import type { ApplicationCursorPosition } from '../security/candidate-cursor';
 import { currentTlInterview, utc } from './candidate-card-interview';
@@ -65,6 +67,13 @@ const rowSchema = z.object({
       reschedule: z.enum(PENDING_RESCHEDULE_STATUSES).nullable(),
     })
     .nullable(),
+  polygraph: z
+    .object({
+      status: z.enum(POLYGRAPH_STATUSES),
+      scheduledAt: z.iso.datetime().nullable(),
+      canReadReturn: z.boolean(),
+    })
+    .nullable(),
   teamLeadName: z.string().nullable(),
   permissions: z.array(z.enum(BOARD_WRITE_PERMISSIONS)),
 });
@@ -82,6 +91,7 @@ export interface BoardRead {
   readonly filters: BoardQuery;
   readonly stages: readonly BoardStage[];
   readonly read: SQL;
+  readonly polygraphFileRead: SQL;
   readonly writes: ReadonlyMap<ApplicationWritePermission, SQL>;
   readonly userId: string;
   readonly ownArms: boolean;
@@ -147,6 +157,10 @@ export function boardStatement(args: BoardRead): SQL {
         'meetUrl', (select ${interview.meetUrl} from ${interview} where ${interview.applicationId} = ${application.id} and ${interview.kind} = 'SCREENING' order by (${interview.status} = 'SCHEDULED') desc, ${interview.scheduledAt} desc, ${interview.id} desc limit 1),
         'screeningAt', (select to_char(${interview.scheduledAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') from ${interview} where ${interview.applicationId} = ${application.id} and ${interview.kind} = 'SCREENING' and ${application.stage} = 'IN_WORK' order by (${interview.status} = 'SCHEDULED') desc, ${interview.scheduledAt} desc, ${interview.id} desc limit 1),
         'interview', case when ${application.stage} = 'TL_INTERVIEW' then (select jsonb_build_object('status', i.status, 'scheduledAt', ${utc(sql`i.scheduled_at`)}, 'reschedule', (select r.status from ${rescheduleRequest} r where r.interview_id = i.id and r.status in ('PENDING_RECRUITER', 'PENDING_TL') limit 1)) ${currentTlInterview}) end,
+        'polygraph', case when latest_polygraph.status is not null then jsonb_build_object(
+          'status', latest_polygraph.status, 'scheduledAt', ${utc(sql`latest_polygraph.scheduled_at`)},
+          'canReadReturn', case when latest_polygraph.status = 'RESULT_RETURNED' then ${args.polygraphFileRead} else false end
+        ) end,
         'teamLeadName', (select ${teamLead.fullName} from ${appUser} board_team_lead where ${teamLead.id} = case when ${application.stage} = 'IN_WORK' then ${vacancy.teamLeadId} when ${application.stage} = 'SUBMITTED_TO_TL' and ${application.tlDecision} = 'PENDING' then ${application.teamLeadId} end),
         'permissions', to_jsonb(array_remove(array[${sql.join(writes, sql`, `)}]::text[], null))
       ) as row
@@ -155,6 +169,12 @@ export function boardStatement(args: BoardRead): SQL {
       join ${candidate} on ${candidate.id} = ${application.candidateId}
       join ${vacancy} on ${vacancy.id} = ${application.vacancyId}
       join ${appUser} on ${appUser.id} = ${application.ownerId}
+      left join lateral (
+        select ${polygraph.status}, ${polygraph.scheduledAt}
+        from ${polygraph}
+        where columns.stage = 'POLYGRAPH' and ${polygraph.applicationId} = ${application.id}
+        order by ${polygraph.attemptNo} desc limit 1
+      ) latest_polygraph on true
     ) data) cards order by columns.ordinal`;
 }
 

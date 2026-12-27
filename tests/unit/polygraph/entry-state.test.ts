@@ -135,7 +135,10 @@ describe('polygraphState [ADR-028 §9.1]', () => {
     ['NOT_CONFIRMED', PAST, 'DECIDED'],
     ['CANCELLED', null, 'CANCELLED'],
   ] as const)('%s', (status, scheduledAt, state) => {
-    expect(polygraphState({ status, scheduledAt }, clock)).toBe(state);
+    expect(polygraphState({ status, scheduledAt }, clock, true)).toBe(state);
+    expect(polygraphState({ status, scheduledAt }, clock, false)).toBe(
+      state === 'RETURNED' ? 'AWAITING_RESULT' : state,
+    );
   });
 });
 

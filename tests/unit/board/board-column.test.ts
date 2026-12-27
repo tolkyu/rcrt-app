@@ -31,6 +31,7 @@ const card = (overrides: Partial<BoardCard> = {}): BoardCard => ({
   teamLeadName: null,
   screeningAt: null,
   interview: null,
+  polygraph: null,
   blocked: [],
   actions: [],
   ...overrides,

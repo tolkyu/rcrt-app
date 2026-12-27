@@ -633,7 +633,7 @@ Side states: `CANCELLED` (trigger never reached, e.g. probation failed before tr
 | D243 | Part 3.4: when others see the outcome | **Approved by owner 2026-12-25.** Recruiter, Head Recruiter and Team Lead see the outcome only after the Head HR decision. The rejection reason «Поліграф не пройдено» stays visible to them in history. |
 | D244 | Part 3.4: place, time and ready message | **Approved by owner 2026-12-25.** Every reader of the application sees date, time, city and address. The ready message is shown to HR, Head HR, Head Recruiter, the owner Recruiter and Admin. |
 | D245 | Part 3.4: reason «Поліграф не пройдено» | **Approved by owner 2026-12-25.** It is chosen only by Head HR or Admin after a confirmed fail or «Не підтверджено». Other reasons work at any time, also while the result waits for review. |
-| D246 | Part 3.4: assignment | **Approved by owner 2026-12-25.** HR takes only an unassigned polygraph; Head HR assigns and reassigns; any HR of the vertical may schedule, record a no-show and enter a result. |
+| D246 | Part 3.4: assignment | **Approved by owner 2026-12-25.** HR takes only an unassigned polygraph; Head HR assigns and reassigns; any HR of the vertical may schedule, record a no-show and enter a result. **Clarified by owner 2026-12-26.** While an attempt waits for review, Admin can hand it over in user settings before deactivation or role removal. Head HR retains advance reassignment through the API in their vertical. |
 | D247 | Part 3.4: own result | **Approved by owner 2026-12-25.** Head HR may review a result that he entered himself. |
 | D248 | Part 3.4: time after the start | **Approved by owner 2026-12-25.** After the start the time changes only through a no-show. |
 | D249 | Part 3.4: session length | **Approved by owner 2026-12-25.** 60 minutes in the calendar; no field. |
@@ -643,7 +643,9 @@ Side states: `CANCELLED` (trigger never reached, e.g. probation failed before tr
 | D253 | Part 3.4: calendar file | **Approved by owner 2026-12-25.** There is a file for a polygraph: candidate, vacancy, city, address; no contacts, result or comment. |
 | D254 | Part 3.4: wrong result or PDF | **Approved by owner 2026-12-25.** While the result waits for review, Head HR (or Admin) may return it to HR for correction, with a required comment. Same attempt, no new session. HR replaces the PDF and/or changes the outcome and comment, and saves again. The history keeps both files; Head HR, HR and Admin read them. Not possible after «Підтвердити» or «Не підтверджено». Third review action in POLY-05. Texts: D256. |
 | D255 | Candidate card: name of the stage button | **Approved by owner 2026-12-25.** The button «Ще дії» in the stage block of the candidate card is named «Дії з кандидатурою». The header button stays «Ще дії». |
+| D256 | Part 3.4: return, audit and queue texts | **Approved by owner 2026-12-26.** «Повернути на виправлення», «Повернуто на виправлення», «Результат поліграфа повернуто на виправлення», «Змінено місця для поліграфа», «Немає результатів на перевірку». |
 | D257 | Part 3.4: new texts | **Approved by owner 2026-12-25.** The texts and ready messages of `docs/stories/phase-3-4.md` §7, except the texts of D256. |
+| D258 | Part 3.4: visibility of correction and directions | **Approved by owner 2026-12-26.** Recruiter, Head Recruiter and Team Lead see «Очікує висновку» during correction. Only authorized HR, Head HR and Admin see the return and second-file history rows. Show and send «Як знайти» only while both city and address match the catalog place. |
 
 ---
 

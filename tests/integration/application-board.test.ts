@@ -112,6 +112,7 @@ describe('board role scope and VIS-02 counts', () => {
             'teamLeadName',
             'screeningAt',
             'interview',
+            'polygraph',
             'blocked',
           ].sort(),
         );
@@ -134,6 +135,7 @@ describe('board role scope and VIS-02 counts', () => {
             );
         if (kind === 'tl' || kind === 'hr')
           expect(card.teamLeadName).toBeNull();
+        if (card.stage !== 'POLYGRAPH') expect(card.polygraph).toBeNull();
         if (card.stage !== 'IN_WORK') expect(card.screeningAt).toBeNull();
       }
     },
@@ -488,7 +490,7 @@ describe('board card facts per role', () => {
   let inWork: string;
   let fresh: string;
 
-  const add = async (stage: 'NEW' | 'IN_WORK') => {
+  const add = async (stage: 'NEW' | 'IN_WORK' | 'POLYGRAPH') => {
     const id = randomUUID();
     const owner = user(recruiter);
     await db.admin`with person as (insert into app.candidate (vertical_id, full_name, search_name, sourcer_id, owner_id, sourcer_since, last_activity_at)
@@ -588,6 +590,34 @@ describe('board card facts per role', () => {
       ]);
     } finally {
       await setVacancy('OPEN', user('vasyl.tl@demo'));
+    }
+  });
+
+  it('returns only the latest neutral polygraph summary in the application scope [POLY-05, D258]', async () => {
+    const id = await add('POLYGRAPH');
+    const time = '2026-12-01T12:00:00.000Z';
+    await db.admin`insert into app.polygraph
+    (application_id, attempt_no, status, scheduled_at, hr_user_id, city, address, review_comment, cancelled_at)
+    values
+    (${id}, 1, 'CANCELLED', '2026-11-01', null, null, null, null, '2026-11-01'),
+    (${id}, 2, 'RESULT_RETURNED', ${time}, ${user('hr@demo')}, 'Київ', 'Закрита адреса', 'Закрита примітка', null)`;
+
+    const recruiter = { role: 'HEAD_RECRUITER', verticalId: G };
+    for (const [roles, state] of [
+      [[recruiter, { role: 'HR', verticalId: C }], 'AWAITING_RESULT'],
+      [[recruiter, { role: 'HR', verticalId: G }], 'RETURNED'],
+      [[{ role: 'ADMIN', verticalId: null }], 'RETURNED'],
+    ] as const) {
+      const result = await listBoardColumn(
+        context('admin@demo', { roles }),
+        'POLYGRAPH',
+        query({ vacancyId }),
+      );
+      expect(result.count).toBe(1);
+      expect(
+        boardColumnSchema.parse(result).items.find((card) => card.id === id)
+          ?.polygraph,
+      ).toEqual({ state, scheduledAt: time });
     }
   });
 });

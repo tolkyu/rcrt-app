@@ -1,6 +1,6 @@
 # Phase 3.4 — Polygraph · User stories
 
-> **Approved by the owner on 2026-12-25** (PRD D240–D255, D257). D254 is option b: Head HR returns a result for correction. Open: the texts D256 and the display rules D258 (PROPOSED).
+> **Approved by the owner on 2026-12-25** (PRD D240–D255, D257). D254 is option b: Head HR returns a result for correction. The owner approved D256 and D258 on 2026-12-26.
 > Screens: `docs/ux/phase-3-4-polygraph.md`.
 > Sources: PRD POLY-01..05, PIPE-02/03/06/07/10, HIST-01..03, VIS-01..03, UI-01/04/05, NOTIF, §2.3, ROUTE-05, ROLE-06, D3, D25, D88, D91, D177–D184, D189, D202, D208, D209, D211, D214; `docs/pipeline-state-machine.md` (T09, T11–T14d, T23b, T24, T25b, T29, §9.1); `docs/authz-matrix.md` §2.3; ADR-025; ADR-005; ERD (`polygraph`, `polygraph_location`).
 
@@ -356,7 +356,7 @@ As a user with access, I want to see where the candidate is.
 - Board chip: «Не призначено», «{date}», «Потрібно перепризначити», «Очікує перевірки», «Повернуто на виправлення» (HR, Head HR, Admin; others see «Очікує висновку»). No result on the board.
 - Board: «Поліграф» → «Офер» is not a drag action: «На «Офер» кандидат переходить після підтвердження результату.» Back is the move-back dialog.
 - History: assigned, scheduled, changed, no-show, result entered, returned, checked, new polygraph, cancelled. No result, comment or address. Actor and time as usual.
-- The row of a return is shown only to Head HR, HR and Admin. Recruiter, Head Recruiter and Team Lead do not get it, also under any filter; they keep «Очікує висновку» (PROPOSED D258).
+- Only authorized Head HR, HR and Admin see the return and second-file rows. Recruiter, Head Recruiter and Team Lead see neither row under any filter and keep «Очікує висновку» during correction (D258).
 - (negative) A next or other Team Lead sees nothing of this application (404). No history row holds a result word.
 
 **Data:** read only. **Events / notifications / statistics:** none. **Edges:** deactivated actor keeps the name with «неактивний».
@@ -416,27 +416,27 @@ As an **Admin**, I want open polygraphs handed over before I switch a person off
 
 Full text in PRD §14.
 
-| ID   | Short                                                                                                                                     |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| D240 | vacancy status, table §2.2                                                                                                                |
-| D241 | reject, withdraw, move back at «Офер»                                                                                                     |
-| D242 | comments: Head HR, HR, Admin                                                                                                              |
-| D243 | outcome for others after the decision                                                                                                     |
-| D244 | place and time for all readers; message without Team Lead                                                                                 |
-| D245 | «Поліграф не пройдено» only after review                                                                                                  |
-| D246 | HR takes unassigned; Head HR reassigns; any HR acts                                                                                       |
-| D247 | own result may be reviewed                                                                                                                |
-| D248 | after the start only through a no-show                                                                                                    |
-| D249 | 60 minutes                                                                                                                                |
-| D250 | place with optional «Як знайти»                                                                                                           |
-| D251 | undo creates a new attempt                                                                                                                |
-| D252 | queue on «Головна»                                                                                                                        |
-| D253 | calendar file                                                                                                                             |
-| D254 | return for correction                                                                                                                     |
-| D255 | «Дії з кандидатурою»                                                                                                                      |
-| D256 | **PROPOSED:** five texts (three for D254, audit label, Head HR empty queue)                                                               |
-| D257 | texts of §7                                                                                                                               |
-| D258 | **PROPOSED:** after a return others see «Очікує висновку» and no history row of the return; «Як знайти» only while city and address match |
+| ID   | Short                                                                                                                                                    |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D240 | vacancy status, table §2.2                                                                                                                               |
+| D241 | reject, withdraw, move back at «Офер»                                                                                                                    |
+| D242 | comments: Head HR, HR, Admin                                                                                                                             |
+| D243 | outcome for others after the decision                                                                                                                    |
+| D244 | place and time for all readers; message without Team Lead                                                                                                |
+| D245 | «Поліграф не пройдено» only after review                                                                                                                 |
+| D246 | HR takes unassigned; Head HR reassigns; any HR acts                                                                                                      |
+| D247 | own result may be reviewed                                                                                                                               |
+| D248 | after the start only through a no-show                                                                                                                   |
+| D249 | 60 minutes                                                                                                                                               |
+| D250 | place with optional «Як знайти»                                                                                                                          |
+| D251 | undo creates a new attempt                                                                                                                               |
+| D252 | queue on «Головна»                                                                                                                                       |
+| D253 | calendar file                                                                                                                                            |
+| D254 | return for correction                                                                                                                                    |
+| D255 | «Дії з кандидатурою»                                                                                                                                     |
+| D256 | **Approved:** five texts (three for D254, audit label, Head HR empty queue)                                                                              |
+| D257 | texts of §7                                                                                                                                              |
+| D258 | **Approved:** «Очікує висновку» during correction, no return or second-file rows for ordinary readers, and «Як знайти» only while city and address match |
 
 ## 6. Contradictions between documents (resolved)
 
@@ -505,7 +505,7 @@ No new texts for dialog titles and audit labels of polygraph actions: titles reu
 
 The return dialog reuses «Коментар» and «Додайте коментар».
 
-PROPOSED D258: the history line of a return is shown only to Head HR, HR and Admin.
+D258: only authorized Head HR, HR and Admin see the return and second-file history rows.
 
 ## 8. Traceability
 
@@ -526,6 +526,5 @@ PROPOSED D258: the history line of a return is shown only to Head HR, HR and Adm
 ## 9. Status
 
 - **Ready for design and build:** A0, A1, A2, B1, B2, B3a, B3b, B4, B5, U1, C1, T1, R1.
-- **Waits for D256 texts:** U2, U3; one string each in A1 (audit label of places) and T1 (Head HR empty queue).
-- **D258 does not block:** the build follows the proposed rules.
+- D256 copy and D258 visibility rules are approved.
 - **Data from the owner (does not block):** real addresses of polygraph places.

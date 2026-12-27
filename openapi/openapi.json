@@ -13139,6 +13139,31 @@
                             "required": ["status", "scheduledAt", "reschedule"],
                             "additionalProperties": false
                           },
+                          "polygraph": {
+                            "type": ["object", "null"],
+                            "properties": {
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "UNASSIGNED",
+                                  "ASSIGNED",
+                                  "SCHEDULED",
+                                  "AWAITING_RESULT",
+                                  "NEEDS_NEW_TIME",
+                                  "AWAITING_REVIEW",
+                                  "RETURNED",
+                                  "DECIDED",
+                                  "CANCELLED"
+                                ]
+                              },
+                              "scheduledAt": {
+                                "type": ["string", "null"],
+                                "format": "date-time"
+                              }
+                            },
+                            "required": ["state", "scheduledAt"],
+                            "additionalProperties": false
+                          },
                           "blocked": {
                             "type": "array",
                             "items": {
@@ -13210,6 +13235,7 @@
                           "teamLeadName",
                           "screeningAt",
                           "interview",
+                          "polygraph",
                           "blocked",
                           "actions"
                         ],
@@ -13436,6 +13462,31 @@
                                   ],
                                   "additionalProperties": false
                                 },
+                                "polygraph": {
+                                  "type": ["object", "null"],
+                                  "properties": {
+                                    "state": {
+                                      "type": "string",
+                                      "enum": [
+                                        "UNASSIGNED",
+                                        "ASSIGNED",
+                                        "SCHEDULED",
+                                        "AWAITING_RESULT",
+                                        "NEEDS_NEW_TIME",
+                                        "AWAITING_REVIEW",
+                                        "RETURNED",
+                                        "DECIDED",
+                                        "CANCELLED"
+                                      ]
+                                    },
+                                    "scheduledAt": {
+                                      "type": ["string", "null"],
+                                      "format": "date-time"
+                                    }
+                                  },
+                                  "required": ["state", "scheduledAt"],
+                                  "additionalProperties": false
+                                },
                                 "blocked": {
                                   "type": "array",
                                   "items": {
@@ -13507,6 +13558,7 @@
                                 "teamLeadName",
                                 "screeningAt",
                                 "interview",
+                                "polygraph",
                                 "blocked",
                                 "actions"
                               ],
