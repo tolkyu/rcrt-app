@@ -1,5 +1,11 @@
 # PROGRESS
 
+## 2026-12-28 — Candidate card: no old actions after a write [PIPE-02, D196]
+
+- After any application write, including `STALE_STATE`, the pipeline panel buttons stay in place but are dimmed and do nothing until a server read of the card succeeds. A local cache patch does not unblock them. A failed read shows the existing retry block under the panel.
+- Validation: unit suite (464 files, 10605 tests), `tsc --noEmit`, ESLint, Prettier. Build, `perf:size` and browser checks are pending; estimated card cost is about 255 bytes gzip against about 430 bytes of headroom.
+- Gap: the blocked buttons are not announced as disabled to screen readers (the wrapper has `aria-busy` only). Header card actions are not blocked.
+
 ## 2026-12-27 — U2 polygraph result and review [POLY-03, POLY-04, POLY-05, D183, D245, D254]
 
 - Card: HR enters the result (PDF, outcome, comment) with upload progress, cancel and retry, and corrects a returned one with or without a new file. Head HR and Admin confirm, refuse, return, order a retake and reject with «Поліграф не пройдено» in the existing close dialog. Earlier attempts and PDFs are listed for the roles the server projection allows.

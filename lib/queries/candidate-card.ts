@@ -5,6 +5,7 @@ import {
 } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
 import type { HistoryFilter } from '@/lib/candidate-history';
+import { outdatedCards } from '@/lib/card-outdated';
 import { queryKeys } from '@/lib/query-keys';
 import type { CandidateHistoryPage } from '@/lib/schemas/candidate-card';
 import { retryServerErrors } from './vacancy-detail';
@@ -21,7 +22,11 @@ export const candidateCardQuery = (id: string) =>
   queryOptions({
     queryKey: queryKeys.candidate(id),
     retry: retryServerErrors,
-    queryFn: ({ signal }) => requestCandidateCard(id, signal),
+    queryFn: async ({ signal }) => {
+      const card = await requestCandidateCard(id, signal);
+      if (!signal.aborted) outdatedCards.delete(id);
+      return card;
+    },
   });
 
 export const candidateHistoryQuery = (id: string, filter: HistoryFilter) =>

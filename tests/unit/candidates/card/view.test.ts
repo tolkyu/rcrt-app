@@ -15,6 +15,7 @@ import {
   within,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
+import type * as navigation from 'next/navigation';
 import { createElement, isValidElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as commentThread from '@/components/candidates/candidate-comment-thread';
@@ -38,6 +39,12 @@ import {
 } from '@/lib/schemas/candidate-card';
 import { effectiveGrantSchema, meSchema, type Me } from '@/lib/schemas/me';
 import messages from '../../../../messages/uk.json' with { type: 'json' };
+
+vi.mock('next/navigation', async (load) => ({
+  ...(await load<typeof navigation>()),
+  usePathname: () => `/candidates/${ID}`,
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 type AccessOptions = Parameters<typeof access.useCandidateCardAccess>[0];
 const captured = vi.hoisted(() => ({ options: undefined as unknown }));
@@ -1773,6 +1780,140 @@ it('isolates close/reopen history from callbacks of the old generation', async (
   });
   expect(next?.capture().isCurrent()).toBe(true);
 });
+it.each([
+  ['submit', 'stale'],
+  ['withdraw', 'stale'],
+  ['submit', 'saved'],
+] as const)(
+  'blocks old application actions after %s answers %s until a card read succeeds [PIPE-02, D196]',
+  async (path, outcome) => {
+    const app = {
+      ...application(1, 'IN_WORK', 'V-0001'),
+      meetLinkStored: true,
+      canReject: true,
+      canWithdraw: true,
+      actions: [
+        {
+          action: 'SUBMIT_TO_TL',
+          to: 'SUBMITTED_TO_TL',
+          onBehalf: false,
+          undoWindow: null,
+        },
+      ],
+    };
+    const other = { ...application(2, 'NEW', 'V-0002'), canWithdraw: true };
+    cards.set(ID, ok(buildCard(ID, NAME, [app, other])));
+    const post = path === 'submit' ? '/submit-to-tl' : '/withdraw';
+    const normal = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) =>
+      String(input).endsWith(post)
+        ? Promise.resolve(
+            outcome === 'stale'
+              ? json({ code: 'STALE_STATE' }, 409)
+              : json({
+                  id: appId(1),
+                  candidateId: ID,
+                  vacancyId: VACANCY,
+                  verticalId: VACANCY,
+                  positionId: null,
+                  stage: 'SUBMITTED_TO_TL',
+                  ownerId: PERSON,
+                  sourcerId: PERSON,
+                  sourceType: 'DIRECT',
+                  version: 2,
+                  stageEnteredAt: '2026-11-20T08:00:00.000Z',
+                  createdAt: '2026-11-20T08:00:00.000Z',
+                }),
+          )
+        : normal(input, init),
+    );
+    const pipeline = messages.applications.pipeline;
+    const view = mount({ requested: appId(1) });
+    await ready(NAME);
+    const controls = () => [
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-card-action="submit"], [data-close-action]',
+      ),
+    ];
+    const usable = () =>
+      controls().filter((element) => !element.closest('[aria-busy="true"]'));
+    const [submit] = await screen.findAllByRole('button', {
+      name: pipeline.actions.submit,
+    });
+    fireEvent.click(
+      path === 'submit'
+        ? submit!
+        : screen.getByRole('button', { name: copy.close.withdraw }),
+    );
+    const dialog = within(
+      await screen.findByRole(path === 'submit' ? 'dialog' : 'alertdialog'),
+    );
+    if (path === 'submit')
+      for (const label of [pipeline.submit.notes, pipeline.submit.summary])
+        fireEvent.change(dialog.getByLabelText(new RegExp(label)), {
+          target: { value: 'Підсумок' },
+        });
+    else
+      fireEvent.change(dialog.getByRole('textbox'), {
+        target: { value: 'Відмовився від участі' },
+      });
+    cards.set(ID, () => 'hold');
+    fireEvent.click(
+      dialog.getByRole('button', {
+        name:
+          path === 'submit'
+            ? pipeline.submit.confirm
+            : copy.close.withdrawConfirm,
+      }),
+    );
+    await waitFor(() => expect(heldCards).toHaveLength(1));
+    if (outcome === 'stale')
+      fireEvent.click(
+        await screen.findByRole('button', { name: messages.common.close }),
+      );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(controls().length).toBeGreaterThan(0);
+    expect(usable()).toHaveLength(0);
+    for (const control of controls()) {
+      expect(fireEvent.keyDown(control, { key: 'Enter' })).toBe(false);
+      expect(fireEvent.keyDown(control, { key: 'Tab' })).toBe(true);
+      expect(fireEvent.pointerDown(control)).toBe(false);
+      fireEvent.click(control);
+    }
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    act(() =>
+      client.setQueryData(queryKeys.candidate(ID), (card: unknown) => card),
+    );
+
+    view.update({ requested: appId(2) });
+    await waitFor(() => expect(controls().length).toBeGreaterThan(0));
+    expect(usable()).toHaveLength(0);
+    view.update({ requested: appId(1) });
+    expect(usable()).toHaveLength(0);
+
+    await act(async () =>
+      heldCards.splice(0)[0]?.resolve(json({ code: 'INTERNAL' }, 500)),
+    );
+    cards.set(ID, () => json({ code: 'INTERNAL' }, 500));
+    const retry = await screen.findByRole('button', {
+      name: messages.common.retry,
+    });
+    expect(usable()).toHaveLength(0);
+    cards.set(
+      ID,
+      ok(buildCard(ID, NAME, [{ ...app, version: 2, actions: [] }, other])),
+    );
+    fireEvent.click(retry);
+    await waitFor(() => expect(usable().length).toBeGreaterThan(0));
+    expect(
+      screen.queryByRole('button', { name: messages.common.retry }),
+    ).toBeNull();
+  },
+  20_000,
+);
 it('opens the pipeline dialog from the panel and closes it on cancel', async () => {
   cards.set(
     ID,
