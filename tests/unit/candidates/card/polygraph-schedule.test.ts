@@ -174,6 +174,16 @@ describe('polygraph scheduling [POLY-02, D244, D258]', () => {
     fireEvent.click(confirm());
     expect(writes(view.request)).toHaveLength(0);
   });
+  it('shows a schema date error and focuses a valid wall time beyond the maximum year', () => {
+    const view = mount();
+    const input = screen.getByLabelText(/Дата й час/);
+    fireEvent.change(input, { target: { value: '2101-01-15T14:00' } });
+    fireEvent.click(confirm());
+    expect(screen.getByText(copy.timeInvalid)).toBeTruthy();
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(input);
+    expect(writes(view.request)).toHaveLength(0);
+  });
   it('shows required field errors and focuses the first missing value', () => {
     const view = mount([], false);
     fireEvent.change(screen.getByLabelText(/Місто/), { target: { value: '' } });

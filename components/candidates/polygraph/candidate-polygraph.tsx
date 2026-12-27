@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StickyActionBar } from '@/components/ui/sticky-action-bar';
 import { DATE_TIME } from '@/lib/format';
-import { candidatePolygraphQuery } from '@/lib/queries/candidate-polygraph';
+import { candidatePolygraphPlanningQuery } from '@/lib/queries/candidate-polygraph';
 import type { useCandidateCardAccess } from '../use-candidate-card-access';
 import { useTakePolygraph } from './use-take-polygraph';
 
@@ -45,7 +45,9 @@ export default function CandidatePolygraph({
   );
   const closed = access.state.kind === 'unavailable';
   const query = useQuery({
-    ...candidatePolygraphQuery(candidateId, applicationId),
+    ...candidatePolygraphPlanningQuery(candidateId, applicationId),
+    // The stage panel owns mount refreshes, so its lazy block shares the same read.
+    refetchOnMount: false,
     enabled: access.enabled,
     subscribed: !closed,
   });

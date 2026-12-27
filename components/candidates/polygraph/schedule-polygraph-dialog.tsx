@@ -72,6 +72,10 @@ export default function SchedulePolygraphDialog(props: {
     scheduledAt: iso,
   });
   const past = iso !== null && Date.parse(iso) <= now;
+  const invalid = (field: string) =>
+    submitted &&
+    !parsed.success &&
+    parsed.error.issues.some(({ path }) => path[0] === field);
   const timeError =
     scheduled && iso === null
       ? time('error.timeSkipped')
@@ -79,11 +83,9 @@ export default function SchedulePolygraphDialog(props: {
         ? time('error.timeInPast')
         : submitted && !scheduled
           ? time('slots.needTime')
-          : undefined;
-  const invalid = (field: string) =>
-    submitted &&
-    !parsed.success &&
-    parsed.error.issues.some(({ path }) => path[0] === field);
+          : invalid('scheduledAt')
+            ? t('timeInvalid')
+            : undefined;
   const title = t(props.change ? 'changeTime' : 'schedule');
   const ready = Boolean(places.data);
   useEffect(() => {
