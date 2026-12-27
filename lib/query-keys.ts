@@ -130,6 +130,13 @@ export const queryKeys = {
       sourceApplicationId?.toLowerCase() ?? null,
     ] as const,
   candidate: (id: string) => ['candidate', id.toLowerCase()] as const,
+  candidatePolygraph: (candidateId: string, applicationId: string) =>
+    [
+      'candidate',
+      candidateId.toLowerCase(),
+      'polygraph',
+      applicationId.toLowerCase(),
+    ] as const,
   interviewDraft: (applicationId: string, kind: string) =>
     ['interview-draft', applicationId, kind] as const,
   candidateHistory: (id: string, filter: HistoryFilter) =>

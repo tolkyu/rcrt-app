@@ -1,5 +1,13 @@
 # PROGRESS
 
+## 2026-12-27 — Polygraph U1 candidate card, first slice [POLY-01, POLY-02, D244, D246, D255, D258]
+
+- Lazy candidate-card panel reads the selected application's B5 projection: state, Kyiv date/time, HR, city, address and permitted directions. Authorized final decisions use the projected result label; protected comments, revisions and files remain for U2.
+- HR can use «Взяти собі» only when B5 supplies `TAKE`. The existing assignment API validates the actor, scope, version and replay key. No optimistic write or success toast; completion focuses the block status and refreshes application caches.
+- Read access and mutation lifetime follow the candidate-card authority; selected applications have separate read keys. The D255 stage-menu label was already correct.
+- Focused panel, pipeline and interview tests passed; focused ESLint passed. Production build, route size, browser verification and screenshots are coordinated separately before acceptance.
+- Remaining U1 slices: assign/reassign HR, schedule/reschedule, no-show and ready message. U2 retains result/files/review/attempt history.
+
 ## 2026-12-26 — Polygraph B5 card and history [POLY-05, HIST-02, D258]
 
 - The board read model is in PR #149. The candidate stepper shares its neutral state and scheduled time.

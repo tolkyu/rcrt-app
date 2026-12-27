@@ -31,6 +31,7 @@ import {
   useInterviewStatusLine,
 } from './candidate-pipeline-interview';
 import type { PipelineMenuItem } from './candidate-pipeline-menu';
+import type { PolygraphAccess } from './polygraph/candidate-polygraph';
 
 const createMenu = () => lazy(() => import('./candidate-pipeline-menu'));
 const createUndo = () => lazy(() => import('./candidate-pipeline-undo'));
@@ -53,6 +54,9 @@ const Notice = createNotice();
 const Message = createMessage();
 const createRouting = () => lazy(() => import('./candidate-pipeline-routing'));
 const Routing = createRouting();
+const createPolygraph = () =>
+  lazy(() => import('./polygraph/candidate-polygraph'));
+const Polygraph = createPolygraph();
 
 function LazyPart<T>({
   initial,
@@ -676,14 +680,34 @@ const CANCELLABLE: readonly Application['stage'][] = [
 
 export function CandidatePipelinePanel({
   telegram,
+  access,
   ...props
 }: Parameters<typeof PipelineActions>[0] & {
   telegram?: string | null | undefined;
+  access?: PolygraphAccess;
 }) {
   const { application } = props;
   return (
     <>
       <PipelineActions {...props} telegram={telegram} />
+      {application.polygraph && access && (
+        <LazyPart
+          key={application.id}
+          initial={Polygraph}
+          create={createPolygraph}
+          fallback={<span aria-hidden="true" className="block h-32" />}
+        >
+          {(Part) => (
+            <Part
+              candidateId={props.candidateId}
+              applicationId={application.id}
+              vacancyId={application.vacancy.id}
+              version={application.version}
+              access={access}
+            />
+          )}
+        </LazyPart>
+      )}
       {application.canManageInterview &&
         CANCELLABLE.includes(application.stage) && (
           <LazyPart initial={Notice} create={createNotice}>
