@@ -8,7 +8,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StickyActionBar } from '@/components/ui/sticky-action-bar';
 import { DATE_TIME } from '@/lib/format';
 import { candidatePolygraphPlanningQuery } from '@/lib/queries/candidate-polygraph';
+import { useRenderAt } from '../candidate-interview-message';
 import type { useCandidateCardAccess } from '../use-candidate-card-access';
+import CandidatePolygraphMessage from './candidate-polygraph-message';
 import { useTakePolygraph } from './use-take-polygraph';
 
 export type PolygraphAccess = Pick<
@@ -21,17 +23,22 @@ export default function CandidatePolygraph({
   applicationId,
   vacancyId,
   version,
+  telegram,
   access,
   onSchedule,
+  onNoShow,
 }: {
   candidateId: string;
   applicationId: string;
   vacancyId: string;
   version: number;
+  telegram?: string | null | undefined;
   access: PolygraphAccess;
   onSchedule?: (() => void) | undefined;
+  onNoShow?: ((opener: HTMLElement) => void) | undefined;
 }) {
   const t = useTranslations('applications.polygraph');
+  const interview = useTranslations('applications.pipeline.interview');
   const common = useTranslations('common');
   const format = useFormatter();
   const id = useId();
@@ -51,6 +58,11 @@ export default function CandidatePolygraph({
     enabled: access.enabled,
     subscribed: !closed,
   });
+  const latestRead = query.data?.latest;
+  useRenderAt(
+    latestRead?.state === 'SCHEDULED' ? (latestRead.scheduledAt ?? '') : '',
+    () => void query.refetch(),
+  );
   if (closed) return null;
   if (query.isError)
     return (
@@ -95,6 +107,17 @@ export default function CandidatePolygraph({
       {take.pending ? t('taking') : t('take')}
     </Button>
   );
+  const noShowButton = onNoShow && query.data.actions.includes('NO_SHOW') && (
+    <Button
+      type="button"
+      variant="outline"
+      className="min-h-11 self-start"
+      disabled={query.isFetching}
+      onClick={(event) => onNoShow(event.currentTarget)}
+    >
+      {interview('noShowCandidate')}
+    </Button>
+  );
   return (
     <section
       aria-labelledby={id}
@@ -124,6 +147,17 @@ export default function CandidatePolygraph({
         <p>{t('directions', { directions: latest.directions })}</p>
       )}
       {latest.hrName && <p>{t('hr', { name: latest.hrName })}</p>}
+      {latest.state === 'NEEDS_NEW_TIME' && latest.noShowComment && (
+        <p className="whitespace-pre-line">
+          {t('noShowComment', { comment: latest.noShowComment })}
+        </p>
+      )}
+      {query.data.message && (
+        <CandidatePolygraphMessage
+          message={query.data.message}
+          telegram={telegram}
+        />
+      )}
       {take.failure && (
         <p role="alert" className="text-error-text">
           {t(take.failure)}
@@ -137,6 +171,7 @@ export default function CandidatePolygraph({
           </StickyActionBar>
         </>
       )}
+      {noShowButton}
     </section>
   );
 }
