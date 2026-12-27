@@ -59,6 +59,7 @@ export default function MoveBackDialog({
     },
     onDone: () => {
       onDone();
+      if (routeHeld.current) return;
       toast.success(
         target && consequence
           ? tHistory('stageChanged', {
@@ -67,8 +68,7 @@ export default function MoveBackDialog({
             })
           : t('done'),
       );
-      if (losesAccess && !keepRoute && !routeHeld.current)
-        router.push('/candidates');
+      if (losesAccess && !keepRoute) router.push('/candidates');
     },
   });
   return (
