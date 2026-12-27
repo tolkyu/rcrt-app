@@ -56,11 +56,41 @@ export function BoardClockProvider({ children }: { children: ReactNode }) {
   return <BoardClock value={now}>{children}</BoardClock>;
 }
 
-function useInterviewState(card: BoardCard) {
+function useStageSchedule(card: BoardCard) {
   const t = useTranslations('applications.pipeline');
+  const tPolygraph = useTranslations('applications.polygraph');
   const format = useFormatter();
   const loadedAt = useNow();
   const now = useContext(BoardClock) ?? loadedAt;
+  const shortTime = (value: string) =>
+    format.dateTime(new Date(value), {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  const polygraph = card.stage === 'POLYGRAPH' ? card.polygraph : null;
+  if (polygraph) {
+    const { state, scheduledAt } = polygraph;
+    if (state === 'DECIDED') return null;
+    if (state === 'SCHEDULED' && scheduledAt)
+      return {
+        icon: Calendar,
+        text: shortTime(scheduledAt),
+        tone: INTERVIEW_TONE.planned,
+      };
+    return {
+      icon: state === 'NEEDS_NEW_TIME' ? CalendarX : Clock,
+      text:
+        state === 'AWAITING_REVIEW'
+          ? tPolygraph('boardAwaitingReview')
+          : tPolygraph(`states.${state}`),
+      tone:
+        state === 'NEEDS_NEW_TIME' || state === 'RETURNED'
+          ? INTERVIEW_TONE.waiting
+          : INTERVIEW_TONE.planned,
+    };
+  }
   const interview = card.stage === 'TL_INTERVIEW' ? card.interview : null;
   if (!interview) return null;
   if (interview.status.startsWith('NO_SHOW'))
@@ -76,12 +106,7 @@ function useInterviewState(card: BoardCard) {
       tone: INTERVIEW_TONE.waiting,
     };
   if (interview.status !== 'SCHEDULED') return null;
-  const at = format.dateTime(new Date(interview.scheduledAt), {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const at = shortTime(interview.scheduledAt);
   const overdue =
     Date.parse(interview.scheduledAt) + ATTENDANCE_DUE_HOURS * 3_600_000 <=
     now.getTime();
@@ -94,10 +119,10 @@ function useInterviewState(card: BoardCard) {
     : { icon: Calendar, text: at, tone: INTERVIEW_TONE.planned };
 }
 
-function InterviewLine({
+function ScheduleLine({
   state,
 }: {
-  state: NonNullable<ReturnType<typeof useInterviewState>>;
+  state: NonNullable<ReturnType<typeof useStageSchedule>>;
 }) {
   const Icon = state.icon;
   return (
@@ -140,7 +165,7 @@ export function BoardCardBody({
   const tState = useTranslations('applications.pipeline.status');
   const name = card.candidate.fullName ?? t('unnamed');
   const subState = subStateKey(card);
-  const interview = useInterviewState(card);
+  const schedule = useStageSchedule(card);
   const vacancy = t('vacancy', {
     number: formatBoardVacancyNumber(card.vacancy.number),
     title: card.vacancy.title,
@@ -171,7 +196,7 @@ export function BoardCardBody({
           {stateLine}
         </span>
       )}
-      {interview && <InterviewLine state={interview} />}
+      {schedule && <ScheduleLine state={schedule} />}
       <span className="text-muted-foreground flex items-center gap-2 text-xs">
         <Avatar
           name={card.owner.fullName}
@@ -203,7 +228,7 @@ export const BoardCardView = memo(function BoardCardView({
   const tState = useTranslations('applications.pipeline.status');
   const tActions = useTranslations('applications.pipeline.actions');
   const tInterview = useTranslations('applications.pipeline.interview');
-  const interview = useInterviewState(card);
+  const schedule = useStageSchedule(card);
   const interviewButtons = cardInterviewButtons(card);
   const name = card.candidate.fullName ?? t('unnamed');
   const subState = subStateKey(card);
@@ -251,7 +276,7 @@ export const BoardCardView = memo(function BoardCardView({
                 vacancy,
                 stage: stageLabel,
                 state:
-                  interview?.text ?? (subState ? tState(subState) : stageLabel),
+                  schedule?.text ?? (subState ? tState(subState) : stageLabel),
               })}
               className={cn(
                 NAME_CLASS,

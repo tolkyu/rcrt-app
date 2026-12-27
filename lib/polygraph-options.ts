@@ -29,6 +29,14 @@ export const POLYGRAPH_STATES = [
   'CANCELLED',
 ] as const;
 
+export const isUnfinishedPolygraph = (
+  polygraph:
+    { readonly state: (typeof POLYGRAPH_STATES)[number] } | null | undefined,
+) =>
+  polygraph != null &&
+  polygraph.state !== 'DECIDED' &&
+  polygraph.state !== 'CANCELLED';
+
 export const POLYGRAPH_CONFLICT_CODES = [
   'INVALID_TRANSITION',
   'STALE_STATE',
