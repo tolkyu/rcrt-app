@@ -10,7 +10,7 @@
 - QA: browser checks passed for D260 participants, the recruiter filter, neutral muted states, a Crypto-only HR (no rows, `.ics` 404) and the file name `polygraph.ics`.
 - QA fixes: the server skeleton toolbar takes the real toolbar height; the phone week and day grids end above the bottom bar; at 320 px the view switch stays in the header row; the hour column no longer scrolls away on a phone week (older defect). Skeleton and content positions match at 1440, 1024, 768, 390, 360 and 320 px.
 - QA: captures 409 (32) and 313 (132) regenerated and looked at.
-- Gaps: at 1440x900 the page still scrolls 38 px (bottom padding, same as before); at 320x700 and at 1024x768 with a wrapped toolbar the grid minimum or offset goes below the fold (older behaviour).
+- Gaps: at 1440x900 the page still scrolls 38 px (bottom padding, same as before); at 320x700, in the 360x780 day view and at 1024x768 with a wrapped toolbar the grid minimum or offset goes below the fold; at 1280 px and wider the skeleton grid has no side-panel column.
 - A browser tab loaded before this change rejects a period that holds a session until it is reloaded.
 
 ## 2026-12-27 — Polygraph U3: board and close texts [POLY-05, HIST-02, PIPE-06, D242, D258]
