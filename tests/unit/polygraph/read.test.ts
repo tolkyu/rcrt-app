@@ -102,6 +102,9 @@ describe('planning projection [POLY-02, D244, D248]', () => {
         [],
       );
       expect(projection.message?.kind).toBe('INVITATION');
+      expect(projection.cancellation).toEqual({
+        scheduledAt: scheduled.scheduledAt,
+      });
       expect(
         polygraphPlanningReadSchema.safeParse({
           latest: null,
@@ -111,6 +114,32 @@ describe('planning projection [POLY-02, D244, D248]', () => {
       ).toBe(true);
     },
   );
+  it('keeps the cancellation time on a cancelled vacancy without an invitation', () => {
+    const projection = presentPolygraphPlanning(
+      context('HR'),
+      { ...app, vacancyStatus: 'CANCELLED' },
+      scheduled,
+      [],
+    );
+    expect(projection).not.toHaveProperty('message');
+    expect(projection.cancellation).toEqual({
+      scheduledAt: scheduled.scheduledAt,
+    });
+  });
+  it('omits the cancellation time without permission or a future session', () => {
+    for (const [reader, subject, attempt] of [
+      [context('TEAM_LEAD'), app, scheduled],
+      [context('HR', true), app, scheduled],
+      [context('HR'), { ...app, stage: 'OFFER' as const }, scheduled],
+      [context('HR'), { ...app, vacancyDeleted: true }, scheduled],
+      [context('HR'), app, { ...scheduled, status: 'ASSIGNED' as const }],
+      [context('HR'), app, { ...scheduled, scheduledAt: PAST.toISOString() }],
+      [context('HR'), app, { ...scheduled, scheduledAt: null }],
+    ] as const)
+      expect(
+        presentPolygraphPlanning(reader, subject, attempt, []),
+      ).not.toHaveProperty('cancellation');
+  });
   it('omits a message for the sourcer, Team Lead and foreign role', () => {
     expect(
       presentPolygraphPlanning(

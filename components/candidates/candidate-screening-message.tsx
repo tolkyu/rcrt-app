@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, type ComponentProps } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   useInterviewMessage,
@@ -13,9 +13,21 @@ export default function CandidateScreeningMessage({
   onToggle,
   ...props
 }: InterviewMessageProps & { open: boolean; onToggle: () => void }) {
-  const id = useId();
   const message = useInterviewMessage(props);
   if (!message) return null;
+  return <MessageToggle message={message} open={open} onToggle={onToggle} />;
+}
+
+export function MessageToggle({
+  message,
+  open,
+  onToggle,
+}: {
+  message: ComponentProps<typeof CandidateReadyMessage>;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const id = useId();
   return (
     <>
       <Button

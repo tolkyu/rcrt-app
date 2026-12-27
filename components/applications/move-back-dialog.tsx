@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useRef } from 'react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { isUnfinishedPolygraph } from '@/lib/polygraph-options';
 import { reasonLength } from '@/lib/reason-length';
@@ -27,7 +28,10 @@ export default function MoveBackDialog({
   onCloseAutoFocus,
   onDone,
   keepRoute = false,
+  onCommitted,
+  onWriteFailed,
 }: PipelineDialogProps) {
+  const routeHeld = useRef(false);
   const t = useTranslations('applications.pipeline.moveBack');
   const tMenu = useTranslations('applications.pipeline.menu');
   const tStages = useTranslations('candidates.stages');
@@ -51,8 +55,13 @@ export default function MoveBackDialog({
     vacancyId: application.vacancy.id,
     capture,
     retire,
+    onWriteFailed,
+    onCommitted: () => {
+      routeHeld.current = onCommitted?.() === true;
+    },
     onDone: () => {
       onDone();
+      if (routeHeld.current) return;
       toast.success(
         target && consequence
           ? tHistory('stageChanged', {
