@@ -40,6 +40,7 @@ Run this list before you hand work to QA or review. Every item comes from a revi
 - [ ] A controlled rich-text baseline change clears prior undo history; equal-document adoption preserves selection and ordinary renders retain history.
 - [ ] E2E cleans up its own data in `afterEach`, scoped to its own project or prefix, so desktop and mobile runs do not collide.
 - [ ] No reliance on real time of day, row order without a tie-breaker, or shared mutable seed data.
+- [ ] A spec that uploads to the real local storage from a page with the fixed clock grants `local-network-access`; the fulfilled document otherwise makes Chromium block the loopback PUT.
 - [ ] An E2E spec that creates applications or vacancies is listed in `OPEN_LIST_SPECS` of `playwright.config.ts`. A deleted test candidate still counts as closed on the shared vacancy and breaks exact counts in the parallel projects (PR 154).
 
 ## Budget and structure
