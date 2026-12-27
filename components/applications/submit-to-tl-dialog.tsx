@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useId, useRef, useState, type Ref } from 'react';
+import { useEffect, useId, useRef, useState, type Ref } from 'react';
 import { useReasonChars } from '@/components/ui/use-reason-chars';
 import { FormField } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
@@ -84,8 +84,14 @@ export default function SubmitToTeamLeadDialog({
   const [summary, setSummary] = useState('');
   const [refusedNotes, setRefusedNotes] = useState<string | null>(null);
   const [refusedSummary, setRefusedSummary] = useState<string | null>(null);
-  const [notesRef, notesChars] = useReasonChars(notes, refusedNotes);
-  const [summaryRef, summaryChars] = useReasonChars(summary, refusedSummary);
+  const [notesRef, notesChars] = useReasonChars(notes.trim(), refusedNotes);
+  const [summaryRef, summaryChars] = useReasonChars(
+    summary.trim(),
+    refusedSummary,
+  );
+  useEffect(() => {
+    if (refusedNotes !== null) notesRef.current?.focus();
+  }, [refusedNotes, refusedSummary, notesRef]);
   const charsInvalid = notesChars.invalid || summaryChars.invalid;
   const { pending, failure, submit } = usePipelineAction({
     kind: 'submit',

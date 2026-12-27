@@ -1,9 +1,8 @@
 'use client';
 
 import { useReasonChars } from '@/components/ui/use-reason-chars';
-import { hasOnlyReasonChars } from '@/lib/reason-text';
 import { useTranslations } from 'next-intl';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { FormField } from '@/components/ui/form-field';
 import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -36,24 +35,30 @@ const rejectOf = (reasonCode: string, comment: string): DeleteChoice => ({
 function CommentField({
   id,
   value,
+  required,
   refused,
   disabled,
   onChange,
 }: {
   id: string;
   value: string;
+  required: boolean;
   refused: string | null;
   disabled: boolean;
   onChange: (value: string) => void;
 }) {
   const t = useTranslations('vacancies.deleteDialog');
-  const [charsRef, chars] = useReasonChars(value, refused);
+  const [charsRef, chars] = useReasonChars(value.trim(), refused);
+  const [held, setHeld] = useState(false);
+  const shown = required || value !== '' || held;
+  if (shown && !held) setHeld(true);
+  if (!shown) return null;
   return (
     <FormField
       id={id}
       label={t('commentLabel')}
-      required
-      hint={t('commentRequiredHint')}
+      required={required}
+      hint={required ? t('commentRequiredHint') : undefined}
       error={chars.error}
     >
       {(control) => (
@@ -106,15 +111,14 @@ function ReasonFields({
           />
         )}
       </FormField>
-      {(selected?.requiresComment || !hasOnlyReasonChars(choice.comment)) && (
-        <CommentField
-          id={`${idPrefix}-comment`}
-          value={choice.comment}
-          refused={refused}
-          disabled={disabled}
-          onChange={(comment) => onChange(rejectOf(choice.reasonCode, comment))}
-        />
-      )}
+      <CommentField
+        id={`${idPrefix}-comment`}
+        value={choice.comment}
+        required={selected?.requiresComment === true}
+        refused={refused}
+        disabled={disabled}
+        onChange={(comment) => onChange(rejectOf(choice.reasonCode, comment))}
+      />
     </div>
   );
 }
@@ -204,24 +208,25 @@ function Overrides({
                 onChange={(target) => setChoice(application.id, moveOf(target))}
               />
             )}
-            {choice.action === 'REJECT' &&
-              (preview.rejectionReasons.find(
-                ({ code }) => code === choice.reasonCode,
-              )?.requiresComment ||
-                !hasOnlyReasonChars(choice.comment)) && (
-                <CommentField
-                  id={`${idPrefix}-comment`}
-                  value={choice.comment}
-                  refused={refused}
-                  disabled={disabled}
-                  onChange={(comment) =>
-                    setChoice(
-                      application.id,
-                      rejectOf(choice.reasonCode, comment),
-                    )
-                  }
-                />
-              )}
+            {choice.action === 'REJECT' && (
+              <CommentField
+                id={`${idPrefix}-comment`}
+                value={choice.comment}
+                required={
+                  preview.rejectionReasons.find(
+                    ({ code }) => code === choice.reasonCode,
+                  )?.requiresComment === true
+                }
+                refused={refused}
+                disabled={disabled}
+                onChange={(comment) =>
+                  setChoice(
+                    application.id,
+                    rejectOf(choice.reasonCode, comment),
+                  )
+                }
+              />
+            )}
           </li>
         );
       })}

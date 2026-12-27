@@ -100,7 +100,7 @@ export default function CloseApplicationDialog({
     ...(reasons.data?.items ?? []),
   ];
   const [charsRef, chars] = useReasonChars(
-    comment,
+    comment.trim(),
     refused,
     afterPolygraph ? form('invalidChars') : undefined,
   );

@@ -240,7 +240,11 @@ export function OpenApplicationsSection({
           value={reason}
           disabled={pending}
           aria-invalid={chars.invalid || reasonError ? true : undefined}
-          aria-describedby={`${id}-reason-hint`}
+          aria-describedby={
+            chars.invalid || reasonError
+              ? `${id}-reason-error ${id}-reason-hint`
+              : `${id}-reason-hint`
+          }
           onChange={(event) => {
             setReason(event.target.value);
             setReasonError(null);
@@ -259,7 +263,11 @@ export function OpenApplicationsSection({
           </span>
         </div>
         {(chars.invalid || reasonError) && (
-          <p role="alert" className="text-error-text text-sm">
+          <p
+            id={`${id}-reason-error`}
+            role="alert"
+            className="text-error-text text-sm"
+          >
             {chars.error ??
               (reasonError && t(reasonError, { max: REASSIGN_REASON_MAX }))}
           </p>

@@ -799,6 +799,38 @@ describe('refused characters in reasons and comments [D113]', () => {
     },
   );
 
+  it('focuses the first field when the server refuses both texts', async () => {
+    serve(() =>
+      Response.json(
+        {
+          code: 'VALIDATION_FAILED',
+          errors: [
+            { path: 'body.screeningNotes', code: 'custom' },
+            { path: 'body.tlSummary', code: 'custom' },
+          ],
+        },
+        { status: 400 },
+      ),
+    );
+    await prepare('submit');
+    fireEvent.click(button(copy.submit.confirm));
+    await waitFor(() =>
+      expect(box(copy.submit.summary).getAttribute('aria-invalid')).toBe(
+        'true',
+      ),
+    );
+    expect(document.activeElement).toBe(box(copy.submit.notes));
+  });
+
+  it('accepts an edge character that trimming removes before the send', async () => {
+    serve(applicationReply);
+    await prepare('undo');
+    type(copy.undo.comment, 'Текст\uFEFF');
+    fireEvent.click(button(copy.undo.confirm));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(posts()[0]?.body).toMatchObject({ comment: 'Текст' });
+  });
+
   it('move back keeps the typed comment and sends nothing', () => {
     mount('moveBack', { overrides: { stage: 'SUBMITTED_TO_TL' } });
     const field = screen.getByRole<HTMLTextAreaElement>('textbox');

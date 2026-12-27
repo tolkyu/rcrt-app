@@ -31,7 +31,7 @@ export function ProposeTimeDialog({
   const [now, setNow] = useState(() => Date.now());
   const comment = useDraft(application.id, kind);
   const [refused, setRefused] = useState<string | null>(null);
-  const [charsRef, chars] = useReasonChars(comment.text, refused);
+  const [charsRef, chars] = useReasonChars(comment.text.trim(), refused);
   const { pending, failure, submit } = useInterviewAction(
     kind,
     props,

@@ -11,9 +11,7 @@ export function useReasonChars(
 ) {
   const t = useTranslations('common');
   const ref = useRef<HTMLTextAreaElement>(null);
-  const invalid =
-    !hasOnlyReasonChars(value) ||
-    (refused !== null && value.trim() === refused.trim());
+  const invalid = !hasOnlyReasonChars(value) || value === refused;
   useEffect(() => {
     if (refused !== null) ref.current?.focus();
   }, [refused]);

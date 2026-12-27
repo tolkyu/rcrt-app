@@ -159,6 +159,9 @@ describe('refused characters in the reassign reason [D113]', () => {
     expect(screen.getByText(messages.common.invalidChars)).toBeTruthy();
     expect(document.activeElement).toBe(reason());
     expect((reason() as HTMLTextAreaElement).value).toBe('a\u200Bb');
+    expect(reason().getAttribute('aria-describedby')?.split(' ')).toContain(
+      screen.getByRole('alert').id,
+    );
     expect(post).not.toHaveBeenCalled();
   });
 

@@ -99,7 +99,7 @@ function ConfirmBody({
   const errorId = useId();
   const [text, setText] = useState('');
   const [charsRef, chars] = useReasonChars(
-    text,
+    text.trim(),
     reason?.refused,
     reason?.invalidMessage,
   );

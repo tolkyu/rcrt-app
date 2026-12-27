@@ -994,3 +994,40 @@ describe('delete dialog refuses characters in a rejection comment [D113]', () =>
     expect((commentBox() as HTMLTextAreaElement).value).toBe('Текст');
   });
 });
+
+describe('delete dialog keeps a typed comment visible [D113]', () => {
+  it('stays focused while the bad character and then the whole text are removed', async () => {
+    stubApi({ [PREVIEW]: () => json(preview()) });
+    mount();
+    await screen.findByTestId('delete-count');
+    await userEvent.click(screen.getByRole('radio', { name: t.reject }));
+    const choose = async (requiresComment: boolean) => {
+      await userEvent.click(
+        screen.getByRole('combobox', { name: new RegExp(t.reasonLabel) }),
+      );
+      await userEvent.click(
+        await screen.findByRole('option', {
+          name: preview().rejectionReasons.find(
+            (item) => item.requiresComment === requiresComment,
+          )!.label,
+        }),
+      );
+    };
+    const box = () =>
+      screen.queryByRole<HTMLTextAreaElement>('textbox', {
+        name: new RegExp(t.commentLabel),
+      });
+    await choose(true);
+    fireEvent.change(box()!, { target: { value: 'a\u200Bb' } });
+    await choose(false);
+    const field = box()!;
+    expect(field.getAttribute('aria-required')).toBeNull();
+    expect(screen.queryByText(t.commentRequiredHint)).toBeNull();
+    field.focus();
+    for (const value of ['ab', '']) {
+      fireEvent.change(field, { target: { value } });
+      expect(box()).toBe(field);
+      expect(document.activeElement).toBe(field);
+    }
+  });
+});

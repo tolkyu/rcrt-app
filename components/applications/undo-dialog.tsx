@@ -32,7 +32,7 @@ export default function UndoDialog({
   const commentId = useId();
   const [comment, setComment] = useState('');
   const [refused, setRefused] = useState<string | null>(null);
-  const [charsRef, chars] = useReasonChars(comment, refused);
+  const [charsRef, chars] = useReasonChars(comment.trim(), refused);
   const { pending, failure, submit } = usePipelineAction({
     kind: 'undo',
     candidateId: candidate.id,
