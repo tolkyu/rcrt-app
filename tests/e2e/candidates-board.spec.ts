@@ -1051,8 +1051,12 @@ async function atScheduledPolygraph(info: TestInfo, label: string) {
   return { ...item, handle };
 }
 
-const openPolygraphColumn = (page: Page) =>
-  openBoard(page, `${BOARD}&stage=POLYGRAPH`);
+async function openPolygraphColumn(page: Page) {
+  await openHydrated(page, `${BOARD}&stage=POLYGRAPH`);
+  await expect(
+    page.locator('[data-board-column="POLYGRAPH"]').first(),
+  ).toBeAttached();
+}
 
 const cancellationNotice = (page: Page) =>
   page.getByRole('dialog', {
