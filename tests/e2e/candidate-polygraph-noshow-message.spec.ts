@@ -185,6 +185,41 @@ async function fillRejection(page: Page) {
   await dialogOf(page).getByRole('textbox').fill('Причина для перевірки');
 }
 
+async function confirmRejection(page: Page) {
+  await fillRejection(page);
+  await dialogOf(page)
+    .getByRole('button', { name: close.rejectConfirm, exact: true })
+    .click();
+}
+
+async function withdraw(page: Page) {
+  await page
+    .getByRole('button', { name: close.withdraw, exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await dialogOf(page)
+    .getByRole('button', { name: close.withdrawConfirm, exact: true })
+    .click();
+}
+
+async function expectTextOnce(page: Page, name: string) {
+  await expect(page.getByRole('heading', { name: notify })).toBeVisible();
+  await expect(page.getByText(CANCELLED)).toBeVisible();
+  await openCard(page, seeded!, name);
+  await expect(page.getByText(CANCELLED)).toHaveCount(0);
+}
+
+test('HR gets the cancellation text once after a rejection [POLY-02, D244]', async ({
+  page,
+}, info) => {
+  const name = await seed(info, 'відмова', FUTURE);
+  await freezeGalleryClock(page, { wallClock: true });
+  await openCard(page, seeded!, name);
+  await confirmRejection(page);
+  await expectTextOnce(page, name);
+});
+
 async function fillMoveBack(page: Page) {
   await pickMenuItem(page, moveBack);
   await dialogOf(page).getByRole('textbox').fill('Повторна співбесіда');
@@ -215,43 +250,34 @@ async function keepData(page: Page, command: string) {
   );
 }
 
-test.describe('rejection by the owner recruiter', () => {
+test.describe('withdrawal recorded by the owner recruiter', () => {
   test.use({ storageState: sessionFile('recruiter1.gambling@demo') });
 
   test('the actor gets the cancellation text once [POLY-02, D244, SHOT-01..03]', async ({
     page,
   }, info) => {
-    const name = await seed(info, 'відмова', FUTURE);
+    let name = '';
+    const fresh = async () => {
+      await cleanup(seeded);
+      name = await seed(info, 'самовідвід', FUTURE);
+      return seeded!;
+    };
     await freezeGalleryClock(page, { wallClock: true });
-    await openCard(page, seeded!, name);
-    await keepData(page, 'reject');
     await capture(
       page,
       info,
       'recruiter',
       'polygraph-cancelled',
-      seeded!,
+      fresh,
       async () => {
-        await fillRejection(page);
-        await dialogOf(page)
-          .getByRole('button', { name: close.rejectConfirm, exact: true })
-          .click();
+        await withdraw(page);
         await expect(page.getByText(CANCELLED)).toBeVisible();
         await checkAccessibility(page, info);
       },
       undefined,
       '412',
     );
-    await page.unrouteAll();
-    await openCard(page, seeded!, name);
-    await fillRejection(page);
-    await dialogOf(page)
-      .getByRole('button', { name: close.rejectConfirm, exact: true })
-      .click();
-    await expect(page.getByRole('heading', { name: notify })).toBeVisible();
-    await expect(page.getByText(CANCELLED)).toBeVisible();
-    await openCard(page, seeded!, name);
-    await expect(page.getByText(CANCELLED)).toHaveCount(0);
+    await expectTextOnce(page, name);
   });
 });
 

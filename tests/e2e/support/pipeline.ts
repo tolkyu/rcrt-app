@@ -335,13 +335,14 @@ export async function capture(
   info: TestInfo,
   role: string,
   state: string,
-  seeded: Seeded,
+  seeded: Seeded | (() => Promise<Seeded>),
   prepare?: () => Promise<Locator | void>,
   options?: Parameters<typeof captureScreen>[4],
   series = '311',
 ) {
   await forEachTheme(page, async (theme) => {
-    await openHydrated(page, `/candidates/${seeded.candidateId}`);
+    const target = typeof seeded === 'function' ? await seeded() : seeded;
+    await openHydrated(page, `/candidates/${target.candidateId}`);
     await prepare?.();
     await expectNoWallClock(page);
     await expectCvSettled(page);
