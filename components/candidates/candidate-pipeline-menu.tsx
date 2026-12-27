@@ -5,6 +5,7 @@ import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { RowActionsSheet } from '@/components/ui/row-actions-sheet';
 
 export type PipelineMenuItem =
+  | 'assignPolygraph'
   | 'onBehalfAccept'
   | 'onBehalfDecline'
   | 'moveBack'
@@ -31,8 +32,10 @@ export default function CandidatePipelineMenu({
   onSelect: (item: PipelineMenuItem) => void;
 }) {
   const t = useTranslations('applications.pipeline');
+  const tPolygraph = useTranslations('applications.polygraph');
   const tClose = useTranslations('candidates.close');
   const itemLabel = (item: PipelineMenuItem) => {
+    if (item === 'assignPolygraph') return tPolygraph('assign');
     if (item === 'reject' || item === 'withdraw') return tClose(item);
     if (
       item === 'changeScreening' ||
