@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { createElement, type ReactElement } from 'react';
+import { useCandidateCardAccess } from '@/components/candidates/use-candidate-card-access';
+import { queryKeys } from '@/lib/query-keys';
 import { vi } from 'vitest';
 import CandidatePolygraph from '@/components/candidates/polygraph/candidate-polygraph';
 import { candidatesClientMessages } from '@/lib/i18n/candidates-messages';
@@ -42,6 +44,8 @@ export const revision: NonNullable<Attempt['revisions']>[number] = {
   comment: 'Є розбіжності',
   fileId,
   recordedBy: id,
+  recordedByName: 'Ірина Коваль',
+  recordedByActive: true,
   recordedAt: '2027-01-14T11:00:00.000Z',
   returnedBy: null,
   returnedAt: null,
@@ -223,6 +227,37 @@ export function mountBlock(
       }),
     ),
   );
+  return context;
+}
+
+function GuardedBlock() {
+  const access = useCandidateCardAccess({
+    candidateId: id,
+    grants: [],
+    readKeys: [queryKeys.candidate(id)],
+    clearLocal: () => undefined,
+    refresh: () => undefined,
+  });
+  return createElement(CandidatePolygraph, {
+    candidateId: id,
+    applicationId: id,
+    vacancyId: id,
+    candidateName: 'Кандидат',
+    version: 3,
+    access,
+  });
+}
+
+export function mountWithAccess(data: PolygraphPlanningRead) {
+  const context = setup(data);
+  context.client.setQueryData(queryKeys.candidate(id), {
+    fullName: 'Кандидат',
+  });
+  context.client.setQueryData(queryKeys.me(), {
+    user: { id },
+    grants: [],
+  });
+  render(context.wrap(createElement(GuardedBlock)));
   return context;
 }
 

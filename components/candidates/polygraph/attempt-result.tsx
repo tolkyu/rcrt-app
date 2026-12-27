@@ -32,6 +32,7 @@ function AttemptResult({
 }) {
   const t = useTranslations('applications.polygraph');
   const downloads = useTranslations('candidates.cv');
+  const common = useTranslations('common');
   const format = useFormatter();
   const at = (value: string) => format.dateTime(new Date(value), DATE_TIME);
   const recorded = at(revision.recordedAt);
@@ -69,7 +70,13 @@ function AttemptResult({
         >
           {t('openResult')}
         </Button>
-        <span className="text-muted-foreground">{recorded}</span>
+        <span className="text-muted-foreground">
+          {[
+            recorded,
+            revision.recordedByName,
+            ...(revision.recordedByActive ? [] : [common('inactive')]),
+          ].join(' · ')}
+        </span>
       </div>
       {files.failed === revision.id && (
         <p role="alert" className="text-error-text">

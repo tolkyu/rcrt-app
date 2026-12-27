@@ -53,8 +53,9 @@ export async function readPolygraphAttempts(
   const revisions = sql`coalesce((select jsonb_agg(jsonb_build_object(
     'id', r.id, 'revisionNo', r.revision_no, 'outcome', r.outcome, 'comment', r.comment,
     'fileId', r.file_id, 'recordedBy', r.recorded_by, 'recordedAt', ${utc(sql`r.recorded_at`)},
+    'recordedByName', u.full_name, 'recordedByActive', u.is_active,
     'returnedBy', r.returned_by, 'returnedAt', ${utc(sql`r.returned_at`)}, 'returnComment', r.return_comment
-  ) order by r.revision_no) from ${polygraphResult} r where r.polygraph_id = ${polygraph.id}), '[]'::jsonb)`;
+  ) order by r.revision_no) from ${polygraphResult} r join ${appUser} u on u.id = r.recorded_by where r.polygraph_id = ${polygraph.id}), '[]'::jsonb)`;
   const rows = await db
     .select({
       data: sql<string>`(jsonb_build_object(
